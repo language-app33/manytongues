@@ -8,6 +8,48 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.752 — 28 November 2026
+
+**Calmer calls for attention, tabs inside a module, and names above the
+tabs.**
+
+- **To do on Teaching's Home is one quiet list.** Each thing waiting is a
+  slim row in one white box: a small amber picture, a short line saying
+  what is missing ("Arabic Two has no modules yet."), and the way to fix it
+  as a green link. No coloured boxes and no big green buttons. Tapping the
+  row does what its link does. The first three show; any more wait behind
+  **Show N more** at the foot of the list. The count on Home in the bar
+  still counts them all.
+- **Something to put right inside a screen is one line and a dotted
+  button**, where it was an amber box: a module in no course ("Not in a
+  course yet, so students can't see it." and **Add to a course**), number
+  words or pronouns still to write (**Write them**), and a course's cards
+  that don't reach students yet (**Show the cards**). The first words are
+  in amber. The learner's "Join a course" box, and the calm boxes that say
+  something is empty, are as they were.
+- **A unit's or deck's screen has tabs: Cards, Courses and Quality.** Its
+  name, pencil and line of facts stay above the tabs and show on all of
+  them. Cards opens first, with the list straight under the tabs. Courses
+  holds which courses carry it, and gets an amber dot when it is in none.
+  Quality holds the score and the advice, where it used to be a row that
+  opened a screen of its own; a card opened from it comes back to the
+  Quality tab. A module with nothing to score yet has no Quality tab. While
+  a module is empty, **Restore from a backup file** is in the screen's own
+  three dots at the top.
+- **A course's name is above its tabs**, so it shows on Modules, People
+  and Exercises alike, and its line now says how many modules it has too:
+  "Palestinian Arabic · 14 students · 7 modules". **An administrator can
+  rename the course there** with a pencil, as a module is renamed; a
+  teacher who is not an administrator sees no pencil.
+
+**Trade-off:** a module's courses and its quality are now one tap further
+away, behind their tabs, in return for the cards coming first and calmer
+screens. Past three things, the rest of To do is one more tap away too.
+
+**To check by hand:** on a real phone, Home with four or more things to
+do; a module in no course (the dot, and adding a course clearing it); and
+the Quality tab on a module that has a score.
+
 ## 0.751 — 28 November 2026
 
 **Calmer cards in the teacher's lists.**

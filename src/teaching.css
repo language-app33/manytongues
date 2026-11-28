@@ -362,19 +362,6 @@
 .at-qualitybar > .now.poor { background: var(--muted); }
 .at-qualitybar > .then { background: var(--jade-soft); border-radius:0 999px 999px 0; opacity:.7; }
 .at-qualityreach { margin:12px 0 0; font-size: var(--fs-sm); color: var(--muted); }
-/* The quality row on a module's screen (0.736): a tile like the app's
-   others, white and outlined, which opens the advice. Never the green
-   outline and fill that mean "chosen". */
-.at-qualityrow { display:block; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
-  padding:12px 14px; border:2px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
-@media (hover: hover) { .at-qualityrow:hover { border-color: var(--faint); } }
-.at-qualityrowtop { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-.at-qualityrowtext { flex:1 1 auto; min-width:0; font-size: var(--fs-sm); color: var(--text-soft); line-height:1.35; }
-.at-qualityrowtext b { font-size: var(--fs-md); font-weight:800; color: var(--ink); }
-.at-qualityrowtext.good b { color: var(--jade); }
-.at-qualityrowtext.fair b { color: var(--brass); }
-.at-qualityrowgo { flex:none; display:grid; place-items:center; color: var(--muted); }
-.at-qualityrowgo svg { transform: rotate(-90deg); }
 /* Each suggestion a card of its own: what to add, what it is worth, and
    the words it is about, each one tap from its card. */
 .at-qfixes { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }

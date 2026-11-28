@@ -10135,3 +10135,38 @@ the list: every tile has one now, so none is louder than the rest. The
 cost: the script is smaller here (15px times the script's scale, from
 18), and the order on screen is no longer the order in the markup, so a
 screen reader still hears the script before the meaning.
+
+
+## Calmer calls for attention, tabs in a module (0.752)
+
+The owner was shown a second set of proposals after 0.750 and chose:
+(10a) To do as slim rows in one list, each with its fix as a link; (11b)
+the first three, then "Show N more"; (12a) each says what is missing and
+the way to fix it, and no longer why it matters; (13a) inside a screen,
+something to put right is one line and a dotted button, not an amber box;
+(14a) a module's screen in tabs, Cards, Courses and Quality; (15a) in the
+course screen's tab style; (16a) the name above the tabs, and the same on
+a course's screen; (17a) a tab with nothing to show is left out; (18a,
+20a) built as a plan of its own after 0.750; (19b) the course's rename
+pencil for administrators only, not for every teacher.
+
+Settled while building, without asking: the "Cards" and "Courses"
+headings and the "Deck quality" label inside their own tabs are dropped,
+since the tab already says it; on an empty module "Restore from a backup
+file" moves from the dots on the old Cards heading to the screen's own
+three dots; the quality screen is replaced by the tab, not kept beside
+it; the learner's "Join a course" box is unchanged. The release is 0.752,
+not 0.751 as planned, because 0.751 had already gone out with the calmer
+card tiles.
+
+`Heed` (in `shared.tsx`) is the one line and dotted button; `Nudge` stays
+for a screen that is otherwise bare. `TodoSection` takes actions as data
+(`{ label, onClick, quiet }`) and draws them as links, so a row can do its
+first action when tapped; the three-then-more rule is `src/todo-list.ts`,
+tested on plain lists. `QualityRow` and its CSS are gone; `ModuleQuality`
+is drawn straight into the Quality tab. The course's pencil calls the
+existing `admin-rename-course`, which already allowed the app's admin and
+a space's admins, so the server is unchanged.
+
+The cost: a module's courses and quality are a tap further away, and an
+amber dot on a tab is easier to miss than the box it replaces.

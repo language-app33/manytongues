@@ -964,6 +964,12 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
   flex:0 0 auto; }
 /* The first section of a tab sits under the bar, not under a rule. */
 .at-screen.cardform [role="tabpanel"] > fieldset > .at-formblock:first-child { border-top:0; }
+/* A name over tabs (0.752): a module's screen and a course's. The name
+   closes up on the strip, and the panel's first part sits under the strip
+   with no rule, so there is no double rule and no wide gap either side. */
+.at-screen.cardform .at-formblock:has(+ .at-nav2) { padding-bottom:12px; }
+.at-screen.cardform .at-nav2 + [role="tabpanel"] > .at-formblock:first-child,
+.at-screen.cardform .at-nav2 + [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
 
 .at-screen.cardform .at-field { margin-bottom:16px; }
 .at-screen.cardform .at-groupline{ font-size:15px; line-height:1.3; }
@@ -3051,6 +3057,11 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-nudgebody { flex:1; min-width:0; align-self:center; }
 .at-nudgetext { margin:0; font-size:14px; font-weight:600; line-height:1.5; color: var(--text); }
 .at-nudgeact { margin-top:10px; }
+/* Heed (0.752): something to put right inside a screen, one line with its
+   first words in amber and a dotted button under it. */
+.at-heedtext { margin:0; }
+.at-heedlead { color: var(--brass); font-weight:700; }
+.at-heedact { margin-top:8px; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
@@ -3082,10 +3093,23 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 /* The cup of tea under an empty To do (0.693), the Home card's size of
    line at a smaller scale. */
 .at-teaart { display:block; width:150px; height:auto; color: var(--text); }
-/* To do on Teaching's Home (0.693): one Nudge per thing waiting, a gap
-   between, and the buttons of each in a row that wraps on a phone. */
-.at-todolist { display:flex; flex-direction:column; gap:10px; }
-.at-todoacts { display:flex; flex-wrap:wrap; gap:8px; }
+/* To do on Teaching's Home (0.752): one white list, a slim row per thing
+   waiting, its action a link. The first three show; the rest wait behind
+   "Show N more". */
+.at-todolist { display:flex; flex-direction:column; background: var(--surface); border:2px solid var(--line); border-radius: var(--r-lg); overflow:hidden; }
+.at-todorow { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; cursor:pointer; }
+.at-todorow + .at-todorow, .at-todomore { border-top:2px solid var(--line); }
+.at-todoico { flex:0 0 auto; color: var(--brass); margin-top:2px; }
+.at-todobody { flex:1 1 auto; min-width:0; }
+.at-todotext { margin:0; font-size:15px; font-weight:600; line-height:1.4; color: var(--text); }
+.at-todoacts { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:2px; }
+.at-todolink, .at-todomore { background:none; border:0; padding:6px 0; min-height:32px; cursor:pointer; font-family: var(--ui); font-size:15px; font-weight:800; color: var(--jade); }
+.at-todolink { display:inline-flex; align-items:center; gap:2px; }
+.at-todogo { display:inline-flex; }
+.at-todogo svg { transform: rotate(-90deg); }
+.at-todolink.quiet { color: var(--muted); }
+.at-todomore { width:100%; padding:12px; text-align:center; }
+.at-todolink:focus-visible, .at-todomore:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
 .at-empty2 .at-hint { margin:0 auto; max-width: 46ch; }
 .at-empty2 .at-row { justify-content:center; margin-top: var(--s4); }
 /* Teaching's To do with nothing in it (0.733, the owner's choice): the

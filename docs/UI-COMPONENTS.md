@@ -75,6 +75,11 @@ share (0.685): equal parts, an icon over each name, the current one raised.
 (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
 
+A module's screen and a course's (0.752) put the name block above the
+strip and one `role="tabpanel"` under it; the strip's `dots` marks the
+Courses tab of a module in no course. CSS closes the gap between the name
+and the strip and drops the rule over the panel's first part.
+
 ---
 
 ## Text
@@ -398,6 +403,18 @@ the New module panel.
 ### `Empty`
 `slim` (0.733) draws it on one row, the picture beside the words, a third
 of the height: To do on Teaching's Home with nothing in it.
+
+### `Nudge` and `Heed` — shared.tsx
+`Nudge` is a box with an icon and one warm sentence, for a part of a
+screen that is otherwise bare ("Nobody has joined yet."); `tone="attention"`
+puts it in amber. Since 0.752 something to put right under a heading that
+already names the section is a `Heed` instead: `lead` is the first words,
+drawn in amber, `children` the rest of the line, and `action` the way to
+fix it, as a dotted button (`.at-deckadd`, with `.at-addwide` for a full
+width one). A module in no course, number words or pronouns to write, and
+a course's cards that don't reach students use it; To do on Home does not
+use either, it is a list of its own (`TodoSection`, whose `actionsOf`
+returns `{ label, onClick, quiet }` and draws each as a link).
 
 ### `Tile` — 7 uses
 The generic deck/course tile. `title, meta, onOpen, actions, footer`

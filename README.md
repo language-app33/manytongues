@@ -1140,8 +1140,9 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     split over two buttons, and the second was the one forgotten.
 - **A deck says how well it is built to be learnt from.** Every module under
   Teaching › Modules carries a quality out of 100, in green from 80,
-  amber from 50 and red below; the deck's own page shows it large, with the
-  three changes that would raise it most folded under it. Teachers only.
+  amber from 50 and red below; the deck's own page shows it large on its
+  Quality tab (0.752), with the three changes that would raise it most
+  folded under it. Teachers only.
   The owner's rules, in `src/module-quality.ts`:
 
   | part | points | what earns it |
@@ -1278,6 +1279,25 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   something was moved. A module with no cards shows one line and two
   dotted rows, New card and Add existing cards, and its Restore from a
   backup file moves to dots on the Cards heading's line.
+  Since 0.752 the course's name, its line (language · students ·
+  modules) and, for an administrator, a pencil that renames it
+  (`admin-rename-course`) sit above the tabs and show on all three; the
+  Modules list starts the first tab.
+
+  **Since 0.752 a module's screen is in tabs**, under its name, pencil
+  and line of facts: Cards (the list, with no heading over it), Courses
+  (which courses carry it, with an amber dot on the tab while it is in
+  none) and Quality (`ModuleQuality`, where a row used to open a screen of
+  its own). A My space module has no Courses tab, a module with nothing to
+  score has no Quality tab, and with one tab there is no strip. While a
+  module is empty, Restore from a backup file is in the screen's own
+  three dots. Something to put right inside a screen — a module in no
+  course, number words or pronouns to write, a course's cards that don't
+  reach students — is a `Heed`: one line, its first words in amber, and a
+  dotted button. Teaching's Home's To do is one white list of slim rows
+  (`TodoSection`), each saying what is missing with its fix as a green
+  link; the first three show and the rest wait behind "Show N more"
+  (`src/todo-list.ts`).
   A unit's own screen is titled "Unit" and lists its courses with its
   place in each; a row opens that course. `countingCards` still feeds the
   unit's quality score. What follows is the screen as it was from 0.616.
@@ -1352,7 +1372,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   screen, *module* is whatever a teacher hands a course to learn from;
   the tabs, lists, pickers and messages that mean any of the three say
   "module", and a module's own screen names its kind ("Delete unit",
-  "Personal set name", "Deck quality"). `src/modules.ts` holds the one
+  "Personal set name"). `src/modules.ts` holds the one
   rule (`moduleKind`). The code says *module* too (0.687): the type is
   `Module`, and every name a programmer gives it says module. What is
   sent to the server or kept — a card's `decks`, `deckId`, the `deck:`

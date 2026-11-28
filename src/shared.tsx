@@ -916,6 +916,20 @@ export function Nudge({ icon, tone = "calm", children, action }: {
   );
 }
 
+/* --- Heed ---------------------------------------------------------
+   Something to put right, said under a heading that already names the
+   section (0.752): one line, its first words in amber, and the way to fix
+   it as a dotted button. Nudge's box is for a screen that is otherwise
+   bare. */
+export function Heed({ lead, children, action }: { lead: Node; children?: Node; action?: Node }) {
+  return (
+    <div className="at-heed">
+      <p className="at-hint at-heedtext"><b className="at-heedlead">{lead}</b>{children ? <> {children}</> : null}</p>
+      {action ? <div className="at-heedact">{action}</div> : null}
+    </div>
+  );
+}
+
 /* --- StickyFoot ---------------------------------------------------
    The foot of an exercise screen: the row of buttons that carries the
    question forward, and above it an optional line of plain text — the
