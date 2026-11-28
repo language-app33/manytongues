@@ -1126,42 +1126,67 @@ export const PlaceContext = createContext<Node>(null);
 /**
  * @param props  Each tab is [key, label, iconName].
  */
-export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false, quiet = false }: {
+export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false }: {
   tabs: [string, string, string?][];
   value?: string;
   onChange: (key: string) => void;
   label?: string;
-  /** Tabs with something on them worth looking at — the card screen's
-      unsaved changes, say — marked with a dot and said out loud. */
+  /** Tabs with something on them worth looking at, marked with a dot and
+      said out loud. */
   dots?: string[];
-  /** How many are on each tab, under its name, where the number helps
+  /** How many are on each tab, after its name, where the number helps
       choose between them — the sentences waiting, struck and approved on
-      a card's review (0.685). Most tabs have none. */
+      a card's review. Most tabs have none. */
   counts?: Record<string, number>;
   /** A space's own sections, shown in the bar at the foot of the window
       rather than at the top of the page. Where there is no bar — the
-      component gallery — they stay where they are. */
+      component gallery — they are drawn as a page's tabs. */
   dock?: boolean;
-  /** The quiet kind (0.752, an experiment on the card screen only): names
-      alone, set close together at the left on a thin rule, a line in the
-      accent colour under the current one. No track, no icons. */
-  quiet?: boolean;
 }) {
   const slot = useContext(DockContext);
-  const calm = quiet && !(dock && slot);
-  const strip = (
-    <div className={dock && slot ? "at-docktabs" : calm ? "at-tabsq" : "at-nav2"} data-n={tabs.length} role="tablist" aria-label={label}>
+  const docked = !!(dock && slot);
+  const strip = useRef<HTMLDivElement | null>(null);
+  /* A page's tabs are as wide as their names (0.754), so a long set runs
+     past the edge and slides sideways. This brings the current tab into
+     view, and marks the strip while there is more to the right, which is
+     what fades its edge — see .at-tabsq[data-more]. The strip's own
+     scrollLeft is set rather than scrollIntoView called, which would move
+     the page as well. */
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    const mark = () => {
+      if (el.scrollWidth - el.clientWidth - el.scrollLeft > 1) el.setAttribute("data-more", "");
+      else el.removeAttribute("data-more");
+    };
+    const on = el.querySelector<HTMLElement>(".on");
+    if (on) {
+      const left = on.offsetLeft;
+      const right = left + on.offsetWidth;
+      if (left < el.scrollLeft) el.scrollLeft = left;
+      else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+    }
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    return () => {
+      el.removeEventListener("scroll", mark);
+      window.removeEventListener("resize", mark);
+    };
+  }, [docked, value, tabs.length]);
+  const body = (
+    <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
         <button
           key={k}
           type="button"
           role="tab"
-          className={`${calm ? "at-tabq" : "at-tab2"}${value === k ? " on" : ""}`}
+          className={`${docked ? "at-tab2" : "at-tabq"}${value === k ? " on" : ""}`}
           aria-selected={value === k}
           aria-current={value === k ? "page" : undefined}
           onClick={() => onChange(k)}
         >
-          {icon && !calm ? <Icon name={icon} size={18} /> : null}
+          {icon && docked ? <Icon name={icon} size={18} /> : null}
           {text}
           {counts && k in counts ? <span className="at-tabcount">{counts[k]}</span> : null}
           {dots.includes(k) ? <span className="at-tabdot" aria-label="needs a look" /> : null}
@@ -1169,7 +1194,7 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       ))}
     </div>
   );
-  return dock && slot ? createPortal(strip, slot) : strip;
+  return docked && slot ? createPortal(body, slot) : body;
 }
 
 /* --- Stat ---------------------------------------------------------

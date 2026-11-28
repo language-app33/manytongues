@@ -12611,7 +12611,7 @@ const openPronounTables = async () => {
   check("the review screen opens on Waiting",
     tabOf("Waiting")?.getAttribute("aria-selected") === "true",
     [...up().querySelectorAll(".at-reviewtabs [role=tab]")].map((b) => b.textContent).join(" "));
-  check("with how many are on each tab, under its name",
+  check("with how many are on each tab, after its name",
     ["Waiting", "Struck", "Approved", "All"].map((t) => tabOf(t)?.querySelector(".at-tabcount")?.textContent).join(" ") === "1 1 1 3",
     [...up().querySelectorAll(".at-reviewtabs [role=tab]")].map((b) => b.textContent).join(" "));
   check("and a sentence marked there stays where it was", listed() === 3, `${listed()} rows`);
