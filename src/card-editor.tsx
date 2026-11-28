@@ -6913,7 +6913,7 @@ function KindBlock({ card, lang, scene, shape, word, talk, typeLocked, onPick, d
  * itself where it is not, and its decks.
  *
  * The word is the first form of the card, written in exactly the fields
- * the Advanced tab writes it in — so ticking the box carries it over
+ * the Content tab writes it in — so ticking the box carries it over
  * without anything to copy: it is the same form.
  */
 /*
@@ -7070,7 +7070,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
           nothing is lost until the card is saved. */}
       {!advanced && drops.length > 0 && (
         <p className="at-formneed unmet">
-          Saving it as a basic card drops {joinList(drops)} from the Advanced tab. Tick the box
+          Saving it as a basic card drops {joinList(drops)} from the other tabs. Tick the box
           again to keep {drops.length === 1 && !/^\d/.test(drops[0]) ? "it" : "them"}.
         </p>
       )}
@@ -7083,7 +7083,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
     )}
 
     {/* ---- the word itself ----
-        The card's own word, as the first form of the Advanced tab is
+        The card's own word, as the first form of the Content tab is
         written — the same form, so nothing is copied either way. */}
     {/* Read, a word the card at the top already says all of has no
         Content block under it; one with a recording, a picture or another
@@ -8304,7 +8304,7 @@ function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCop
   /** What the first thing typed into an empty box does with it. */
   onFill?: (next: Record<string, any>) => void;
   /** The basic form: no classifier under it — grammar of every kind is on
-      the Advanced tab. */
+      the Content tab. */
   bare?: boolean;
   children?: Node;
 }) {
@@ -10894,11 +10894,15 @@ function CarryAsk({ cards, onAnswer, onCancel }: {
    put each where it is looked for.
    ------------------------------------------------------------------ */
 
-type CardTab = "overview" | "content" | "exercises" | "settings";
+/* Since 0.755 what was the Advanced tab is three (the owner's 1a, 3c, 8a,
+   9a, 12a): Content, the card's kind and its own words; "sentences", how
+   blanks reach it — "In sentences" on a word, "Blanks" on a sentence; and
+   More, what most cards never need. See tabsFor. */
+type CardTab = "overview" | "content" | "sentences" | "more" | "exercises" | "settings";
 
 /*
  * The word's description, in the language itself (0.697) — see
- * src/description.ts. On the Basic tab of a basic card and the Advanced tab
+ * src/description.ts. On the Basic tab of a basic card and the More tab
  * of an advanced word or phrase; never on a sentence or a scene. Written on
  * the card's own word, the same form both tabs write, so ticking "Build an
  * advanced card" carries it over with nothing to copy.
@@ -10979,21 +10983,52 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
 /*
  * What a save would send, cut by the tab each part of it is changed on —
  * so a tab can say it has a change on it, and the whole of it still says
- * whether the card has one. How each form is practised is written on the
- * form itself, so it is taken off the forms for the card's words and
- * counted on the Exercises tab instead.
+ * whether the card has one. Every field is in exactly one piece.
+ *
+ * Some of what is changed on one tab is written on the forms: how each
+ * form is practised (Exercises), what a sentence's blanks ask for and agree
+ * with (In sentences / Blanks), and the description, kept on the first
+ * form (More on an advanced card, Basic on a basic one). Those are taken
+ * off the forms and counted on their own tab.
  */
-function byTab(written: ReturnType<typeof writtenCard>, clue: string, capitals: boolean | null): Record<CardTab, string> {
+export function byTab(written: ReturnType<typeof writtenCard>, clue: string, capitals: boolean | null, advanced = true): Record<CardTab, string> {
   const { forms, name, category, decks: modules, examples, uses, sentence, note, stripped, drill, fills, ref, spread, scene } = written;
-  const bare = (forms as Record<string, any>[]).map(({ ask, lend, ...rest }) => rest);
-  const practice = (forms as Record<string, any>[]).map((f) => [f.ask, f.lend]);
+  const all = forms as Record<string, any>[];
+  const elsewhere = ["ask", "lend", "tenses", "agrees", "wish", DESC, DESC_EN];
+  const bare = all.map((f) => {
+    const rest = { ...f };
+    for (const k of elsewhere) delete rest[k];
+    return rest;
+  });
+  const practice = all.map((f) => [f.ask, f.lend]);
+  const blanks = all.map((f) => [f.tenses, f.agrees, f.wish]);
+  const described = all.map((f) => [f[DESC], f[DESC_EN]]);
   const { sceneKind, ...sceneRest } = scene || ({} as Record<string, any>);
   return {
-    overview: JSON.stringify([name, modules, bare.slice(0, 1)]),
-    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, uses, sentence, note, stripped, scene ? sceneRest : null, clue, capitals, fills, ref, spread]),
+    overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described]),
+    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, uses, sentence, note, scene ? sceneRest : null]),
+    sentences: JSON.stringify([fills, ref, spread, stripped, blanks]),
+    more: JSON.stringify([clue, capitals, advanced ? described : null]),
     exercises: JSON.stringify([practice, drill]),
     settings: "",
   };
+}
+
+/*
+ * The tabs a card shows, in order (0.755). A basic card is its word and its
+ * exercises; an advanced word or phrase has all five; a sentence has no More,
+ * since nothing on it belongs there; a conversation or text has its turns
+ * and nothing about blanks. Never a tab with nothing on it while editing.
+ */
+export function tabsFor(advanced: boolean, shape: CardShape): [CardTab, string, string][] {
+  const tabs: [CardTab, string, string][] = [["overview", "Basic", "cards"]];
+  if (advanced) {
+    tabs.push(["content", "Content", "tune"]);
+    if (shape !== "scene") tabs.push(["sentences", shape === "sentence" ? "Blanks" : "In sentences", "group"]);
+    if (shape === "word") tabs.push(["more", "More", "more"]);
+  }
+  tabs.push(["exercises", "Exercises", "school"]);
+  return tabs;
 }
 
 /*
@@ -11126,7 +11161,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
      does not change. It is the card's own answer where there is a card,
      and the answer given before this opened where there is not. */
   /* What the card was saved as, or what it was started as. A saved card's
-     type is settled; a new one's is picked on the Advanced tab. */
+     type is settled; a new one's is picked on the Content tab. */
   const base = card ? shapeOf(card) : making;
   const typeLocked = !!(card && card.id);
   const [picked, setPicked] = useState<CardShape>(base);
@@ -11243,7 +11278,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
    * Measured through writtenCard, the same function that writes the save,
    * so what counts as a change is exactly what a save would send.
    */
-  const pieces = byTab(written(), meanings ? clue.trim() : "", asksCapitals ? capitals : null);
+  const pieces = byTab(written(), meanings ? clue.trim() : "", asksCapitals ? capitals : null, advanced);
   const snapshot = JSON.stringify(pieces);
   const [savedAs, setSavedAs] = useState(snapshot);
   /* What a Save sent, kept until the card comes back saved — the screen
@@ -11319,21 +11354,18 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
 
   /* The tabs. Always opened on the first, which says what the card is. */
   const [tab, setTab] = useState<CardTab>("overview");
-  /* Basic, then Advanced while the box is ticked — see opensAdvanced. What
-     was on a Settings tab of its own is at the foot of Advanced. */
-  /* Each with its icon, over its name, in the one segmented track — see
-     .at-cardtabs. */
-  const tabList: [string, string, string][] = [
-    ["overview", "Basic", "cards"],
-    ...(advanced ? [["content", "Advanced", "tune"] as [string, string, string]] : []),
-    ["exercises", "Exercises", "school"],
-  ];
-  /* Unticked while looking at the Advanced tab: back to Basic. */
-  const shownTab: CardTab = !advanced && (tab === "content" || tab === "settings") ? "overview" : tab;
+  /* Basic, then — while the box is ticked, see opensAdvanced — Content, In
+     sentences (Blanks on a sentence) and More, as the card has them; then
+     Exercises. See tabsFor. */
+  const tabList = tabsFor(advanced, shape);
+  /* A tab the card no longer has — the box unticked, or the kind of card
+     changed while looking at it: back to Basic. */
+  const shownTab: CardTab = tabList.some(([k]) => k === tab) ? tab : "overview";
+  const has = (k: CardTab) => tabList.some(([t]) => t === k);
   /*
    * A dot on a tab with something on it the teacher should know about while
    * looking at another: a change not yet saved, or a line saying what is in
-   * the way of saving. One Save covers all four tabs, so without it a field
+   * the way of saving. One Save covers every tab, so without it a field
    * changed two tabs back, or a missing English, would be out of sight.
    *
    * Which tab has a change is read off the same snapshot the Save buttons
@@ -11346,6 +11378,8 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   const panels = {
     overview: useRef<HTMLDivElement | null>(null),
     content: useRef<HTMLDivElement | null>(null),
+    sentences: useRef<HTMLDivElement | null>(null),
+    more: useRef<HTMLDivElement | null>(null),
     exercises: useRef<HTMLDivElement | null>(null),
     settings: useRef<HTMLDivElement | null>(null),
   };
@@ -11473,7 +11507,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               One editor, whichever kind of card this is. Told apart here
               and nowhere else: every block draws what it is handed, and
               which blocks that is, is each editor's list. */}
-          {advanced && (
+          {has("content") && (
           <TabPanel id="content" tab={shownTab} locked={locked} panel={panels.content} onLockedTap={viewOnly}>
             {/* The type and subtype first: everything below follows from
                 them. */}
@@ -11505,30 +11539,40 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               <WordEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
             )}
             </div>
-            {/* ---- What most cards never need ----
-                The other meanings of its word and the clue that tells them
-                apart, how its English is capitalised, and how other cards'
-                blanks reach it. A scene has none of these. */}
-            {meanings && <DescriptionBlock word={word} lang={lang} alone={written().forms.length <= 1} />}
-            {!scene && (
-              <>
-                {meanings && (
-                  <MeaningsBlock
-                    lang={lang}
-                    selfId={selfId}
-                    lead={word.forms[0] || {}}
-                    allCards={allCards}
-                    clue={clue}
-                    onClue={setClue}
-                    canAdd={canSave && !busy}
-                    onAnother={(which) => save(which)}
-                    onOpen={onOpenCard}
-                  />
-                )}
-                {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
-                <BlanksBlock word={word} lang={lang} />
-              </>
+          </TabPanel>
+          )}
+
+          {/* ---- In sentences, or Blanks on a sentence ----
+              How other cards' blanks reach this one — its groups and a
+              name for this exact card — or, on a sentence, its own blanks.
+              A scene has none. */}
+          {has("sentences") && (
+          <TabPanel id="sentences" tab={shownTab} locked={locked} panel={panels.sentences} onLockedTap={viewOnly}>
+            <BlanksBlock word={word} lang={lang} />
+          </TabPanel>
+          )}
+
+          {/* ---- More: what most cards never need ----
+              The word's description, the other meanings of its word and
+              the clue that tells them apart, and how its English is
+              capitalised. Only on a word or phrase. */}
+          {has("more") && (
+          <TabPanel id="more" tab={shownTab} locked={locked} panel={panels.more} onLockedTap={viewOnly}>
+            {meanings && <DescriptionBlock word={word} lang={lang} alone={written().forms.length <= 1} className="at-formblock" />}
+            {meanings && (
+              <MeaningsBlock
+                lang={lang}
+                selfId={selfId}
+                lead={word.forms[0] || {}}
+                allCards={allCards}
+                clue={clue}
+                onClue={setClue}
+                canAdd={canSave && !busy}
+                onAnother={(which) => save(which)}
+                onOpen={onOpenCard}
+              />
             )}
+            {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
           </TabPanel>
           )}
 

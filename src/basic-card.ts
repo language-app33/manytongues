@@ -4,8 +4,9 @@
  * A quick card is a word or phrase with one form, in no sentence and no
  * scene: a name, the word and its English, and its decks, all on the card
  * screen's first tab. Everything else — the type, the subtype, more forms,
- * blanks, other meanings — is on the Advanced tab, which is there only
- * while "Build an advanced card" is ticked. The owner's design, 0.515.
+ * blanks, other meanings — is on the tabs after it (Content, In sentences
+ * or Blanks, and More since 0.755), which are there only while "Build an
+ * advanced card" is ticked. The owner's design, 0.515.
  *
  * Kept apart from the card editor so the rules can be tested on their own.
  */
@@ -74,7 +75,7 @@ export function opensAdvanced(card: Card | null | undefined): boolean {
 
 /*
  * What a basic card is saved as: the card's own word and nothing the
- * Advanced tab holds. Whatever was written there and is still in the draft
+ * other tabs hold. Whatever was written there and is still in the draft
  * — the teacher unticked the box — goes with this save, which the line
  * under the box says beforehand (see droppedByBasic).
  */

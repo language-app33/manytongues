@@ -541,7 +541,7 @@ its play buttons resolve to "missing" rather than fetching.
   theme, language, lock`.
   Use these rather than glyph characters. `filter` (a funnel, 0.735) is for
   a button that narrows a list; `tune` (the sliders) is for settings — a
-  course's Exercises tab, a card's Advanced tab, the admin space.
+  course's Exercises tab, a card's Content tab, the admin space.
 - **`plural(n, noun)`** — `plural(3, "card")` → `"3 cards"`. Use it instead of
   writing `${n} card${n === 1 ? "" : "s"}`.
 - **`localIdFor(cardId)` / `serverCardId(item)`** — a card has two names,

@@ -25,7 +25,7 @@ test("anything the basic form would not show opens it as advanced", () => {
   assert.ok(opensAdvanced(word({ sentence: true, forms: [{ ar: "x {{noun}}", en: "x {{noun}}", lat: "" }] })));
 });
 
-test("a basic card is saved as its word and nothing from the Advanced tab", () => {
+test("a basic card is saved as its word and nothing from the other tabs", () => {
   const main = { ar: "nhà", en: "house", lat: "" };
   const written = /** @type {any} */ ({
     forms: [main, { ar: "nhà nhỏ", en: "little house", lat: "" }],

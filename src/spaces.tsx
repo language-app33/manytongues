@@ -5141,7 +5141,7 @@ type NumberPart = {
   /** Its full name, for a sentence about it: "Numbers · 0 to 9". */
   label: string;
   builtin: "numbers";
-  /* As the entry shows itself among a deck's cards (0.755, the owner's
+  /* As the entry shows itself among a deck's cards (0.756, the owner's
      word set card): a short name in the card's own place, its first few
      words where a card has its word, whether its words are still to be
      written, and what a tap opens. */
@@ -7171,7 +7171,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * A card being started: which decks it is going into, and which language
    * it is in, both known by the time the button is pressed or asked for
    * first where they are not. It opens straight onto the Basic tab as a
-   * word; a sentence or a scene is chosen on the Advanced tab — see
+   * word; a sentence or a scene is chosen on the Content tab — see
    * opensAdvanced in card-editor.tsx.
    */
   const setMaking = (m: { decks: string[]; lang?: LangId } | null) => {
@@ -7257,7 +7257,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
-  /* And when a module of the space is open (0.755): its number entries
+  /* And when a module of the space is open (0.756): its number entries
      show the first words of the set its course uses, which may be another
      teacher's. Quietly: the entries say less without it, nothing breaks. */
   useEffect(() => {
@@ -7843,7 +7843,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      from one bin on a tile would be the easiest mistake on the screen, and
      Select still reaches them for a teacher who means it. */
   /* How many of a language's pronouns are still to write, said on the
-     set's own tile and row (0.755, the owner's 4a) rather than in a notice
+     set's own tile and row (0.756, the owner's 4a) rather than in a notice
      above the list. */
   const pronounsLeft = (group: PronounGroup) => {
     const lang = languages[group.lang as LangId];
@@ -7851,7 +7851,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     return Math.max(0, total - group.members.length);
   };
   /* Edit, and whatever a list adds, behind three dots as on any card
-     (0.755, the owner's 6a) — where an outlined pencil and a wide minus
+     (0.756, the owner's 6a) — where an outlined pencil and a wide minus
      bar were. `corner` stands in for the dots while a removal is under
      way. "Word set" is a quiet line at the foot, no longer a gold label. */
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
@@ -7927,7 +7927,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
       if (isNumberPart(c)) {
-        /* A row like any card's (0.755, the owner's 2a): its name where a
+        /* A row like any card's (0.756, the owner's 2a): its name where a
            card's meaning is, "Word set" under it, its first words on the
            right, and its three dots. */
         return {
@@ -10293,7 +10293,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       const clock = sys && systems ? systems.times.find((t) => t.languageId === langId && t.numberSystemId === sys.id) || null : null;
       return { owner: "", sys, clock };
     })();
-    /* A part's first few words, where a card shows its word (0.755, the
+    /* A part's first few words, where a card shows its word (0.756, the
        owner's 3a): "không, một, hai, ba…". None where any of them cannot
        be said yet — a tile showing half a set would read as written. */
     const firstWords = (r: { kind: string; from: number; to: number; marks?: number[]; style?: "colloquial" | "exact"; period?: boolean }): string | null => {
@@ -10325,7 +10325,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* What reaches no student yet, as the server reads it — see
        partsWaiting there — in the parts there are now. */
     const waitingNow = new Set(partsNow((d.partsWaiting || []).filter((p: string) => (d.parts || []).includes(p))));
-    /* A tap opens the set's words (0.755, the owner's 5a): the course's
+    /* A tap opens the set's words (0.756, the owner's 5a): the course's
        set where it is another teacher's, which any teacher here can edit,
        or the teacher's own; and where there is neither yet, the space's
        word sets to choose one from, as the notice that stood above the
@@ -10364,7 +10364,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* The module's language as its cards are drawn in it, for the
        direction and the lettering of a set's words. */
     const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
-    /* A number part among the cards, drawn as a card is (0.755, the
+    /* A number part among the cards, drawn as a card is (0.756, the
        owner's 1a): its name, its first words, "Word set" quietly at the
        foot — or that its words are still to write — and three dots. */
     const numberTile = (n: NumberPart, corner: Node) => (
@@ -10418,7 +10418,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       label: `Remove from this ${kindW}`, icon: "remove", onClick: () => removeFromModule(d, [it]),
     });
     const manageMenu = (it: any) => leaving.has(it.id) ? removeBtn(it) : cardMenu(it, [removeItem(it)], false);
-    /* A word set's three dots on the module's screen (0.755, the owner's
+    /* A word set's three dots on the module's screen (0.756, the owner's
        6a): open its words, and Remove, where a wide minus bar was. */
     const setMenu = (it: any) => leaving.has(it.id)
       ? removeBtn(it)
@@ -10662,7 +10662,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
-            {/* No notices above the list since 0.755 (the owner's 4a): a
+            {/* No notices above the list since 0.756 (the owner's 4a): a
                 number part still to write, and pronouns still to write,
                 say so on their own tile and row, which a tap opens. */}
         <ItemList

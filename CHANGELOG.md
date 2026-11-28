@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.755 — 28 November 2026
+## 0.756 — 28 November 2026
 
 **A word set looks like a card.** On a unit's or a deck's Cards tab, a
 word set such as the numbers 0 to 9 now sits among the cards in the same
@@ -44,6 +44,40 @@ millions"), which have no figures to shorten.
 **To check by hand.** On a phone, in a module of the space whose course
 uses another teacher's numbers: that the tile shows that teacher's words,
 and a tap opens their set.
+
+## 0.755 — 28 November 2026
+
+**A card's Advanced tab is split in three.**
+
+- **The Advanced tab is gone.** An advanced word or phrase now has five
+  tabs: **Basic, Content, In sentences, More, Exercises.**
+  - **Content** holds what the card is (its type and kind of word) and
+    its forms, and nothing else.
+  - **In sentences** holds "Use in sentences": the card's groups and "A
+    name for this exact card".
+  - **More** holds what most cards never need: the description, the
+    other meanings of its word with the clue, and capital letters.
+- **A sentence has four tabs: Basic, Content, Blanks, Exercises.** Its
+  blanks ("Blanks in this sentence") have the Blanks tab to themselves.
+  There is no More tab, since nothing on a sentence belongs there.
+- **A conversation or text has three: Basic, Content, Exercises.**
+- A basic card is unchanged: Basic and Exercises.
+- Nothing on the old tab was dropped, and each part looks as it did. The
+  Exercises tab is unchanged.
+- Unticking "Build an advanced card" while on one of the new tabs takes
+  you back to Basic, as before. The warning under the box now says what
+  would be dropped "from the other tabs".
+- A card being read has the same tabs as when it is edited.
+
+**Trade-off.** Five tabs do not fit across a phone: on a word the row
+slides sideways and Exercises starts just out of sight, with the fade at
+the right edge showing there is more. Something on More or In sentences
+is now a tap further away than scrolling down was.
+
+**To check by hand.** On a phone: that the five tabs of a word are easy
+to reach and Exercises is found by sliding the row; that a clue typed on
+More and a group added on In sentences are saved; and a sentence's Blanks
+tab.
 
 ## 0.754 — 28 November 2026
 
