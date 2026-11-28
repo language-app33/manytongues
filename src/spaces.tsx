@@ -7157,7 +7157,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * A card being started: which decks it is going into, and which language
    * it is in, both known by the time the button is pressed or asked for
    * first where they are not. It opens straight onto the Basic tab as a
-   * word; a sentence or a scene is chosen on the Advanced tab — see
+   * word; a sentence or a scene is chosen on the Content tab — see
    * opensAdvanced in card-editor.tsx.
    */
   const setMaking = (m: { decks: string[]; lang?: LangId } | null) => {
@@ -10369,7 +10369,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen
-        /* Its name is the bar's title (0.755, the owner's 4c), on up to
+        /* Its name is the bar's title (0.756, the owner's 4c), on up to
            two lines and cut short past them; what it is, a deck or a unit,
            opens the line of facts under the bar. */
         title={d.title}
@@ -10396,7 +10396,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             label={`More for this ${kindW}`}
             title={d.title}
             items={[
-              /* Rename first (0.755, the owner's 2a): the name is the bar's
+              /* Rename first (0.756, the owner's 2a): the name is the bar's
                  title, with no pencil beside it. */
               { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
               /* The course picker, once the unit is in a course: the
@@ -10417,7 +10417,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             {/* Under the name in the bar: what it is and its language, and,
                 only when some of it sends students nothing, why (0.563).
                 Then who made it and who last changed it, quieter, on every
-                tab (0.755, the owner's 1c, 3a, 5a, 7b). How many cards it
+                tab (0.756, the owner's 1c, 3a, 5a, 7b). How many cards it
                 holds is said once, over the list. */}
             <div className="at-formblock at-namedhead" data-el="module-head">
               {editing ? null : (
@@ -10894,7 +10894,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
          is for under the heading. Nothing here waits for Edit: a deck added
          or taken out is saved as it is tapped. */
       <Screen
-        /* Its name is the bar's title, as a module's is (0.755, the
+        /* Its name is the bar's title, as a module's is (0.756, the
            owner's 8a): up to two lines, cut short past them. */
         title={c.title}
         scrollKey={c.id}
@@ -10914,7 +10914,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             <Notice kind="error">{error}</Notice>
             {/* Under the name in the bar: that it is a course, its language,
                 how many students and how many modules, above the tabs so it
-                shows on all three (0.755, the owner's 9a). */}
+                shows on all three (0.756, the owner's 9a). */}
             <div className="at-formblock at-namedhead" data-el="course-head">
               {courseDraft === null ? (
                 <div className="at-formrole">

@@ -974,7 +974,7 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
    closes up on the strip, and the panel's first part sits under the strip
    with no rule, so there is no double rule and no wide gap either side. */
 .at-screen.cardform .at-formblock:has(+ .at-tabsq) { padding-bottom:12px; }
-/* A screen whose title is a name (0.755): a module's and a course's. The
+/* A screen whose title is a name (0.756): a module's and a course's. The
    name is the bar's title, so it wraps onto a second line rather than
    being cut at the first, and past two lines it is cut short; Rename shows
    it whole. Back and the three dots stay level with it. */

@@ -123,7 +123,7 @@ const ICONS: Record<string, string> = {
   englishLittle:
     "M2 4h5v2H4v3H2zM17 4h5v5h-2V6h-3zM22 20h-5v-2h3v-3h2zM2 20v-5h2v3h3v2zM6.5 8H11v1.6H8.3v1.6h2.4v1.6H8.3v1.6H11V16H6.5zM12.5 8h1.7l2.3 4.4V8h1.7v8h-1.7l-2.3-4.4V16h-1.7z",
   /* A funnel: Filter, everywhere (0.735, the owner's 4a). `tune` stays for
-     settings: the Exercises tab, a card's Advanced tab. */
+     settings: the Exercises tab, a card's Content tab. */
   filter: "M4.25 5.61C6.27 8.2 10 13 10 13v6c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-6s3.72-4.8 5.74-7.39c.51-.66.04-1.61-.79-1.61H5.04c-.83 0-1.3.95-.79 1.61z",
   tune:
     "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",

@@ -5508,7 +5508,7 @@ const wordKindSaid = () => {
 const thisCardBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-formblock")]
   .find((b) => /^This card$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()))
   || null);
-/* And "What it is", at the head of the Advanced tab since 0.515: the type,
+/* And "What it is", at the head of the Advanced tab since 0.515, of the Content tab since 0.755: the type,
    the subtype and what follows from it. */
 const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-formblock")]
   .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()))
@@ -5516,7 +5516,7 @@ const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-f
 /* The questions it asks, in the order it asks them. */
 const thisCardAsks = () => {
   /* Since 0.515 the name is on the Basic tab and the type and subtype head
-     the Advanced tab, under "What it is": read as one list, in that order. */
+     the Content tab (Advanced before 0.755), under "What it is": read as one list, in that order. */
   const kind = [...document.querySelectorAll(".at-formblock")]
     .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
   return [thisCardBlock(), kind].filter(Boolean)
@@ -5535,7 +5535,7 @@ const formRows = () => [...document.querySelectorAll(
    radio rows, looked for wherever they are drawn. */
 const openWordKind = async () => {
   if (formRows().length) return;
-  /* The subtype is on the Advanced tab since 0.515, there only while
+  /* The subtype is on the Content tab (Advanced from 0.515 to 0.754), there only while
      "Build an advanced card" is ticked. */
   const box = [...document.querySelectorAll(".at-tickrow")]
     .find((r) => /Build an advanced card/.test(r.textContent || ""));
@@ -5884,12 +5884,20 @@ const openPronounTables = async () => {
      "Build an advanced card" over the card's name (0.517), the word itself
      and its decks. What
      kind of card it is — word, sentence or scene — is asked only of a
-     teacher building an advanced card, on the Advanced tab. */
+     teacher building an advanced card, on the Content tab. */
   const advancedBox = () => /** @type {any} */ ([...document.querySelectorAll(".at-tickrow")]
     .find((r) => /Build an advanced card/.test(r.textContent || "")) || null);
   const advancedTick = () => /** @type {any} */ ((advancedBox() || document.createElement("div")).querySelector("input"));
   const tabNames = () => [...document.querySelectorAll('.at-screen.over [role="tab"]')]
     .map((t) => (t.textContent || "").trim());
+  /* Which tab is showing, and which tab's panel a thing is drawn in — the
+     panels are named by their ids: content, sentences, more (0.755). */
+  const tabNow = () => (([...document.querySelectorAll('.at-screen.over [role="tab"]')]
+    .find((t) => t.getAttribute("aria-selected") === "true") || {}).textContent || "").trim();
+  const panelOf = (/** @type {Element | null | undefined} */ el) =>
+    ((el && el.closest('[role="tabpanel"]')) || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+  const headedBlock = (/** @type {RegExp} */ re) => [...document.querySelectorAll(".at-screen.over .at-formblock")]
+    .find((b) => re.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim())) || null;
   check("New card opens straight onto a basic card, with no question first",
     !document.querySelector('[role="radiogroup"][aria-label="What kind of card is this?"]') &&
       !!advancedTick() && !advancedTick().checked && tabNames().join("|") === "Basic|Exercises",
@@ -5968,7 +5976,7 @@ const openPronounTables = async () => {
   }
   const typeRows = () => [...document.querySelectorAll(
     '[role="radiogroup"][aria-label="What type of card"] .at-tickrow')];
-  /* Ticking the box opens the Advanced tab, whose first question is the
+  /* Ticking the box opens the Content tab, whose first question is the
      type; picking one there makes the card that kind. */
   const pickCardKind = async (/** @type {RegExp} */ want) => {
     if (advancedTick() && !advancedTick().checked) {
@@ -5976,7 +5984,7 @@ const openPronounTables = async () => {
       await sleep(250);
     }
     const tab = [...document.querySelectorAll('.at-screen.over [role="tab"]')]
-      .find((t) => /^Advanced$/.test((t.textContent || "").trim()));
+      .find((t) => /^Content$/.test((t.textContent || "").trim()));
     click(tab);
     await sleep(200);
     const row = typeRows().find((r) => want.test((r.textContent || "").trim()));
@@ -6007,6 +6015,11 @@ const openPronounTables = async () => {
     talkText.slice(0, 100) || "(no editor open)");
   check("and the screen is named for what is being made",
     screenTitle() === "Create card", screenTitle() || "(no title)");
+  /* What was the Advanced tab is three since 0.755; a scene has neither
+     of the two new ones. */
+  check("a scene has three tabs: Basic, Content, Exercises",
+    tabNames().join("|") === "Basic|Content|Exercises" && tabNow() === "Content",
+    `${tabNames().join("|")} · on ${tabNow()}`);
 
   /* A scene is a conversation or a text, asked the way a word's subtype
      is, and nothing is chosen for the teacher. */
@@ -6084,6 +6097,44 @@ const openPronounTables = async () => {
   await newCard();
   await pickCardKind(/^Word or phrase/);
   await pickKind(/^Noun/);
+  /* ---- an advanced word's five tabs (0.755) ----
+     Content holds what it is and its forms; In sentences its groups and
+     exact name; More its description, meanings and capitals. */
+  check("an advanced word has five tabs: Basic, Content, In sentences, More, Exercises",
+    tabNames().join("|") === "Basic|Content|In sentences|More|Exercises",
+    tabNames().join("|"));
+  check("and Content holds What it is and the forms, and nothing about sentences or meanings",
+    panelOf(kindBlock()) === "content" && panelOf(headedBlock(/^Forms$/)) === "content" &&
+      !headedBlock(/^Use in sentences$/)?.closest('[aria-label="content"]') &&
+      !headedBlock(/^Meanings$/)?.closest('[aria-label="content"]'),
+    `What it is on ${panelOf(kindBlock()) || "none"} · Forms on ${panelOf(headedBlock(/^Forms$/)) || "none"}`);
+  check("its groups and exact name are on the In sentences tab",
+    panelOf(headedBlock(/^Use in sentences$/)) === "sentences",
+    panelOf(headedBlock(/^Use in sentences$/)) || "(no Use in sentences)");
+  check("and its description, meanings and capital letters are on More",
+    panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) === "more" &&
+      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
+    ["Description", "Meanings", "Capital letters"].map((h) =>
+      `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
+  {
+    /* Unticked while on one of the new tabs, the card is basic and the
+       screen goes back to Basic; ticked again, the tabs come back. */
+    const tabNamed = (/** @type {string} */ n) => [...document.querySelectorAll('.at-screen.over [role="tab"]')]
+      .find((t) => (t.textContent || "").trim() === n);
+    for (const n of ["In sentences", "More", "Content"]) {
+      click(tabNamed(n));
+      await sleep(150);
+      click(advancedTick());
+      await sleep(250);
+      check(`unticking the advanced box while on ${n} goes back to Basic`,
+        tabNames().join("|") === "Basic|Exercises" && tabNow() === "Basic",
+        `${tabNames().join("|")} · on ${tabNow()}`);
+      click(advancedTick());
+      await sleep(250);
+    }
+    click(tabNamed("Content"));
+    await sleep(150);
+  }
   {
     await pickToggle("Person, animal or thing", "Animal");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
@@ -6169,7 +6220,7 @@ const openPronounTables = async () => {
       formFolds().map((b) => b.getAttribute("aria-expanded")).join(" | ") || "(no folds)");
   }
   openFormsAsDrawn = true;
-  check("which asks the type on the Advanced tab, free until the card is saved",
+  check("which asks the type on the Content tab, free until the card is saved",
     typeRows().length === 3 && /It cannot be changed once the card is saved/.test(document.body.textContent || ""),
     `${typeRows().length} types`);
   /* And, underneath, what kind of word it is — which is a second question
@@ -6622,6 +6673,11 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
+  /* No More on a sentence: nothing on it belongs there (0.755). */
+  check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
+    tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
+      panelOf(headedBlock(/^Blanks in this sentence$/)) === "sentences",
+    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks in this sentence$/)) || "none"}`);
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");
@@ -10036,7 +10092,7 @@ const openPronounTables = async () => {
   check("and the same filter, still in force",
     !!document.querySelector(".at-listbar .at-filterbtn.on") && /^In 1 module$/.test(((document.querySelector(".at-filterchip") || {}).textContent || "").trim()),
     [...document.querySelectorAll(".at-filterbtn, .at-filterchip")].map((b) => (b.textContent || "").trim()).join(" | "));
-  /* Laid out like a card's screen. Since 0.755 (the owner's 4c) the
+  /* Laid out like a card's screen. Since 0.756 (the owner's 4c) the
      deck's own name is the bar's title, and Rename, Export and Delete are
      behind three dots beside it (the owner's 2a); no pencil, and no Edit
      floating in the corner. */
@@ -10143,7 +10199,7 @@ const openPronounTables = async () => {
       !!moduleSheet() && !must(moduleSheet(), "the deck").querySelector(".at-fab") &&
         !must(moduleSheet(), "the deck").querySelector('[aria-label="Export this deck"]'),
       moduleSheet() ? "an Edit or Export is still there" : "(no deck screen)");
-    check("and who made it, where that is known, is under that line, above the tabs, and not at the foot (0.755)",
+    check("and who made it, where that is known, is under that line, above the tabs, and not at the foot (0.756)",
       (() => {
         const m = moduleSheet();
         if (!m) return false;
@@ -14121,7 +14177,7 @@ const openPronounTables = async () => {
   const heads = [...courseScreen0().querySelectorAll(".at-formnum")].map((h) => (h.textContent || "").trim());
   const courseBar = ((courseScreen0().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
   const headLine = ((courseScreen0().querySelector('[data-el="course-head"] .at-formrole') || {}).textContent || "").trim();
-  /* Since 0.755 (the owner's 8a, 9a) the name is the bar's title, and the
+  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title, and the
      line under it starts with Course. */
   check("a course's name is the bar's title, with Course, its language, students and modules under it",
     courseBar === "Arabic 101" && /^Course · Palestinian Arabic · 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
