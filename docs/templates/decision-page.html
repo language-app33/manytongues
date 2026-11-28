@@ -1,0 +1,406 @@
+<!--
+  The decision page: the template for questions and proposals put to the owner.
+
+  CLAUDE.md ("Questions and proposals go in an artifact") says what such a
+  page must do; this file is a page that does it, kept as a worked example
+  (the second round of the teacher's card questions, November 2026). Copy
+  it, do not start from nothing.
+
+  To make a new page:
+    1. Copy this file to the scratchpad and drop this comment.
+    2. Change the <title>, then only the block marked THE CONTENT in the
+       script: PAGE (a new `key` for every version, the title, the lede,
+       the number the first question carries), SETTLED (empty on a first
+       version) and GROUPS (headings, questions, lettered options, `rec`
+       on the recommended one with its one-sentence reason).
+    3. Draw each option's mock-up with the helpers there (phone, tabs,
+       strip, and the m-… classes, which are the app's own look in both
+       themes). An option with nothing to see leaves `mock` out.
+    4. Publish it with the Artifact tool. A follow-up round is the same
+       page published again: move the answered questions into SETTLED with
+       the owner's notes, and let the new ones carry on the numbering.
+
+  What the engine already does, so a new page need not: numbering that runs
+  on across headings, tapping a picture to choose it, the Recommended badge
+  and highlight inside the option, "None of these" and a note box on every
+  question, answers kept across a reload, and one button that copies
+  "8a; 9b: note" to the clipboard and says what it copied or that it could
+  not. It is checked at phone width and in both themes.
+
+  The file has no <html>, <head> or <body> on purpose: the Artifact tool
+  wraps it when it publishes.
+-->
+<title>Decision page template</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Naskh+Arabic:wght@500;700&display=swap">
+<style>
+/* Layout: one reading column; each question is a row of tappable phone mock-ups that wraps to one per row on a phone; a copy bar pinned to the foot. */
+:root {
+  --bg:#F4F6FA; --surface:#FFFFFF; --raised:#EAEEF6; --line:#D2D9E6;
+  --text:#16203A; --soft:#3A4664; --muted:#5F6B85; --faint:#98A2B8;
+  --jade:#1F7A55; --onjade:#FFFFFF; --jade-bg:rgba(31,122,85,.10);
+  --brass:#8A6209; --brass-bg:rgba(138,98,9,.10); --brass-line:rgba(138,98,9,.38);
+  --rose:#B3273C; --well:rgba(20,32,58,.05);
+  --ui: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ar: "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#141A2A; --surface:#1D2436; --raised:#26304A; --line:#313C58;
+  --text:#E9ECF4; --soft:#C6CDDD; --muted:#8C96B0; --faint:#5F6980;
+  --jade:#4FB286; --onjade:#06210F; --jade-bg:rgba(79,178,134,.14);
+  --brass:#E0AE44; --brass-bg:rgba(224,174,68,.12); --brass-line:rgba(224,174,68,.4);
+  --rose:#DF5F72; --well:rgba(0,0,0,.22); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg:#141A2A; --surface:#1D2436; --raised:#26304A; --line:#313C58;
+  --text:#E9ECF4; --soft:#C6CDDD; --muted:#8C96B0; --faint:#5F6980;
+  --jade:#4FB286; --onjade:#06210F; --jade-bg:rgba(79,178,134,.14);
+  --brass:#E0AE44; --brass-bg:rgba(224,174,68,.12); --brass-line:rgba(224,174,68,.4);
+  --rose:#DF5F72; --well:rgba(0,0,0,.22); color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: var(--ui); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 150px; }
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1 { font-size: 30px; font-weight: 900; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0;
+  padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+.lede { color: var(--soft); max-width: 62ch; margin: 10px 0 0; }
+p { margin: 0; }
+
+/* today */
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; }
+.today > div { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.today h3 { font-size: 17px; font-weight: 800; margin: 0; }
+.bars { display: flex; flex-direction: column; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; font-size: 14px; }
+.bar-row b { font-weight: 800; }
+.track { display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  background-image: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / 6)); }
+.bar { height: 14px; border-radius: 0 7px 7px 0; position: relative; }
+.bar.read { background: var(--faint); } .bar.edit { background: var(--jade); }
+.bar span { position: absolute; left: calc(100% + 6px); top: -3px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.key { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.clunk { margin: 0; padding-left: 20px; color: var(--soft); display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.small { font-size: 13px; color: var(--muted); }
+
+/* questions */
+.group { display: flex; flex-direction: column; gap: 32px; }
+.q { display: flex; flex-direction: column; gap: 14px; }
+.q-head { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.q-num { width: 34px; height: 34px; border-radius: 50%; background: var(--text); color: var(--bg); font-weight: 900; display: grid; place-items: center; font-size: 16px; }
+.q-head h3 { font-size: 21px; font-weight: 900; line-height: 1.2; margin: 3px 0 0; text-wrap: balance; }
+.q-head p { color: var(--soft); max-width: 62ch; margin-top: 4px; font-size: 15px; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; align-items: stretch; }
+.opt { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; cursor: pointer;
+  background: var(--surface); border: 2px solid var(--line); position: relative; text-align: left; }
+.opt:focus-visible, .none:focus-visible, .copy:focus-visible { outline: 3px solid var(--jade); outline-offset: 2px; }
+.opt.rec { background: linear-gradient(var(--brass-bg), var(--brass-bg)), var(--surface); border-color: var(--brass-line); }
+.opt[aria-checked="true"] { border-color: var(--jade); box-shadow: 0 0 0 3px var(--jade-bg); }
+.opt-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.letter { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 900; font-size: 14px; background: var(--surface); }
+.opt[aria-checked="true"] .letter { background: var(--jade); border-color: var(--jade); color: var(--onjade); }
+.opt-name { font-weight: 800; font-size: 15px; line-height: 1.25; flex: 1 1 150px; min-width: 0; }
+.badge { font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--brass); color: var(--bg); }
+.chosen { display: none; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--jade); color: var(--onjade); }
+.opt[aria-checked="true"] .chosen { display: inline-block; }
+.why { font-size: 14px; color: var(--soft); }
+.why b { color: var(--brass); font-weight: 800; }
+.q-foot { display: flex; flex-direction: column; gap: 10px; }
+.none { align-self: flex-start; font: inherit; font-weight: 800; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  background: var(--surface); color: var(--text); border: 2px dashed var(--faint); }
+.none[aria-checked="true"] { border-style: solid; border-color: var(--jade); background: var(--jade); color: var(--onjade); }
+.note { font: inherit; font-size: 15px; width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px; resize: vertical;
+  background: var(--surface); color: var(--text); border: 2px solid var(--line); }
+.note::placeholder { color: var(--faint); }
+
+/* phone mock-up, in the app's own look */
+.ph { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; font-size: 12px; line-height: 1.35; color: var(--text); }
+.ph-top { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.ph-back { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 12px; color: var(--soft); flex: none; }
+.ph-title { font-weight: 800; font-size: 13px; flex: 1; }
+.ph-pill { border: 1.5px solid var(--jade); color: var(--jade); font-weight: 800; font-size: 10px; padding: 3px 8px; border-radius: 8px; }
+.ph-tabs { display: flex; gap: 12px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); margin: 0 0 0; font-weight: 700; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.ph-tabs span { padding-bottom: 6px; border-bottom: 2px solid transparent; }
+.ph-tabs .on { color: var(--text); border-color: var(--jade); font-weight: 800; }
+.ph-tabs.five { gap: 8px; font-size: 10.5px; }
+.ph-body { padding: 12px 10px 14px; display: flex; flex-direction: column; gap: 9px; min-height: 250px; }
+.strip .ph-body { display: none; }
+.m-h { font-weight: 900; font-size: 15px; }
+.m-lab { font-weight: 800; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.m-lab.j { color: var(--jade); }
+.m-help { color: var(--muted); font-size: 10.5px; }
+.m-field { background: var(--raised); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 9px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.m-field.dim { opacity: .6; }
+.m-seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; background: var(--raised); align-self: flex-start; font-weight: 800; font-size: 10.5px; }
+.m-seg span { padding: 3px 8px; border-radius: 7px; }
+.m-seg .on { background: var(--jade); color: var(--onjade); }
+.m-seg.dim .on { background: var(--jade-bg); color: var(--text); outline: 1.5px solid var(--jade); }
+.m-box { border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 9px; display: flex; flex-direction: column; gap: 6px; background: var(--well); }
+.m-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.m-row + .m-row, .m-rule { border-top: 1px solid var(--line); padding-top: 7px; }
+.m-ar { font-family: var(--ar); font-size: 16px; font-weight: 700; direction: rtl; }
+.m-ar.big { font-size: 24px; text-align: center; }
+.m-c { text-align: center; }
+.m-it { font-style: italic; color: var(--muted); }
+.m-chip { display: inline-block; border: 1.5px solid var(--brass-line); background: var(--brass-bg); color: var(--brass); font-weight: 800; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; }
+.m-chip.g { border-color: var(--jade); background: var(--jade-bg); color: var(--text); }
+.m-link { color: var(--jade); font-weight: 800; }
+.m-tick { display: flex; gap: 7px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 10px; padding: 7px 8px; }
+.m-tick i { width: 13px; height: 13px; border: 1.5px solid var(--faint); border-radius: 3px; flex: none; margin-top: 1px; }
+.m-tick.dim { opacity: .55; }
+.m-play { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--jade); color: var(--jade); display: grid; place-items: center; font-size: 8px; flex: none; }
+.m-tbl { display: grid; grid-template-columns: auto 1fr auto auto; gap: 7px 8px; align-items: center; }
+.m-tbl .m-lab { align-self: center; }
+.m-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.m-tile { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 7px; font-weight: 800; font-size: 10.5px; }
+.m-tile small { display: block; font-weight: 600; color: var(--muted); font-size: 9.5px; }
+.m-tile.off { border-style: dashed; color: var(--muted); }
+.m-sp { height: 2px; }
+.m-btn { align-self: flex-end; background: var(--jade); color: var(--onjade); font-weight: 800; padding: 6px 12px; border-radius: 10px; font-size: 11px; }
+.m-foot { border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 10.5px; }
+
+/* copy bar */
+.barwrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 2px solid var(--line);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.barin { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.barrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.copy { font: inherit; font-weight: 900; font-size: 15px; letter-spacing: .03em; text-transform: uppercase; padding: 11px 18px; border-radius: 14px; border: 0; cursor: pointer; background: var(--jade); color: var(--onjade); }
+.count { font-size: 14px; color: var(--muted); font-weight: 700; }
+.status { font-size: 14px; font-weight: 700; color: var(--soft); overflow-wrap: anywhere; }
+.status.bad { color: var(--rose); }
+.manual { font: inherit; font-size: 14px; width: 100%; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: var(--text); }
+
+/* settled decisions */
+.settled { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.settled li { display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.settled .s-num { width: 30px; height: 30px; border-radius: 50%; background: var(--jade); color: var(--onjade); font-weight: 900; font-size: 13px; display: grid; place-items: center; }
+.settled .s-q { font-size: 13px; color: var(--muted); font-weight: 700; }
+.settled .s-a { font-weight: 800; font-size: 16px; }
+.settled .s-note { grid-column: 2; font-size: 14px; color: var(--soft); border-left: 3px solid var(--brass-line); padding-left: 10px; }
+.settled .s-note b { color: var(--brass); }
+.m-ans { display: flex; flex-direction: column; gap: 3px; }
+.m-ans .alt { color: var(--muted); }
+.m-ans .alt .m-ar { font-weight: 500; font-size: 14px; }
+.m-more { display: inline-block; border: 1.5px solid var(--line); background: var(--raised); border-radius: 999px; padding: 0 6px; font-weight: 800; font-size: 10px; color: var(--soft); }
+.strips { display: flex; flex-direction: column; gap: 6px; }
+.strips .cap { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1 id="page-title"></h1>
+    <p class="lede" id="page-lede"></p>
+  </header>
+
+  <section class="group" id="settled-wrap" hidden>
+    <h2>Settled so far</h2>
+    <ol class="settled" id="settled"></ol>
+  </section>
+
+  <div id="groups" class="group" style="gap:40px"></div>
+</div>
+
+<div class="barwrap"><div class="barin">
+  <div class="barrow"><button type="button" class="copy" id="copy">Copy my answers</button><span class="count" id="count"></span></div>
+  <div class="status" id="status" role="status"></div>
+  <textarea class="manual" id="manual" rows="2" readonly hidden aria-label="Your answers, to copy by hand"></textarea>
+</div></div>
+
+<script>
+/* =====================================================================
+   THE CONTENT. Everything a new page changes is in this first block:
+   PAGE, SETTLED, and GROUPS (with the mock-up helpers they use).
+   The engine below it draws the page and is not touched.
+   ===================================================================== */
+
+/* A new key for every version of a page, so old answers do not tick new questions. */
+const PAGE = {
+  key: "mt-card-tabs-reading-v2",
+  title: "The teacher's card: second round",
+  lede: "Your first seven answers are kept below. Four more things to decide came out of them. Tap a picture to choose it, add a note if you like, then copy your answers with the button at the foot and paste them into the chat. Nothing is built yet.",
+  /* The number the first new question carries: one more than the last settled one. */
+  start: 8,
+};
+
+/* Earlier decisions: number, the question, what was chosen, the owner's note if any. */
+const SETTLED = [
+  [1, "How should the Advanced tab be split?", "a · Two tabs: the content, and the extras", "Should the blank/tag part be its own tab? And explore different wording than “Words” for the second tab. (Now questions 8 to 10.)"],
+  [2, "Where should “What it is” go?", "a · One line above the forms, opening to change", ""],
+  [3, "What should the new tabs be called?", "c · Content and More", "Wording reopened by the note on 1: see question 9."],
+  [4, "What should a card being read look like past the first tab?", "a · The same tabs, written as plain facts", ""],
+  [5, "How should the forms be shown when reading?", "a · A table, one row per form", "But how would it look when there are many acceptable answers in either language? (Now question 11.)"],
+  [6, "What should happen to empty parts when reading?", "a · Hidden, with one line listing them", ""],
+  [7, "What should the Exercises tab show when reading?", "c · Every exercise as a tile, as today", ""],
+];
+
+/* ---- mock-up pieces, in the app's own look ---- */
+const AR1 = "كِتاب", AR1b = "الكِتاب", AR1c = "كْتاب", AR2 = "كُتُب";
+const tabs = (names, on, cls = "") => `<div class="ph-tabs ${names.length > 4 ? "five" : ""} ${cls}">${names.map((n, i) => `<span class="${i === on ? "on" : ""}">${n}</span>`).join("")}</div>`;
+const phone = (mode, tabHtml, body, cls = "") => `<div class="ph ${cls}" aria-hidden="true">
+  <div class="ph-top"><span class="ph-back">${mode === "edit" ? "✕" : "←"}</span><span class="ph-title">${mode === "edit" ? "Edit card" : "Card"}</span>${mode === "edit" ? "" : `<span class="ph-pill">Published</span>`}</div>
+  ${tabHtml}<div class="ph-body">${body}</div></div>`;
+const strip = (names, on) => phone("edit", tabs(names, on), "", "strip");
+const strips = (rows) => `<div class="strips">${rows.map(([cap, names]) => `<span class="cap">${cap}</span>${strip(names, 1)}`).join("")}</div>`;
+const blanks = `<span class="m-lab j">A name for this exact card</span><div class="m-field">🔑 book <span>✎</span></div>
+  <span class="m-lab j">Groups</span><span class="m-help">Wherever a sentence has a blank for one of these groups, this card can fill it.</span>
+  <span class="m-lab">From the kind of card</span><div><span class="m-chip">noun</span></div>
+  <span class="m-lab">Your groups</span><div><span class="m-chip">thing</span> <span class="m-chip">gift</span> <span class="m-more">+ Add a group</span></div>`;
+const play = `<span class="m-play">▶</span>`;
+const one = (ar, lat, cls = "") => `<span class="${cls}"><span class="m-ar">${ar}</span> <span class="m-it">${lat}</span></span>`;
+const pluralRow = `<span class="m-lab">Plural</span>${one(AR2, "kutub")}<span>books</span>${play}`;
+const T5 = ["Basic", "Content", "Blanks", "More", "Exercises"], T4 = ["Basic", "Content", "More", "Exercises"];
+
+/* The questions, under their headings. Options are lettered in order; `rec`
+   marks the recommended one and holds its one-sentence reason. */
+const GROUPS = [
+  { head: "The tabs", qs: [
+    { title: "Should blanks and groups get a tab of their own?",
+      text: "This is the part called “Use in sentences” today: a name for this exact card, and the groups that let it fill a blank in a sentence. The tab names in these pictures are placeholders until 9 and 10.",
+      opts: [
+        { name: "Yes, a tab of its own", rec: "It is a different job from the rest, and both tabs then fit on one screen with no scrolling.",
+          why: "More keeps description, meanings and capital letters. Costs a fifth tab, which only fits a phone if every name is short.",
+          mock: phone("edit", tabs(T5, 2), `<div class="m-h">Use in sentences</div>${blanks}`) },
+        { name: "No, first on the More tab",
+          why: "Four tabs, with room to spare. More is then about two screens, and blanks and groups share it with three unrelated things.",
+          mock: phone("edit", tabs(T4, 2), `<div class="m-h">Use in sentences</div>${blanks}<div class="m-h m-rule">Description</div><div class="m-h m-rule">Meanings</div><div class="m-h m-rule">Capital letters</div>`) },
+        { name: "Groups move to Basic, beside Modules",
+          why: "Both say where a card belongs. Changes what a basic card is: today a basic card carries no groups, and this would give it them.",
+          mock: phone("edit", tabs(T4, 0), `<div class="m-h">This card</div><span class="m-lab">Card name</span><div class="m-field">book</div><div class="m-h m-rule">Modules</div><div><span class="m-chip g">Lesson 1 ✕</span> <span class="m-more">+ Another module</span></div><div class="m-h m-rule">Groups</div><div><span class="m-chip">noun</span> <span class="m-chip">thing</span> <span class="m-chip">gift</span> <span class="m-more">+ Add a group</span></div>`) },
+      ] },
+    { title: "What should the second tab be called?",
+      text: "It holds the card's own words: a word's forms, a sentence, or a conversation's lines. You picked “Content” in 3 and asked to see other wording.",
+      opts: [
+        { name: "Content", rec: "One name that is true of every kind of card, so the tabs never change from card to card.",
+          why: "Plain and general. Says nothing about what kind of card it is.",
+          mock: strip(T4, 1) },
+        { name: "Named for the kind of card",
+          why: "The most exact: Forms on a word, Sentence on a sentence, Lines on a conversation. The tab's name changes from card to card.",
+          mock: strips([["A word", ["Basic", "Forms", "More", "Exercises"]], ["A sentence", ["Basic", "Sentence", "More", "Exercises"]], ["A conversation", ["Basic", "Lines", "More", "Exercises"]]]) },
+        { name: "Text",
+          why: "Shorter than Content and fits every kind. A single word is an odd thing to call a text.",
+          mock: strip(["Basic", "Text", "More", "Exercises"], 1) },
+        { name: "Details",
+          why: "Follows naturally after Basic. Hard to tell apart from More.",
+          mock: strip(["Basic", "Details", "More", "Exercises"], 1) },
+      ] },
+    { title: "If blanks and groups get their own tab, what is it called?",
+      text: "Skip this if you answer 8 with b or c. Shown with “Content” and “More” around it.",
+      opts: [
+        { name: "Blanks", rec: "The shortest name, and it says what the tab is for: filling blanks in sentences.",
+          why: "The app already says “blank” throughout. Does not mention groups by name.",
+          mock: strip(T5, 2) },
+        { name: "Groups",
+          why: "Names the thing a teacher adds there. Says less about why they would.",
+          mock: strip(["Basic", "Content", "Groups", "More", "Exercises"], 2) },
+        { name: "Tags",
+          why: "Your own word for it. The app calls them groups everywhere else, so either the tab or the rest would need to change.",
+          mock: strip(["Basic", "Content", "Tags", "More", "Exercises"], 2) },
+        { name: "Sentences",
+          why: "Matches today's heading, “Use in sentences”. The longest name, and easy to mistake for a list of sentence cards.",
+          mock: strip(["Basic", "Content", "Sentences", "More", "Exercises"], 2) },
+      ] },
+  ] },
+  { head: "Reading a card", qs: [
+    { title: "In the forms table, how are several accepted answers shown?",
+      text: "The sample here has three accepted spellings of the singular and three accepted English answers. The plural has one of each.",
+      opts: [
+        { name: "One answer per line, the main one first", rec: "Every accepted answer can be read without a tap, and a form with one answer stays one line.",
+          why: "The main answer is dark, the others lighter under it. A form with many answers makes a tall row.",
+          mock: phone("read", tabs(T4, 1), `<div class="m-h">Forms</div><div class="m-box"><div class="m-tbl"><span class="m-lab">Singular</span><span class="m-ans">${one(AR1, "kitaab")}${one(AR1b, "il-kitaab", "alt")}${one(AR1c, "ktaab", "alt")}</span><span class="m-ans"><span>book</span><span class="alt">the book</span><span class="alt">volume</span></span>${play}${pluralRow}</div></div>`) },
+        { name: "The main answer, and a count that opens",
+          why: "Every row stays one line. Costs a tap to see what else is accepted.",
+          mock: phone("read", tabs(T4, 1), `<div class="m-h">Forms</div><div class="m-box"><div class="m-tbl"><span class="m-lab">Singular</span><span>${one(AR1, "kitaab")} <span class="m-more">+2</span></span><span>book <span class="m-more">+2</span></span>${play}${pluralRow}</div></div>`) },
+        { name: "All on the line, separated by slashes",
+          why: "How they are typed today. Long lists wrap untidily, and Arabic and its transliteration drift apart.",
+          mock: phone("read", tabs(T4, 1), `<div class="m-h">Forms</div><div class="m-box"><div class="m-tbl"><span class="m-lab">Singular</span><span><span class="m-ar">${AR1} / ${AR1b} / ${AR1c}</span><br><span class="m-it">kitaab / il-kitaab / ktaab</span></span><span>book / the book / volume</span>${play}${pluralRow}</div></div>`) },
+      ] },
+  ] },
+];
+
+/* =====================================================================
+   THE ENGINE. Draws the page from the block above; no need to edit.
+   ===================================================================== */
+
+document.getElementById("page-title").textContent = PAGE.title;
+document.getElementById("page-lede").textContent = PAGE.lede;
+
+if (SETTLED.length) {
+  document.getElementById("settled-wrap").hidden = false;
+  document.getElementById("settled").innerHTML = SETTLED.map(([n, q, a, note]) =>
+    `<li><span class="s-num">${n}</span><div><div class="s-q">${q}</div><div class="s-a">${a}</div></div>${note ? `<div class="s-note"><b>Your note:</b> ${note}</div>` : ""}</li>`).join("");
+}
+
+let state = { pick: {}, note: {} };
+try { const s = JSON.parse(localStorage.getItem(PAGE.key) || "null"); if (s && s.pick && s.note) state = s; } catch (e) { /* starts empty */ }
+const keep = () => { try { localStorage.setItem(PAGE.key, JSON.stringify(state)); } catch (e) { /* not kept */ } };
+const L = "abcdef";
+const NUMS = [];
+
+let n = PAGE.start - 1;
+GROUPS.forEach((g) => {
+  const sec = document.createElement("section");
+  sec.className = "group";
+  sec.innerHTML = `<h2>${g.head}</h2>`;
+  g.qs.forEach((q) => {
+    n += 1; NUMS.push(String(n));
+    const el = document.createElement("div");
+    el.className = "q";
+    el.innerHTML = `<div class="q-head"><span class="q-num">${n}</span><div><h3 id="q${n}-t">${q.title}</h3><p>${q.text}</p></div></div>
+      <div class="opts" role="radiogroup" aria-labelledby="q${n}-t">${q.opts.map((o, j) => `
+        <div class="opt ${o.rec ? "rec" : ""}" role="radio" tabindex="0" aria-checked="false" data-q="${n}" data-v="${L[j]}" aria-label="${n}${L[j]}: ${o.name}${o.rec ? " (recommended)" : ""}">
+          <div class="opt-top"><span class="letter">${L[j]}</span><span class="opt-name">${o.name}</span>${o.rec ? `<span class="badge">Recommended</span>` : ""}<span class="chosen">Chosen</span></div>
+          ${o.mock || ""}
+          <p class="why">${o.rec ? `<b>Recommended.</b> ${o.rec} ` : ""}${o.why}</p>
+        </div>`).join("")}</div>
+      <div class="q-foot"><button type="button" class="none" role="radio" aria-checked="false" data-q="${n}" data-v="none">None of these</button>
+        <textarea class="note" id="note-${n}" data-q="${n}" rows="1" placeholder="A note on ${n}, if you have one" aria-label="Note on question ${n}"></textarea></div>`;
+    sec.appendChild(el);
+  });
+  document.getElementById("groups").appendChild(sec);
+});
+
+const paint = () => {
+  document.querySelectorAll("[data-v]").forEach((e) => e.setAttribute("aria-checked", String(state.pick[e.dataset.q] === e.dataset.v)));
+  document.getElementById("count").textContent = `${NUMS.filter((k) => state.pick[k]).length} of ${NUMS.length} answered`;
+};
+const choose = (e) => {
+  const q = e.dataset.q, v = e.dataset.v;
+  if (state.pick[q] === v) delete state.pick[q]; else state.pick[q] = v;
+  keep(); paint();
+};
+document.addEventListener("click", (ev) => { const e = ev.target.closest("[data-v]"); if (e) choose(e); });
+document.addEventListener("keydown", (ev) => {
+  const e = ev.target.closest(".opt[data-v]");
+  if (e && (ev.key === " " || ev.key === "Enter")) { ev.preventDefault(); choose(e); }
+});
+document.querySelectorAll(".note").forEach((t) => {
+  t.value = state.note[t.dataset.q] || "";
+  t.addEventListener("input", () => { state.note[t.dataset.q] = t.value; keep(); });
+});
+paint();
+
+/* One short line: "8a; 9b: a note; 10 none of these". */
+const answers = () => NUMS.map((k) => {
+  const p = state.pick[k], note = (state.note[k] || "").trim().replace(/\s+/g, " ");
+  if (!p && !note) return "";
+  return `${k}${p === "none" ? " none of these" : p || ""}${note ? `: ${note}` : ""}`;
+}).filter(Boolean).join("; ");
+
+document.getElementById("copy").addEventListener("click", () => {
+  const status = document.getElementById("status"), manual = document.getElementById("manual");
+  const text = answers();
+  status.className = "status"; manual.hidden = true;
+  if (!text) { status.className = "status bad"; status.textContent = "Nothing chosen yet. Tap a picture first."; return; }
+  const ok = () => { status.textContent = `Copied: ${text}`; };
+  const byHand = () => {
+    manual.hidden = false; manual.value = text; manual.focus(); manual.select();
+    let done = false;
+    try { done = document.execCommand("copy"); } catch (e) { done = false; }
+    if (done) ok(); else { status.className = "status bad"; status.textContent = "Copying didn't work here. The text is selected below: copy it by hand."; }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, byHand);
+  else byHand();
+});
+</script>
