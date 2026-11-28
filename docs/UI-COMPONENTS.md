@@ -66,19 +66,15 @@ A titled block. Replaces the hand-built eyebrow-plus-lede opener.
 `tabs` is an array of `[key, label, iconName]`. Handles `role="tab"`,
 `aria-selected` and `aria-current` so you don't have to.
 
-`tabs, value, onChange, label="Section", dots, counts, dock, quiet`
+`tabs, value, onChange, label="Section", dots, counts, dock`
 
 With `dock` the strip goes to the bar at the foot of the window (a space's
-sections). Without it, it is the one full-width track every page's tabs
-share (0.685): equal parts, an icon over each name, the current one raised.
-`counts` puts a number under a tab's name, only where it helps choose
-(the sentence review). Anything that changes what a page lists is `Tabs`;
+sections). Without it, it is the row every page's tabs share (0.754): names alone,
+close together at the left on a thin rule, a line in the accent colour
+under the current one. Icons are drawn only in the bar. A row too long for
+the width slides sideways. `counts` puts a number after a tab's name, only
+where it helps choose (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
-
-`quiet` (0.752) is an experiment on the card screen only: no track and no
-icons, the names close together at the left on a thin rule, a line in the
-accent colour under the current one. Do not use it elsewhere until the
-owner has decided whether it stays.
 
 A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the

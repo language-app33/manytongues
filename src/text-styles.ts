@@ -246,11 +246,11 @@ export const TEXT_STYLES: [string, TextStyle[]][] = [
       tag: "div",
     },
     {
-      name: ".at-tab2",
-      size: "14px",
-      what: "One tab in the track at the top of a page or card.",
+      name: ".at-tabq",
+      size: "15px",
+      what: "One tab in the row at the top of a page or card.",
       example: "Modules",
-      cls: "at-tab2",
+      cls: "at-tabq",
       tag: "span",
     },
     {

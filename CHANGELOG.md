@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.754 — 28 November 2026
+
+**The quiet tabs, everywhere.**
+
+- **Every set of tabs inside a page now looks like the card screen's.**
+  The quiet tabs tried there in 0.752 replace the old boxed tabs in the
+  other places they appeared: Teaching's Material (Modules / Cards / Word
+  sets), a course (Modules / People / Exercises), Reports (Card reports /
+  Feedback), Super admin's People (All / By space), the sentence review
+  (Waiting / Struck / Approved / All) and Narrow a blank (one tab per
+  blank), and also the tabs on a module's screen. Each is just its name on
+  a thin line, close together at the left, with a short green line under
+  the current one.
+- **The sentence review's numbers sit after each name**, small and grey,
+  rather than under it.
+- **A row too long for the screen slides sideways.** Its right edge fades
+  while there is more to see, and the current tab is always brought into
+  view.
+- The bar at the foot of the window is unchanged.
+
+**Trade-off.** These tabs lose their icons. Each tab is as tall to tap as
+before but only a little wider than its name, and they sit at the left
+rather than sharing the width. On a long row some tabs start out of sight.
+
+**To check by hand.** On a phone: that the names are easy to hit with a
+thumb, and that a sentence with many blanks slides well in Narrow a blank.
+
 ## 0.753 — 28 November 2026
 
 **Calmer calls for attention, tabs inside a module, and names above the

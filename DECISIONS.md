@@ -10187,3 +10187,24 @@ a space's admins, so the server is unchanged.
 
 The cost: a module's courses and quality are a tap further away, and an
 amber dot on a tab is easier to miss than the box it replaces.
+
+## Quiet tabs in every page (0.754)
+
+The quiet tabs tried on the card screen in 0.752 worked, and the owner
+asked for them everywhere tabs appear inside a page. Counts go after the
+name, small and grey (5a), and a row too long for the width slides
+sideways, fading at its right edge while there is more, with the current
+tab scrolled into view (6a). Planned as 0.753; that number had gone out
+already, so it is 0.754.
+
+This replaces "Tabs in a page are one track (0.685)" as the look. Its
+other half still holds: what changes what a page lists is `Tabs`, not
+`Segmented`. `Tabs` lost its `quiet` prop: a page's tabs are always
+`.at-tabsq` / `.at-tabq`, and icons are drawn only in the bar at the foot.
+The `.at-tab2` rules were kept because the bar is built on them; they are
+the one piece of the old look left in the stylesheet. The rule under the
+row is an inset shadow rather than a border, because a scrolling box clips
+what is laid over its border (the current tab's underline). The module and
+course screens' "name over tabs" rules from 0.753 were pointed at the new
+strip. The strip sets its own `scrollLeft` rather than calling
+`scrollIntoView`, which would move the page too.
