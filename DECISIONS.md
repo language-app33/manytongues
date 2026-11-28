@@ -10208,3 +10208,27 @@ what is laid over its border (the current tab's underline). The module and
 course screens' "name over tabs" rules from 0.753 were pointed at the new
 strip. The strip sets its own `scrollLeft` rather than calling
 `scrollIntoView`, which would move the page too.
+
+## A module's and a course's name in the bar (0.755)
+
+The owner found the top of a module's screen clunky: "Deck" in the bar and
+the name as a heading under it, a boxed pencil that dropped onto a row of
+its own under a long name, and wide bands above the name and the tabs. On
+a page of pictures they chose: the name in the bar, two lines at most and
+cut short past them (4c, with that note); the kind in the line of facts
+(1c); Rename behind the three dots (2a); "Made by" under the facts on
+every tab (3a), smaller and fainter (7b); the card count only over the
+list (5a). The course's screen was built the same way and takes the same
+top (8a, 9a: both counts kept, since nothing else on it says them). A
+card's screen has no name over its tabs, so it is left alone (10a). 6b, a
+smaller heading, was overtaken by 4c.
+
+`Screen` was not changed: a screen opts in with the class `named`, and
+`.at-screen.cardform.named` lets the bar's title wrap and clamps it to two
+lines, overriding the card screen's one-line ellipsis. The facts block is
+`.at-namedhead` (`data-el="module-head"` / `"course-head"`) and stays the
+first `.at-formblock`, so the 0.753 rules that close it up on the tabs
+still apply. A course renamed by an administrator still uses the inline
+box, now opened from the three dots; a non-administrator gets no `action`
+at all, rather than an empty menu.
+
