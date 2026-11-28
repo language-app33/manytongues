@@ -66,7 +66,7 @@ A titled block. Replaces the hand-built eyebrow-plus-lede opener.
 `tabs` is an array of `[key, label, iconName]`. Handles `role="tab"`,
 `aria-selected` and `aria-current` so you don't have to.
 
-`tabs, value, onChange, label="Section", dots, counts, dock`
+`tabs, value, onChange, label="Section", dots, counts, dock, quiet`
 
 With `dock` the strip goes to the bar at the foot of the window (a space's
 sections). Without it, it is the one full-width track every page's tabs
@@ -75,7 +75,12 @@ share (0.685): equal parts, an icon over each name, the current one raised.
 (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
 
-A module's screen and a course's (0.752) put the name block above the
+`quiet` (0.752) is an experiment on the card screen only: no track and no
+icons, the names close together at the left on a thin rule, a line in the
+accent colour under the current one. Do not use it elsewhere until the
+owner has decided whether it stays.
+
+A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the
 Courses tab of a module in no course. CSS closes the gap between the name
 and the strip and drops the rule over the panel's first part.
@@ -407,7 +412,7 @@ of the height: To do on Teaching's Home with nothing in it.
 ### `Nudge` and `Heed` — shared.tsx
 `Nudge` is a box with an icon and one warm sentence, for a part of a
 screen that is otherwise bare ("Nobody has joined yet."); `tone="attention"`
-puts it in amber. Since 0.752 something to put right under a heading that
+puts it in amber. Since 0.753 something to put right under a heading that
 already names the section is a `Heed` instead: `lead` is the first words,
 drawn in amber, `children` the rest of the line, and `action` the way to
 fix it, as a dotted button (`.at-deckadd`, with `.at-addwide` for a full

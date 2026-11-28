@@ -8959,7 +8959,7 @@ const openPronounTables = async () => {
     item ? (item.textContent || "").trim() : ((frameNow().querySelector('[data-el="todo"]') || {}).textContent || "(no To do)"));
   check("and Home's button in the bar counts what To do holds",
     /^Home\d+$/.test(((dockTab(/^Home/) || {}).textContent || "").trim()), ((dockTab(/^Home/) || {}).textContent || "(no tab)").trim());
-  /* One quiet list since 0.752 (the owner's 10a, 12a): slim rows, each
+  /* One quiet list since 0.753 (the owner's 10a, 12a): slim rows, each
      with its way to fix it as a link; no box, no amber frame, no green
      button. */
   const todoBox = /** @type {any} */ (frameNow().querySelector('[data-el="todo"]'));
@@ -10049,7 +10049,7 @@ const openPronounTables = async () => {
       moduleHeads().join(" | ") === "Lesson 1",
       moduleHeads().join(" | ") || "(not laid out like the card editor)");
     const thisModule = () => { const m = moduleSheet(); return m && m.querySelector(".at-formblock"); };
-    /* Cards, Courses and Quality are tabs since 0.752 (the owner's 14a),
+    /* Cards, Courses and Quality are tabs since 0.753 (the owner's 14a),
        under the name, which shows on every tab; Cards opens first. */
     const strip = () => { const m = moduleSheet(); return m ? m.querySelector('[role="tablist"]') : null; };
     const tabsNow = () => { const t = strip(); return t ? [...t.querySelectorAll('[role="tab"]')].map((b) => (b.textContent || "").trim()) : []; };
@@ -10067,7 +10067,7 @@ const openPronounTables = async () => {
     check("and the list is straight inside the Cards tab",
       !!panel() && !!must(panel(), "panel").querySelector('[data-el="module-cards"] .at-listbar'),
       "(no list in the Cards tab)");
-    /* The quality is the Quality tab since 0.752: the score and the
+    /* The quality is the Quality tab since 0.753: the score and the
        advice, in the module's own screen; no row and no screen of its own. */
     {
       const qTab = () => { const t = strip(); return t ? [...t.querySelectorAll('[role="tab"]')].find((b) => /Quality/.test(b.textContent || "")) : null; };
@@ -14113,7 +14113,7 @@ const openPronounTables = async () => {
   check("a course's first heading is its name, with its language, students and modules under it",
     heads[0] === "Arabic 101" && /^Palestinian Arabic · 3 students · \d+ modules?$/.test(headLine) && !heads.includes("This course") && !heads.includes("Path"),
     `${heads.join(" | ")} · ${headLine}`);
-  /* Above the tabs since 0.752 (the owner's 16a), so it shows on all
+  /* Above the tabs since 0.753 (the owner's 16a), so it shows on all
      three; and no pencil for a teacher who is not an administrator. */
   const courseHead = courseScreen0().querySelector('[data-el="course-head"]');
   check("and the name and line sit above the tabs, in no tab's panel",
@@ -14390,7 +14390,7 @@ const openPronounTables = async () => {
   click((unitRows().find((x) => /Greetings unit/.test(x.textContent || "")) || document.createElement("div")).querySelector(".at-deckcard"));
   await sleep(600);
   const unitScreen = [...document.querySelectorAll(".at-screen.cardform")].pop();
-  /* Its courses are on its Courses tab since 0.752 (the owner's 14a). */
+  /* Its courses are on its Courses tab since 0.753 (the owner's 14a). */
   click(unitScreen ? [...unitScreen.querySelectorAll('[role="tab"]')].find((t) => /Courses/.test(t.textContent || "")) || null : null);
   await sleep(300);
   const unitText = unitScreen ? (unitScreen.textContent || "").replace(/\s+/g, " ") : "";
@@ -14475,7 +14475,7 @@ const openPronounTables = async () => {
      here there are five modules, so it is gone. */
   check("with five modules, Material's line of explanation is gone",
     !/A module is a group of cards/.test(frame().textContent || ""), "still said");
-  /* A unit in no course (0.740): titled Unit. Since 0.752 (the owner's
+  /* A unit in no course (0.740): titled Unit. Since 0.753 (the owner's
      13a, 14a): an amber dot on its Courses tab, and on that tab one line,
      "Not in a course yet", and a dotted Add to a course; no amber box.
      Empty, two dotted rows, and Restore from a backup file in the screen's

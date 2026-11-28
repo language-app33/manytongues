@@ -10136,8 +10136,25 @@ cost: the script is smaller here (15px times the script's scale, from
 18), and the order on screen is no longer the order in the markup, so a
 screen reader still hears the script before the meaning.
 
+## Quiet tabs, on the card screen only (0.752)
 
-## Calmer calls for attention, tabs in a module (0.752)
+The owner asked to experiment with a calmer, more discreet kind of tabs
+inside screens, starting with the create/edit card screen alone. From
+mock-ups of each option they chose an underline (names on a thin rule, a
+line in the accent colour under the current one), set close together and
+gathered at the left rather than sharing the width, with no icons (their
+4a, 2a, 3b).
+
+This goes against 0.685 above on purpose: tabs in a page are no longer one
+look while the experiment runs. It is a second strip (`.at-tabsq`, asked
+for with `quiet` on `Tabs`) rather than `.at-nav2` restyled under
+`.at-cardtabs`, so the shared track is untouched and the experiment is one
+prop to take out or to spread. What it costs: the targets are as tall as
+before (44px) but only as wide as each name plus 20px, and all on the left;
+and the icons that told the three tabs apart at a glance are gone.
+
+
+## Calmer calls for attention, tabs in a module (0.753)
 
 The owner was shown a second set of proposals after 0.750 and chose:
 (10a) To do as slim rows in one list, each with its fix as a link; (11b)
@@ -10155,9 +10172,9 @@ headings and the "Deck quality" label inside their own tabs are dropped,
 since the tab already says it; on an empty module "Restore from a backup
 file" moves from the dots on the old Cards heading to the screen's own
 three dots; the quality screen is replaced by the tab, not kept beside
-it; the learner's "Join a course" box is unchanged. The release is 0.752,
-not 0.751 as planned, because 0.751 had already gone out with the calmer
-card tiles.
+it; the learner's "Join a course" box is unchanged. The release is 0.753,
+not 0.751 as planned, because 0.751 and 0.752 had already gone out (the
+calmer card tiles, and quiet tabs on the card screen).
 
 `Heed` (in `shared.tsx`) is the one line and dotted button; `Nudge` stays
 for a screen that is otherwise bare. `TodoSection` takes actions as data

@@ -918,7 +918,7 @@ export function Nudge({ icon, tone = "calm", children, action }: {
 
 /* --- Heed ---------------------------------------------------------
    Something to put right, said under a heading that already names the
-   section (0.752): one line, its first words in amber, and the way to fix
+   section (0.753): one line, its first words in amber, and the way to fix
    it as a dotted button. Nudge's box is for a screen that is otherwise
    bare. */
 export function Heed({ lead, children, action }: { lead: Node; children?: Node; action?: Node }) {
@@ -1126,7 +1126,7 @@ export const PlaceContext = createContext<Node>(null);
 /**
  * @param props  Each tab is [key, label, iconName].
  */
-export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false }: {
+export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false, quiet = false }: {
   tabs: [string, string, string?][];
   value?: string;
   onChange: (key: string) => void;
@@ -1142,21 +1142,26 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       rather than at the top of the page. Where there is no bar — the
       component gallery — they stay where they are. */
   dock?: boolean;
+  /** The quiet kind (0.752, an experiment on the card screen only): names
+      alone, set close together at the left on a thin rule, a line in the
+      accent colour under the current one. No track, no icons. */
+  quiet?: boolean;
 }) {
   const slot = useContext(DockContext);
+  const calm = quiet && !(dock && slot);
   const strip = (
-    <div className={dock && slot ? "at-docktabs" : "at-nav2"} data-n={tabs.length} role="tablist" aria-label={label}>
+    <div className={dock && slot ? "at-docktabs" : calm ? "at-tabsq" : "at-nav2"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
         <button
           key={k}
           type="button"
           role="tab"
-          className={`at-tab2${value === k ? " on" : ""}`}
+          className={`${calm ? "at-tabq" : "at-tab2"}${value === k ? " on" : ""}`}
           aria-selected={value === k}
           aria-current={value === k ? "page" : undefined}
           onClick={() => onChange(k)}
         >
-          {icon ? <Icon name={icon} size={18} /> : null}
+          {icon && !calm ? <Icon name={icon} size={18} /> : null}
           {text}
           {counts && k in counts ? <span className="at-tabcount">{counts[k]}</span> : null}
           {dots.includes(k) ? <span className="at-tabdot" aria-label="needs a look" /> : null}

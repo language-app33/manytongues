@@ -1141,7 +1141,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
 - **A deck says how well it is built to be learnt from.** Every module under
   Teaching › Modules carries a quality out of 100, in green from 80,
   amber from 50 and red below; the deck's own page shows it large on its
-  Quality tab (0.752), with the three changes that would raise it most
+  Quality tab (0.753), with the three changes that would raise it most
   folded under it. Teachers only.
   The owner's rules, in `src/module-quality.ts`:
 
@@ -1279,12 +1279,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   something was moved. A module with no cards shows one line and two
   dotted rows, New card and Add existing cards, and its Restore from a
   backup file moves to dots on the Cards heading's line.
-  Since 0.752 the course's name, its line (language · students ·
+  Since 0.753 the course's name, its line (language · students ·
   modules) and, for an administrator, a pencil that renames it
   (`admin-rename-course`) sit above the tabs and show on all three; the
   Modules list starts the first tab.
 
-  **Since 0.752 a module's screen is in tabs**, under its name, pencil
+  **Since 0.753 a module's screen is in tabs**, under its name, pencil
   and line of facts: Cards (the list, with no heading over it), Courses
   (which courses carry it, with an amber dot on the tab while it is in
   none) and Quality (`ModuleQuality`, where a row used to open a screen of

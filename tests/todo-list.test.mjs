@@ -1,7 +1,7 @@
 // @ts-check
 /*
  * To do shows its first three things and keeps the rest behind
- * "Show N more" (0.752). See src/todo-list.ts.
+ * "Show N more" (0.753). See src/todo-list.ts.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

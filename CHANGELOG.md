@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.752 — 28 November 2026
+## 0.753 — 28 November 2026
 
 **Calmer calls for attention, tabs inside a module, and names above the
 tabs.**
@@ -49,6 +49,26 @@ screens. Past three things, the rest of To do is one more tap away too.
 **To check by hand:** on a real phone, Home with four or more things to
 do; a module in no course (the dot, and adding a course clearing it); and
 the Quality tab on a module that has a score.
+
+## 0.752 — 28 November 2026
+
+**Quieter tabs on the card screen, as an experiment.**
+
+- When creating, editing or reading a card, the tabs at the top (Basic,
+  Advanced, Exercises) are now **just their names on a thin line**, close
+  together at the left, with a short green line under the one you are on.
+  The boxed track and the icons are gone from this screen.
+- They take about half the height they did, so more of the card shows.
+  They still stay at the top while the page scrolls.
+- Every other screen's tabs are as they were. This is a trial on one
+  screen, to decide whether the quieter kind should spread.
+
+**Trade-off:** each tab is as tall to tap as before but only as wide as
+its name, and all three sit on the left, so they are a smaller target
+than the old full-width ones.
+
+**To check by hand:** on a phone, that the three names are easy to hit
+with a thumb, in both the light and the dark look.
 
 ## 0.751 — 28 November 2026
 

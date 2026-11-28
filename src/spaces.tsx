@@ -1714,7 +1714,7 @@ export function verifyBackup(file: any) {
 type TodoItem = { key: string; icon: string; text: string; course?: string; module?: string };
 type TodoAction = { label: string; onClick: () => void; quiet?: boolean };
 
-/* One white list since 0.752 (the owner's 10a, 11b, 12a): a slim row per
+/* One white list since 0.753 (the owner's 10a, 11b, 12a): a slim row per
    thing waiting, saying what is missing, its way to fix it a green link.
    The whole row does what its first link does. The first three show; the
    rest wait behind "Show N more". */
@@ -7057,7 +7057,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   });
 
   const [courseView, setCourseView] = useState<any | null>(null);
-  /* A course's new name while an administrator renames it (0.752). */
+  /* A course's new name while an administrator renames it (0.753). */
   const [courseDraft, setCourseDraft] = useState<string | null>(null);
   useEffect(() => { setCourseDraft(null); }, [courseView]);
   /* Which part of the open course is on screen (0.693, the owner's 4b):
@@ -7246,7 +7246,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* The open deck, being edited: null while it is only read. */
   const [moduleDraft, setModuleDraft] = useState<ModuleDraft | null>(null);
   const [discardingModule, setDiscardingModule] = useState(false);
-  /* Which tab the open module's screen is on (0.752, the owner's 14a):
+  /* Which tab the open module's screen is on (0.753, the owner's 14a):
      its cards, its courses, or its quality. */
   const [moduleTab, setModuleTab] = useState("cards");
   /* The panel the green + opens inside a module (0.736): a new card or
@@ -10357,7 +10357,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         action: () => API.deleteModule(d.id),
       });
     };
-    /* The screen's tabs (0.752): Courses only for a module that can be in
+    /* The screen's tabs (0.753): Courses only for a module that can be in
        one, Quality only once there is something to score. */
     const hasQuality = !!openQuality && qualityShown(openQuality);
     const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
@@ -10399,7 +10399,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
               { label: "Export", icon: "download", onClick: () => exportModules([d.id]) },
               /* While the module is empty, restoring from a backup file is
-                 here (0.752): the empty Cards tab holds only its two ways
+                 here (0.753): the empty Cards tab holds only its two ways
                  to fill it. */
               moduleEmpty ? { label: "Restore from a backup file", icon: "upload", onClick: () => setImporting(true) } : null,
               { label: `Delete this ${kindW}`, icon: "delete", danger: true, onClick: askDelete },
@@ -10459,7 +10459,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               ) : null}
             </div>
 
-            {/* Cards, Courses and Quality (0.752, the owner's 14a–17a), in
+            {/* Cards, Courses and Quality (0.753, the owner's 14a–17a), in
                 the course screen's tabs, under the name, which shows on
                 every tab. A My space module is in no course, and a module
                 with nothing to score has no Quality, so those tabs are left
@@ -10495,7 +10495,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
             {/* The cards, word sets among them: read, added, selected and
                 removed here, since Manage cards folded into this screen
-                (0.732, the owner's 1a). No heading since 0.752: the tab
+                (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
             {(() => {
@@ -10545,7 +10545,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           items={listed}
           total={listedWhole}
           /* In the list's three dots once it holds cards; while it is empty,
-             in the screen's own three dots at the top (0.752). The empty
+             in the screen's own three dots at the top (0.753). The empty
              box holds the two ways to fill it and nothing else. */
           more={moduleEmpty ? undefined : [{ label: "Restore from a backup file", icon: "upload", onClick: () => setImporting(true) }]}
           sort={cardSort}
@@ -10608,7 +10608,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             )}
             {tabNow === "courses" && (
             <>
-                {/* Which courses carry it (the Courses tab, 0.752): a
+                {/* Which courses carry it (the Courses tab, 0.753): a
                     course added or taken out is saved as it is tapped
                     (0.725). A My space module has no such tab. */}
                 {d.personal ? null : isPathUnit(d) ? (
@@ -10701,7 +10701,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </>
             )}
             {/* The whole module's quality, whatever the Cards list is
-                showing (0.752: a tab, where it was a row opening a screen
+                showing (0.753: a tab, where it was a row opening a screen
                 of its own). A card opened from it comes up over the module,
                 and Back returns to this tab. */}
             {tabNow === "quality" && openQuality && (
@@ -10903,9 +10903,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             <Notice kind="error">{error}</Notice>
             {/* The course's name is the heading, with its language, how many
                 students and how many modules it has under it, above the tabs
-                so it shows on all three (0.752, the owner's 16a). An
+                so it shows on all three (0.753, the owner's 16a). An
                 administrator renames it here with the pencil, as a module is
-                renamed (0.752, the owner's 19b); a teacher sees no pencil. */}
+                renamed (0.753, the owner's 19b); a teacher sees no pencil. */}
             <div className="at-formblock" data-el="course-head">
               <div className="at-formhead">
                 {courseDraft === null ? <span className="at-formnum">{c.title}</span> : null}
