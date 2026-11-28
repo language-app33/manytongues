@@ -1501,7 +1501,7 @@ export function CardTile({ card, lang, showLat, meta, bar, actions, corner, onCl
       {/* Which of the two kinds of scene, which says more on a tile than
           that it is a scene at all. */}
       {isDialog(card) ? <div className="at-minikind">{isText(card) ? "Text" : "Conversation"}</div> : null}
-      {/* Its own direction as well as its own lettering (0.756): the
+      {/* Its own direction as well as its own lettering (0.757): the
           stylesheet reads the direction from --sdir, which the screen sets
           from the teacher's own language, so a Vietnamese card under an
           Arabic-speaking teacher ran right to left — invisible on "Mì khô",

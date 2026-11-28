@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.756 — 28 November 2026
+## 0.757 — 28 November 2026
 
 **A word set looks like a card.** On a unit's or a deck's Cards tab, a
 word set such as the numbers 0 to 9 now sits among the cards in the same
@@ -44,6 +44,37 @@ millions"), which have no figures to shorten.
 **To check by hand.** On a phone, in a module of the space whose course
 uses another teacher's numbers: that the tile shows that teacher's words,
 and a tap opens their set.
+
+## 0.756 — 28 November 2026
+
+**A calmer top to a module's screen and a course's.**
+
+- **A module's name is in the bar at the top**, between Back and the
+  three dots, where the word "Deck" or "Unit" used to be. A long name
+  wraps onto a second line there and never a third; past two lines it is
+  cut short with "…", and Rename shows it whole.
+- **Under the bar, one short line says what it is and its language**:
+  "Deck · Palestinian Arabic". The number of cards is said once, over the
+  list, rather than here as well.
+- **"Made by … · last changed by …" is under that line**, smaller and
+  fainter, and shows on every tab. It is no longer at the foot of the
+  screen.
+- **Rename is the first thing behind the three dots.** There is no pencil
+  beside the name any more.
+- **A course's screen has the same top.** Its name is in the bar, with
+  "Course · Palestinian Arabic · 14 students · 7 modules" under it. An
+  administrator renames it from three dots in the bar; a teacher who is
+  not one sees no dots.
+- The wide empty bands above the name and above the tabs are gone, so the
+  list starts higher.
+- A card's screen is unchanged: its "Made by" line stays at the foot.
+
+**Trade-off.** The name is smaller than the old heading, and renaming
+takes one more tap. A very long name is cut short in the bar. On the
+Courses and Quality tabs the number of cards is not in view.
+
+**To check by hand.** On a real phone: a module with a long name (two
+lines in the bar, then "…"), and renaming a course as an administrator.
 
 ## 0.755 — 28 November 2026
 

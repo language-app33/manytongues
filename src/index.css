@@ -974,6 +974,19 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
    closes up on the strip, and the panel's first part sits under the strip
    with no rule, so there is no double rule and no wide gap either side. */
 .at-screen.cardform .at-formblock:has(+ .at-tabsq) { padding-bottom:12px; }
+/* A screen whose title is a name (0.756): a module's and a course's. The
+   name is the bar's title, so it wraps onto a second line rather than
+   being cut at the first, and past two lines it is cut short; Rename shows
+   it whole. Back and the three dots stay level with it. */
+.at-screen.cardform.named .at-screenhead h2 { white-space:normal; line-height:1.25;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2;
+  overflow:hidden; text-overflow:clip; overflow-wrap:anywhere; }
+/* Under the bar, the facts close up on it: no heading-sized gap, since the
+   name the gap was for is up in the bar. */
+.at-screen.cardform .at-formblock.at-namedhead { padding-top:12px; }
+.at-screen.cardform .at-namedhead .at-formrole { line-height:1.5; }
+/* Who made it, quieter than the facts above it (the owner's 7b). */
+.at-namedhead .at-madeline { font-size:12.5px; opacity:.8; margin-top:2px; }
 .at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-formblock:first-child,
 .at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
 
@@ -1510,7 +1523,7 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    line of its own, where it was an outlined label in capitals. Brass for
    ready to look at, grey for a draft, and the red of something to fix
    for a recording that is missing. "Word set" is not a status: since
-   0.756 it is the quiet line at a set's foot, no longer a gold badge. */
+   0.757 it is the quiet line at a set's foot, no longer a gold badge. */
 .at-minicard.teach .at-statusbadge.quiet { display:flex; align-items:baseline; gap:5px; width:100%; margin:0; padding:0; border:0; border-radius:0; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.4; color: var(--muted); }
 .at-minicard.teach .at-statusbadge.quiet::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background: var(--brass); transform: translateY(-1px); }
 .at-minicard.teach .at-statusbadge.quiet.draft::before { background: var(--faint); }
@@ -1520,7 +1533,7 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    small picture or play mark before "Picture" or "Recording". */
 .at-minien.standin svg, .at-standin svg { vertical-align:-2px; }
 .at-standin { color: var(--muted); }
-/* A word set with nothing written yet, in its words' place (0.756). */
+/* A word set with nothing written yet, in its words' place (0.757). */
 .at-minicard.teach .at-nowords { font-size:14px; font-weight:600; color: var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The tick that puts something into a bulk selection. */
 .at-ckbox.pick { position:absolute; top:8px; right:8px; width:22px; height:22px;

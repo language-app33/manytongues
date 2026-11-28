@@ -5141,7 +5141,7 @@ type NumberPart = {
   /** Its full name, for a sentence about it: "Numbers · 0 to 9". */
   label: string;
   builtin: "numbers";
-  /* As the entry shows itself among a deck's cards (0.756, the owner's
+  /* As the entry shows itself among a deck's cards (0.757, the owner's
      word set card): a short name in the card's own place, its first few
      words where a card has its word, whether its words are still to be
      written, and what a tap opens. */
@@ -7257,7 +7257,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
-  /* And when a module of the space is open (0.756): its number entries
+  /* And when a module of the space is open (0.757): its number entries
      show the first words of the set its course uses, which may be another
      teacher's. Quietly: the entries say less without it, nothing breaks. */
   useEffect(() => {
@@ -7843,7 +7843,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      from one bin on a tile would be the easiest mistake on the screen, and
      Select still reaches them for a teacher who means it. */
   /* How many of a language's pronouns are still to write, said on the
-     set's own tile and row (0.756, the owner's 4a) rather than in a notice
+     set's own tile and row (0.757, the owner's 4a) rather than in a notice
      above the list. */
   const pronounsLeft = (group: PronounGroup) => {
     const lang = languages[group.lang as LangId];
@@ -7851,7 +7851,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     return Math.max(0, total - group.members.length);
   };
   /* Edit, and whatever a list adds, behind three dots as on any card
-     (0.756, the owner's 6a) — where an outlined pencil and a wide minus
+     (0.757, the owner's 6a) — where an outlined pencil and a wide minus
      bar were. `corner` stands in for the dots while a removal is under
      way. "Word set" is a quiet line at the foot, no longer a gold label. */
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
@@ -7927,7 +7927,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
       if (isNumberPart(c)) {
-        /* A row like any card's (0.756, the owner's 2a): its name where a
+        /* A row like any card's (0.757, the owner's 2a): its name where a
            card's meaning is, "Word set" under it, its first words on the
            right, and its three dots. */
         return {
@@ -10293,7 +10293,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       const clock = sys && systems ? systems.times.find((t) => t.languageId === langId && t.numberSystemId === sys.id) || null : null;
       return { owner: "", sys, clock };
     })();
-    /* A part's first few words, where a card shows its word (0.756, the
+    /* A part's first few words, where a card shows its word (0.757, the
        owner's 3a): "không, một, hai, ba…". None where any of them cannot
        be said yet — a tile showing half a set would read as written. */
     const firstWords = (r: { kind: string; from: number; to: number; marks?: number[]; style?: "colloquial" | "exact"; period?: boolean }): string | null => {
@@ -10325,7 +10325,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* What reaches no student yet, as the server reads it — see
        partsWaiting there — in the parts there are now. */
     const waitingNow = new Set(partsNow((d.partsWaiting || []).filter((p: string) => (d.parts || []).includes(p))));
-    /* A tap opens the set's words (0.756, the owner's 5a): the course's
+    /* A tap opens the set's words (0.757, the owner's 5a): the course's
        set where it is another teacher's, which any teacher here can edit,
        or the teacher's own; and where there is neither yet, the space's
        word sets to choose one from, as the notice that stood above the
@@ -10364,7 +10364,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* The module's language as its cards are drawn in it, for the
        direction and the lettering of a set's words. */
     const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
-    /* A number part among the cards, drawn as a card is (0.756, the
+    /* A number part among the cards, drawn as a card is (0.757, the
        owner's 1a): its name, its first words, "Word set" quietly at the
        foot — or that its words are still to write — and three dots. */
     const numberTile = (n: NumberPart, corner: Node) => (
@@ -10418,7 +10418,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       label: `Remove from this ${kindW}`, icon: "remove", onClick: () => removeFromModule(d, [it]),
     });
     const manageMenu = (it: any) => leaving.has(it.id) ? removeBtn(it) : cardMenu(it, [removeItem(it)], false);
-    /* A word set's three dots on the module's screen (0.756, the owner's
+    /* A word set's three dots on the module's screen (0.757, the owner's
        6a): open its words, and Remove, where a wide minus bar was. */
     const setMenu = (it: any) => leaving.has(it.id)
       ? removeBtn(it)
@@ -10533,14 +10533,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen
-        /* What is being done, not which deck: its name is the first
-           thing on the screen. */
-        title={isPathUnit(d) ? "Unit" : KindW}
+        /* Its name is the bar's title (0.756, the owner's 4c), on up to
+           two lines and cut short past them; what it is, a deck or a unit,
+           opens the line of facts under the bar. */
+        title={d.title}
         scrollKey={d.id}
         /* Laid out like a card's screen — see .at-screen.cardform: one
            sheet ruled into sections, each headed at the editor's size with
-           what it is for straight under the heading. */
-        className="cardform"
+           what it is for straight under the heading. `named`: the title is
+           a name, and wraps — see .at-screen.named. */
+        className="cardform named"
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
@@ -10558,6 +10560,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             label={`More for this ${kindW}`}
             title={d.title}
             items={[
+              /* Rename first (0.756, the owner's 2a): the name is the bar's
+                 title, with no pencil beside it. */
+              { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
@@ -10573,27 +10578,24 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       >
             <Notice kind="error">{error}</Notice>
 
-            {/* The deck's name is its heading, with a pencil to rename it
-                where it stands (0.732, the owner's 1a). */}
-            <div className="at-formblock">
-              <div className="at-formhead">
-                {editing ? null : <span className="at-formnum">{d.title}</span>}
-                {editing ? null : (
-                  <span className="at-formacts">
-                    <IconButton icon="edit" label={`Rename this ${kindW}`} onClick={() => setModuleDraft(draftOf(d))} />
-                  </span>
-                )}
-                {/* The language and what the deck holds on one line, and,
-                    only when some of it sends students nothing, why
-                    (0.563). */}
-                <span className="at-formrole">
-                  <span className="at-formline">{`${(langOfModule(d) || {}).name} · ${moduleSize(d, held.length)}`}</span>
+            {/* Under the name in the bar: what it is and its language, and,
+                only when some of it sends students nothing, why (0.563).
+                Then who made it and who last changed it, quieter, on every
+                tab (0.756, the owner's 1c, 3a, 5a, 7b). How many cards it
+                holds is said once, over the list. */}
+            <div className="at-formblock at-namedhead" data-el="module-head">
+              {editing ? null : (
+                <div className="at-formrole">
+                  <span className="at-formline">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
                   {(() => {
                     const off = notReaching(d, held);
                     return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
                   })()}
-                </span>
-              </div>
+                  {madeLine(d, account.handle, shortDate) ? (
+                    <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
+                  ) : null}
+                </div>
+              )}
               {editing ? (
                 <>
                   <Field label={`${KindW} name`}>
@@ -10662,7 +10664,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
-            {/* No notices above the list since 0.756 (the owner's 4a): a
+            {/* No notices above the list since 0.757 (the owner's 4a): a
                 number part still to write, and pronouns still to write,
                 say so on their own tile and row, which a tap opens. */}
         <ItemList
@@ -10720,14 +10722,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           renderItem={moduleTile}
         />
             </div>
-
-            {/* Who made it and who last changed it (0.711), at the foot
-                since 0.732. */}
-            {madeLine(d, account.handle, shortDate) ? (
-              <div className="at-formblock at-mt5">
-                <Help>{madeLine(d, account.handle, shortDate)}</Help>
-              </div>
-            ) : null}
 
             </>
             )}
@@ -11024,25 +11018,34 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
          ruled into sections, each headed at the editor's size with what it
          is for under the heading. Nothing here waits for Edit: a deck added
          or taken out is saved as it is tapped. */
-      <Screen title="Course" className="cardform" onBack={() => setCourseView(null)}>
+      <Screen
+        /* Its name is the bar's title, as a module's is (0.756, the
+           owner's 8a): up to two lines, cut short past them. */
+        title={c.title}
+        scrollKey={c.id}
+        className="cardform named"
+        onBack={() => { setCourseDraft(null); setCourseView(null); }}
+        /* An administrator renames it from the three dots, where a module
+           is renamed; a teacher who is not one sees no dots. */
+        action={(account.admin || account.orgAdmin) ? (
+          <MoreMenu
+            bare
+            label="More for this course"
+            title={c.title}
+            items={[{ label: "Rename this course", icon: "edit", onClick: () => setCourseDraft(c.title) }]}
+          />
+        ) : undefined}
+      >
             <Notice kind="error">{error}</Notice>
-            {/* The course's name is the heading, with its language, how many
-                students and how many modules it has under it, above the tabs
-                so it shows on all three (0.753, the owner's 16a). An
-                administrator renames it here with the pencil, as a module is
-                renamed (0.753, the owner's 19b); a teacher sees no pencil. */}
-            <div className="at-formblock" data-el="course-head">
-              <div className="at-formhead">
-                {courseDraft === null ? <span className="at-formnum">{c.title}</span> : null}
-                {courseDraft === null && (account.admin || account.orgAdmin) ? (
-                  <span className="at-formacts">
-                    <IconButton icon="edit" label="Rename this course" onClick={() => setCourseDraft(c.title)} />
-                  </span>
-                ) : null}
-                <span className="at-formrole">
-                  <span className="at-formline">{`${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
-                </span>
-              </div>
+            {/* Under the name in the bar: that it is a course, its language,
+                how many students and how many modules, above the tabs so it
+                shows on all three (0.756, the owner's 9a). */}
+            <div className="at-formblock at-namedhead" data-el="course-head">
+              {courseDraft === null ? (
+                <div className="at-formrole">
+                  <span className="at-formline">{`Course · ${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+                </div>
+              ) : null}
               {courseDraft !== null ? (() => {
                 const title = courseDraft.trim();
                 const ok = !!title && title !== c.title && !busy;
