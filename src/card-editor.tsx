@@ -6833,79 +6833,129 @@ function KindBlock({ card, lang, scene, shape, word, talk, typeLocked, onPick, d
   dropsWord: boolean;
 }) {
   const { aside, storedForms } = word;
+  const locked = useContext(Locked);
+  /* Folded to one line since 0.756 (the owner's 2a): the type, the kind of
+     word and what is true of the whole word, which took a phone screen
+     above the forms on every card. Open on a new card, whose kind has to be
+     chosen before its forms make sense; folded on a saved one. Opening and
+     folding it is not a change to the card. Read, only the line. */
+  const [open, setOpen] = useState(!typeLocked);
+  const shown = open && !locked;
   return (
-    <div className="at-formblock">
-      <div className="at-formhead">
-        <span className="at-formnum">What it is</span>
+    <div className="at-formblock" data-el="card-kind">
+      <div className="at-formhead at-descrow">
+        <span className="at-formnum" data-el="kind-line">{kindLine(lang, shape, word, talk)}</span>
+        {locked ? null : (
+          <span className="at-formacts">
+            <Button size="sm" icon={open ? "check" : "edit"} aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? "Done" : "Change"}
+            </Button>
+          </span>
+        )}
       </div>
+      {shown && (
+        <>
 
-      {/* What kind of card it is. Asked here now rather than before the
-          screen opens: a quick card is a word, and only a teacher building
-          an advanced card is asked. Free until the first save, then a fact
-          with a padlock on it — a card is what a student's record of it
-          hangs on. */}
-      {typeLocked ? (
-        <Field label="What type of card" lede="The type of card cannot be changed">
-          <div className="at-shutrow">
-            <Icon name="cards" />
-            <span className="at-shutname">{shapeLabel(shape)}</span>
-            <span className="at-shutlock" aria-hidden="true">
-              <Icon name="lock" />
-            </span>
+        {/* What kind of card it is. Asked here now rather than before the
+            screen opens: a quick card is a word, and only a teacher building
+            an advanced card is asked. Free until the first save, then a fact
+            with a padlock on it — a card is what a student's record of it
+            hangs on. */}
+        {typeLocked ? (
+          <Field label="What type of card" lede="The type of card cannot be changed">
+            <div className="at-shutrow">
+              <Icon name="cards" />
+              <span className="at-shutname">{shapeLabel(shape)}</span>
+              <span className="at-shutlock" aria-hidden="true">
+                <Icon name="lock" />
+              </span>
+            </div>
+          </Field>
+        ) : (
+          <div className="at-field">
+            <RadioGroup
+              label="What type of card"
+              name="card-type"
+              /* Each kind with its picture before its name (0.740). */
+              options={shapeChoices().map((c) => ({
+                ...c,
+                label: <span className="at-shapename"><Icon name={c.icon} size={18} />{c.label}</span>,
+              }))}
+              value={shape}
+              onChange={onPick}
+            />
+            <p className="at-fieldlede">It cannot be changed once the card is saved.</p>
           </div>
-        </Field>
-      ) : (
-        <div className="at-field">
-          <RadioGroup
-            label="What type of card"
-            name="card-type"
-            /* Each kind with its picture before its name (0.740). */
-            options={shapeChoices().map((c) => ({
-              ...c,
-              label: <span className="at-shapename"><Icon name={c.icon} size={18} />{c.label}</span>,
-            }))}
-            value={shape}
-            onChange={onPick}
-          />
-          <p className="at-fieldlede">It cannot be changed once the card is saved.</p>
-          {/* Said while it can still be undone by choosing Word again. */}
-          {dropsWord && (
-            <p className="at-formneed unmet">
-              The word from the Basic tab is dropped when the card is saved this way. Choose{" "}
-              {shapeLabel("word")} to keep it.
-            </p>
-          )}
-        </div>
+        )}
+
+        {/* ---- and what kind of word it is ----
+
+            Noun, verb, adjective, name — the language's own list. It is
+            the one thing about a card no amount of reading the script
+            will tell you. What follows from it is the table; nothing is
+            stored saying "verb", so the answer only decides what the
+            teacher is shown. A conversation's subtype is whether it is a
+            text. */}
+        {scene ? <SceneKindField talk={talk} card={card} /> : <WordKind word={word} />}
+        {/* And what follows from the answer that is about the word rather
+            than about its forms — see WordGrammar. */}
+        {shape === "word" && <WordGrammar lang={lang} word={word} />}
+        {/* And where it cannot be asked, because the card already has
+            one: the table is the content, so offering the change would
+            be offering to throw it away. */}
+        {!scene && storedForms && storedHelp(specOf(lang, storedForms)) && (
+          <Help className="at-mt3">{storedHelp(specOf(lang, storedForms))}</Help>
+        )}
+        </>
       )}
-
-      {/* ---- and what kind of word it is ----
-
-          Noun, verb, adjective, name — the language's own list. It is
-          the one thing about a card no amount of reading the script
-          will tell you. What follows from it is the table; nothing is
-          stored saying "verb", so the answer only decides what the
-          teacher is shown. A conversation's subtype is whether it is a
-          text. */}
-      {scene ? <SceneKindField talk={talk} card={card} /> : <WordKind word={word} />}
-      {/* And what follows from the answer that is about the word rather
-          than about its forms — see WordGrammar. */}
-      {shape === "word" && <WordGrammar lang={lang} word={word} />}
+      {/* What saving it this way would drop, said whether or not the
+          choices are open, while it can still be undone. */}
+      {!locked && dropsWord && (
+        <p className="at-formneed unmet">
+          The word from the Basic tab is dropped when the card is saved this way. Choose{" "}
+          {shapeLabel("word")} to keep it.
+        </p>
+      )}
       {/* A table put aside is not thrown away until the card is saved, and
           saying so is the only warning there is. */}
-      {aside > 0 && (
+      {!locked && aside > 0 && (
         <p className="at-formneed unmet">
           {word.shownSpec ? "Its other table is" : "Its table is"} put aside —{" "}
           {plural(aside, "box", "boxes")} filled in. Saving it this way drops them.
         </p>
       )}
-      {/* And where it cannot be asked, because the card already has
-          one: the table is the content, so offering the change would
-          be offering to throw it away. */}
-      {!scene && storedForms && storedHelp(specOf(lang, storedForms)) && (
-        <Help className="at-mt3">{storedHelp(specOf(lang, storedForms))}</Help>
-      )}
     </div>
   );
+}
+
+/*
+ * What a card is, as one line (0.756): the labels of what is chosen, the
+ * same the controls show, joined by " · " — "Noun · thing · masculine",
+ * "Verb", "Sentence", "Conversation". Whatever is left unset is left out.
+ */
+function kindLine(lang: Lang, shape: CardShape, word: WordDraft, talk: SceneDraft): string {
+  if (shape === "scene") {
+    const kind = SCENE_KINDS.find((k) => k.value === talk.sceneKind);
+    return kind ? kind.label : shapeLabel("scene");
+  }
+  if (shape === "sentence") return shapeLabel("sentence");
+  const { category, categoryOffer, categorySaid, pronounOf, cardGrammar, nounLayout, nounGender } = word;
+  const said = categoryOffer.find((c) => c.value === category) || categorySaid || null;
+  const parts = [pronounOf ? `Pronoun · ${pronounOf}` : categoryLabel(lang, category) || (said ? said.label : shapeLabel("word"))];
+  /* As WordGrammar asks them: nothing until the kind of word is settled. */
+  if (!(categoryOffer.length && !category)) {
+    const plain = (label: string) => String(label || "").replace(/^an? /i, "");
+    const values: Record<string, any> = cardGrammar();
+    const dims = cardDims(lang, category).concat(
+      nounLayout === "single" ? answerDims(lang, category).filter((d) => d.field === "gender") : [],
+    );
+    for (const dim of dims) {
+      const value = dim.field === "gender" && nounLayout === "single" ? nounGender : values[dim.field];
+      const found = dim.options.find(([v]) => v === String(value || ""));
+      if (found) parts.push(plain(found[1]));
+    }
+  }
+  return parts.join(" · ");
 }
 
 /*
