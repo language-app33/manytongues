@@ -3764,6 +3764,60 @@ fieldset.at-cardlock:disabled .at-seg.on { background: var(--jade-bg); color: va
   box-shadow: inset 0 0 0 1.5px var(--accent); }
 fieldset.at-cardlock:disabled .at-choosebtn > .at-ic:last-child, fieldset.at-cardlock:disabled button:not(:is(.at-ck, .at-seg, .at-choosebtn, .at-groupfold)) { display:none; }
 
+/* ---- Reading the tabs after Basic (0.758, the owner's 4a, 5a, 6a, 11a) ----
+   Written as plain facts: no help for someone filling the card in, no tick
+   that is off, no option that was not chosen, no padlock. A line that is a
+   fact about this card carries data-fact and stays. Basic and Exercises
+   keep their own reading. */
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  :is(.at-hint, .at-fieldlede, .at-formrole, .at-optional, .at-tickbody i, .at-reqstar, .at-shutlock, .at-readoff):not([data-fact]) {
+  display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickrow { border:0; background:none; padding:0; min-height:0; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickrow > input { display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickbody b { font-size:15px; font-weight:600; color: var(--text); }
+/* A choice of a few: the chosen one, as words beside its label. */
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-segmented { border:0; background:none; padding:0; box-shadow:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-seg:not(.on) { display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-seg.on { background:none; box-shadow:none; border:0; padding:0; color: var(--text); font-size:15px; font-weight:600; }
+
+/* A word's forms, read: one row per form — its name, the word with how it
+   is said, its English, its recordings. Wraps inside its cells and never
+   makes the page scroll sideways. */
+.at-readforms { width:100%; border-collapse:collapse; margin-top:8px; table-layout:fixed; }
+.at-readforms th, .at-readforms td { padding:10px 4px; border-top:1px solid var(--line);
+  vertical-align:top; text-align:start; overflow-wrap:break-word; }
+.at-readforms tr:first-child > * { border-top:0; }
+.at-readforms th { width:23%; font-size:11px; font-weight:800; letter-spacing:.06em;
+  text-transform:uppercase; color: var(--muted); padding-top:14px; letter-spacing:.03em; }
+.at-readforms tr.sub > * { border-top-style:dashed; }
+.at-readforms tr.sub th { padding-inline-start:12px; text-transform:none; letter-spacing:0;
+  font-size:13px; font-weight:700; }
+.at-readword bdi { font-size:20px; line-height:1.35; color: var(--text); }
+.at-readlat { margin-inline-start:6px; font-size:14px; font-style:italic; color: var(--muted);
+  display:inline-block; }
+.at-readmain + .at-readalt, .at-readalt + .at-readalt { margin-top:4px; }
+.at-readalt, .at-readalt bdi { color: var(--muted); }
+.at-readalt bdi { font-size:17px; }
+.at-readgram { display:block; font-size:12px; color: var(--muted); }
+.at-readen { width:25%; font-size:15px; color: var(--text); }
+/* The recordings, as play buttons only: the speed is told by the button's
+   own picture (and named for a screen reader), so the words can wrap. */
+.at-readplay { width:44px; padding-inline:0 !important; }
+.at-readplay .at-playrow.compact { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
+.at-readplay .at-playbig { width:40px; height:40px !important; padding:0 !important;
+  justify-content:center; font-size:0 !important; }
+.at-readplay .at-playbig .at-ic { width:18px; height:18px; }
+.at-readplay .at-playrow.compact + .at-playrow.compact { margin-top:4px; }
+.at-readpics { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.at-readpic { width:44px; height:44px; object-fit:cover; border-radius:8px; }
+.at-readfact { font-size:15px; font-weight:600; margin:4px 0 0; }
+
 /* Every other button in a card or deck being read changes it — adds a
    form, an answer, a deck, a recording; checks an ID; opens the on-screen
    keys — and is not there until Edit is pressed. What only reads or plays
