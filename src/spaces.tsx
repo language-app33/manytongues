@@ -7157,7 +7157,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * A card being started: which decks it is going into, and which language
    * it is in, both known by the time the button is pressed or asked for
    * first where they are not. It opens straight onto the Basic tab as a
-   * word; a sentence or a scene is chosen on the Advanced tab — see
+   * word; a sentence or a scene is chosen on the Content tab — see
    * opensAdvanced in card-editor.tsx.
    */
   const setMaking = (m: { decks: string[]; lang?: LangId } | null) => {

@@ -10208,3 +10208,47 @@ what is laid over its border (the current tab's underline). The module and
 course screens' "name over tabs" rules from 0.753 were pointed at the new
 strip. The strip sets its own `scrollLeft` rather than calling
 `scrollIntoView`, which would move the page too.
+
+## The Advanced tab split into Content, In sentences / Blanks and More (0.755)
+
+The Advanced tab on the teacher's card screen was four to six phone
+screens long. The owner chose to split it (1a), to call the second tab
+Content and the last More (3c, 9a), to give blanks and groups a tab of
+their own (8a), and to name that tab after the heading under it: In
+sentences on a word, Blanks on a sentence (12a). The name "Advanced"
+disappears from the tabs; the box on Basic keeps its label, "Build an
+advanced card".
+
+| Card | Tabs, in order |
+|---|---|
+| Basic card | Basic, Exercises |
+| Advanced word or phrase | Basic, Content, In sentences, More, Exercises |
+| Sentence | Basic, Content, Blanks, Exercises |
+| Conversation or text | Basic, Content, Exercises |
+
+A sentence has no More tab and a scene neither new tab, because nothing
+on them belongs there: no tab is ever shown empty while editing. Reading
+and editing show the same tabs.
+
+What moved, unchanged in what it draws: Content is `KindBlock` and the
+card's editor; In sentences / Blanks is `BlanksBlock`; More is
+`DescriptionBlock`, `MeaningsBlock` and `CapitalsBlock`, each under the
+condition it had (`meanings`, `asksCapitals`). The list is `tabsFor` in
+`card-editor.tsx`; a tab the card no longer has (the box unticked, the
+kind changed) falls back to Basic. Panels stay mounted while their tab is
+hidden, as before.
+
+`byTab` cuts what a save sends into one piece per tab, and every field
+is in exactly one piece: the groups, the exact name, the renames and
+removals that travel with them, and what a sentence's blanks ask for and
+agree with (`tenses`, `agrees`, `wish`, written on every form) are the
+sentences piece; the clue, capital letters and the description (on the
+first form) are More's on an advanced card and Basic's on a basic one.
+`tests/card-tabs.test.mjs` changes each field and checks that exactly
+one piece moves, the right one.
+
+The brief for this asked for the dot on a tab to land on the right tab.
+The card screen's tabs have had no dots since 0.526; `byTab` still keeps
+the cut, so the dots could come back, but bringing them back is the
+owner's call and was asked separately rather than built.
+
