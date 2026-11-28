@@ -11,8 +11,12 @@
  * Every card in card-corpus.mjs is opened locked, as a teacher reading it
  * sees it, and every non-empty text written on it — each form's words, their
  * transliterations and English, every accepted answer in both languages,
- * grammar such as number and gender, the note, the description, the clue,
- * the groups and the exact name — must be somewhere in the text of its tabs.
+ * grammar such as number and gender, the description, the clue, the groups
+ * and the exact name — must be somewhere in the text of its tabs.
+ *
+ * Not a card's note: this screen has never drawn it, read or edited, and
+ * the owner chose to keep it that way (13a, 0.758), so reading still shows
+ * exactly what editing does. Students see it on their own card view.
  * Every tab is drawn at once (the others are only hidden), so one render is
  * all of them. A box's value counts as its text: a field read is its words.
  *
@@ -86,7 +90,6 @@ const written = (/** @type {Record<string, any>} */ card) => {
     add(`${at}: its description`, form.desc);
     add(`${at}: its description's English`, form.descEn);
   });
-  add("the note", card.note);
   add("the clue", card.clue);
   add("the exact name", card.ref);
   for (const g of [].concat(card.fills || [])) add("a group", g);
