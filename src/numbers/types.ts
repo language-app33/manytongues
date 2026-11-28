@@ -609,6 +609,15 @@ export function partName(range: { kind?: string; label: string }): string {
   return range.kind === "numbers" ? `Numbers · ${range.label}` : range.label;
 }
 
+/** A part's name on its entry among a deck's cards (0.755, the owner's
+    word set card): "Numbers 0–9", said once and short enough for a tile
+    half a phone wide. A stretch whose name is words rather than figures —
+    the thousands, the billions — and a part of the clock keep partName. */
+export function shortPartName(range: { kind?: string; label: string }): string {
+  const m = range.kind === "numbers" ? /^(\d+) to (\d+)$/.exec(range.label) : null;
+  return m ? `Numbers ${m[1]}–${m[2]}` : partName(range);
+}
+
 /** A part's numbers in figures, for a sentence: "0 to 9", "1,000 to
     999,999,999", "1,000,000,000 and over" (0.736). */
 export function spanWords(range: { from: number; to: number }): string {

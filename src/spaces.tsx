@@ -90,7 +90,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
-import { partName, partsNow } from "./numbers/types.ts";
+import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
 import { moduleQuality, FIXES_SHOWN, qualityTone, qualityShown } from "./module-quality.ts";
@@ -5135,7 +5135,21 @@ function unlockedModules(ds: Module[]): Module[] {
 /* A range of a language's numbers as it stands in a deck's card list: not
    a card, but one entry the way the pronouns are one, marked as a word set.
    (`builtin` is the key's old name, kept: it is only ever read here.) */
-type NumberPart = { id: string; part: string; label: string; builtin: "numbers" };
+type NumberPart = {
+  id: string;
+  part: string;
+  /** Its full name, for a sentence about it: "Numbers · 0 to 9". */
+  label: string;
+  builtin: "numbers";
+  /* As the entry shows itself among a deck's cards (0.755, the owner's
+     word set card): a short name in the card's own place, its first few
+     words where a card has its word, whether its words are still to be
+     written, and what a tap opens. */
+  name?: string;
+  words?: string | null;
+  waiting?: boolean;
+  open?: () => void;
+};
 function isNumberPart(x: any): x is NumberPart {
   return !!x && typeof x === "object" && x.builtin === "numbers";
 }
@@ -7243,6 +7257,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
+  /* And when a module of the space is open (0.755): its number entries
+     show the first words of the set its course uses, which may be another
+     teacher's. Quietly: the entries say less without it, nothing breaks. */
+  useEffect(() => {
+    if (!openModule || mineSide || spaceSets) return;
+    void loadSpaceSets().catch(() => {});
+  }, [openModule, mineSide, spaceSets, loadSpaceSets]);
   /* The open deck, being edited: null while it is only read. */
   const [moduleDraft, setModuleDraft] = useState<ModuleDraft | null>(null);
   const [discardingModule, setDiscardingModule] = useState(false);
@@ -7821,29 +7842,41 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      on — the one place they are edited. No Delete on it: eight cards gone
      from one bin on a tile would be the easiest mistake on the screen, and
      Select still reaches them for a teacher who means it. */
-  const pronounTile = (group: PronounGroup, extra?: Node) => (
-    <CardTile
-      card={group}
-      /* The teacher's grids (0.733): two a row on a phone, one line each. */
-      className="teach"
-      lang={languages[group.lang as LangId]}
-      meta={<><span className="at-statusbadge">Word set</span>{plural(group.members.length, "pronoun")}</>}
-      onClick={() => setPronouning(group.lang as LangId)}
-      actions={
-        <>
-        <IconButton
-          icon="edit"
-          label="Edit pronouns"
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            setPronouning(group.lang as LangId);
-          }}
-        />
-        {extra}
-        </>
-      }
+  /* How many of a language's pronouns are still to write, said on the
+     set's own tile and row (0.755, the owner's 4a) rather than in a notice
+     above the list. */
+  const pronounsLeft = (group: PronounGroup) => {
+    const lang = languages[group.lang as LangId];
+    const total = lang && hasPronouns(lang) ? personsOf(verbOf(lang)).length : 0;
+    return Math.max(0, total - group.members.length);
+  };
+  /* Edit, and whatever a list adds, behind three dots as on any card
+     (0.755, the owner's 6a) — where an outlined pencil and a wide minus
+     bar were. `corner` stands in for the dots while a removal is under
+     way. "Word set" is a quiet line at the foot, no longer a gold label. */
+  const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
+    <MoreMenu
+      label="More for these pronouns"
+      title="Pronouns"
+      items={[{ label: "Edit pronouns", icon: "edit", onClick: () => setPronouning(group.lang as LangId) }, ...also]}
     />
   );
+  const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
+    const left = pronounsLeft(group);
+    return (
+      <CardTile
+        card={group}
+        /* The teacher's grids (0.733): two a row on a phone, one line each. */
+        className="teach"
+        lang={languages[group.lang as LangId]}
+        meta={left
+          ? <span className="at-statusbadge quiet">{`${plural(left, "pronoun")} still to write`}</span>
+          : `Word set · ${plural(group.members.length, "pronoun")}`}
+        onClick={() => setPronouning(group.lang as LangId)}
+        corner={corner || pronounMenu(group, also)}
+      />
+    );
+  };
   /* Edit and the rest, on a card's tile and at the end of its row: behind
      three dots, as on a module's tile (0.714, the owner's 3a), so the tile
      is the card rather than two buttons. `also` is what a list adds — a
@@ -7894,16 +7927,30 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
       if (isNumberPart(c)) {
+        /* A row like any card's (0.755, the owner's 2a): its name where a
+           card's meaning is, "Word set" under it, its first words on the
+           right, and its three dots. */
         return {
-          cells: { word: clipped(c.label), kind: "Numbers", status: <span className="at-statusbadge">Word set</span> },
-          open: () => {},
+          cells: {
+            word: c.words ? clipped(c.words) : <span className="at-standin">No words yet</span>,
+            meaning: c.name || c.label,
+            kind: "Word set",
+            status: c.waiting ? <span className="at-statuspill">Needs its words</span> : null,
+          },
+          open: c.open,
           actions: actGroup ? actGroup(c) : undefined,
         };
       }
       if (isPronounGroup(c)) {
         const said = cardWords(c, languages[c.lang as LangId]);
+        const left = pronounsLeft(c);
         return {
-          cells: { word: said.short, meaning: said.en, kind: "Pronouns", status: <span className="at-statusbadge">Word set</span> },
+          cells: {
+            word: said.short,
+            meaning: "Pronouns",
+            kind: "Word set",
+            status: left ? <span className="at-statuspill">{`${plural(left, "pronoun")} still to write`}</span> : null,
+          },
           open: () => setPronouning(c.lang as LangId),
           actions: actGroup ? actGroup(c) : undefined,
         };
@@ -10230,20 +10277,124 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const langId = (langOfModule(d) || {}).id || d.lang;
     /* The deck's number ranges, word sets, a range to an entry, ahead of its cards
        — the pronouns are already one entry among them. */
+    /* Whose numbers this module's students get, which is whose words its
+       number entries show and what a tap on one opens: in the space, the
+       set its course uses where that is another teacher's (0.696);
+       otherwise the teacher's own. */
+    const whose = (() => {
+      const owner = !d.personal && spaceSets ? spaceSets.school.numbers[langId] || "" : "";
+      if (spaceSets && owner && owner !== account.handle) {
+        const n = spaceSets.numbers.find((x) => x.lang === langId && x.owner === owner);
+        const sys = n ? readNumberSystem(n.numbers) : null;
+        const clock = n && n.times ? readTimeSystem(n.times) : null;
+        return { owner, sys, clock: clock && sys && clock.numberSystemId === sys.id ? clock : null };
+      }
+      const sys = systems ? systems.numbers.find((n) => n.languageId === langId) || null : null;
+      const clock = sys && systems ? systems.times.find((t) => t.languageId === langId && t.numberSystemId === sys.id) || null : null;
+      return { owner: "", sys, clock };
+    })();
+    /* A part's first few words, where a card shows its word (0.755, the
+       owner's 3a): "không, một, hai, ba…". None where any of them cannot
+       be said yet — a tile showing half a set would read as written. */
+    const firstWords = (r: { kind: string; from: number; to: number; marks?: number[]; style?: "colloquial" | "exact"; period?: boolean }): string | null => {
+      try {
+        const out: string[] = [];
+        if (r.kind === "numbers") {
+          const c = composerFor(langId);
+          if (!c || !whose.sys) return null;
+          for (let n = r.from; n <= Math.min(r.to, r.from + 3); n++) {
+            const said = c.render(n, whose.sys);
+            if (said.warnings.length || !said.text) return null;
+            out.push(said.text);
+          }
+        } else {
+          const tc = timeComposerFor(langId);
+          if (!tc || !whose.clock) return null;
+          const from = Math.max(1, r.from);
+          for (let h = from; h <= Math.min(r.to, from + 2); h++) {
+            const said = tc.renderTime(h, (r.marks || [0])[0] || 0, whose.clock, whose.sys, { style: r.style || "colloquial", period: r.period });
+            if (said.warnings.length || !said.text) return null;
+            out.push(said.text);
+          }
+        }
+        return out.length ? `${out.join(", ")}…` : null;
+      } catch {
+        return null;
+      }
+    };
+    /* What reaches no student yet, as the server reads it — see
+       partsWaiting there — in the parts there are now. */
+    const waitingNow = new Set(partsNow((d.partsWaiting || []).filter((p: string) => (d.parts || []).includes(p))));
+    /* A tap opens the set's words (0.755, the owner's 5a): the course's
+       set where it is another teacher's, which any teacher here can edit,
+       or the teacher's own; and where there is neither yet, the space's
+       word sets to choose one from, as the notice that stood above the
+       list did. */
+    const openNumbers = () => {
+      if (whose.owner) {
+        setSetOwner(whose.owner);
+        setNumbering(langId as LangId);
+      } else if (!d.personal && !whose.sys) {
+        setOpenModule(null);
+        setTab("wordsets");
+      } else {
+        setSetOwner(null);
+        setNumbering(langId as LangId);
+      }
+    };
     const numberEntries: NumberPart[] = numberPartsOf(langId)
       .filter((r) => partsNow(d.parts || []).includes(r.id))
-      .map((r) => ({ id: `numbers:${r.id}`, part: r.id, label: partName(r), builtin: "numbers" }));
+      .map((r) => ({
+        id: `numbers:${r.id}`,
+        part: r.id,
+        label: partName(r),
+        builtin: "numbers",
+        name: shortPartName(r),
+        words: firstWords(r),
+        waiting: waitingNow.has(r.id),
+        open: openNumbers,
+      }));
     const listed: any[] = (numberEntries as any[]).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
     const matchEntry = (it: any, q: string) =>
-      isNumberPart(it) ? it.label.toLowerCase().includes(q) : cardMatches(it, q);
-    const numberTile = (n: NumberPart, extra?: Node) => (
-      <div className="at-minicard teach">
-        <div className="at-minikind">Numbers</div>
-        <div className="ar">{n.label}</div>
-        <div className="at-minimeta"><span className="at-statusbadge">Word set</span></div>
-        {extra ? <div className="at-miniacts">{extra}</div> : null}
+      isNumberPart(it)
+        ? [it.label, it.name || "", it.words || ""].some((x) => x.toLowerCase().includes(q))
+        : cardMatches(it, q);
+    /* The module's language as its cards are drawn in it, for the
+       direction and the lettering of a set's words. */
+    const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
+    /* A number part among the cards, drawn as a card is (0.755, the
+       owner's 1a): its name, its first words, "Word set" quietly at the
+       foot — or that its words are still to write — and three dots. */
+    const numberTile = (n: NumberPart, corner: Node) => (
+      <div
+        className="at-minicard teach cornered"
+        data-card={n.id}
+        role="button"
+        tabIndex={0}
+        onClick={n.open}
+        onKeyDown={(e: React.KeyboardEvent) => {
+          if ((e.key !== "Enter" && e.key !== " ") || e.target !== e.currentTarget) return;
+          e.preventDefault();
+          if (n.open) n.open();
+        }}
+      >
+        <div className="at-minien">{n.name || n.label}</div>
+        {n.words ? (
+          <div className="ar" lang={langId} dir={(entryLang && entryLang.direction) || "ltr"}
+            style={{
+              ...(entryLang && entryLang.fontStack ? { fontFamily: entryLang.fontStack } : null),
+              ...(entryLang ? scriptVars(entryLang) : null),
+              "--sdir": (entryLang && entryLang.direction) || "ltr",
+            } as React.CSSProperties}>{n.words}</div>
+        ) : (
+          <div className="at-nowords">No words yet</div>
+        )}
+        <div className="at-minimeta">
+          {n.waiting ? <span className="at-statusbadge quiet">Needs its words</span> : "Word set"}
+        </div>
+        <div className="at-minicorner">{corner}</div>
       </div>
     );
     const removeBtn = (it: any) => leaving.has(it.id) ? (
@@ -10267,13 +10418,26 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       label: `Remove from this ${kindW}`, icon: "remove", onClick: () => removeFromModule(d, [it]),
     });
     const manageMenu = (it: any) => leaving.has(it.id) ? removeBtn(it) : cardMenu(it, [removeItem(it)], false);
+    /* A word set's three dots on the module's screen (0.755, the owner's
+       6a): open its words, and Remove, where a wide minus bar was. */
+    const setMenu = (it: any) => leaving.has(it.id)
+      ? removeBtn(it)
+      : isNumberPart(it)
+      ? (
+        <MoreMenu
+          label="More for this word set"
+          title={it.name || it.label}
+          items={[it.open && { label: it.waiting ? "Write its words" : "Open its words", icon: "edit", onClick: it.open }, removeItem(it)]}
+        />
+      )
+      : pronounMenu(it, [removeItem(it)]);
     /* A card in the deck, on the deck's screen, with Remove where the Cards
        tab has Delete. */
     const moduleTile = (it: any) =>
       isNumberPart(it)
-        ? numberTile(it, removeBtn(it))
+        ? numberTile(it, setMenu(it))
         : isPronounGroup(it)
-        ? pronounTile(it, removeBtn(it))
+        ? pronounTile(it, [removeItem(it)], leaving.has(it.id) ? removeBtn(it) : undefined)
         : (
           <CardTile
             card={it}
@@ -10498,48 +10662,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
-            {(() => {
-              const notes: { key: string; text: string; open?: () => void }[] = [];
-              const waiting = (d.partsWaiting || []).filter((p) => (d.parts || []).includes(p)).length;
-              if (waiting) {
-                /* A My space module's numbers are the teacher's own; a
-                   space module's are whichever teacher's its course chose
-                   (0.696), so it opens the shared sets to pick from. */
-                const ours = !!d.personal;
-                notes.push({
-                  key: "numbers",
-                  text: `${waiting === 1 ? "A range of numbers still needs its" : `${waiting} ranges of numbers still need their`} words written.`,
-                  open: ours ? () => setNumbering(langId) : () => {
-                    setOpenModule(null);
-                    setTab("wordsets");
-                  },
-                });
-              }
-              const lang = languages[langId];
-              const pron = pronounCardsOf(langId);
-              const total = lang && hasPronouns(lang) ? personsOf(verbOf(lang)).length : 0;
-              if (total > pron.length && pron.some((c) => (c.decks || []).includes(d.id))) {
-                const left = total - pron.length;
-                notes.push({
-                  key: "pronouns",
-                  text: `${plural(left, "pronoun")} still to write.`,
-                  open: () => setPronouning(langId),
-                });
-              }
-              return notes.map((n) => (
-                <div className="at-mb3" key={n.key} data-el="module-heed">
-                  <Heed
-                    lead={n.text}
-                    action={n.open ? (
-                      <button type="button" className="at-deckadd" onClick={n.open}>
-                        <Icon name="add" size={17} />
-                        Write them
-                      </button>
-                    ) : undefined}
-                  />
-                </div>
-              ));
-            })()}
+            {/* No notices above the list since 0.755 (the owner's 4a): a
+                number part still to write, and pronouns still to write,
+                say so on their own tile and row, which a tap opens. */}
         <ItemList
           noun="card"
           items={listed}
@@ -10591,7 +10716,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               onClick: (ids) => setConfirm({ kind: "cards", ids: realIds(ids), action: () => {} }),
             },
           ]}
-          views={cardViews("teacher-deck", manageMenu, removeBtn)}
+          views={cardViews("teacher-deck", manageMenu, setMenu)}
           renderItem={moduleTile}
         />
             </div>

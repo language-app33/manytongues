@@ -1509,8 +1509,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
 /* A card's status on a teacher's tile: quiet words after a dot, each on a
    line of its own, where it was an outlined label in capitals. Brass for
    ready to look at, grey for a draft, and the red of something to fix
-   for a recording that is missing. "Word set" is not a status and keeps
-   the outlined badge. */
+   for a recording that is missing. "Word set" is not a status: since
+   0.755 it is the quiet line at a set's foot, no longer a gold badge. */
 .at-minicard.teach .at-statusbadge.quiet { display:flex; align-items:baseline; gap:5px; width:100%; margin:0; padding:0; border:0; border-radius:0; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.4; color: var(--muted); }
 .at-minicard.teach .at-statusbadge.quiet::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background: var(--brass); transform: translateY(-1px); }
 .at-minicard.teach .at-statusbadge.quiet.draft::before { background: var(--faint); }
@@ -1520,6 +1520,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    small picture or play mark before "Picture" or "Recording". */
 .at-minien.standin svg, .at-standin svg { vertical-align:-2px; }
 .at-standin { color: var(--muted); }
+/* A word set with nothing written yet, in its words' place (0.755). */
+.at-minicard.teach .at-nowords { font-size:14px; font-weight:600; color: var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The tick that puts something into a bulk selection. */
 .at-ckbox.pick { position:absolute; top:8px; right:8px; width:22px; height:22px;
   border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface);

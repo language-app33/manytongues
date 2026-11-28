@@ -1501,7 +1501,13 @@ export function CardTile({ card, lang, showLat, meta, bar, actions, corner, onCl
       {/* Which of the two kinds of scene, which says more on a tile than
           that it is a scene at all. */}
       {isDialog(card) ? <div className="at-minikind">{isText(card) ? "Text" : "Conversation"}</div> : null}
-      <div className="ar" lang={L.id} dir={L.direction} style={{ ...(L.fontStack ? { fontFamily: L.fontStack } : null), ...scriptVars(L) }}>
+      {/* Its own direction as well as its own lettering (0.755): the
+          stylesheet reads the direction from --sdir, which the screen sets
+          from the teacher's own language, so a Vietnamese card under an
+          Arabic-speaking teacher ran right to left — invisible on "Mì khô",
+          plain on anything with a comma or an ellipsis in it. */}
+      <div className="ar" lang={L.id} dir={L.direction}
+        style={{ ...(L.fontStack ? { fontFamily: L.fontStack } : null), ...scriptVars(L), "--sdir": L.direction || "ltr" } as React.CSSProperties}>
         <Written text={face} />
       </div>
       {/* The meaning and the romanisation leave the same holes the script
