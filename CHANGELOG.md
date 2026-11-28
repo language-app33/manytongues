@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.757 — 28 November 2026
+## 0.758 — 28 November 2026
 
 **A word set looks like a card.** On a unit's or a deck's Cards tab, a
 word set such as the numbers 0 to 9 now sits among the cards in the same
@@ -44,6 +44,35 @@ millions"), which have no figures to shorten.
 **To check by hand.** On a phone, in a module of the space whose course
 uses another teacher's numbers: that the tile shows that teacher's words,
 and a tap opens their set.
+
+## 0.757 — 28 November 2026
+
+**"What it is" is one line.**
+
+- At the top of a card's Content tab, the type of card, the kind of word
+  and what is true of the whole word (a noun's person, animal or thing,
+  and its gender) are now **one line**: for example "Noun · thing ·
+  masculine", "Verb", "Sentence", "Conversation". Anything left unset is
+  left out of the line.
+- **Change**, beside the line, opens every choice as it was, in place;
+  **Done** folds them again. Opening and folding is not a change to the
+  card, so Save does not light up for it.
+- **A new card starts open**, since its kind is chosen before its forms
+  make sense. A saved card starts folded, so on a phone the first form
+  is on the first screen.
+- A card being read shows only the line: no Change and no padlocks.
+- The warnings still show when they apply, folded or open: that choosing
+  a type drops the word written on Basic, and that a table put aside is
+  dropped on saving.
+
+**Trade-off.** Changing the kind of word, or a noun's gender, on a saved
+card is one tap further away, behind Change. The line no longer says in
+words that the type of card cannot be changed; that is said when Change
+is pressed.
+
+**To check by hand.** On a phone: a saved noun opens with its first form
+in view; Change and Done on a noun, a verb, a sentence and a
+conversation; and a new card still asks what it is first.
 
 ## 0.756 — 28 November 2026
 

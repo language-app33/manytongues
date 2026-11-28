@@ -10275,3 +10275,28 @@ still apply. A course renamed by an administrator still uses the inline
 box, now opened from the three dots; a non-administrator gets no `action`
 at all, rather than an empty menu.
 
+## "What it is" folded to one line (0.757)
+
+The owner's answer 2a: everything from the "What it is" heading down to
+the forms (the type of card, the kind of word, and the properties of the
+whole word that `WordGrammar` asks, drawn inside `KindBlock`) folds into
+one line of the chosen labels joined by " · ", with Change beside it to
+open the controls in place and Done to fold them. A property left unset
+is left out. The line takes the place of the heading: it is the block's
+`.at-formnum`, in a `.at-formhead.at-descrow` with a small `Button`, the
+same row a folded Description uses, so no new control was made.
+
+It starts open on a new card (no `card.id`), because the kind is chosen
+before the forms make sense, and folded on a saved one; whether it is
+open is the block's own state and not part of the card, so it never
+touches Save. Read, only the line is drawn. The two warnings that matter
+before saving (the word from Basic dropped by choosing another type, a
+table put aside) are drawn under the line whether it is open or folded;
+the help that explains the controls shows only with them.
+
+`kindLine` builds the line from the same labels the controls show:
+`categoryLabel`, the grammar options' labels without their article, the
+scene kinds' labels, `shapeLabel`. The smoke harness finds the block by
+`data-el="card-kind"` and opens it after Edit where an older check reads
+the controls, which is how they were always drawn before.
+

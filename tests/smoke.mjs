@@ -1352,6 +1352,23 @@ const leaveTraining = async () => {
   return !!back;
 };
 
+/* And "What it is", heading the Content tab — see the note further down. */
+const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll('.at-formblock[data-el="card-kind"]')].pop()
+  || null);
+/* Since 0.757 (the owner's 2a) it is one line, "Noun · thing · masculine",
+   with Change beside it: open on a new card, folded on a saved one. */
+const kindLineText = () => (((kindBlock() || document).querySelector('[data-el="kind-line"]') || {}).textContent || "").trim();
+const kindToggle = () => /** @type {any} */ (kindBlock() && [...kindBlock().querySelectorAll(".at-formhead button")]
+  .find((b) => /^(Change|Done)$/.test((b.textContent || "").trim())) || null);
+/* Opens it where it is folded, so what it asks can be read. */
+const openKind = async () => {
+  const t = kindToggle();
+  if (t && t.getAttribute("aria-expanded") !== "true") {
+    click(t);
+    await sleep(150);
+  }
+};
+
 /*
  * Play the matching grid, if that is what is up.
  *
@@ -5195,6 +5212,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   const cardId = (phraseTile && phraseTile.getAttribute("data-card")) || "";
   click(cardEdit());
   await sleep(400);
+  await openKind();
   const editorOpen = () => !!document.querySelector(".at-screen.cardform");
   /* Since 0.520 Edit and Save float in the bottom corner, and the title
      line holds nothing on the right while the card is written. */
@@ -5246,6 +5264,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     `${savedCards.length - savesBefore} saved · ${buttonNamed(/^Edit$/) ? "reading" : "still editing"}`);
   click(cardEdit());
   await sleep(400);
+  await openKind();
   /* Its description folded to one row while it has none (0.735), and
      written here so the card is saved with one. */
   const descBlock = () => /** @type {any} */ (document.querySelector('.at-screen.cardform [data-el="editor-description"]'));
@@ -5283,6 +5302,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
      reading the card as Save is. A plain Save never asks. */
   click(cardEdit());
   await sleep(400);
+  await openKind();
   check("a card saved with a description opens to be written with its boxes showing",
     (savedCards[savedCards.length - 1]?.forms || [])[0]?.descEn === "where you buy books" &&
       !!descEnBox() && descEnBox().value === "where you buy books" && !!descBox() && descBox().value === "فيه صفحات" &&
@@ -5510,15 +5530,11 @@ const thisCardBlock = () => /** @type {any} */ ([...document.querySelectorAll(".
   || null);
 /* And "What it is", at the head of the Advanced tab since 0.515, of the Content tab since 0.755: the type,
    the subtype and what follows from it. */
-const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-formblock")]
-  .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()))
-  || null);
 /* The questions it asks, in the order it asks them. */
 const thisCardAsks = () => {
   /* Since 0.515 the name is on the Basic tab and the type and subtype head
      the Content tab (Advanced before 0.755), under "What it is": read as one list, in that order. */
-  const kind = [...document.querySelectorAll(".at-formblock")]
-    .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
+  const kind = kindBlock();
   return [thisCardBlock(), kind].filter(Boolean)
     .flatMap((block) => [...block.querySelectorAll(".at-label, [role=radiogroup] > .at-label, legend")])
     .map((l) => (l.textContent || "").trim());
@@ -5535,6 +5551,8 @@ const formRows = () => [...document.querySelectorAll(
    radio rows, looked for wherever they are drawn. */
 const openWordKind = async () => {
   if (formRows().length) return;
+  /* Folded to its line on a saved card since 0.757: Change first. */
+  await openKind();
   /* The subtype is on the Content tab (Advanced from 0.515 to 0.754), there only while
      "Build an advanced card" is ticked. */
   const box = [...document.querySelectorAll(".at-tickrow")]
@@ -5609,6 +5627,7 @@ const openPronounTables = async () => {
 
   click(cardEdit());
   await sleep(450);
+  await openKind();
 
 
   /* The bug, in one assertion: which editor came up. */
@@ -6034,6 +6053,8 @@ const openPronounTables = async () => {
       formRows().every((r) => !!r.querySelector("i")),
     formRows().map((r) => (r.textContent || "").slice(0, 16)).join(" | ") || "(no sheet)");
   await pickKind(/^Text/);
+  check("a scene's What it is line says Text once Text is chosen",
+    kindLineText() === "Text", kindLineText() || "(no line)");
   const textEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const textText = textEditor ? (textEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("a text has nobody in it: no speakers, and sentences where turns were",
@@ -6116,6 +6137,26 @@ const openPronounTables = async () => {
       panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
     ["Description", "Meanings", "Capital letters"].map((h) =>
       `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
+  /* ---- What it is, as one line (0.757, the owner's 2a) ---- */
+  {
+    const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
+    check("a new card's What it is starts open, with Done beside its line",
+      /^Noun( · thing)?$/.test(kindLineText()) && !!kindToggle() && (kindToggle().textContent || "").trim() === "Done" &&
+        typeRows().length === 3,
+      `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"} · ${typeRows().length} types`);
+    const was = saveOff();
+    click(kindToggle());
+    await sleep(150);
+    check("Done folds it to the line and Change, which is not a change to the card",
+      (kindToggle().textContent || "").trim() === "Change" && typeRows().length === 0 &&
+        !kindBlock().querySelector(".at-field") && saveOff() === was,
+      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
+    click(kindToggle());
+    await sleep(150);
+    check("and Change opens every choice again, in place",
+      (kindToggle().textContent || "").trim() === "Done" && typeRows().length === 3 && saveOff() === was,
+      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types`);
+  }
   {
     /* Unticked while on one of the new tabs, the card is basic and the
        screen goes back to Basic; ticked again, the tabs come back. */
@@ -6137,6 +6178,8 @@ const openPronounTables = async () => {
   }
   {
     await pickToggle("Person, animal or thing", "Animal");
+    check("the line says what is chosen: Noun · animal",
+      kindLineText() === "Noun · animal", kindLineText() || "(no line)");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
       .find((i) => (i.getAttribute("aria-label") || "") === label) || null);
     const write = (/** @type {any} */ el, /** @type {string} */ value) => {
@@ -6673,6 +6716,8 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
+  check("a sentence's What it is line says Sentence",
+    kindLineText() === "Sentence", kindLineText() || "(no line)");
   /* No More on a sentence: nothing on it belongs there (0.755). */
   check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
@@ -8172,7 +8217,7 @@ const openPronounTables = async () => {
         `${cardAxis() ? "asked once" : "not asked"} · answers ${grammarBtn() ? "asked their grammar" : "asked nothing"}`);
       check("and it is one toggle in the block that says what kind it is",
         !!cardAxis() && !!cardAxis().closest(".at-formblock") &&
-          /What it is/.test(((cardAxis().closest(".at-formblock").querySelector(".at-formnum")) || {}).textContent || "") &&
+          cardAxis().closest(".at-formblock") === kindBlock() &&
           ["Thing", "Person", "Animal"].every((v) => axisPicks().includes(v)),
         axisPicks().join(" | ") || "(no toggle)");
       /* A box per number, already marked, each with its own pronouns. */
@@ -8378,6 +8423,7 @@ const openPronounTables = async () => {
   openFormsAsDrawn = false;
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
   check("a form with anything written in it opens already open, its word under its name",
     formFolds().length > 0 && formFolds()[0].getAttribute("aria-expanded") === "true" &&
@@ -8590,6 +8636,10 @@ const openPronounTables = async () => {
     .find((t) => ((t.querySelector(".at-mininame") || {}).textContent || "").trim() === "To eat");
   click(tile);
   await sleep(450);
+  /* Read, only the line: no Change and no padlocks (0.757). */
+  check("a verb being read says Verb on one line, with no Change and no padlock",
+    kindLineText() === "Verb" && !kindToggle() && !kindBlock().querySelector(".at-shutlock"),
+    `${kindLineText()} · ${kindToggle() ? "a button" : "no button"}`);
   click(cardEdit());
   await sleep(450);
 
@@ -8598,6 +8648,12 @@ const openPronounTables = async () => {
   check("a verb whose table stands in for its word has no empty Forms section",
     ![...document.querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
     [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim()).join(" | "));
+  /* Saved, What it is starts folded to its line (0.757). */
+  check("a saved verb's What it is is one line, Verb, with Change",
+    kindLineText() === "Verb" && !!kindToggle() && (kindToggle().textContent || "").trim() === "Change" &&
+      !kindBlock().querySelector(".at-field"),
+    `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"}`);
+  await openKind();
   check("a saved verb is still asked nothing about its subtype",
     !wordKindBtn() && !formRows().length,
     wordKindBtn() ? "a list is offered" : "nothing is offered");
@@ -8648,6 +8704,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   check("a card saved as a Name still says Name",
     wordKindSaid() === "Name", wordKindSaid() || "(nothing said)");
   check("and says Person or Place is the way forward",
@@ -8706,6 +8763,7 @@ const openPronounTables = async () => {
     await sleep(450);
     click(cardEdit());
     await sleep(450);
+    await openKind();
   };
   const online = () => {
     w.dispatchEvent(new w.Event("online"));
@@ -8818,6 +8876,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   const field = [...((cardOnScreen() || document).querySelectorAll(".at-field"))].find((f) =>
     /^Card name$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
   const box = /** @type {HTMLInputElement | null} */ (field ? field.querySelector("input") : null);
@@ -8981,7 +9040,7 @@ const openPronounTables = async () => {
   const entry = () => /** @type {any} */ (tiles().find((t) => nameOf(t) === "Pronouns") || null);
   /* Marked as a word set, or — while some are still to write, as here
      with one of them — saying how many are left, on the tile itself
-     (0.757, the owner's 4a). */
+     (0.758, the owner's 4a). */
   check("the pronouns are listed as one Pronouns entry, not a tile each, marked as a word set or saying what is left",
     !!entry() && !tiles().some((t) => nameOf(t) !== "Pronouns" && faceOf(t) === "أنا") &&
       /Word set · 1 pronoun|pronouns? still to write/.test((entry() || {}).textContent || "") &&
@@ -9051,6 +9110,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
   const text = () => document.body.textContent || "";
   check("the editor has a Meanings section with a clue",
@@ -9108,6 +9168,7 @@ const openPronounTables = async () => {
   }
   click(cardEdit());
   await sleep(450);
+  await openKind();
   check("and after Edit the tick-boxes are back",
     !!(cardOnScreen() || document).querySelector(".at-practicetick") && !(cardOnScreen() || document).querySelector(".at-practicesaid"));
   await nameIt();
@@ -9193,6 +9254,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
 
   const box = (/** @type {string} */ label) =>

@@ -609,7 +609,7 @@ export function partName(range: { kind?: string; label: string }): string {
   return range.kind === "numbers" ? `Numbers · ${range.label}` : range.label;
 }
 
-/** A part's name on its entry among a deck's cards (0.757, the owner's
+/** A part's name on its entry among a deck's cards (0.758, the owner's
     word set card): "Numbers 0–9", said once and short enough for a tile
     half a phone wide. A stretch whose name is words rather than figures —
     the thousands, the billions — and a part of the clock keep partName. */
