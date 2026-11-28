@@ -567,6 +567,15 @@ test("tabs inside a page are one full-width track, and views are switched by tab
   assert.match(rule(".at-nav2"), /grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
   assert.doesNotMatch(rule(".at-tab2"), /border-radius:\s*999px/, "a tab in a page is still a pill");
   assert.doesNotMatch(css, /\.at-cardtabs \.at-tab2/, "the card screen draws its tabs its own way again");
+  /* 0.752 (the owner's 4a, 2a, 3b): the card screen alone tries a quiet
+     kind, a strip of its own (.at-tabsq) rather than the track restyled:
+     names at the left on a thin rule, the current one underlined in the
+     accent colour, and still a 44px target. */
+  assert.match(rule(".at-tabsq"), /display:\s*flex/);
+  assert.match(rule(".at-tabsq"), /border-bottom:\s*1px solid var\(--line\)/);
+  assert.match(rule(".at-tabq"), /min-height:\s*44px/, "the quiet tab is under a thumb's height");
+  assert.match(rule(".at-tabq.on::after"), /background:\s*var\(--accent\)/);
+  assert.match(readFileSync(new URL("../src/card-editor.tsx", import.meta.url), "utf8"), /label="Part of the card" quiet/);
   /* (2a) What changes what a page lists is tabs, not a Segmented. */
   const src = (/** @type {string} */ f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   for (const [f, label] of [["review-sheet.tsx", "Which sentences"], ["review-sheet.tsx", "Which blank"], ["spaces.tsx", "Which reports"]]) {

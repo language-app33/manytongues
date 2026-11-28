@@ -499,6 +499,24 @@ button {
    rather than taking a line of its own. */
 .at-nav2 .at-tabdot { position:absolute; top:7px; right:9px; }
 
+/* The quiet kind (0.752, the owner's 4a, 2a and 3b): an experiment on the
+   card screen only. Names alone, close together at the left, on a thin
+   rule; a line in the accent colour, as wide as the name, under the
+   current one. Each tab is padded 10px either side of its name so the
+   target is wider than the word, and the strip is pulled back by as much
+   so the first name still starts at the gutter. The weight does not change
+   with the choice, or the names beside it would shift. */
+.at-tabsq { display:flex; margin:0 0 16px; padding:0 10px 0 0; border-bottom:1px solid var(--line); }
+.at-tabq { position:relative; flex:0 1 auto; min-width:0; min-height:44px; margin:0 0 -1px;
+  display:inline-flex; align-items:center; gap:6px; padding:0 10px;
+  font-family: var(--ui); font-size:15px; font-weight:600; line-height:1.2; white-space:nowrap;
+  background:none; border:0; color: var(--muted); cursor:pointer; }
+.at-tabq:first-child { margin-inline-start:-10px; }
+.at-tabq:not(.on):hover { color: var(--text); }
+.at-tabq.on { color: var(--text); }
+.at-tabq.on::after { content:""; position:absolute; inset-inline:10px; bottom:0; height:2px;
+  background: var(--accent); }
+
 .at-mode { position:fixed; top:calc(12px + var(--banner-h, 0px)); left:12px; }
 /* The dialect-map mark: overlapping zones with no hard borders, the way
    a language actually spreads. It carries its own dark tile, so it reads
@@ -954,10 +972,10 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
    is never a scroll back up; it is the sheet's own colour, with the rule
    the sections use under it. */
 .at-screen.cardform .at-cardtabs { position:sticky; top:0; z-index:3;
-  margin:0 -16px; padding:12px 16px; background: var(--surface); }
-/* The track itself is every page's tabs (.at-nav2); here it only sits
-   flush under the sheet's top edge. */
-.at-screen.cardform .at-cardtabs .at-nav2 { margin:0; }
+  margin:0 -16px; padding:2px 16px 0; background: var(--surface); }
+/* The strip is the quiet kind (.at-tabsq, 0.752); here it only sits flush
+   under the sheet's top edge. */
+.at-screen.cardform .at-cardtabs .at-tabsq { margin:0; }
 /* A change not yet saved on that tab, or a line on it saying what is in
    the way of saving. Brass, the colour of a thing waiting on the teacher. */
 .at-tabdot { width:8px; height:8px; border-radius:50%; background: var(--brass);

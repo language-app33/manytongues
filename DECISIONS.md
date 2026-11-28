@@ -10135,3 +10135,21 @@ the list: every tile has one now, so none is louder than the rest. The
 cost: the script is smaller here (15px times the script's scale, from
 18), and the order on screen is no longer the order in the markup, so a
 screen reader still hears the script before the meaning.
+
+## Quiet tabs, on the card screen only (0.752)
+
+The owner asked to experiment with a calmer, more discreet kind of tabs
+inside screens, starting with the create/edit card screen alone. From
+mock-ups of each option they chose an underline (names on a thin rule, a
+line in the accent colour under the current one), set close together and
+gathered at the left rather than sharing the width, with no icons (their
+4a, 2a, 3b).
+
+This goes against 0.685 above on purpose: tabs in a page are no longer one
+look while the experiment runs. It is a second strip (`.at-tabsq`, asked
+for with `quiet` on `Tabs`) rather than `.at-nav2` restyled under
+`.at-cardtabs`, so the shared track is untouched and the experiment is one
+prop to take out or to spread. What it costs: the targets are as tall as
+before (44px) but only as wide as each name plus 20px, and all on the left;
+and the icons that told the three tabs apart at a glance are gone.
+

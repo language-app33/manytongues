@@ -11433,7 +11433,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
           {/* Outside the lock: a card being read is moved round as freely
               as one being written. */}
           <div className="at-cardtabs">
-            <Tabs tabs={tabList} value={shownTab} onChange={(k) => setTab(k as CardTab)} label="Part of the card" />
+            <Tabs tabs={tabList} value={shownTab} onChange={(k) => setTab(k as CardTab)} label="Part of the card" quiet />
           </div>
 
           {/* ---- Basic ----
