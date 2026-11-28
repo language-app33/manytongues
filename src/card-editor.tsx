@@ -6834,7 +6834,7 @@ function KindBlock({ card, lang, scene, shape, word, talk, typeLocked, onPick, d
 }) {
   const { aside, storedForms } = word;
   const locked = useContext(Locked);
-  /* Folded to one line since 0.756 (the owner's 2a): the type, the kind of
+  /* Folded to one line since 0.757 (the owner's 2a): the type, the kind of
      word and what is true of the whole word, which took a phone screen
      above the forms on every card. Open on a new card, whose kind has to be
      chosen before its forms make sense; folded on a saved one. Opening and
@@ -6929,7 +6929,7 @@ function KindBlock({ card, lang, scene, shape, word, talk, typeLocked, onPick, d
 }
 
 /*
- * What a card is, as one line (0.756): the labels of what is chosen, the
+ * What a card is, as one line (0.757): the labels of what is chosen, the
  * same the controls show, joined by " · " — "Noun · thing · masculine",
  * "Verb", "Sentence", "Conversation". Whatever is left unset is left out.
  */

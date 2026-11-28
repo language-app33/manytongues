@@ -10252,7 +10252,30 @@ The card screen's tabs have had no dots since 0.526; `byTab` still keeps
 the cut, so the dots could come back, but bringing them back is the
 owner's call and was asked separately rather than built.
 
-## "What it is" folded to one line (0.756)
+## A module's and a course's name in the bar (0.756)
+
+The owner found the top of a module's screen clunky: "Deck" in the bar and
+the name as a heading under it, a boxed pencil that dropped onto a row of
+its own under a long name, and wide bands above the name and the tabs. On
+a page of pictures they chose: the name in the bar, two lines at most and
+cut short past them (4c, with that note); the kind in the line of facts
+(1c); Rename behind the three dots (2a); "Made by" under the facts on
+every tab (3a), smaller and fainter (7b); the card count only over the
+list (5a). The course's screen was built the same way and takes the same
+top (8a, 9a: both counts kept, since nothing else on it says them). A
+card's screen has no name over its tabs, so it is left alone (10a). 6b, a
+smaller heading, was overtaken by 4c.
+
+`Screen` was not changed: a screen opts in with the class `named`, and
+`.at-screen.cardform.named` lets the bar's title wrap and clamps it to two
+lines, overriding the card screen's one-line ellipsis. The facts block is
+`.at-namedhead` (`data-el="module-head"` / `"course-head"`) and stays the
+first `.at-formblock`, so the 0.753 rules that close it up on the tabs
+still apply. A course renamed by an administrator still uses the inline
+box, now opened from the three dots; a non-administrator gets no `action`
+at all, rather than an empty menu.
+
+## "What it is" folded to one line (0.757)
 
 The owner's answer 2a: everything from the "What it is" heading down to
 the forms (the type of card, the kind of word, and the properties of the
