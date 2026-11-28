@@ -9038,9 +9038,12 @@ const openPronounTables = async () => {
   const faceOf = (/** @type {Element} */ t) => ((t.querySelector(".ar") || {}).textContent || "").trim();
   const nameOf = (/** @type {Element} */ t) => ((t.querySelector(".at-mininame") || {}).textContent || "").trim();
   const entry = () => /** @type {any} */ (tiles().find((t) => nameOf(t) === "Pronouns") || null);
-  check("the pronouns are listed as one Pronouns entry, not a tile each, marked as a word set",
+  /* Marked as a word set, or — while some are still to write, as here
+     with one of them — saying how many are left, on the tile itself
+     (0.758, the owner's 4a). */
+  check("the pronouns are listed as one Pronouns entry, not a tile each, marked as a word set or saying what is left",
     !!entry() && !tiles().some((t) => nameOf(t) !== "Pronouns" && faceOf(t) === "أنا") &&
-      /1 pronoun/.test((entry() || {}).textContent || "") && /Word set/.test((entry() || {}).textContent || "") &&
+      /Word set · 1 pronoun|pronouns? still to write/.test((entry() || {}).textContent || "") &&
       !/Built-in/.test((entry() || {}).textContent || ""),
     tiles().map((t) => nameOf(t) || faceOf(t)).join(" | "));
   click(entry());

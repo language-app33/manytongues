@@ -8,6 +8,43 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.758 — 28 November 2026
+
+**A word set looks like a card.** On a unit's or a deck's Cards tab, a
+word set such as the numbers 0 to 9 now sits among the cards in the same
+shape as them, in tiles and in the list.
+
+- **Its name is said once, in the same lettering as every card:**
+  "Numbers 0–9", where it was "Numbers" in small capitals over "Numbers ·
+  0 to 9" in a different typeface.
+- **Its first words are shown where a card shows its word**, such as
+  "không, một, hai, ba…", and "Word set" is a quiet line at the foot
+  rather than a gold label. In the list, the name is on the left and the
+  words on the right, as on every other row.
+- **A set whose words are not written yet says so on itself:** "No words
+  yet" and "Needs its words". The notice above the list ("A range of
+  numbers still needs its words written", with Write them) is gone. The
+  red line under the unit's name stays. The pronouns do the same: "3
+  pronouns still to write" is on their tile, no longer in a notice.
+- **Tapping a word set opens its words**, where it did nothing before. In
+  the space, that is the set the course uses, which any teacher there can
+  edit, as from Material's Word sets. Where no set is written yet, it opens
+  Word sets to choose one, as Write them did.
+- **Remove is behind the three dots**, beside "Open its words", where a
+  wide grey bar with a minus was. The pronouns' tile has the same three
+  dots in place of its pencil and minus.
+- **Vietnamese and other left-to-right words on a card tile now always run
+  left to right.** For a teacher whose own language is Arabic, they ran
+  right to left, which put a closing "…" or comma at the wrong end.
+
+**Trade-off.** Removing a word set takes one more tap. The thousands and
+the billions keep their longer names ("Numbers · Thousands and
+millions"), which have no figures to shorten.
+
+**To check by hand.** On a phone, in a module of the space whose course
+uses another teacher's numbers: that the tile shows that teacher's words,
+and a tap opens their set.
+
 ## 0.757 — 28 November 2026
 
 **"What it is" is one line.**
