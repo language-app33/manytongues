@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.760 — 29 November 2026
+## 0.762 — 29 November 2026
 
 **The top of a course is lighter.** The notice about cards that don't
 reach students yet is one line, "3 cards don't reach students yet", with
@@ -27,6 +27,73 @@ stays, with Show as a link at its end.
 
 **To check by hand.** On a real phone: that Show is easy to hit with a
 thumb, and that the line fits on one row with a count in the tens.
+
+## 0.761 — 29 November 2026
+
+**Swipe between tabs.** Wherever a page has tabs across its top — a card
+(Card and Exercises, or Basic and the rest while editing), a module, a
+course, Material, a card's sentence review, Narrow a blank, and Super
+admin's people and reports — you can now swipe left or right across the
+page to go to the next or previous tab, as well as tapping its name.
+
+- The new tab's content slides in briefly from the side you swiped, so
+  it is clear the swipe did it. Phones set to reduce motion get no slide.
+- At the first or last tab, a swipe in that direction does nothing; it
+  does not wrap round.
+- A swipe that starts in a text box, on something that already slides
+  sideways (a long row of tabs, a wide table, a row of pictures), on
+  something you drag, or right at the edge of the screen is left alone,
+  so typing, scrolling and dragging work as before. Scrolling up and down
+  is never taken for a swipe.
+- The bar at the foot of the screen (Home, Progress, Cards; Home,
+  Material) does not change with a swipe: it moves between parts of the
+  app rather than parts of a page.
+- Any tabs added to the app later get the swipe without extra work.
+
+To check by hand on a real phone: a swipe on a card, a module and a
+course, and that scrolling a long list up and down never changes tab.
+
+## 0.760 — 29 November 2026
+
+**Reading a card is one page.** A card you open to read (not to edit) is
+now the card on one page, with its exercises behind a second tab: **Card**
+and **Exercises**, where there were up to five tabs, most of them nearly
+empty.
+
+- **The word sits in its own soft box at the top, centred:** its pictures
+  above it, then the word, how it is said, its meaning, and one grey line
+  saying what it is and its grammar ("Noun · thing · masculine"). Under
+  that, a button for each recording: regular ones numbered when there are
+  several, slow ones saying **Slow** with a dashed edge. "Something else"
+  on its own is not shown as a line.
+- **Tap a picture to see it large.** It fills the screen on a dark
+  background, with "2 of 3" when there are several; swipe sideways (or
+  use the arrow keys) for the next, and the cross or Escape to close.
+  Pictures in a row of the forms table open the same way.
+- **A sentence with blanks** shows its name as the title and the sentence
+  once, each blank a small chip: no curly brackets and no line said
+  three times. A sentence made only of blanks says so: "A sentence made
+  of 2 blanks."
+- **Under the box, only what is filled in**, each part with a fine line
+  above it and a small green label (Forms, Description, Use in
+  sentences, Modules…). Parts inside a part are labelled in grey, so a
+  label is never mistaken for what it labels.
+- **A word with one form has no forms table**: the box already says it
+  all, its grammar included. With several forms, the table stays, and
+  each row's name, word and English now line up.
+- **What is missing is said once**, in one quiet line at the foot of the
+  card: "Not filled in: description, clue, your groups." with **Add**,
+  which opens the card for editing on the first tab with something
+  missing. A word with no vowel marks has one short amber line under the
+  box with **Add them**, instead of a "1 thing to improve" heading.
+- **"Waiting for review" is one slim line** at the top of a sentence card
+  ("40 waiting for review · 0 shown **Review ›**"), amber while something
+  is waiting, instead of a box with a big button.
+- Editing a card is exactly as before, with its own tabs. Students'
+  screens do not change, and nothing about what is saved changes.
+
+**To check on a real phone:** swiping between pictures in the large
+view, and how the row of recording buttons wraps on a narrow phone.
 
 ## 0.759 — 28 November 2026
 

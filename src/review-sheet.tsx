@@ -81,9 +81,24 @@ export function reviewSummary(state: ReviewState | null | undefined): string {
 }
 
 /** One line on a card's page: where it stands, and the way in. */
-export function ReviewLine({ state, onOpen }: { state: ReviewState | null | undefined; onOpen: () => void }) {
+export function ReviewLine({ state, onOpen, slim = false }: {
+  state: ReviewState | null | undefined;
+  onOpen: () => void;
+  /** A card being read (0.760, the owner's 7a): the line as text, with
+      "Review ›" as a link at its end — amber while something is waiting —
+      rather than a box with a button. */
+  slim?: boolean;
+}) {
   if (!state || state.kind === "none") return null;
   const waiting = state.kind === "legacy" || state.waiting > 0 || state.over;
+  if (slim) {
+    return (
+      <p className={`at-reviewslim${waiting ? " waiting" : ""}`} data-el="review-line">
+        {reviewSummary(state)}{" "}
+        <button type="button" className="at-linkbtn" onClick={onOpen}>Review ›</button>
+      </p>
+    );
+  }
   return (
     <div className={`at-reviewline${waiting ? " waiting" : ""}`}>
       <span className="at-reviewsays">{reviewSummary(state)}</span>

@@ -8892,7 +8892,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           : undefined}
         about={
           editing.card && editing.card.id ? (
-            <ReviewLine state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
+            <ReviewLine slim={!!editing.locked} state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
           ) : null
         }
         below={
@@ -11099,7 +11099,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 own: the tab above already says Modules. */}
             <div className="at-formblock">
             <div className="at-coursemods" data-el="course-modules">
-              {/* One line since 0.760 (the owner's 1a): the count in amber and
+              {/* One line since 0.762 (the owner's 1a): the count in amber and
                   Show at the row's end, where a sentence and a dotted
                   button took three rows before the first module. The
                   breakdown is dropped only while Show lists every card it

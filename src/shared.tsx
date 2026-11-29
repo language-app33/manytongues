@@ -38,6 +38,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
+import { swipeTabs } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1174,6 +1175,21 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       window.removeEventListener("resize", mark);
     };
   }, [docked, value, tabs.length]);
+  /* Swiping across the page changes tab too (0.761) — every page's tabs,
+     not the bar at the foot of the window. See tab-swipe.ts. The latest
+     tabs and handler are read at the moment of the swipe. */
+  const latest = useRef({ tabs, value, onChange });
+  latest.current = { tabs, value, onChange };
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    return swipeTabs(
+      el,
+      () => latest.current.tabs.map(([k]) => k),
+      () => latest.current.value,
+      (k) => latest.current.onChange(k),
+    );
+  }, [docked]);
   const body = (
     <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
@@ -2022,6 +2038,14 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
 
   if (!list.length) return compact ? null : <Notice kind="warn">No recording for this form.</Notice>;
 
+  /* Read (0.760, the owner's 12a and 13a): a button per take. Regular ones
+     are numbered when there are several; a slow one says Slow, with its
+     number when there are several slow ones, and has a dashed edge. */
+  const nthOf = (i: number, slow: boolean) => {
+    const same = takes.filter((x) => x.slow === slow);
+    return same.length > 1 ? same.findIndex((x) => x.i === i) + 1 : 0;
+  };
+
   return (
     <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`}>
       {takes.map(({ i, slow }) => {
@@ -2029,12 +2053,12 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
         return (
           <Pressable
             key={list[i].id}
-            aria-label={compact && takes.filter((x) => x.slow === slow).length > 1
-              ? `${slow ? "Slow" : "Regular"}, take ${takes.filter((x) => x.slow === slow).findIndex((x) => x.i === i) + 1}`
+            aria-label={compact
+              ? `${slow ? "Slow" : "Regular"}${nthOf(i, slow) > 1 ? `, take ${nthOf(i, slow)}` : ""}`
               : undefined}
             className={`at-playbig${takes.length > 1 ? " twin" : ""}${
               takes.length > 1 && slow !== leadSlow ? " quiet" : ""
-            }`}
+            }${compact && slow ? " slow" : ""}`}
             onClick={() => {
               /* Pressing the one that is playing stops it; pressing the
                  other switches to it. */
@@ -2052,7 +2076,7 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
                 the thing you read second. */}
             <span className="dot">
               <Icon
-                name={mine && state === "playing" ? "pause" : slow ? "slow" : "play"}
+                name={mine && state === "playing" ? "pause" : slow && !compact ? "slow" : "play"}
                 /* Smaller on the one taking the narrower third of the row,
                    so what it holds is in proportion to the room it has. */
                 size={compact ? 18 : takes.length > 1 && slow !== leadSlow ? 26 : 36}
@@ -2062,6 +2086,8 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
               ? "Loading"
               : mine && state === "missing"
               ? "Not on this device"
+              : compact
+              ? [slow ? "Slow" : "", nthOf(i, slow) ? String(nthOf(i, slow)) : ""].filter(Boolean).join(" ")
               : slow
               ? "Slow"
               : takes.length > 1
@@ -4956,6 +4982,21 @@ const SCREEN_STACK: any[] = [];
 let MODALS_OPEN = 0;
 export function modalIsOpen() {
   return MODALS_OPEN > 0;
+}
+
+/*
+ * Held by anything laid over a screen that answers Escape itself — a
+ * picture opened large on a card being read (0.760) — so the screen under
+ * it does not answer the same key and close as well. As a confirmation
+ * holds it, see ConfirmModal.
+ */
+export function useModalHold() {
+  useEffect(() => {
+    MODALS_OPEN++;
+    return () => {
+      MODALS_OPEN = Math.max(0, MODALS_OPEN - 1);
+    };
+  }, []);
 }
 
 /*
