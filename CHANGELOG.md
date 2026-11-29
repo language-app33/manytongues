@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.776 — 29 November 2026
+## 0.777 — 29 November 2026
 
 **When you swipe to a tab, all of it comes in with your finger.** Some
 parts used to appear only once the swipe was over.
@@ -30,6 +30,22 @@ swipe.
 To check by hand on a real phone: open a card with several forms, swipe
 to Exercises and back to Card, and see that everything is there while
 your finger is still moving.
+
+## 0.776 — 29 November 2026
+
+**"Not needed" for harakat saves on every card.** On some cards, tapping
+Not needed beside "No harakat yet" said "Couldn't save that just now. Try
+again in a moment." and the line stayed, however often it was tried. It
+happened on any card that Edit would not save as it stood, most often an
+older card with no card name.
+
+- **Not needed now saves only that,** and nothing else about the card can
+  stop it. The card keeps its status, and a published card still gets no
+  changes waiting to be published.
+- Without a connection it is kept and sent later, like any other save.
+
+To check by hand on a real phone: open the card from the screenshot
+(مع السلامة), tap Not needed: the line goes and no error shows.
 
 ## 0.775 — 29 November 2026
 

@@ -10619,7 +10619,22 @@ and read whole into memory only by the restore script. A site past a few
 gigabytes would want the restore to stream; it is not near that.
 
 
-## A card's Card tab, while read, is one panel (0.776)
+## "Not needed" saves only its own field (0.776)
+
+0.770's Not needed set the mark in the editor's draft and then ran the
+editor's whole Save, which waits on `canSave` and `changed`. A card that
+Edit would not save as it stands — most often one with no name, which
+imports and older cards have, since `needsName` holds Save back — failed
+every time with "Couldn't save that just now". Reproduced in the built app
+on an emulated phone against the real server (a nameless card, Ready for
+review): the old build showed the snack, this one saves. Not needed now
+goes through `onMarksNotNeeded` on the card screen, a save naming only
+`marksNotNeeded` (`touched`), so the server lays it over the card as it
+stands; on a published card that writes the card and any changes beside
+it, and adds no changes of its own (checked against the server).
+
+
+## A card's Card tab, while read, is one panel (0.777)
 
 Read, a card's Card tab was five siblings: the overview panel, then the
 Content, More and Blanks panels shown beside it, and the read foot
