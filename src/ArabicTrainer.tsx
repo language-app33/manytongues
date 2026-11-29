@@ -15253,7 +15253,7 @@ export default function ArabicTrainer() {
     grid.words.map((w) => ({
       unit: w,
       /* "My answer should have been accepted" makes the whole grid right,
-         as it does a verb's table (0.769; audit 0.601 #6). */
+         as it does a verb's table (0.770; audit 0.601 #6). */
       right: overridden || (matched[w.id] || "") === gridOther(exercise.type, w),
     }));
 
@@ -15427,7 +15427,7 @@ export default function ArabicTrainer() {
       return;
     }
     /* The question on screen kept, with its verdict or half-typed answer,
-       when the change was elsewhere in the queue (0.769; audit 0.759 #3):
+       when the change was elsewhere in the queue (0.770; audit 0.759 #3):
        clearing it put the same question again, unrecorded, to a learner
        just shown its answer. Where it did change, its verdict is filed
        first. */
@@ -15461,7 +15461,7 @@ export default function ArabicTrainer() {
       flash("Nothing left in this session that works without sound");
       return;
     }
-    /* The answer on screen filed first, if it had a verdict (0.769). */
+    /* The answer on screen filed first, if it had a verdict (0.770). */
     settle(false);
     setSession((s: Session | null) => (s ? withQueue(s, next) : s));
     /* The question at this index is a different one now, so nothing typed
@@ -15788,7 +15788,7 @@ export default function ArabicTrainer() {
       return next;
     });
     /* Nothing to lift (a review from a level already done): said, and the
-       answer is marked as usual on Continue rather than spared (0.769;
+       answer is marked as usual on Continue rather than spared (0.770;
        audit 0.601 #5). */
     if (!moved) {
       flash("That level is already done, so nothing moved. Your answer counts as usual.", "warn");
@@ -15807,7 +15807,7 @@ export default function ArabicTrainer() {
 
   /*
    * The question on screen, settled: its verdict written to the document,
-   * counted, and a miss put back in the queue (0.769; audit 0.759 #1-#3,
+   * counted, and a miss put back in the queue (0.770; audit 0.759 #1-#3,
    * 0.601 #1 and #18).
    *
    * This was the first half of Continue and nothing else ran it, so an
@@ -15981,7 +15981,7 @@ export default function ArabicTrainer() {
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
-   * brings the page back (0.769). Brought back, the question is behind
+   * brings the page back (0.770). Brought back, the question is behind
    * the learner and the next one is up, as Continue would have left it.
    * The latest settle and write, through a ref: the listener is set once.
    */
@@ -16140,7 +16140,7 @@ export default function ArabicTrainer() {
 
   useEffect(() => {
     if (session && session.endsAt && timeLeft === 0 && exercise) {
-      /* The answer on screen counts (0.769): it was given in time. */
+      /* The answer on screen counts (0.770): it was given in time. */
       settle(false);
       setQi(session.exercises.length); // out of time — jump to the summary
     }
@@ -18283,7 +18283,7 @@ export default function ArabicTrainer() {
             onCancel={() => setLeaving(false)}
             onConfirm={() => {
               setLeaving(false);
-              /* The answer on screen first (0.769): its verdict is shown,
+              /* The answer on screen first (0.770): its verdict is shown,
                  so it is an answer given. */
               settle(false);
               setSession(null);

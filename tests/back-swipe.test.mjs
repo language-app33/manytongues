@@ -116,3 +116,88 @@ test("one layer closing as another opens does not touch the history", async () =
   assert.equal(win.history.length, 2);
   assert.equal(stack.state().guarded, true);
 });
+
+/* Where the browser has CloseWatcher (0.769): the swipe closes the watcher
+   instead of going back in the history, so Chrome slides no old picture of
+   the page in, and a question comes before anything moves. */
+const watched = () => {
+  const dom = new JSDOM("<!doctype html><p>app</p>", { url: "https://app.test/acme" });
+  const win = /** @type {any} */ (dom.window);
+  /** @type {any[]} */
+  const live = [];
+  win.CloseWatcher = class {
+    constructor() {
+      /** @type {null | (() => void)} */
+      this.onclose = null;
+      live.push(this);
+    }
+    destroy() {
+      live.splice(live.indexOf(this), 1);
+    }
+    /* What a back swipe does to the newest watcher. */
+    swipe() {
+      this.destroy();
+      if (this.onclose) this.onclose();
+    }
+  };
+  return { win, live, stack: makeBackStack(win, 5) };
+};
+
+test("with a watcher, a swipe backs out of the top layer and never touches the history", async () => {
+  const { win, live, stack } = watched();
+  /** @type {string[]} */
+  const done = [];
+  const layer = (/** @type {string} */ name, /** @type {number} */ level) => {
+    const remove = stack.add(level, stack.nextSeq(), () => {
+      done.push(name);
+      remove();
+    });
+  };
+  layer("tab", LEVEL_TAB);
+  layer("card", LEVEL_OVER);
+  await wait();
+  assert.equal(live.length, 1, "one watcher, however many layers");
+  live[0].swipe();
+  await wait();
+  assert.deepEqual(done, ["card"]);
+  assert.equal(live.length, 1, "put back while anything is up");
+  live[0].swipe();
+  await wait();
+  assert.deepEqual(done, ["card", "tab"]);
+  assert.equal(live.length, 0, "nothing up: the next swipe is the phone's");
+  assert.equal(win.history.length, 1, "no entry was ever added");
+});
+
+test("with a watcher, a session asks first, and the question is what a second swipe answers", async () => {
+  const { live, stack } = watched();
+  /** @type {string[]} */
+  const done = [];
+  /** @type {null | (() => void)} */
+  let removeAsk = null;
+  stack.add(LEVEL_SESSION, stack.nextSeq(), () => {
+    done.push("leave?");
+    removeAsk = stack.add(LEVEL_OVER, stack.nextSeq(), () => {
+      done.push("stay");
+      if (removeAsk) removeAsk();
+    });
+  });
+  await wait();
+  live[0].swipe();
+  assert.deepEqual(done, ["leave?"], "asked at once, with nothing gone back");
+  await wait();
+  live[0].swipe();
+  assert.deepEqual(done, ["leave?", "stay"]);
+});
+
+test("Escape, which every layer answers itself, does not also close one through the watcher", async () => {
+  const { win, live, stack } = watched();
+  /** @type {string[]} */
+  const done = [];
+  stack.add(LEVEL_OVER, stack.nextSeq(), () => done.push("closed"));
+  await wait();
+  win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+  live[0].swipe();
+  assert.deepEqual(done, []);
+  await wait();
+  assert.equal(live.length, 1, "the watcher is back for the next swipe");
+});

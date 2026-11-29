@@ -10510,7 +10510,35 @@ chips, the kind of card's and the teacher's own together, with no
 sub-headings; "your groups" is still named in the foot when there are
 none. Editing is byte-for-byte unchanged on the emulated phone.
 
-## The question on screen is settled by every way out (0.769)
+
+## The back swipe is taken with a CloseWatcher where there is one (0.769)
+
+On a real Android phone the owner found 0.766's guard entry had two faults,
+both Chrome's back animation: the swipe slid in a picture of the entry
+under the guard, so the page seemed to go back before a question such as
+"Leave this session?" appeared; and that picture was taken when the guard
+went up, so a tab gone back to showed its old look and then changed. A
+same-document history entry gets this animation and there is no way to
+turn it off for one page (a CSS opt-out is only a proposal).
+
+CloseWatcher is the platform's own "close the top thing" request: on
+Android the back swipe closes the newest watcher instead of going back in
+the history, with no animation, and the app's answer is the first thing
+seen. So while any layer is up there is one watcher; its close runs the
+top layer's Back and a new watcher goes up if anything is still open.
+Escape is also a close request, and every layer already answers Escape
+itself, so a close within 300 ms of an Escape keydown is ignored rather
+than closing a second layer. Watchers are only ever one at a time, so the
+platform's grouping of watchers made without a tap (one swipe closing a
+whole group) does not arise. Browsers without CloseWatcher (Safari,
+Firefox) keep the history guard; on an iPhone home-screen app there is no
+back swipe at all.
+
+Checked on an emulated phone by wrapping CloseWatcher and asking the
+newest one to close, which is what the platform does on a swipe; Chrome's
+animation itself cannot be seen there, so that wants a real phone.
+
+## The question on screen is settled by every way out (0.770)
 
 From the stability audit of 0.759 (findings 1–6; 0.601 #1, #5, #6, #18;
 the owner's 1a). `applyGrade` was split: `settle(requeue)` is the marking

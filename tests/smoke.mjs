@@ -4344,7 +4344,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
 }
 
 /* ---- an answer already marked is recorded however the session ends ----
-   (0.769; docs/AUDIT-stability-0.759.md #1, 0.601 #1 and #18.) The mark
+   (0.770; docs/AUDIT-stability-0.759.md #1, 0.601 #1 and #18.) The mark
    was written by Continue alone, so leaving with a verdict on screen threw
    the answer away while the dialog said "Answers so far are already
    saved"; and two presses of Continue with no redraw between them marked

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.769 — 29 November 2026
+## 0.770 — 29 November 2026
 
 **An answer the app has marked is kept, however the session ends.** The
 second batch of fixes from the stability audit of 0.759
@@ -47,6 +47,29 @@ gone when you come back, because the answer has already been recorded.
 To check by hand on a real phone: answer a question, put the app away
 for a minute, come back: the next question is up and the answer shows on
 Progress.
+
+## 0.769 — 29 November 2026
+
+**A back swipe no longer slides the page before the app answers it.** On
+Android, 0.766's back swipe showed Chrome's own going-back animation first,
+with an old picture of the page in it, and only then did the app react.
+
+- **"Leave this session?" comes the moment the swipe ends**, with nothing
+  having moved behind it. The same goes for any screen that asks before
+  closing.
+- **Going back to a tab no longer shows an old picture of it** that then
+  changes: the swipe shows nothing until you let go, then the app changes
+  screen itself.
+- Everything else is as in 0.766: one step back per swipe, Home after
+  another tab, and on Home the swipe closes the app.
+
+On Chrome (on Android since version 120) the app now takes the back swipe
+directly instead of through the browser's history. Other browsers keep
+0.766's way.
+
+To check by hand on a real Android phone: start a practice session and
+swipe back (the question should appear with no slide), and swipe back from
+Cards (Home should appear with no old picture of it first).
 
 ## 0.768 — 29 November 2026
 
