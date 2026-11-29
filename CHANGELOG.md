@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.776 — 29 November 2026
+
+**Editing a card: what kind of card it is reads as something you can
+set.** At the top of a card's Content tab, the type sat as a large
+heading — "Word or phrase" — with a Change button and empty space under
+it. It is now shown the way the app already shows the kind of word, a
+conversation's kind and a card's ID: each question under its own small
+label, the answer in a box beside a padlock where it is fixed and a pencil
+where it can still be changed. The word's own grammar (its gender, say)
+is a box of its own too, with a pencil that opens it in place and a tick
+that closes it. It starts open on a new card and closed on a saved one.
+
+**The note under a word without harakat is one short line.** It said, in
+three lines, why students need to see the harakat. It now says "No
+harakat yet." with **Not needed** beside it on the card's own word, the
+same as a card being read already showed. Tapping it clears the note for
+that word once the card is saved.
+
+**The list of words a phrase is made of says they are cards.** Under a
+phrase, the list was headed "Words in this sentence", even on a phrase.
+It is now "Words with their own card", with the line under it: "These
+already have cards of their own. Ticked ones are learnt first, then
+practised in this phrase" (or sentence, or line of a conversation).
+
+To check by hand on a real phone: open a saved word for editing and look
+at the top of Content; then a word written without harakat.
+
 ## 0.775 — 29 November 2026
 
 **The lines between parts of a page are evenly spaced.** On a card, the

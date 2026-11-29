@@ -1355,12 +1355,14 @@ const leaveTraining = async () => {
 /* And "What it is", heading the Content tab — see the note further down. */
 const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll('.at-formblock[data-el="card-kind"]')].pop()
   || null);
-/* Since 0.757 (the owner's 2a) it is one line, "Noun · thing · masculine",
-   with Change beside it: open on a new card, folded on a saved one. */
-const kindLineText = () => (((kindBlock() || document).querySelector('[data-el="kind-line"]') || {}).textContent || "").trim();
-const kindToggle = () => /** @type {any} */ (kindBlock() && [...kindBlock().querySelectorAll(".at-formhead button")]
-  .find((b) => /^(Change|Done)$/.test((b.textContent || "").trim())) || null);
-/* Opens it where it is folded, so what it asks can be read. */
+/* Since 0.776 (the owner's 4a) it is answered fields, each a box with a
+   padlock or a pencil; what the card is is read off the answers that say it
+   ("Noun · animal"), and the word's property is the one that opens in
+   place: open on a new card, shut on a saved one. */
+const kindLineText = () => [...(kindBlock() || document).querySelectorAll('[data-el="kind-line"]')]
+  .map((e) => (e.textContent || "").trim()).filter(Boolean).join(" · ");
+const kindToggle = () => /** @type {any} */ (kindBlock() && kindBlock().querySelector('[data-el="grammar-toggle"]') || null);
+/* Opens the word's property where it is shut, so what it asks can be read. */
 const openKind = async () => {
   const t = kindToggle();
   if (t && t.getAttribute("aria-expanded") !== "true") {
@@ -6209,25 +6211,24 @@ const openPronounTables = async () => {
       panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
     ["Description", "Meanings", "Capital letters"].map((h) =>
       `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
-  /* ---- What it is, as one line (0.757, the owner's 2a) ---- */
+  /* ---- What it is, as answered fields (0.776, the owner's 4a) ---- */
   {
     const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
-    check("a new card's What it is starts open, with Done beside its line",
-      /^Noun( · thing)?$/.test(kindLineText()) && !!kindToggle() && (kindToggle().textContent || "").trim() === "Done" &&
-        typeRows().length === 3,
-      `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"} · ${typeRows().length} types`);
+    const open = () => !!kindToggle() && kindToggle().getAttribute("aria-expanded") === "true";
+    check("a new card asks its type, and its word's property starts open with a tick",
+      /^Noun( · thing)?$/.test(kindLineText()) && open() && typeRows().length === 3,
+      `${kindLineText()} · ${kindToggle() ? (open() ? "open" : "shut") : "(no button)"} · ${typeRows().length} types`);
     const was = saveOff();
     click(kindToggle());
     await sleep(150);
-    check("Done folds it to the line and Change, which is not a change to the card",
-      (kindToggle().textContent || "").trim() === "Change" && typeRows().length === 0 &&
-        !kindBlock().querySelector(".at-field") && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
+    check("the tick shuts it to a box with a pencil, which is not a change to the card",
+      !open() && !!kindBlock().querySelector('[data-el="word-grammar"] .at-shutrow') && typeRows().length === 3 && saveOff() === was,
+      `${open() ? "open" : "shut"} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
     click(kindToggle());
     await sleep(150);
-    check("and Change opens every choice again, in place",
-      (kindToggle().textContent || "").trim() === "Done" && typeRows().length === 3 && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types`);
+    check("and the pencil opens it again, in place",
+      open() && saveOff() === was,
+      `${open() ? "open" : "shut"}`);
   }
   {
     /* Unticked while on one of the new tabs, the card is basic and the
@@ -8723,11 +8724,11 @@ const openPronounTables = async () => {
   check("a verb whose table stands in for its word has no empty Forms section",
     ![...document.querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
     [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim()).join(" | "));
-  /* Saved, What it is starts folded to its line (0.757). */
-  check("a saved verb's What it is is one line, Verb, with Change",
-    kindLineText() === "Verb" && !!kindToggle() && (kindToggle().textContent || "").trim() === "Change" &&
-      !kindBlock().querySelector(".at-field"),
-    `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"}`);
+  /* Saved, What it is is its answers, with no heading line (0.776). */
+  check("a saved verb's What it is says Verb, with its type padlocked and no heading line",
+    kindLineText() === "Verb" && !!kindBlock().querySelector(".at-shutlock") &&
+      !kindBlock().querySelector(".at-formhead"),
+    `${kindLineText()} · ${kindBlock().querySelector(".at-shutlock") ? "padlock" : "no padlock"}`);
   await openKind();
   check("a saved verb is still asked nothing about its subtype",
     !wordKindBtn() && !formRows().length,
