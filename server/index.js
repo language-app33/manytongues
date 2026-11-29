@@ -18,6 +18,7 @@ import courses, { retireMySpace } from "./api/courses.js";
 import sync from "./api/sync.js";
 import { dataRoot, dataRootFrom, dataRootDurable } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
+import { startNightly } from "./nightly.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -356,6 +357,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   closeOn(server);
   server.listen(PORT, () => {
     console.log(`manytongues listening on ${PORT}`);
+    /* The copy off the server, every night (0.773). Never stops the site. */
+    try {
+      startNightly({ root: dataRoot });
+    } catch (err) {
+      console.error("nightly copy could not be scheduled; serving anyway:", err);
+    }
     console.log(`serving ${DIST}`);
     console.log(`storing data under ${dataRoot} (from ${dataRootFrom})`);
     /* The failure this guards against is silent: accounts are made, courses

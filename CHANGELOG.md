@@ -8,6 +8,41 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.773 — 29 November 2026
+
+**A copy of everything leaves the server every night.** The last part of
+the first batch of fixes from the stability audit of 0.759
+(`docs/AUDIT-stability-0.759.md`, finding 42; the owner's answers 2a and
+15a). Until now, the only copy of the site was a file an App admin had
+made by hand and kept: if the server's disk were lost, everything since
+that file would go with it.
+
+- **Every night at 03:10 UTC** the server packs every file it stores
+  (accounts, courses, cards, recordings, pictures, reports, feedback and
+  everyone's practice) and sends it to Hetzner's object storage, in
+  Germany, on hydro power.
+- **Locked before it leaves.** The copy is sealed with a passphrase only
+  you hold, so the storage company holds bytes it cannot read.
+- **Thirty nights are kept**; the oldest goes as each new one arrives.
+- **Super admin → Backup says how it is going:** when the last copy was
+  made and how large it was, or, in amber, that the last attempt failed and
+  why, or that it is not set up yet.
+- **Putting a copy back** unpacks it into an empty data folder, ready for
+  a fresh volume. It refuses a wrong passphrase or a damaged copy before
+  writing anything.
+
+**It does nothing until it is set up**, which takes a Hetzner bucket, a
+key for it, a passphrase, and five settings in Railway.
+`docs/NIGHTLY-COPY.md` has the steps.
+
+Trade-off: the storage costs €4.99 a month at Hetzner, which includes far
+more room than the site needs. The passphrase has to be kept somewhere
+other than the server: without it no copy can be opened.
+
+To check by hand once it is set up: Railway's log shows "nightly copy:"
+about ten minutes after the restart, and Super admin → Backup shows the
+date of the copy.
+
 ## 0.772 — 29 November 2026
 
 **Headings on a card say what they are about.** Your idea: instead of

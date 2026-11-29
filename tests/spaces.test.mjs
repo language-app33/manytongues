@@ -318,7 +318,9 @@ const PLACED = {
     "my-systems", "save-system", "sign-system", "delete-system",
     "clip", "image", "put-clip", "put-image", "media-sizes",
   ],
-  site: ["admin-backup-manifest", "admin-backup-chunk", "admin-restore-chunk", "admin-clear", "admin-restore-preview"],
+  site: ["admin-backup-manifest", "admin-backup-chunk", "admin-restore-chunk", "admin-clear", "admin-restore-preview",
+    /* 0.773: whether the nightly copy off the server is working. */
+    "admin-nightly-status"],
 };
 
 test("every action on the server is placed in this file", async () => {

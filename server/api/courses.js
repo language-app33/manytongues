@@ -4,7 +4,8 @@
  * at every helper below.
  * @typedef {ReturnType<typeof getStore>} Store
  */
-import { getStore } from "../store.js";
+import { getStore, dataRoot } from "../store.js";
+import { readNightlyStatus } from "../nightly.js";
 import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
@@ -6749,6 +6750,14 @@ async function handle(req) {
        * space's file from the site's. Its chunks are fetched with
        * admin-backup-chunk like a backup's.
        */
+      /* Whether the copy off the server is being made, and when it last
+         worked (0.773). Only the names of settings that are missing, never
+         their values. */
+      if (action === "admin-nightly-status") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        return json({ ok: true, nightly: await readNightlyStatus(dataRoot) });
+      }
+
       if (action === "admin-backup-manifest" || action === "admin-export-org-manifest" || action === "admin-org-usage") {
         const only = action === "admin-backup-manifest" ? "" : String(body.id || url.searchParams.get("id") || "");
         if (action !== "admin-backup-manifest" && !(await readJson(store, K.org(only)))) return json({ error: "no-space" }, 404);

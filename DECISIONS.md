@@ -10578,3 +10578,31 @@ fuller fix the 0.601 audit suggested (lifting the level the card is
 actually on) is left, since saying so honestly and counting the answer
 already stops the loss.
 
+## The nightly copy is the data folder, locked, sent with S3's own signing (0.773)
+
+From the stability audit of 0.759 (finding 42; the owner's 2a, 15a).
+`server/nightly.js` copies every file under the data folder rather than
+building one of the app's backup files: it needs no knowledge of what is
+stored, so nothing new can fall out of it the way feedback and logos fell
+out of the backup file, and it is put back by unpacking into an empty
+volume. The copies kept behind documents (`.prev`) and half-done writes
+(`.tmp`) are left out.
+
+Gzip, then AES-256-GCM with a key from scrypt of `BACKUP_PASSPHRASE` and a
+salt per file; the GCM tag is checked over the whole file before anything
+is unpacked, and the last line counts the files, so neither a wrong
+passphrase nor a copy cut short can half-restore. Signature Version 4 is
+written out here, against two of AWS's published examples in
+`tests/nightly.test.mjs`, because the server takes no dependencies.
+
+Once a night at 03:10 UTC, and ten minutes after a start when the last
+good copy is more than 25 hours old, so a deploy over the hour does not
+cost a night. The status is a file in the data folder,
+`nightly-status.json`, read by `admin-nightly-status` for Super admin.
+Thirty nights kept by deleting the night thirty days back (and the six
+before it, for missed nights), which needs no listing.
+
+The copy is built in the container's temporary folder, not on the volume,
+and read whole into memory only by the restore script. A site past a few
+gigabytes would want the restore to stream; it is not near that.
+
