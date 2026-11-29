@@ -11771,8 +11771,12 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onUnfill
   );
 }
 
-export function CardEditor({ card, lang, modules, inModules, onCreateModule, allCards, onSave, onDelete, onClose, onOpenCard, busy, confirming, making = "word", draft = null, locked = false, onUnlock, onRelock, status, onExport, onToSpace, about, below, error = null, made = "" }: {
+export function CardEditor({ card, lang, modules, inModules, onCreateModule, allCards, onSave, onDelete, onClose, onOpenCard, busy, confirming, making = "word", draft = null, locked = false, onUnlock, onRelock, onMarksNotNeeded, status, onExport, onToSpace, about, below, error = null, made = "" }: {
   card: Card | null;
+  /** Save that the card's word needs no vowel marks, and that alone, from
+      the card being read (0.776). Resolves to whether it was saved, or
+      kept to send once there is a connection. */
+  onMarksNotNeeded?: () => Promise<boolean>;
   /** Who made the card and who last changed it, as one line (0.711); empty while creating. */
   made?: string;
   /** Why the last save failed, said inside this screen, which covers the
@@ -12026,22 +12030,30 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   /* Whether there is a connection, for the line above the first field. */
   const offline = useOffline();
   /* "Not needed" beside "Add them" on a card being read (0.770): the word
-     is marked as needing no vowel marks and the card saved straight away,
-     once the draft carries the mark. Its ID and groups are saved the same
-     way, at once, so a published card gains no unpublished changes. */
+     is marked as needing no vowel marks and saved straight away, kept
+     outside the versions so a published card gains no unpublished changes.
+     Saved on its own, naming that one field (0.776): it went through the
+     whole card's Save, which refused whenever anything else on the card
+     would hold Save back while editing — a card with no name, as older
+     cards have — and the teacher was told only to try again. */
   const [markSaving, setMarkSaving] = useState(false);
   const sayMarksNotNeeded = () => {
+    if (markSaving) return;
     word.setMarksNotNeeded(true);
     setMarkSaving(true);
   };
   useEffect(() => {
-    if (!markSaving || !word.marksNotNeeded) return;
-    setMarkSaving(false);
-    if (!busy && canSave && changed) save();
-    else {
-      word.setMarksNotNeeded(false);
-      snack("Couldn't save that just now. Try again in a moment.", "warn");
-    }
+    if (!markSaving || !word.marksNotNeeded || !onMarksNotNeeded) return;
+    /* The card as it is with the mark, which is what is saved now. */
+    const target = snapshot;
+    void onMarksNotNeeded().then((ok) => {
+      setMarkSaving(false);
+      if (ok) setSavedAs(target);
+      else {
+        word.setMarksNotNeeded(false);
+        snack("Couldn't save that just now. Try again in a moment.", "warn");
+      }
+    });
   }, [markSaving, word.marksNotNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* The tabs. Always opened on the first, which says what the card is. */
@@ -12230,7 +12242,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
-              onMarksNotNeeded={locked && shape === "word" ? sayMarksNotNeeded : undefined}
+              onMarksNotNeeded={locked && shape === "word" && onMarksNotNeeded ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}
               part="top"

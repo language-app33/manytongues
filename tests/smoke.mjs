@@ -15568,8 +15568,10 @@ const openPronounTables = async () => {
      no Forms part, and the short line naming the niqqud. */
   /** @type {any[]} */
   const onceSaved = [];
+  /* Without a name, as older cards are (0.776): Not needed saved it all
+     the same — only that one field — where the whole card's Save would not. */
   const onceCard = {
-    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "Once", fills: [], decks: [],
+    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "", fills: [], decks: [],
     created: 1, updated: 1, rev: 1,
     forms: [{ id: "o1", ar: "פעם", en: "Once\u001F\nOne time", lat: "pa'am" }],
   };
@@ -15579,7 +15581,8 @@ const openPronounTables = async () => {
   const rr2 = createRoot(rhost);
   rr2.render(React.createElement(CardEditor, {
     card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
-    onSave: (/** @type {any} */ out) => { onceSaved.push(out); }, onClose: () => {}, onUnlock: () => {}, locked: true,
+    onSave: () => { onceSaved.push("whole card"); }, onClose: () => {}, onUnlock: () => {}, locked: true,
+    onMarksNotNeeded: async () => { onceSaved.push("no marks"); return true; },
   }));
   await sleep(500);
   const onceHero = (readScreen() || document).querySelector(".at-cardhero");
@@ -15596,10 +15599,10 @@ const openPronounTables = async () => {
      needing none and saved at once, and the line goes. */
   click(noNiqqud && noNiqqud.querySelector('[data-el="marks-not-needed"]'));
   await sleep(400);
-  check("and Not needed saves the card marked as needing no niqqud, and the line goes",
-    onceSaved.length === 1 && onceSaved[0].marksNotNeeded === true &&
+  check("and Not needed saves that alone, on a card with no name too, and the line goes",
+    onceSaved.join() === "no marks" &&
       !(readScreen() || document).querySelector('[data-el="card-to-improve"]'),
-    `${onceSaved.length} saves · ${onceSaved[0] ? String(onceSaved[0].marksNotNeeded) : "-"} · ${(readScreen() || document).querySelector('[data-el="card-to-improve"]') ? "line still there" : "no line"}`);
+    `${onceSaved.join() || "no saves"} · ${(readScreen() || document).querySelector('[data-el="card-to-improve"]') ? "line still there" : "no line"}`);
   rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
