@@ -4120,6 +4120,16 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 .at-screen.cardform.reading .at-screeninner .at-formblock.at-cardhero { margin:12px 0 0;
   padding:16px 12px; border:1px solid var(--line); border-radius: var(--r-lg); background: var(--well); }
 .at-cardhero .at-playrow.compact { justify-content:center; flex-wrap:wrap; }
+/* The groups a card fills blanks for, on one line (0.761, the owner's 18a). */
+.at-screen.cardform.reading .at-readfills { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
+  margin:0; font-size:14px; color: var(--muted); }
+/* The card's ⋮ on the top line, beside its status (0.761, the owner's 15):
+   the dots alone, narrow, so "Card" still fits beside "Ready for review"
+   on a 360px phone. */
+.at-screen.cardform.reading .at-screenhead { gap:10px; }
+.at-screen.cardform.reading .at-screenaction { gap:2px; }
+.at-screen.cardform.reading .at-screenaction .at-statusbtn { padding-inline:12px; }
+.at-screen.cardform.reading .at-screenaction .at-morebtn.bare { width:30px; margin-inline-end:-6px; }
 /* The three links on a card being read: Add them, Add and Review ›. */
 .at-screen.cardform.reading .at-linkbtn { font-weight:800; text-decoration:none; white-space:nowrap; }
 

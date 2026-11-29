@@ -5087,8 +5087,12 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     const { readFileSync: readCss } = await import("node:fs");
     check("and the stylesheet hides a field's star while the card is read",
       /fieldset\.at-cardlock:disabled \.at-reqstar \{ display:\s*none; \}/.test(readCss(path.resolve("src/teaching.css"), "utf8")));
-    const dots = hero && hero.querySelector('[aria-label="More for this card"]');
-    check("and its three dots work while it is only read", !!dots && !dots.disabled, dots ? "dimmed" : "(no dots)");
+    /* Since 0.761 (the owner's 15) the dots are on the top line, beside
+       the status, with no outline: they act on the whole card. */
+    const dots = /** @type {any} */ (teachRead && teachRead.querySelector('.at-screenhead .at-screenaction [aria-label="More for this card"]'));
+    check("and its three dots, on the top line with no outline, work while it is only read",
+      !!dots && !dots.disabled && dots.classList.contains("bare") && !(hero && hero.querySelector('[aria-label="More for this card"]')),
+      dots ? (dots.disabled ? "dimmed" : dots.className) : "(no dots on the top line)");
     click(dots);
     await sleep(150);
     const lines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((x) => (x.textContent || "").trim());
@@ -5114,9 +5118,9 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     /* A word with no vowel marks says so in one amber line under the box,
        with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks says so in one line under its box, with Add them and no heading",
+    check("a word written without vowel marks says so in one short line under its box, with Add them and no heading",
       !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
-        /^No harakat written, so students never see how it is vowelled\. Add them$/.test((improve.textContent || "").trim()) &&
+        /^No harakat yet\. Add them$/.test((improve.textContent || "").trim()) &&
         !!improve.querySelector(".at-formneed.unmet") &&
         !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
       improve ? (improve.textContent || "").trim() : "(no line)");
@@ -15510,6 +15514,29 @@ const openPronounTables = async () => {
   check("opened for editing, a card has its five tabs again",
     tabWords() === "Basic|Content|In sentences|More|Exercises" && !(readScreen() || document).querySelector(".at-cardhero"),
     tabWords());
+  /* A Hebrew word with one form, two English answers and no niqqud
+     (0.761, the owner's 16 and 17a): both answers on one line in the box,
+     no Forms part, and the short line naming the niqqud. */
+  const onceCard = {
+    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "Once", fills: [], decks: [],
+    created: 1, updated: 1, rev: 1,
+    forms: [{ id: "o1", ar: "פעם", en: "Once\u001F\nOne time", lat: "pa'am" }],
+  };
+  rr.render(React.createElement(CardEditor, {
+    card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
+    onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked: true,
+  }));
+  await sleep(500);
+  const onceHero = (readScreen() || document).querySelector(".at-cardhero");
+  const onceMeaning = ((onceHero && onceHero.querySelector(".at-cardheroen")) || {}).textContent || "";
+  check("a one-form word with two meanings shows both on one line in its box, and no Forms part",
+    onceMeaning === "Once · One time" && !(readScreen() || document).querySelector(".at-readforms") &&
+      ![...(readScreen() || document).querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
+    `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
+  const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
+  check("and a Hebrew word with no niqqud says so in the same short line",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them",
+    noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
   rr.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));

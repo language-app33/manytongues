@@ -7109,7 +7109,7 @@ function kindLine(lang: Lang, shape: CardShape, word: WordDraft, talk: SceneDraf
  * Export behind three dots in the corner. Only while the editor is
  * locked; the fields under it are the same editor held still.
  */
-function CardHero({ lang, word, talk, scene, shape, alone, onExport, onToSpace }: {
+function CardHero({ lang, word, talk, scene, shape, alone }: {
   lang: Lang;
   word: WordDraft;
   talk: SceneDraft;
@@ -7118,8 +7118,6 @@ function CardHero({ lang, word, talk, scene, shape, alone, onExport, onToSpace }
   /** Whether the card's word stands alone, with no forms table under it,
       so the grammar a row of that table would have said is said here. */
   alone: boolean;
-  onExport?: () => void;
-  onToSpace?: (move: boolean) => void;
 }) {
   const form = (word.forms[0] || {}) as Record<string, any>;
   /* One accepted answer of each kind, as a card's tile shows it. */
@@ -7127,11 +7125,19 @@ function CardHero({ lang, word, talk, scene, shape, alone, onExport, onToSpace }
   const name = scene ? talk.title : word.name;
   const sentence = shape === "sentence";
   const face = scene || sentence ? "" : lead.ar;
-  const items = [
-    onExport ? { label: "Export", icon: "download", onClick: onExport } : null,
-    onToSpace ? { label: "Copy to the space", icon: "copy", onClick: () => onToSpace(false) } : null,
-    onToSpace ? { label: "Move to the space", icon: "upload", onClick: () => onToSpace(true) } : null,
-  ];
+  /* The others, on the same line as the first and lighter (0.761, the
+     owner's 16): further spellings beside the word, their sayings beside
+     its saying, further meanings beside its meaning. */
+  const answers = scene || sentence ? [] : answersOf(form, answerFields());
+  const otherTexts = answers.slice(1).map((a) => String(a.text || "").trim()).filter(Boolean);
+  const otherLats = answers.slice(1).map((a) => String(a.lat || "").trim()).filter(Boolean);
+  const otherEns = scene || sentence ? [] : meaningsOf(form).slice(1).filter((e) => String(e || "").trim());
+  const others = (list: string[], script = false) => list.map((t, k) => (
+    <span className="at-heroalt" key={k}>
+      {" · "}
+      {script ? <bdi dir="auto" style={{ fontFamily: lang.fontStack }}>{t}</bdi> : t}
+    </span>
+  ));
   /* Its pictures and recordings, the first form's (0.760, the owner's
      11a and 12a): an answer's own recordings, or the form's where its
      answers have none — as a row of the forms table reads them. */
@@ -7140,23 +7146,18 @@ function CardHero({ lang, word, talk, scene, shape, alone, onExport, onToSpace }
   const recs = scene ? [] : own.length ? own : clipsOf(form);
   return (
     <div className="at-formblock at-cardhero" data-el="card-hero">
-      {items.some(Boolean) ? (
-        <span className="at-cardherodots">
-          <MoreMenu label="More for this card" title={face || name || "This card"} items={items} />
-        </span>
-      ) : null}
       {images.length ? (
         <PictureRow hashes={images} className={`at-heropics${images.length > 1 ? " several" : ""}`} picClass="at-heropic" />
       ) : null}
       {sentence ? (
         <HeroSentence lang={lang} name={name} lead={lead} />
       ) : face ? (
-        <p className="at-cardheroword"><bdi dir="auto" style={{ fontFamily: lang.fontStack }}>{face}</bdi></p>
+        <p className="at-cardheroword"><bdi dir="auto" style={{ fontFamily: lang.fontStack }}>{face}</bdi>{others(otherTexts, true)}</p>
       ) : (
         <p className="at-cardheroword">{name || "Untitled"}</p>
       )}
-      {!scene && !sentence && lead.lat ? <p className="at-cardherolat">{lead.lat}</p> : null}
-      {!scene && !sentence && lead.en ? <p className="at-cardheroen">{lead.en}</p> : null}
+      {!scene && !sentence && (lead.lat || otherLats.length) ? <p className="at-cardherolat">{lead.lat}{others(otherLats)}</p> : null}
+      {!scene && !sentence && lead.en ? <p className="at-cardheroen">{lead.en}{others(otherEns)}</p> : null}
       {/* The card's name, only where it is not just its English (0.740,
           the owner's choice): a name that repeats the meaning says
           nothing the line above has not. */}
@@ -7330,7 +7331,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
     {top && unmarked && lang.marks && (
       <div className="at-formblock at-readimprove" data-el="card-to-improve">
         <p className="at-formneed unmet">
-          {`No ${lang.marks.name} written, so students never see how it is vowelled.`}
+          {`No ${lang.marks.name} yet.`}
           {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>Add them</Pressable></> : null}
         </p>
       </div>
@@ -8553,9 +8554,25 @@ function Unfilled({ name }: { name: string }) {
  * box as well, so they no longer keep a table.
  */
 export function heroSaysAll(form: Record<string, any> | null | undefined): boolean {
+  /* Since 0.761 (the owner's 16) the box shows every accepted answer and
+     meaning, on the same line as the first, so how many there are no
+     longer keeps a table. Answers that differ in their grammar — one
+     masculine, one feminine — still do: the box has one grey line. */
+  const grams = answersOf(form || {}, answerFields()).map(grammarKey);
+  return grams.every((g) => g === grams[0]);
+}
+
+/* What an accepted answer says about its grammar, as one string to compare. */
+const NOT_GRAMMAR = new Set(["text", "lat", "clips", "slowClips", "voices", "id"]);
+const grammarKey = (a: Record<string, any>): string =>
+  JSON.stringify(Object.keys(a || {}).filter((k) => !NOT_GRAMMAR.has(k) && a[k] && a[k] !== "na").sort().map((k) => [k, a[k]]));
+
+/* A sentence is drawn in the box once, with its first answer only, so it
+   stays in its own part whenever it has more (0.760). */
+const oneOfEach = (form: Record<string, any> | null | undefined): boolean => {
   const f = form || {};
   return answersOf(f, answerFields()).length <= 1 && meaningsOf(f).length <= 1;
-}
+};
 
 /*
  * Whether a reading table would be one row that is only the card's own
@@ -9287,6 +9304,23 @@ function TagList({ word, rows, maker, full, open, onOpen, onClose }: {
      on them can be pressed — the answer is the kind of card, above. */
   const worn = defaultTags.filter((t) => ownFills.includes(t.name));
   const row = (name: string) => rows.find((b) => b.name === name);
+  /* Read (0.761, the owner's 18a): one line, "Fills blanks for" and the
+     groups, the kind of card's and the teacher's own in one row, with no
+     sub-headings over two chips. */
+  if (locked) {
+    const all = worn.map((t) => t.name).concat(fills.filter((n) => !worn.some((t) => t.name === n)));
+    return (
+      <>
+        {!fills.length ? <Unfilled name="your groups" /> : null}
+        {all.length ? (
+          <p className="at-readfills" data-el="read-fills">
+            <span>Fills blanks for</span>
+            {all.map((n) => <span className="at-tagchip" key={n}>{n}</span>)}
+          </p>
+        ) : null}
+      </>
+    );
+  }
   return (
     <div className="at-ticklist at-cardtags">
       {/* What each run is, said under its own heading rather than after
@@ -10165,7 +10199,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
             owner's choice): a box that does not apply is not shown. */}
         {canFill && (
         <div className="at-part">
-        <p className="at-groupline">Groups</p>
+        {locked ? null : <p className="at-groupline">Groups</p>}
 
           <>
             {holes.length > 0 && (
@@ -10884,7 +10918,7 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
   const locked = useContext(Locked);
   return (
     <BlankTap.Provider value={tapBlank}>
-      {word.forms.map((f, i) => (locked && i === 0 && heroSaysAll(f)) ? null : (
+      {word.forms.map((f, i) => (locked && i === 0 && oneOfEach(f)) ? null : (
         <FormBlock
           key={i}
           word={word}
@@ -12081,7 +12115,23 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
         /* On the right of the title, only the status, and only while the
            card is read: a status is a fact about the card as saved. Edit
            and Save float in the bottom corner — see ScreenFab. */
-        action={locked && status ? status(false) : null}
+        /* And, since 0.761 (the owner's 15), the card's ⋮ menu beside it,
+           with no outline: it acts on the whole card. */
+        action={locked ? (
+          <>
+            {status ? status(false) : null}
+            <MoreMenu
+              bare
+              label="More for this card"
+              title={(shape === "word" ? firstOfEach((word.forms[0] || {}) as Record<string, any>).ar : "") || nameOf(shape) || "This card"}
+              items={[
+                onExport ? { label: "Export", icon: "download", onClick: onExport } : null,
+                onToSpace ? { label: "Copy to the space", icon: "copy", onClick: () => onToSpace(false) } : null,
+                onToSpace ? { label: "Move to the space", icon: "upload", onClick: () => onToSpace(true) } : null,
+              ]}
+            />
+          </>
+        ) : null}
         fab={
           locked
             ? onUnlock ? { icon: "edit", label: "Edit", onClick: onUnlock } : null
@@ -12118,7 +12168,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               a basic one, and its decks. */}
           <TabPanel id="overview" tab={shownTab} locked={locked} panel={panels.overview} onLockedTap={viewOnly}
             before={locked ? (
-              <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} onExport={onExport} onToSpace={onToSpace} />
+              <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} />
             ) : null}>
             <SetOnly.Provider value={setOnly}>
             <BasicBlock
