@@ -382,7 +382,7 @@ function peek(g: Going, key: string, side: "left" | "right"): HTMLElement | null
   /* And where its content starts inside it. In flow, a top margin on its
      first box falls through the panel's edge; laid over the page it stays
      inside, and pushed the content of a card's Card tab 12px lower than it
-     lands, so it jumped up as the swipe finished (0.771). */
+     lands, so it jumped up as the swipe finished (0.772). */
   const first = el.firstElementChild;
   const inside = first ? first.getBoundingClientRect().top - there.top : 0;
   out.forEach((o, i) => { o.style.display = was[i]; });
