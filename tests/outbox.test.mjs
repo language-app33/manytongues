@@ -301,7 +301,7 @@ test("someone else signed in sends none of it, and is not told it is waiting", a
     sent.push(body);
     return "sent";
   });
-  assert.deepEqual(sent, [], "the teacher's cards went up under the student's name");
+  assert.equal(sent.length, 0, "the teacher's cards went up under the student's name");
   assert.equal(out.sent, 0);
   assert.equal(loadOutbox().length, 2, "and they are still kept for the teacher");
 
