@@ -24,10 +24,17 @@
  * what is under the strip moves with it and fades, and the line under the
  * current tab's name slides towards the tab it would land on, so the
  * change is seen coming and can be taken back by dragging the other way.
- * Letting go far enough along, or with a flick, finishes it: the old
- * content leaves the way it was going and the new comes in behind it.
- * Letting go short of that puts everything back. Where there is no tab
- * that way, the page gives a little and springs back.
+ * Letting go far enough along, or with a flick, finishes it. Letting go
+ * short of that puts everything back. Where there is no tab that way, the
+ * page gives a little and springs back.
+ *
+ * The tab being swiped towards is drawn beside the current one, with its
+ * own content, and comes in with the finger (0.765). A screen's panels
+ * are found by `[role="tabpanel"][data-tab]` in the strip's page: those
+ * kept on the page and hidden (a card's) are shown; those drawn only when
+ * current (`TabPanels` in shared.tsx) are asked for, and drawn, while the
+ * finger is down. A page with neither still swipes, without the preview:
+ * its content leaves, and the next tab's comes in behind it.
  *
  * The decisions are plain functions over numbers, so the tests can hold
  * them still; the listening is one listener on the document for all the
@@ -165,7 +172,41 @@ type Entry = {
 };
 
 const strips = new Set<Entry>();
-let listening = false;
+/** The document the listeners are on: one per page, but the tests make several. */
+let listening: Document | null = null;
+
+/** Room between the current tab's content and the next one's, beside it while a finger drags. */
+export const PEEK_GAP = 24;
+
+/*
+ * The boxes that draw a tab's panel only while it is current, and can be
+ * asked to draw others beside it for a moment. See TabPanels.
+ */
+const peekers = new Set<{ el: HTMLElement; show: (keys: string[]) => void }>();
+
+/**
+ * Lets the panels in `el` be peeked at: while a finger drags towards a
+ * tab, `show` is asked to draw that tab's panel too, hidden, as
+ * `[role="tabpanel"][data-tab]`, and drawn there by the time it returns.
+ * `show([])` when the finger is done. Returns what stops it.
+ */
+export function tabPeeker(el: HTMLElement, show: (keys: string[]) => void): () => void {
+  const entry = { el, show };
+  peekers.add(entry);
+  return () => {
+    peekers.delete(entry);
+  };
+}
+
+/** A tab's panel in a page: its own, not one inside another panel of the page. */
+export function panelOf(page: Element, key: string): HTMLElement | null {
+  for (const el of Array.from(page.querySelectorAll<HTMLElement>('[role="tabpanel"][data-tab]'))) {
+    if (el.getAttribute("data-tab") !== key) continue;
+    const up = el.parentElement && el.parentElement.closest('[role="tabpanel"]');
+    if (!up || !page.contains(up)) return el;
+  }
+  return null;
+}
 
 /** A list with things ticked in it has a bar pinned to the window; a tab is not left mid-selection. */
 const HOLDS = ".at-bulkfloat";
@@ -185,6 +226,10 @@ type Going = {
   rtl: boolean;
   /** The line under the current tab's name, and where it would be under each neighbour's. */
   line: { before: { x: number; s: number } | null; after: { x: number; s: number } | null };
+  /** How far the content travels to put a neighbour where it is: its width and the gap. */
+  span: number;
+  /** The neighbours drawn beside it so far, by tab, or null where one could not be. */
+  peeks: Map<string, HTMLElement | null>;
 };
 let going: Going | null = null;
 
@@ -235,7 +280,7 @@ function linesFor(entry: Entry): Going["line"] {
  */
 const timers = new WeakMap<Element, ReturnType<typeof setTimeout>[]>();
 /** What a swipe has marked round a page, to be taken off again, and the tab change it still owes. */
-const live = new WeakMap<Element, { head: Element; strip: HTMLElement; clips: Element[]; owed?: () => void }>();
+const live = new WeakMap<Element, { head: Element; strip: HTMLElement; clips: Element[]; peeks: HTMLElement[]; asked: boolean; owed?: () => void }>();
 function later(page: Element, ms: number, what: () => void) {
   const list = timers.get(page) || [];
   list.push(setTimeout(what, ms));
@@ -255,6 +300,11 @@ function clear(page: HTMLElement) {
   page.style.removeProperty("--swipe-x");
   page.style.removeProperty("--swipe-o");
   if (!was) return;
+  for (const el of was.peeks) {
+    for (const a of ["data-peek", "aria-hidden", "inert"]) el.removeAttribute(a);
+    for (const p of ["position", "left", "top", "width", "pointer-events"]) el.style.removeProperty(p);
+  }
+  if (was.asked) for (const p of peekers) if (page.contains(p.el)) p.show([]);
   was.head.removeAttribute("data-tabhead");
   for (const el of was.clips) el.removeAttribute("data-swipeclip");
   was.strip.removeAttribute("data-swiping");
@@ -271,18 +321,77 @@ function take(g: Going) {
     clips.push(el);
     if (el === g.region) break;
   }
-  live.set(g.page, { head: g.head, strip: g.entry.strip, clips });
+  live.set(g.page, { head: g.head, strip: g.entry.strip, clips, peeks: [], asked: false });
   g.head.setAttribute("data-tabhead", "");
   g.page.setAttribute("data-swiping", "drag");
   g.entry.strip.setAttribute("data-swiping", "drag");
 }
-function draw(g: Pick<Going, "page" | "entry" | "width" | "line">, shift: number, towards: { x: number; s: number } | null) {
-  const part = Math.min(1, Math.abs(shift) / Math.max(1, g.width * 0.6));
+function draw(g: Pick<Going, "page" | "entry" | "width" | "line" | "span">, shift: number, towards: { x: number; s: number } | null, shown = false) {
+  const part = Math.min(1, Math.abs(shift) / Math.max(1, shown ? g.span : g.width * 0.6));
   g.page.style.setProperty("--swipe-x", `${shift.toFixed(1)}px`);
-  g.page.style.setProperty("--swipe-o", (1 - part * 0.65).toFixed(3));
+  /* With the next tab beside it there is nothing to fade: the one slides
+     out as the other slides in. Without, the content fades as it goes. */
+  g.page.style.setProperty("--swipe-o", shown ? "1" : (1 - part * 0.65).toFixed(3));
   const strip = g.entry.strip;
   strip.style.setProperty("--swipe-line-x", `${(towards ? towards.x * part : 0).toFixed(1)}px`);
   strip.style.setProperty("--swipe-line-s", (towards ? 1 + (towards.s - 1) * part : 1).toFixed(3));
+}
+
+/**
+ * Draws a neighbour's panel beside the current one — to its right for a
+ * finger going left — where the page has it, or can be asked for it.
+ * Returns it, or null where there is none to draw.
+ */
+function peek(g: Going, key: string, side: "left" | "right"): HTMLElement | null {
+  if (g.peeks.has(key)) return g.peeks.get(key) || null;
+  const mine = live.get(g.page);
+  const cur = panelOf(g.page, g.entry.value() ?? "");
+  let el = cur && panelOf(g.page, key);
+  if (cur && !el && mine) {
+    const ask = [...g.peeks.keys(), key];
+    for (const p of peekers) {
+      if (!g.page.contains(p.el)) continue;
+      mine.asked = true;
+      p.show(ask);
+    }
+    el = panelOf(g.page, key);
+  }
+  if (!cur || !el || el === cur || !mine) {
+    g.peeks.set(key, null);
+    return null;
+  }
+  el.setAttribute("aria-hidden", "true");
+  el.setAttribute("inert", "");
+  el.setAttribute("data-peek", side);
+  /* Where it will sit once it is the current tab — not always where the
+     current one sits — is measured by laying it out there for a moment,
+     before anything is drawn: in flow, with the current panel taken out,
+     and whatever stands between the strip and it, which belongs to the
+     tab being left (a card's foot line under its Card tab, say). Scrolling
+     is put back in case the page grew shorter meanwhile. */
+  const out: HTMLElement[] = [cur];
+  for (let sib = el.previousElementSibling; sib && sib !== g.head; sib = sib.previousElementSibling) {
+    const box = sib as HTMLElement;
+    if (box.style && !box.hidden && !box.contains(g.head)) out.push(box);
+  }
+  const scrollers = [document.scrollingElement, ...(mine.clips as Element[])].filter(Boolean) as Element[];
+  const tops = scrollers.map((sc) => sc.scrollTop);
+  const was = out.map((o) => o.style.display);
+  out.forEach((o) => { o.style.display = "none"; });
+  const there = el.getBoundingClientRect();
+  out.forEach((o, i) => { o.style.display = was[i]; });
+  scrollers.forEach((sc, i) => { if (sc.scrollTop !== tops[i]) sc.scrollTop = tops[i]; });
+  Object.assign(el.style, { position: "absolute", left: "0px", top: "0px", width: `${there.width}px`, pointerEvents: "none" });
+  /* Then put there beside it. Both are measured where they are: the
+     page's own movement, which carries both, falls out of the difference. */
+  const a = el.getBoundingClientRect();
+  const over = cur.getBoundingClientRect().width + PEEK_GAP;
+  el.style.left = `${(there.left - a.left + (side === "right" ? over : -over)).toFixed(1)}px`;
+  el.style.top = `${(there.top - a.top).toFixed(1)}px`;
+  g.span = over;
+  mine.peeks.push(el);
+  g.peeks.set(key, el);
+  return el;
 }
 
 /** The neighbour a finger dragged `d` is heading for, if there is one. */
@@ -310,7 +419,7 @@ function onStart(e: TouchEvent) {
   while (head.parentElement && head.parentElement !== page) head = head.parentElement;
   going = {
     ...found, page, head, x: touch.clientX, y: touch.clientY, t: e.timeStamp, axis: null, from: touch.clientX,
-    width: 0, rtl: false, line: { before: null, after: null },
+    width: 0, rtl: false, line: { before: null, after: null }, span: 0, peeks: new Map(),
   };
 }
 
@@ -345,6 +454,8 @@ function onMove(e: TouchEvent) {
     while (g.head.parentElement && g.head.parentElement !== page) g.head = g.head.parentElement;
     g.from = touch.clientX;
     g.width = g.region.getBoundingClientRect().width || window.innerWidth;
+    g.span = g.width;
+    g.peeks = new Map();
     g.rtl = getComputedStyle(g.entry.strip).direction === "rtl";
     g.line = linesFor(g.entry);
     take(g);
@@ -353,7 +464,8 @@ function onMove(e: TouchEvent) {
   if (e.cancelable) e.preventDefault();
   const d = touch.clientX - g.from;
   const to = towardsOf(g, d);
-  draw(g, swipeShift(d, !!to.key), to.key ? to.line : null);
+  const beside = to.key && d !== 0 && !still() ? peek(g, to.key, d < 0 ? "right" : "left") : null;
+  draw(g, swipeShift(d, !!to.key), to.key ? to.line : null, !!beside);
 }
 
 function onEnd(e: TouchEvent) {
@@ -390,6 +502,23 @@ function settle(g: Going, dx: number, ms = 0) {
   const way = dx < 0 ? -1 : 1;
   const line = step > 0 ? g.line.after : g.line.before;
   mine.owed = () => g.entry.go(next);
+  const beside = g.peeks.get(next);
+  if (beside) {
+    /* The next tab is beside the current one: carry on until it is where
+       the current one was, then make it current. The tab is changed and
+       the marks taken off in one go, with nothing drawn between, so the
+       content that has come in is the content that stays. */
+    page.setAttribute("data-swiping", "move");
+    strip.setAttribute("data-swiping", "move");
+    draw(g, way * g.span, line, true);
+    later(page, 230, () => {
+      delete mine.owed;
+      page.setAttribute("data-swiping", "drag");
+      g.entry.go(next);
+      clear(page);
+    });
+    return;
+  }
   page.setAttribute("data-swiping", "move");
   strip.setAttribute("data-swiping", "move");
   draw(g, way * g.width * 0.6, line);
@@ -421,8 +550,8 @@ function settle(g: Going, dx: number, ms = 0) {
 export function swipeTabs(strip: HTMLElement, keys: () => string[], value: () => string | undefined, go: (key: string) => void): () => void {
   const entry: Entry = { strip, keys, value, go };
   strips.add(entry);
-  if (!listening && typeof document !== "undefined") {
-    listening = true;
+  if (typeof document !== "undefined" && listening !== document) {
+    listening = document;
     document.addEventListener("touchstart", onStart, { passive: true });
     /* Not passive: a finger that has the page must be able to keep it from scrolling. */
     document.addEventListener("touchmove", onMove, { passive: false });

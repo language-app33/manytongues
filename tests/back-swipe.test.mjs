@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * The phone's back swipe, inside the app (0.765).
+ * The phone's back swipe, inside the app (0.766).
  *
  * The stack is played through on a jsdom page's own history: a back swipe
  * is history.back(), which is all a back swipe is to the page. What a

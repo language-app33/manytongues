@@ -1,5 +1,5 @@
 /*
- * The phone's back swipe, inside the app (0.765).
+ * The phone's back swipe, inside the app (0.766).
  *
  * The app never adds to the browser's history: every screen, sheet and menu
  * is drawn over the page, and the address only ever changes in place. So on

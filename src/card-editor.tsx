@@ -9390,7 +9390,7 @@ function TagSheet({ word, rows, maker, full, onClose }: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, renaming, asking, dropping]);
-  /* A back swipe shuts a rename being typed first, then the sheet (0.765).
+  /* A back swipe shuts a rename being typed first, then the sheet (0.766).
      The two questions are confirmations, which answer it themselves. */
   useBack(renaming ? () => setRenaming(null) : onClose);
   /* A tag may be renamed onto another tag — two tags becoming one is a
@@ -11709,7 +11709,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onUnfill
     tell(names);
   });
   return (
-    <div ref={panel} role="tabpanel" aria-label={id} hidden={tab !== id}
+    <div ref={panel} role="tabpanel" data-tab={id} aria-label={id} hidden={tab !== id}
       onPointerDown={locked && onLockedTap ? (e) => { if (tapWouldChange(e.target)) onLockedTap(); } : undefined}>
       {before}
       <fieldset ref={box} className="at-cardlock" disabled={locked}>

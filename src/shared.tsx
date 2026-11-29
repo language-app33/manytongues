@@ -11,7 +11,7 @@ import { installHow } from "./install-steps.ts";
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Card, Course, Module, ExerciseState, FlagKind, Form, Item, Lang, LangId, Millis, Parked } from "./types.ts";
 import { formsOf, leadOf, wordOf } from "./cards.ts";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, categoryLabel, dimValues, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
@@ -39,7 +39,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
-import { swipeTabs } from "./tab-swipe.ts";
+import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1129,7 +1129,7 @@ export const PlaceContext = createContext<Node>(null);
  * @param props  Each tab is [key, label, iconName].
  */
 /*
- * The phone's back swipe (0.765): while `on`, this is something a back
+ * The phone's back swipe (0.766): while `on`, this is something a back
  * swipe backs out of, by calling `back` — the same thing its own Back or ✕
  * does. Only the top one answers; see back-swipe.ts for the order.
  */
@@ -1168,7 +1168,7 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
   const slot = useContext(DockContext);
   const docked = !!(dock && slot);
   /* From any tab of the bar at the foot but its first, a back swipe goes to
-     the first (0.765, the owner's 1a). */
+     the first (0.766, the owner's 1a). */
   const first = tabs.length ? tabs[0][0] : undefined;
   useBack(() => first !== undefined && onChange(first), LEVEL_TAB, docked && first !== undefined && value !== first);
   const strip = useRef<HTMLDivElement | null>(null);
@@ -1212,7 +1212,9 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       el,
       () => latest.current.tabs.map(([k]) => k),
       () => latest.current.value,
-      (k) => latest.current.onChange(k),
+      /* Drawn at once: the swipe hands over from the content that slid in
+         to the tab's own in the same moment (0.765). */
+      (k) => flushSync(() => latest.current.onChange(k)),
     );
   }, [docked]);
   const body = (
@@ -1236,6 +1238,43 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
     </div>
   );
   return docked && slot ? createPortal(body, slot) : body;
+}
+
+/**
+ * A page's tab panels, under its `Tabs` (0.765): the current tab's, drawn
+ * by `render`. While a finger swipes towards another tab, that tab's is
+ * drawn too, beside it, so it comes in with the finger rather than
+ * appearing once the swipe is over; see tab-swipe.ts. When the swipe
+ * lands, the panel that came in is the one that stays — the same one, not
+ * drawn again.
+ *
+ * Everything that changes with the tab belongs inside `render`; what is
+ * above it stays still while the content slides. `render` is called for a
+ * tab that is not current while it is being swiped towards, so it reads
+ * the key it is given, never the screen's own state.
+ */
+export function TabPanels({ value, render, className = "" }: {
+  value: string;
+  render: (key: string) => Node;
+  className?: string;
+}) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [peeks, setPeeks] = useState<string[]>([]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    return tabPeeker(el, (keys) => flushSync(() => setPeeks(keys)));
+  }, []);
+  const keys = [value, ...peeks.filter((k) => k !== value)];
+  return (
+    <div ref={box} className={`at-tabpanels${className ? " " + className : ""}`}>
+      {keys.map((k) => (
+        <div key={k} role="tabpanel" data-tab={k} aria-label={k} hidden={k !== value}>
+          {render(k)}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /* --- Stat ---------------------------------------------------------
@@ -5079,7 +5118,7 @@ export function Popover({ className = "", children, onClose, ...rest }: {
   const ref: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
   const closing = useRef(onClose);
   closing.current = onClose;
-  /* An open menu is shut by a back swipe, as by a tap elsewhere (0.765). */
+  /* An open menu is shut by a back swipe, as by a tap elsewhere (0.766). */
   useBack(onClose);
   useEffect(() => {
     if (!closing.current) return undefined;
@@ -5359,7 +5398,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
      once rather than on every render of the parent. */
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
-  /* The phone's back swipe does what Back does (0.765). */
+  /* The phone's back swipe does what Back does (0.766). */
   useBack(onBack);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -5676,7 +5715,7 @@ export function ConfirmModal({
       MODALS_OPEN = Math.max(0, MODALS_OPEN - 1);
     };
   }, [onCancel]);
-  /* A back swipe is Cancel, as Escape is (0.765). */
+  /* A back swipe is Cancel, as Escape is (0.766). */
   useBack(onCancel);
   usePageLock();
 

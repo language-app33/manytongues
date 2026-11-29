@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { swipeAxis, swipeStep, swipeFar, swipeShift, tabAfter, swipePage, swipeRegion, wantsFinger, swipeTabs, SWIPE_DISTANCE } from "../src/tab-swipe.ts";
+import { swipeAxis, swipeStep, swipeFar, swipeShift, tabAfter, swipePage, swipeRegion, wantsFinger, swipeTabs, tabPeeker, panelOf, SWIPE_DISTANCE } from "../src/tab-swipe.ts";
 
 test("a finger is going sideways only when it is clearly sideways", () => {
   assert.equal(swipeAxis(4, 3), null, "too soon to tell");
@@ -170,6 +170,114 @@ test("a swipe across the page moves the tab; one in a sheet over it does not", a
     stop();
     await swipe("text", 300, 100);
     assert.equal(went.length, 3, "a strip gone from the page is not swiped");
+  } finally {
+    Object.assign(g, saved);
+  }
+});
+
+test("a tab's panel is its own, not one of the same name inside another panel", () => {
+  const win = page(`
+    <main id="page">
+      <div role="tablist"></div>
+      <div role="tabpanel" data-tab="cards" id="outer"><div role="tabpanel" data-tab="all" id="inner"></div></div>
+      <div role="tabpanel" data-tab="all" id="mine" hidden></div>
+    </main>`);
+  const main = /** @type {Element} */ (win.document.getElementById("page"));
+  assert.equal(panelOf(main, "cards")?.id, "outer");
+  assert.equal(panelOf(main, "all")?.id, "mine");
+  assert.equal(panelOf(main, "none"), null);
+});
+
+test("the tab swiped towards is drawn beside the current one, and is the one that stays (0.765)", async () => {
+  const win = page(`
+    <main>
+      <div id="strip" role="tablist"></div>
+      <div id="panels"><div role="tabpanel" data-tab="cards"><p>Some cards</p></div></div>
+      <p id="text">Under the panels, where the finger stays put while panels come and go.</p>
+    </main>`);
+  const g = /** @type {any} */ (globalThis);
+  const saved = { document: g.document, window: g.window, getComputedStyle: g.getComputedStyle, matchMedia: g.matchMedia };
+  g.document = win.document;
+  g.window = win;
+  g.getComputedStyle = win.getComputedStyle.bind(win);
+  g.matchMedia = () => ({ matches: false });
+  Object.defineProperty(win, "innerWidth", { value: 390 });
+  try {
+    let value = "cards";
+    /** @type {string[]} */
+    const went = [];
+    /** @type {string[][]} */
+    const asked = [];
+    const box = /** @type {HTMLElement} */ (win.document.getElementById("panels"));
+    /* What TabPanels does when asked: draws the tabs asked for, hidden, beside the current one. */
+    const stopPeek = tabPeeker(box, (keys) => {
+      asked.push(keys);
+      /* Keyed, as React keeps them: a tab still asked for keeps its panel. */
+      for (const el of Array.from(box.querySelectorAll("[data-tab]"))) {
+        const k = el.getAttribute("data-tab") || "";
+        if (k !== value && !keys.includes(k)) el.remove();
+      }
+      for (const k of keys) {
+        if (box.querySelector(`[data-tab="${k}"]`)) continue;
+        const el = win.document.createElement("div");
+        el.setAttribute("role", "tabpanel");
+        el.setAttribute("data-tab", k);
+        el.hidden = true;
+        el.textContent = `the ${k} tab`;
+        box.appendChild(el);
+      }
+    });
+    const strip = /** @type {HTMLElement} */ (win.document.getElementById("strip"));
+    const stop = swipeTabs(strip, () => ["modules", "cards", "sets"], () => value, (k) => {
+      went.push(k);
+      value = k;
+      /* The panel that came in becomes the current one. */
+      for (const el of Array.from(box.querySelectorAll("[data-tab]"))) /** @type {HTMLElement} */ (el).hidden = el.getAttribute("data-tab") !== k;
+    });
+    const hold = /** @type {Element} */ (win.document.getElementById("text"));
+    /** @param {string} type @param {number} x */
+    const touch = (type, x) => {
+      const e = new win.Event(type, { bubbles: true, cancelable: true });
+      const t = { clientX: x, clientY: 300 };
+      Object.defineProperty(e, "touches", { value: type === "touchend" ? [] : [t] });
+      Object.defineProperty(e, "changedTouches", { value: [t] });
+      hold.dispatchEvent(e);
+    };
+    const peeked = () => Array.from(win.document.querySelectorAll("[data-peek]")).map((el) => `${el.getAttribute("data-tab")}:${el.getAttribute("data-peek")}`);
+
+    touch("touchstart", 300);
+    touch("touchmove", 280);
+    touch("touchmove", 250);
+    assert.deepEqual(asked, [["sets"]], "going left asks for the next tab");
+    assert.deepEqual(peeked(), ["sets:right"], "and draws it to the right");
+    const sets = /** @type {HTMLElement} */ (box.querySelector('[data-tab="sets"]'));
+    assert.equal(sets.hasAttribute("inert"), true, "out of reach while it is only a preview");
+    assert.equal(sets.style.position, "absolute", "beside the current one, not under it");
+    touch("touchmove", 320);
+    assert.deepEqual(peeked(), ["sets:right", "modules:left"], "turning back draws the one before, on the left");
+    assert.deepEqual(asked.at(-1), ["sets", "modules"]);
+    touch("touchmove", 120);
+    touch("touchend", 120);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(went, ["sets"], "let go far enough: the tab changes");
+    assert.equal(box.querySelector('[data-tab="sets"]'), sets, "to the very panel that slid in");
+    assert.equal(sets.hidden, false);
+    assert.deepEqual(peeked(), [], "nothing is left marked");
+    assert.equal(sets.hasAttribute("inert"), false, "and it is an ordinary panel again");
+    assert.equal(sets.getAttribute("style") || "", "");
+    assert.deepEqual(asked.at(-1), [], "the previews are let go");
+
+    /* Short enough not to count even as a flick: jsdom's clock makes every swipe here quick. */
+    touch("touchstart", 100);
+    touch("touchmove", 115);
+    touch("touchmove", 125);
+    assert.deepEqual(peeked(), ["cards:left"]);
+    touch("touchend", 125);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.deepEqual(went, ["sets"], "let go short: the tab stays");
+    assert.deepEqual(peeked(), [], "and the preview goes");
+    stop();
+    stopPeek();
   } finally {
     Object.assign(g, saved);
   }

@@ -10431,7 +10431,7 @@ Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
 were offered and declined.
 
 
-## The phone's back swipe is a guard entry in the history (0.765)
+## The phone's back swipe is a guard entry in the history (0.766)
 
 On Android a back swipe is the browser's Back, and the app had never added
 to the history, so it closed the app from anywhere. The owner chose (on

@@ -16053,7 +16053,7 @@ export default function ArabicTrainer() {
   }, [timeLeft, session, exercise]);
 
   /* Signed in, holding another space's invite link (82b). */
-  /* The phone's back swipe in a practice session (0.765, the owner's 3a):
+  /* The phone's back swipe in a practice session (0.766, the owner's 3a):
      on a question it asks "Leave this session?", as the ✕ does (a trial,
      which has nothing to lose, ends, as its ✕ does); on the summary after
      it, it is Done. */
