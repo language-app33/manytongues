@@ -443,3 +443,29 @@ test("save and publish: a new card and a published card's changes reach students
   const fourth = await material(studentKey);
   assert.equal(must(fourth.cards.find((/** @type {any} */ c) => c.id === draft.json.card.id), "the draft, out").forms[0].en, "the moon");
 });
+
+test("saying a word needs no vowel marks applies at once, and leaves no changes waiting", async () => {
+  const { key, deckId: moduleId } = await classroom("Hala");
+  const card = (await api("save-card", { key, body: { card: word("ماما", "mum"), decks: [moduleId] } })).json.card;
+  /* As the card screen saves it: the whole card, into the changes. */
+  const said = await api("save-card", {
+    key,
+    body: { card: { ...card, marksNotNeeded: true }, decks: [moduleId], into: "changes" },
+  });
+  assert.equal(said.status, 200, said.text);
+  assert.equal(said.json.card.marksNotNeeded, true);
+  assert.equal(said.json.card.changes, undefined, "it is not a change to publish");
+  assert.equal((await teacherCard(key, card.id)).marksNotNeeded, true, "and it is kept");
+
+  /* A save that does not say keeps it; one that says no clears it. */
+  const kept = await api("save-card", {
+    key,
+    body: { card: { ...said.json.card, note: "family", marksNotNeeded: undefined }, decks: [moduleId], into: "changes" },
+  });
+  assert.equal(kept.json.card.marksNotNeeded, true);
+  const cleared = await api("save-card", {
+    key,
+    body: { card: { ...kept.json.card, marksNotNeeded: false }, decks: [moduleId], into: "changes" },
+  });
+  assert.equal(cleared.json.card.marksNotNeeded, undefined);
+});
