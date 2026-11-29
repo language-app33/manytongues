@@ -10398,3 +10398,22 @@ part's sub-labels are grey and small, which is quieter than before.
 
 **To check by hand.** Swiping between pictures in the large view on a real
 phone, and how the row of recording buttons wraps on a narrow one.
+
+## Reading a card, after trying it (0.761)
+
+From the owner's notes on the card "Once" and their answers 15–18. **15:**
+the card's ⋮ menu acts on the whole card, so it moved from the word's box
+to the top line, right of the status, with no outline (`MoreMenu bare`);
+the gap and the status button's padding are a little tighter while read
+so "Card" still fits beside "Ready for review" at 360px (at 320px the
+title gives way, as the top line's rule has always been). **16:** a
+form's other accepted answers and meanings are in the box, on the same
+line as the first and lighter. So `heroSaysAll` no longer counts answers:
+the box says all unless the answers differ in their grammar, which its
+one grey line cannot say; a sentence keeps the old rule (`oneOfEach`),
+since its box draws only the first answer. **17a:** "No harakat yet. Add
+them", the language's own name for its marks, so Hebrew reads "No niqqud
+yet". **18a:** read, the groups are one line, "Fills blanks for" and the
+chips, the kind of card's and the teacher's own together, with no
+sub-headings; "your groups" is still named in the foot when there are
+none. Editing is byte-for-byte unchanged on the emulated phone.

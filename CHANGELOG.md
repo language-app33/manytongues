@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.761 — 29 November 2026
+
+**Reading a card, tidied after trying it.** From your notes on the card
+"Once".
+
+- **A word with one form never repeats itself in a Forms table.** Its
+  other accepted answers are in the box, on the same line as the first
+  and lighter: "**Once** · One time", and likewise a second spelling
+  beside the word. The table stays only when the word has several forms,
+  or when two answers differ in their grammar (one masculine, one
+  feminine), which the box's one grey line could not say.
+- **The vowel-marks line is short:** "No harakat yet. Add them" on an
+  Arabic card, "No niqqud yet. Add them" on a Hebrew one.
+- **"Use in sentences" is one line:** "Fills blanks for" and the groups,
+  those that come with the kind of card and your own, with no headings
+  over two chips.
+- **The card's ⋮ menu is on the top line**, right of the status, with no
+  outline, since it acts on the whole card. It has left the word's box.
+  "Card" and "Ready for review" still fit beside it on a 360px phone.
+
 ## 0.760 — 29 November 2026
 
 **Reading a card is one page.** A card you open to read (not to edit) is
