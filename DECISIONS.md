@@ -10430,7 +10430,43 @@ which within the message's few seconds is nothing.
 Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
 were offered and declined.
 
-## A backup lists what it should hold, and what it could not read (0.766)
+
+## The phone's back swipe is a guard entry in the history (0.766)
+
+On Android a back swipe is the browser's Back, and the app had never added
+to the history, so it closed the app from anywhere. The owner chose (on
+the "Back swipe" page): another tab of the bar at the foot goes back to its
+first tab (1a); Home closes the app (2a); a session asks "Leave this
+session?" (3a); and a screen with changes not saved does what its own ✕
+does (4a), so a stray swipe loses no more than a stray tap on the ✕.
+
+The app still does not route by address. Instead anything that can be
+backed out of registers a layer (`useBack` in shared.tsx, the stack in
+`back-swipe.ts`) and, while there is at least one, one extra history entry
+— the guard — is kept on top. A swipe spends it; `popstate` runs the top
+layer's own Back and puts a guard back if anything is still up. With
+nothing up the guard is taken down with `history.back()`, so the next swipe
+on Home closes the app rather than doing nothing. A real router was the
+alternative: it would give each screen an address, but every screen today
+is state inside a component, and rewriting them all to be reachable by
+address is far more than the swipe needs.
+
+Registered in the shared pieces, so nearly everything has it without
+asking: `Screen` (its onBack), `ConfirmModal` (Cancel), `PickSheet`,
+`Popover`, the docked `Tabs`, plus the card editor's picture viewer and tag
+sheet and the practice session. Order is by level (tab, session, anything
+over the page), then by when a layer was first drawn — taken while
+rendering, parent first, not in effects, which run child first. Settling
+the guard waits 30 ms so one layer closing as another opens does not touch
+the history. If the app changes the address in place while the guard is
+current, the entry under it is given that address once the guard is spent.
+
+Known limit: Chrome skips history entries a page added without the person
+touching it since. The guard put back after a swipe is such an entry, but
+it sits on the app's first entry, which Chrome cannot skip past, so it
+holds; this wants checking on a real phone.
+
+## A backup lists what it should hold, and what it could not read (0.767)
 
 From the stability audit of 0.759 (findings 43–45, 47; the owner's 1a).
 The file now carries the manifest's whole `plan` (every key, chunk by

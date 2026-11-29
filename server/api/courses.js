@@ -620,7 +620,7 @@ async function readJson(store, key, opts = {}) {
    * "gone".
    */
   const raw = await store.get(key, { type: "text", consistency: opts.consistency || "strong" });
-  /* Only "not there" is absent (0.766; audit 0.601 #13, 0.759 #56). A file
+  /* Only "not there" is absent (0.767; audit 0.601 #13, 0.759 #56). A file
      of no length is a damaged record, not a missing one: read as absent, a
      deck vanished from a student's material and an emptied list of courses
      was written over with the one course made next. */
@@ -6742,7 +6742,7 @@ async function handle(req) {
         const only = action === "admin-backup-manifest" ? "" : String(body.id || url.searchParams.get("id") || "");
         if (action !== "admin-backup-manifest" && !(await readJson(store, K.org(only)))) return json({ error: "no-space" }, 404);
         /*
-         * What could not be read, said rather than skipped (0.766; audit
+         * What could not be read, said rather than skipped (0.767; audit
          * 0.759 #44, #45). One damaged record used to fail the whole
          * manifest, so no backup could be made of the healthy rest at the
          * moment one was most wanted; and a practice document that would
@@ -6823,7 +6823,7 @@ async function handle(req) {
         ];
         /* And the pictures, reachable the same way: only from the cards. */
         const imageHashes = [...new Set(cards.filter(Boolean).flatMap(imagesOfCard)
-          /* And each space's logo, which no card names (0.766; audit 0.759 #47). */
+          /* And each space's logo, which no card names (0.767; audit 0.759 #47). */
           .concat(orgDocs.map((o) => o.logo).filter((h) => /^[a-f0-9]{64}$/.test(String(h || "")))))];
 
         /* Key hashes, so that restoring a backup leaves everyone's existing
@@ -6984,7 +6984,7 @@ async function handle(req) {
         };
         /* Each key on its own, so one record that will not read is named
            rather than failing the chunk and with it the whole file, or
-           being quietly left out of it (0.766; audit 0.759 #44, #45). */
+           being quietly left out of it (0.767; audit 0.759 #44, #45). */
         /** @type {{ key: string, why: string }[]} */
         const unread = [];
         const values = await Promise.all(

@@ -1312,7 +1312,7 @@ async function buildFromManifest(manifest: any, onProgress: (done: number, total
     ),
     chunks: (whole.chunks || []).filter((c: any) => kinds.has(c.kind)),
     bytes: Object.fromEntries(Object.entries(whole.bytes || {}).filter(([k]) => kinds.has(k))),
-    /* Every key the file is meant to hold, chunk by chunk (0.766; audit
+    /* Every key the file is meant to hold, chunk by chunk (0.767; audit
        0.759 #43): what lets Verify say exactly what is missing and
        recompute each chunk's digest, rather than count six kinds. */
     plan: plan.map((c: any) => ({ id: c.id, kind: c.kind, keys: c.keys })),
@@ -1712,7 +1712,7 @@ export function verifyBackup(file: any) {
   const has = includedIn(file);
   if (m.version !== 1) problems.push(`Made by a different version (${m.version}).`);
 
-  /* A file that lists what it should hold (0.766) is held to every key of
+  /* A file that lists what it should hold (0.767) is held to every key of
      it, of every kind: sign-in keys, pictures and spaces included, which a
      count of six kinds never looked at (audit 0.759 #43). */
   const unread: { key: string; why: string }[] = Array.isArray(file.unread) ? file.unread : Array.isArray(m.unread) ? m.unread : [];
@@ -1763,7 +1763,7 @@ export function verifyBackup(file: any) {
 }
 
 /*
- * Whether each part of the file is still what the server sent (0.766;
+ * Whether each part of the file is still what the server sent (0.767;
  * audit 0.759 #43). Every chunk's digest has been written into the file
  * since backups began, and nothing ever read it, so a recording whose
  * sound was replaced, or a practice document emptied, passed. A file made

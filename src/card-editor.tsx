@@ -92,6 +92,7 @@ import {
   usePicture,
   usePageLock,
   useModalHold,
+  useBack,
   ConfirmModal,
   Overlay,
   PickSheet,
@@ -698,6 +699,7 @@ export function PictureViewer({ hashes, start = 0, onClose }: { hashes: string[]
   const swipe = useRef<{ x: number; y: number } | null>(null);
   useModalHold();
   usePageLock();
+  useBack(onClose);
   const step = (by: number) => setAt((i) => (count ? (i + by + count) % count : 0));
   const shut = useRef(onClose);
   shut.current = onClose;
@@ -9388,6 +9390,9 @@ function TagSheet({ word, rows, maker, full, onClose }: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, renaming, asking, dropping]);
+  /* A back swipe shuts a rename being typed first, then the sheet (0.766).
+     The two questions are confirmations, which answer it themselves. */
+  useBack(renaming ? () => setRenaming(null) : onClose);
   /* A tag may be renamed onto another tag — two tags becoming one is a
      thing a teacher may mean — but never onto a card's ID, which would
      leave two different things answering to one `{{x}}`. */

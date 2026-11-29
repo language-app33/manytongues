@@ -5,6 +5,7 @@ import type {
   Lang, LangId, Millis, Question, SavedSession, Settings, User,
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
+import { LEVEL_SESSION } from "./back-swipe.ts";
 import { say } from "./wording.ts";
 import {
   APP_COMMIT,
@@ -64,6 +65,7 @@ import {
   useLiveRefresh,
   useOffline,
   usePageLock,
+  useBack,
   useScrollTop,
   useSlowWait,
   useSnackbar,
@@ -16051,6 +16053,22 @@ export default function ArabicTrainer() {
   }, [timeLeft, session, exercise]);
 
   /* Signed in, holding another space's invite link (82b). */
+  /* The phone's back swipe in a practice session (0.766, the owner's 3a):
+     on a question it asks "Leave this session?", as the ✕ does (a trial,
+     which has nothing to lose, ends, as its ✕ does); on the summary after
+     it, it is Done. */
+  useBack(
+    () => {
+      if (!session) return;
+      if (session.exercises && qi < session.exercises.length) {
+        if (session.trial) endTrial();
+        else setLeaving(true);
+      } else setSession(null);
+    },
+    LEVEL_SESSION,
+    !!session,
+  );
+
   if (ready && account && strayInvite && addressSpace && accountOrg) {
     return (
       <div className={`at ${settings.theme || "auto"}`}>
