@@ -56,7 +56,7 @@ import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_RE
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
 import { liftSubtypeTags } from "./subtype-tags.ts";
-import { basicCard, droppedByBasic, onlyWords, opensAdvanced } from "./basic-card.ts";
+import { basicCard, droppedByBasic, opensAdvanced } from "./basic-card.ts";
 import { DESC, DESC_EN, DESC_MAX, givenAway, storedDescription } from "./description.ts";
 import { subtypeTakesCapitals, tickCapitals } from "./capitals.ts";
 import { readSpan, spanTag } from "./numbers/spans.ts";
@@ -91,6 +91,7 @@ import {
   useOffline,
   usePicture,
   usePageLock,
+  useModalHold,
   ConfirmModal,
   Overlay,
   PickSheet,
@@ -680,19 +681,109 @@ const translitHint = (lang: Lang): string => {
 const englishHint = (lang: Lang): string =>
   `e.g. ${((lang.sample || [])[0] || { en: "book" }).en || "book"}`;
 
-/* An image of a card being read, over everything, as large as the window
-   allows. A tap anywhere or Escape puts it away. */
-function FullImage({ hash, onClose }: { hash: string; onClose: () => void }) {
+/*
+ * A card's pictures, opened large (0.760, the owner's 11a and 14a): over
+ * everything, on a dark ground, as large as the window allows. With more
+ * than one, "2 of 3" at the top and dots under it; a swipe sideways or the
+ * arrow keys go to the next or the one before. The cross or Escape closes
+ * it, and the focus goes back where it was.
+ *
+ * Holds the screens' Escape while it is up (see useModalHold), so closing
+ * the picture does not also close the card under it.
+ */
+export function PictureViewer({ hashes, start = 0, onClose }: { hashes: string[]; start?: number; onClose: () => void }) {
+  const count = hashes.length;
+  const [at, setAt] = useState(() => Math.min(Math.max(0, start), Math.max(0, count - 1)));
+  const close = useRef<HTMLButtonElement | null>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  useModalHold();
+  usePageLock();
+  const step = (by: number) => setAt((i) => (count ? (i + by + count) % count : 0));
+  const shut = useRef(onClose);
+  shut.current = onClose;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const before = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        shut.current();
+      } else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
+    };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", key);
+      if (before && typeof before.focus === "function" && before.isConnected) before.focus();
+    };
+    /* Once: the latest onClose is read through the ref. */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* The cross takes the focus, so Tab starts inside and a screen reader
+     says where it is — once it is on the page, which is after the portal. */
+  useEffect(() => {
+    if (close.current) close.current.focus();
+  });
+  if (!count) return null;
   return (
-    <div className="at-fullimage" role="dialog" aria-label="Image" onClick={onClose}>
-      <StoredImage hash={hash} alt="" className="at-fullimageimg" />
-      <span className="at-fullimagex" aria-hidden="true"><Icon name="close" /></span>
-    </div>
+    <Overlay>
+      <div
+        className="at-viewer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={count > 1 ? `Picture ${at + 1} of ${count}` : "Picture"}
+        data-el="picture-viewer"
+        onPointerDown={(e) => {
+          swipe.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          const from = swipe.current;
+          swipe.current = null;
+          if (!from || count < 2) return;
+          const dx = e.clientX - from.x;
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(e.clientY - from.y)) step(dx < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+      >
+        <div className="at-viewertop">
+          <button ref={close} type="button" className="at-viewerx" aria-label="Close" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+          {count > 1 ? <span className="at-viewercount" aria-live="polite">{`${at + 1} of ${count}`}</span> : null}
+        </div>
+        <div className="at-viewerpic">
+          <StoredImage key={hashes[at]} hash={hashes[at]} alt={count > 1 ? `Picture ${at + 1}` : "Picture"} className="at-viewerimg" />
+        </div>
+        {count > 1 ? (
+          <div className="at-viewerdots" aria-hidden="true">
+            {hashes.map((h, i) => <span key={h} className={i === at ? "on" : undefined} />)}
+          </div>
+        ) : null}
+      </div>
+    </Overlay>
+  );
+}
+
+/*
+ * A row of a card's pictures, each a button that opens them large — in
+ * the word's box at the top of a card being read, and in a row of the
+ * forms table (0.760).
+ */
+function PictureRow({ hashes, className, picClass }: { hashes: string[]; className: string; picClass: string }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (!hashes.length) return null;
+  return (
+    <>
+      <div className={className}>
+        {hashes.map((h, k) => (
+          <Pressable key={h} className="at-picbtn" aria-label={hashes.length > 1 ? `Open picture ${k + 1} of ${hashes.length}` : "Open picture"} onClick={() => setOpen(k)}>
+            <StoredImage hash={h} alt="" className={picClass} />
+          </Pressable>
+        ))}
+      </div>
+      {open !== null && <PictureViewer hashes={hashes} start={open} onClose={() => setOpen(null)} />}
+    </>
   );
 }
 
@@ -6884,6 +6975,9 @@ function KindBlock({ card, lang, scene, shape, word, talk, typeLocked, onPick, d
      folding it is not a change to the card. Read, only the line. */
   const [open, setOpen] = useState(!typeLocked);
   const shown = open && !locked;
+  /* Read, what the card is is the grey line in the word's box at the top
+     (0.760, the owner's 9a), so nothing here. */
+  if (locked) return null;
   return (
     <div className="at-formblock" data-el="card-kind">
       <div className="at-formhead at-descrow">
@@ -7015,23 +7109,35 @@ function kindLine(lang: Lang, shape: CardShape, word: WordDraft, talk: SceneDraf
  * Export behind three dots in the corner. Only while the editor is
  * locked; the fields under it are the same editor held still.
  */
-function CardHero({ lang, word, talk, scene, onExport, onToSpace }: {
+function CardHero({ lang, word, talk, scene, shape, alone, onExport, onToSpace }: {
   lang: Lang;
   word: WordDraft;
   talk: SceneDraft;
   scene: boolean;
+  shape: CardShape;
+  /** Whether the card's word stands alone, with no forms table under it,
+      so the grammar a row of that table would have said is said here. */
+  alone: boolean;
   onExport?: () => void;
   onToSpace?: (move: boolean) => void;
 }) {
+  const form = (word.forms[0] || {}) as Record<string, any>;
   /* One accepted answer of each kind, as a card's tile shows it. */
-  const lead = firstOfEach((word.forms[0] || {}) as Record<string, any>);
+  const lead = firstOfEach(form);
   const name = scene ? talk.title : word.name;
-  const face = scene ? "" : lead.ar;
+  const sentence = shape === "sentence";
+  const face = scene || sentence ? "" : lead.ar;
   const items = [
     onExport ? { label: "Export", icon: "download", onClick: onExport } : null,
     onToSpace ? { label: "Copy to the space", icon: "copy", onClick: () => onToSpace(false) } : null,
     onToSpace ? { label: "Move to the space", icon: "upload", onClick: () => onToSpace(true) } : null,
   ];
+  /* Its pictures and recordings, the first form's (0.760, the owner's
+     11a and 12a): an answer's own recordings, or the form's where its
+     answers have none — as a row of the forms table reads them. */
+  const images: string[] = !scene && Array.isArray(form.images) ? form.images : [];
+  const own = scene ? [] : answersOf(form, answerFields()).flatMap((a) => clipsOf(a));
+  const recs = scene ? [] : own.length ? own : clipsOf(form);
   return (
     <div className="at-formblock at-cardhero" data-el="card-hero">
       {items.some(Boolean) ? (
@@ -7039,26 +7145,143 @@ function CardHero({ lang, word, talk, scene, onExport, onToSpace }: {
           <MoreMenu label="More for this card" title={face || name || "This card"} items={items} />
         </span>
       ) : null}
-      {face ? (
+      {images.length ? (
+        <PictureRow hashes={images} className={`at-heropics${images.length > 1 ? " several" : ""}`} picClass="at-heropic" />
+      ) : null}
+      {sentence ? (
+        <HeroSentence lang={lang} name={name} lead={lead} />
+      ) : face ? (
         <p className="at-cardheroword"><bdi dir="auto" style={{ fontFamily: lang.fontStack }}>{face}</bdi></p>
       ) : (
         <p className="at-cardheroword">{name || "Untitled"}</p>
       )}
-      {!scene && lead.lat ? <p className="at-cardherolat">{lead.lat}</p> : null}
-      {!scene && lead.en ? <p className="at-cardheroen">{lead.en}</p> : null}
+      {!scene && !sentence && lead.lat ? <p className="at-cardherolat">{lead.lat}</p> : null}
+      {!scene && !sentence && lead.en ? <p className="at-cardheroen">{lead.en}</p> : null}
       {/* The card's name, only where it is not just its English (0.740,
           the owner's choice): a name that repeats the meaning says
           nothing the line above has not. */}
-      {!scene && String(name || "").trim() && String(name).trim().toLowerCase() !== String(lead.en || "").trim().toLowerCase() ? (
+      {!scene && !sentence && String(name || "").trim() && String(name).trim().toLowerCase() !== String(lead.en || "").trim().toLowerCase() ? (
         <p className="at-cardherolisted" data-el="listed-as">{`Listed as: ${String(name).trim()}`}</p>
+      ) : null}
+      <HeroKind lang={lang} shape={shape} word={word} talk={talk} form={form} alone={alone} />
+      {recs.length ? (
+        <div className="at-heroplay">
+          <AudioPrompt compact recs={recs} />
+        </div>
       ) : null}
     </div>
   );
 }
 
-function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, setOnly = false, made = "" }: {
+/*
+ * What the card is and its grammar, as one grey line under the meaning
+ * (0.760, the owner's 9a) — "Noun · thing · masculine". Not on a sentence,
+ * and not where all it would say is the catch-all kind. Where the word has
+ * no forms table, what that table's one row said under the word is said
+ * here: its grammar and what the language keeps beside it.
+ */
+function HeroKind({ lang, shape, word, talk, form, alone }: {
+  lang: Lang;
+  shape: CardShape;
+  word: WordDraft;
+  talk: SceneDraft;
+  form: Record<string, any>;
+  alone: boolean;
+}) {
+  if (shape === "sentence") return null;
+  const line = kindLine(lang, shape, word, talk);
+  const parts = line.split(" · ");
+  if (shape === "word" && alone) {
+    const said = new Set(parts.map((p) => p.trim().toLowerCase()));
+    const first = answersOf(form, answerFields())[0] || {};
+    /* In full, as the line's own words are: "singular", not "sg.". */
+    const gram = answerDims(lang, word.category).flatMap((d) => {
+      const value = String(first[d.field] || "");
+      const found = value && value !== "na" ? d.options.find(([v]) => v === value) : null;
+      return found ? [String(found[1])] : [];
+    });
+    const lexical = lang.lexical || null;
+    const kept = lexical && String(form[lexical.key] || "").trim() ? `${lexical.label}: ${String(form[lexical.key]).trim()}` : "";
+    for (const g of gram.concat(kept ? [kept] : [])) {
+      const plain = g.replace(/^an? /i, "").trim();
+      if (plain && !said.has(plain.toLowerCase())) {
+        said.add(plain.toLowerCase());
+        parts.push(plain);
+      }
+    }
+  }
+  /* The catch-all on its own, or a word whose kind is not chosen, says
+     nothing worth a line. */
+  if (shape === "word" && parts.length === 1 && (parts[0] === categoryLabel(lang, "other") || parts[0] === shapeLabel("word"))) return null;
+  return <p className="at-herokind" data-el="kind-line">{parts.join(" · ")}</p>;
+}
+
+/*
+ * A sentence with blanks, in the word's box (0.760, the owner's 4a): its
+ * name as the title, then the sentence once — the script, how it is said,
+ * the English — each blank drawn as the pill it is in the sentence's own
+ * field, and no line drawn twice. A sentence that is only blanks says so.
+ */
+function HeroSentence({ lang, name, lead }: { lang: Lang; name: string; lead: { ar: string; lat: string; en: string } }) {
+  const title = String(name || "").trim();
+  const seen = new Set<string>(title ? [title] : []);
+  const once = (text: string) => {
+    const t = String(text || "").trim();
+    if (!t || seen.has(t)) return "";
+    seen.add(t);
+    return t;
+  };
+  const ar = once(lead.ar);
+  const lat = once(lead.lat);
+  const en = once(lead.en);
+  const runs = splitSlots(lead.ar);
+  const blanks = runs.filter((r) => r.slot).length;
+  const onlyBlanks = blanks > 0 && runs.every((r) => r.slot || !String(r.text || "").trim());
+  return (
+    <>
+      <p className="at-herotitle">{title ? <PillText text={title} /> : "Untitled"}</p>
+      {ar ? (
+        <p className="at-herosentence"><bdi lang={lang.id} dir={lang.direction} style={{ fontFamily: lang.fontStack }}><PillText text={ar} /></bdi></p>
+      ) : null}
+      {lat ? <p className="at-cardherolat"><PillText text={lat} /></p> : null}
+      {en ? <p className="at-herosentence en"><PillText text={en} /></p> : null}
+      {onlyBlanks ? <p className="at-herokind">{`A sentence made of ${plural(blanks, "blank")}.`}</p> : null}
+    </>
+  );
+}
+
+/*
+ * Words with their blanks drawn as pills, for a sentence shown rather than
+ * written: the pill a sentence's own field draws (see pillNode), named the
+ * same way, without the cross that takes it out.
+ */
+function PillText({ text }: { text: string }) {
+  return (
+    <>
+      {splitSlots(text).map((run, i) =>
+        run.slot ? (
+          <span className="at-blankpill still" key={i} data-slot={run.slot}>
+            <span className="at-blankpillname">{blankLabel(run.slot)}</span>
+          </span>
+        ) : (
+          <React.Fragment key={i}>{run.text}</React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, setOnly = false, made = "", part, children }: {
   /** "Made by … · last changed by …" (0.711), under the heading; empty while creating. */
   made?: string;
+  /**
+   * Read, which end of the card this draws (0.760, the owner's 1a and 6a):
+   * "top" is what to improve and the word's own parts, "foot" its modules,
+   * what is not filled in (the children) and who made it. Being edited it
+   * draws everything, as it always has.
+   */
+  part?: "top" | "foot";
+  children?: Node;
   /** A sentence card: shown bare from the start, so no word on its vowel
       marks. */
   sentence?: boolean;
@@ -7094,8 +7317,24 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
      it is shut. A draft, so Cancel leaves the card's decks as they were
      (0.594). */
   const [picking, setPicking] = useState<string[] | null>(null);
+  const top = !locked || part !== "foot";
+  const foot = !locked || part !== "top";
+  const lead = (word.forms[0] || {}) as Record<string, any>;
+  /* What is left to improve, while read: the no-vowel-marks note the
+     word's own box gives while editing. One amber line under the word and
+     a link to write them in, with no heading (0.760, the owner's 6a). */
+  const leadAr = String(lead.ar || "");
+  const unmarked = locked && !!lang.marks && !sentence && !scene && !!leadAr.trim() && !hasMarks(leadAr, lang);
   return (
     <>
+    {top && unmarked && lang.marks && (
+      <div className="at-formblock at-readimprove" data-el="card-to-improve">
+        <p className="at-formneed unmet">
+          {`No ${lang.marks.name} written, so students never see how it is vowelled.`}
+          {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>Add them</Pressable></> : null}
+        </p>
+      </div>
+    )}
     {picking && (
       <ModulePickScreen
         title="Add this card to…"
@@ -7181,7 +7420,9 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
     {/* Read, a word the card at the top already says all of has no
         Content block under it; one with a recording, a picture or another
         answer keeps it, so none of that is out of sight (0.732). */}
-    {!advanced && !(locked && onlyWords(word.forms[0] as Record<string, any>)) && (
+    {/* Since 0.760 the box shows the word's pictures and recordings too, so
+        all that keeps the block is a second answer or a second meaning. */}
+    {top && !advanced && !(locked && heroSaysAll(lead)) && (
       <div className="at-formblock at-mt5">
         <div className="at-formhead">
           <span className="at-formnum">Content</span>
@@ -7203,10 +7444,11 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
           )}
       </div>
     )}
-    {!advanced && !setOnly && !scene && <DescriptionBlock word={word} lang={lang} alone />}
+    {top && !advanced && !setOnly && !scene && <DescriptionBlock word={word} lang={lang} alone />}
 
     {/* ---- and where it goes ---- */}
-    <div className="at-formblock at-mt5">
+    {foot && (
+    <div className="at-formblock at-mt5" data-el="card-modules">
       <div className="at-formhead">
         <span className="at-formnum">Modules</span>
         {locked ? null : <span className="at-formrole">Manage what modules this card belongs to.</span>}
@@ -7233,26 +7475,12 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
         </div>
       </div>
     </div>
+    )}
 
-    {/* ---- what is left to improve, while read (0.732) ----
-        The no-vowel-marks note the word's own box gives while editing,
-        said here as a short list with the way to fix it. */}
-    {locked && (() => {
-      const ar = String(((word.forms[0] || {}) as Record<string, any>).ar || "");
-      const notes = lang.marks && !sentence && !scene && ar.trim() && !hasMarks(ar, lang)
-        ? [`No ${lang.marks.name} written, so students never see how it is vowelled.`]
-        : [];
-      if (!notes.length) return null;
-      return (
-        <div className="at-formblock at-mt5" data-el="card-to-improve">
-          <div className="at-formhead"><span className="at-formnum">{`${plural(notes.length, "thing")} to improve`}</span></div>
-          {notes.map((n) => <p className="at-formneed unmet" key={n}>{n}</p>)}
-          {onEdit ? <Button reads size="sm" icon="edit" onClick={onEdit}>Add them</Button> : null}
-        </div>
-      );
-    })()}
+    {/* What is not filled in, one line for the whole card (0.760). */}
+    {locked && foot ? children : null}
     {/* Who made it, at the foot while read (0.732). */}
-    {made && locked ? <div className="at-formblock at-mt5"><Help>{made}</Help></div> : null}
+    {made && locked && foot ? <div className="at-formblock at-mt5 at-readmade"><Help>{made}</Help></div> : null}
 
     {/* ---- and the way out of it altogether ----
         At the foot, away from everyday taps, and only while editing a
@@ -8008,7 +8236,6 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
      so kept on the form rather than on one of its answers. */
   const [seeing, setSeeing] = useState(false);
   const images: string[] = Array.isArray(f.images) ? f.images : [];
-  const [viewing, setViewing] = useState("");
   /* The same rule as Alternatives above, and for the same reason: these
      rows were read off the form once, and a blank written into the card
      from outside would otherwise change the card and not the screen. What
@@ -8175,14 +8402,7 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
           answers — so under Content, after them, as a part of its own. */}
       {plain && locked && images.length > 0 && (
         <Field className="at-softrule" label="Image">
-          <div className="at-readthumbs">
-            {images.map((h, k) => (
-              <Pressable key={h} aria-label={`Open image ${k + 1}`} onClick={() => setViewing(h)}>
-                <StoredImage hash={h} alt="" className="at-readthumb" />
-              </Pressable>
-            ))}
-          </div>
-          {viewing && <FullImage hash={viewing} onClose={() => setViewing("")} />}
+          <PictureRow hashes={images} className="at-readthumbs" picClass="at-readthumb" />
         </Field>
       )}
       {plain && !locked && (
@@ -8326,11 +8546,34 @@ function Unfilled({ name }: { name: string }) {
   return <span data-unfilled={name} hidden />;
 }
 
-function ReadForms({ lang, rows }: { lang: Lang; rows: ReadRow[] }) {
+/*
+ * Whether the word's box at the top of a card being read says all there
+ * is to say about a form (0.760, the owner's 5a): one accepted answer and
+ * one meaning at most. Its pictures, recordings and grammar are in the
+ * box as well, so they no longer keep a table.
+ */
+export function heroSaysAll(form: Record<string, any> | null | undefined): boolean {
+  const f = form || {};
+  return answersOf(f, answerFields()).length <= 1 && meaningsOf(f).length <= 1;
+}
+
+/*
+ * Whether a reading table would be one row that is only the card's own
+ * word, which the box at the top already shows whole (0.760): then there
+ * is no table, and no "Forms" over it. `hero` is the card's first form,
+ * where the table's rows can hold it.
+ */
+function onlyTheHero(rows: ReadRow[], hero?: Record<string, any>): boolean {
+  if (!hero) return false;
+  const shown = rows.filter((r) => formWritten(r.form));
+  return shown.length === 1 && !shown[0].sub && shown[0].form === hero && heroSaysAll(hero);
+}
+
+function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: Record<string, any> }) {
   const script = { fontFamily: lang.fontStack };
   const lexical = lang.lexical || null;
   const shown = rows.filter((r) => formWritten(r.form));
-  if (!shown.length) return null;
+  if (!shown.length || onlyTheHero(rows, hero)) return null;
   return (
     <table className="at-readforms" data-el="read-forms">
       <tbody>
@@ -8358,11 +8601,7 @@ function ReadForms({ lang, rows }: { lang: Lang; rows: ReadRow[] }) {
                   </div>
                 ))}
                 {kept ? <div className="at-readgram">{kept}</div> : null}
-                {images.length ? (
-                  <div className="at-readpics">
-                    {images.map((h, k) => <StoredImage key={h} hash={h} alt={`Image ${k + 1}`} className="at-readpic" />)}
-                  </div>
-                ) : null}
+                <PictureRow hashes={images} className="at-readpics" picClass="at-readpic" />
               </td>
               <td className="at-readen">
                 {ens.map((e, k) => (
@@ -8408,11 +8647,20 @@ const anyPronouns = (word: WordDraft): boolean =>
   !!(word.shownSpec && word.shownSpec.perForm) &&
   word.forms.some((f, i) => pronounRows(word, i, f).some((r) => formWritten(r.form)));
 
-function FormsSection({ lang, folded = false, children }: { lang: Lang; folded?: boolean; children?: Node }) {
+function FormsSection({ lang, folded = false, bare = false, children }: {
+  lang: Lang;
+  folded?: boolean;
+  /** Read, with no table under it because the box at the top shows the
+      word whole (0.760): no block and no heading, only what it holds that
+      is not drawn — what it names as not filled in. */
+  bare?: boolean;
+  children?: Node;
+}) {
   const drawn = useRef(false);
   useEffect(() => {
     drawn.current = true;
   }, []);
+  if (bare) return <>{children}</>;
   return (
     <div className="at-formblock">
       {/* What a form is, said once over all of them. Each panel used to say
@@ -10160,10 +10408,12 @@ function WordEditor({ word, lang, allCards, selfId }: {
   const locked = useContext(Locked);
   if (locked) {
     const dims = answerDims(lang, word.category);
+    const rows: ReadRow[] = word.forms.map((f, i) => ({ key: String(i), name: `Form ${i + 1}`, form: f, dims }));
+    const hero = word.forms[0];
     return (
       <>
-        <FormsSection key="read" lang={lang}>
-          <ReadForms lang={lang} rows={word.forms.map((f, i) => ({ key: String(i), name: `Form ${i + 1}`, form: f, dims }))} />
+        <FormsSection key="read" lang={lang} bare={onlyTheHero(rows, hero)}>
+          <ReadForms lang={lang} rows={rows} hero={hero} />
         </FormsSection>
         <WordsUsed lang={lang} text={word.main.ar} cards={allCards} selfId={selfId} chosen={word.uses} onChange={word.setUses} />
       </>
@@ -10228,14 +10478,17 @@ function VerbEditor({ word, lang, allCards, selfId }: {
     <>
       <TableBlock word={word} lang={lang} />
       {locked ? (
-        shown.some(({ f }) => formWritten(f)) && (
-          <FormsSection key="read" lang={lang}>
-            <ReadForms
-              lang={lang}
-              rows={shown.map(({ f, i }) => ({ key: String(i), name: i === 0 ? "The verb" : `Form ${i + 1}`, form: f, dims: answerDims(lang, word.category) }))}
-            />
-          </FormsSection>
-        )
+        shown.some(({ f }) => formWritten(f)) && (() => {
+          const rows: ReadRow[] = shown.map(({ f, i }) => ({ key: String(i), name: i === 0 ? "The verb" : `Form ${i + 1}`, form: f, dims: answerDims(lang, word.category) }));
+          /* The box shows the verb's first form only where nothing of the
+             table stands in for it. */
+          const hero = word.cells.some(formWritten) ? undefined : word.forms[0];
+          return (
+            <FormsSection key="read" lang={lang} bare={onlyTheHero(rows, hero)}>
+              <ReadForms lang={lang} rows={rows} hero={hero} />
+            </FormsSection>
+          );
+        })()
       ) : shown.length > 0 && (
         <FormsSection lang={lang}>
           {shown.map(({ f, i }) => (
@@ -10295,8 +10548,8 @@ function TableEditor({ word, lang, allCards, selfId }: {
     ];
     return (
       <>
-        <FormsSection key="read" lang={lang}>
-          <ReadForms lang={lang} rows={table} />
+        <FormsSection key="read" lang={lang} bare={onlyTheHero(table, word.forms[0])}>
+          <ReadForms lang={lang} rows={table} hero={word.forms[0]} />
           {table.filter((r) => !formWritten(r.form)).map((r) => <Unfilled key={r.key} name={r.name.toLowerCase()} />)}
         </FormsSection>
         <WordsUsed lang={lang} text={word.main.ar} cards={allCards} selfId={selfId} chosen={word.uses} onChange={word.setUses} />
@@ -10375,13 +10628,11 @@ function AttachedEditor({ word, lang, allCards, selfId }: {
   const locked = useContext(Locked);
   if (locked) {
     const dims = answerDims(lang, word.category);
+    const rows: ReadRow[] = word.forms.flatMap((f, i) => [{ key: String(i), name: `Form ${i + 1}`, form: f, dims }, ...pronounRows(word, i, f)]);
     return (
       <>
-        <FormsSection key="read" lang={lang}>
-          <ReadForms
-            lang={lang}
-            rows={word.forms.flatMap((f, i) => [{ key: String(i), name: `Form ${i + 1}`, form: f, dims }, ...pronounRows(word, i, f)])}
-          />
+        <FormsSection key="read" lang={lang} bare={onlyTheHero(rows, word.forms[0])}>
+          <ReadForms lang={lang} rows={rows} hero={word.forms[0]} />
           {!anyPronouns(word) && <Unfilled name={pronounsName(word)} />}
         </FormsSection>
         <WordsUsed lang={lang} text={word.main.ar} cards={allCards} selfId={selfId} chosen={word.uses} onChange={word.setUses} />
@@ -10468,9 +10719,9 @@ function NounEditor({ word, lang, allCards, selfId }: {
     });
     return (
       <>
-        <FormsSection key="read" lang={lang}>
+        <FormsSection key="read" lang={lang} bare={!uncountable && onlyTheHero(rows, word.forms[0])}>
           {uncountable ? <p className="at-readfact">Uncountable</p> : null}
-          <ReadForms lang={lang} rows={rows} />
+          <ReadForms lang={lang} rows={rows} hero={uncountable ? undefined : word.forms[0]} />
           {empty.map((name) => <Unfilled key={name} name={name} />)}
           {!anyPronouns(word) && <Unfilled name={pronounsName(word)} />}
         </FormsSection>
@@ -10627,9 +10878,13 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
   const tapBlank = (name: string) => {
     if (readSpan(name)) setChanging(name);
   };
+  /* Read, the sentence itself is in the box at the top (0.760, the
+     owner's 4a), so it is not drawn again here unless it has more in it
+     than the box shows. */
+  const locked = useContext(Locked);
   return (
     <BlankTap.Provider value={tapBlank}>
-      {word.forms.map((f, i) => (
+      {word.forms.map((f, i) => (locked && i === 0 && heroSaysAll(f)) ? null : (
         <FormBlock
           key={i}
           word={word}
@@ -11347,6 +11602,16 @@ export function byTab(written: ReturnType<typeof writtenCard>, clue: string, cap
  * since nothing on it belongs there; a conversation or text has its turns
  * and nothing about blanks. Never a tab with nothing on it while editing.
  */
+/*
+ * The tabs a card shows while it is read (0.760, the owner's 1a and 8b):
+ * the card on one page, and its exercises behind a second tab. Basic,
+ * Content, More and In sentences (Blanks) are drawn one under the other on
+ * Card; editing keeps them apart, as tabsFor says.
+ */
+export function readTabs(): [CardTab, string, string][] {
+  return [["overview", "Card", "cards"], ["exercises", "Exercises", "school"]];
+}
+
 export function tabsFor(advanced: boolean, shape: CardShape): [CardTab, string, string][] {
   const tabs: [CardTab, string, string][] = [["overview", "Basic", "cards"]];
   if (advanced) {
@@ -11383,14 +11648,15 @@ export function tapWouldChange(target: EventTarget | null): boolean {
   return !!el.closest("input, textarea, select, label, [contenteditable], button, .at-tickrow, .at-chooser, .at-field");
 }
 
-function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, children }: {
+function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onUnfilled, children }: {
   id: CardTab;
   tab: CardTab;
   locked: boolean;
   panel: React.MutableRefObject<HTMLDivElement | null>;
-  /** Where the tab, read, names what is not filled in on it: the button
-      beside that line, which turns the screen to editing (0.759). */
-  onFill?: () => void;
+  /** Read, what is left out of this panel because nothing is written in
+      it, named and joined ("dual, clue") — or "" — for the one line at
+      the foot of the card that says so (0.760, the owner's 6a). */
+  onUnfilled?: (names: string) => void;
   /** Above the fields and outside their lock, so its buttons work on a
       card being read: the card drawn at the top (0.732). */
   before?: Node;
@@ -11404,18 +11670,22 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
      transliteration) is marked and hidden, and unmarked for editing. */
   const box = useRef<HTMLFieldSetElement | null>(null);
   /* What is left out of the tab while it is read, in the order it would
-     have been drawn — see Unfilled. */
-  const [unfilled, setUnfilled] = useState("");
+     have been drawn — see Unfilled — as last handed up. */
+  const unfilled = useRef("");
+  const tell = (names: string) => {
+    if (unfilled.current === names) return;
+    unfilled.current = names;
+    if (onUnfilled) onUnfilled(names);
+  };
   /* After every draw, on purpose: what is left out is read off the tab as
-     drawn, and the state is set only when the names change, so it settles
-     after one more draw. */
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+     drawn, and handed up only when the names change, so it settles after
+     one more draw. */
   useEffect(() => {
     const root = box.current;
     if (!root) return;
     root.querySelectorAll(".at-readempty, .at-readoff").forEach((el) => el.classList.remove("at-readempty", "at-readoff"));
     if (!locked) {
-      setUnfilled("");
+      tell("");
       return;
     }
     root.querySelectorAll<HTMLElement>("input:not([type=checkbox]):not([type=radio]), textarea, .at-blanktext").forEach((el) => {
@@ -11431,7 +11701,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
     });
     const names = [...new Set([...root.querySelectorAll<HTMLElement>("[data-unfilled]")].map((el) => el.dataset.unfilled || ""))]
       .filter(Boolean).join(", ");
-    setUnfilled((had) => (had === names ? had : names));
+    tell(names);
   });
   return (
     <div ref={panel} role="tabpanel" aria-label={id} hidden={tab !== id}
@@ -11440,16 +11710,6 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
       <fieldset ref={box} className="at-cardlock" disabled={locked}>
         <Locked.Provider value={locked}>{children}</Locked.Provider>
       </fieldset>
-      {/* One line naming what was left out, with the way to write it in —
-          the look and the button of Basic's "to improve" (0.759, the
-          owner's 6a). A tab with nothing at all written still shows, with
-          only this. */}
-      {locked && onFill && unfilled ? (
-        <div className="at-formblock at-mt5" data-el="read-unfilled">
-          <p className="at-formneed">{`Not filled in: ${unfilled}.`}</p>
-          <Button reads size="sm" icon="edit" onClick={onFill}>Add them</Button>
-        </div>
-      ) : null}
       {after}
     </div>
   );
@@ -11715,11 +11975,36 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   /* Basic, then — while the box is ticked, see opensAdvanced — Content, In
      sentences (Blanks on a sentence) and More, as the card has them; then
      Exercises. See tabsFor. */
-  const tabList = tabsFor(advanced, shape);
-  /* A tab the card no longer has — the box unticked, or the kind of card
-     changed while looking at it: back to Basic. */
+  const editTabs = tabsFor(advanced, shape);
+  /* Read, two: Card and Exercises (0.760). */
+  const tabList = locked ? readTabs() : editTabs;
+  /* A tab the card no longer has — the box unticked, the kind of card
+     changed while looking at it, or the card turned back to reading: back
+     to the first. */
   const shownTab: CardTab = tabList.some(([k]) => k === tab) ? tab : "overview";
-  const has = (k: CardTab) => tabList.some(([t]) => t === k);
+  /* Which panels the card has: the editing ones, drawn one under the other
+     on Card while it is read. */
+  const has = (k: CardTab) => editTabs.some(([t]) => t === k);
+  /* The tab a panel is told is showing: while read, Card shows the three
+     after Basic as well. */
+  const tabFor = (k: CardTab): CardTab => (locked && shownTab === "overview" ? k : shownTab);
+  /* What each of those panels leaves out while read — see TabPanel — for
+     the one line at the foot of the card (0.760, the owner's 6a). */
+  const [unfilledBy, setUnfilledBy] = useState<Partial<Record<CardTab, string>>>({});
+  const unfilledOf = (k: CardTab) => (names: string) =>
+    setUnfilledBy((x) => (x[k] === names ? x : { ...x, [k]: names }));
+  const UNFILLED_ORDER: CardTab[] = ["content", "more", "sentences"];
+  const unfilledNames = [...new Set(UNFILLED_ORDER.filter(has).flatMap((k) => String(unfilledBy[k] || "").split(", ")).filter(Boolean))];
+  /* Add, on that line: editing, on the first tab with something missing. */
+  const fillIn = () => {
+    const first = UNFILLED_ORDER.find((k) => has(k) && String(unfilledBy[k] || "").trim());
+    if (first) setTab(first);
+    if (onUnlock) onUnlock();
+  };
+  /* Whether the card's word has no forms table under it while read, so the
+     box at the top says its grammar (0.760, the owner's 5a and 9a). */
+  const heroAlone = shape === "word" && heroSaysAll(word.forms[0]) &&
+    word.forms.filter(formWritten).length <= 1 && !word.cells.some(formWritten);
   /*
    * A dot on a tab with something on it the teacher should know about while
    * looking at another: a change not yet saved, or a line saying what is in
@@ -11785,7 +12070,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
         /* One sheet, ruled into sections — see .at-screen.cardform. The
            editor is the only screen laid out that way, so it is the only
            one that asks for it. */
-        className="cardform"
+        className={locked ? "cardform reading" : "cardform"}
         /* Being edited, the way out is Cancel, as on a deck — a cross
            where the back arrow was, asking first when there is something
            to lose. A stored card goes back to being read; a new one
@@ -11833,7 +12118,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               a basic one, and its decks. */}
           <TabPanel id="overview" tab={shownTab} locked={locked} panel={panels.overview} onLockedTap={viewOnly}
             before={locked ? (
-              <CardHero lang={lang} word={word} talk={talk} scene={scene} onExport={onExport} onToSpace={onToSpace} />
+              <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} onExport={onExport} onToSpace={onToSpace} />
             ) : null}>
             <SetOnly.Provider value={setOnly}>
             <BasicBlock
@@ -11857,6 +12142,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onEdit={locked ? onUnlock : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}
+              part="top"
             />
             </SetOnly.Provider>
           </TabPanel>
@@ -11866,7 +12152,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               and nowhere else: every block draws what it is handed, and
               which blocks that is, is each editor's list. */}
           {has("content") && (
-          <TabPanel id="content" tab={shownTab} locked={locked} panel={panels.content} onLockedTap={viewOnly} onFill={onUnlock}>
+          <TabPanel id="content" tab={tabFor("content")} locked={locked} panel={panels.content} onLockedTap={viewOnly} onUnfilled={unfilledOf("content")}>
             {/* The type and subtype first: everything below follows from
                 them. */}
             <KindBlock
@@ -11900,22 +12186,12 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
           </TabPanel>
           )}
 
-          {/* ---- In sentences, or Blanks on a sentence ----
-              How other cards' blanks reach this one — its groups and a
-              name for this exact card — or, on a sentence, its own blanks.
-              A scene has none. */}
-          {has("sentences") && (
-          <TabPanel id="sentences" tab={shownTab} locked={locked} panel={panels.sentences} onLockedTap={viewOnly} onFill={onUnlock}>
-            <BlanksBlock word={word} lang={lang} />
-          </TabPanel>
-          )}
-
           {/* ---- More: what most cards never need ----
               The word's description, the other meanings of its word and
               the clue that tells them apart, and how its English is
               capitalised. Only on a word or phrase. */}
           {has("more") && (
-          <TabPanel id="more" tab={shownTab} locked={locked} panel={panels.more} onLockedTap={viewOnly} onFill={onUnlock}>
+          <TabPanel id="more" tab={tabFor("more")} locked={locked} panel={panels.more} onLockedTap={viewOnly} onUnfilled={unfilledOf("more")}>
             {meanings && <DescriptionBlock word={word} lang={lang} alone={written().forms.length <= 1} className="at-formblock" />}
             {meanings && (
               <MeaningsBlock
@@ -11932,6 +12208,56 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
             )}
             {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
           </TabPanel>
+          )}
+
+          {/* ---- In sentences, or Blanks on a sentence ----
+              How other cards' blanks reach this one — its groups and a
+              name for this exact card — or, on a sentence, its own blanks.
+              A scene has none. */}
+          {has("sentences") && (
+          <TabPanel id="sentences" tab={tabFor("sentences")} locked={locked} panel={panels.sentences} onLockedTap={viewOnly} onUnfilled={unfilledOf("sentences")}>
+            <BlanksBlock word={word} lang={lang} />
+          </TabPanel>
+          )}
+
+          {/* ---- The foot of a card being read (0.760) ----
+              Its modules, the one line naming what is not filled in, and
+              who made it — after everything else on Card, held still as
+              the panels are. */}
+          {locked && shownTab === "overview" && (
+            <div className="at-readfoot">
+              <fieldset className="at-cardlock" disabled>
+                <Locked.Provider value={true}>
+                  <BasicBlock
+                    made={made}
+                    lang={lang}
+                    scene={scene}
+                    word={word}
+                    talk={talk}
+                    advanced={advanced}
+                    canUntick={false}
+                    onAdvanced={() => {}}
+                    drops={[]}
+                    modules={modules || []}
+                    chosen={chosen}
+                    onToggleModule={() => {}}
+                    onSetModules={() => {}}
+                    sentence={shape === "sentence"}
+                    setOnly={setOnly}
+                    part="foot"
+                  >
+                    {unfilledNames.length ? (
+                      <div className="at-formblock at-readunfilled" data-el="read-unfilled">
+                        <p className="at-formneed">
+                          {`Not filled in: ${unfilledNames.join(", ")}.`}
+                          {onUnlock ? <>{" "}<Pressable className="at-linkbtn" onClick={fillIn}>Add</Pressable></> : null}
+                        </p>
+                      </div>
+                    ) : null}
+                  </BasicBlock>
+                </Locked.Provider>
+              </fieldset>
+            </div>
           )}
 
           {/* ---- Exercises ----
