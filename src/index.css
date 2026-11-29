@@ -1236,6 +1236,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    The chrome is hidden as well, because a full-screen task should not show
    the account bubble — that is about focus, not layering. */
 .at-screen.over { z-index: var(--z-over); }
+/* It takes the focus when it opens (0.760), as a frame, not a control: no ring. */
+.at-screen:focus { outline:none; }
 
 /* Playing a clip. The button shows what it will do next. */
 .at-clipplay.on { border-color: var(--accent); color: var(--accent); }
@@ -2361,6 +2363,13 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 /* A button's words, boxed by Button and invisible to the layout
    everywhere but in a row: see below. */
 .at-btnlabel { display:contents; }
+/* And they take the button's own colour and type, whatever list the button
+   sits in (0.760). A list's rule for its own words — `.at-blanklist span`,
+   small and grey — reached the words inside a Split button in that list
+   too, and wrote them dark grey on green at 1.8 to 1 where every other
+   green button is white on green at 5.3. The root's class in front keeps
+   this ahead of any such rule written for a container. */
+.at .at-btn > .at-btnlabel { color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; }
 /* Except where one label is longer than the whole row is wide, even at the
    smallest type — a card's own words on the Meanings block's buttons. Then
    that button takes the row's whole width and its words take a second

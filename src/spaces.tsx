@@ -5576,42 +5576,79 @@ function TryExercises({ card, cards, lang, onTry, back }: {
    where it stood. Keep says the meanings are learnt together, and the
    card is not asked about again.
    ------------------------------------------------------------------ */
-function MeaningSplits({ cards, busy, onSplit, onKeep, onClose }: {
+function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
   cards: Card[];
   busy?: boolean;
+  langOf: (card: Card) => Lang | undefined;
   onSplit: (card: Card) => void;
   onKeep: (card: Card) => void;
   onClose: () => void;
 }) {
+  /* After a decision the card goes from the list, and the button pressed
+     with it, so a keyboard or a screen reader would be left at the top of
+     the page. Its place in the list is remembered, and once the list has
+     settled the card now in that place takes the focus: the next one to
+     decide (0.760, the owner's 7a). */
+  const [list, setList] = useState<HTMLUListElement | null>(null);
+  const [left, setLeft] = useState<HTMLParagraphElement | null>(null);
+  const decidedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const at = decidedAt.current;
+    if (at === null || busy) return;
+    decidedAt.current = null;
+    const next = list ? list.querySelectorAll<HTMLButtonElement>("li > .at-meaningacts > button")[Math.min(at, cards.length - 1) * 2] : null;
+    if (next) next.focus();
+    else if (left) left.focus();
+  }, [cards, busy, list, left]);
+  const decide = (at: number, then: () => void) => {
+    decidedAt.current = at;
+    then();
+  };
   return (
     <Screen title="More than one meaning" onBack={onClose}>
-      <Help>
-        Each of these cards has more than one meaning written on it, so its meanings are learnt
-        together, on one schedule. Split it to make one card per meaning, each learnt on its own and
-        kept in the same decks; students keep the progress they had. Keep it if the meanings are
-        two ways of saying the same thing.
-      </Help>
+      {/* Two lines, one per answer, rather than a paragraph to read before
+          the first card (0.760, the owner's 5a). */}
+      <p className="at-hint at-meaninghelp">
+        <span><b>Split</b> if they are different meanings: one card each, in the same modules, and students keep their progress.</span>
+        <span><b>Keep</b> if they are two ways of saying the same thing.</span>
+      </p>
       {cards.length ? (
-        <ul className="at-blanklist">
-          {cards.map((c) => (
-            <li key={c.id}>
-              <div className="at-castrow">
-                <b lang={c.lang} dir="auto">{leadOf(c).ar}</b>
-                <span>{meaningsOnCard(c).join(" · ")}</span>
-              </div>
-              <div className="at-row at-mt3">
-                <Button size="sm" variant="primary" disabled={busy} onClick={() => onSplit(c)}>
-                  Split into {meaningsOnCard(c).length} cards
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onKeep(c)}>
-                  Keep as one card
-                </Button>
-              </div>
-            </li>
-          ))}
+        <ul className="at-meaninglist" ref={setList}>
+          {cards.map((c, i) => {
+            const lang = langOf(c);
+            const n = meaningsOnCard(c).length;
+            return (
+              /* One box per card, the word and its two buttons inside it, so
+                 which word a button acts on is never in doubt (0.760, the
+                 owner's 2a). The word in its own letters and size (3a); the
+                 buttons at full height (4a); each button names its word to a
+                 screen reader, read in the word's own language (7a). */
+              <li key={c.id}>
+                <div className="at-meaningword" id={`meaning-${c.id}`}>
+                  <b lang={c.lang || (lang && lang.id) || undefined} dir={(lang && lang.direction) || "auto"}
+                    style={lang ? { fontFamily: lang.fontStack, ...scriptVars(lang) } : undefined}>
+                    {leadOf(c).ar}
+                  </b>
+                  <span>{meaningsOnCard(c).join(" · ")}</span>
+                </div>
+                <div className="at-row at-meaningacts">
+                  <Button variant="primary" disabled={busy} id={`split-${c.id}`}
+                    aria-labelledby={`split-${c.id} meaning-${c.id}`}
+                    onClick={() => decide(i, () => onSplit(c))}>
+                    Split into {n} cards
+                  </Button>
+                  <Button variant="ghost" disabled={busy} id={`keep-${c.id}`}
+                    aria-labelledby={`keep-${c.id} meaning-${c.id}`}
+                    onClick={() => decide(i, () => onKeep(c))}>
+                    Keep as one card
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <Help>Nothing left to look at.</Help>
+        <p className="at-hint" tabIndex={-1} ref={setLeft}>Nothing left to look at.</p>
       )}
     </Screen>
   );
@@ -11284,23 +11321,42 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             <MeaningSplits
               cards={twoMeanings}
               busy={busy}
+              langOf={langOfCard}
               onClose={() => setSplitting(false)}
               onSplit={(card) =>
-                run(
-                  async () => {
-                    const { kept, made } = splitByMeaning(card);
-                    const modulesOf = card.decks || [];
-                    absorbSaved(await sendOrKeep({ ...kept, lang: kept.lang || "" }, modulesOf));
-                    for (const one of made) absorbSaved(await sendOrKeep({ ...one, lang: one.lang || "" }, modulesOf));
-                    return made.length + 1;
-                  },
-                  (n: number) => `Split into ${n} cards`,
-                )
+                run(async () => {
+                  const { kept, made } = splitByMeaning(card);
+                  const modulesOf = card.decks || [];
+                  const first = await sendOrKeep({ ...kept, lang: kept.lang || "" }, modulesOf);
+                  absorbSaved(first);
+                  const madeIds: string[] = [];
+                  for (const one of made) {
+                    const r = await sendOrKeep({ ...one, lang: one.lang || "" }, modulesOf);
+                    absorbSaved(r);
+                    if (r && r.card) madeIds.push(r.card.id);
+                  }
+                  /* Named, and with an Undo for the few seconds the message
+                     shows (0.760, the owner's 6a): a split makes cards for
+                     every student at once, and putting one back together by
+                     hand is slow. Undo writes the card's meanings back and
+                     takes away the cards the split made. Not offered where
+                     a save was only kept on this device for later: there is
+                     nothing on the server yet to take back. */
+                  const said = `${leadOf(card).ar} split into ${made.length + 1} cards`;
+                  const whole = first && first.card && madeIds.length === made.length;
+                  snack(said, "good", whole
+                    ? () => void run(async () => {
+                      absorbSaved(await sendOrKeep({ ...first.card, forms: formsOf(card), lang: first.card.lang || "" }, modulesOf));
+                      await API.deleteCards(madeIds);
+                      absorbDeleted(madeIds);
+                    }, `${leadOf(card).ar} is one card again`)
+                    : undefined);
+                })
               }
               onKeep={(card) =>
                 run(
                   async () => absorbSaved(await sendOrKeep({ ...card, together: true }, card.decks || [])),
-                  "Kept as one card",
+                  `${leadOf(card).ar} kept as one card`,
                 )
               }
             />

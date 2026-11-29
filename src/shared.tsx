@@ -5073,12 +5073,56 @@ export function Popover({ className = "", children, onClose, ...rest }: {
  * loads — stays connected, so it still counts, which is right: it is
  * coming back.
  */
+/*
+ * The element is read from the screen's ref each time, never kept from when
+ * it opened (0.760). A screen draws once where it was written and then
+ * again at the app's root, so the element seen at opening is gone a moment
+ * later; kept, it made every open screen look stale here. The first Escape
+ * then dropped the screen from the stack and did nothing, and the chrome
+ * came back over a screen still open.
+ */
+const elOf = (entry: any): Element | null => (entry && entry.ref ? entry.ref.current : null);
 function reconcileScreens() {
   for (let i = SCREEN_STACK.length - 1; i >= 0; i--) {
-    const el = SCREEN_STACK[i].el;
+    const el = elOf(SCREEN_STACK[i]);
     if (el && !el.isConnected) SCREEN_STACK.splice(i, 1);
   }
   document.body.classList.toggle("at-screening", SCREEN_STACK.length > 0);
+  shutBehind();
+}
+
+/*
+ * What is under the open screen is out of reach while it is open (0.760).
+ *
+ * A screen covers the whole window, but the page under it was still there
+ * for the keyboard and a screen reader: Tab walked into it and a screen
+ * reader read it as if it were on top. So while a screen is open, the page
+ * (.at-wrap), the bar at the foot (.at-dock) and any screen beneath it are
+ * made inert. Only those: the banner, the message at the foot, a
+ * confirmation and a sheet all sit above a screen and must stay live — a
+ * message's Undo is pressed with a screen open.
+ */
+const SHUT: Set<Element> = new Set();
+function shutBehind() {
+  const topEl = SCREEN_STACK.length ? elOf(SCREEN_STACK[SCREEN_STACK.length - 1]) : null;
+  const root = topEl && topEl.isConnected ? topEl.parentElement : null;
+  const want: Set<Element> = new Set();
+  if (topEl && root) {
+    for (const child of Array.from(root.children)) {
+      if (child === topEl || child.contains(topEl)) continue;
+      if (child.matches(".at-wrap, .at-dock, .at-screen")) want.add(child);
+    }
+  }
+  for (const el of Array.from(SHUT)) {
+    if (want.has(el)) continue;
+    el.removeAttribute("inert");
+    SHUT.delete(el);
+  }
+  for (const el of want) {
+    if (SHUT.has(el) || el.hasAttribute("inert")) continue;
+    el.setAttribute("inert", "");
+    SHUT.add(el);
+  }
 }
 
 /*
@@ -5173,11 +5217,16 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   className?: string;
   fab?: ScreenFab | ScreenFab[] | null;
 }) {
-  const self: React.MutableRefObject<{ el: Element | null, close?: () => void }> = useRef({ el: null });
   /* The screen's own element, so the stack can be checked against the
      document rather than trusted. See reconcileScreens. */
   const elRef: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
+  const self: React.MutableRefObject<{ ref: React.MutableRefObject<HTMLDivElement | null> }> = useRef({ ref: elRef });
   const host = useAppHost();
+  /* What had the focus when the screen was asked for — the button that
+     opened it, usually. Read while drawing, before anything inside the
+     screen can take the focus, and given it back when the screen closes
+     (0.760). */
+  const opener: React.MutableRefObject<Element | null> = useRef(typeof document === "undefined" ? null : document.activeElement);
   /* It covers the page, so the page under it holds still. */
   usePageLock();
 
@@ -5211,15 +5260,32 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
 
   useEffect(() => {
     const me = self.current;
-    me.el = elRef.current;
+    const from = opener.current;
     SCREEN_STACK.push(me);
     reconcileScreens();
     return () => {
       const i = SCREEN_STACK.indexOf(me);
       if (i >= 0) SCREEN_STACK.splice(i, 1);
       reconcileScreens();
+      /* Back to what opened it, once the page is live again — unless the
+         focus has already gone somewhere on purpose, or what opened it has
+         gone too (a list's last item, decided). */
+      const now = document.activeElement;
+      if (from && from instanceof HTMLElement && from.isConnected && (!now || now === document.body)) from.focus();
     };
   }, []);
+
+  /* Once it is in its place at the app's root: counted again, so the page
+     under it is shut off from where it really is, and given the focus, so
+     the keyboard and a screen reader start inside it rather than on the
+     page behind (0.760). Not where something inside it has already taken
+     the focus — a search box that opens ready to type in. */
+  useEffect(() => {
+    if (!host) return;
+    reconcileScreens();
+    const el = elRef.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  }, [host]);
 
   /* The handler reads the latest onBack through a ref, so it is registered
      once rather than on every render of the parent. */
@@ -5252,7 +5318,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
      and no z-index of its own, so it is not a stacking context — mounting
      inside it escapes the space's layer while staying in the theme. */
   const view = (
-    <div className={`at-screen over${rise ? " rise" : ""}${fab ? " hasfab" : ""}${className ? " " + className : ""}`} ref={elRef} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
+    <div className={`at-screen over${rise ? " rise" : ""}${fab ? " hasfab" : ""}${className ? " " + className : ""}`} ref={elRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined}>
       <div className={`at-screenhead${actionBelow ? " below" : ""}`}>
         {onBack ? (
           <button className="at-back" onClick={onBack} aria-label={backLabel} title={backIcon === "back" ? undefined : backLabel}>
