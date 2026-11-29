@@ -357,7 +357,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   closeOn(server);
   server.listen(PORT, () => {
     console.log(`manytongues listening on ${PORT}`);
-    /* The copy off the server, every night (0.773). Never stops the site. */
+    /* The copy off the server, every night (0.774). Never stops the site. */
     try {
       startNightly({ root: dataRoot });
     } catch (err) {

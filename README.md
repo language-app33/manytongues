@@ -1754,7 +1754,7 @@ Environment variables:
 | `PORT` | port to listen on. Defaults to 3000; most hosts set this for you. |
 | `DATA_DIR` | where documents are written. Overrides an attached volume. |
 | `ADMIN_KEY` | if set, an account can promote itself to administrator once by entering it. |
-| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.773): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.774): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
 
 ### Version numbers
 

@@ -6751,7 +6751,7 @@ async function handle(req) {
        * admin-backup-chunk like a backup's.
        */
       /* Whether the copy off the server is being made, and when it last
-         worked (0.773). Only the names of settings that are missing, never
+         worked (0.774). Only the names of settings that are missing, never
          their values. */
       if (action === "admin-nightly-status") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);

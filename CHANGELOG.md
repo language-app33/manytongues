@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.773 — 29 November 2026
+## 0.774 — 29 November 2026
 
 **A copy of everything leaves the server every night.** The last part of
 the first batch of fixes from the stability audit of 0.759
@@ -42,6 +42,20 @@ other than the server: without it no copy can be opened.
 To check by hand once it is set up: Railway's log shows "nightly copy:"
 about ten minutes after the restart, and Super admin → Backup shows the
 date of the copy.
+
+## 0.773 — 29 November 2026
+
+**Swiping from Exercises back to Card no longer makes the card jump.** As
+the swipe finished, everything on a card's Card tab moved up a little,
+about the height of a line's gap. The tab now slides in exactly where it
+stays.
+
+Every other tab swipe was measured too (Material, a module, a card being
+read, and both the simple and the advanced card editor) and nothing moves
+as it lands.
+
+To check by hand on a real phone: open a card, swipe to Exercises and back
+to Card, and watch the word at the top as you let go.
 
 ## 0.772 — 29 November 2026
 

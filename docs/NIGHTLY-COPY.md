@@ -1,6 +1,6 @@
 # The nightly copy off the server
 
-Since 0.773 the server copies everything it stores, once a night at 03:10
+Since 0.774 the server copies everything it stores, once a night at 03:10
 UTC, to object storage at Hetzner (the owner's choice, November 2026), and
 keeps thirty nights. The copy is locked with a passphrase before it
 leaves, so Hetzner holds only unreadable bytes. Super admin → Backup says

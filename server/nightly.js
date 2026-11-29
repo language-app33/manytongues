@@ -1,5 +1,5 @@
 /*
- * The nightly copy (0.773; docs/AUDIT-stability-0.759.md #42, the owner's
+ * The nightly copy (0.774; docs/AUDIT-stability-0.759.md #42, the owner's
  * answers 2a and 15a).
  *
  * Until this, nothing was copied anywhere unless an App admin pressed Back

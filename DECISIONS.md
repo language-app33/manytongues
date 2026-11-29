@@ -10578,7 +10578,19 @@ fuller fix the 0.601 audit suggested (lifting the level the card is
 actually on) is left, since saying so honestly and counting the answer
 already stops the loss.
 
-## The nightly copy is the data folder, locked, sent with S3's own signing (0.773)
+
+## A tab sliding in is placed by where its content starts (0.773)
+
+The tab coming in beside the current one is laid over the page
+(position: absolute) at the place it will take. Its first box's top margin
+falls through the panel's edge in flow but stays inside it once laid over
+the page, so a card's Card tab came in 12px lower than where it landed and
+jumped up as the swipe finished (the owner, on a phone). The panel is now
+placed by where its first box starts in both states, rather than by its own
+edge, which leaves every other tab where it was: each swipe was recorded
+frame by frame on an emulated phone, and no text moved at the handover.
+
+## The nightly copy is the data folder, locked, sent with S3's own signing (0.774)
 
 From the stability audit of 0.759 (finding 42; the owner's 2a, 15a).
 `server/nightly.js` copies every file under the data folder rather than

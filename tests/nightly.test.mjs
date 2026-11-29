@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * The nightly copy off the server (0.773; server/nightly.js).
+ * The nightly copy off the server (0.774; server/nightly.js).
  *
  * The requests are signed the way S3 checks them, held to two of AWS's own
  * published examples, since a signature that is wrong in one character is

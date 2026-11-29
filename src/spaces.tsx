@@ -2875,7 +2875,7 @@ function scriptStyle(languages: Record<LangId, Lang>, langId?: LangId) {
 }
 
 /*
- * Whether the copy off the server is being made (0.773; audit 0.759 #42,
+ * Whether the copy off the server is being made (0.774; audit 0.759 #42,
  * the owner's 2a and 15a): the first thing on the Backup section, because
  * it is the copy that survives the server being lost. Says when the last
  * one was made, and a failure since then in the warning colour.

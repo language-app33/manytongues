@@ -319,7 +319,7 @@ const PLACED = {
     "clip", "image", "put-clip", "put-image", "media-sizes",
   ],
   site: ["admin-backup-manifest", "admin-backup-chunk", "admin-restore-chunk", "admin-clear", "admin-restore-preview",
-    /* 0.773: whether the nightly copy off the server is working. */
+    /* 0.774: whether the nightly copy off the server is working. */
     "admin-nightly-status"],
 };
 

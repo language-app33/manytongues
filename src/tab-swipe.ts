@@ -379,6 +379,12 @@ function peek(g: Going, key: string, side: "left" | "right"): HTMLElement | null
   const was = out.map((o) => o.style.display);
   out.forEach((o) => { o.style.display = "none"; });
   const there = el.getBoundingClientRect();
+  /* And where its content starts inside it. In flow, a top margin on its
+     first box falls through the panel's edge; laid over the page it stays
+     inside, and pushed the content of a card's Card tab 12px lower than it
+     lands, so it jumped up as the swipe finished (0.773). */
+  const first = el.firstElementChild;
+  const inside = first ? first.getBoundingClientRect().top - there.top : 0;
   out.forEach((o, i) => { o.style.display = was[i]; });
   scrollers.forEach((sc, i) => { if (sc.scrollTop !== tops[i]) sc.scrollTop = tops[i]; });
   Object.assign(el.style, { position: "absolute", left: "0px", top: "0px", width: `${there.width}px`, pointerEvents: "none" });
@@ -387,7 +393,8 @@ function peek(g: Going, key: string, side: "left" | "right"): HTMLElement | null
   const a = el.getBoundingClientRect();
   const over = cur.getBoundingClientRect().width + PEEK_GAP;
   el.style.left = `${(there.left - a.left + (side === "right" ? over : -over)).toFixed(1)}px`;
-  el.style.top = `${(there.top - a.top).toFixed(1)}px`;
+  const drift = first ? first.getBoundingClientRect().top - a.top - inside : 0;
+  el.style.top = `${(there.top - a.top - drift).toFixed(1)}px`;
   g.span = over;
   mine.peeks.push(el);
   g.peeks.set(key, el);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Putting a nightly copy back (0.773; server/nightly.js).
+ * Putting a nightly copy back (0.774; server/nightly.js).
  *
  *   BACKUP_PASSPHRASE=… node scripts/nightly-restore.mjs <copy.mtbak> <empty folder>
  *   BACKUP_PASSPHRASE=… BACKUP_S3_…=… node scripts/nightly-restore.mjs --night 2026-11-29 <empty folder>
