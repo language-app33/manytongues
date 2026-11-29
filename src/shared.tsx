@@ -38,6 +38,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
+import { swipeTabs } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1174,6 +1175,21 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       window.removeEventListener("resize", mark);
     };
   }, [docked, value, tabs.length]);
+  /* Swiping across the page changes tab too (0.761) — every page's tabs,
+     not the bar at the foot of the window. See tab-swipe.ts. The latest
+     tabs and handler are read at the moment of the swipe. */
+  const latest = useRef({ tabs, value, onChange });
+  latest.current = { tabs, value, onChange };
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    return swipeTabs(
+      el,
+      () => latest.current.tabs.map(([k]) => k),
+      () => latest.current.value,
+      (k) => latest.current.onChange(k),
+    );
+  }, [docked]);
   const body = (
     <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (

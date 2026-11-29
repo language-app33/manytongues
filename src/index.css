@@ -4217,3 +4217,12 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-tilechoicetext > i { font-style:normal; font-size:14px; color: var(--text-soft); line-height:1.35; }
 .at-tilechoicetick { flex:none; color: var(--jade); display:grid; }
 @media (prefers-reduced-motion: reduce) { .at-tilechoice { transition:none; } }
+
+/* A page's tabs changed by a swipe (0.761): what is under the strip comes
+   in from the side the finger pushed it from. Set for a moment by
+   tab-swipe.ts, on the page and on the box that holds the strip. */
+[data-swiped="left"] > [data-tabhead] ~ * { animation: at-swipe-left .22s ease-out; }
+[data-swiped="right"] > [data-tabhead] ~ * { animation: at-swipe-right .22s ease-out; }
+@keyframes at-swipe-left { from { transform: translateX(28px); opacity:.35; } to { transform:none; opacity:1; } }
+@keyframes at-swipe-right { from { transform: translateX(-28px); opacity:.35; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce) { [data-swiped] > [data-tabhead] ~ * { animation:none; } }
