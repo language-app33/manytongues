@@ -10300,3 +10300,40 @@ scene kinds' labels, `shapeLabel`. The smoke harness finds the block by
 `data-el="card-kind"` and opens it after Edit where an older check reads
 the controls, which is how they were always drawn before.
 
+## Reading a card: plain facts, a forms table, empty parts named (0.759)
+
+The owner's answers 4a, 5a, 6a, 7c and 11a: past Basic, a card being read
+keeps the same tabs as when edited, written as plain facts; a word's forms
+are a table, one row per written form, several accepted answers one per
+line with the main one first and darker; empty parts are hidden and named
+in one line at the foot of the tab with a button to edit; the Exercises
+tab is not changed.
+
+**The parity rule, kept.** `src/card-facts.ts` and
+`docs/PROPOSAL-view-only-parity.md` explain why reading is the editor held
+still: so reading can never show less than editing. Drawing the forms a
+second way puts that at risk, so the table (`ReadForms`) is drawn from the
+same draft the editor writes (`word.forms`, the table's `cells`), never
+from a copy of the card, and `tests/card-read-parity.test.mjs` opens every
+card in `tests/card-corpus.mjs` locked (plus the first word with a
+description and a clue) and fails when any text written on it is missing
+from its tabs: every accepted answer in both languages, transliterations,
+number and gender, the description, the clue, the groups, the exact name,
+a scene's lines. A card's note is not checked: this screen never drew it,
+and the owner chose to keep it off (13a). The tabs stay without dots (14a).
+
+How: each word editor (`WordEditor`, `NounEditor`, `TableEditor`,
+`AttachedEditor`, and `VerbTable` for a verb) has a locked branch drawing
+`ReadForms` inside a `FormsSection` keyed apart from the editing one, so
+the editor's folds start fresh on Edit (without the key, forms that open
+folded opened unfolded). Attached pronouns become rows under their form
+(`pronounRows`). Recordings use the locked screen's `AudioPrompt`,
+squared to their icons by CSS. A part left out draws an `Unfilled` marker
+(`data-unfilled`); `TabPanel` reads the markers after every draw and, on
+Content, In sentences / Blanks and More, draws "Not filled in: …" with
+Basic's "Add them" button. Help text, unticked boxes, unchosen options,
+"optional" and padlocks are hidden by one rule under
+`fieldset.at-cardlock:disabled` scoped to those three panels; a line that
+is a fact carries `data-fact` and stays. Edit mode was compared pixel for
+pixel against 0.757 on an emulated iPhone 13 and is unchanged.
+

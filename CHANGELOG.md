@@ -8,6 +8,48 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.759 — 28 November 2026
+
+**Reading a card is lighter.** On a card you are reading (not editing),
+the Content, In sentences / Blanks and More tabs are written as plain
+facts.
+
+- **A word's forms are a table**, one row per form that has anything in
+  it: its name (Singular, Plural, or the person for a verb), the word
+  with how it is said beside it, its English, and a play button for each
+  recording (a second one for a slow recording).
+- **Several accepted answers are one per line**, the main one first in
+  full colour and the others lighter beneath it, each spelling with its
+  own transliteration. The same for several English answers.
+- **A form's attached pronouns are rows under it**, no longer folded
+  away. A verb has one table per tense, with only the persons written in,
+  and its examples still under it. A picture shows as a small thumbnail.
+- **No help text, no greyed boxes, no padlocks.** A tick that is on is
+  its label in plain words ("Uncountable", "Keeps its capital letters");
+  one that is off is not shown. A choice shows only what was chosen.
+  Lines that state a fact about the card (a sentence's blank count, which
+  other cards share its word, whose turn a line is) stay.
+- **Empty parts are left out.** One line at the foot of the tab names
+  them, for example "Not filled in: dual, attached pronouns.", with
+  **Add them**, which opens the card for editing. A tab with nothing
+  written still appears, with only that line, so the tabs are the same
+  when reading and editing.
+- Editing is exactly as before, and so are the Basic and Exercises tabs.
+  A sentence's own words and a conversation's lines keep their reading
+  layout, without the help text and empty parts.
+- A card's note is still not shown on this screen (your answer 13a), and
+  the tabs still have no dots (14a).
+
+**Trade-off.** On a phone the table is narrow: long words wrap inside
+their column, and the play buttons show only their picture, not
+"Regular" or "Slow". A part left out is named but no longer visible as
+an empty box.
+
+**To check by hand.** On a real phone: a noun with three spellings and
+three English answers; playing a recording and a slow recording from the
+table; a word with attached pronouns; a verb; and Add them opening the
+card for editing.
+
 ## 0.758 — 28 November 2026
 
 **A word set looks like a card.** On a unit's or a deck's Cards tab, a

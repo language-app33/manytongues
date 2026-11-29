@@ -1,10 +1,10 @@
 // @ts-check
 /*
- * Reading a card shows everything a teacher wrote on it (0.758).
+ * Reading a card shows everything a teacher wrote on it (0.759).
  *
  * The card screen reads a card by holding its editor still — see
  * src/card-facts.ts and docs/PROPOSAL-view-only-parity.md — so that reading
- * can never show less than editing. Since 0.758 a word's forms are drawn a
+ * can never show less than editing. Since 0.759 a word's forms are drawn a
  * second way while reading, as a table, and empty parts are left out. That
  * puts the promise at risk, so it is checked here rather than remembered.
  *
@@ -15,7 +15,7 @@
  * and the exact name — must be somewhere in the text of its tabs.
  *
  * Not a card's note: this screen has never drawn it, read or edited, and
- * the owner chose to keep it that way (13a, 0.758), so reading still shows
+ * the owner chose to keep it that way (13a, 0.759), so reading still shows
  * exactly what editing does. Students see it on their own card view.
  * Every tab is drawn at once (the others are only hidden), so one render is
  * all of them. A box's value counts as its text: a field read is its words.

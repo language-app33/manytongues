@@ -216,6 +216,8 @@ const PLACES: Record<string, [string, string]> = {
   AddFormButton: [TEACH, "Editing a card · adding a form"],
   NothingAsked: [TEACH, "Editing a card · the warning that none of it is drilled"],
   SentenceEditor: [TEACH, "Editing a card · a sentence"],
+  ReadForms: [TEACH, "Reading a card · a word's forms as a table: each form's words, English and recordings"],
+  TabPanel: [TEACH, "Reading a card · the line at the foot of a tab naming what is not filled in, with Add them"],
   BlanksBlock: [TEACH, "Editing a card · the In sentences tab (Blanks on a sentence): its groups, its exact name, a sentence's blanks"],
   BlankChip: [TEACH, "Editing a card · one blank, and the words that fill it"],
   BlankBar: [TEACH, "Editing a card · putting a blank into a field"],

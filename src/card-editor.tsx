@@ -2007,7 +2007,7 @@ function WordsUsed({ lang, text, cards, selfId, chosen, onChange, line = false }
 
   const locked = useContext(Locked);
   if (!supportsContext(lang) || !String(text || "").trim() || (kind === "word" && !line)) return null;
-  /* Read with none ticked: left out, and named at the foot (0.758). */
+  /* Read with none ticked: left out, and named at the foot (0.759). */
   if (locked && !(chosen || []).length) return <Unfilled name="words in this sentence" />;
   if (!suggestions.length && !keptCards.length) {
     return (
@@ -2455,7 +2455,7 @@ function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, m
     );
   }
 
-  /* Read (0.758): one table per tense, with only the persons written in,
+  /* Read (0.759): one table per tense, with only the persons written in,
      under the tense's name; a tense with none is left out and named at the
      foot of the tab. Its examples stay under it. */
   if (locked) {
@@ -8291,7 +8291,7 @@ function formWritten(f: Record<string, any>): boolean {
 }
 
 /* ------------------------------------------------------------------
-   Reading a word's forms (0.758, the owner's 4a, 5a, 6a and 11a)
+   Reading a word's forms (0.759, the owner's 4a, 5a, 6a and 11a)
 
    While a card is read, a word's forms are a table, one row per form
    that has anything written in it: its name, the word with how it is
@@ -8353,7 +8353,7 @@ function ReadForms({ lang, rows }: { lang: Lang; rows: ReadRow[] }) {
                 {answers.map((a, k) => (
                   <div key={k} className={k ? "at-readalt" : "at-readmain"}>
                     <bdi lang={lang.id} dir={lang.direction} style={script}>{a.text}</bdi>
-                    {a.lat ? <span className="at-readlat">{a.lat}</span> : null}
+                    {a.lat ? <span className="at-readformsaid">{a.lat}</span> : null}
                     {gram(a) ? <span className="at-readgram">{gram(a)}</span> : null}
                   </div>
                 ))}
@@ -8945,7 +8945,7 @@ function IdBox({ word }: { word: WordDraft }) {
   const lead = refHeld && refHeld.card ? leadOf(refHeld.card) : null;
   const who = lead ? [lead.en, lead.ar].filter(Boolean).join(" · ") : "";
   if (!refName && !String(ref || "").trim() && !adding) {
-    /* Read with none, left out and named at the foot of the tab (0.758). */
+    /* Read with none, left out and named at the foot of the tab (0.759). */
     if (locked) return <Unfilled name="a name for this exact card" />;
     return (
       <div className="at-idfold" data-el="id-fold">
@@ -9472,7 +9472,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
               blanks. */}
           <span className="at-formnum">{sentence ? "Blanks in this sentence" : "Use in sentences"}</span>
           {/* On a sentence, a fact about it — how many blanks, how many
-              sentences it makes — and kept while it is read (0.758). */}
+              sentences it makes — and kept while it is read (0.759). */}
           <span className="at-formrole" data-fact={sentence ? "" : undefined}>
             {!sentence && strayHoles.length
               ? "Only a sentence can have a blank."
@@ -11032,7 +11032,7 @@ export function NewCardKind({ onPick, onClose }: {
  * cased by its own language's rule.
  */
 function CapitalsBlock({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  /* Read and off: nothing to say, so left out and named (0.758). */
+  /* Read and off: nothing to say, so left out and named (0.759). */
   const locked = useContext(Locked);
   if (locked && !on) return <Unfilled name="capital letters" />;
   return (
@@ -11108,7 +11108,7 @@ function MeaningsBlock({ lang, selfId, lead, allCards, clue, onClue, canAdd, onA
      "this word" did not say which language's — see buttonWord. */
   const ownWord = buttonWord(lead.ar);
   const meaning = buttonWord(lead.en);
-  /* Read (0.758): which cards share it, and the clue where there is one.
+  /* Read (0.759): which cards share it, and the clue where there is one.
      With neither, the section is left out and the clue named. */
   if (locked && !sharing && !clue.trim()) return <Unfilled name="clue" />;
   return (
@@ -11389,7 +11389,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
   locked: boolean;
   panel: React.MutableRefObject<HTMLDivElement | null>;
   /** Where the tab, read, names what is not filled in on it: the button
-      beside that line, which turns the screen to editing (0.758). */
+      beside that line, which turns the screen to editing (0.759). */
   onFill?: () => void;
   /** Above the fields and outside their lock, so its buttons work on a
       card being read: the card drawn at the top (0.732). */
@@ -11425,7 +11425,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
       holder.classList.add("at-readempty");
     });
     /* Read, a tick that is off says nothing and is left out; one that is
-       on is its label in plain words (0.758, see the CSS). */
+       on is its label in plain words (0.759, see the CSS). */
     root.querySelectorAll<HTMLInputElement>(".at-tickrow input[type=checkbox]").forEach((tick) => {
       if (!tick.checked) (tick.closest(".at-tickrow") as HTMLElement).classList.add("at-readoff");
     });
@@ -11441,7 +11441,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onFill, 
         <Locked.Provider value={locked}>{children}</Locked.Provider>
       </fieldset>
       {/* One line naming what was left out, with the way to write it in —
-          the look and the button of Basic's "to improve" (0.758, the
+          the look and the button of Basic's "to improve" (0.759, the
           owner's 6a). A tab with nothing at all written still shows, with
           only this. */}
       {locked && onFill && unfilled ? (
