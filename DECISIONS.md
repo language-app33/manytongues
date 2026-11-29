@@ -10579,7 +10579,7 @@ actually on) is left, since saying so honestly and counting the answer
 already stops the loss.
 
 
-## A tab sliding in is placed by where its content starts (0.772)
+## A tab sliding in is placed by where its content starts (0.773)
 
 The tab coming in beside the current one is laid over the page
 (position: absolute) at the place it will take. Its first box's top margin

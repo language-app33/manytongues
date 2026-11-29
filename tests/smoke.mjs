@@ -5583,7 +5583,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
    answer, and by the button where there is not. At the top level because
    four walks in three blocks ask the same question. */
 const wordKindBtn = () => /** @type {any} */ ([...document.querySelectorAll(".at-choosebtn")]
-  .find((b) => /^(Kind of word|Conversation or text)/.test(b.getAttribute("aria-label") || "")) || null);
+  .find((b) => /^(What kind of word this is|Conversation or text)/.test(b.getAttribute("aria-label") || "")) || null);
 const wordKindPencil = () => /** @type {any} */ ([...document.querySelectorAll("button")]
   .find((b) => b.getAttribute("aria-label") === "Change what kind of word this is") || null);
 /* What the word-kind row is showing, read off the row the pencil is on:
@@ -5618,7 +5618,7 @@ const cardNameField = () => {
     || null);
 };
 const formRows = () => [...document.querySelectorAll(
-  '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow, [role="radiogroup"][aria-label="Conversation or text"] .at-tickrow')];
+  '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow, [role="radiogroup"][aria-label="Conversation or text"] .at-tickrow')];
 /* The subtype's options are in a sheet since 0.241; the rows are the same
    radio rows, looked for wherever they are drawn. */
 const openWordKind = async () => {
@@ -5731,7 +5731,7 @@ const openPronounTables = async () => {
     `${[...document.querySelectorAll("input")].filter((i) => /^What line/.test(i.getAttribute("aria-label") || "")).length} turns`);
 
   /* And the part is offered as a question the teacher may decline. */
-  const parts = [...document.querySelectorAll('[role="group"][aria-label="The student plays"] .at-seg')];
+  const parts = [...document.querySelectorAll('[role="group"][aria-label="Who the student plays"] .at-seg')];
   check("the student's part offers 'either' alongside the named parts",
     parts.length === 3 && /Either/.test(parts[0].textContent || ""),
     parts.map((b) => b.textContent).join(" | ") || "(no part picker)");
@@ -6101,7 +6101,7 @@ const openPronounTables = async () => {
   const talkEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const talkText = talkEditor ? (talkEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("picking Scene opens the editor for one",
-    /The scene/.test(talkText) && /Who is in it/.test(talkText) &&
+    /The scene/.test(talkText) && /People in this conversation/.test(talkText) &&
       [...document.querySelectorAll('[role="group"][aria-label="Who says line 1"]')].length === 1,
     talkText.slice(0, 100) || "(no editor open)");
   check("and the screen is named for what is being made",
@@ -6130,7 +6130,7 @@ const openPronounTables = async () => {
   const textEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const textText = textEditor ? (textEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("a text has nobody in it: no speakers, and sentences where turns were",
-    /The text/.test(textText) && !/Who is in it/.test(textText) && /Sentence 1/.test(textText) &&
+    /The text/.test(textText) && !/People in this conversation/.test(textText) && /Sentence 1/.test(textText) &&
       ![...document.querySelectorAll('[role="group"][aria-label="Who says line 1"]')].length,
     textText.slice(0, 120) || "(no editor open)");
   /* A sentence of a text says, while it is written, which of its words no
@@ -6357,7 +6357,7 @@ const openPronounTables = async () => {
   await openWordKind();
   check("the subtypes open in a sheet of their own",
     !!document.querySelector('.at-kindsheet[role="dialog"]') &&
-      !!document.querySelector('.at-kindsheet [role="radiogroup"][aria-label="Kind of word"]'),
+      !!document.querySelector('.at-kindsheet [role="radiogroup"][aria-label="What kind of word this is"]'),
     document.querySelector(".at-kindsheet") ? "open" : "(no sheet)");
   check("and opening it lists what the language lets a word be",
     formRows().length > 2 &&
@@ -6398,9 +6398,9 @@ const openPronounTables = async () => {
     const named = () => [...document.querySelectorAll(".at-formblock .at-formnum")]
       .map((n) => (n.textContent || "").trim());
     check("and the decks are a section of their own, under the kind of card",
-      named().indexOf("Modules") === named().indexOf("This card") + 1 &&
+      named().indexOf("Modules this card belongs to") === named().indexOf("This card") + 1 &&
         !!addBtn() && !!addBtn().closest(".at-formblock") &&
-        /^Modules$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
+        /^Modules this card belongs to$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
       named().join(" | "));
     check("and says it is in none yet, as the offer to put it in one",
       !pills().length && /add this card to a module/i.test(addBtn() ? addBtn().textContent || "" : ""),
@@ -6876,7 +6876,7 @@ const openPronounTables = async () => {
        is matched from the front rather than whole. */
     const SHOWN = /^Examples of this card with filled blanks/;
     const CARDID = /^A name for this exact card$/;
-    const FILLS = /^Groups$/;
+    const FILLS = /^Blanks this card can fill$/;
 
     check("the section is called for what it does (0.740), not Variables or Filling blanks", !!blanks(),
       [...document.querySelectorAll(".at-formnum")].map((n) => n.textContent).join(" | "));
@@ -7293,7 +7293,7 @@ const openPronounTables = async () => {
     check("and stops asking what kind of word it is, because it is not one",
       !wordKindBtn() && !wordKindPencil() &&
         ![...document.querySelectorAll(".at-label")]
-          .some((l) => /^Kind of word$/.test((l.textContent || "").trim())),
+          .some((l) => /^What kind of word this is$/.test((l.textContent || "").trim())),
       wordKindBtn() || wordKindPencil() ? "still asked" : "not asked");
     check("and offers no second form, because another way of saying it is another sentence",
       ![...document.querySelectorAll("button")]
@@ -7480,7 +7480,7 @@ const openPronounTables = async () => {
       /* Since 0.740 a box that does not apply is not drawn: no Groups part
          and no paragraph saying why on a sentence that fills none. */
       check("and a sentence that leaves a blank shows no Groups part at all",
-        !groups().includes("Groups") && !/fills none/.test(((blanks() || {}).textContent) || "") && !newBox(),
+        !groups().includes("Blanks this card can fill") && !/fills none/.test(((blanks() || {}).textContent) || "") && !newBox(),
         groups().join(" | "));
 
       /* The card that fills somebody else's blank has to be a word to be
@@ -7948,7 +7948,7 @@ const openPronounTables = async () => {
        screen. And it has to be opened first — see openWordKind. */
     const formsRow = (/** @type {RegExp} */ re) =>
       /** @type {any} */ ([...document.querySelectorAll(
-        '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow')]
+        '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow')]
         .find((r) => re.test((r.textContent || "").trim())) || null);
     const kindBtn = (/** @type {RegExp} */ re) => {
       const row = formsRow(re);
@@ -7972,7 +7972,7 @@ const openPronounTables = async () => {
     await openWordKind();
     check("and the pencil opens it again, on the answer",
       !!kindBtn(/^Verb/) && kindBtn(/^Verb/).checked,
-      [...document.querySelectorAll('[aria-label="Kind of word"] .at-tickrow input')]
+      [...document.querySelectorAll('[aria-label="What kind of word this is"] .at-tickrow input')]
         .map((/** @type {any} */ b) => b.checked).join(" "));
     click(document.querySelector(".at-screenhead h2"));
     await sleep(200);
@@ -8015,7 +8015,7 @@ const openPronounTables = async () => {
        standing between the card and its table. */
     const heads = [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
     check("and it is asked first in This card, before what subtype it is",
-      /^Card name$/.test(thisCardAsks()[0] || "") && thisCardAsks().indexOf("Kind of word") > 0 &&
+      /^Card name$/.test(thisCardAsks()[0] || "") && thisCardAsks().indexOf("What kind of word this is") > 0 &&
         !heads.includes("What to call it"),
       `${thisCardAsks().join(" | ")} · ${heads.join(" | ")}`);
     /* And it says what it is for, and nothing more: a verb's name carries
@@ -8138,7 +8138,7 @@ const openPronounTables = async () => {
     check("and the examples sit inside the subjunctive's own section, each a panel under the explanation",
       !!examplesSection() && examplesSection().classList.contains("at-part") &&
         /subjunctive/i.test(((examplesSection().closest(".at-formblock") || {}).querySelector(".at-formnum") || {}).textContent || "") &&
-        /How subjunctive is practised/.test(((examplesSection().querySelector(".at-groupline")) || {}).textContent || "") &&
+        /Sentences the subjunctive is practised in/.test(((examplesSection().querySelector(".at-groupline")) || {}).textContent || "") &&
         !!examplesSection().querySelector('.at-part[data-el="editor-verb-example"] .at-groupline'),
       examplesSection() ? (examplesSection().textContent || "").slice(0, 120) : "no section");
     check("and the explanation shows one, said with a form written above",
@@ -8504,7 +8504,7 @@ const openPronounTables = async () => {
   openFormsAsDrawn = true;
 
   const saved = () => [...document.querySelectorAll(
-    '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow')];
+    '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow')];
   /* A card written before the question existed says nothing about what
      kind of word it is and holds no table to be read as one, so it opens
      unanswered — the button, saying so, with the list behind it. */
@@ -8733,12 +8733,12 @@ const openPronounTables = async () => {
     !wordKindBtn() && !formRows().length,
     wordKindBtn() ? "a list is offered" : "nothing is offered");
   check("but the subtype is still on the screen, under its own heading",
-    thisCardAsks().includes("Kind of word"),
+    thisCardAsks().includes("What kind of word this is"),
     thisCardAsks().join(" | ") || "(nothing asked)");
   const subtypeRow = () => {
     const block = kindBlock();
     const field = block && [...block.querySelectorAll(".at-field")].find(
-      (f) => /^Kind of word$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
+      (f) => /^What kind of word this is$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
     return /** @type {any} */ (field ? field.querySelector(".at-shutrow") : null);
   };
   check("and it says Verb",

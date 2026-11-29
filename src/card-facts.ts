@@ -712,7 +712,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "category",
     on: "card",
-    label: "Kind of word",
+    label: "What kind of word this is",
     what: "What the teacher says the word is — a noun, a verb, a name. It decides which table the card is offered and which blanks it fills without anybody ticking one.",
     reader: "both",
     shown: (value, ctx) => {
@@ -793,7 +793,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "value",
     on: "card",
-    label: "Worth",
+    label: "Value",
     what:
       "What number this card was written as, on a card from before the language's numbers were one system. " +
       "Nothing is built out of it any more — the words were read across — and it is shown so that a card that has one still says everything it carries.",
@@ -803,7 +803,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "range",
     on: "card",
-    label: "The skill",
+    label: "Skill it practises",
     what:
       "The stretch of what can be asked that this card *is*, where it is a skill rather than a word — counting to ten, telling the hour. " +
       "It holds a schedule and no words: what it is asked is made up when the question is dealt and thrown away with the sitting.",
@@ -837,7 +837,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "name",
     on: "card",
-    label: "Listed as",
+    label: "Name it is listed under",
     what: "What to call the card where its own words do not name it: a verb saved as the form a dictionary lists, a sentence saved as a frame.",
     reader: "both",
     shown: asWritten,
@@ -845,7 +845,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "examples",
     on: "card",
-    label: "Subjunctive examples",
+    label: "Sentences the subjunctive is practised in",
     what: "Up to three short examples a verb's subjunctive is practised in, each with a gap for the verb — “{{verb-who}} must {{verb-plain}}”. Every subjunctive form is met in each of them, in its own person; none is ever asked on its own.",
     reader: "both",
     shown: (value) => (Array.isArray(value) ? value : [])
@@ -874,7 +874,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "fills",
     on: "card",
-    label: "Groups",
+    label: "Blanks this card can fill",
     what: "The blanks this card says it fills, which is nowhere in its words: the teacher's answer to what kind of hole this word stands in.",
     reader: "teacher",
     shown: (value) => fillNames({ fills: value }),
@@ -890,7 +890,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "drill",
     on: "card",
-    label: "Practised",
+    label: "Whether students are asked this card",
     what: "Whether the card is a question at all. A value — a name — is there to fill somebody else's hole, and asking what it means is not a question.",
     reader: "both",
     shown: (value) => (value === false ? [NOT_DRILLED] : []),
@@ -898,7 +898,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "decks",
     on: "card",
-    label: "Modules",
+    label: "Modules this card belongs to",
     what: "Which modules carry the card. A card is seen through its modules, and one in no module reaches nobody — which is the teacher's problem to fix and so their line to read.",
     reader: "teacher",
     shown: moduleTitles,
@@ -914,7 +914,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "speakers",
     on: "card",
-    label: "Who is in it",
+    label: "People in this conversation",
     what: "The people in a conversation, in the order their columns are drawn.",
     reader: "both",
     shown: (value) => (Array.isArray(value) ? value.map(str).filter(Boolean) : []),
@@ -930,7 +930,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "you",
     on: "card",
-    label: "The student's part",
+    label: "Who the student plays",
     what: "Which speaker the student plays: their turns are the ones they produce when the whole scene is asked. Unset means the question takes the parts in turn.",
     reader: "both",
     shown: (value, ctx) => {
@@ -1136,7 +1136,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "from",
     on: "line",
-    label: "Picked from",
+    label: "Sentence this line comes from",
     what: "The sentence card this turn was picked from. Its words are that sentence's, kept up to date with it, and it is reviewed on that card.",
     reader: "teacher",
     shown: (value, ctx) => {
@@ -1148,7 +1148,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "roles",
     on: "line",
-    label: "Who each blank is",
+    label: "Who each blank stands for",
     what: "Which member of the scene's cast a blank in this turn plays, where it is not the one named after the blank. Every blank playing one member is filled with the same word.",
     reader: "teacher",
     shown: (value) =>
