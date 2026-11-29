@@ -35,7 +35,7 @@ export interface Pending {
   /** Whatever the sender needs, as it will be sent. */
   body: unknown;
   /**
-   * Who kept it: the handle signed in when it was kept (0.778; audit
+   * Who kept it: the handle signed in when it was kept (0.779; audit
    * 0.759 #29). Sent only while that person is signed in, so a teacher's
    * waiting cards are never sent under the next person's name on a shared
    * device. Kept before this had none, and go with whoever is signed in.

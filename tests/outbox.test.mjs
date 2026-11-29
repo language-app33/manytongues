@@ -270,7 +270,7 @@ test("only the server's own refusal drops queued work", async () => {
 });
 
 /* ------------------------------------------------------------------
-   Whose it is (0.778; docs/AUDIT-stability-0.759.md #29)
+   Whose it is (0.779; docs/AUDIT-stability-0.759.md #29)
 
    A teacher signed out with cards waiting, a student signed in on the
    same device, and the cards went up under the student's name, owned by

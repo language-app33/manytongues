@@ -1355,12 +1355,14 @@ const leaveTraining = async () => {
 /* And "What it is", heading the Content tab — see the note further down. */
 const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll('.at-formblock[data-el="card-kind"]')].pop()
   || null);
-/* Since 0.757 (the owner's 2a) it is one line, "Noun · thing · masculine",
-   with Change beside it: open on a new card, folded on a saved one. */
-const kindLineText = () => (((kindBlock() || document).querySelector('[data-el="kind-line"]') || {}).textContent || "").trim();
-const kindToggle = () => /** @type {any} */ (kindBlock() && [...kindBlock().querySelectorAll(".at-formhead button")]
-  .find((b) => /^(Change|Done)$/.test((b.textContent || "").trim())) || null);
-/* Opens it where it is folded, so what it asks can be read. */
+/* Since 0.776 (the owner's 4a) it is answered fields, each a box with a
+   padlock or a pencil; what the card is is read off the answers that say it
+   ("Noun · animal"), and the word's property is the one that opens in
+   place: open on a new card, shut on a saved one. */
+const kindLineText = () => [...(kindBlock() || document).querySelectorAll('[data-el="kind-line"]')]
+  .map((e) => (e.textContent || "").trim()).filter(Boolean).join(" · ");
+const kindToggle = () => /** @type {any} */ (kindBlock() && kindBlock().querySelector('[data-el="grammar-toggle"]') || null);
+/* Opens the word's property where it is shut, so what it asks can be read. */
 const openKind = async () => {
   const t = kindToggle();
   if (t && t.getAttribute("aria-expanded") !== "true") {
@@ -6209,25 +6211,24 @@ const openPronounTables = async () => {
       panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
     ["Description", "Meanings", "Capital letters"].map((h) =>
       `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
-  /* ---- What it is, as one line (0.757, the owner's 2a) ---- */
+  /* ---- What it is, as answered fields (0.776, the owner's 4a) ---- */
   {
     const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
-    check("a new card's What it is starts open, with Done beside its line",
-      /^Noun( · thing)?$/.test(kindLineText()) && !!kindToggle() && (kindToggle().textContent || "").trim() === "Done" &&
-        typeRows().length === 3,
-      `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"} · ${typeRows().length} types`);
+    const open = () => !!kindToggle() && kindToggle().getAttribute("aria-expanded") === "true";
+    check("a new card asks its type, and its word's property starts open with a tick",
+      /^Noun( · thing)?$/.test(kindLineText()) && open() && typeRows().length === 3,
+      `${kindLineText()} · ${kindToggle() ? (open() ? "open" : "shut") : "(no button)"} · ${typeRows().length} types`);
     const was = saveOff();
     click(kindToggle());
     await sleep(150);
-    check("Done folds it to the line and Change, which is not a change to the card",
-      (kindToggle().textContent || "").trim() === "Change" && typeRows().length === 0 &&
-        !kindBlock().querySelector(".at-field") && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
+    check("the tick shuts it to a box with a pencil, which is not a change to the card",
+      !open() && !!kindBlock().querySelector('[data-el="word-grammar"] .at-shutrow') && typeRows().length === 3 && saveOff() === was,
+      `${open() ? "open" : "shut"} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
     click(kindToggle());
     await sleep(150);
-    check("and Change opens every choice again, in place",
-      (kindToggle().textContent || "").trim() === "Done" && typeRows().length === 3 && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types`);
+    check("and the pencil opens it again, in place",
+      open() && saveOff() === was,
+      `${open() ? "open" : "shut"}`);
   }
   {
     /* Unticked while on one of the new tabs, the card is basic and the
@@ -6250,7 +6251,12 @@ const openPronounTables = async () => {
   }
   {
     await pickToggle("Person, animal or thing", "Animal");
-    check("the line says what is chosen: Noun · animal",
+    /* Shut, the property's box says what was picked. */
+    if (kindToggle() && kindToggle().getAttribute("aria-expanded") === "true") {
+      click(kindToggle());
+      await sleep(150);
+    }
+    check("the answers say what is chosen: Noun · animal",
       kindLineText() === "Noun · animal", kindLineText() || "(no line)");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
       .find((i) => (i.getAttribute("aria-label") || "") === label) || null);
@@ -6788,8 +6794,13 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
-  check("a sentence's What it is line says Sentence",
-    kindLineText() === "Sentence", kindLineText() || "(no line)");
+  {
+    /* Not yet saved, the type is still the question, answered Sentence. */
+    const ticked = [...document.querySelectorAll('[role="radiogroup"][aria-label="What type of card"] .at-tickrow')]
+      .filter((r) => !!r.querySelector("input:checked")).map((r) => (r.textContent || "").trim());
+    check("a new sentence's type is answered Sentence",
+      ticked.length === 1 && /^Sentence/.test(ticked[0]), ticked.join(" | ") || "(nothing ticked)");
+  }
   /* No More on a sentence: nothing on it belongs there (0.755). */
   check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
@@ -8723,11 +8734,11 @@ const openPronounTables = async () => {
   check("a verb whose table stands in for its word has no empty Forms section",
     ![...document.querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
     [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim()).join(" | "));
-  /* Saved, What it is starts folded to its line (0.757). */
-  check("a saved verb's What it is is one line, Verb, with Change",
-    kindLineText() === "Verb" && !!kindToggle() && (kindToggle().textContent || "").trim() === "Change" &&
-      !kindBlock().querySelector(".at-field"),
-    `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"}`);
+  /* Saved, What it is is its answers, with no heading line (0.776). */
+  check("a saved verb's What it is says Verb, with its type padlocked and no heading line",
+    kindLineText() === "Verb" && !!kindBlock().querySelector(".at-shutlock") &&
+      !kindBlock().querySelector(".at-formhead"),
+    `${kindLineText()} · ${kindBlock().querySelector(".at-shutlock") ? "padlock" : "no padlock"}`);
   await openKind();
   check("a saved verb is still asked nothing about its subtype",
     !wordKindBtn() && !formRows().length,
@@ -13686,7 +13697,7 @@ const openPronounTables = async () => {
   await logOut();
   check("logging out empties the document on the device", !holds(mainDoc()),
     JSON.stringify(((mainDoc() || {}).items || []).map((/** @type {any} */ i) => i.id)));
-  /* Not set aside on the device any more (0.778, the owner's 10): it is on
+  /* Not set aside on the device any more (0.779, the owner's 10): it is on
      the account, and nothing of it waits here for the next person. */
   check("and sets nothing aside on the device", localStorage.getItem(PARKED) === null, "set aside");
   check("because it is on the account", holds((remoteDocs.get(tokenA) || {}).data), "not on the account");
@@ -13825,7 +13836,7 @@ const openPronounTables = async () => {
     click(app.anywhere(/^Switch to Lina$/));
     await sleep(3500);
     check("switching signs the link's person in", signedInAs() === lina.key, signedInAs() || "nobody");
-    /* Nothing of the first person's stays for the one switched to (0.778). */
+    /* Nothing of the first person's stays for the one switched to (0.779). */
     check("and nothing of the first person's is left on the device",
       localStorage.getItem(PARKED) === null && !holds(JSON.parse(localStorage.getItem(MAIN_DOC) || "null")),
       "left on the device");
@@ -15546,6 +15557,14 @@ const openPronounTables = async () => {
   check("and at most one line naming what is not filled in, at the foot",
     unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
     [...unfilledLines].map((l) => (l.textContent || "").trim()).join(" / ") || "(none)");
+  /* 0.777: the Card tab is one box, so a swipe back to it from Exercises
+     carries all of it in — the forms, the modules, the foot — rather than
+     the box at the top, with the rest appearing once the swipe is over. */
+  const cardPanel = (readScreen() || document).querySelector('[role="tabpanel"][data-tab="overview"]');
+  const outside = [".at-readforms", ".at-readfoot", '[data-el="card-modules"]']
+    .filter((sel) => (readScreen() || document).querySelector(sel) && !(cardPanel && cardPanel.querySelector(sel)));
+  check("and everything on its Card tab is inside the Card panel, for a swipe to carry in",
+    !!cardPanel && !outside.length, outside.length ? `outside: ${outside.join(", ")}` : cardPanel ? "" : "(no Card panel)");
   const pics = [...(readScreen() || document).querySelectorAll(".at-cardhero .at-heropics .at-picbtn")];
   check("its three pictures are in the box, above the word", pics.length === 3, `${pics.length} pictures`);
   click(pics[1]);

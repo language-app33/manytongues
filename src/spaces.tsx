@@ -7447,6 +7447,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
+  /* Fetched already on Cards, the tab beside it, the first time (0.777):
+     a swipe from Cards brings Word sets in with the finger, and it used to
+     come in saying "Fetching…", its list arriving once the swipe was over. */
+  useEffect(() => {
+    if (tab !== "cards" || mineSide || spaceSets) return;
+    void loadSpaceSets().catch(() => {});
+  }, [tab, mineSide, spaceSets, loadSpaceSets]);
   /* And when a module of the space is open (0.758): its number entries
      show the first words of the set its course uses, which may be another
      teacher's. Quietly: the entries say less without it, nothing breaks. */

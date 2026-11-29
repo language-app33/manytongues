@@ -8559,7 +8559,7 @@ async function loadData() {
 /* Stored sparse: states that have never been answered are left out and
    put back on load. See compactItem in sync.ts for why. */
 /* The sign-in key this device has signed in now, read where courses-api
-   keeps it, and a reload as that person when it is not this tab's (0.778;
+   keeps it, and a reload as that person when it is not this tab's (0.779;
    see tabAccount). Once: a tab going away does not need telling twice. */
 function storedAccountKey(): string {
   try {
@@ -11675,7 +11675,7 @@ export default function ArabicTrainer() {
    */
   const accountKey = account && account.key;
   /*
-   * Who this tab believes is signed in, for its writes (0.778; audit
+   * Who this tab believes is signed in, for its writes (0.779; audit
    * 0.759 #21). A second tab left open through a sign-out went on writing
    * the old person's practice into the device, and the next person's
    * first sync took it. Before every write, this tab checks the device
@@ -11971,7 +11971,7 @@ export default function ArabicTrainer() {
            closed space or a suspended account signs the device out (B8). */
         const why = String(e && (e as Error).message);
         if (why === "space-closed" || why === "suspended" || why === "suspended-app") {
-          /* Through the same door as Sign out (0.778; audit 0.601 #7): the
+          /* Through the same door as Sign out (0.779; audit 0.601 #7): the
              practice goes up to the account first, which still takes it,
              and nothing of it stays for the next person. */
           void (async () => {
@@ -12141,7 +12141,7 @@ export default function ArabicTrainer() {
   const syncTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null> = useRef(null);
   const syncing = useRef(false);
   /*
-   * Which sign-in a sync trip belongs to (0.778; audit 0.759 #20). Moved
+   * Which sign-in a sync trip belongs to (0.779; audit 0.759 #20). Moved
    * on whenever the device is cleared for the next person: a trip still in
    * flight when someone signed out came back afterwards, wrote their
    * practice into the emptied device and their sync key back with it, and
@@ -12764,7 +12764,7 @@ export default function ArabicTrainer() {
       timer.current = null;
     }
     /* Someone else is signed in on this device now (or nobody): this tab's
-       document is not theirs to write (0.778; audit 0.759 #21). */
+       document is not theirs to write (0.779; audit 0.759 #21). */
     if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
       reloadForAccount();
       return false;
@@ -12793,7 +12793,7 @@ export default function ArabicTrainer() {
   }, []);
 
   /*
-   * Signing out leaves nothing of the person behind (0.778; audit 0.759
+   * Signing out leaves nothing of the person behind (0.779; audit 0.759
    * #19-#23, the owner's answers 10 and 14c).
    *
    * Since 0.580 a sign-out set the practice aside on the device under the
@@ -12843,7 +12843,7 @@ export default function ArabicTrainer() {
     clearedHere.current = true;
     /* The account forgotten before the document is emptied: another tab
        hearing the empty document while the old account was still on the
-       device merged its own copy back in and wrote it (0.778). */
+       device merged its own copy back in and wrote it (0.779). */
     API.clearAccount();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
@@ -12877,7 +12877,7 @@ export default function ArabicTrainer() {
     commit(merge(mergeData(dataRef.current, parked)));
     if (await writeNow()) await window.storage.delete(PARKED_KEY(handle));
   }, [commit, writeNow]);
-  /* And at every launch, not only at the last step of signing in (0.778;
+  /* And at every launch, not only at the last step of signing in (0.779;
      audit 0.601 #19): a copy set aside by an earlier build was never
      looked at again if the app was put away before that step. */
   useEffect(() => {
@@ -12965,7 +12965,7 @@ export default function ArabicTrainer() {
     if (!ready) return undefined;
     const onStorage = (e: StorageEvent) => {
       /* Signed out, or in as someone else, in another tab: this one goes
-         with it rather than writing the old person back (0.778). */
+         with it rather than writing the old person back (0.779). */
       if (e.key === "arabic-account" || (e.key && e.key.endsWith(KEY))) {
         if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
           reloadForAccount();
@@ -16393,7 +16393,7 @@ export default function ArabicTrainer() {
      person whose sign-in link was opened here (0.638). */
   const logOutHere = async (discard: boolean = false) => {
     /* Up to the account first, and the device emptied after, so the next
-       person to sign in starts clean (0.778). What could not be sent is
+       person to sign in starts clean (0.779). What could not be sent is
        asked about, not dropped in silence (the owner's 14c). */
     if (!(await sendBeforeSignOut()) && !discard) {
       setLoseAsk(unsentCount() || 1);
@@ -18468,7 +18468,7 @@ export default function ArabicTrainer() {
             onCloseAccount={async (how?: "left" | "closed") => {
               /* Leaving a space keeps the account, so its practice goes up
                  first; a closed account's practice was deleted on purpose,
-                 and sending it would only write it back (0.778). */
+                 and sending it would only write it back (0.779). */
               const lost = how === "closed" ? 0 : (await sendBeforeSignOut()) ? 0 : unsentCount();
               await clearDevice();
               API.clearAccount();
@@ -22051,7 +22051,7 @@ function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
                 return;
               }
               /* The device is cleared, and the account forgotten, by onLeft:
-                 the practice goes up to the account first (0.778). */
+                 the practice goes up to the account first (0.779). */
               await onLeft();
             } catch (e) {
               if (!reach.caught(e, leave)) setError(API.explain(e));

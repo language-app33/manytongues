@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.778 — 29 November 2026
+## 0.779 — 29 November 2026
 
 **Signing out leaves nothing of you on the device.** The third batch of
 fixes from the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`,
@@ -52,6 +52,56 @@ kept for their teacher.
 
 To check by hand on a real phone or tablet: practise, sign out, sign in as
 someone else; the second person's Progress starts at nought.
+
+## 0.778 — 29 November 2026
+
+**Editing a card: what kind of card it is reads as something you can
+set.** At the top of a card's Content tab, the type sat as a large
+heading — "Word or phrase" — with a Change button and empty space under
+it. It is now shown the way the app already shows the kind of word, a
+conversation's kind and a card's ID: each question under its own small
+label, the answer in a box beside a padlock where it is fixed and a pencil
+where it can still be changed. The word's own grammar (its gender, say)
+is a box of its own too, with a pencil that opens it in place and a tick
+that closes it. It starts open on a new card and closed on a saved one.
+
+**The note under a word without harakat is one short line.** It said, in
+three lines, why students need to see the harakat. It now says "No
+harakat yet." with **Not needed** beside it on the card's own word, the
+same as a card being read already showed. Tapping it clears the note for
+that word once the card is saved.
+
+**The list of words a phrase is made of says they are cards.** Under a
+phrase, the list was headed "Words in this sentence", even on a phrase.
+It is now "Words with their own card", with the line under it: "These
+already have cards of their own. Ticked ones are learnt first, then
+practised in this phrase" (or sentence, or line of a conversation).
+
+To check by hand on a real phone: open a saved word for editing and look
+at the top of Content; then a word written without harakat.
+
+## 0.777 — 29 November 2026
+
+**When you swipe to a tab, all of it comes in with your finger.** Some
+parts used to appear only once the swipe was over.
+
+- **A card being read:** swiping from Exercises back to Card brought in
+  only the box at the top. Its forms, meanings, "Use in sentences",
+  "Modules this card belongs to" and the "Made by" line appeared
+  afterwards. Now the whole Card tab slides in together. The card looks
+  exactly as it did; nothing on it has moved.
+- **Material › Word sets:** the first time you swiped to it, it slid in
+  saying "Fetching the shared word sets…", and the list arrived after. The
+  list is now fetched while you are on Cards, beside it, so it is there
+  as you swipe.
+
+Measured on every tab of a card (read, editing, and an advanced card),
+Material and a module: nothing on the incoming tab is missing while you
+swipe.
+
+To check by hand on a real phone: open a card with several forms, swipe
+to Exercises and back to Card, and see that everything is there while
+your finger is still moving.
 
 ## 0.776 — 29 November 2026
 
