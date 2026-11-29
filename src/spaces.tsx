@@ -11099,29 +11099,38 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 own: the tab above already says Modules. */}
             <div className="at-formblock">
             <div className="at-coursemods" data-el="course-modules">
-              {courseOff && (
-                <div className="at-mb3" data-el="course-heed">
-                  <Heed
-                    lead={`${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet:`}
-                    action={courseUnpublished ? (
-                      <button
-                        type="button"
-                        className="at-deckadd"
-                        onClick={() => {
-                          setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
-                          setCourseView(null);
-                          setTab("cards");
-                        }}
-                      >
-                        <Icon name="add" size={17} />
-                        {courseUnpublished === 1 ? "Show the card" : "Show the cards"}
-                      </button>
-                    ) : undefined}
+              {/* One line since 0.762 (the owner's 1a): the count in amber and
+                  Show at the row's end, where a sentence and a dotted
+                  button took three rows before the first module. The
+                  breakdown is dropped only while Show lists every card it
+                  counts; a number part still to be written is not a card
+                  Show can list, so then the sentence stays, with Show as a
+                  link at its end. */}
+              {courseOff && (() => {
+                const show = courseUnpublished ? (
+                  <button
+                    type="button"
+                    className="at-linkbtn at-heedshow"
+                    aria-label={courseUnpublished === 1 ? "Show the card" : "Show the cards"}
+                    onClick={() => {
+                      setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
+                      setCourseView(null);
+                      setTab("cards");
+                    }}
                   >
-                    {`${courseOff.why}.`}
-                  </Heed>
-                </div>
-              )}
+                    Show
+                  </button>
+                ) : null;
+                const lead = `${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet`;
+                const short = courseUnpublished === courseOff.n;
+                return (
+                  <div className="at-mb3" data-el="course-heed">
+                    {short
+                      ? <Heed row lead={lead} action={show} />
+                      : <Heed lead={`${lead}:`}>{`${courseOff.why}.`}{show ? <> {show}</> : null}</Heed>}
+                  </div>
+                );
+              })()}
               {/* An empty course has no box of its own (0.748): the tan box
                   read as a warning, and its Create a module repeated what
                   Add a unit and Add a deck below it already do. Each group

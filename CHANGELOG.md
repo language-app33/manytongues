@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.762 — 29 November 2026
+
+**The top of a course is lighter.** The notice about cards that don't
+reach students yet is one line, "3 cards don't reach students yet", with
+**Show** at its end (your answer 1a). It was a sentence over two lines
+and a large dotted button, before the first module was in sight.
+
+- Show opens the same list of those cards as the button did.
+- The Add a unit and Add a deck buttons and the line under the course's
+  name are as they were (2c, 3a).
+
+**Trade-off.** How many of the cards are drafts and how many are waiting
+for review is no longer on the course's screen; the list Show opens
+says it for each card. When some of what is missing is not a card Show
+can list (a set of number words still to be written), the full sentence
+stays, with Show as a link at its end.
+
+**To check by hand.** On a real phone: that Show is easy to hit with a
+thumb, and that the line fits on one row with a count in the tens.
+
 ## 0.761 — 29 November 2026
 
 **Swipe between tabs.** Wherever a page has tabs across its top — a card
