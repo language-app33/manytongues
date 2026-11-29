@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.770 — 29 November 2026
+## 0.771 — 29 November 2026
 
 **Headings on a card say what they are about.** Your idea: instead of
 adding help text, let the heading itself explain, as in "Modules this
@@ -38,6 +38,9 @@ Still to decide, on the decision page: the note (students see that
 heading too), the numerals heading, "Whose wish is it?", "Clue", and
 the card page's other headings.
 Worth a look on a phone: the longer headings on a narrow screen.
+
+## 0.770 — 29 November 2026
+
 **A word that needs no vowel marks can say so.** A card whose word had
 no harakat (or, in Hebrew, no niqqud) said "No harakat yet. Add them" for
 ever, even for a word like ماما that needs none.
