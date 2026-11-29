@@ -9068,6 +9068,21 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         locked={!!editing.locked && !!editing.card && !!editing.card.id}
         onUnlock={() => setEditing((e) => (e ? { ...e, locked: false } : e))}
         onRelock={() => setEditing((e) => (e ? { ...e, locked: true, opened: Date.now() } : e))}
+        /* "Not needed" on a card being read (0.776): that one field, saved
+           on its own, so nothing else about the card can stop it. Kept to
+           send later where there is no connection, as any save is. */
+        onMarksNotNeeded={editing.card && editing.card.id ? async () => {
+          const c = editing.card!;
+          try {
+            const r: any = await sendOrKeep({ id: c.id, lang: c.lang || "", marksNotNeeded: true }, c.decks || editing.decks || [], { touched: ["marksNotNeeded"] });
+            absorbSaved(r);
+            const saved: Card = (r && r.card) || { ...c, marksNotNeeded: true };
+            setEditing((e) => (e && e.card && e.card.id === c.id ? { ...e, card: saved, decks: saved.decks || e.decks } : e));
+            return true;
+          } catch {
+            return false;
+          }
+        } : undefined}
         status={(off) => {
           const c = editing.card;
           return c && c.id ? <StatusMenu card={c} disabled={busy || off} onStatus={(to) => setStatus(c, to)} /> : null;

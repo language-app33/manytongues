@@ -1154,6 +1154,8 @@ export type Card = {
    * simply not reachable by name until somebody gives it an ID.
    */
   ref?: string;
+  /** The teacher said its word needs no vowel marks (0.770). */
+  marksNotNeeded?: boolean;
   /**
    * What to call the card in a list, where its own words do not name it.
    *
