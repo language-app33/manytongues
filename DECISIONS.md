@@ -10398,7 +10398,7 @@ part's sub-labels are grey and small, which is quieter than before.
 
 **To check by hand.** Swiping between pictures in the large view on a real
 phone, and how the row of recording buttons wraps on a narrow one.
-## A button's words are the button's, and opened screens own the focus (0.762)
+## A button's words are the button's, and opened screens own the focus (0.763)
 
 The Split button on "More than one meaning" read dark grey on green at 1.8
 to 1. Its list's rule for its own words, `.at-blanklist span`, reached the

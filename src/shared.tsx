@@ -922,9 +922,9 @@ export function Nudge({ icon, tone = "calm", children, action }: {
    section (0.753): one line, its first words in amber, and the way to fix
    it as a dotted button. Nudge's box is for a screen that is otherwise
    bare. */
-export function Heed({ lead, children, action }: { lead: Node; children?: Node; action?: Node }) {
+export function Heed({ lead, children, action, row }: { lead: Node; children?: Node; action?: Node; row?: boolean }) {
   return (
-    <div className="at-heed">
+    <div className={`at-heed${row ? " row" : ""}`}>
       <p className="at-hint at-heedtext"><b className="at-heedlead">{lead}</b>{children ? <> {children}</> : null}</p>
       {action ? <div className="at-heedact">{action}</div> : null}
     </div>
@@ -5116,7 +5116,7 @@ export function Popover({ className = "", children, onClose, ...rest }: {
  */
 /*
  * The element is read from the screen's ref each time, never kept from when
- * it opened (0.762). A screen draws once where it was written and then
+ * it opened (0.763). A screen draws once where it was written and then
  * again at the app's root, so the element seen at opening is gone a moment
  * later; kept, it made every open screen look stale here. The first Escape
  * then dropped the screen from the stack and did nothing, and the chrome
@@ -5133,7 +5133,7 @@ function reconcileScreens() {
 }
 
 /*
- * What is under the open screen is out of reach while it is open (0.762).
+ * What is under the open screen is out of reach while it is open (0.763).
  *
  * A screen covers the whole window, but the page under it was still there
  * for the keyboard and a screen reader: Tab walked into it and a screen
@@ -5266,7 +5266,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* What had the focus when the screen was asked for — the button that
      opened it, usually. Read while drawing, before anything inside the
      screen can take the focus, and given it back when the screen closes
-     (0.762). */
+     (0.763). */
   const opener: React.MutableRefObject<Element | null> = useRef(typeof document === "undefined" ? null : document.activeElement);
   /* It covers the page, so the page under it holds still. */
   usePageLock();
@@ -5319,7 +5319,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* Once it is in its place at the app's root: counted again, so the page
      under it is shut off from where it really is, and given the focus, so
      the keyboard and a screen reader start inside it rather than on the
-     page behind (0.762). Not where something inside it has already taken
+     page behind (0.763). Not where something inside it has already taken
      the focus — a search box that opens ready to type in. */
   useEffect(() => {
     if (!host) return;

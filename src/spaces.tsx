@@ -5588,7 +5588,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
      with it, so a keyboard or a screen reader would be left at the top of
      the page. Its place in the list is remembered, and once the list has
      settled the card now in that place takes the focus: the next one to
-     decide (0.762, the owner's 7a). */
+     decide (0.763, the owner's 7a). */
   const [list, setList] = useState<HTMLUListElement | null>(null);
   const [left, setLeft] = useState<HTMLParagraphElement | null>(null);
   const decidedAt = useRef<number | null>(null);
@@ -5607,7 +5607,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
   return (
     <Screen title="More than one meaning" onBack={onClose}>
       {/* Two lines, one per answer, rather than a paragraph to read before
-          the first card (0.762, the owner's 5a). */}
+          the first card (0.763, the owner's 5a). */}
       <p className="at-hint at-meaninghelp">
         <span><b>Split</b> if they are different meanings: one card each, in the same modules, and students keep their progress.</span>
         <span><b>Keep</b> if they are two ways of saying the same thing.</span>
@@ -5619,7 +5619,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
             const n = meaningsOnCard(c).length;
             return (
               /* One box per card, the word and its two buttons inside it, so
-                 which word a button acts on is never in doubt (0.762, the
+                 which word a button acts on is never in doubt (0.763, the
                  owner's 2a). The word in its own letters and size (3a); the
                  buttons at full height (4a); each button names its word to a
                  screen reader, read in the word's own language (7a). */
@@ -11136,29 +11136,38 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 own: the tab above already says Modules. */}
             <div className="at-formblock">
             <div className="at-coursemods" data-el="course-modules">
-              {courseOff && (
-                <div className="at-mb3" data-el="course-heed">
-                  <Heed
-                    lead={`${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet:`}
-                    action={courseUnpublished ? (
-                      <button
-                        type="button"
-                        className="at-deckadd"
-                        onClick={() => {
-                          setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
-                          setCourseView(null);
-                          setTab("cards");
-                        }}
-                      >
-                        <Icon name="add" size={17} />
-                        {courseUnpublished === 1 ? "Show the card" : "Show the cards"}
-                      </button>
-                    ) : undefined}
+              {/* One line since 0.762 (the owner's 1a): the count in amber and
+                  Show at the row's end, where a sentence and a dotted
+                  button took three rows before the first module. The
+                  breakdown is dropped only while Show lists every card it
+                  counts; a number part still to be written is not a card
+                  Show can list, so then the sentence stays, with Show as a
+                  link at its end. */}
+              {courseOff && (() => {
+                const show = courseUnpublished ? (
+                  <button
+                    type="button"
+                    className="at-linkbtn at-heedshow"
+                    aria-label={courseUnpublished === 1 ? "Show the card" : "Show the cards"}
+                    onClick={() => {
+                      setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
+                      setCourseView(null);
+                      setTab("cards");
+                    }}
                   >
-                    {`${courseOff.why}.`}
-                  </Heed>
-                </div>
-              )}
+                    Show
+                  </button>
+                ) : null;
+                const lead = `${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet`;
+                const short = courseUnpublished === courseOff.n;
+                return (
+                  <div className="at-mb3" data-el="course-heed">
+                    {short
+                      ? <Heed row lead={lead} action={show} />
+                      : <Heed lead={`${lead}:`}>{`${courseOff.why}.`}{show ? <> {show}</> : null}</Heed>}
+                  </div>
+                );
+              })()}
               {/* An empty course has no box of its own (0.748): the tan box
                   read as a warning, and its Create a module repeated what
                   Add a unit and Add a deck below it already do. Each group
@@ -11336,7 +11345,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     if (r && r.card) madeIds.push(r.card.id);
                   }
                   /* Named, and with an Undo for the few seconds the message
-                     shows (0.762, the owner's 6a): a split makes cards for
+                     shows (0.763, the owner's 6a): a split makes cards for
                      every student at once, and putting one back together by
                      hand is slow. Undo writes the card's meanings back and
                      takes away the cards the split made. Not offered where

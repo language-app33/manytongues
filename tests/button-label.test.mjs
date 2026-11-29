@@ -1,6 +1,6 @@
 /*
  * A button's words are the button's colour and type, whatever they sit in
- * (0.762).
+ * (0.763).
  *
  * The Split button on "More than one meaning" was a green button in a list
  * whose rule for its own words — `.at-blanklist span`, small and grey —

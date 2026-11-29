@@ -1236,7 +1236,7 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    The chrome is hidden as well, because a full-screen task should not show
    the account bubble — that is about focus, not layering. */
 .at-screen.over { z-index: var(--z-over); }
-/* It takes the focus when it opens (0.762), as a frame, not a control: no ring. */
+/* It takes the focus when it opens (0.763), as a frame, not a control: no ring. */
 .at-screen:focus { outline:none; }
 
 /* Playing a clip. The button shows what it will do next. */
@@ -2364,7 +2364,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
    everywhere but in a row: see below. */
 .at-btnlabel { display:contents; }
 /* And they take the button's own colour and type, whatever list the button
-   sits in (0.762). A list's rule for its own words — `.at-blanklist span`,
+   sits in (0.763). A list's rule for its own words — `.at-blanklist span`,
    small and grey — reached the words inside a Split button in that list
    too, and wrote them dark grey on green at 1.8 to 1 where every other
    green button is white on green at 5.3. The root's class in front keeps
@@ -3090,6 +3090,12 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-heedtext { margin:0; }
 .at-heedlead { color: var(--brass); font-weight:700; }
 .at-heedact { margin-top:8px; }
+/* On one row (0.762): the words, and what to do about them at the row's
+   end. The link is a thumb high though it reads as a word. */
+.at-heed.row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.at-heed.row .at-heedtext { flex:1; min-width:0; }
+.at-heed.row .at-heedact { margin-top:0; flex:0 0 auto; }
+.at-heedshow { min-height:44px; padding:0 4px; font-size:14px; font-weight:700; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
