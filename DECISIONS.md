@@ -10398,3 +10398,34 @@ part's sub-labels are grey and small, which is quieter than before.
 
 **To check by hand.** Swiping between pictures in the large view on a real
 phone, and how the row of recording buttons wraps on a narrow one.
+## A button's words are the button's, and opened screens own the focus (0.763)
+
+The Split button on "More than one meaning" read dark grey on green at 1.8
+to 1. Its list's rule for its own words, `.at-blanklist span`, reached the
+`.at-btnlabel` span Button wraps every label in. Fixing that one list would
+have left the trap for the next; instead `.at .at-btn > .at-btnlabel`
+inherits colour and type from the button, and `tests/button-label.test.mjs`
+fails if any rule that could land on a label outranks it. The screen itself
+now has its own classes (`at-meaninglist`, `at-meaningword`,
+`at-meaningacts`) rather than borrowing the blank list's.
+
+The audit behind it (owner's answers 1a–7a, 9b) found Escape did nothing on
+any `Screen`. The stack kept the element seen when a screen mounted, but a
+screen draws once in place and again at the app's root, so that element
+was gone at once and the first Escape dropped the screen as stale. The
+stack now holds the screen's ref and reads it each time. While it was
+there, the same change made a screen take the focus when it opens (unless
+something inside already has it), shut the page (`.at-wrap`), the dock and
+lower screens with `inert`, and give the focus back to what opened it.
+Only those three are shut: the banner, the snackbar, confirmations and
+sheets sit above a screen and must stay live, and the snackbar's Undo is
+pressed with a screen open.
+
+Undo on a split writes the card's original forms back over the narrowed
+card and deletes the cards the split made. It is offered only when every
+save reached the server; a split kept for later on the device has nothing
+there to take back. Students' progress on the made cards goes with them,
+which within the message's few seconds is nothing.
+
+Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
+were offered and declined.

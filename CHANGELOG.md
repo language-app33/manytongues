@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.762 — 29 November 2026
+## 0.764 — 29 November 2026
 
 **The page follows your finger when you swipe between tabs.** A swipe
 used to do nothing until you let go, then the tab jumped. Now you see the
@@ -36,6 +36,69 @@ would mean loading every tab of a page up front.
 
 To check by hand on a real phone: that the drag feels smooth on a long
 list of cards, and that scrolling up and down is never caught as a swipe.
+## 0.763 — 29 November 2026
+
+**The Split button can be read.** On the screen for cards with more than
+one meaning (To do › Review), the green Split button's words were dark grey
+on green and could barely be read. They are now white on green, like every
+other green button, in the light and the dark theme. A check now stops a
+list from recolouring the words of a button inside it again. The rest of
+the screen follows your answers to the audit:
+
+- **Each card is one box** with its word and its two buttons inside it, so
+  it is clear which word a button acts on (2a).
+- **The word is larger and in its own letters**, so its vowel marks can be
+  read (3a). **The buttons are full height**, side by side (4a).
+- **The explanation is two short lines**, one for Split and one for Keep,
+  and says "modules" as the rest of the app does (5a).
+- **A split can be undone.** The message after it names the word and has
+  an Undo for a few seconds, which puts the meanings back on one card and
+  takes away the cards the split made (6a). Keep's message names the word
+  too.
+- **With a screen reader**, each button names its word, and after a
+  decision you land on the next card rather than at the top of the page
+  (7a).
+
+**Every screen that opens over the page**, across the app (9b):
+
+- **Escape closes it.** It did nothing before, because the app lost track
+  of the open screen; that also let the bar at the top come back over a
+  screen still open.
+- **The keyboard and a screen reader start inside it**, the page behind it
+  is out of reach while it is open, and when it closes you are back on
+  the button that opened it.
+
+Pinching to zoom stays off (8b), and the outlines of quiet buttons are
+unchanged (10a).
+
+**Trade-off.** Each card takes more room, so about two fit on a phone's
+screen where three did. On the narrowest phones each button's words take
+two lines. Undo is not offered for a split made with no connection, which
+is only sent later.
+
+**To check by hand.** On a real phone: splitting a card and pressing Undo;
+the Split button in both themes; and, with TalkBack or VoiceOver, opening
+this screen, hearing each button name its word, and closing it again.
+
+## 0.762 — 29 November 2026
+
+**The top of a course is lighter.** The notice about cards that don't
+reach students yet is one line, "3 cards don't reach students yet", with
+**Show** at its end (your answer 1a). It was a sentence over two lines
+and a large dotted button, before the first module was in sight.
+
+- Show opens the same list of those cards as the button did.
+- The Add a unit and Add a deck buttons and the line under the course's
+  name are as they were (2c, 3a).
+
+**Trade-off.** How many of the cards are drafts and how many are waiting
+for review is no longer on the course's screen; the list Show opens
+says it for each card. When some of what is missing is not a card Show
+can list (a set of number words still to be written), the full sentence
+stays, with Show as a link at its end.
+
+**To check by hand.** On a real phone: that Show is easy to hit with a
+thumb, and that the line fits on one row with a count in the tens.
 
 ## 0.761 — 29 November 2026
 

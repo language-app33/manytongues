@@ -86,7 +86,7 @@ to whatever is under the finger in a text box, a select, anything that
 scrolls sideways or has `touch-action: none`/`pan-y`, and anything marked
 `data-noswipe` — use that on a new sideways gesture of your own.
 
-Since 0.762 the page follows the finger: everything after the strip in its
+Since 0.764 the page follows the finger: everything after the strip in its
 page moves and fades with the drag (`[data-swiping]` in `index.css`), the
 current tab's underline slides towards the tab it would land on, and
 letting go a quarter of the way across, or a flick, finishes the change.

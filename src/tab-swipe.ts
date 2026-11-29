@@ -20,7 +20,7 @@
  * finger's width of the screen's edges, which the phone keeps for itself.
  * Anything else that wants the finger can say so with data-noswipe.
  *
- * The page follows the finger (0.762). Once a finger is going sideways,
+ * The page follows the finger (0.764). Once a finger is going sideways,
  * what is under the strip moves with it and fades, and the line under the
  * current tab's name slides towards the tab it would land on, so the
  * change is seen coming and can be taken back by dragging the other way.
