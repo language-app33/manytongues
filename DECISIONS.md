@@ -10430,7 +10430,7 @@ which within the message's few seconds is nothing.
 Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
 were offered and declined.
 
-## A backup lists what it should hold, and what it could not read (0.765)
+## A backup lists what it should hold, and what it could not read (0.766)
 
 From the stability audit of 0.759 (findings 43–45, 47; the owner's 1a).
 The file now carries the manifest's whole `plan` (every key, chunk by

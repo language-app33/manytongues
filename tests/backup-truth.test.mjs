@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * A backup tells the truth about itself (0.765; docs/AUDIT-stability-0.759.md,
+ * A backup tells the truth about itself (0.766; docs/AUDIT-stability-0.759.md,
  * findings 43 to 45 and 47, and 0.601 finding 13).
  *
  * Against the real server on a scratch store, with the file made by the

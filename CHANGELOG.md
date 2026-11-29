@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.765 — 29 November 2026
+## 0.766 — 29 November 2026
 
 **A backup tells the truth about itself.** The first batch of fixes from
 the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`, findings
@@ -45,6 +45,32 @@ before; they cannot be checked against their contents in the new way.
 
 To check by hand: make a backup in Super admin and verify it; it should
 say it is complete.
+
+## 0.765 — 29 November 2026
+
+**When you swipe between tabs, you see the next tab's content coming in.**
+Before, the space beside the page was empty until the swipe finished, and
+the new tab's content only appeared afterwards. Now the next tab sits right
+beside the current one, with everything on it, and slides in under your
+finger as the current one slides out, like turning a page.
+
+- **Drag part-way to have a look**, then let go to go back: nothing changes.
+- **Drag far enough, or flick,** and the tab you were looking at simply
+  settles into place. What came in is what stays: it does not flash or
+  redraw.
+- Dragging the other way shows the tab on the other side.
+- This is on every page with tabs: a card (read or being edited), a
+  module, a course, Material (Modules, Cards, Word sets), a card's sentence
+  review, Narrow a blank, and Super admin's people and reports.
+- Nothing else about the pages changes. The page no longer fades as you
+  swipe, since you can see what is coming in.
+
+**Trade-off:** the tab you are swiping towards is put together as your
+finger starts to move. On a very long list of cards that can cost a brief
+hitch at the start of the drag.
+
+To check by hand on a real phone: swipe on a module with many cards, and
+watch whether the start of the drag is smooth.
 
 ## 0.764 — 29 November 2026
 

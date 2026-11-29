@@ -189,6 +189,7 @@ import {
   PickSheet,
   SheetAction,
   BrandMark,
+  TabPanels,
 } from "./shared.tsx";
 export { Icon, CheckList, Screen, LanguageRadio, ClipList, ItemList, CardReadout };
 export { LanguageTag, languageName } from "./shared.tsx";
@@ -1311,7 +1312,7 @@ async function buildFromManifest(manifest: any, onProgress: (done: number, total
     ),
     chunks: (whole.chunks || []).filter((c: any) => kinds.has(c.kind)),
     bytes: Object.fromEntries(Object.entries(whole.bytes || {}).filter(([k]) => kinds.has(k))),
-    /* Every key the file is meant to hold, chunk by chunk (0.765; audit
+    /* Every key the file is meant to hold, chunk by chunk (0.766; audit
        0.759 #43): what lets Verify say exactly what is missing and
        recompute each chunk's digest, rather than count six kinds. */
     plan: plan.map((c: any) => ({ id: c.id, kind: c.kind, keys: c.keys })),
@@ -1711,7 +1712,7 @@ export function verifyBackup(file: any) {
   const has = includedIn(file);
   if (m.version !== 1) problems.push(`Made by a different version (${m.version}).`);
 
-  /* A file that lists what it should hold (0.765) is held to every key of
+  /* A file that lists what it should hold (0.766) is held to every key of
      it, of every kind: sign-in keys, pictures and spaces included, which a
      count of six kinds never looked at (audit 0.759 #43). */
   const unread: { key: string; why: string }[] = Array.isArray(file.unread) ? file.unread : Array.isArray(m.unread) ? m.unread : [];
@@ -1762,7 +1763,7 @@ export function verifyBackup(file: any) {
 }
 
 /*
- * Whether each part of the file is still what the server sent (0.765;
+ * Whether each part of the file is still what the server sent (0.766;
  * audit 0.759 #43). Every chunk's digest has been written into the file
  * since backups began, and nothing ever read it, so a recording whose
  * sound was replaced, or a practice document emptied, passed. A file made
@@ -10779,7 +10780,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               <Tabs label="Cards, courses or quality" tabs={moduleTabs} value={tabNow} onChange={setModuleTab}
                 dots={noCourse ? ["courses"] : []} />
             ) : null}
-            <div role="tabpanel" aria-label={tabNow}>
+            <TabPanels value={tabNow} render={(tabNow) => (<>
             {tabNow === "cards" && (
             <>
             {/* A personal set's wording, lists and ticks (0.632). Only on a
@@ -10976,7 +10977,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   onOpenCard={(id) => openCard(held.find((c) => String(c.id) === id))} />
               </div>
             )}
-            </div>
+            </>)} />
 
         {pickingCourse && (
                     <AddSheet
@@ -11235,8 +11236,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               value={courseTab}
               onChange={setCourseTab}
             />
+            <TabPanels value={courseTab} render={(courseTab) => (<>
             {courseTab === "course" && (
-            <div role="tabpanel" aria-label="course">
+            <div>
 
             {/* What the course teaches, in one list (0.740, the owner's
                 choice): its units, studied in order, then its decks,
@@ -11344,7 +11346,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             {courseTab === "people" && (
-            <div role="tabpanel" aria-label="people">
+            <div>
             <div className="at-formblock">
               <div className="at-formhead">
                 <span className="at-formnum">People</span>
@@ -11363,7 +11365,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             {courseTab === "exercises" && (
-            <div role="tabpanel" aria-label="exercises">
+            <div>
             <PracticeSection
               course={c}
               cards={cards.filter((k) => (k.decks || []).some((d) => (c.decks || []).includes(d)))}
@@ -11379,6 +11381,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             />
             </div>
             )}
+            </>)} />
       </Screen>
     );
   }
@@ -11573,9 +11576,58 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
           )}
 
+          {tab === "context" && (
+            <InContext
+              cards={onCards}
+              languages={taughtOn}
+              langOfCard={langOfCard}
+              busy={busy}
+              onLink={(card, word, line) =>
+                run(
+                  async () => {
+                    /* A link belongs where the words are. On a phrase card
+                       that is the card; on a conversation it is the turn
+                       that says them, because a scene has no text of its
+                       own and the session builder reads a line's own
+                       `uses` to know what it teaches. */
+                    const add = (had: string[] | undefined) => [
+                      ...new Set((had || []).concat([word.id])),
+                    ];
+                    absorbSaved(
+                      await saveNamed(
+                        line === null
+                          ? { ...card, uses: add(card.uses) }
+                          : {
+                              ...card,
+                              lines: linesOf(card).map((l: any, at: number) =>
+                                at === line ? { ...l, uses: add(l.uses) } : l
+                              ),
+                            },
+                        card.decks || []
+                      )
+                    );
+                    return { word, line };
+                  },
+                  (r: any) =>
+                    `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
+                )
+              }
+              onAddWord={(text, lang) =>
+                setEditing({ card: null, decks: [], lang: lang.id, draft: { ar: text } })
+              }
+              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
+            />
+          )}
+
+          {/* Modules, Cards and Word sets: one strip, and the three under it
+              as one set of panels, so a swipe shows the next coming in
+              (0.765). In context is not one of them. */}
+          {(tab === "decks" || tab === "cards" || tab === "wordsets") && (
+            <>
+            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
+            <TabPanels value={tab} render={(tab) => (<>
           {tab === "cards" && (
             <>
-              <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
               {newCardLang !== null && (
                 <Screen title="New card" onBack={() => setNewCardLang(null)}>
                   <LanguageRadio
@@ -11725,55 +11777,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </>
           )}
 
-          {tab === "context" && (
-            <InContext
-              cards={onCards}
-              languages={taughtOn}
-              langOfCard={langOfCard}
-              busy={busy}
-              onLink={(card, word, line) =>
-                run(
-                  async () => {
-                    /* A link belongs where the words are. On a phrase card
-                       that is the card; on a conversation it is the turn
-                       that says them, because a scene has no text of its
-                       own and the session builder reads a line's own
-                       `uses` to know what it teaches. */
-                    const add = (had: string[] | undefined) => [
-                      ...new Set((had || []).concat([word.id])),
-                    ];
-                    absorbSaved(
-                      await saveNamed(
-                        line === null
-                          ? { ...card, uses: add(card.uses) }
-                          : {
-                              ...card,
-                              lines: linesOf(card).map((l: any, at: number) =>
-                                at === line ? { ...l, uses: add(l.uses) } : l
-                              ),
-                            },
-                        card.decks || []
-                      )
-                    );
-                    return { word, line };
-                  },
-                  (r: any) =>
-                    `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
-                )
-              }
-              onAddWord={(text, lang) =>
-                setEditing({ card: null, decks: [], lang: lang.id, draft: { ar: text } })
-              }
-              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
-            />
-          )}
 
           {/* Word sets (0.689): a tab of their own beside Modules and Cards,
               where they were a row at the head of the Cards tab. Where no
               language switched on has one, Modules stands in for it. */}
           {tab === "wordsets" && setsHere && (
             <>
-              <ModulesOrCards tab={tab} onTab={setTab} withSets />
               {wordSetsTab()}
             </>
           )}
@@ -11820,7 +11829,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   }
                 />
               )}
-              <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
               {moduleAction && (
                 <Screen
                   title={
@@ -12089,6 +12097,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   );
                 }}
               />
+            </>
+          )}
+            </>)} />
             </>
           )}
 
@@ -13134,6 +13145,7 @@ function EveryonePeople({ me }: { me: string }) {
       />
       <SearchBox placeholder="Search everyone, in every space" aria-label="Search everyone, in every space"
         value={q} onChange={setQ} style={{ marginBottom: 14 }} />
+      <TabPanels value={view} render={(view) => (<>
       {data && view === "all" && (() => {
         const everyone = data.people.filter(match).slice().sort((a, b) => a.displayName.localeCompare(b.displayName));
         return (
@@ -13194,6 +13206,7 @@ function EveryonePeople({ me }: { me: string }) {
       })}
       </div>
       )}
+      </>)} />
     </>
   );
 }
@@ -13275,6 +13288,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
         onChange={(k) => setKind(k === "feedback" ? "feedback" : "cards")}
       />
       <Notice kind="error">{error}</Notice>
+      <TabPanels value={kind} render={(kind) => (<>
       {kind === "cards" ? (
         <>
           {!flags.length ? <Help>No reports in any space.</Help> : null}
@@ -13446,6 +13460,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
           )}
         </>
       )}
+      </>)} />
     </>
   );
 }

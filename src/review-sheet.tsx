@@ -33,7 +33,7 @@ import {
 import type { PartSentences, ReviewState, Sentence } from "./review.ts";
 import { fillNames, refClash, refOf, slotName, slotsOf, WORD_SLOT } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
-import { AskedMeanings, AskedScript, Button, CheckList, Field, Help, Notice, Screen, Section, Tabs, plural } from "./shared.tsx";
+import { AskedMeanings, AskedScript, Button, CheckList, Field, Help, Notice, Screen, Section, TabPanels, Tabs, plural } from "./shared.tsx";
 
 type Mark = "ok" | "no" | null;
 
@@ -199,7 +199,6 @@ export function ReviewScreen({
   const shows = (s: Sentence) => inTab(tab, markOf(s.key)) || kept.has(s.key);
   const shown = all.filter(shows);
   const chosen = shown.filter((s) => ticked.has(s.key));
-  const allTicked = shown.length > 0 && chosen.length === shown.length;
   /* The same mark on every ticked sentence, and the ticks let go: each
      sentence now shows its mark, which is the confirmation. */
   const markTicked = (mark: Mark) => {
@@ -271,86 +270,100 @@ export function ReviewScreen({
               counts={Object.fromEntries(TABS.map((t) => [t.value, count(t.value)]))}
             />
           </div>
-          {!all.length ? (
-            <Help>
-              Nothing fills its blanks yet, so it makes no sentences. Once words fill them, the sentences
-              they make appear here to review.
-            </Help>
-          ) : (
-            !shown.length && <Help>{EMPTY[tab]}</Help>
-          )}
-          {/* Select, then say what to do with them — the whole tab at
-              once, or all but the few worth a second look. This replaced a
-              button that could only approve, and only what was waiting. */}
-          {shown.length > 0 && (
-            <div className="at-row at-reviewbulk" data-el="review-bulk">
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={allTicked ? "close" : "select"}
-                onClick={() => setTicked(allTicked ? new Set() : new Set(shown.map((s) => s.key)))}
-              >
-                {allTicked ? "Select none" : `Select all ${shown.length}`}
-              </Button>
-              {chosen.length > 0 && (
-                <>
-                  <Button size="sm" onClick={() => markTicked("ok")}>
-                    Approve {plural(chosen.length, "sentence")}
-                  </Button>
-                  <Button size="sm" variant="danger" onClick={() => markTicked("no")}>
-                    Strike {plural(chosen.length, "sentence")}
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-          {parts.map((part, at) => {
-            const lines = part.list.filter(shows);
-            if (!lines.length) return null;
+          {/* One panel per tab, so a swipe shows the next coming in (0.765).
+              A tab being swiped towards has nothing kept or ticked on it:
+              changing tab lets go of both. */}
+          <TabPanels value={tab} render={(t) => {
+            const now = t === tab;
+            const showsT = (s: Sentence) => inTab(t as Tab, markOf(s.key)) || (now && kept.has(s.key));
+            const shownT = all.filter(showsT);
+            const chosenT = now ? chosen : [];
+            const allTickedT = shownT.length > 0 && chosenT.length === shownT.length;
             return (
-              <Section
-                key={part.id || at}
-                title={parts.length > 1 ? partTitle(card, part, at) : undefined}
-                count={parts.length > 1 ? lines.length : undefined}
-              >
-                <ol className="at-asked at-reviewlist">
-                  {lines.map((line) => {
-                    const m = markOf(line.key);
-                    return (
-                      <li className={`at-askedline${m ? ` ${m}` : " wait"}`} key={line.key}>
-                        <input
-                          type="checkbox"
-                          className="at-reviewpick"
-                          aria-label="Select this sentence"
-                          checked={ticked.has(line.key)}
-                          onChange={() => tick(line.key)}
-                        />
-                        <SentenceText line={line} lang={lang} />
-                        <span className="at-reviewmarks">
-                          <button
-                            type="button"
-                            className={`at-reviewmark ok${m === "ok" ? " on" : ""}`}
-                            aria-pressed={m === "ok"}
-                            onClick={() => set(line.key, m === "ok" ? null : "ok")}
-                          >
-                            {m === "ok" ? "Approved" : "Approve"}
-                          </button>
-                          <button
-                            type="button"
-                            className={`at-reviewmark no${m === "no" ? " on" : ""}`}
-                            aria-pressed={m === "no"}
-                            onClick={() => set(line.key, m === "no" ? null : "no")}
-                          >
-                            {m === "no" ? "Struck" : "Strike"}
-                          </button>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Section>
+              <>
+              {!all.length ? (
+                <Help>
+                  Nothing fills its blanks yet, so it makes no sentences. Once words fill them, the sentences
+                  they make appear here to review.
+                </Help>
+              ) : (
+                !shownT.length && <Help>{EMPTY[t as Tab]}</Help>
+              )}
+              {/* Select, then say what to do with them — the whole tab at
+                  once, or all but the few worth a second look. This replaced a
+                  button that could only approve, and only what was waiting. */}
+              {shownT.length > 0 && (
+                <div className="at-row at-reviewbulk" data-el="review-bulk">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={allTickedT ? "close" : "select"}
+                    onClick={() => setTicked(allTickedT ? new Set() : new Set(shownT.map((s) => s.key)))}
+                  >
+                    {allTickedT ? "Select none" : `Select all ${shownT.length}`}
+                  </Button>
+                  {chosenT.length > 0 && (
+                    <>
+                      <Button size="sm" onClick={() => markTicked("ok")}>
+                        Approve {plural(chosenT.length, "sentence")}
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => markTicked("no")}>
+                        Strike {plural(chosenT.length, "sentence")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {parts.map((part, at) => {
+                const lines = part.list.filter(showsT);
+                if (!lines.length) return null;
+                return (
+                  <Section
+                    key={part.id || at}
+                    title={parts.length > 1 ? partTitle(card, part, at) : undefined}
+                    count={parts.length > 1 ? lines.length : undefined}
+                  >
+                    <ol className="at-asked at-reviewlist">
+                      {lines.map((line) => {
+                        const m = markOf(line.key);
+                        return (
+                          <li className={`at-askedline${m ? ` ${m}` : " wait"}`} key={line.key}>
+                            <input
+                              type="checkbox"
+                              className="at-reviewpick"
+                              aria-label="Select this sentence"
+                              checked={ticked.has(line.key)}
+                              onChange={() => tick(line.key)}
+                            />
+                            <SentenceText line={line} lang={lang} />
+                            <span className="at-reviewmarks">
+                              <button
+                                type="button"
+                                className={`at-reviewmark ok${m === "ok" ? " on" : ""}`}
+                                aria-pressed={m === "ok"}
+                                onClick={() => set(line.key, m === "ok" ? null : "ok")}
+                              >
+                                {m === "ok" ? "Approved" : "Approve"}
+                              </button>
+                              <button
+                                type="button"
+                                className={`at-reviewmark no${m === "no" ? " on" : ""}`}
+                                aria-pressed={m === "no"}
+                                onClick={() => set(line.key, m === "no" ? null : "no")}
+                              >
+                                {m === "no" ? "Struck" : "Strike"}
+                              </button>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </Section>
+                );
+              })}
+              </>
             );
-          })}
+          }} />
         </>
       )}
     </Screen>
@@ -437,14 +450,16 @@ export function NarrowBlank({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
 
-  /* The cards behind the blank, once each, in the order the practice
-     screen meets them. */
-  const words = useMemo(() => {
-    if (!part || !slot) return [] as Card[];
-    const { values, owner } = reviewPool(part, cards, lang);
+  /* The cards behind a blank, once each, in the order the practice
+     screen meets them. Any blank's, not only the one chosen: the one
+     being swiped towards is drawn too (0.765). */
+  const pool = useMemo(() => (part ? reviewPool(part, cards, lang) : null), [part, cards, lang]);
+  const wordsFor = (blank: string): Card[] => {
+    if (!pool || !blank) return [];
+    const { values, owner } = pool;
     const out: Card[] = [];
     const seen = new Set<string>();
-    for (const v of values[slot] || []) {
+    for (const v of values[blank] || []) {
       const from = owner.get(refOf(v));
       const c = from ? (from.card as Card) : null;
       if (!c || seen.has(c.id)) continue;
@@ -452,7 +467,8 @@ export function NarrowBlank({
       out.push(c);
     }
     return out;
-  }, [part, slot, cards, lang]);
+  };
+  const words = wordsFor(slot);
 
   const group = slotName(name);
   const clash = useMemo(() => {
@@ -497,33 +513,41 @@ export function NarrowBlank({
           }}
         />
       )}
-      <Help>
-        {`{{${slot}}} is filled by ${plural(words.length, "word")} now. `}
-        {picked.length ? `${plural(picked.length, "word")} ticked.` : "None ticked yet."}
-      </Help>
-      <div className="at-row">
-        <Button size="sm" onClick={() => setPicked(words.map((w) => w.id))}>
-          Tick all
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
-          Clear
-        </Button>
-      </div>
-      <div className="at-narrowlist">
-        <CheckList
-          options={words.map((w) => ({
-            id: w.id,
-            title: leadOf(w).ar || w.name || "",
-            note: [leadOf(w).en, fillNames(w).length ? `in ${fillNames(w).map((n) => `{{${n}}}`).join(", ")}` : ""]
-              .filter(Boolean)
-              .join(" · "),
-          }))}
-          chosen={picked}
-          onToggle={(id: string, wasOn: boolean) =>
-            setPicked((prev) => (wasOn ? prev.filter((x) => x !== id) : prev.concat([id])))
-          }
-        />
-      </div>
+      <TabPanels value={slot} render={(t) => {
+        const list = t === slot ? words : wordsFor(t);
+        const here = t === slot ? picked : [];
+        return (
+          <>
+          <Help>
+            {`{{${t}}} is filled by ${plural(list.length, "word")} now. `}
+            {here.length ? `${plural(here.length, "word")} ticked.` : "None ticked yet."}
+          </Help>
+          <div className="at-row">
+            <Button size="sm" onClick={() => setPicked(list.map((w) => w.id))}>
+              Tick all
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
+              Clear
+            </Button>
+          </div>
+          <div className="at-narrowlist">
+            <CheckList
+              options={list.map((w) => ({
+                id: w.id,
+                title: leadOf(w).ar || w.name || "",
+                note: [leadOf(w).en, fillNames(w).length ? `in ${fillNames(w).map((n) => `{{${n}}}`).join(", ")}` : ""]
+                  .filter(Boolean)
+                  .join(" · "),
+              }))}
+              chosen={here}
+              onToggle={(id: string, wasOn: boolean) =>
+                setPicked((prev) => (wasOn ? prev.filter((x) => x !== id) : prev.concat([id])))
+              }
+            />
+          </div>
+          </>
+        );
+      }} />
       <Field label="Group name" htmlFor="at-narrow-name" className="at-mt5">
         <input
           id="at-narrow-name"
