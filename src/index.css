@@ -1236,6 +1236,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    The chrome is hidden as well, because a full-screen task should not show
    the account bubble — that is about focus, not layering. */
 .at-screen.over { z-index: var(--z-over); }
+/* It takes the focus when it opens (0.763), as a frame, not a control: no ring. */
+.at-screen:focus { outline:none; }
 
 /* Playing a clip. The button shows what it will do next. */
 .at-clipplay.on { border-color: var(--accent); color: var(--accent); }
@@ -2361,6 +2363,13 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 /* A button's words, boxed by Button and invisible to the layout
    everywhere but in a row: see below. */
 .at-btnlabel { display:contents; }
+/* And they take the button's own colour and type, whatever list the button
+   sits in (0.763). A list's rule for its own words — `.at-blanklist span`,
+   small and grey — reached the words inside a Split button in that list
+   too, and wrote them dark grey on green at 1.8 to 1 where every other
+   green button is white on green at 5.3. The root's class in front keeps
+   this ahead of any such rule written for a container. */
+.at .at-btn > .at-btnlabel { color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; }
 /* Except where one label is longer than the whole row is wide, even at the
    smallest type — a card's own words on the Meanings block's buttons. Then
    that button takes the row's whole width and its words take a second
@@ -3081,6 +3090,12 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-heedtext { margin:0; }
 .at-heedlead { color: var(--brass); font-weight:700; }
 .at-heedact { margin-top:8px; }
+/* On one row (0.762): the words, and what to do about them at the row's
+   end. The link is a thumb high though it reads as a word. */
+.at-heed.row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.at-heed.row .at-heedtext { flex:1; min-width:0; }
+.at-heed.row .at-heedact { margin-top:0; flex:0 0 auto; }
+.at-heedshow { min-height:44px; padding:0 4px; font-size:14px; font-weight:700; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
@@ -4227,3 +4242,27 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-tilechoicetext > i { font-style:normal; font-size:14px; color: var(--text-soft); line-height:1.35; }
 .at-tilechoicetick { flex:none; color: var(--jade); display:grid; }
 @media (prefers-reduced-motion: reduce) { .at-tilechoice { transition:none; } }
+
+/* A page's tabs changed by a swipe (0.761), and since 0.764 the page
+   follows the finger: what is under the strip moves and fades with it,
+   and the line under the current tab's name slides towards the tab it
+   would land on. tab-swipe.ts sets the numbers; "drag" follows the finger
+   exactly, "move" is the page finishing or going back on its own. The
+   bar pinned to the foot of a form stays where it is. What is round the
+   page, out to the screen, is kept from scrolling sideways meanwhile
+   ([data-swipeclip]) — not the page itself, whose title runs edge to edge. */
+[data-swipeclip] { overflow-x:clip; }
+[data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) {
+  transform: translateX(var(--swipe-x, 0px)); opacity: var(--swipe-o, 1); will-change: transform, opacity; }
+[data-swiping="move"] > [data-tabhead] ~ *:not(.at-screenfoot) {
+  transition: transform .22s cubic-bezier(.2,.7,.3,1), opacity .22s ease-out; }
+.at-tabsq[data-swiping] .at-tabq.on::after { transform-origin: left center;
+  transform: translateX(var(--swipe-line-x, 0px)) scaleX(var(--swipe-line-s, 1)); }
+.at-tabsq[data-swiping="move"] .at-tabq.on::after { transition: transform .18s ease-out; }
+/* The tab being swiped towards, drawn beside the current one (0.765).
+   tab-swipe.ts places it; this only lets a hidden panel be seen. */
+[role="tabpanel"][hidden][data-peek] { display:block; }
+@media (prefers-reduced-motion: reduce) {
+  [data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) { transform:none; opacity:1; transition:none; }
+  .at-tabsq[data-swiping] .at-tabq.on::after { transition:none; }
+}

@@ -189,6 +189,7 @@ import {
   PickSheet,
   SheetAction,
   BrandMark,
+  TabPanels,
 } from "./shared.tsx";
 export { Icon, CheckList, Screen, LanguageRadio, ClipList, ItemList, CardReadout };
 export { LanguageTag, languageName } from "./shared.tsx";
@@ -5576,42 +5577,79 @@ function TryExercises({ card, cards, lang, onTry, back }: {
    where it stood. Keep says the meanings are learnt together, and the
    card is not asked about again.
    ------------------------------------------------------------------ */
-function MeaningSplits({ cards, busy, onSplit, onKeep, onClose }: {
+function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
   cards: Card[];
   busy?: boolean;
+  langOf: (card: Card) => Lang | undefined;
   onSplit: (card: Card) => void;
   onKeep: (card: Card) => void;
   onClose: () => void;
 }) {
+  /* After a decision the card goes from the list, and the button pressed
+     with it, so a keyboard or a screen reader would be left at the top of
+     the page. Its place in the list is remembered, and once the list has
+     settled the card now in that place takes the focus: the next one to
+     decide (0.763, the owner's 7a). */
+  const [list, setList] = useState<HTMLUListElement | null>(null);
+  const [left, setLeft] = useState<HTMLParagraphElement | null>(null);
+  const decidedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const at = decidedAt.current;
+    if (at === null || busy) return;
+    decidedAt.current = null;
+    const next = list ? list.querySelectorAll<HTMLButtonElement>("li > .at-meaningacts > button")[Math.min(at, cards.length - 1) * 2] : null;
+    if (next) next.focus();
+    else if (left) left.focus();
+  }, [cards, busy, list, left]);
+  const decide = (at: number, then: () => void) => {
+    decidedAt.current = at;
+    then();
+  };
   return (
     <Screen title="More than one meaning" onBack={onClose}>
-      <Help>
-        Each of these cards has more than one meaning written on it, so its meanings are learnt
-        together, on one schedule. Split it to make one card per meaning, each learnt on its own and
-        kept in the same decks; students keep the progress they had. Keep it if the meanings are
-        two ways of saying the same thing.
-      </Help>
+      {/* Two lines, one per answer, rather than a paragraph to read before
+          the first card (0.763, the owner's 5a). */}
+      <p className="at-hint at-meaninghelp">
+        <span><b>Split</b> if they are different meanings: one card each, in the same modules, and students keep their progress.</span>
+        <span><b>Keep</b> if they are two ways of saying the same thing.</span>
+      </p>
       {cards.length ? (
-        <ul className="at-blanklist">
-          {cards.map((c) => (
-            <li key={c.id}>
-              <div className="at-castrow">
-                <b lang={c.lang} dir="auto">{leadOf(c).ar}</b>
-                <span>{meaningsOnCard(c).join(" · ")}</span>
-              </div>
-              <div className="at-row at-mt3">
-                <Button size="sm" variant="primary" disabled={busy} onClick={() => onSplit(c)}>
-                  Split into {meaningsOnCard(c).length} cards
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onKeep(c)}>
-                  Keep as one card
-                </Button>
-              </div>
-            </li>
-          ))}
+        <ul className="at-meaninglist" ref={setList}>
+          {cards.map((c, i) => {
+            const lang = langOf(c);
+            const n = meaningsOnCard(c).length;
+            return (
+              /* One box per card, the word and its two buttons inside it, so
+                 which word a button acts on is never in doubt (0.763, the
+                 owner's 2a). The word in its own letters and size (3a); the
+                 buttons at full height (4a); each button names its word to a
+                 screen reader, read in the word's own language (7a). */
+              <li key={c.id}>
+                <div className="at-meaningword" id={`meaning-${c.id}`}>
+                  <b lang={c.lang || (lang && lang.id) || undefined} dir={(lang && lang.direction) || "auto"}
+                    style={lang ? { fontFamily: lang.fontStack, ...scriptVars(lang) } : undefined}>
+                    {leadOf(c).ar}
+                  </b>
+                  <span>{meaningsOnCard(c).join(" · ")}</span>
+                </div>
+                <div className="at-row at-meaningacts">
+                  <Button variant="primary" disabled={busy} id={`split-${c.id}`}
+                    aria-labelledby={`split-${c.id} meaning-${c.id}`}
+                    onClick={() => decide(i, () => onSplit(c))}>
+                    Split into {n} cards
+                  </Button>
+                  <Button variant="ghost" disabled={busy} id={`keep-${c.id}`}
+                    aria-labelledby={`keep-${c.id} meaning-${c.id}`}
+                    onClick={() => decide(i, () => onKeep(c))}>
+                    Keep as one card
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <Help>Nothing left to look at.</Help>
+        <p className="at-hint" tabIndex={-1} ref={setLeft}>Nothing left to look at.</p>
       )}
     </Screen>
   );
@@ -10634,7 +10672,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               <Tabs label="Cards, courses or quality" tabs={moduleTabs} value={tabNow} onChange={setModuleTab}
                 dots={noCourse ? ["courses"] : []} />
             ) : null}
-            <div role="tabpanel" aria-label={tabNow}>
+            <TabPanels value={tabNow} render={(tabNow) => (<>
             {tabNow === "cards" && (
             <>
             {/* A personal set's wording, lists and ticks (0.632). Only on a
@@ -10831,7 +10869,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   onOpenCard={(id) => openCard(held.find((c) => String(c.id) === id))} />
               </div>
             )}
-            </div>
+            </>)} />
 
         {pickingCourse && (
                     <AddSheet
@@ -11090,8 +11128,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               value={courseTab}
               onChange={setCourseTab}
             />
+            <TabPanels value={courseTab} render={(courseTab) => (<>
             {courseTab === "course" && (
-            <div role="tabpanel" aria-label="course">
+            <div>
 
             {/* What the course teaches, in one list (0.740, the owner's
                 choice): its units, studied in order, then its decks,
@@ -11099,29 +11138,38 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 own: the tab above already says Modules. */}
             <div className="at-formblock">
             <div className="at-coursemods" data-el="course-modules">
-              {courseOff && (
-                <div className="at-mb3" data-el="course-heed">
-                  <Heed
-                    lead={`${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet:`}
-                    action={courseUnpublished ? (
-                      <button
-                        type="button"
-                        className="at-deckadd"
-                        onClick={() => {
-                          setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
-                          setCourseView(null);
-                          setTab("cards");
-                        }}
-                      >
-                        <Icon name="add" size={17} />
-                        {courseUnpublished === 1 ? "Show the card" : "Show the cards"}
-                      </button>
-                    ) : undefined}
+              {/* One line since 0.762 (the owner's 1a): the count in amber and
+                  Show at the row's end, where a sentence and a dotted
+                  button took three rows before the first module. The
+                  breakdown is dropped only while Show lists every card it
+                  counts; a number part still to be written is not a card
+                  Show can list, so then the sentence stays, with Show as a
+                  link at its end. */}
+              {courseOff && (() => {
+                const show = courseUnpublished ? (
+                  <button
+                    type="button"
+                    className="at-linkbtn at-heedshow"
+                    aria-label={courseUnpublished === 1 ? "Show the card" : "Show the cards"}
+                    onClick={() => {
+                      setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
+                      setCourseView(null);
+                      setTab("cards");
+                    }}
                   >
-                    {`${courseOff.why}.`}
-                  </Heed>
-                </div>
-              )}
+                    Show
+                  </button>
+                ) : null;
+                const lead = `${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet`;
+                const short = courseUnpublished === courseOff.n;
+                return (
+                  <div className="at-mb3" data-el="course-heed">
+                    {short
+                      ? <Heed row lead={lead} action={show} />
+                      : <Heed lead={`${lead}:`}>{`${courseOff.why}.`}{show ? <> {show}</> : null}</Heed>}
+                  </div>
+                );
+              })()}
               {/* An empty course has no box of its own (0.748): the tan box
                   read as a warning, and its Create a module repeated what
                   Add a unit and Add a deck below it already do. Each group
@@ -11190,7 +11238,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             {courseTab === "people" && (
-            <div role="tabpanel" aria-label="people">
+            <div>
             <div className="at-formblock">
               <div className="at-formhead">
                 <span className="at-formnum">People</span>
@@ -11209,7 +11257,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             {courseTab === "exercises" && (
-            <div role="tabpanel" aria-label="exercises">
+            <div>
             <PracticeSection
               course={c}
               cards={cards.filter((k) => (k.decks || []).some((d) => (c.decks || []).includes(d)))}
@@ -11225,6 +11273,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             />
             </div>
             )}
+            </>)} />
       </Screen>
     );
   }
@@ -11284,23 +11333,42 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             <MeaningSplits
               cards={twoMeanings}
               busy={busy}
+              langOf={langOfCard}
               onClose={() => setSplitting(false)}
               onSplit={(card) =>
-                run(
-                  async () => {
-                    const { kept, made } = splitByMeaning(card);
-                    const modulesOf = card.decks || [];
-                    absorbSaved(await sendOrKeep({ ...kept, lang: kept.lang || "" }, modulesOf));
-                    for (const one of made) absorbSaved(await sendOrKeep({ ...one, lang: one.lang || "" }, modulesOf));
-                    return made.length + 1;
-                  },
-                  (n: number) => `Split into ${n} cards`,
-                )
+                run(async () => {
+                  const { kept, made } = splitByMeaning(card);
+                  const modulesOf = card.decks || [];
+                  const first = await sendOrKeep({ ...kept, lang: kept.lang || "" }, modulesOf);
+                  absorbSaved(first);
+                  const madeIds: string[] = [];
+                  for (const one of made) {
+                    const r = await sendOrKeep({ ...one, lang: one.lang || "" }, modulesOf);
+                    absorbSaved(r);
+                    if (r && r.card) madeIds.push(r.card.id);
+                  }
+                  /* Named, and with an Undo for the few seconds the message
+                     shows (0.763, the owner's 6a): a split makes cards for
+                     every student at once, and putting one back together by
+                     hand is slow. Undo writes the card's meanings back and
+                     takes away the cards the split made. Not offered where
+                     a save was only kept on this device for later: there is
+                     nothing on the server yet to take back. */
+                  const said = `${leadOf(card).ar} split into ${made.length + 1} cards`;
+                  const whole = first && first.card && madeIds.length === made.length;
+                  snack(said, "good", whole
+                    ? () => void run(async () => {
+                      absorbSaved(await sendOrKeep({ ...first.card, forms: formsOf(card), lang: first.card.lang || "" }, modulesOf));
+                      await API.deleteCards(madeIds);
+                      absorbDeleted(madeIds);
+                    }, `${leadOf(card).ar} is one card again`)
+                    : undefined);
+                })
               }
               onKeep={(card) =>
                 run(
                   async () => absorbSaved(await sendOrKeep({ ...card, together: true }, card.decks || [])),
-                  "Kept as one card",
+                  `${leadOf(card).ar} kept as one card`,
                 )
               }
             />
@@ -11400,9 +11468,58 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
           )}
 
+          {tab === "context" && (
+            <InContext
+              cards={onCards}
+              languages={taughtOn}
+              langOfCard={langOfCard}
+              busy={busy}
+              onLink={(card, word, line) =>
+                run(
+                  async () => {
+                    /* A link belongs where the words are. On a phrase card
+                       that is the card; on a conversation it is the turn
+                       that says them, because a scene has no text of its
+                       own and the session builder reads a line's own
+                       `uses` to know what it teaches. */
+                    const add = (had: string[] | undefined) => [
+                      ...new Set((had || []).concat([word.id])),
+                    ];
+                    absorbSaved(
+                      await saveNamed(
+                        line === null
+                          ? { ...card, uses: add(card.uses) }
+                          : {
+                              ...card,
+                              lines: linesOf(card).map((l: any, at: number) =>
+                                at === line ? { ...l, uses: add(l.uses) } : l
+                              ),
+                            },
+                        card.decks || []
+                      )
+                    );
+                    return { word, line };
+                  },
+                  (r: any) =>
+                    `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
+                )
+              }
+              onAddWord={(text, lang) =>
+                setEditing({ card: null, decks: [], lang: lang.id, draft: { ar: text } })
+              }
+              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
+            />
+          )}
+
+          {/* Modules, Cards and Word sets: one strip, and the three under it
+              as one set of panels, so a swipe shows the next coming in
+              (0.765). In context is not one of them. */}
+          {(tab === "decks" || tab === "cards" || tab === "wordsets") && (
+            <>
+            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
+            <TabPanels value={tab} render={(tab) => (<>
           {tab === "cards" && (
             <>
-              <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
               {newCardLang !== null && (
                 <Screen title="New card" onBack={() => setNewCardLang(null)}>
                   <LanguageRadio
@@ -11552,55 +11669,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </>
           )}
 
-          {tab === "context" && (
-            <InContext
-              cards={onCards}
-              languages={taughtOn}
-              langOfCard={langOfCard}
-              busy={busy}
-              onLink={(card, word, line) =>
-                run(
-                  async () => {
-                    /* A link belongs where the words are. On a phrase card
-                       that is the card; on a conversation it is the turn
-                       that says them, because a scene has no text of its
-                       own and the session builder reads a line's own
-                       `uses` to know what it teaches. */
-                    const add = (had: string[] | undefined) => [
-                      ...new Set((had || []).concat([word.id])),
-                    ];
-                    absorbSaved(
-                      await saveNamed(
-                        line === null
-                          ? { ...card, uses: add(card.uses) }
-                          : {
-                              ...card,
-                              lines: linesOf(card).map((l: any, at: number) =>
-                                at === line ? { ...l, uses: add(l.uses) } : l
-                              ),
-                            },
-                        card.decks || []
-                      )
-                    );
-                    return { word, line };
-                  },
-                  (r: any) =>
-                    `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
-                )
-              }
-              onAddWord={(text, lang) =>
-                setEditing({ card: null, decks: [], lang: lang.id, draft: { ar: text } })
-              }
-              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
-            />
-          )}
 
           {/* Word sets (0.689): a tab of their own beside Modules and Cards,
               where they were a row at the head of the Cards tab. Where no
               language switched on has one, Modules stands in for it. */}
           {tab === "wordsets" && setsHere && (
             <>
-              <ModulesOrCards tab={tab} onTab={setTab} withSets />
               {wordSetsTab()}
             </>
           )}
@@ -11647,7 +11721,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   }
                 />
               )}
-              <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
               {moduleAction && (
                 <Screen
                   title={
@@ -11916,6 +11989,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   );
                 }}
               />
+            </>
+          )}
+            </>)} />
             </>
           )}
 
@@ -12961,6 +13037,7 @@ function EveryonePeople({ me }: { me: string }) {
       />
       <SearchBox placeholder="Search everyone, in every space" aria-label="Search everyone, in every space"
         value={q} onChange={setQ} style={{ marginBottom: 14 }} />
+      <TabPanels value={view} render={(view) => (<>
       {data && view === "all" && (() => {
         const everyone = data.people.filter(match).slice().sort((a, b) => a.displayName.localeCompare(b.displayName));
         return (
@@ -13021,6 +13098,7 @@ function EveryonePeople({ me }: { me: string }) {
       })}
       </div>
       )}
+      </>)} />
     </>
   );
 }
@@ -13102,6 +13180,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
         onChange={(k) => setKind(k === "feedback" ? "feedback" : "cards")}
       />
       <Notice kind="error">{error}</Notice>
+      <TabPanels value={kind} render={(kind) => (<>
       {kind === "cards" ? (
         <>
           {!flags.length ? <Help>No reports in any space.</Help> : null}
@@ -13273,6 +13352,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
           )}
         </>
       )}
+      </>)} />
     </>
   );
 }

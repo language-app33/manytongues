@@ -56,6 +56,7 @@ import {
   Segmented,
   Stat,
   Switch,
+  TabPanels,
   Tabs,
   TileChoice,
   Tile,
@@ -346,6 +347,7 @@ const PLACES: Record<string, [string, string]> = {
   TileChoice: [PARTS, "One of a few, as tiles with a picture · a course's How much English"],
   MoreMenu: [PARTS, "Three dots, opening a menu of actions"],
   ModeSelector: [PARTS, "Choosing a mode · drawn nowhere yet"],
+  TabPanels: [PARTS, "What is under a row of tabs, one tab at a time"],
   Tabs: [PARTS, "A row of tabs"],
   Screen: [PARTS, "A full screen"],
   SpaceFrame: [PARTS, "The Teaching and Admin frame"],
@@ -1067,7 +1069,7 @@ export function ComponentGallery() {
         </V>
       </Row>
 
-      <Row name="Tabs" what="The tab strip. Handles role, aria-selected and aria-current.">
+      <Row name="Tabs" what="The tab strip, and TabPanels under it. Handles role, aria-selected and aria-current; a swipe across the panels changes tab.">
         <V label="tabs = [key, label, icon]" wide>
           <Tabs
             tabs={[["first", "First", "school"], ["second", "Second", "folder"], ["third", "Third", "tune"]]}
@@ -1075,6 +1077,7 @@ export function ComponentGallery() {
             onChange={setTab}
             label="A tab strip"
           />
+          <TabPanels value={tab} render={(k) => <Help>{`What the ${k} tab shows. Swipe across it on a phone: the next tab's comes in with the finger.`}</Help>} />
         </V>
       </Row>
 

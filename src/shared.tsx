@@ -11,7 +11,7 @@ import { installHow } from "./install-steps.ts";
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Card, Course, Module, ExerciseState, FlagKind, Form, Item, Lang, LangId, Millis, Parked } from "./types.ts";
 import { formsOf, leadOf, wordOf } from "./cards.ts";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, categoryLabel, dimValues, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
@@ -23,6 +23,7 @@ import { askLine, A_SENTENCE, blanksOn, cellTitle, CLIP_KINDS, combosOf, dimsSai
   rowsLine, tablesOn, tableTitle, unnamedOn } from "./card-facts.ts";
 import { colOf, foldJoined, NO_PARTNER, personAt, personsFor, personsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 import { isOffline, watchNet } from "./net.ts";
+import { BACK, LEVEL_OVER, LEVEL_TAB } from "./back-swipe.ts";
 import { dismissReach, holdReach, isUnreachable, reachState, releaseReach, retryReach, showReach, watchReach } from "./reach.ts";
 import type { ReachState } from "./reach.ts";
 import { isTenseForm, withTenses } from "./tense-skills.ts";
@@ -38,6 +39,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
+import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -921,9 +923,9 @@ export function Nudge({ icon, tone = "calm", children, action }: {
    section (0.753): one line, its first words in amber, and the way to fix
    it as a dotted button. Nudge's box is for a screen that is otherwise
    bare. */
-export function Heed({ lead, children, action }: { lead: Node; children?: Node; action?: Node }) {
+export function Heed({ lead, children, action, row }: { lead: Node; children?: Node; action?: Node; row?: boolean }) {
   return (
-    <div className="at-heed">
+    <div className={`at-heed${row ? " row" : ""}`}>
       <p className="at-hint at-heedtext"><b className="at-heedlead">{lead}</b>{children ? <> {children}</> : null}</p>
       {action ? <div className="at-heedact">{action}</div> : null}
     </div>
@@ -1126,6 +1128,26 @@ export const PlaceContext = createContext<Node>(null);
 /**
  * @param props  Each tab is [key, label, iconName].
  */
+/*
+ * The phone's back swipe (0.766): while `on`, this is something a back
+ * swipe backs out of, by calling `back` — the same thing its own Back or ✕
+ * does. Only the top one answers; see back-swipe.ts for the order.
+ */
+export function useBack(back: (() => void) | null | undefined, level = LEVEL_OVER, on = true) {
+  const fn = useRef(back);
+  fn.current = back;
+  /* Taken while drawing, which React does parent first. */
+  const at = useRef(0);
+  if (!at.current && BACK) at.current = BACK.nextSeq();
+  const live = on && !!back;
+  useEffect(() => {
+    if (!live || !BACK) return undefined;
+    return BACK.add(level, at.current, () => {
+      if (fn.current) fn.current();
+    });
+  }, [live, level]);
+}
+
 export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false }: {
   tabs: [string, string, string?][];
   value?: string;
@@ -1145,6 +1167,10 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
 }) {
   const slot = useContext(DockContext);
   const docked = !!(dock && slot);
+  /* From any tab of the bar at the foot but its first, a back swipe goes to
+     the first (0.766, the owner's 1a). */
+  const first = tabs.length ? tabs[0][0] : undefined;
+  useBack(() => first !== undefined && onChange(first), LEVEL_TAB, docked && first !== undefined && value !== first);
   const strip = useRef<HTMLDivElement | null>(null);
   /* A page's tabs are as wide as their names (0.754), so a long set runs
      past the edge and slides sideways. This brings the current tab into
@@ -1174,6 +1200,23 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       window.removeEventListener("resize", mark);
     };
   }, [docked, value, tabs.length]);
+  /* Swiping across the page changes tab too (0.761) — every page's tabs,
+     not the bar at the foot of the window. See tab-swipe.ts. The latest
+     tabs and handler are read at the moment of the swipe. */
+  const latest = useRef({ tabs, value, onChange });
+  latest.current = { tabs, value, onChange };
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    return swipeTabs(
+      el,
+      () => latest.current.tabs.map(([k]) => k),
+      () => latest.current.value,
+      /* Drawn at once: the swipe hands over from the content that slid in
+         to the tab's own in the same moment (0.765). */
+      (k) => flushSync(() => latest.current.onChange(k)),
+    );
+  }, [docked]);
   const body = (
     <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
@@ -1195,6 +1238,43 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
     </div>
   );
   return docked && slot ? createPortal(body, slot) : body;
+}
+
+/**
+ * A page's tab panels, under its `Tabs` (0.765): the current tab's, drawn
+ * by `render`. While a finger swipes towards another tab, that tab's is
+ * drawn too, beside it, so it comes in with the finger rather than
+ * appearing once the swipe is over; see tab-swipe.ts. When the swipe
+ * lands, the panel that came in is the one that stays — the same one, not
+ * drawn again.
+ *
+ * Everything that changes with the tab belongs inside `render`; what is
+ * above it stays still while the content slides. `render` is called for a
+ * tab that is not current while it is being swiped towards, so it reads
+ * the key it is given, never the screen's own state.
+ */
+export function TabPanels({ value, render, className = "" }: {
+  value: string;
+  render: (key: string) => Node;
+  className?: string;
+}) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [peeks, setPeeks] = useState<string[]>([]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    return tabPeeker(el, (keys) => flushSync(() => setPeeks(keys)));
+  }, []);
+  const keys = [value, ...peeks.filter((k) => k !== value)];
+  return (
+    <div ref={box} className={`at-tabpanels${className ? " " + className : ""}`}>
+      {keys.map((k) => (
+        <div key={k} role="tabpanel" data-tab={k} aria-label={k} hidden={k !== value}>
+          {render(k)}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /* --- Stat ---------------------------------------------------------
@@ -5038,6 +5118,8 @@ export function Popover({ className = "", children, onClose, ...rest }: {
   const ref: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
   const closing = useRef(onClose);
   closing.current = onClose;
+  /* An open menu is shut by a back swipe, as by a tap elsewhere (0.766). */
+  useBack(onClose);
   useEffect(() => {
     if (!closing.current) return undefined;
     const close = () => {
@@ -5098,12 +5180,56 @@ export function Popover({ className = "", children, onClose, ...rest }: {
  * loads — stays connected, so it still counts, which is right: it is
  * coming back.
  */
+/*
+ * The element is read from the screen's ref each time, never kept from when
+ * it opened (0.763). A screen draws once where it was written and then
+ * again at the app's root, so the element seen at opening is gone a moment
+ * later; kept, it made every open screen look stale here. The first Escape
+ * then dropped the screen from the stack and did nothing, and the chrome
+ * came back over a screen still open.
+ */
+const elOf = (entry: any): Element | null => (entry && entry.ref ? entry.ref.current : null);
 function reconcileScreens() {
   for (let i = SCREEN_STACK.length - 1; i >= 0; i--) {
-    const el = SCREEN_STACK[i].el;
+    const el = elOf(SCREEN_STACK[i]);
     if (el && !el.isConnected) SCREEN_STACK.splice(i, 1);
   }
   document.body.classList.toggle("at-screening", SCREEN_STACK.length > 0);
+  shutBehind();
+}
+
+/*
+ * What is under the open screen is out of reach while it is open (0.763).
+ *
+ * A screen covers the whole window, but the page under it was still there
+ * for the keyboard and a screen reader: Tab walked into it and a screen
+ * reader read it as if it were on top. So while a screen is open, the page
+ * (.at-wrap), the bar at the foot (.at-dock) and any screen beneath it are
+ * made inert. Only those: the banner, the message at the foot, a
+ * confirmation and a sheet all sit above a screen and must stay live — a
+ * message's Undo is pressed with a screen open.
+ */
+const SHUT: Set<Element> = new Set();
+function shutBehind() {
+  const topEl = SCREEN_STACK.length ? elOf(SCREEN_STACK[SCREEN_STACK.length - 1]) : null;
+  const root = topEl && topEl.isConnected ? topEl.parentElement : null;
+  const want: Set<Element> = new Set();
+  if (topEl && root) {
+    for (const child of Array.from(root.children)) {
+      if (child === topEl || child.contains(topEl)) continue;
+      if (child.matches(".at-wrap, .at-dock, .at-screen")) want.add(child);
+    }
+  }
+  for (const el of Array.from(SHUT)) {
+    if (want.has(el)) continue;
+    el.removeAttribute("inert");
+    SHUT.delete(el);
+  }
+  for (const el of want) {
+    if (SHUT.has(el) || el.hasAttribute("inert")) continue;
+    el.setAttribute("inert", "");
+    SHUT.add(el);
+  }
 }
 
 /*
@@ -5198,11 +5324,16 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   className?: string;
   fab?: ScreenFab | ScreenFab[] | null;
 }) {
-  const self: React.MutableRefObject<{ el: Element | null, close?: () => void }> = useRef({ el: null });
   /* The screen's own element, so the stack can be checked against the
      document rather than trusted. See reconcileScreens. */
   const elRef: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
+  const self: React.MutableRefObject<{ ref: React.MutableRefObject<HTMLDivElement | null> }> = useRef({ ref: elRef });
   const host = useAppHost();
+  /* What had the focus when the screen was asked for — the button that
+     opened it, usually. Read while drawing, before anything inside the
+     screen can take the focus, and given it back when the screen closes
+     (0.763). */
+  const opener: React.MutableRefObject<Element | null> = useRef(typeof document === "undefined" ? null : document.activeElement);
   /* It covers the page, so the page under it holds still. */
   usePageLock();
 
@@ -5236,20 +5367,39 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
 
   useEffect(() => {
     const me = self.current;
-    me.el = elRef.current;
+    const from = opener.current;
     SCREEN_STACK.push(me);
     reconcileScreens();
     return () => {
       const i = SCREEN_STACK.indexOf(me);
       if (i >= 0) SCREEN_STACK.splice(i, 1);
       reconcileScreens();
+      /* Back to what opened it, once the page is live again — unless the
+         focus has already gone somewhere on purpose, or what opened it has
+         gone too (a list's last item, decided). */
+      const now = document.activeElement;
+      if (from && from instanceof HTMLElement && from.isConnected && (!now || now === document.body)) from.focus();
     };
   }, []);
+
+  /* Once it is in its place at the app's root: counted again, so the page
+     under it is shut off from where it really is, and given the focus, so
+     the keyboard and a screen reader start inside it rather than on the
+     page behind (0.763). Not where something inside it has already taken
+     the focus — a search box that opens ready to type in. */
+  useEffect(() => {
+    if (!host) return;
+    reconcileScreens();
+    const el = elRef.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  }, [host]);
 
   /* The handler reads the latest onBack through a ref, so it is registered
      once rather than on every render of the parent. */
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
+  /* The phone's back swipe does what Back does (0.766). */
+  useBack(onBack);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -5277,7 +5427,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
      and no z-index of its own, so it is not a stacking context — mounting
      inside it escapes the space's layer while staying in the theme. */
   const view = (
-    <div className={`at-screen over${rise ? " rise" : ""}${fab ? " hasfab" : ""}${className ? " " + className : ""}`} ref={elRef} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
+    <div className={`at-screen over${rise ? " rise" : ""}${fab ? " hasfab" : ""}${className ? " " + className : ""}`} ref={elRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined}>
       <div className={`at-screenhead${actionBelow ? " below" : ""}`}>
         {onBack ? (
           <button className="at-back" onClick={onBack} aria-label={backLabel} title={backIcon === "back" ? undefined : backLabel}>
@@ -5565,6 +5715,8 @@ export function ConfirmModal({
       MODALS_OPEN = Math.max(0, MODALS_OPEN - 1);
     };
   }, [onCancel]);
+  /* A back swipe is Cancel, as Escape is (0.766). */
+  useBack(onCancel);
   usePageLock();
 
   /* Rendered at the app root, for the same reason a Screen is.
@@ -7162,6 +7314,7 @@ export function PickSheet({ title, lede, className = "", onClose, children }: {
   children?: Node;
 }) {
   usePageLock();
+  useBack(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

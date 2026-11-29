@@ -76,6 +76,38 @@ the width slides sideways. `counts` puts a number after a tab's name, only
 where it helps choose (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
 
+**A page's tabs can be swiped (0.761).** Swiping sideways across the page
+a strip belongs to moves to the next or previous tab, with no prop to set:
+the strip registers itself (`src/tab-swipe.ts`). Its page is the first box
+round the strip that holds something besides it, and the boxes round that
+which hold nothing else, so give the strip and its panels a shared parent.
+Tabs inside tabs: the innermost wins. Not the bar (`dock`). A swipe is left
+to whatever is under the finger in a text box, a select, anything that
+scrolls sideways or has `touch-action: none`/`pan-y`, and anything marked
+`data-noswipe` — use that on a new sideways gesture of your own.
+
+Since 0.764 the page follows the finger: everything after the strip in its
+page moves and fades with the drag (`[data-swiping]` in `index.css`), the
+current tab's underline slides towards the tab it would land on, and
+letting go a quarter of the way across, or a flick, finishes the change.
+Two things follow for anyone building a page with tabs: a bar pinned to
+the window from inside a panel would move with it (the card form's
+`.at-screenfoot` is left out by name, and a page with `.at-bulkfloat` up
+does not swipe), and a screen may be asked for the next tab a moment after
+the finger lifts, not at once.
+
+**Put the tabs' content in `TabPanels` (0.765).** Under the strip,
+`<TabPanels value={tab} render={(key) => …} />` draws the current tab's
+panel; while a finger swipes towards another tab, that tab's is drawn
+beside it and slides in with the finger, and when the swipe lands it is
+that same panel that stays. So `render` must read the key it is handed,
+never the screen's own tab state (shadowing the state's name with the
+parameter is the house way: `render={(tab) => …}`), and whatever changes
+with the tab belongs inside it. A screen that keeps every panel mounted
+and `hidden` (the card form) gets the same by marking each
+`role="tabpanel"` with `data-tab={key}`. A page with neither still swipes,
+without the preview.
+
 A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the
 Courses tab of a module in no course. CSS closes the gap between the name
