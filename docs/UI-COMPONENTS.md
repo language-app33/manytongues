@@ -96,6 +96,18 @@ the window from inside a panel would move with it (the card form's
 does not swipe), and a screen may be asked for the next tab a moment after
 the finger lifts, not at once.
 
+**Put the tabs' content in `TabPanels` (0.765).** Under the strip,
+`<TabPanels value={tab} render={(key) => …} />` draws the current tab's
+panel; while a finger swipes towards another tab, that tab's is drawn
+beside it and slides in with the finger, and when the swipe lands it is
+that same panel that stays. So `render` must read the key it is handed,
+never the screen's own tab state (shadowing the state's name with the
+parameter is the house way: `render={(tab) => …}`), and whatever changes
+with the tab belongs inside it. A screen that keeps every panel mounted
+and `hidden` (the card form) gets the same by marking each
+`role="tabpanel"` with `data-tab={key}`. A page with neither still swipes,
+without the preview.
+
 A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the
 Courses tab of a module in no course. CSS closes the gap between the name

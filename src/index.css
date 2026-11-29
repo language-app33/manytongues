@@ -4249,6 +4249,9 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-tabsq[data-swiping] .at-tabq.on::after { transform-origin: left center;
   transform: translateX(var(--swipe-line-x, 0px)) scaleX(var(--swipe-line-s, 1)); }
 .at-tabsq[data-swiping="move"] .at-tabq.on::after { transition: transform .18s ease-out; }
+/* The tab being swiped towards, drawn beside the current one (0.765).
+   tab-swipe.ts places it; this only lets a hidden panel be seen. */
+[role="tabpanel"][hidden][data-peek] { display:block; }
 @media (prefers-reduced-motion: reduce) {
   [data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) { transform:none; opacity:1; transition:none; }
   .at-tabsq[data-swiping] .at-tabq.on::after { transition:none; }

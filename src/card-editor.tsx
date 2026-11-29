@@ -11704,7 +11704,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onUnfill
     tell(names);
   });
   return (
-    <div ref={panel} role="tabpanel" aria-label={id} hidden={tab !== id}
+    <div ref={panel} role="tabpanel" data-tab={id} aria-label={id} hidden={tab !== id}
       onPointerDown={locked && onLockedTap ? (e) => { if (tapWouldChange(e.target)) onLockedTap(); } : undefined}>
       {before}
       <fieldset ref={box} className="at-cardlock" disabled={locked}>

@@ -11,7 +11,7 @@ import { installHow } from "./install-steps.ts";
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Card, Course, Module, ExerciseState, FlagKind, Form, Item, Lang, LangId, Millis, Parked } from "./types.ts";
 import { formsOf, leadOf, wordOf } from "./cards.ts";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, categoryLabel, dimValues, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
@@ -38,7 +38,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
-import { swipeTabs } from "./tab-swipe.ts";
+import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1187,7 +1187,9 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       el,
       () => latest.current.tabs.map(([k]) => k),
       () => latest.current.value,
-      (k) => latest.current.onChange(k),
+      /* Drawn at once: the swipe hands over from the content that slid in
+         to the tab's own in the same moment (0.765). */
+      (k) => flushSync(() => latest.current.onChange(k)),
     );
   }, [docked]);
   const body = (
@@ -1211,6 +1213,43 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
     </div>
   );
   return docked && slot ? createPortal(body, slot) : body;
+}
+
+/**
+ * A page's tab panels, under its `Tabs` (0.765): the current tab's, drawn
+ * by `render`. While a finger swipes towards another tab, that tab's is
+ * drawn too, beside it, so it comes in with the finger rather than
+ * appearing once the swipe is over; see tab-swipe.ts. When the swipe
+ * lands, the panel that came in is the one that stays — the same one, not
+ * drawn again.
+ *
+ * Everything that changes with the tab belongs inside `render`; what is
+ * above it stays still while the content slides. `render` is called for a
+ * tab that is not current while it is being swiped towards, so it reads
+ * the key it is given, never the screen's own state.
+ */
+export function TabPanels({ value, render, className = "" }: {
+  value: string;
+  render: (key: string) => Node;
+  className?: string;
+}) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [peeks, setPeeks] = useState<string[]>([]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    return tabPeeker(el, (keys) => flushSync(() => setPeeks(keys)));
+  }, []);
+  const keys = [value, ...peeks.filter((k) => k !== value)];
+  return (
+    <div ref={box} className={`at-tabpanels${className ? " " + className : ""}`}>
+      {keys.map((k) => (
+        <div key={k} role="tabpanel" data-tab={k} aria-label={k} hidden={k !== value}>
+          {render(k)}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /* --- Stat ---------------------------------------------------------
