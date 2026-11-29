@@ -620,7 +620,11 @@ async function readJson(store, key, opts = {}) {
    * "gone".
    */
   const raw = await store.get(key, { type: "text", consistency: opts.consistency || "strong" });
-  if (!raw) return null;
+  /* Only "not there" is absent (0.765; audit 0.601 #13, 0.759 #56). A file
+     of no length is a damaged record, not a missing one: read as absent, a
+     deck vanished from a student's material and an emptied list of courses
+     was written over with the one course made next. */
+  if (raw === null || raw === undefined) return null;
   try {
     return JSON.parse(raw);
   } catch (e) {
@@ -672,7 +676,7 @@ async function updateJson(store, key, change) {
        that cannot be read throws here too rather than being quietly
        replaced with whatever this call was about to write. */
     let current = null;
-    if (held && held.data) {
+    if (held) {
       try {
         current = JSON.parse(held.data);
       } catch (e) {
@@ -6737,6 +6741,22 @@ async function handle(req) {
       if (action === "admin-backup-manifest" || action === "admin-export-org-manifest" || action === "admin-org-usage") {
         const only = action === "admin-backup-manifest" ? "" : String(body.id || url.searchParams.get("id") || "");
         if (action !== "admin-backup-manifest" && !(await readJson(store, K.org(only)))) return json({ error: "no-space" }, 404);
+        /*
+         * What could not be read, said rather than skipped (0.765; audit
+         * 0.759 #44, #45). One damaged record used to fail the whole
+         * manifest, so no backup could be made of the healthy rest at the
+         * moment one was most wanted; and a practice document that would
+         * not read was left out of a file that then called itself
+         * complete. Now each is read on its own, and whatever fails is
+         * named in the manifest and on the screen.
+         */
+        /** @type {{ key: string, why: string }[]} */
+        const unread = [];
+        const readMany = (/** @type {string[]} */ keys) =>
+          Promise.all(keys.map((k) => readJson(store, k).catch(() => {
+            unread.push({ key: k, why: "unreadable" });
+            return null;
+          })));
         /* Personal decks and cards carry the space they were made in, so the
            space test alone keeps My space to this space. */
         const keep = (/** @type {any} */ rec) => !!rec && orgOf(rec) === only;
@@ -6749,7 +6769,7 @@ async function handle(req) {
           /** @type {(id: string) => string} */ keyOf,
           /** @type {(rec: any) => boolean} */ test = keep,
         ) =>
-          only ? (await readManyJson(store, ids.map(keyOf))).map((r, i) => (test(r) ? ids[i] : null)).filter((x) => x !== null) : ids;
+          only ? (await readMany(ids.map(keyOf))).map((r, i) => (test(r) ? ids[i] : null)).filter((x) => x !== null) : ids;
         const handles = /** @type {string[]} */ (await pick(await readIndex(store, "users"), K.user, keepMember));
         /* Former accounts: their cards stay live for students, so they stay
            in the backup too, with their list of cards and their numbers
@@ -6767,23 +6787,23 @@ async function handle(req) {
         const flagIds = /** @type {string[]} */ (await pick(await readIndex(store, "flags"), K.flag));
         /* And the spaces, with every address each has had (0.542). */
         const orgIds = only ? [only] : await readIndex(store, "orgs");
-        const orgDocs = (await readManyJson(store, orgIds.map((id) => K.org(id)))).filter(Boolean);
+        const orgDocs = (await readMany(orgIds.map((id) => K.org(id)))).filter(Boolean);
         const slugNames = [...new Set(orgDocs.flatMap((o) => [o.slug].concat(o.formerSlugs || [])).filter(Boolean))];
 
         /* Card ids come from each owner's list rather than a global index,
            which is where they actually live — and, for one space, from its
            decks too, which can hold an App admin's card. */
-        const cardLists = await readManyJson(store, owners.map((h) => K.myCards(h)));
+        const cardLists = await readMany(owners.map((h) => K.myCards(h)));
         /* Every deck's cards, for the whole site as for one space: a card
            can be in a deck and on nobody's list. */
-        const moduleCards = (await readManyJson(store, moduleIds.map((id) => K.deck(id)))).flatMap((d) => (d && d.cardIds) || []);
+        const moduleCards = (await readMany(moduleIds.map((id) => K.deck(id)))).flatMap((d) => (d && d.cardIds) || []);
         const cardIds = /** @type {string[]} */ (await pick([...new Set(cardLists.flatMap((l) => l || []).concat(moduleCards))], K.card));
 
         /* Clip hashes are only discoverable from the cards that use them, so
            the cards have to be read to know what a complete backup contains.
            Only the hashes are kept here; the bytes travel in their own
            chunks. */
-        const cards = await readManyJson(store, cardIds.map((id) => K.card(id)));
+        const cards = await readMany(cardIds.map((id) => K.card(id)));
 
         /* A teacher's numbers and their clock, which belong to no deck and
            are therefore reachable from nothing above. Their recordings are
@@ -6792,7 +6812,7 @@ async function handle(req) {
            the backup to be complete. */
         const systemKeyLists = await Promise.all(owners.map((h) => systemKeysOf(store, h)));
         const systemKeys = systemKeyLists.flat();
-        const systems = systemKeys.length ? await readManyJson(store, systemKeys) : [];
+        const systems = systemKeys.length ? await readMany(systemKeys) : [];
         const clipHashes = [
           ...new Set(
             cards
@@ -6802,12 +6822,14 @@ async function handle(req) {
           ),
         ];
         /* And the pictures, reachable the same way: only from the cards. */
-        const imageHashes = [...new Set(cards.filter(Boolean).flatMap(imagesOfCard))];
+        const imageHashes = [...new Set(cards.filter(Boolean).flatMap(imagesOfCard)
+          /* And each space's logo, which no card names (0.765; audit 0.759 #47). */
+          .concat(orgDocs.map((o) => o.logo).filter((h) => /^[a-f0-9]{64}$/.test(String(h || "")))))];
 
         /* Key hashes, so that restoring a backup leaves everyone's existing
            sign-in key working. The keys themselves are not stored anywhere
            and cannot be part of a backup. */
-        const users = await readManyJson(store, handles.map((h) => K.user(h)));
+        const users = await readMany(handles.map((h) => K.user(h)));
         const keyHashes = users.filter(Boolean).map((u) => u.keyHash).filter(Boolean);
 
         /* Each person's practice (0.583; docs/PLAN-space-backup.md, 3), and
@@ -6824,7 +6846,10 @@ async function handle(req) {
         if (action !== "admin-org-usage") {
           for (const u of users) {
             if (!u || !u.keyHash) continue;
-            const text = await readSyncDoc(u.keyHash).catch(() => null);
+            const text = await readSyncDoc(u.keyHash).catch(() => {
+              unread.push({ key: `progress:${u.handle}`, why: "unreadable" });
+              return null;
+            });
             if (text == null) continue;
             progressHandles.push(u.handle);
             /** @type {any} */
@@ -6938,6 +6963,8 @@ async function handle(req) {
             /* Repeated so a chunk can be fetched without the client having to
                reconstruct which keys were in it. */
             plan: chunks,
+            /* Records named but not readable when the manifest was made. */
+            unread,
           },
         });
       }
@@ -6955,24 +6982,37 @@ async function handle(req) {
           if (!u || !u.keyHash) return null;
           return kind === "progress" ? readSyncDoc(u.keyHash) : readSyncAudio(u.keyHash, id || "");
         };
+        /* Each key on its own, so one record that will not read is named
+           rather than failing the chunk and with it the whole file, or
+           being quietly left out of it (0.765; audit 0.759 #44, #45). */
+        /** @type {{ key: string, why: string }[]} */
+        const unread = [];
         const values = await Promise.all(
           keys.map((/** @type {string} */ k) =>
-            k.startsWith("progress:") || k.startsWith("paudio:")
+            (k.startsWith("progress:") || k.startsWith("paudio:")
               ? fromSync(k)
               : k.startsWith("clip:") || k.startsWith("image:")
-              ? store.get(k, { type: "text" }).catch(() => null)
+              ? store.get(k, { type: "text" })
               : readJson(store, k)
+            ).catch(() => {
+              unread.push({ key: k, why: "unreadable" });
+              return undefined;
+            })
           )
         );
         /** @type {Record<string, any>} */
         const records = {};
         keys.forEach((/** @type {string} */ k, /** @type {number} */ i) => {
           if (values[i] !== null && values[i] !== undefined) records[k] = values[i];
+          /* Asked for and not there: a list never written (a teacher with
+             no numbers), or deleted since the manifest. Named, so Verify
+             can tell it from a record taken out of the file. */
+          else if (values[i] === null) unread.push({ key: k, why: "absent" });
         });
         /* A digest of what this chunk actually contains, so a finished file
            can be checked against its own manifest later. */
         const digest = sha(JSON.stringify(records));
-        return json({ ok: true, records, digest, found: Object.keys(records).length });
+        return json({ ok: true, records, digest, found: Object.keys(records).length, unread });
       }
 
       /* Putting a backup back (0.583; docs/PLAN-space-backup.md, B5): the

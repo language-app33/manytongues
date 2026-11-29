@@ -1311,6 +1311,13 @@ async function buildFromManifest(manifest: any, onProgress: (done: number, total
     ),
     chunks: (whole.chunks || []).filter((c: any) => kinds.has(c.kind)),
     bytes: Object.fromEntries(Object.entries(whole.bytes || {}).filter(([k]) => kinds.has(k))),
+    /* Every key the file is meant to hold, chunk by chunk (0.765; audit
+       0.759 #43): what lets Verify say exactly what is missing and
+       recompute each chunk's digest, rather than count six kinds. */
+    plan: plan.map((c: any) => ({ id: c.id, kind: c.kind, keys: c.keys })),
+    /* What the server could not read while it listed the file's contents,
+       for the parts this file holds. */
+    unread: (whole.unread || []).filter((u: any) => plan.some((c: any) => c.keys.includes(u.key)) || chosen.some((p) => p.prefixes.some((x: string) => String(u.key).startsWith(x)))),
   };
   return writeFile(kept, plan, API.backupChunk, parts, onProgress);
 }
@@ -1362,6 +1369,8 @@ async function writeFile(
   extra: Record<string, any> = {}
 ) {
   const digests: Record<string, string> = {};
+  /* What the server could not read, said in the file and on the screen. */
+  const unread: { key: string; why: string }[] = [...(kept.unread || [])];
   const seen = new Set<string>();
   const refs = { decks: new Set<string>(), clips: new Set<string>() };
   const counts: Record<string, number> = {
@@ -1405,6 +1414,7 @@ async function writeFile(
       const r = await fetchChunk(chunk.keys);
       const records = r.records || {};
       digests[chunk.id] = r.digest;
+      for (const u of r.unread || []) if (!unread.some((x) => x.key === u.key)) unread.push(u);
       for (const [key, value] of Object.entries<any>(records)) {
         seen.add(key);
         for (const prefix of Object.keys(counts)) if (key.startsWith(prefix)) counts[prefix] += 1;
@@ -1423,9 +1433,9 @@ async function writeFile(
   await Promise.all(Array.from({ length: Math.min(BACKUP_CONCURRENCY, plan.length || 1) }, worker));
   flush();
 
-  blob = new Blob([blob, `},"digests":${JSON.stringify(digests)}}`], { type: "application/json" });
+  blob = new Blob([blob, `},"digests":${JSON.stringify(digests)},"unread":${JSON.stringify(unread)}}`], { type: "application/json" });
 
-  const problems = [];
+  const problems = [...unreadProblems(unread)];
   const expect = [
     ["users", "user:", kept.counts && kept.counts.users],
     ["courses", "course:", kept.counts && kept.counts.courses],
@@ -1646,6 +1656,52 @@ const LEFT_BECAUSE: Record<string, string> = {
 /* Reasons that are about a person, which the report lists by name. */
 const ABOUT_PEOPLE = new Set(["kept", "key-changed", "not-member", "deleted", "other-person"]);
 
+/* What a record is, said as a person would say it. */
+const KIND_NAMES: [string, string, string][] = [
+  ["progress:", "person's practice", "people's practice"],
+  ["paudio:", "practice recording", "practice recordings"],
+  ["user:", "account", "accounts"],
+  ["key:", "sign-in key", "sign-in keys"],
+  ["course:", "course", "courses"],
+  ["deck:", "module", "modules"],
+  ["card:", "card", "cards"],
+  ["cards:", "module's list of cards", "modules' lists of cards"],
+  ["mycards:", "teacher's list of cards", "teachers' lists of cards"],
+  ["numsys:", "number system", "number systems"],
+  ["timesys:", "clock", "clocks"],
+  ["mysystems:", "teacher's list of numbers", "teachers' lists of numbers"],
+  ["flag:", "reported problem", "reported problems"],
+  ["clip:", "recording", "recordings"],
+  ["image:", "picture", "pictures"],
+  ["org:", "space", "spaces"],
+  ["former:", "list of former members", "lists of former members"],
+  ["gone:", "former account", "former accounts"],
+  ["slug:", "space address", "space addresses"],
+];
+const kindOf = (key: string) => KIND_NAMES.find(([p]) => key.startsWith(p));
+/* "3 pictures, 1 person's practice (sam)": counts by kind, naming people. */
+function describeKeys(keys: string[]) {
+  const by = new Map<string, string[]>();
+  for (const k of keys) {
+    const kind = kindOf(k);
+    const label = kind ? kind[0] : "other";
+    by.set(label, (by.get(label) || []).concat([k]));
+  }
+  return [...by.entries()].map(([prefix, ks]) => {
+    const kind = KIND_NAMES.find(([p]) => p === prefix);
+    const name = kind ? (ks.length === 1 ? kind[1] : kind[2]) : ks.length === 1 ? "other record" : "other records";
+    const who = prefix === "progress:" ? ` (${ks.map((k) => k.split(":")[1]).join(", ")})` : "";
+    return `${ks.length} ${name}${who}`;
+  }).join(", ");
+}
+/* What the server could not read while the file was made. */
+function unreadProblems(unread: { key: string; why: string }[]) {
+  /* "absent" is a record the plan named that does not exist, which is
+     ordinary (a teacher who has written no numbers) and not a problem. */
+  const bad = unread.filter((u) => u.why === "unreadable").map((u) => u.key);
+  return bad.length ? [`Could not be read on the server, so not in this file: ${describeKeys(bad)}.`] : [];
+}
+
 /* What a finished file says about itself, checked against what it holds. */
 export function verifyBackup(file: any) {
   const problems = [];
@@ -1654,6 +1710,17 @@ export function verifyBackup(file: any) {
   const rec = file.records || {};
   const has = includedIn(file);
   if (m.version !== 1) problems.push(`Made by a different version (${m.version}).`);
+
+  /* A file that lists what it should hold (0.765) is held to every key of
+     it, of every kind: sign-in keys, pictures and spaces included, which a
+     count of six kinds never looked at (audit 0.759 #43). */
+  const unread: { key: string; why: string }[] = Array.isArray(file.unread) ? file.unread : Array.isArray(m.unread) ? m.unread : [];
+  problems.push(...unreadProblems(unread));
+  if (Array.isArray(m.plan)) {
+    const excused = new Set(unread.map((u) => u.key));
+    const missing = m.plan.flatMap((c: any) => (c.keys || []).filter((k: string) => !(k in rec) && !excused.has(k)));
+    if (missing.length) problems.push(`Missing from the file: ${describeKeys(missing)}.`);
+  }
 
   const count: (prefix: string) => number = (prefix) => Object.keys(rec).filter((k) => k.startsWith(prefix)).length;
   const expect = [
@@ -1692,6 +1759,39 @@ export function verifyBackup(file: any) {
     problems.push(`${danglingClips} recording(s) are referenced but missing.`);
   }
   return problems;
+}
+
+/*
+ * Whether each part of the file is still what the server sent (0.765;
+ * audit 0.759 #43). Every chunk's digest has been written into the file
+ * since backups began, and nothing ever read it, so a recording whose
+ * sound was replaced, or a practice document emptied, passed. A file made
+ * before it listed its keys cannot be checked this way and says nothing.
+ */
+export async function verifyDigests(file: any): Promise<string[]> {
+  const m = (file && file.manifest) || {};
+  const rec = (file && file.records) || {};
+  const digests = (file && file.digests) || {};
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (!Array.isArray(m.plan) || !subtle) return [];
+  const changed: string[] = [];
+  for (const c of m.plan) {
+    const want = digests[c.id];
+    if (!want) continue;
+    const held: Record<string, any> = {};
+    for (const k of c.keys || []) if (k in rec && rec[k] !== null && rec[k] !== undefined) held[k] = rec[k];
+    const bytes = new TextEncoder().encode(JSON.stringify(held));
+    const hex = [...new Uint8Array(await subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== want) changed.push(...Object.keys(held));
+  }
+  return changed.length ? [`Changed since it was made: a part holding ${describeKeys(changed)}.`] : [];
+}
+
+/* Both checks, as Verify and Restore show them. */
+export async function checkBackupFile(file: any): Promise<string[]> {
+  const problems = verifyBackup(file);
+  if (problems[0] === "Not a backup file.") return problems;
+  return problems.concat(await verifyDigests(file));
 }
 
 /* ------------------------------------------------------------------
@@ -3866,7 +3966,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                       if (!f) return;
                       try {
                         const parsed = JSON.parse(await f.text());
-                        const problems = verifyBackup(parsed);
+                        const problems = await checkBackupFile(parsed);
                         setBackup({
                           state: problems.length ? "bad" : "good",
                           counts: parsed.manifest && parsed.manifest.counts,
@@ -4361,7 +4461,15 @@ function BackupScreen({
   const total = shown && shown.bytes ? partsChosen(chosen).reduce((n, p) => n + partBytes(shown, p), 0) : null;
   const nothing = !chosen.length;
   const refused = restoring && file ? doorRefusal(file, door) : "";
-  const problems = restoring && file ? verifyBackup(file) : [];
+  /* The digests are checked a moment later; until then, the rest. */
+  const [changed, setChanged] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    setChanged([]);
+    if (restoring && file) verifyDigests(file).then((p) => live && setChanged(p), () => {});
+    return () => { live = false; };
+  }, [restoring, file]);
+  const problems = restoring && file ? verifyBackup(file).concat(changed) : [];
   const options = file ? restoreOptionsFor(file, door, { bringBack, keepSpaceCard, newSlugs }) : null;
 
   const check = async (choices: { bringBack?: string[]; keepSpaceCard?: boolean; newSlugs?: Record<string, string> } = {}) => {

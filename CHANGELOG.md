@@ -8,6 +8,44 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.765 — 29 November 2026
+
+**A backup tells the truth about itself.** The first batch of fixes from
+the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`, findings
+43, 44, 45 and 47). Nothing changes for students or teachers; this is for
+whoever makes and keeps the backups.
+
+- **Verify a backup now checks everything the file should hold.** It
+  used to count six kinds of record, so a file with every sign-in key,
+  picture and space taken out of it, or with a recording's sound
+  replaced, was called complete. Now a file lists every record it is meant
+  to hold, and Verify names whatever is missing ("Missing from the file:
+  12 sign-in keys, 3 pictures") and whatever has changed since it was made
+  ("Changed since it was made: a part holding 1 recording"). Restore shows
+  the same before anything is written.
+- **Something the server cannot read is named, not left out.** A
+  person's practice or a picture that would not read was skipped, and the
+  file still said it was complete. Now the screen and the file both say
+  "Could not be read on the server, so not in this file: 1 person's
+  practice (sam)".
+- **One damaged record no longer stops the backup.** A half-written card
+  made the whole backup fail, at the moment one was most wanted. Now the
+  rest is backed up and the damaged record is named.
+- **A space's logo is in the backup.** No card names it, so it was left
+  out, and a restored space came back without it.
+- **An emptied record is treated as damaged, never as missing.** A file
+  left empty by a failing disk was read as "never written": a module
+  vanished from students' material, which their devices take as
+  withdrawn. Now the request fails and is tried again, as it does for any
+  other record that cannot be read.
+
+Trade-off: files made from now on are a little larger, because they list
+every record they hold. Files made before this release are checked as
+before; they cannot be checked against their contents in the new way.
+
+To check by hand: make a backup in Super admin and verify it; it should
+say it is complete.
+
 ## 0.764 — 29 November 2026
 
 **The page follows your finger when you swipe between tabs.** A swipe

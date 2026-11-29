@@ -10429,3 +10429,27 @@ which within the message's few seconds is nothing.
 
 Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
 were offered and declined.
+
+## A backup lists what it should hold, and what it could not read (0.765)
+
+From the stability audit of 0.759 (findings 43–45, 47; the owner's 1a).
+The file now carries the manifest's whole `plan` (every key, chunk by
+chunk) and an `unread` list, at the end beside `digests`. `verifyBackup`
+holds a file with a plan to every key in it, so it covers every kind
+without a count per kind; `verifyDigests` recomputes each chunk's SHA-256
+over the records it holds, in plan order, which is the string the server
+digested (JSON round-trips it exactly). It is async, so the restore screen
+runs it in an effect and shows its result a moment after the rest.
+
+The manifest and `admin-backup-chunk` read each key on its own: an
+unreadable one is listed as `unreadable` and the backup goes on. A planned
+key that does not exist is `absent`, which is ordinary (a teacher with no
+numbers has no `mysystems:` record) and is not a problem; it only stops
+Verify from calling that key missing. Files from before keep the old
+checks: there is nothing in them to check against.
+
+`readJson` and `updateJson` treat an empty string as unreadable, not as
+absent (0.601 #13). Nothing writes an empty record, so this only changes
+what a damaged file does: a 500 the device retries, rather than an answer
+missing a deck.
+
