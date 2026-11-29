@@ -5122,6 +5122,10 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
    * of what "unique" means here, said while the teacher is still looking
    * at it rather than by a refusal at save.
    */
+  /* Whether the teacher said the card's own word needs no vowel marks
+     (0.770). Only ever true while the word has none: marks written in
+     undo it, so a word that loses them again is asked about again. */
+  const [noMarksSaid, setMarksNotNeeded] = useState<boolean>(() => !!(card && (card as any).marksNotNeeded === true));
   const savedRef = useMemo(() => cardRef(card), [card]);
   const [ref, setRef] = useState<string>(savedRef);
   const [refOpen, setRefOpen] = useState<boolean>(!savedRef);
@@ -6414,6 +6418,8 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
       return found ? found.label : id;
     })(),
     aside,
+    marksNotNeeded: noMarksSaid && worded && !!lang.marks && !!String((main || {}).ar || "").trim() && !hasMarks(String((main || {}).ar || ""), lang),
+    setMarksNotNeeded,
     chooseCategory,
     standsIn,
     needsName,
@@ -7274,7 +7280,10 @@ function PillText({ text }: { text: string }) {
   );
 }
 
-function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, setOnly = false, made = "", part, children }: {
+function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, onMarksNotNeeded, setOnly = false, made = "", part, children }: {
+  /** Read: the teacher says the card's word needs no vowel marks, saved
+      at once (0.770, the owner's 1a and 3a). */
+  onMarksNotNeeded?: () => void;
   /** "Made by … · last changed by …" (0.711), under the heading; empty while creating. */
   made?: string;
   /**
@@ -7327,7 +7336,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
      word's own box gives while editing. One amber line under the word and
      a link to write them in, with no heading (0.760, the owner's 6a). */
   const leadAr = String(lead.ar || "");
-  const unmarked = locked && !!lang.marks && !sentence && !scene && !!leadAr.trim() && !hasMarks(leadAr, lang);
+  const unmarked = locked && !!lang.marks && !sentence && !scene && !!leadAr.trim() && !hasMarks(leadAr, lang) && !word.marksNotNeeded;
   return (
     <>
     {top && unmarked && lang.marks && (
@@ -7335,6 +7344,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
         <p className="at-formneed unmet">
           {`No ${lang.marks.name} yet.`}
           {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>Add them</Pressable></> : null}
+          {onEdit && onMarksNotNeeded ? <>{" · "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>Not needed</Pressable></> : null}
         </p>
       </div>
     )}
@@ -8185,7 +8195,9 @@ export const baseName = (spec: VerbSpec | null): string =>
  * there is a single answer to record, and beside the word it is of once
  * there are two. Whoever draws the heading has to know the count.
  */
-function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, drillsTranslit, blanks, onRemoveBlank, onChange, more = false, required = false, plain = false, children }: {
+function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, drillsTranslit, blanks, onRemoveBlank, onChange, more = false, required = false, plain = false, marksNotNeeded = false, children }: {
+  /** The teacher said this word needs no vowel marks (0.770): no warning. */
+  marksNotNeeded?: boolean;
   /** The one form on the Basic tab: no heading row over it, and each
       answer's parts headed instead — see ScriptAnswers' `headed`. */
   plain?: boolean;
@@ -8359,7 +8371,7 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
           Said rather than refused: some words need none. Not on a
           sentence, which students are shown bare from the start. */}
       {/* Read, said instead under "to improve" (0.732). */}
-      {!blanks && !locked && lang.marks && String(f.ar || "").trim() && !hasMarks(String(f.ar), lang) && (
+      {!blanks && !locked && !marksNotNeeded && lang.marks && String(f.ar || "").trim() && !hasMarks(String(f.ar), lang) && (
         <p className="at-formneed unmet" data-el="editor-no-marks">
           Written without {lang.marks.name}. Students see a word with its {lang.marks.name} while
           they learn what it means, then without them — so with none written here, they never see
@@ -8839,6 +8851,7 @@ function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCop
       onRemoveBlank={takeOff}
       more={pronouns}
       required={i === 0 && !word.standsIn}
+      marksNotNeeded={i === 0 && !!word.marksNotNeeded}
       plain={bare}
       onChange={(patch) => (i < 0 && onFill ? onFill({ ...f, ...patch }) : setForm(i, { ...f, ...patch }))}
     >
@@ -10382,6 +10395,9 @@ export function writtenCard({ word, talk, shape, chosen }: {
        by name. A conversation is not borrowed by anybody — its turns are
        the lesson — so it carries none. */
     ref: scene ? "" : refName,
+    /* And that its word needs no vowel marks, where the teacher said so
+       and it still has none (0.770). Absent otherwise, which clears it. */
+    ...(shape === "word" && word.marksNotNeeded ? { marksNotNeeded: true } : null),
     /* And the renames the teacher said should follow the name into every
        other card. The editor holds one card and saves one card; this is
        what it hands the screen that holds the rest. */
@@ -11614,6 +11630,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
  */
 export function byTab(written: ReturnType<typeof writtenCard>, clue: string, capitals: boolean | null, advanced = true): Record<CardTab, string> {
   const { forms, name, category, decks: modules, examples, uses, sentence, note, stripped, drill, fills, ref, spread, scene } = written;
+  const marksNotNeeded = !!(written as Record<string, any>).marksNotNeeded;
   const all = forms as Record<string, any>[];
   const elsewhere = ["ask", "lend", "tenses", "agrees", "wish", DESC, DESC_EN];
   const bare = all.map((f) => {
@@ -11626,7 +11643,7 @@ export function byTab(written: ReturnType<typeof writtenCard>, clue: string, cap
   const described = all.map((f) => [f[DESC], f[DESC_EN]]);
   const { sceneKind, ...sceneRest } = scene || ({} as Record<string, any>);
   return {
-    overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described]),
+    overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described, ...(marksNotNeeded ? ["no marks"] : [])]),
     content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, uses, sentence, note, scene ? sceneRest : null]),
     sentences: JSON.stringify([fills, ref, spread, stripped, blanks]),
     more: JSON.stringify([clue, capitals, advanced ? described : null]),
@@ -12008,6 +12025,24 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   };
   /* Whether there is a connection, for the line above the first field. */
   const offline = useOffline();
+  /* "Not needed" beside "Add them" on a card being read (0.770): the word
+     is marked as needing no vowel marks and the card saved straight away,
+     once the draft carries the mark. Its ID and groups are saved the same
+     way, at once, so a published card gains no unpublished changes. */
+  const [markSaving, setMarkSaving] = useState(false);
+  const sayMarksNotNeeded = () => {
+    word.setMarksNotNeeded(true);
+    setMarkSaving(true);
+  };
+  useEffect(() => {
+    if (!markSaving || !word.marksNotNeeded) return;
+    setMarkSaving(false);
+    if (!busy && canSave && changed) save();
+    else {
+      word.setMarksNotNeeded(false);
+      snack("Couldn't save that just now. Try again in a moment.", "warn");
+    }
+  }, [markSaving, word.marksNotNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* The tabs. Always opened on the first, which says what the card is. */
   const [tab, setTab] = useState<CardTab>("overview");
@@ -12195,6 +12230,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
+              onMarksNotNeeded={locked && shape === "word" ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}
               part="top"

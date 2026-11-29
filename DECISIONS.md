@@ -10538,7 +10538,24 @@ Checked on an emulated phone by wrapping CloseWatcher and asking the
 newest one to close, which is what the platform does on a swipe; Chrome's
 animation itself cannot be seen there, so that wants a real phone.
 
-## The question on screen is settled by every way out (0.770)
+## A word can need no vowel marks, said beside its ID (0.770)
+
+A card whose word had no harakat or niqqud said "No harakat yet. Add them"
+for ever, even for a word that needs none (ماما). The owner chose a "Not
+needed" link beside Add them (1a, 3a), saved at once, and nothing on the
+card once it is said (2a); no Undo of its own (4: "is there really a
+need?"), because writing marks in undoes it.
+
+`marksNotNeeded` is a card field, not a form field, and it sits with
+`fills` and `ref` outside the two versions: on a published card the
+editor's save goes into the changes, and a teacher's note about the card
+should not leave a version waiting to be published. It is written only
+where a save says yes or no, so a screen that does not ask keeps it. The
+editor sends it only while the word still has no marks, so marks written
+in clear it on the next save. Not in `seenByStudents`, since students are
+never shown it.
+
+## The question on screen is settled by every way out (0.771)
 
 From the stability audit of 0.759 (findings 1–6; 0.601 #1, #5, #6, #18;
 the owner's 1a). `applyGrade` was split: `settle(requeue)` is the marking

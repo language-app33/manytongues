@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.770 — 29 November 2026
+## 0.771 — 29 November 2026
 
 **An answer the app has marked is kept, however the session ends.** The
 second batch of fixes from the stability audit of 0.759
@@ -47,6 +47,22 @@ gone when you come back, because the answer has already been recorded.
 To check by hand on a real phone: answer a question, put the app away
 for a minute, come back: the next question is up and the answer shows on
 Progress.
+
+## 0.770 — 29 November 2026
+
+**A word that needs no vowel marks can say so.** A card whose word had
+no harakat (or, in Hebrew, no niqqud) said "No harakat yet. Add them" for
+ever, even for a word like ماما that needs none.
+
+- **The line now reads "No harakat yet. Add them · Not needed".** Tapping
+  Not needed saves the card straight away and the line goes, with nothing
+  in its place. On a published card it leaves no changes waiting to be
+  published.
+- **The warning in Edit goes too** for that word.
+- **Writing harakat in undoes it**, so if they are ever taken out again
+  the line comes back. There is no separate Undo.
+- Only for a word or phrase card's own word; the other forms under it are
+  unchanged.
 
 ## 0.769 — 29 November 2026
 
