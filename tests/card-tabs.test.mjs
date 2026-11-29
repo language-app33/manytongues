@@ -14,10 +14,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { buildOnce } from "./helpers.mjs";
+import { CORPUS, MODULES, POOL } from "./card-corpus.mjs";
+import { LANGUAGES } from "../src/languages.ts";
 
 const built = await buildOnce(["card-editor.tsx"]);
-const { byTab, tabsFor } = await import(path.join(built, "card-editor.js"));
+const { byTab, readTabs, tabsFor, CardEditor } = await import(path.join(built, "card-editor.js"));
+
+/** The tab strip of the card screen, as drawn, read or being edited. */
+const tabsDrawn = (/** @type {Record<string, any>} */ card, /** @type {boolean} */ locked) => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const markup = renderToStaticMarkup(React.createElement(CardEditor, {
+      card, lang: LANGUAGES[card.lang], modules: MODULES, inModules: card.decks || [], allCards: POOL,
+      onSave() {}, onClose() {}, onUnlock() {}, locked,
+    }));
+    return [...markup.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)/g)].map((m) => m[1]).join("|");
+  } finally {
+    console.error = quiet;
+  }
+};
 
 test("each kind of card shows exactly its tabs, in order", () => {
   const names = (/** @type {boolean} */ advanced, /** @type {string} */ shape) =>
@@ -26,6 +45,29 @@ test("each kind of card shows exactly its tabs, in order", () => {
   assert.equal(names(true, "word"), "Basic|Content|In sentences|More|Exercises");
   assert.equal(names(true, "sentence"), "Basic|Content|Blanks|Exercises");
   assert.equal(names(true, "scene"), "Basic|Content|Exercises");
+});
+
+/* Read, every card is one page and its exercises (0.760, the owner's 1a
+   and 8b); editing keeps the tabs above, which the test before this one
+   holds. The card screen picks readTabs while locked, whatever the card. */
+test("a card being read shows Card and Exercises, whatever kind it is", () => {
+  const names = readTabs().map((/** @type {string[]} */ t) => t[1]).join("|");
+  assert.equal(names, "Card|Exercises");
+  assert.deepEqual(readTabs().map((/** @type {string[]} */ t) => t[0]), ["overview", "exercises"],
+    "Card is the first editing tab's panel, so opening Edit lands on Basic");
+  for (const [advanced, shape] of [[false, "word"], [true, "word"], [true, "sentence"], [true, "scene"]]) {
+    const editing = tabsFor(/** @type {boolean} */ (advanced), /** @type {string} */ (shape)).map((/** @type {string[]} */ t) => t[0]);
+    for (const [id] of readTabs()) assert.ok(editing.includes(id), `${shape}: ${id} is a tab while editing too`);
+  }
+});
+
+test("every card in the corpus reads as Card and Exercises, and edits with its old tabs", () => {
+  for (const { what, card } of CORPUS) {
+    assert.equal(tabsDrawn(card, true), "Card|Exercises", `${what}, read`);
+    const editing = tabsDrawn(card, false);
+    assert.ok(/^Basic\|/.test(editing) && editing.endsWith("|Exercises") && editing !== "Card|Exercises",
+      `${what}, edited: ${editing}`);
+  }
 });
 
 /** A card as writtenCard emits it, with something in every field. */

@@ -5588,7 +5588,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
      with it, so a keyboard or a screen reader would be left at the top of
      the page. Its place in the list is remembered, and once the list has
      settled the card now in that place takes the focus: the next one to
-     decide (0.760, the owner's 7a). */
+     decide (0.761, the owner's 7a). */
   const [list, setList] = useState<HTMLUListElement | null>(null);
   const [left, setLeft] = useState<HTMLParagraphElement | null>(null);
   const decidedAt = useRef<number | null>(null);
@@ -5607,7 +5607,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
   return (
     <Screen title="More than one meaning" onBack={onClose}>
       {/* Two lines, one per answer, rather than a paragraph to read before
-          the first card (0.760, the owner's 5a). */}
+          the first card (0.761, the owner's 5a). */}
       <p className="at-hint at-meaninghelp">
         <span><b>Split</b> if they are different meanings: one card each, in the same modules, and students keep their progress.</span>
         <span><b>Keep</b> if they are two ways of saying the same thing.</span>
@@ -5619,7 +5619,7 @@ function MeaningSplits({ cards, busy, langOf, onSplit, onKeep, onClose }: {
             const n = meaningsOnCard(c).length;
             return (
               /* One box per card, the word and its two buttons inside it, so
-                 which word a button acts on is never in doubt (0.760, the
+                 which word a button acts on is never in doubt (0.761, the
                  owner's 2a). The word in its own letters and size (3a); the
                  buttons at full height (4a); each button names its word to a
                  screen reader, read in the word's own language (7a). */
@@ -8929,7 +8929,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           : undefined}
         about={
           editing.card && editing.card.id ? (
-            <ReviewLine state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
+            <ReviewLine slim={!!editing.locked} state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
           ) : null
         }
         below={
@@ -11336,7 +11336,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     if (r && r.card) madeIds.push(r.card.id);
                   }
                   /* Named, and with an Undo for the few seconds the message
-                     shows (0.760, the owner's 6a): a split makes cards for
+                     shows (0.761, the owner's 6a): a split makes cards for
                      every student at once, and putting one back together by
                      hand is slow. Undo writes the card's meanings back and
                      takes away the cards the split made. Not offered where

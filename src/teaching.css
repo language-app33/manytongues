@@ -114,7 +114,7 @@
   background: var(--well); border:1px solid var(--line); border-radius:12px; }
 .at-castrow b { font-size:14px; font-weight:700; color: var(--text); }
 .at-castrow span { font-size:13px; font-weight:500; color: var(--text-soft); }
-/* Cards written with more than one meaning (0.760): one box per card, the
+/* Cards written with more than one meaning (0.761): one box per card, the
    word and its two buttons inside it, so which word a button acts on is
    never in doubt, and the word in its own letters at a size its vowel
    marks can be read at. */
@@ -933,6 +933,9 @@
   border-radius: var(--r-sm); background: var(--surface); }
 .at-reviewline.waiting { border-color: var(--tag-line); background: var(--tag-bg); }
 .at-reviewsays { flex:1 1 12em; min-width:0; font-size: var(--fs-sm); font-weight:600; color: var(--text); }
+/* On a card being read, one slim line of text (0.760, the owner's 7a). */
+.at-reviewslim { margin:12px 0 4px; font-size:14px; font-weight:600; line-height:1.4; color: var(--muted); }
+.at-reviewslim.waiting { color: var(--brass); }
 /* Waiting, struck, approved, all — the tabs over a card's sentences, where
    the tally of the four used to sit. */
 .at-reviewtabs { margin:14px 0 4px; }
@@ -1085,11 +1088,24 @@ fieldset.at-cardlock:disabled .at-alts > .at-altstack ~ .at-altstack::before { f
 fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answersaid { flex:1 1 auto; min-width:0; }
 fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answerabout.inline {
   margin-inline-start:auto; display:flex; justify-content:flex-end; flex:1 1 auto; min-width:0; gap:6px; align-self:center; }
-.at-fullimage { position:fixed; inset:0; z-index:1000; background: rgba(0,0,0,.88);
-  display:flex; align-items:center; justify-content:center; padding:16px; cursor:zoom-out; }
-.at-fullimageimg { max-width:100%; max-height:100%; object-fit:contain; border-radius: var(--r-sm); }
-.at-fullimagex { position:absolute; top:16px; right:16px; color:#fff; width:40px; height:40px;
-  display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background: rgba(255,255,255,.15); }
+/* A card's pictures opened large (0.760, the owner's 14a): the whole
+   screen, dark, the picture as large as fits; the cross and "2 of 3" on a
+   row at the top, dots under it. See PictureViewer. */
+.at-viewer { position:fixed; inset:0; z-index:1000; background:#000; color:#fff;
+  display:flex; flex-direction:column; touch-action:pan-y; user-select:none; -webkit-user-select:none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.at-viewertop { display:flex; align-items:center; gap:12px; padding:12px 16px; flex:none; }
+.at-viewerx { width:44px; height:44px; padding:0; border:0; border-radius:50%; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; color:#fff; background: rgba(255,255,255,.15); }
+.at-viewerx:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+.at-viewercount { font-weight:800; font-variant-numeric: tabular-nums; }
+.at-viewerpic { flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; padding:0 16px; }
+/* The swipe is the viewer's, not the picture's: an image under the finger
+   would otherwise be dragged by the browser and the swipe never end. */
+.at-viewerimg { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
+.at-viewerdots { display:flex; justify-content:center; gap:8px; padding:16px; flex:none; }
+.at-viewerdots > span { width:8px; height:8px; border-radius:50%; background: rgba(255,255,255,.35); }
+.at-viewerdots > span.on { background:#fff; }
 .at-readsaid { font-size:21px; font-style:italic; font-weight:500; color: var(--muted); line-height:1.3; overflow-wrap:anywhere; }
 .at-addrinput .at-addrpre { color: var(--muted); white-space:nowrap; flex:none; }
 .at-addrinput input { flex:1 1 auto; min-width:0; border:0; padding:0; margin:0;
@@ -1148,6 +1164,24 @@ fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answerabout.inline {
    corner. Only while the editor is locked; see CardHero. */
 .at-cardhero { position:relative; text-align:center; padding-top:18px; padding-bottom:18px; }
 .at-cardherodots { position:absolute; top:8px; right:8px; }
+/* Its pictures, above the word (0.760, the owner's 11a): one at 72px, or
+   several at 64px in a row that scrolls sideways inside the box when they
+   do not fit. Centred while they fit, from the start once they do not. */
+.at-heropics { display:flex; gap:8px; margin:0 36px 12px; overflow-x:auto; padding-bottom:2px; }
+.at-heropics > :first-child { margin-inline-start:auto; }
+.at-heropics > :last-child { margin-inline-end:auto; }
+.at-picbtn { display:inline-flex; flex:none; border-radius: var(--r-sm); }
+.at-heropic { display:block; width:72px; height:72px; object-fit:cover; border-radius: var(--r-sm); border:1px solid var(--line); }
+.at-heropics.several .at-heropic { width:64px; height:64px; }
+/* What the card is and its grammar, one grey line (0.760, the owner's 9a). */
+.at-herokind { margin:8px 0 0; font-size:13px; line-height:1.4; color: var(--muted); }
+/* Its recordings, a centred row of buttons that wraps (0.760, 12a). */
+.at-heroplay { margin-top:12px; display:flex; justify-content:center; }
+/* A sentence: its name as the title, then the sentence once (0.760, 4a). */
+.at-herotitle { margin:0 36px; font-size:22px; line-height:1.3; font-weight:800; overflow-wrap:anywhere; }
+.at-herosentence { margin:8px 0 0; font-size:20px; line-height:1.45; overflow-wrap:anywhere; }
+.at-herosentence.en { font-size:16px; font-weight:700; }
+.at-blankpill.still { padding-inline:.5em; cursor:default; touch-action:auto; }
 .at-cardheroword { margin:0 40px; font-size:40px; line-height:1.3; font-weight:600; overflow-wrap:anywhere; }
 .at-cardherolat { margin:6px 0 0; font-style:italic; color: var(--muted); }
 .at-cardheroen { margin:6px 0 0; font-weight:700; }

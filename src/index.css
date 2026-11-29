@@ -1236,7 +1236,7 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    The chrome is hidden as well, because a full-screen task should not show
    the account bubble — that is about focus, not layering. */
 .at-screen.over { z-index: var(--z-over); }
-/* It takes the focus when it opens (0.760), as a frame, not a control: no ring. */
+/* It takes the focus when it opens (0.761), as a frame, not a control: no ring. */
 .at-screen:focus { outline:none; }
 
 /* Playing a clip. The button shows what it will do next. */
@@ -2364,7 +2364,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
    everywhere but in a row: see below. */
 .at-btnlabel { display:contents; }
 /* And they take the button's own colour and type, whatever list the button
-   sits in (0.760). A list's rule for its own words — `.at-blanklist span`,
+   sits in (0.761). A list's rule for its own words — `.at-blanklist span`,
    small and grey — reached the words inside a Split button in that list
    too, and wrote them dark grey on green at 1.8 to 1 where every other
    green button is white on green at 5.3. The root's class in front keeps
@@ -3801,11 +3801,12 @@ fieldset.at-cardlock:disabled .at-choosebtn > .at-ic:last-child, fieldset.at-car
    is said, its English, its recordings. Wraps inside its cells and never
    makes the page scroll sideways. */
 .at-readforms { width:100%; border-collapse:collapse; margin-top:8px; table-layout:fixed; }
+/* The form's name, the word and its English on one baseline (0.760). */
 .at-readforms th, .at-readforms td { padding:10px 4px; border-top:1px solid var(--line);
-  vertical-align:top; text-align:start; overflow-wrap:break-word; }
+  vertical-align:baseline; text-align:start; overflow-wrap:break-word; }
 .at-readforms tr:first-child > * { border-top:0; }
 .at-readforms th { width:23%; font-size:11px; font-weight:800; letter-spacing:.06em;
-  text-transform:uppercase; color: var(--muted); padding-top:14px; letter-spacing:.03em; }
+  text-transform:uppercase; color: var(--muted); letter-spacing:.03em; }
 .at-readforms tr.sub > * { border-top-style:dashed; }
 .at-readforms tr.sub th { padding-inline-start:12px; text-transform:none; letter-spacing:0;
   font-size:13px; font-weight:700; }
@@ -4085,6 +4086,51 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 .at-playrow.compact .at-playbig { min-width:0; height: var(--formbox, 43px); padding:0 12px; gap:6px;
   font-size:13px; flex:none; }
 .at-playrow.compact .at-playbig .at-ic { width:18px; height:18px; }
+/* A slow take, read (0.760, the owner's 13a): "Slow" on it and a dashed
+   edge, so it is told from a regular one without a symbol to learn. */
+.at-playrow.compact .at-playbig.slow { border-style:dashed; border-color: var(--muted); }
+
+/* ---- Reading a card, on one page (0.760, the owner's 1a–14a) ----
+   Every part the card has written in it, one under the other: a fine
+   rule across the page and a small green label over each, so a label
+   cannot be taken for what it labels. A part's own sub-parts are headed a
+   step quieter, in grey. Only while the card is read: editing keeps its
+   own layout. See CardEditor. */
+.at-screen.cardform.reading .at-screeninner .at-formblock {
+  margin:14px -16px 0; padding:14px 16px 0; border-top:1px solid var(--line); }
+.at-screen.cardform.reading [role="tabpanel"] > fieldset > .at-formblock:first-child:not(.at-readimprove),
+.at-screen.cardform.reading .at-readfoot > fieldset > .at-formblock:first-child {
+  border-top:1px solid var(--line); padding-top:14px; }
+.at-screen.cardform.reading .at-screeninner .at-formblock .at-formblock {
+  margin:0; padding:0; border-top:0; }
+.at-screen.cardform.reading .at-screeninner .at-mt5 { margin-top:0; }
+.at-screen.cardform.reading .at-formhead { margin-bottom:8px; }
+.at-screen.cardform.reading .at-formnum { font-size:12px; font-weight:800; letter-spacing:.1em;
+  line-height:1.3; text-transform:uppercase; color: var(--accent); }
+/* A part inside a part: no box of its own, and a grey label. */
+.at-screen.cardform.reading .at-formtile { border:0; background:none; padding:0; box-shadow:none; }
+.at-screen.cardform.reading .at-formtile .at-formnum { font-size:11px; color: var(--muted); }
+.at-screen.cardform.reading .at-formtile .at-part > .at-formhead { padding-bottom:0; border-bottom:0; margin-bottom:6px; }
+/* A field's name inside a part reads as the sub-part label does. */
+.at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow) { font-size:11px; letter-spacing:.08em; margin:0 0 4px; color: var(--muted); }
+.at-screen.cardform.reading .at-part { border:0; border-radius:0; background:none; padding:0; }
+.at-screen.cardform.reading .at-part + .at-part { margin-top:14px; }
+.at-screen.cardform.reading .at-groupline { margin:0 0 6px; padding-bottom:0; border-bottom:0;
+  font-size:11px; letter-spacing:.08em; color: var(--muted); }
+/* The amber line under the word's box, and the foot's quiet lines: no
+   rule, no label. */
+.at-screen.cardform.reading .at-screeninner .at-formblock.at-readimprove { border-top:0; margin-top:10px; padding-top:0; }
+.at-screen.cardform.reading .at-formneed { margin:0; font-size:14px; line-height:1.5; }
+.at-screen.cardform.reading .at-screeninner .at-formblock.at-readmade { border-top:0; margin-top:8px; padding-top:0; }
+.at-screen.cardform.reading .at-readmade .at-hint { font-size:13px; }
+.at-screen.cardform.reading .at-readfoot { padding-bottom:24px; }
+/* The word's box at the top (0.760, the owner's 2b): a soft box of its
+   own, with everything under it starting at the left. See CardHero. */
+.at-screen.cardform.reading .at-screeninner .at-formblock.at-cardhero { margin:12px 0 0;
+  padding:16px 12px; border:1px solid var(--line); border-radius: var(--r-lg); background: var(--well); }
+.at-cardhero .at-playrow.compact { justify-content:center; flex-wrap:wrap; }
+/* The three links on a card being read: Add them, Add and Review ›. */
+.at-screen.cardform.reading .at-linkbtn { font-weight:800; text-decoration:none; white-space:nowrap; }
 
 /* Read, an answer's second line: how it is said on the left, taking what
    room the recordings leave, and the recordings on the right of the same

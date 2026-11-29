@@ -2022,6 +2022,14 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
 
   if (!list.length) return compact ? null : <Notice kind="warn">No recording for this form.</Notice>;
 
+  /* Read (0.760, the owner's 12a and 13a): a button per take. Regular ones
+     are numbered when there are several; a slow one says Slow, with its
+     number when there are several slow ones, and has a dashed edge. */
+  const nthOf = (i: number, slow: boolean) => {
+    const same = takes.filter((x) => x.slow === slow);
+    return same.length > 1 ? same.findIndex((x) => x.i === i) + 1 : 0;
+  };
+
   return (
     <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`}>
       {takes.map(({ i, slow }) => {
@@ -2029,12 +2037,12 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
         return (
           <Pressable
             key={list[i].id}
-            aria-label={compact && takes.filter((x) => x.slow === slow).length > 1
-              ? `${slow ? "Slow" : "Regular"}, take ${takes.filter((x) => x.slow === slow).findIndex((x) => x.i === i) + 1}`
+            aria-label={compact
+              ? `${slow ? "Slow" : "Regular"}${nthOf(i, slow) > 1 ? `, take ${nthOf(i, slow)}` : ""}`
               : undefined}
             className={`at-playbig${takes.length > 1 ? " twin" : ""}${
               takes.length > 1 && slow !== leadSlow ? " quiet" : ""
-            }`}
+            }${compact && slow ? " slow" : ""}`}
             onClick={() => {
               /* Pressing the one that is playing stops it; pressing the
                  other switches to it. */
@@ -2052,7 +2060,7 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
                 the thing you read second. */}
             <span className="dot">
               <Icon
-                name={mine && state === "playing" ? "pause" : slow ? "slow" : "play"}
+                name={mine && state === "playing" ? "pause" : slow && !compact ? "slow" : "play"}
                 /* Smaller on the one taking the narrower third of the row,
                    so what it holds is in proportion to the room it has. */
                 size={compact ? 18 : takes.length > 1 && slow !== leadSlow ? 26 : 36}
@@ -2062,6 +2070,8 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
               ? "Loading"
               : mine && state === "missing"
               ? "Not on this device"
+              : compact
+              ? [slow ? "Slow" : "", nthOf(i, slow) ? String(nthOf(i, slow)) : ""].filter(Boolean).join(" ")
               : slow
               ? "Slow"
               : takes.length > 1
@@ -4959,6 +4969,21 @@ export function modalIsOpen() {
 }
 
 /*
+ * Held by anything laid over a screen that answers Escape itself — a
+ * picture opened large on a card being read (0.760) — so the screen under
+ * it does not answer the same key and close as well. As a confirmation
+ * holds it, see ConfirmModal.
+ */
+export function useModalHold() {
+  useEffect(() => {
+    MODALS_OPEN++;
+    return () => {
+      MODALS_OPEN = Math.max(0, MODALS_OPEN - 1);
+    };
+  }, []);
+}
+
+/*
  * The page under anything that covers it stays where it is.
  *
  * A screen, a confirmation or a sheet is laid over the page rather than
@@ -5075,7 +5100,7 @@ export function Popover({ className = "", children, onClose, ...rest }: {
  */
 /*
  * The element is read from the screen's ref each time, never kept from when
- * it opened (0.760). A screen draws once where it was written and then
+ * it opened (0.761). A screen draws once where it was written and then
  * again at the app's root, so the element seen at opening is gone a moment
  * later; kept, it made every open screen look stale here. The first Escape
  * then dropped the screen from the stack and did nothing, and the chrome
@@ -5092,7 +5117,7 @@ function reconcileScreens() {
 }
 
 /*
- * What is under the open screen is out of reach while it is open (0.760).
+ * What is under the open screen is out of reach while it is open (0.761).
  *
  * A screen covers the whole window, but the page under it was still there
  * for the keyboard and a screen reader: Tab walked into it and a screen
@@ -5225,7 +5250,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* What had the focus when the screen was asked for — the button that
      opened it, usually. Read while drawing, before anything inside the
      screen can take the focus, and given it back when the screen closes
-     (0.760). */
+     (0.761). */
   const opener: React.MutableRefObject<Element | null> = useRef(typeof document === "undefined" ? null : document.activeElement);
   /* It covers the page, so the page under it holds still. */
   usePageLock();
@@ -5278,7 +5303,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* Once it is in its place at the app's root: counted again, so the page
      under it is shut off from where it really is, and given the focus, so
      the keyboard and a screen reader start inside it rather than on the
-     page behind (0.760). Not where something inside it has already taken
+     page behind (0.761). Not where something inside it has already taken
      the focus — a search box that opens ready to type in. */
   useEffect(() => {
     if (!host) return;
