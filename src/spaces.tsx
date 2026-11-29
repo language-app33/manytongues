@@ -9063,7 +9063,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
              card opened from a list is, or to edit where this one was. */
           setEditing({ card: other, decks: other.decks || [], lang: other.lang || (editLang || {}).id || "", opened: Date.now(), locked: !!editing.locked })
         }
-        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish }) =>
+        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
           run(
             async () => {
               const [main, ...subs] = forms;
@@ -9154,6 +9154,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                            card's blank may ask for by name. */
                         ref,
                         drill,
+                        /* And that its word needs no vowel marks, where the
+                           teacher said so (0.770): yes or no, so a no clears it. */
+                        marksNotNeeded: !!(rest as { marksNotNeeded?: boolean }).marksNotNeeded,
                         /* Which verb column it is, where it is a pronoun the
                            Pronouns screen wrote: kept through an edit here,
                            since this screen does not ask it and a save

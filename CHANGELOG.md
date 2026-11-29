@@ -38,6 +38,19 @@ Still to decide, on the decision page: the note (students see that
 heading too), the numerals heading, "Whose wish is it?", "Clue", and
 the card page's other headings.
 Worth a look on a phone: the longer headings on a narrow screen.
+**A word that needs no vowel marks can say so.** A card whose word had
+no harakat (or, in Hebrew, no niqqud) said "No harakat yet. Add them" for
+ever, even for a word like ماما that needs none.
+
+- **The line now reads "No harakat yet. Add them · Not needed".** Tapping
+  Not needed saves the card straight away and the line goes, with nothing
+  in its place. On a published card it leaves no changes waiting to be
+  published.
+- **The warning in Edit goes too** for that word.
+- **Writing harakat in undoes it**, so if they are ever taken out again
+  the line comes back. There is no separate Undo.
+- Only for a word or phrase card's own word; the other forms under it are
+  unchanged.
 
 ## 0.769 — 29 November 2026
 

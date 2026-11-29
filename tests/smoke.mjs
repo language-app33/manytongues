@@ -5118,9 +5118,9 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     /* A word with no vowel marks says so in one amber line under the box,
        with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks says so in one short line under its box, with Add them and no heading",
+    check("a word written without vowel marks says so in one short line under its box, with Add them, Not needed and no heading",
       !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
-        /^No harakat yet\. Add them$/.test((improve.textContent || "").trim()) &&
+        /^No harakat yet\. Add them · Not needed$/.test((improve.textContent || "").trim()) &&
         !!improve.querySelector(".at-formneed.unmet") &&
         !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
       improve ? (improve.textContent || "").trim() : "(no line)");
@@ -15517,6 +15517,8 @@ const openPronounTables = async () => {
   /* A Hebrew word with one form, two English answers and no niqqud
      (0.761, the owner's 16 and 17a): both answers on one line in the box,
      no Forms part, and the short line naming the niqqud. */
+  /** @type {any[]} */
+  const onceSaved = [];
   const onceCard = {
     id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "Once", fills: [], decks: [],
     created: 1, updated: 1, rev: 1,
@@ -15528,7 +15530,7 @@ const openPronounTables = async () => {
   const rr2 = createRoot(rhost);
   rr2.render(React.createElement(CardEditor, {
     card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
-    onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked: true,
+    onSave: (/** @type {any} */ out) => { onceSaved.push(out); }, onClose: () => {}, onUnlock: () => {}, locked: true,
   }));
   await sleep(500);
   const onceHero = (readScreen() || document).querySelector(".at-cardhero");
@@ -15539,8 +15541,16 @@ const openPronounTables = async () => {
     `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
   const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
   check("and a Hebrew word with no niqqud says so in the same short line",
-    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them · Not needed",
     noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
+  /* Not needed (0.770, the owner's 1a and 3a): the word is marked as
+     needing none and saved at once, and the line goes. */
+  click(noNiqqud && noNiqqud.querySelector('[data-el="marks-not-needed"]'));
+  await sleep(400);
+  check("and Not needed saves the card marked as needing no niqqud, and the line goes",
+    onceSaved.length === 1 && onceSaved[0].marksNotNeeded === true &&
+      !(readScreen() || document).querySelector('[data-el="card-to-improve"]'),
+    `${onceSaved.length} saves · ${onceSaved[0] ? String(onceSaved[0].marksNotNeeded) : "-"} · ${(readScreen() || document).querySelector('[data-el="card-to-improve"]') ? "line still there" : "no line"}`);
   rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));

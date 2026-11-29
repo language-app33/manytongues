@@ -3688,6 +3688,12 @@ async function handle(req) {
              whatever it used to answer to. JSON drops the undefined on the
              way to disk. */
           ref: ownRef || undefined,
+          /* Whether the teacher said the card's word needs no vowel marks
+             (0.770) — kept beside the ID, outside the versions, so saying
+             it on a published card leaves no changes waiting. Written only
+             where the sender answered, yes or no; a save from a screen
+             that does not ask keeps whatever was said. */
+          ...(typeof card.marksNotNeeded === "boolean" ? { marksNotNeeded: card.marksNotNeeded || undefined } : {}),
           /* Whether this card is a sentence — a frame other cards are
              dropped into — which is the teacher's answer rather than
              something read off the braces. Stored as a boolean either way
@@ -4268,7 +4274,12 @@ async function handle(req) {
           /* The card screen, on a published card. The header is the one
              part of it that is not a version — see VERSIONED_KEYS — so it
              goes to the card itself; the rest waits in the changes. */
-          nextLive = { ...live, fills: fields.fills, ref: fields.ref };
+          nextLive = {
+            ...live,
+            fills: fields.fills,
+            ref: fields.ref,
+            ...("marksNotNeeded" in fields ? { marksNotNeeded: fields.marksNotNeeded } : {}),
+          };
           nextWork = written(base || live, fields);
         } else {
           /* Anything else writes what students have, as it always did. */
