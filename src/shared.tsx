@@ -4112,7 +4112,7 @@ function ReadNames({ card, lang, cards }: {
       <ReadRow label="A name for this exact card">
         {own ? <span className="at-slot">{own}</span> : null}
       </ReadRow>
-      <ReadRow label="Groups">
+      <ReadRow label="Blanks this card can fill">
         {wrote.length || anyway.length ? (
           <span className="at-flags">
             {wrote.concat(anyway).map((name) => (
@@ -4237,7 +4237,7 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
           its name, whatever deck it is filed in — which is the one case
           where "in no deck" above is not the whole story. */}
       {fillNames(card).length ? <ReadRow label="Fills">{fillNames(card).join(" · ")}</ReadRow> : null}
-      {card.drill === false ? <ReadRow label="Practised">{NOT_DRILLED}</ReadRow> : null}
+      {card.drill === false ? <ReadRow label="Whether students are asked this card">{NOT_DRILLED}</ReadRow> : null}
     </section>
   );
 
@@ -4292,13 +4292,13 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
 
         {isText(card) ? null : (
         <section className="at-panel">
-          <p className="at-eyebrow">The student's part</p>
+          <p className="at-eyebrow">Who the student plays</p>
           <p className="at-hint">
             {namedPart(card) === null
               ? `${NO_PART}. The question picks a part and takes them in turn, so a scene met twice has been held up from both ends.`
               : `${nameOf(namedPart(card) as number)} — their turns are the ones they produce when the whole scene is asked. Everything else is said to them.`}
           </p>
-          <ReadRow label="Who is in it">
+          <ReadRow label="People in this conversation">
             {speakers.length ? speakers.join(" · ") : null}
           </ReadRow>
         </section>
@@ -4402,10 +4402,10 @@ function ReadKind({ card, lang }: { card: Record<string, any>; lang: Lang }) {
         is laid out in, which grammar it is asked about, and which blanks it
         fills without anybody ticking one.
       </p>
-      <ReadRow label="Kind of word">{kind}</ReadRow>
+      <ReadRow label="What kind of word this is">{kind}</ReadRow>
       {isSentence(card) ? <ReadRow label="Shape">{A_SENTENCE}</ReadRow> : null}
-      <ReadRow label="Listed as">{name ? <Written text={name} /> : null}</ReadRow>
-      <ReadRow label="Worth">{worth}</ReadRow>
+      <ReadRow label="Name it is listed under">{name ? <Written text={name} /> : null}</ReadRow>
+      <ReadRow label="Value">{worth}</ReadRow>
       <ReadRow label={lang.numeralsLabel ? `In ${lang.numeralsLabel}` : "In figures"}>
         {numeral ? (
           <span lang={lang.id} dir="ltr">
@@ -4438,7 +4438,7 @@ function ReadExamples({ card, lang }: { card: Record<string, any>; lang: Lang })
   if (!written.length) return null;
   return (
     <section className="at-panel" data-el="readout-examples">
-      <p className="at-eyebrow">Subjunctive examples</p>
+      <p className="at-eyebrow">Sentences the subjunctive is practised in</p>
       <p className="at-hint">
         The subjunctive is practised only inside these, once for every person written in the table.
       </p>

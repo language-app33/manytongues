@@ -2690,7 +2690,7 @@ function ExampleFields({ lang, spec, sample, examples, reads, onChange, verbName
    */
   return (
     <div className="at-part at-mt4" data-el="editor-verb-examples">
-      <p className="at-groupline">How subjunctive is practised</p>
+      <p className="at-groupline">Sentences the subjunctive is practised in</p>
       <p className="at-hint">
         Students practise these forms inside short examples, never on their own. Write each
         example as you would say it, for any one person, with one of the forms above in it
@@ -6723,7 +6723,7 @@ function WordKind({ word }: { word: WordDraft }) {
     if (!categorySaid) return null;
     return (
       <div className="at-field at-mt3">
-        <label className="at-label">Kind of word</label>
+        <label className="at-label">What kind of word this is</label>
         <p className="at-fieldlede">
           The kind of word cannot be changed while the card carries its table.
         </p>
@@ -6744,7 +6744,7 @@ function WordKind({ word }: { word: WordDraft }) {
   if (pronounOf) {
     return (
       <div className="at-field at-mt3">
-        <label className="at-label">Kind of word</label>
+        <label className="at-label">What kind of word this is</label>
         <p className="at-fieldlede">
           Written on the Pronouns screen, as the word for &ldquo;{pronounOf}&rdquo;.
         </p>
@@ -6764,8 +6764,8 @@ function WordKind({ word }: { word: WordDraft }) {
      is that shape, shared with the Build a session screen's mode. */
   return (
     <ChoiceSwitch
-      ask="Kind of word"
-      label="Kind of word"
+      ask="What kind of word this is"
+      label="What kind of word this is"
       lede={SUBTYPE_LEDE}
       icon="tune"
       name="card-category"
@@ -7830,7 +7830,7 @@ function SceneBlock({ talk }: { talk: SceneDraft }) {
       {!text && (
       <>
 
-      <Field label="Who is in it">
+      <Field label="People in this conversation">
         <div className="at-row">
           {speakers.map((name, i) => (
             <input
@@ -7858,9 +7858,9 @@ function SceneBlock({ talk }: { talk: SceneDraft }) {
         )}
       </Field>
 
-      <Field label="The student plays">
+      <Field label="Who the student plays">
         <Segmented
-          label="The student plays"
+          label="Who the student plays"
           options={[
             { value: null, label: speakers.length > 2 ? "Any of them" : "Either" },
             ...speakers.map((n, i) => ({ value: i, label: n || `Speaker ${i + 1}` })),
@@ -7914,7 +7914,7 @@ function CastChoice({ talk, index: i, line: l }: { talk: SceneDraft; index: numb
   const all = castOf({ lines: talk.lines }).map((m) => m.member);
   return (
     <Field
-      label="Who each blank is"
+      label="Who each blank stands for"
       lede="Every blank playing the same one is filled with the same word, all through the scene."
     >
       {holes.map((slot) => {
@@ -8017,7 +8017,7 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
            are. */
         <div className="at-field">
           <label className="at-label">
-            Picked from {source ? `“${String(source.name || leadOf(source).en || "a sentence card")}”` : "a sentence card"}
+            Sentence this line comes from: {source ? `“${String(source.name || leadOf(source).en || "a sentence card")}”` : "a sentence card"}
           </label>
           <p className="at-fieldlede">
             Its words, recordings and review belong to the sentence card, and change here when they
@@ -10204,7 +10204,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
             owner's choice): a box that does not apply is not shown. */}
         {canFill && (
         <div className="at-part">
-        {locked ? null : <p className="at-groupline">Groups</p>}
+        {locked ? null : <p className="at-groupline">Blanks this card can fill</p>}
 
           <>
             {holes.length > 0 && (
