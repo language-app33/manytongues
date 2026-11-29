@@ -898,7 +898,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "decks",
     on: "card",
-    label: "Modules",
+    label: "Modules this card belongs to",
     what: "Which modules carry the card. A card is seen through its modules, and one in no module reaches nobody — which is the teacher's problem to fix and so their line to read.",
     reader: "teacher",
     shown: moduleTitles,

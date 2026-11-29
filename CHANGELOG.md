@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.770 — 29 November 2026
+
+**Headings on a card say what they are about.** Your idea: instead of
+adding help text, let the heading itself explain, as in "Modules this
+card belongs to". The headings you chose, one by one, are reworded on
+the card page and on card details (what a student sees on their own
+card, and you on a card someone reported), reading and editing alike:
+
+- "Kind of word" is now **What kind of word this is**.
+- "Groups" is now **Blanks this card can fill**.
+- "Practised" is now **Whether students are asked this card**.
+- "Listed as" is now **Name it is listed under**.
+- "Worth" is now **Value**.
+- "Subjunctive examples", and "How subjunctive is practised" on the card
+  page, are now **Sentences the subjunctive is practised in**.
+- "Who is in it" is now **People in this conversation**.
+- "The student's part", and "The student plays" on the card page, are
+  now **Who the student plays**.
+- "Picked from …" on a line of a conversation is now **Sentence this
+  line comes from: …**.
+- "Who each blank is" is now **Who each blank stands for**.
+
+Still to decide, on the decision page: the note (students see that
+heading too), the numerals heading, "Whose wish is it?", "Clue",
+"Modules" and capital letters, and the card page's other headings.
+Worth a look on a phone: the longer headings on a narrow screen.
+
 ## 0.769 — 29 November 2026
 
 **A back swipe no longer slides the page before the app answers it.** On

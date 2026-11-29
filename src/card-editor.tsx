@@ -7453,7 +7453,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
     {foot && (
     <div className="at-formblock at-mt5" data-el="card-modules">
       <div className="at-formhead">
-        <span className="at-formnum">Modules</span>
+        <span className="at-formnum">Modules this card belongs to</span>
         {locked ? null : <span className="at-formrole">Manage what modules this card belongs to.</span>}
       </div>
       {/* In no deck, the list stands in the Nudge panel's dress; built by

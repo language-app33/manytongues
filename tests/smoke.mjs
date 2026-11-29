@@ -6349,9 +6349,9 @@ const openPronounTables = async () => {
     const named = () => [...document.querySelectorAll(".at-formblock .at-formnum")]
       .map((n) => (n.textContent || "").trim());
     check("and the decks are a section of their own, under the kind of card",
-      named().indexOf("Modules") === named().indexOf("This card") + 1 &&
+      named().indexOf("Modules this card belongs to") === named().indexOf("This card") + 1 &&
         !!addBtn() && !!addBtn().closest(".at-formblock") &&
-        /^Modules$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
+        /^Modules this card belongs to$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
       named().join(" | "));
     check("and says it is in none yet, as the offer to put it in one",
       !pills().length && /add this card to a module/i.test(addBtn() ? addBtn().textContent || "" : ""),

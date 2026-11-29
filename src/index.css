@@ -4266,3 +4266,14 @@ p.at-pathhome { cursor:default; font-weight:700; }
   [data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) { transform:none; opacity:1; transition:none; }
   .at-tabsq[data-swiping] .at-tabq.on::after { transition:none; }
 }
+
+/* Headings on a card are phrases that explain themselves ("Modules this
+   card belongs to", 0.770), so they are written in ordinary letters: a
+   phrase in capitals reads as shouting and is slower to read. Colour and
+   weight still mark them as headings. The card page, reading and editing,
+   and card details (the read-out a student sees). */
+.at-screen.cardform :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel),
+.at-readout :is(.at-eyebrow, .at-readlabel, .at-label) { text-transform:none; letter-spacing:0; }
+.at-screen.cardform.reading .at-formnum { font-size:14px; }
+.at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),
+.at-readout .at-readlabel { font-size:13px; }

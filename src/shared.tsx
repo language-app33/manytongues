@@ -4219,7 +4219,7 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
         A card is seen through its modules. One in no module reaches nobody.
       </p>
       <ReadRow label="Language">{L.name}</ReadRow>
-      <ReadRow label="Modules">
+      <ReadRow label="Modules this card belongs to">
         {titles.length ? (
           <span className="at-flags">
             {titles.map((t) => (
