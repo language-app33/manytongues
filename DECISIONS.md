@@ -10554,3 +10554,16 @@ where a save says yes or no, so a screen that does not ask keeps it. The
 editor sends it only while the word still has no marks, so marks written
 in clear it on the next save. Not in `seenByStudents`, since students are
 never shown it.
+
+
+## A tab sliding in is placed by where its content starts (0.771)
+
+The tab coming in beside the current one is laid over the page
+(position: absolute) at the place it will take. Its first box's top margin
+falls through the panel's edge in flow but stays inside it once laid over
+the page, so a card's Card tab came in 12px lower than where it landed and
+jumped up as the swipe finished (the owner, on a phone). The panel is now
+placed by where its first box starts in both states, rather than by its own
+edge, which leaves every other tab where it was: each swipe was recorded
+frame by frame on an emulated phone, and no text moved at the handover.
+

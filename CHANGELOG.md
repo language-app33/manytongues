@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.771 — 29 November 2026
+
+**Swiping from Exercises back to Card no longer makes the card jump.** As
+the swipe finished, everything on a card's Card tab moved up a little,
+about the height of a line's gap. The tab now slides in exactly where it
+stays.
+
+Every other tab swipe was measured too (Material, a module, a card being
+read, and both the simple and the advanced card editor) and nothing moves
+as it lands.
+
+To check by hand on a real phone: open a card, swipe to Exercises and back
+to Card, and watch the word at the top as you let go.
+
 ## 0.770 — 29 November 2026
 
 **A word that needs no vowel marks can say so.** A card whose word had
