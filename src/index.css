@@ -4289,6 +4289,7 @@ p.at-pathhome { cursor:default; font-weight:700; }
    and card details (the read-out a student sees). */
 .at-screen.cardform :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel),
 .at-screen.cardform.reading :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel, .at-formtile .at-formnum),
+.at-screen.cardform .at-formtile :is(.at-formnum, .at-label),
 .at-readout :is(.at-eyebrow, .at-readlabel, .at-label) { text-transform:none; letter-spacing:0; }
 .at-screen.cardform.reading .at-formnum { font-size:14px; }
 .at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),

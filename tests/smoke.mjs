@@ -6200,17 +6200,22 @@ const openPronounTables = async () => {
     tabNames().join("|"));
   check("and Content holds What it is and the forms, and nothing about sentences or meanings",
     panelOf(kindBlock()) === "content" && panelOf(headedBlock(/^Forms$/)) === "content" &&
-      !headedBlock(/^Use in sentences$/)?.closest('[aria-label="content"]') &&
+      !headedBlock(/^How sentences can use this card$/)?.closest('[aria-label="content"]') &&
       !headedBlock(/^Meanings$/)?.closest('[aria-label="content"]'),
     `What it is on ${panelOf(kindBlock()) || "none"} · Forms on ${panelOf(headedBlock(/^Forms$/)) || "none"}`);
   check("its groups and exact name are on the In sentences tab",
-    panelOf(headedBlock(/^Use in sentences$/)) === "sentences",
-    panelOf(headedBlock(/^Use in sentences$/)) || "(no Use in sentences)");
-  check("and its description, meanings and capital letters are on More",
+    panelOf(headedBlock(/^How sentences can use this card$/)) === "sentences",
+    panelOf(headedBlock(/^How sentences can use this card$/)) || "(no How sentences can use this card)");
+  /* Capital letters are about the word once it is in a sentence, so they
+     are one line in that section (0.780, the owner's 47a), not on More. */
+  const capitalsLine = () => document.querySelector('.at-screen.over [data-el="editor-capitals"]');
+  check("and its description and meanings are on More, capital letters with sentences",
     panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) === "more" &&
-      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
-    ["Description", "Meanings", "Capital letters"].map((h) =>
-      `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
+      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(capitalsLine()) === "sentences" &&
+      !!capitalsLine()?.closest(".at-formblock")?.querySelector(".at-formnum") &&
+      /^How sentences can use this card$/.test((capitalsLine()?.closest(".at-formblock")?.querySelector(".at-formnum")?.textContent || "").trim()) &&
+      !headedBlock(/^Capital letters$/),
+    `Description on ${panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) || "none"} · Meanings on ${panelOf(headedBlock(/^Meanings$/)) || "none"} · capitals on ${panelOf(capitalsLine()) || "none"}`);
   /* ---- What it is, as answered fields (0.776, the owner's 4a) ---- */
   {
     const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
@@ -6804,8 +6809,8 @@ const openPronounTables = async () => {
   /* No More on a sentence: nothing on it belongs there (0.755). */
   check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
-      panelOf(headedBlock(/^Blanks in this sentence$/)) === "sentences",
-    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks in this sentence$/)) || "none"}`);
+      panelOf(headedBlock(/^Blanks other cards fill$/)) === "sentences",
+    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks other cards fill$/)) || "none"}`);
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");
@@ -6860,7 +6865,7 @@ const openPronounTables = async () => {
      every field at once, so the fields cannot disagree. */
   {
     const blanks = () => [...document.querySelectorAll(".at-formblock")]
-      .find((b) => /^(Use in sentences|Blanks in this sentence)$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
+      .find((b) => /^(How sentences can use this card|Blanks other cards fill)$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
     /* Which half of the section a thing is in. The block is named
        subsections doing opposite jobs and each has a box and a list, so a
        selector over the whole block would answer about whichever came
@@ -6885,7 +6890,7 @@ const openPronounTables = async () => {
     /* The heading of the folded half carries the count of what is behind
        it — "Examples of this card with filled blanks · 2 examples" — so it
        is matched from the front rather than whole. */
-    const SHOWN = /^Examples of this card with filled blanks/;
+    const SHOWN = /^Sentences students will see/;
     const CARDID = /^A name for this exact card$/;
     const FILLS = /^Blanks this card can fill$/;
 
@@ -7569,7 +7574,7 @@ const openPronounTables = async () => {
         const runs = () => inHalf(FILLS, ".at-eyebrow")
           .map((n) => (n.textContent || "").trim());
         check("the default tags are listed too, in a run of their own",
-          runs()[0] === "From the kind of card" && runs().includes("Your groups") && !runs().includes("Custom tags"),
+          runs()[0] === "Groups based on the kind of card" && runs().includes("Groups you added") && !runs().includes("Custom tags"),
           runs().join(" | ") || "(no runs)");
         /* And each run says what it is directly under its own heading. */
         const underHead = (/** @type {string} */ head) => {
@@ -7577,9 +7582,9 @@ const openPronounTables = async () => {
           return h && h.nextElementSibling ? (h.nextElementSibling.textContent || "").replace(/\s+/g, " ").trim() : "";
         };
         check("each run of tags is explained right under its heading",
-          /follow from the kind of card this is/.test(underHead("From the kind of card")) &&
-            /group that already exists/.test(underHead("Your groups")),
-          `${underHead("From the kind of card")} | ${underHead("Your groups")}`);
+          /follow from the kind of card this is/.test(underHead("Groups based on the kind of card")) &&
+            /group that already exists/.test(underHead("Groups you added")),
+          `${underHead("Groups based on the kind of card")} | ${underHead("Groups you added")}`);
         /* Only the ones this card has: it is a word nobody has said the
            kind of, so {{word}} and no kind of word. */
         check("and only the ones this card actually has are shown",
@@ -7655,7 +7660,7 @@ const openPronounTables = async () => {
          over the default tags it has nothing to do with. */
       {
         const customHead = inHalf(FILLS, ".at-eyebrow")
-          .find((e) => (e.textContent || "").trim() === "Your groups");
+          .find((e) => (e.textContent || "").trim() === "Groups you added");
         check("and the button is under the Custom tags heading",
           !!tagsBtn() && !!customHead && !!(customHead.compareDocumentPosition(tagsBtn()) & 4),
           customHead ? "compared" : "(no heading)");
@@ -7935,7 +7940,7 @@ const openPronounTables = async () => {
       const drillName = () => section
         ? ((section.querySelector(".at-formnum") || {}).textContent || "").trim() : "";
       check("named for what it answers about, which is what is practised",
-        /^What is practised$/.test(drillName()), drillName() || "(no heading)");
+        /^How each form is practised$/.test(drillName()), drillName() || "(no heading)");
       const heads = list ? [...list.querySelectorAll(".at-practicerow.head [role=columnheader]")].map((h) => (h.textContent || "").trim()) : [];
       const only = own ? [...own.querySelectorAll("input.at-practicetick")] : [];
       check("two ticks — on its own, and in sentences — both on",
@@ -8408,7 +8413,7 @@ const openPronounTables = async () => {
          form, "this form" and "this card" are the same thing, and the
          answer belongs in a section rather than tucked under a field. */
       check("and how it is practised is a section about the card, not a footnote to a form",
-        blockNames().includes("What is practised") &&
+        blockNames().includes("How each form is practised") &&
           !/How this form can be practiced/.test(document.body.textContent || ""),
         blockNames().join(" | "));
       const blocksUp = () => [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
@@ -9283,7 +9288,7 @@ const openPronounTables = async () => {
   /* And with the table written there are two answers about practice, not
      one: the word, and the shapes beside it. Both in the one section. */
   check("and the practice section holds an answer for the word and one for its other forms",
-    /What is practised/.test(document.body.textContent || "") && practiceRows().length === 2,
+    /How each form is practised/.test(document.body.textContent || "") && practiceRows().length === 2,
     practiceRows().map((r) => ((r.querySelector(".at-practicetitle") || {}).textContent || "").trim()).join(" | ") || "(no heads)");
   {
     const heads = [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
@@ -9410,7 +9415,7 @@ const openPronounTables = async () => {
     });
     const [word, ends] = partsOf();
     check("the form is cut into the word and the pronouns on its end, inside the word's panel",
-      named.length === 2 && named[0] === "" && /^Its attached pronouns$/.test(named[1]) &&
+      named.length === 2 && named[0] === "" && /^With attached pronouns$/.test(named[1]) &&
         !!ends && !!ends.parentElement && ends.parentElement.closest(".at-part") === word,
       named.map((n) => n || "(unnamed)").join(" | ") || "(no subsections)");
     await openPractice();
@@ -9419,7 +9424,7 @@ const openPronounTables = async () => {
        foot of its own subsection. */
     const drillsIn = () => [
       practiceRows().find((r) => /^The main form$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
-      practiceRows().find((r) => /^Its attached pronouns$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
+      practiceRows().find((r) => /^With attached pronouns$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
     ];
     check("and each of them says for itself what is drilled",
       drillsIn().length === 2 && drillsIn().every(Boolean),

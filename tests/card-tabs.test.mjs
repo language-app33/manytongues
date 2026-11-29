@@ -124,7 +124,7 @@ test("every change lands on the one tab its control is on", () => {
     assert.equal(moved(before, byTab(c, "clue", true, true)), tab, what);
   }
   assert.equal(moved(before, byTab(card(), "another clue", true, true)), "more", "the clue");
-  assert.equal(moved(before, byTab(card(), "clue", false, true)), "more", "capital letters");
+  assert.equal(moved(before, byTab(card(), "clue", false, true)), "sentences", "capital letters, with using the card in sentences (0.780)");
 });
 
 test("on a basic card the description is on Basic, where it is written", () => {

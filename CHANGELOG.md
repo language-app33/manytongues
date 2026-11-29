@@ -8,6 +8,50 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.780 — 29 November 2026
+
+**The card page's headings say what they are about, too.** The second
+half of your rounds on self-explanatory headings (0.772 did card
+details). On the card page, reading and editing alike:
+
+- "Use in sentences" is **How sentences can use this card**, and on a
+  sentence "Blanks in this sentence" is **Blanks other cards fill**.
+  "Blank" stays the word on your screens; students keep "gap".
+- **Capital letters moved in there**, as one tick: "Keeps its capital
+  letters in sentences". It is about the word once it is in a sentence,
+  so while editing it is on the In sentences tab, no longer on More.
+- Under it, "From the kind of card" and "Your groups" are **Groups based
+  on the kind of card** and **Groups you added**.
+- "Examples of this card with filled blanks" is **Sentences students will
+  see**.
+- On a sentence's blank: **Tenses the ‹verb› blank is asked in** and
+  **What the ‹verb› blank agrees with**, with the blank's name in the chip.
+- "What is practised" is **How each form is practised**.
+- "Its attached pronouns" is **With attached pronouns**.
+- "Description" is **Description in** the language taught, for example
+  "Description in Palestinian Arabic".
+- "Clue" is **Clue when another card looks or means the same**.
+- On a conversation, "Who says it" is **Speaker** and "How it reads" is
+  **How it reads with blanks filled**.
+- On an older card, "Reference — never drilled" is **Kept for reference,
+  never asked**.
+- A few headings in boxes while editing (The sentence, Plural, Form 2)
+  were still in capitals; they are in ordinary letters now, like the rest.
+
+On card details:
+
+- The note is **Your note for students** to you, and **Your teacher's
+  note** to a student.
+- The numerals heading names them: **Written in Eastern Arabic numerals**.
+
+Kept as they are, by your choice: This card, Card name, Forms, Meanings,
+A name for this exact card, Blanks in this card, Who is who, Content and
+"Whose wish is it?". Not changed: "Words with their own card", which
+0.778 brought in after you answered that question; see the decision page.
+
+Worth a look on a phone: the In sentences tab of a word while editing,
+with the capital letters tick at its foot.
+
 ## 0.779 — 29 November 2026
 
 **Signing out leaves nothing of you on the device.** The third batch of

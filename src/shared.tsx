@@ -3846,6 +3846,11 @@ function ReadAsked({ form }: { form: Record<string, any> }) {
 
 /** One form of a card: its words, its sound, what is asked of it, and
     whatever the language records about it. */
+/* The teacher's note, named for whoever is reading it (0.780, the owner's
+   36a): the teacher wrote it for students, and a student reads it as
+   theirs from their teacher. */
+const noteHeading = (reader: Reader) => (reader === "student" ? "Your teacher's note" : "Your note for students");
+
 function ReadForm({ form, lang, title, what, reader }: {
   form: Record<string, any>;
   lang: Lang;
@@ -3860,7 +3865,7 @@ function ReadForm({ form, lang, title, what, reader }: {
       <ReadSaid form={form} lang={lang} />
       <ReadSound form={form} />
       {reader === "teacher" ? <ReadAsked form={form} /> : null}
-      {form.note ? <ReadRow label="Note">{String(form.note)}</ReadRow> : null}
+      {form.note ? <ReadRow label={noteHeading(reader)}>{String(form.note)}</ReadRow> : null}
       {reader === "student" ? null : <ReadReference form={form} lang={lang} />}
     </section>
   );
@@ -4033,7 +4038,7 @@ function ReadBlanks({ card, lang, cards }: {
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            <span>Examples of this card with filled blanks</span>
+            <span>Sentences students will see</span>
             <span className="at-groupcount">
               {combos ? plural(combos, "example") : "none yet"}
             </span>
@@ -4363,7 +4368,7 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
           It stands on its own now, so each screen keeps what it needs. */}
       {card.note ? (
         <section className="at-panel">
-          <p className="at-eyebrow">Note</p>
+          <p className="at-eyebrow">{noteHeading(reader)}</p>
           <p className="at-hint">{card.note}</p>
         </section>
       ) : null}
@@ -4406,7 +4411,7 @@ function ReadKind({ card, lang }: { card: Record<string, any>; lang: Lang }) {
       {isSentence(card) ? <ReadRow label="Shape">{A_SENTENCE}</ReadRow> : null}
       <ReadRow label="Name it is listed under">{name ? <Written text={name} /> : null}</ReadRow>
       <ReadRow label="Value">{worth}</ReadRow>
-      <ReadRow label={lang.numeralsLabel ? `In ${lang.numeralsLabel}` : "In figures"}>
+      <ReadRow label={lang.numeralsLabel ? `Written in ${lang.numeralsLabel}` : "Written in figures"}>
         {numeral ? (
           <span lang={lang.id} dir="ltr">
             {numeral}

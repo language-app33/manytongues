@@ -4744,7 +4744,7 @@ export function askParts(
     if (!mine.length) return;
     out.push({
       id: `table:${of}`,
-      title: `Its ${spec.label || "table"}`,
+      title: tableHeading(spec),
       note: `${plural(mine.length, "form")} written`,
       on: mine.some(partAsked),
       lends: mine.some(partLends),
@@ -4759,7 +4759,7 @@ export function askParts(
     if (table.length) {
       out.push({
         id: "table:",
-        title: cite ? "The conjugated forms" : `Its ${spec.label || "table"}`,
+        title: cite ? "The conjugated forms" : tableHeading(spec),
         note: `${plural(table.length, "form")} written`,
         on: table.some(partAsked),
         lends: table.some(partLends),
@@ -7721,7 +7721,7 @@ function PracticeList({ word, lang, skipLead }: { word: WordDraft; lang: Lang; s
       : "Not practised";
     return (
       <div className="at-formblock">
-        <div className="at-formhead"><span className="at-formnum">What is practised</span></div>
+        <div className="at-formhead"><span className="at-formnum">How each form is practised</span></div>
         <div className="at-practice said">
           {shown.map((part) => {
             const lends = canLend && part.lends;
@@ -7749,13 +7749,13 @@ function PracticeList({ word, lang, skipLead }: { word: WordDraft; lang: Lang; s
   return (
     <div className="at-formblock">
       <div className="at-formhead">
-        <span className="at-formnum">What is practised</span>
+        <span className="at-formnum">How each form is practised</span>
         <span className="at-formrole">
           Choose where each form comes up in practice.
           {canLend ? " " + LEND_LEDE : null}
         </span>
       </div>
-      <div className={`at-practice${canLend ? " lends" : ""}`} role="table" aria-label="What is practised">
+      <div className={`at-practice${canLend ? " lends" : ""}`} role="table" aria-label="How each form is practised">
         <div className="at-practicerow head" role="row">
           <span role="columnheader">Form</span>
           <span role="columnheader">On its own</span>
@@ -8044,7 +8044,7 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
       </div>
 
       {!text && (
-        <Field label="Who says it">
+        <Field label="Speaker">
           <Segmented
             label={`Who says line ${i + 1}`}
             options={speakers.map((n, j) => ({ value: j, label: n || `Speaker ${j + 1}` }))}
@@ -8783,7 +8783,7 @@ function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) {
      name across the top is the whole of what there is to say. */
   return (
     <div className="at-part">
-      <p className="at-groupline">Reference — never drilled</p>
+      <p className="at-groupline">Kept for reference, never asked</p>
       <Field label={lexical.label}>
         <input
           className="at-input"
@@ -8970,7 +8970,7 @@ function PronounTable({ word, lang, index: i, form: f }: {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span>Its {shownSpec.label || "table"}</span>
+        <span>{tableHeading(shownSpec)}</span>
         <span className="at-groupcount">
           {written ? `${filled} of ${total} written` : "none yet"}
         </span>
@@ -9387,7 +9387,7 @@ function TagList({ word, rows, maker, full, open, onOpen, onClose }: {
     <div className="at-ticklist at-cardtags">
       {/* What each run is, said under its own heading rather than after
           the rows, where it read as a note on whatever came next. */}
-      {locked && !worn.length ? null : <p className="at-eyebrow">From the kind of card</p>}
+      {locked && !worn.length ? null : <p className="at-eyebrow">Groups based on the kind of card</p>}
       {locked && !worn.length ? null : <Help>These follow from the kind of card this is.</Help>}
       {locked && !worn.length ? null : worn.length ? (
         <div className="at-tagchips">
@@ -9404,7 +9404,7 @@ function TagList({ word, rows, maker, full, open, onOpen, onClose }: {
       ) : (
         <p className="at-hint">None.</p>
       )}
-      {locked && !fills.length ? <Unfilled name="your groups" /> : <p className="at-eyebrow">Your groups</p>}
+      {locked && !fills.length ? <Unfilled name="groups you added" /> : <p className="at-eyebrow">Groups you added</p>}
       {locked && !fills.length ? null : <Help>Put this card in a group that already exists, or make a new one.</Help>}
       {/* The ones this card has, dressed as the default ones are: which
           tags a card carries is one kind of fact whichever run it is in. */}
@@ -9723,7 +9723,21 @@ function StripAsk({ word }: { word: WordDraft }) {
   );
 }
 
-function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
+/* A word's table, as its heading names it: "With attached pronouns" (0.780,
+   the owner's own wording), and "Its …" for the others. */
+function tableHeading(spec: { label?: string } | null | undefined): string {
+  if (spec && spec.label === "attached pronouns") return "With attached pronouns";
+  return `Its ${(spec && spec.label) || "table"}`;
+}
+
+function BlanksBlock({ word, lang, capitals = null }: {
+  word: WordDraft;
+  lang: Lang;
+  /* Whether the English keeps its capitals once the word is dropped into a
+     sentence: a fact about using the card in sentences, so one line in this
+     section rather than a section of its own (0.780, the owner's 47a). */
+  capitals?: { on: boolean; onChange: (on: boolean) => void } | null;
+}) {
   const {
     holes, starved, starvedWhy, combos, fillers, pool, fills, fillsOffer, addFill,
     main, trouble, sentence, strayHoles, tensed, blankRows, setBlankRow,
@@ -9817,7 +9831,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
           {/* Named for what it does on each kind of card (0.740, the
               owner's choice): a word is used in sentences; a sentence has
               blanks. */}
-          <span className="at-formnum">{sentence ? "Blanks in this sentence" : "Use in sentences"}</span>
+          <span className="at-formnum">{sentence ? "Blanks other cards fill" : "How sentences can use this card"}</span>
           {/* On a sentence, a fact about it — how many blanks, how many
               sentences it makes — and kept while it is read (0.759). */}
           <span className="at-formrole" data-fact={sentence ? "" : undefined}>
@@ -9961,7 +9975,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
           return (
             <Field
               key={slot}
-              label={<>Tenses <BlankNames names={[slot]} /> asks its verbs for</>}
+              label={<>Tenses the <BlankNames names={[slot]} /> blank is asked in</>}
               hint={
                 picked.length
                   ? `Only the ${rowsLine(lang, picked)}.`
@@ -10093,7 +10107,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
           return (
             <Field
               key={`agrees-${slot}`}
-              label={<>What <BlankNames names={[slot]} /> agrees with</>}
+              label={<>What the <BlankNames names={[slot]} /> blank agrees with</>}
               hint={
                 said === NO_PARTNER
                   ? "Nothing: every form of its words in turn."
@@ -10104,7 +10118,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
             >
               <RadioGroup
                 quiet
-                label={`What ${slot} agrees with`}
+                label={`What the ${slot} blank agrees with`}
                 name={`agrees-${slot}`}
                 options={[
                   {
@@ -10194,7 +10208,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
               aria-expanded={examplesOpen}
               onClick={() => setExamplesOpen((v) => !v)}
             >
-              <span>Examples of this card with filled blanks</span>
+              <span>Sentences students will see</span>
               <span className="at-groupcount">
                 {combos ? plural(combos, "example") : "none yet"}
               </span>
@@ -10311,6 +10325,7 @@ function BlanksBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
           </>
         </div>
         )}
+        {capitals && <CapitalsLine on={capitals.on} onChange={capitals.onChange} />}
       </div>
       {/* And the two questions that are about cards this screen is not
           editing, so neither can be answered beside the row it came
@@ -11167,7 +11182,7 @@ function CastBlock({ talk, lang, allCards }: { talk: SceneDraft; lang: Lang; all
         </p>
       ))}
       {example ? (
-        <Field label="How it reads" lede="The first way a student meets it. Each time round it is filled differently.">
+        <Field label="How it reads with blanks filled" lede="The first way a student meets it. Each time round it is filled differently.">
           {talk.text ? (
             /* A text reads as the paragraph a student is shown. */
             <div className="at-scene prose">
@@ -11389,20 +11404,16 @@ export function NewCardKind({ onPick, onClose }: {
  * where it opens a sentence. The English only — the word being learnt is
  * cased by its own language's rule.
  */
-function CapitalsBlock({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+function CapitalsLine({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   /* Read and off: nothing to say, so left out and named (0.759). */
   const locked = useContext(Locked);
   if (locked && !on) return <Unfilled name="capital letters" />;
   return (
-    <div className="at-formblock at-mt5">
-      <div className="at-formhead">
-        <span className="at-formnum">Capital letters</span>
-        <span className="at-formrole">How the English is written inside a sentence.</span>
-      </div>
+    <div className="at-part" data-el="editor-capitals">
       <CheckList
         options={[{
           id: "capitals",
-          title: "Keeps its capital letters",
+          title: "Keeps its capital letters in sentences",
           note: "For words English always writes with a capital: Monday, English, TV. Left as you typed them in the middle of a sentence.",
         }]}
         chosen={on ? ["capitals"] : []}
@@ -11490,7 +11501,7 @@ function MeaningsBlock({ lang, selfId, lead, allCards, clue, onClue, canAdd, onA
         </p>
       )}
       <Field
-        label="Clue"
+        label="Clue when another card looks or means the same"
         optional
         lede="A few words saying which meaning this card is. Shown under a question only when another card a student studies shows the same word or the same meaning."
       >
@@ -11617,7 +11628,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
     return (
       <div className={className} data-el="editor-description">
         <div className="at-formhead at-descrow">
-          <span className="at-formnum">Description</span>
+          <span className="at-formnum">Description in {lang.name}</span>
           <span className="at-formrole">Optional. Adds two kinds of exercise.</span>
           <span className="at-formacts">
             <Button size="sm" icon="add" onClick={() => setOpen(true)}>Add</Button>
@@ -11629,7 +11640,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
   return (
     <div className={className} data-el="editor-description">
       <div className="at-formhead">
-        <span className="at-formnum">Description</span>
+        <span className="at-formnum">Description in {lang.name}</span>
         <span className="at-formrole">Students choose and write the word from it.</span>
       </div>
       <Field
@@ -11693,8 +11704,8 @@ export function byTab(written: ReturnType<typeof writtenCard>, clue: string, cap
   return {
     overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described, ...(marksNotNeeded ? ["no marks"] : [])]),
     content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, uses, sentence, note, scene ? sceneRest : null]),
-    sentences: JSON.stringify([fills, ref, spread, stripped, blanks]),
-    more: JSON.stringify([clue, capitals, advanced ? described : null]),
+    sentences: JSON.stringify([fills, ref, spread, stripped, blanks, capitals]),
+    more: JSON.stringify([clue, advanced ? described : null]),
     exercises: JSON.stringify([practice, drill]),
     settings: "",
   };
@@ -11955,7 +11966,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
      carry their own context. */
   const [clue, setClue] = useState(String((card && card.clue) || ""));
   /* Whether its English keeps the capitals it was typed with — see
-     CapitalsBlock. The teacher's answer where there is one; otherwise
+     CapitalsLine. The teacher's answer where there is one; otherwise
      ticked where the app would tick it once anyway (see tickCapitals), so
      opening and saving a card does not undo what the server is about to
      do. */
@@ -12243,12 +12254,11 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
                 onOpen={onOpenCard}
               />
             )}
-            {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
           </TabPanel>
           ) : null;
   const sentencesPanel = has("sentences") ? (
           <TabPanel id="sentences" tab={locked ? "sentences" : tabFor("sentences")} locked={locked} panel={panels.sentences} onLockedTap={locked ? undefined : viewOnly} onUnfilled={unfilledOf("sentences")}>
-            <BlanksBlock word={word} lang={lang} />
+            <BlanksBlock word={word} lang={lang} capitals={asksCapitals ? { on: capitals, onChange: setCapitals } : null} />
           </TabPanel>
           ) : null;
   /* The foot was never answered as a tap on a read card (its module list
