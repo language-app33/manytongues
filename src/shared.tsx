@@ -23,6 +23,7 @@ import { askLine, A_SENTENCE, blanksOn, cellTitle, CLIP_KINDS, combosOf, dimsSai
   rowsLine, tablesOn, tableTitle, unnamedOn } from "./card-facts.ts";
 import { colOf, foldJoined, NO_PARTNER, personAt, personsFor, personsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 import { isOffline, watchNet } from "./net.ts";
+import { BACK, LEVEL_OVER, LEVEL_TAB } from "./back-swipe.ts";
 import { dismissReach, holdReach, isUnreachable, reachState, releaseReach, retryReach, showReach, watchReach } from "./reach.ts";
 import type { ReachState } from "./reach.ts";
 import { isTenseForm, withTenses } from "./tense-skills.ts";
@@ -1127,6 +1128,26 @@ export const PlaceContext = createContext<Node>(null);
 /**
  * @param props  Each tab is [key, label, iconName].
  */
+/*
+ * The phone's back swipe (0.765): while `on`, this is something a back
+ * swipe backs out of, by calling `back` — the same thing its own Back or ✕
+ * does. Only the top one answers; see back-swipe.ts for the order.
+ */
+export function useBack(back: (() => void) | null | undefined, level = LEVEL_OVER, on = true) {
+  const fn = useRef(back);
+  fn.current = back;
+  /* Taken while drawing, which React does parent first. */
+  const at = useRef(0);
+  if (!at.current && BACK) at.current = BACK.nextSeq();
+  const live = on && !!back;
+  useEffect(() => {
+    if (!live || !BACK) return undefined;
+    return BACK.add(level, at.current, () => {
+      if (fn.current) fn.current();
+    });
+  }, [live, level]);
+}
+
 export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false }: {
   tabs: [string, string, string?][];
   value?: string;
@@ -1146,6 +1167,10 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
 }) {
   const slot = useContext(DockContext);
   const docked = !!(dock && slot);
+  /* From any tab of the bar at the foot but its first, a back swipe goes to
+     the first (0.765, the owner's 1a). */
+  const first = tabs.length ? tabs[0][0] : undefined;
+  useBack(() => first !== undefined && onChange(first), LEVEL_TAB, docked && first !== undefined && value !== first);
   const strip = useRef<HTMLDivElement | null>(null);
   /* A page's tabs are as wide as their names (0.754), so a long set runs
      past the edge and slides sideways. This brings the current tab into
@@ -5054,6 +5079,8 @@ export function Popover({ className = "", children, onClose, ...rest }: {
   const ref: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
   const closing = useRef(onClose);
   closing.current = onClose;
+  /* An open menu is shut by a back swipe, as by a tap elsewhere (0.765). */
+  useBack(onClose);
   useEffect(() => {
     if (!closing.current) return undefined;
     const close = () => {
@@ -5332,6 +5359,8 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
      once rather than on every render of the parent. */
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
+  /* The phone's back swipe does what Back does (0.765). */
+  useBack(onBack);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -5647,6 +5676,8 @@ export function ConfirmModal({
       MODALS_OPEN = Math.max(0, MODALS_OPEN - 1);
     };
   }, [onCancel]);
+  /* A back swipe is Cancel, as Escape is (0.765). */
+  useBack(onCancel);
   usePageLock();
 
   /* Rendered at the app root, for the same reason a Screen is.
@@ -7244,6 +7275,7 @@ export function PickSheet({ title, lede, className = "", onClose, children }: {
   children?: Node;
 }) {
   usePageLock();
+  useBack(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

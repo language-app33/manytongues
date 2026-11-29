@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.765 — 29 November 2026
+
+**A back swipe on an Android phone now goes back inside the app**, instead
+of closing it from wherever you were.
+
+- **Anything open on top closes first, one at a time**: a card, a module,
+  Settings, a menu, a sheet, a question. A back swipe does exactly what
+  that screen's own Back or ✕ does.
+- **From Progress or Cards** (or a teacher's Material), a back swipe goes
+  to Home.
+- **On Home, with nothing open**, a back swipe closes the app, as on every
+  Android app.
+- **In a practice session** it asks "Leave this session?", as the ✕ does.
+  Swiping back again is Stay. On the summary at the end, it is Done.
+- **A teacher's screen with changes not yet saved** does what its ✕ does:
+  where the ✕ asks first, so does the swipe; where it does not (the card
+  editor today), the changes go, as they do by the ✕.
+
+On an iPhone, an app added to the home screen has no back swipe, so
+nothing changes there; in a browser, the browser's Back now works the same
+way.
+
+To check by hand on a real Android phone: open a card from Cards, swipe
+back twice (card closes, then Home), and swipe back once more (the app
+closes). Swiping back quickly several times in a row is worth a try too.
+
 ## 0.764 — 29 November 2026
 
 **The page follows your finger when you swipe between tabs.** A swipe
