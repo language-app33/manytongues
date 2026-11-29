@@ -16,6 +16,10 @@ card belongs to". The headings you chose, one by one, are reworded on
 the card page and on card details (what a student sees on their own
 card, and you on a card someone reported), reading and editing alike:
 
+- "Modules" is now **Modules this card belongs to**.
+- **Headings on a card are in ordinary letters**, no longer in small
+  capitals: a phrase in capitals is slower to read. They keep their
+  colour and weight, and are a touch larger.
 - "Kind of word" is now **What kind of word this is**.
 - "Groups" is now **Blanks this card can fill**.
 - "Practised" is now **Whether students are asked this card**.
@@ -31,8 +35,8 @@ card, and you on a card someone reported), reading and editing alike:
 - "Who each blank is" is now **Who each blank stands for**.
 
 Still to decide, on the decision page: the note (students see that
-heading too), the numerals heading, "Whose wish is it?", "Clue",
-"Modules" and capital letters, and the card page's other headings.
+heading too), the numerals heading, "Whose wish is it?", "Clue", and
+the card page's other headings.
 Worth a look on a phone: the longer headings on a narrow screen.
 
 ## 0.769 — 29 November 2026
