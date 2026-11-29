@@ -12129,7 +12129,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
      in, who made it). They are drawn inside the Card panel, after the
      hero, rather than beside it, so the Card tab is one box: a swipe back
      to it from Exercises carries all of it in, where it used to bring the
-     first part and let the rest appear once the swipe was over (0.774).
+     first part and let the rest appear once the swipe was over (0.776).
      While editing, each is its own tab, drawn beside the others as
      before. Inside the Card panel, a tap is that panel's to answer, so
      each leaves onLockedTap to it. */

@@ -15542,7 +15542,7 @@ const openPronounTables = async () => {
   check("and at most one line naming what is not filled in, at the foot",
     unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
     [...unfilledLines].map((l) => (l.textContent || "").trim()).join(" / ") || "(none)");
-  /* 0.774: the Card tab is one box, so a swipe back to it from Exercises
+  /* 0.776: the Card tab is one box, so a swipe back to it from Exercises
      carries all of it in — the forms, the modules, the foot — rather than
      the box at the top, with the rest appearing once the swipe is over. */
   const cardPanel = (readScreen() || document).querySelector('[role="tabpanel"][data-tab="overview"]');

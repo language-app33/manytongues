@@ -7447,7 +7447,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
-  /* Fetched already on Cards, the tab beside it, the first time (0.774):
+  /* Fetched already on Cards, the tab beside it, the first time (0.776):
      a swipe from Cards brings Word sets in with the finger, and it used to
      come in saying "Fetching…", its list arriving once the swipe was over. */
   useEffect(() => {

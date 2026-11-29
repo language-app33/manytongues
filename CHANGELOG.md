@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.776 — 29 November 2026
+
+**When you swipe to a tab, all of it comes in with your finger.** Some
+parts used to appear only once the swipe was over.
+
+- **A card being read:** swiping from Exercises back to Card brought in
+  only the box at the top. Its forms, meanings, "Use in sentences",
+  "Modules this card belongs to" and the "Made by" line appeared
+  afterwards. Now the whole Card tab slides in together. The card looks
+  exactly as it did; nothing on it has moved.
+- **Material › Word sets:** the first time you swiped to it, it slid in
+  saying "Fetching the shared word sets…", and the list arrived after. The
+  list is now fetched while you are on Cards, beside it, so it is there
+  as you swipe.
+
+Measured on every tab of a card (read, editing, and an advanced card),
+Material and a module: nothing on the incoming tab is missing while you
+swipe.
+
+To check by hand on a real phone: open a card with several forms, swipe
+to Exercises and back to Card, and see that everything is there while
+your finger is still moving.
+
 ## 0.775 — 29 November 2026
 
 **The lines between parts of a page are evenly spaced.** On a card, the
