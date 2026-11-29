@@ -13686,8 +13686,10 @@ const openPronounTables = async () => {
   await logOut();
   check("logging out empties the document on the device", !holds(mainDoc()),
     JSON.stringify(((mainDoc() || {}).items || []).map((/** @type {any} */ i) => i.id)));
-  check("and sets it aside under the person's handle", holds(JSON.parse(localStorage.getItem(PARKED) || "null")),
-    localStorage.getItem(PARKED) ? "set aside without it" : "nothing set aside");
+  /* Not set aside on the device any more (0.778, the owner's 10): it is on
+     the account, and nothing of it waits here for the next person. */
+  check("and sets nothing aside on the device", localStorage.getItem(PARKED) === null, "set aside");
+  check("because it is on the account", holds((remoteDocs.get(tokenA) || {}).data), "not on the account");
 
   /* Somebody else signs in here. */
   whoamiAs = omar;
@@ -13823,8 +13825,10 @@ const openPronounTables = async () => {
     click(app.anywhere(/^Switch to Lina$/));
     await sleep(3500);
     check("switching signs the link's person in", signedInAs() === lina.key, signedInAs() || "nobody");
-    check("and the first person's practice is set aside for them", holds(JSON.parse(localStorage.getItem(PARKED) || "null")),
-      localStorage.getItem(PARKED) ? "set aside without it" : "nothing set aside");
+    /* Nothing of the first person's stays for the one switched to (0.778). */
+    check("and nothing of the first person's is left on the device",
+      localStorage.getItem(PARKED) === null && !holds(JSON.parse(localStorage.getItem(MAIN_DOC) || "null")),
+      "left on the device");
 
     /* 5. The account page offers the link to a student. */
     const settingsHave = async (/** @type {RegExp} */ re) => {
