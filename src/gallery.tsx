@@ -304,6 +304,7 @@ const PLACES: Record<string, [string, string]> = {
   SpacesTab: [ADMIN, "Super admin · Spaces"],
   EveryonePeople: [ADMIN, "Super admin · People in every space"],
   EveryReport: [ADMIN, "Super admin · Reports from every space"],
+  NightlyLine: [ADMIN, "Super admin · Backup · whether the nightly copy is working"],
   PersonActions: [ADMIN, "The People list · a person's new key, suspending and removing"],
   PersonFold: [ADMIN, "Lists of people · one person, folded under their name"],
   NewKeyNote: [ADMIN, "Lists of people · a new sign-in key, shown once in the person's tile"],
