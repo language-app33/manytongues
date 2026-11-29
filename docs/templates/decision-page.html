@@ -381,6 +381,8 @@ document.querySelectorAll(".note").forEach((t) => {
   t.addEventListener("input", () => { state.note[t.dataset.q] = t.value; keep(); });
 });
 paint();
+/* A version with nothing left to ask, only what was settled: no copy bar. */
+if (!NUMS.length) document.querySelector(".barwrap").hidden = true;
 
 /* One short line: "8a; 9b: a note; 10 none of these". */
 const answers = () => NUMS.map((k) => {

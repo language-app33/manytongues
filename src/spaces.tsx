@@ -2874,6 +2874,49 @@ function scriptStyle(languages: Record<LangId, Lang>, langId?: LangId) {
   return { ...(lang.fontStack ? { fontFamily: lang.fontStack } : null), ...scriptVars(lang) };
 }
 
+/*
+ * Whether the copy off the server is being made (0.774; audit 0.759 #42,
+ * the owner's 2a and 15a): the first thing on the Backup section, because
+ * it is the copy that survives the server being lost. Says when the last
+ * one was made, and a failure since then in the warning colour.
+ */
+function NightlyLine() {
+  const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.nightlyStatus().then((r) => live && setN(r.nightly), () => live && setFailed(true));
+    return () => { live = false; };
+  }, []);
+  if (failed) return <Help>Could not ask whether the nightly copy is working.</Help>;
+  if (!n) return null;
+  if (!n.setUp) {
+    return (
+      <Notice kind="warn">
+        The nightly copy off the server is not set up yet, so the only copies are the files backed up
+        here. Missing: {n.missing.join(", ")}.
+      </Notice>
+    );
+  }
+  const when = (t: number) => new Date(t).toLocaleString();
+  const mb = (b?: number) => `${((b || 0) / 1048576).toFixed(1)} MB`;
+  const lastFailed = n.last && !n.last.ok && (!n.lastOk || n.last.at > n.lastOk.at) ? n.last : null;
+  return (
+    <>
+      {n.lastOk ? (
+        <Help>
+          Nightly copy off the server: last made {when(n.lastOk.at)}, {mb(n.lastOk.size)}.{" "}
+          {n.keep} nights are kept.
+          {n.lastOk.unread && n.lastOk.unread.length ? ` ${n.lastOk.unread.length} file(s) could not be read for it.` : ""}
+        </Help>
+      ) : (
+        <Help>Nightly copy off the server: set up, and the first one has not been made yet.</Help>
+      )}
+      {lastFailed ? <Notice kind="warn">The last nightly copy, {when(lastFailed.at)}, failed: {lastFailed.error}</Notice> : null}
+    </>
+  );
+}
+
 export function AdminSpace({ account, spaceName, languages, onClose, superMode = false }: {
   account: User;
   /** The space this is open in: where a restore puts material from before spaces. */
@@ -3910,6 +3953,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
             <Section head title="Backup">
+              <NightlyLine />
               <Help>
                 Everything on the site in one file: people and their courses, the modules, the
                 cards and their recordings. Sign-in keys are held only as fingerprints, so the

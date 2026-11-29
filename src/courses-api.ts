@@ -643,6 +643,11 @@ export const keySaved = () => call("key-saved", { body: {} });
 /* Which space to leave, when the account is in several. */
 export const leaveSpace = (org?: string) => call("leave-space", { body: {}, org });
 export const backupManifest = () => call("admin-backup-manifest");
+/* The copy off the server, every night (0.774): whether it is set up, the
+   last attempt and the last that worked. */
+export type NightlyRun = { ok: boolean; at: number; key?: string; files?: number; size?: number; unread?: string[]; error?: string };
+export const nightlyStatus = (): Promise<{ nightly: { setUp: boolean; missing: string[]; keep: number; last: NightlyRun | null; lastOk: NightlyRun | null } }> =>
+  call("admin-nightly-status");
 export const backupChunk = (keys: string[]) => call("admin-backup-chunk", { body: { keys } });
 /* A restore (0.583; docs/PLAN-space-backup.md): the owner's choices travel
    with every request, and the server decides each record from the site. */
