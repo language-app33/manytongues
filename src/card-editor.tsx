@@ -12184,6 +12184,111 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
     }
     return () => seen.disconnect();
   }, [locked]);
+  /* While a card is read, its Card tab is all of these: the card's own
+     words, More, its blanks and the foot (its modules, what is not filled
+     in, who made it). They are drawn inside the Card panel, after the
+     hero, rather than beside it, so the Card tab is one box: a swipe back
+     to it from Exercises carries all of it in, where it used to bring the
+     first part and let the rest appear once the swipe was over (0.777).
+     While editing, each is its own tab, drawn beside the others as
+     before. Inside the Card panel, a tap is that panel's to answer, so
+     each leaves onLockedTap to it. */
+  const contentPanel = has("content") ? (
+          <TabPanel id="content" tab={locked ? "content" : tabFor("content")} locked={locked} panel={panels.content} onLockedTap={locked ? undefined : viewOnly} onUnfilled={unfilledOf("content")}>
+            {/* The type and subtype first: everything below follows from
+                them. */}
+            <KindBlock
+              card={card}
+              lang={lang}
+              scene={scene}
+              shape={shape}
+              word={word}
+              talk={talk}
+              typeLocked={typeLocked}
+              onPick={(next) => reshape(next, true)}
+              dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
+            />
+            <div className="at-mt5">
+            {layout === "scene" ? (
+              <SceneEditor talk={talk} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : layout === "sentence" ? (
+              <SentenceEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : layout === "verb" ? (
+              <VerbEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : layout === "noun" ? (
+              <NounEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : layout === "attached" ? (
+              <AttachedEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : layout === "table" ? (
+              <TableEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            ) : (
+              <WordEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
+            )}
+            </div>
+          </TabPanel>
+          ) : null;
+  const morePanel = has("more") ? (
+          <TabPanel id="more" tab={locked ? "more" : tabFor("more")} locked={locked} panel={panels.more} onLockedTap={locked ? undefined : viewOnly} onUnfilled={unfilledOf("more")}>
+            {meanings && <DescriptionBlock word={word} lang={lang} alone={written().forms.length <= 1} className="at-formblock" />}
+            {meanings && (
+              <MeaningsBlock
+                lang={lang}
+                selfId={selfId}
+                lead={word.forms[0] || {}}
+                allCards={allCards}
+                clue={clue}
+                onClue={setClue}
+                canAdd={canSave && !busy}
+                onAnother={(which) => save(which)}
+                onOpen={onOpenCard}
+              />
+            )}
+            {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
+          </TabPanel>
+          ) : null;
+  const sentencesPanel = has("sentences") ? (
+          <TabPanel id="sentences" tab={locked ? "sentences" : tabFor("sentences")} locked={locked} panel={panels.sentences} onLockedTap={locked ? undefined : viewOnly} onUnfilled={unfilledOf("sentences")}>
+            <BlanksBlock word={word} lang={lang} />
+          </TabPanel>
+          ) : null;
+  /* The foot was never answered as a tap on a read card (its module list
+     says what it can); inside the Card panel it keeps that by not letting
+     the tap reach the panel. */
+  const readFoot = locked ? (
+            <div className="at-readfoot" onPointerDown={(e) => e.stopPropagation()}>
+              <fieldset className="at-cardlock" disabled>
+                <Locked.Provider value={true}>
+                  <BasicBlock
+                    made={made}
+                    lang={lang}
+                    scene={scene}
+                    word={word}
+                    talk={talk}
+                    advanced={advanced}
+                    canUntick={false}
+                    onAdvanced={() => {}}
+                    drops={[]}
+                    modules={modules || []}
+                    chosen={chosen}
+                    onToggleModule={() => {}}
+                    onSetModules={() => {}}
+                    sentence={shape === "sentence"}
+                    setOnly={setOnly}
+                    part="foot"
+                  >
+                    {unfilledNames.length ? (
+                      <div className="at-formblock at-readunfilled" data-el="read-unfilled">
+                        <p className="at-formneed">
+                          {`Not filled in: ${unfilledNames.join(", ")}.`}
+                          {onUnlock ? <>{" "}<Pressable className="at-linkbtn" onClick={fillIn}>Add</Pressable></> : null}
+                        </p>
+                      </div>
+                    ) : null}
+                  </BasicBlock>
+                </Locked.Provider>
+              </fieldset>
+            </div>
+          ) : null;
   return (
     /* "over" puts this above the mode selector and the corner menu, so
        editing a card is the only thing on screen. */
@@ -12269,7 +12374,8 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
           <TabPanel id="overview" tab={shownTab} locked={locked} panel={panels.overview} onLockedTap={viewOnly}
             before={locked ? (
               <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} />
-            ) : null}>
+            ) : null}
+            after={locked ? <>{contentPanel}{morePanel}{sentencesPanel}{readFoot}</> : null}>
             <SetOnly.Provider value={setOnly}>
             <BasicBlock
               made={made}
@@ -12302,114 +12408,25 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               One editor, whichever kind of card this is. Told apart here
               and nowhere else: every block draws what it is handed, and
               which blocks that is, is each editor's list. */}
-          {has("content") && (
-          <TabPanel id="content" tab={tabFor("content")} locked={locked} panel={panels.content} onLockedTap={viewOnly} onUnfilled={unfilledOf("content")}>
-            {/* The type and subtype first: everything below follows from
-                them. */}
-            <KindBlock
-              card={card}
-              lang={lang}
-              scene={scene}
-              shape={shape}
-              word={word}
-              talk={talk}
-              typeLocked={typeLocked}
-              onPick={(next) => reshape(next, true)}
-              dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
-            />
-            <div className="at-mt5">
-            {layout === "scene" ? (
-              <SceneEditor talk={talk} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : layout === "sentence" ? (
-              <SentenceEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : layout === "verb" ? (
-              <VerbEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : layout === "noun" ? (
-              <NounEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : layout === "attached" ? (
-              <AttachedEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : layout === "table" ? (
-              <TableEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            ) : (
-              <WordEditor word={word} lang={lang} allCards={allCards} selfId={selfId} />
-            )}
-            </div>
-          </TabPanel>
-          )}
+          {!locked && contentPanel}
 
           {/* ---- More: what most cards never need ----
               The word's description, the other meanings of its word and
               the clue that tells them apart, and how its English is
               capitalised. Only on a word or phrase. */}
-          {has("more") && (
-          <TabPanel id="more" tab={tabFor("more")} locked={locked} panel={panels.more} onLockedTap={viewOnly} onUnfilled={unfilledOf("more")}>
-            {meanings && <DescriptionBlock word={word} lang={lang} alone={written().forms.length <= 1} className="at-formblock" />}
-            {meanings && (
-              <MeaningsBlock
-                lang={lang}
-                selfId={selfId}
-                lead={word.forms[0] || {}}
-                allCards={allCards}
-                clue={clue}
-                onClue={setClue}
-                canAdd={canSave && !busy}
-                onAnother={(which) => save(which)}
-                onOpen={onOpenCard}
-              />
-            )}
-            {asksCapitals && <CapitalsBlock on={capitals} onChange={setCapitals} />}
-          </TabPanel>
-          )}
+          {!locked && morePanel}
 
           {/* ---- In sentences, or Blanks on a sentence ----
               How other cards' blanks reach this one — its groups and a
               name for this exact card — or, on a sentence, its own blanks.
               A scene has none. */}
-          {has("sentences") && (
-          <TabPanel id="sentences" tab={tabFor("sentences")} locked={locked} panel={panels.sentences} onLockedTap={viewOnly} onUnfilled={unfilledOf("sentences")}>
-            <BlanksBlock word={word} lang={lang} />
-          </TabPanel>
-          )}
+          {!locked && sentencesPanel}
 
           {/* ---- The foot of a card being read (0.760) ----
               Its modules, the one line naming what is not filled in, and
               who made it — after everything else on Card, held still as
               the panels are. */}
-          {locked && shownTab === "overview" && (
-            <div className="at-readfoot">
-              <fieldset className="at-cardlock" disabled>
-                <Locked.Provider value={true}>
-                  <BasicBlock
-                    made={made}
-                    lang={lang}
-                    scene={scene}
-                    word={word}
-                    talk={talk}
-                    advanced={advanced}
-                    canUntick={false}
-                    onAdvanced={() => {}}
-                    drops={[]}
-                    modules={modules || []}
-                    chosen={chosen}
-                    onToggleModule={() => {}}
-                    onSetModules={() => {}}
-                    sentence={shape === "sentence"}
-                    setOnly={setOnly}
-                    part="foot"
-                  >
-                    {unfilledNames.length ? (
-                      <div className="at-formblock at-readunfilled" data-el="read-unfilled">
-                        <p className="at-formneed">
-                          {`Not filled in: ${unfilledNames.join(", ")}.`}
-                          {onUnlock ? <>{" "}<Pressable className="at-linkbtn" onClick={fillIn}>Add</Pressable></> : null}
-                        </p>
-                      </div>
-                    ) : null}
-                  </BasicBlock>
-                </Locked.Provider>
-              </fieldset>
-            </div>
-          )}
+          
 
           {/* ---- Exercises ----
               What is practised, form by form, and then what that makes of

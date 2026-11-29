@@ -10632,3 +10632,27 @@ goes through `onMarksNotNeeded` on the card screen, a save naming only
 `marksNotNeeded` (`touched`), so the server lays it over the card as it
 stands; on a published card that writes the card and any changes beside
 it, and adds no changes of its own (checked against the server).
+
+
+## A card's Card tab, while read, is one panel (0.777)
+
+Read, a card's Card tab was five siblings: the overview panel, then the
+Content, More and Blanks panels shown beside it, and the read foot
+(modules, what is not filled in, who made it), which was only drawn while
+Card was the current tab. A swipe to a tab carries in the one panel the
+tab is named for, so swiping back to Card brought the hero alone and the
+rest appeared once it had landed (the owner, on a phone). Read, those four
+are now drawn inside the overview panel, after the hero; editing, each is
+its own tab beside the others, as before. The text of four cards read was
+recorded before and after and is at the same place to the pixel.
+
+Moving them between the two places remounts them when Edit is pressed or
+the card goes back to being read, which loses nothing: what is typed lives
+in the editor's draft, not in the blocks. A tap on a read card's foot used
+to reach no "this card is read" handler; it still does not (the foot stops
+it reaching the panel's).
+
+Word sets in Material fetched its list only when it became the current
+tab; it is now also fetched once from Cards, the tab beside it, so a swipe
+brings it in with its list.
+

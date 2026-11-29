@@ -15553,6 +15553,14 @@ const openPronounTables = async () => {
   check("and at most one line naming what is not filled in, at the foot",
     unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
     [...unfilledLines].map((l) => (l.textContent || "").trim()).join(" / ") || "(none)");
+  /* 0.777: the Card tab is one box, so a swipe back to it from Exercises
+     carries all of it in — the forms, the modules, the foot — rather than
+     the box at the top, with the rest appearing once the swipe is over. */
+  const cardPanel = (readScreen() || document).querySelector('[role="tabpanel"][data-tab="overview"]');
+  const outside = [".at-readforms", ".at-readfoot", '[data-el="card-modules"]']
+    .filter((sel) => (readScreen() || document).querySelector(sel) && !(cardPanel && cardPanel.querySelector(sel)));
+  check("and everything on its Card tab is inside the Card panel, for a swipe to carry in",
+    !!cardPanel && !outside.length, outside.length ? `outside: ${outside.join(", ")}` : cardPanel ? "" : "(no Card panel)");
   const pics = [...(readScreen() || document).querySelectorAll(".at-cardhero .at-heropics .at-picbtn")];
   check("its three pictures are in the box, above the word", pics.length === 3, `${pics.length} pictures`);
   click(pics[1]);
