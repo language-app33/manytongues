@@ -10509,3 +10509,27 @@ yet". **18a:** read, the groups are one line, "Fills blanks for" and the
 chips, the kind of card's and the teacher's own together, with no
 sub-headings; "your groups" is still named in the foot when there are
 none. Editing is byte-for-byte unchanged on the emulated phone.
+
+## The question on screen is settled by every way out (0.769)
+
+From the stability audit of 0.759 (findings 1–6; 0.601 #1, #5, #6, #18;
+the owner's 1a). `applyGrade` was split: `settle(requeue)` is the marking
+half (report, grade, count, put a miss back), and Continue is `settle()`
+then the next question. Leave, time-up, `visibilitychange` to hidden and
+`pagehide` all call `settle`, and so does a re-deal when the question at
+the current index has changed. `settledAt` and `continuedAt` hold the
+question and its index, not the question alone, because a miss is put
+back as the same object and must be markable again further on.
+
+Hidden settles at once and writes at once, since a phone often never
+brings the page back; brought back, the app moves to the next question.
+The override and "too easy" are lost for that one answer: keeping them
+would mean marking on return, which a page killed in the background never
+reaches. A re-deal that leaves the current question in place no longer
+clears the screen at all.
+
+"Too easy" now spares the answer only when the lift wrote something; the
+fuller fix the 0.601 audit suggested (lifting the level the card is
+actually on) is left, since saying so honestly and counting the answer
+already stops the loss.
+

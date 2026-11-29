@@ -8,6 +8,46 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.769 — 29 November 2026
+
+**An answer the app has marked is kept, however the session ends.** The
+second batch of fixes from the stability audit of 0.759
+(`docs/AUDIT-stability-0.759.md`, findings 1 to 6), most of which the
+10 November audit had already found.
+
+For students:
+
+- **Leaving a session keeps the answer on screen.** Answer, see
+  "Correct!" (or the right answer), then leave: that answer used to be
+  thrown away, while the dialog said "Answers so far are already saved".
+  Now it is recorded, and the dialog says "…already saved, this one too".
+- **So does putting the app away or closing it**, and a reload. Come back
+  to the app and the next question is up, as if you had pressed Continue.
+- **A timed session that runs out counts the answer on screen.** The
+  summary used to say "0 / 0" after an answer marked right.
+- **A teacher changing another card no longer wipes your question.** When
+  material changed while you were practising, the answer you had just
+  been shown vanished and the same question was asked again, unrecorded;
+  a half-typed answer was erased. Now the question stays as it was, unless
+  it is the card that changed.
+- **"My answer should have been accepted" on a matching grid marks every
+  pair right.** The screen said "Correct!" while the mismatched words were
+  recorded as wrong, and were then not asked again.
+- **"This was too easy" says so when there is nothing to move.** On a
+  review from a level already done, it said "Moved up a level", moved
+  nothing and threw the answer away, so the same review came back. Now it
+  says "That level is already done, so nothing moved. Your answer counts
+  as usual", and it does.
+- **Continue pressed twice counts once** and moves on one question.
+
+Trade-off: after putting the app away with an answer on screen, the
+"should have been accepted" and "too easy" buttons for that answer are
+gone when you come back, because the answer has already been recorded.
+
+To check by hand on a real phone: answer a question, put the app away
+for a minute, come back: the next question is up and the answer shows on
+Progress.
+
 ## 0.768 — 29 November 2026
 
 **Reading a card, tidied after trying it.** From your notes on the card

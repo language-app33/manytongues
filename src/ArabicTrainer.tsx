@@ -15252,7 +15252,9 @@ export default function ArabicTrainer() {
   const gridMarks = () =>
     grid.words.map((w) => ({
       unit: w,
-      right: (matched[w.id] || "") === gridOther(exercise.type, w),
+      /* "My answer should have been accepted" makes the whole grid right,
+         as it does a verb's table (0.769; audit 0.601 #6). */
+      right: overridden || (matched[w.id] || "") === gridOther(exercise.type, w),
     }));
 
   /*
@@ -15424,9 +15426,15 @@ export default function ArabicTrainer() {
       flash("Nothing left in this session that works offline");
       return;
     }
+    /* The question on screen kept, with its verdict or half-typed answer,
+       when the change was elsewhere in the queue (0.769; audit 0.759 #3):
+       clearing it put the same question again, unrecorded, to a learner
+       just shown its answer. Where it did change, its verdict is filed
+       first. */
+    const same = next[qi] === session.exercises[qi];
+    if (!same) settle(false);
     setSession((s: Session | null) => (s ? withQueue(s, next) : s));
-    /* The question at this index may be a different one now. */
-    resetExercise();
+    if (!same) resetExercise();
   /* The two facts that change the answer, and nothing else: re-running this
      on every answer would re-plan the session under the learner. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -15453,6 +15461,8 @@ export default function ArabicTrainer() {
       flash("Nothing left in this session that works without sound");
       return;
     }
+    /* The answer on screen filed first, if it had a verdict (0.769). */
+    settle(false);
     setSession((s: Session | null) => (s ? withQueue(s, next) : s));
     /* The question at this index is a different one now, so nothing typed
        against the old one should survive. */
@@ -15746,7 +15756,7 @@ export default function ArabicTrainer() {
        there was a level to open instead. Read inside the write, which
        `persist` runs there and then. */
     let passes = 0;
-    setEasedFor(exercise);
+    let moved = false;
     persist((cur) => {
       const next = { ...cur, items: cur.items.slice() };
       const idx = next.items.findIndex((i) => i.id === parentItem.id);
@@ -15765,6 +15775,7 @@ export default function ArabicTrainer() {
       const lifted = above ? liftLevel(keys, was, exercise.type) : { ...liftLevel(keys, was, exercise.type), ...liftPass(keys, was) };
       if (!above) passes = passesMade(keys, (k) => lifted[k] || was(k));
       if (!Object.keys(lifted).length) return cur;
+      moved = true;
       const grown = (x: Form) => ({ ...x, s: { ...x.s, ...lifted }, updated: now() });
       if (subId && linesOf(it).some((x) => x.id === subId)) {
         it.lines = linesOf(it).map((x) => (x.id === subId ? grown(x) : x));
@@ -15776,6 +15787,14 @@ export default function ArabicTrainer() {
       next.items[idx] = it;
       return next;
     });
+    /* Nothing to lift (a review from a level already done): said, and the
+       answer is marked as usual on Continue rather than spared (0.769;
+       audit 0.601 #5). */
+    if (!moved) {
+      flash("That level is already done, so nothing moved. Your answer counts as usual.", "warn");
+      return;
+    }
+    setEasedFor(exercise);
     flash(
       above
         ? "Moved up a level. It comes back at the next one."
@@ -15786,29 +15805,30 @@ export default function ArabicTrainer() {
     );
   }
 
-  function applyGrade() {
-    if (!item || !parentItem || !exercise) return;
-    /*
-     * A trial run leaves nothing behind.
-     *
-     * A teacher trying an exercise out to see what it looks like is not
-     * learning anything, and the card is not theirs to have progress on —
-     * it is their own teaching material, borrowed for one question. So
-     * nothing is scheduled, nothing is counted, nothing is told to the
-     * server, and a miss is not re-asked: the question was the point, and
-     * it has been seen.
-     *
-     * And seeing it is the end of it: Continue goes back to the card,
-     * rather than to a screen congratulating a teacher on having looked
-     * at their own material. There is no score to show and nothing left
-     * to do, so the screen that said so was one tap between the answer
-     * and the card it was about.
-     */
-    if (session && session.trial) {
-      endTrial();
-      sfx("complete");
-      return;
-    }
+  /*
+   * The question on screen, settled: its verdict written to the document,
+   * counted, and a miss put back in the queue (0.769; audit 0.759 #1-#3,
+   * 0.601 #1 and #18).
+   *
+   * This was the first half of Continue and nothing else ran it, so an
+   * answer already marked "Correct!" was lost to Leave (whose dialog said
+   * "Answers so far are already saved"), to a timed session running out,
+   * to the app being put away, and to the queue being re-dealt under it.
+   * Now each of those settles first. Once per question on screen, whoever
+   * asks: `settledAt` holds where it was settled, so Continue pressed after
+   * any of them only moves on, and two presses never mark twice.
+   *
+   * Only with a verdict up: an answer not yet checked has nothing to file.
+   * `requeue` is false where the session is ending or its queue is being
+   * replaced, and a miss has nowhere to go back to.
+   */
+  const settledAt = useRef<{ q: Question; at: number } | null>(null);
+  const settledHere = () => !!settledAt.current && settledAt.current.q === exercise && settledAt.current.at === qi;
+  function settle(requeue: boolean = true): { correct: boolean } | null {
+    if (!item || !parentItem || !exercise || !checked) return null;
+    if (session && session.trial) return null;
+    if (settledHere()) return null;
+    settledAt.current = { q: exercise, at: qi };
     /* Before the grading, not after: a question answered is learning done,
        whether it was right or wrong. */
     reportLearning(
@@ -15910,10 +15930,47 @@ export default function ArabicTrainer() {
     if (!correct) {
       setSession((s2: any) => ({
         ...s2,
-        exercises: behindItsTable(requeueMissed(s2.exercises, qi + 1, exercise), qi + 1),
+        exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, exercise), qi + 1) : s2.exercises,
         missed: (s2.missed || 0) + 1,
       }));
     }
+    return { correct: !!correct };
+  }
+
+  /* Continue: the question settled, if nothing settled it already, and the
+     next one. */
+  const continuedAt = useRef<{ q: Question; at: number } | null>(null);
+  const continuedHere = () => !!continuedAt.current && continuedAt.current.q === exercise && continuedAt.current.at === qi;
+  function applyGrade() {
+    if (!item || !parentItem || !exercise) return;
+    /* Once per question on screen: two presses with no redraw between them
+       used to mark it twice and skip the next one (0.601 #18). */
+    if (continuedHere()) return;
+    /*
+     * A trial run leaves nothing behind.
+     *
+     * A teacher trying an exercise out to see what it looks like is not
+     * learning anything, and the card is not theirs to have progress on —
+     * it is their own teaching material, borrowed for one question. So
+     * nothing is scheduled, nothing is counted, nothing is told to the
+     * server, and a miss is not re-asked: the question was the point, and
+     * it has been seen.
+     *
+     * And seeing it is the end of it: Continue goes back to the card,
+     * rather than to a screen congratulating a teacher on having looked
+     * at their own material. There is no score to show and nothing left
+     * to do, so the screen that said so was one tap between the answer
+     * and the card it was about.
+     */
+    if (session && session.trial) {
+      endTrial();
+      sfx("complete");
+      return;
+    }
+    if (!checked) return;
+    continuedAt.current = { q: exercise, at: qi };
+    const done = settle();
+    const correct = done ? done.correct : !!(checked.ok || overridden);
     setQi((i) => i + 1);
     resetExercise();
     // The last card of a session earns a different feel from the rest — and
@@ -15921,6 +15978,41 @@ export default function ArabicTrainer() {
     if (session && correct && qi + 1 >= session.exercises.length) sfx("complete");
     else sfx("tick");
   }
+
+  /*
+   * Put away with a verdict up: settled at once, since a phone often never
+   * brings the page back (0.769). Brought back, the question is behind
+   * the learner and the next one is up, as Continue would have left it.
+   * The latest settle and write, through a ref: the listener is set once.
+   */
+  /* Both marks are for the question on screen and nothing after it. A new
+     session can deal the very same question object at the same place, so
+     they are put down as soon as the question or the session moves on;
+     a miss put back into this session's queue does neither. */
+  const sessionStart = session ? session.startedAt : 0;
+  useEffect(() => {
+    settledAt.current = null;
+    continuedAt.current = null;
+  }, [qi, exercise, sessionStart]);
+  const awayGrade = useRef<() => void>(() => {});
+  awayGrade.current = () => {
+    if (document.visibilityState === "hidden") {
+      if (settle()) void writeNow();
+    } else if (exercise && settledHere() && !continuedHere()) {
+      continuedAt.current = { q: exercise, at: qi };
+      setQi((i) => i + 1);
+      resetExercise();
+    }
+  };
+  useEffect(() => {
+    const on = () => awayGrade.current();
+    document.addEventListener("visibilitychange", on);
+    window.addEventListener("pagehide", on);
+    return () => {
+      document.removeEventListener("visibilitychange", on);
+      window.removeEventListener("pagehide", on);
+    };
+  }, []);
 
   /* ---------------- items ---------------- */
 
@@ -16048,8 +16140,13 @@ export default function ArabicTrainer() {
 
   useEffect(() => {
     if (session && session.endsAt && timeLeft === 0 && exercise) {
+      /* The answer on screen counts (0.769): it was given in time. */
+      settle(false);
       setQi(session.exercises.length); // out of time — jump to the summary
     }
+  /* `settle` is this render's, which is the one holding the verdict; it
+     is not a reason to run again. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, session, exercise]);
 
   /* Signed in, holding another space's invite link (82b). */
@@ -18182,10 +18279,13 @@ export default function ArabicTrainer() {
             title="Leave this session?"
             confirmLabel="Leave"
             danger={false}
-            body={<p>Answers so far are already saved.</p>}
+            body={<p>Answers so far are already saved{checked ? ", this one too" : ""}.</p>}
             onCancel={() => setLeaving(false)}
             onConfirm={() => {
               setLeaving(false);
+              /* The answer on screen first (0.769): its verdict is shown,
+                 so it is an answer given. */
+              settle(false);
               setSession(null);
             }}
           />

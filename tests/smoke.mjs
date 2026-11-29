@@ -4343,6 +4343,55 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   check("and every one of them actually started", openings.length === 6, `${openings.length} started`);
 }
 
+/* ---- an answer already marked is recorded however the session ends ----
+   (0.769; docs/AUDIT-stability-0.759.md #1, 0.601 #1 and #18.) The mark
+   was written by Continue alone, so leaving with a verdict on screen threw
+   the answer away while the dialog said "Answers so far are already
+   saved"; and two presses of Continue with no redraw between them marked
+   it twice and skipped the next question. */
+{
+  const answered = () => {
+    const doc = JSON.parse(localStorage.getItem("arabic-trainer:arabic-trainer-v3") || "null");
+    return Object.values((doc && doc.log) || {}).reduce((/** @type {number} */ n, v) => n + (typeof v === "number" ? v : 0), 0);
+  };
+  click(buttonNamed(/^Practice(?! this)/));
+  await sleep(400);
+  const before = answered();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  check("a verdict is up to leave on", !!document.querySelector('[data-el="verdict"]'));
+  click(document.querySelector('[data-el="leave-session"]'));
+  await sleep(150);
+  check("Leave says the answer on screen is kept",
+    /this one too/.test(document.body.textContent || ""), (document.body.textContent || "").slice(0, 200));
+  click(buttonNamed(/^Leave$/));
+  await sleep(1200);
+  check("leaving with a verdict up records that answer", answered() === before + 1, `${before} → ${answered()}`);
+
+  click(buttonNamed(/^Practice(?! this)/));
+  await sleep(400);
+  const count = () => ((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim();
+  const at = answered();
+  const shown = count();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  const go = document.querySelector('[data-el="continue-button"]');
+  check("Continue is up", !!go);
+  click(go);
+  click(go);
+  await sleep(1200);
+  check("two presses of Continue mark the answer once", answered() === at + 1, `${at} → ${answered()}`);
+  /* A miss is not counted as a question done (sessionCount), so what
+     shows the move is the next question, up and unanswered. */
+  check("and the next question is up, unanswered",
+    !document.querySelector('[data-el="verdict"]') && !!document.querySelector('[data-el="leave-session"]'),
+    `${shown} → ${count()}`);
+  click(document.querySelector('[data-el="leave-session"]'));
+  await sleep(150);
+  click(buttonNamed(/^Leave$/));
+  await sleep(300);
+}
+
 /* ---- pausing a timed session ----
    A clock that cannot be stopped turns a knock at the door into lost
    minutes. Pausing holds the countdown and the bar where they are and
