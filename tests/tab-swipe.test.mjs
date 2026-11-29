@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { swipeAxis, swipeStep, tabAfter, swipeRegion, wantsFinger, swipeTabs, SWIPE_DISTANCE } from "../src/tab-swipe.ts";
+import { swipeAxis, swipeStep, swipeFar, swipeShift, tabAfter, swipePage, swipeRegion, wantsFinger, swipeTabs, SWIPE_DISTANCE } from "../src/tab-swipe.ts";
 
 test("a finger is going sideways only when it is clearly sideways", () => {
   assert.equal(swipeAxis(4, 3), null, "too soon to tell");
@@ -34,6 +34,20 @@ test("a swipe changes tab when it goes far enough, or is a quick flick", () => {
 test("where the strip reads right to left, left goes back", () => {
   assert.equal(swipeStep(-80, 0, 200, true), -1);
   assert.equal(swipeStep(80, 0, 200, true), 1);
+});
+
+test("a dragged page has to be let go a quarter of the way across, within reason", () => {
+  assert.equal(swipeFar(390), 97.5);
+  assert.equal(swipeFar(200), SWIPE_DISTANCE, "never a nudge");
+  assert.equal(swipeFar(1200), 140, "never a long reach");
+  assert.equal(swipeStep(-80, 0, 1000, false, swipeFar(390)), 0, "short of it: back where it was");
+  assert.equal(swipeStep(-100, 0, 1000, false, swipeFar(390)), 1);
+  assert.equal(swipeStep(-50, 0, 80, false, swipeFar(390)), 1, "a flick still counts");
+});
+
+test("the page goes with the finger, and only gives a little where there is no tab that way", () => {
+  assert.equal(swipeShift(-120, true), -120);
+  assert.equal(swipeShift(-120, false), -30);
 });
 
 test("the step lands on a neighbour, and stops at the ends", () => {
@@ -58,7 +72,8 @@ test("a strip's page is the first box round it that holds something else, and wh
       <div role="tabpanel">…</div>
     </main></div></div>`);
   const strip = /** @type {Element} */ (win.document.getElementById("strip"));
-  assert.equal(swipeRegion(strip)?.id, "screen", "out to the screen round the page, the bar left out");
+  assert.equal(swipePage(strip)?.id, "page", "what moves is what holds the strip and its content");
+  assert.equal(swipeRegion(strip)?.id, "screen", "a swipe starts anywhere out to the screen round it, the bar left out");
 });
 
 test("typing and opted-out boxes keep the finger", () => {
@@ -79,7 +94,7 @@ test("typing and opted-out boxes keep the finger", () => {
   assert.equal(wantsFinger(at("plain"), region), false);
 });
 
-test("a swipe across the page moves the tab; one in a sheet over it does not", () => {
+test("a swipe across the page moves the tab; one in a sheet over it does not", async () => {
   const win = page(`
     <main>
       <div id="strip" role="tablist"></div>
@@ -99,7 +114,7 @@ test("a swipe across the page moves the tab; one in a sheet over it does not", (
     const strip = /** @type {HTMLElement} */ (win.document.getElementById("strip"));
     const stop = swipeTabs(strip, () => ["modules", "cards", "sets"], () => value, (k) => { went.push(k); value = k; });
     /** @param {string} id @param {number} x0 @param {number} x1 */
-    const swipe = (id, x0, x1, y = 300) => {
+    const swipe = async (id, x0, x1, y = 300) => {
       const target = /** @type {Element} */ (win.document.getElementById(id));
       /** @param {string} type @param {any[]} touches @param {any[]} changed */
       const fire = (type, touches, changed) => {
@@ -113,21 +128,47 @@ test("a swipe across the page moves the tab; one in a sheet over it does not", (
       const t2 = { clientX: x1, clientY: y };
       fire("touchstart", [t0], [t0]);
       fire("touchmove", [t1], [t1]);
+      fire("touchmove", [t2], [t2]);
       fire("touchend", [], [t2]);
+      /* The old content leaves before the tab changes, and the new comes in after. */
+      await new Promise((r) => setTimeout(r, 500));
     };
-    swipe("text", 300, 100);
+    const main = /** @type {HTMLElement} */ (win.document.querySelector("main"));
+    const hold = /** @type {Element} */ (win.document.getElementById("text"));
+    /** @param {string} type @param {number} x */
+    const touch = (type, x) => {
+      const e = new win.Event(type, { bubbles: true, cancelable: true });
+      const t = { clientX: x, clientY: 300 };
+      Object.defineProperty(e, "touches", { value: type === "touchend" ? [] : [t] });
+      Object.defineProperty(e, "changedTouches", { value: [t] });
+      hold.dispatchEvent(e);
+      return e;
+    };
+    touch("touchstart", 300);
+    touch("touchmove", 280);
+    const moved = touch("touchmove", 276);
+    assert.equal(main.getAttribute("data-swiping"), "drag", "the page is the finger's");
+    assert.equal(main.style.getPropertyValue("--swipe-x"), "-4.0px", "and has gone as far as the finger since it turned sideways");
+    assert.equal(moved.defaultPrevented, true, "and does not scroll under it");
+    touch("touchend", 276);
+    assert.equal(main.getAttribute("data-swiping"), "move", "let go short: on its way back");
+    assert.equal(main.style.getPropertyValue("--swipe-x"), "0.0px");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(main.hasAttribute("data-swiping"), false, "and nothing is left on the page");
+    assert.deepEqual(went, [], "the tab did not change");
+    await swipe("text", 300, 100);
     assert.deepEqual(went, ["sets"], "left: the next tab");
-    swipe("text", 300, 100);
+    await swipe("text", 300, 100);
     assert.deepEqual(went, ["sets"], "the last tab stays the last");
-    swipe("text", 100, 300);
-    swipe("text", 100, 300);
+    await swipe("text", 100, 300);
+    await swipe("text", 100, 300);
     assert.deepEqual(went, ["sets", "cards", "modules"], "right: back, one at a time");
-    swipe("search", 100, 300);
-    swipe("sheet", 300, 100);
-    swipe("text", 5, 300);
+    await swipe("search", 100, 300);
+    await swipe("sheet", 300, 100);
+    await swipe("text", 5, 300);
     assert.deepEqual(went, ["sets", "cards", "modules"], "not from a box, a sheet, or the screen's edge");
     stop();
-    swipe("text", 300, 100);
+    await swipe("text", 300, 100);
     assert.equal(went.length, 3, "a strip gone from the page is not swiped");
   } finally {
     Object.assign(g, saved);

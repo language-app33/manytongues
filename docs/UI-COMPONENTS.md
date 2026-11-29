@@ -86,6 +86,16 @@ to whatever is under the finger in a text box, a select, anything that
 scrolls sideways or has `touch-action: none`/`pan-y`, and anything marked
 `data-noswipe` — use that on a new sideways gesture of your own.
 
+Since 0.762 the page follows the finger: everything after the strip in its
+page moves and fades with the drag (`[data-swiping]` in `index.css`), the
+current tab's underline slides towards the tab it would land on, and
+letting go a quarter of the way across, or a flick, finishes the change.
+Two things follow for anyone building a page with tabs: a bar pinned to
+the window from inside a panel would move with it (the card form's
+`.at-screenfoot` is left out by name, and a page with `.at-bulkfloat` up
+does not swipe), and a screen may be asked for the next tab a moment after
+the finger lifts, not at once.
+
 A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the
 Courses tab of a module in no course. CSS closes the gap between the name

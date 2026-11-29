@@ -20,6 +20,15 @@
  * finger's width of the screen's edges, which the phone keeps for itself.
  * Anything else that wants the finger can say so with data-noswipe.
  *
+ * The page follows the finger (0.762). Once a finger is going sideways,
+ * what is under the strip moves with it and fades, and the line under the
+ * current tab's name slides towards the tab it would land on, so the
+ * change is seen coming and can be taken back by dragging the other way.
+ * Letting go far enough along, or with a flick, finishes it: the old
+ * content leaves the way it was going and the new comes in behind it.
+ * Letting go short of that puts everything back. Where there is no tab
+ * that way, the page gives a little and springs back.
+ *
  * The decisions are plain functions over numbers, so the tests can hold
  * them still; the listening is one listener on the document for all the
  * strips, since only one swipe happens at a time.
@@ -53,15 +62,33 @@ export function swipeAxis(dx: number, dy: number): "x" | "y" | null {
  * Which tab a finished sideways swipe moves to, as a step through the
  * strip's order: 1 for the next, -1 for the one before, 0 for none.
  * A finger moving left brings in what is to the right — the next tab, or
- * the one before where the strip reads right to left.
+ * the one before where the strip reads right to left. `far` is how far
+ * counts without a flick.
  */
-export function swipeStep(dx: number, dy: number, ms: number, rtl = false): -1 | 0 | 1 {
+export function swipeStep(dx: number, dy: number, ms: number, rtl = false, far = SWIPE_DISTANCE): -1 | 0 | 1 {
   const ax = Math.abs(dx);
   if (ax <= Math.abs(dy) * 1.5) return 0;
   const quick = ms > 0 && ax / ms >= SWIPE_FLICK_SPEED;
-  if (ax < SWIPE_DISTANCE && !(quick && ax >= SWIPE_FLICK_DISTANCE)) return 0;
+  if (ax < far && !(quick && ax >= SWIPE_FLICK_DISTANCE)) return 0;
   const step = dx < 0 ? 1 : -1;
   return (rtl ? -step : step) as -1 | 1;
+}
+
+/**
+ * How far a page dragged by the finger has to be let go for the tab to
+ * change: a quarter of its width, but never so little that a nudge does
+ * it nor so much that a wide screen needs a long reach.
+ */
+export function swipeFar(width: number): number {
+  return Math.max(SWIPE_DISTANCE, Math.min(140, width * 0.25));
+}
+
+/**
+ * Where the page sits for a finger that has dragged it `d`: with it, where
+ * there is a tab that way; a quarter as far, where there is none.
+ */
+export function swipeShift(d: number, open: boolean): number {
+  return open ? d : d * 0.25;
 }
 
 /**
@@ -77,24 +104,31 @@ export function tabAfter(keys: string[], value: string | undefined, step: number
 }
 
 /**
- * The page a tab strip changes: from the strip, up through the boxes that
- * hold nothing else (a wrapper that only makes the strip sticky, say), to
- * the first that holds something besides it.
+ * What moves under a tab strip: the first box round it that holds
+ * something besides it (a wrapper that only makes the strip sticky is
+ * passed through). What follows the strip in that box is the tab's content.
  */
-export function swipeRegion(strip: Element): Element | null {
+export function swipePage(strip: Element): Element | null {
   const body = strip.ownerDocument.body;
   let el: Element = strip;
   while (el.parentElement && el.parentElement !== body) {
     el = el.parentElement;
-    if (el.children.length > 1) {
-      /* And on out through the boxes that hold only this one — the
-         screen's scrolling body round its content, say — so the empty
-         part of a short page under the content swipes too. */
-      while (el.parentElement && el.parentElement !== body && el.parentElement.children.length === 1) el = el.parentElement;
-      return el;
-    }
+    if (el.children.length > 1) return el;
   }
   return el === strip ? null : el;
+}
+
+/**
+ * Where a swipe may start for a tab strip: its page, and on out through
+ * the boxes that hold only that — the screen's scrolling body round its
+ * content, say — so the empty part of a short page under the content
+ * swipes too.
+ */
+export function swipeRegion(strip: Element): Element | null {
+  const body = strip.ownerDocument.body;
+  let el = swipePage(strip);
+  while (el && el.parentElement && el.parentElement !== body && el.parentElement.children.length === 1) el = el.parentElement;
+  return el;
 }
 
 /** The layer something is drawn on: the open sheet or screen, or the page. */
@@ -132,7 +166,27 @@ type Entry = {
 
 const strips = new Set<Entry>();
 let listening = false;
-let going: { entry: Entry; region: Element; x: number; y: number; t: number; axis: "x" | "y" | null } | null = null;
+
+/** A list with things ticked in it has a bar pinned to the window; a tab is not left mid-selection. */
+const HOLDS = ".at-bulkfloat";
+
+type Going = {
+  entry: Entry;
+  region: Element;
+  page: HTMLElement;
+  head: Element;
+  x: number;
+  y: number;
+  t: number;
+  axis: "x" | "y" | null;
+  /** Where the finger was when it was seen to be going sideways: the page moves from there, without a jump. */
+  from: number;
+  width: number;
+  rtl: boolean;
+  /** The line under the current tab's name, and where it would be under each neighbour's. */
+  line: { before: { x: number; s: number } | null; after: { x: number; s: number } | null };
+};
+let going: Going | null = null;
 
 /** The strip a touch on `target` would change: the innermost one whose page it is on. */
 function stripFor(target: Element): { entry: Entry; region: Element } | null {
@@ -147,70 +201,216 @@ function stripFor(target: Element): { entry: Entry; region: Element } | null {
   return best;
 }
 
+const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The line under a tab's name: where it starts and how wide it is. */
+function lineOf(tab: Element) {
+  const box = tab.getBoundingClientRect();
+  const css = getComputedStyle(tab);
+  const left = parseFloat(css.getPropertyValue("padding-left")) || 0;
+  const right = parseFloat(css.getPropertyValue("padding-right")) || 0;
+  return { x: box.left + left, w: Math.max(1, box.width - left - right) };
+}
+
+/** Where the current tab's line would have to go to sit under each neighbour. */
+function linesFor(entry: Entry): Going["line"] {
+  const tabs = Array.from(entry.strip.querySelectorAll('[role="tab"]'));
+  const at = entry.keys().indexOf(entry.value() ?? "");
+  const now = tabs[at];
+  if (!now) return { before: null, after: null };
+  const mine = lineOf(now);
+  const to = (tab: Element | undefined) => {
+    if (!tab) return null;
+    const theirs = lineOf(tab);
+    return { x: theirs.x - mine.x, s: theirs.w / mine.w };
+  };
+  return { before: to(tabs[at - 1]), after: to(tabs[at + 1]) };
+}
+
+/*
+ * Everything the gesture draws is three custom properties on the page
+ * (how far over, how faint) and two on the strip (where the line is), and
+ * an attribute saying whether they are following a finger ("drag") or
+ * moving on their own ("move"). See [data-swiping] in index.css.
+ */
+const timers = new WeakMap<Element, ReturnType<typeof setTimeout>[]>();
+/** What a swipe has marked round a page, to be taken off again, and the tab change it still owes. */
+const live = new WeakMap<Element, { head: Element; strip: HTMLElement; clips: Element[]; owed?: () => void }>();
+function later(page: Element, ms: number, what: () => void) {
+  const list = timers.get(page) || [];
+  list.push(setTimeout(what, ms));
+  timers.set(page, list);
+}
+/**
+ * Takes a swipe's marks off a page. A swipe let go a moment ago may not
+ * have changed its tab yet — the old content is still on its way out —
+ * and that is done now rather than lost, so two quick swipes move two tabs.
+ */
+function clear(page: HTMLElement) {
+  for (const t of timers.get(page) || []) clearTimeout(t);
+  timers.delete(page);
+  const was = live.get(page);
+  live.delete(page);
+  page.removeAttribute("data-swiping");
+  page.style.removeProperty("--swipe-x");
+  page.style.removeProperty("--swipe-o");
+  if (!was) return;
+  was.head.removeAttribute("data-tabhead");
+  for (const el of was.clips) el.removeAttribute("data-swipeclip");
+  was.strip.removeAttribute("data-swiping");
+  was.strip.style.removeProperty("--swipe-line-x");
+  was.strip.style.removeProperty("--swipe-line-s");
+  if (was.owed) was.owed();
+}
+/** Marks a page as the finger's: what follows the strip moves, and nothing round it scrolls sideways to show where it went. */
+function take(g: Going) {
+  clear(g.page);
+  const clips: Element[] = [];
+  for (let el: Element | null = g.page === g.region ? g.page : g.page.parentElement; el; el = el.parentElement) {
+    el.setAttribute("data-swipeclip", "");
+    clips.push(el);
+    if (el === g.region) break;
+  }
+  live.set(g.page, { head: g.head, strip: g.entry.strip, clips });
+  g.head.setAttribute("data-tabhead", "");
+  g.page.setAttribute("data-swiping", "drag");
+  g.entry.strip.setAttribute("data-swiping", "drag");
+}
+function draw(g: Pick<Going, "page" | "entry" | "width" | "line">, shift: number, towards: { x: number; s: number } | null) {
+  const part = Math.min(1, Math.abs(shift) / Math.max(1, g.width * 0.6));
+  g.page.style.setProperty("--swipe-x", `${shift.toFixed(1)}px`);
+  g.page.style.setProperty("--swipe-o", (1 - part * 0.65).toFixed(3));
+  const strip = g.entry.strip;
+  strip.style.setProperty("--swipe-line-x", `${(towards ? towards.x * part : 0).toFixed(1)}px`);
+  strip.style.setProperty("--swipe-line-s", (towards ? 1 + (towards.s - 1) * part : 1).toFixed(3));
+}
+
+/** The neighbour a finger dragged `d` is heading for, if there is one. */
+function towardsOf(g: Going, d: number) {
+  const step = (d < 0 ? 1 : -1) * (g.rtl ? -1 : 1);
+  return { step, line: step > 0 ? g.line.after : g.line.before, key: tabAfter(g.entry.keys(), g.entry.value(), step) };
+}
+
 function onStart(e: TouchEvent) {
+  if (going && going.axis === "x") settle(going, 0);
   going = null;
   if (e.touches.length !== 1) return;
   const target = e.target as Element | null;
   if (!target || !target.closest) return;
   const touch = e.touches[0];
-  const width = window.innerWidth;
-  if (touch.clientX < SWIPE_EDGE || touch.clientX > width - SWIPE_EDGE) return;
+  if (touch.clientX < SWIPE_EDGE || touch.clientX > window.innerWidth - SWIPE_EDGE) return;
   const found = stripFor(target);
   if (!found || found.entry.keys().length < 2) return;
   if (wantsFinger(target, found.region)) return;
-  going = { ...found, x: touch.clientX, y: touch.clientY, t: e.timeStamp, axis: null };
+  const page = swipePage(found.entry.strip) as HTMLElement | null;
+  if (!page || page.querySelector(HOLDS)) return;
+  /* A swipe still finishing on this page finishes now. */
+  clear(page);
+  let head: Element = found.entry.strip;
+  while (head.parentElement && head.parentElement !== page) head = head.parentElement;
+  going = {
+    ...found, page, head, x: touch.clientX, y: touch.clientY, t: e.timeStamp, axis: null, from: touch.clientX,
+    width: 0, rtl: false, line: { before: null, after: null },
+  };
 }
 
 function onMove(e: TouchEvent) {
-  if (!going) return;
+  const g = going;
+  if (!g) return;
   if (e.touches.length !== 1) {
     going = null;
+    if (g.axis === "x") settle(g, 0);
     return;
   }
-  if (going.axis) return;
   const touch = e.touches[0];
-  going.axis = swipeAxis(touch.clientX - going.x, touch.clientY - going.y);
-  /* Up or down is the page scrolling: it stays that. */
-  if (going.axis === "y") going = null;
+  if (!g.axis) {
+    g.axis = swipeAxis(touch.clientX - g.x, touch.clientY - g.y);
+    /* Up or down is the page scrolling: it stays that. */
+    if (g.axis === "y") going = null;
+    if (g.axis !== "x") return;
+    /* Sideways: the page is the finger's from here. Which page is looked
+       up again: finishing an earlier swipe at the touch (see onStart) may
+       have had the screen draw its strip afresh. */
+    const target = e.target as Element | null;
+    const found = target ? stripFor(target) : null;
+    const page = found ? (swipePage(found.entry.strip) as HTMLElement | null) : null;
+    if (!found || !page) {
+      going = null;
+      return;
+    }
+    g.entry = found.entry;
+    g.region = found.region;
+    g.page = page;
+    g.head = found.entry.strip;
+    while (g.head.parentElement && g.head.parentElement !== page) g.head = g.head.parentElement;
+    g.from = touch.clientX;
+    g.width = g.region.getBoundingClientRect().width || window.innerWidth;
+    g.rtl = getComputedStyle(g.entry.strip).direction === "rtl";
+    g.line = linesFor(g.entry);
+    take(g);
+  }
+  /* The finger has the page, so the page does not scroll under it too. */
+  if (e.cancelable) e.preventDefault();
+  const d = touch.clientX - g.from;
+  const to = towardsOf(g, d);
+  draw(g, swipeShift(d, !!to.key), to.key ? to.line : null);
 }
 
 function onEnd(e: TouchEvent) {
-  const was = going;
+  const g = going;
   going = null;
-  if (!was || was.axis !== "x") return;
+  if (!g || g.axis !== "x") return;
   const touch = e.changedTouches[0];
-  if (!touch) return;
-  const dx = touch.clientX - was.x;
-  const rtl = getComputedStyle(was.entry.strip).direction === "rtl";
-  const step = swipeStep(dx, touch.clientY - was.y, e.timeStamp - was.t, rtl);
-  const next = tabAfter(was.entry.keys(), was.entry.value(), step);
-  if (!next) return;
-  slideIn(was.region, was.entry.strip, dx < 0 ? "left" : "right");
-  was.entry.go(next);
+  settle(g, touch ? touch.clientX - g.x : 0, e.timeStamp - g.t);
 }
 
 /*
- * The new tab's content comes in from the side the finger pushed it from,
- * briefly, so the change reads as the swipe's doing. Everything in the
- * page after the strip moves; the strip and what is above it stay. See
- * [data-swiped] in index.css, which also leaves it out for anyone who
- * asks for less motion.
+ * The finger has gone. Far enough, or fast enough, and the tab changes:
+ * the old content carries on out, the tab is changed, and the new comes
+ * in from the other side. Otherwise everything goes back where it was.
  */
-const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
-function slideIn(region: Element, strip: Element, way: "left" | "right") {
-  let head: Element = strip;
-  while (head.parentElement && head.parentElement !== region) head = head.parentElement;
-  region.removeAttribute("data-swiped");
-  /* Read a size so the browser starts the animation over on a quick second swipe. */
-  void (region as HTMLElement).offsetWidth;
-  head.setAttribute("data-tabhead", "");
-  region.setAttribute("data-swiped", way);
-  const was = timers.get(region);
-  if (was) clearTimeout(was);
-  timers.set(region, setTimeout(() => {
-    region.removeAttribute("data-swiped");
-    head.removeAttribute("data-tabhead");
-  }, 320));
+function settle(g: Going, dx: number, ms = 0) {
+  const { page } = g;
+  const strip = g.entry.strip;
+  const step = swipeStep(dx, 0, ms, g.rtl, swipeFar(g.width));
+  const next = tabAfter(g.entry.keys(), g.entry.value(), step);
+  if (!next) {
+    page.setAttribute("data-swiping", "move");
+    strip.setAttribute("data-swiping", "move");
+    draw(g, 0, null);
+    later(page, 240, () => clear(page));
+    return;
+  }
+  const mine = live.get(page);
+  if (still() || !mine) {
+    clear(page);
+    g.entry.go(next);
+    return;
+  }
+  const way = dx < 0 ? -1 : 1;
+  const line = step > 0 ? g.line.after : g.line.before;
+  mine.owed = () => g.entry.go(next);
+  page.setAttribute("data-swiping", "move");
+  strip.setAttribute("data-swiping", "move");
+  draw(g, way * g.width * 0.6, line);
+  later(page, 130, () => {
+    /* Out of sight: change the tab, and stand the new content just off
+       the other side, ready to come in. */
+    page.setAttribute("data-swiping", "drag");
+    draw(g, -way * g.width * 0.3, null);
+    page.style.setProperty("--swipe-o", "0");
+    strip.removeAttribute("data-swiping");
+    strip.style.removeProperty("--swipe-line-x");
+    strip.style.removeProperty("--swipe-line-s");
+    delete mine.owed;
+    g.entry.go(next);
+    later(page, 30, () => {
+      page.setAttribute("data-swiping", "move");
+      page.style.setProperty("--swipe-x", "0px");
+      page.style.setProperty("--swipe-o", "1");
+      later(page, 260, () => clear(page));
+    });
+  });
 }
 
 /**
@@ -224,12 +424,25 @@ export function swipeTabs(strip: HTMLElement, keys: () => string[], value: () =>
   if (!listening && typeof document !== "undefined") {
     listening = true;
     document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: true });
+    /* Not passive: a finger that has the page must be able to keep it from scrolling. */
+    document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", onEnd, { passive: true });
-    document.addEventListener("touchcancel", () => { going = null; }, { passive: true });
+    document.addEventListener("touchcancel", () => {
+      const g = going;
+      going = null;
+      if (g && g.axis === "x") settle(g, 0);
+    }, { passive: true });
   }
   return () => {
     strips.delete(entry);
-    if (going && going.entry === entry) going = null;
+    /* A strip taken off the page mid-drag lets go of it. A finger that
+       has only touched down is left to find the strip drawn in its place
+       (see onMove): a screen may draw its tabs afresh when the tab changes. */
+    if (going && going.entry === entry && going.axis === "x") {
+      const mine = live.get(going.page);
+      if (mine) delete mine.owed;
+      clear(going.page);
+      going = null;
+    }
   };
 }

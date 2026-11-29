@@ -8,6 +8,35 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.762 — 29 November 2026
+
+**The page follows your finger when you swipe between tabs.** A swipe
+used to do nothing until you let go, then the tab jumped. Now you see the
+change coming and steer it.
+
+- **The page moves with your finger and fades as it goes**, and the green
+  line under the current tab's name slides towards the tab you are heading
+  for, so you can see which one you will land on.
+- **Changed your mind? Drag back** and let go: everything returns to where
+  it was and the tab stays.
+- **Let go about a quarter of the way across, or flick,** and the change
+  finishes by itself: the old page carries on out and the new one glides
+  in behind it. Let go sooner and it settles back.
+- **At the first or last tab the page gives a little and springs back**,
+  to show there is nothing further that way.
+- While you are dragging sideways the page does not also scroll up and
+  down. A list with cards ticked for an action does not swipe, so a
+  selection is not lost by accident.
+- Phones set to reduce motion change tab at once when you let go, without
+  the movement.
+
+What it does not do: the next tab's own content is not shown under your
+finger while you drag — it arrives as you let go. Showing both at once
+would mean loading every tab of a page up front.
+
+To check by hand on a real phone: that the drag feels smooth on a long
+list of cards, and that scrolling up and down is never caught as a swipe.
+
 ## 0.761 — 29 November 2026
 
 **Swipe between tabs.** Wherever a page has tabs across its top — a card

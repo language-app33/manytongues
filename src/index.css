@@ -4218,11 +4218,23 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-tilechoicetick { flex:none; color: var(--jade); display:grid; }
 @media (prefers-reduced-motion: reduce) { .at-tilechoice { transition:none; } }
 
-/* A page's tabs changed by a swipe (0.761): what is under the strip comes
-   in from the side the finger pushed it from. Set for a moment by
-   tab-swipe.ts, on the page and on the box that holds the strip. */
-[data-swiped="left"] > [data-tabhead] ~ * { animation: at-swipe-left .22s ease-out; }
-[data-swiped="right"] > [data-tabhead] ~ * { animation: at-swipe-right .22s ease-out; }
-@keyframes at-swipe-left { from { transform: translateX(28px); opacity:.35; } to { transform:none; opacity:1; } }
-@keyframes at-swipe-right { from { transform: translateX(-28px); opacity:.35; } to { transform:none; opacity:1; } }
-@media (prefers-reduced-motion: reduce) { [data-swiped] > [data-tabhead] ~ * { animation:none; } }
+/* A page's tabs changed by a swipe (0.761), and since 0.762 the page
+   follows the finger: what is under the strip moves and fades with it,
+   and the line under the current tab's name slides towards the tab it
+   would land on. tab-swipe.ts sets the numbers; "drag" follows the finger
+   exactly, "move" is the page finishing or going back on its own. The
+   bar pinned to the foot of a form stays where it is. What is round the
+   page, out to the screen, is kept from scrolling sideways meanwhile
+   ([data-swipeclip]) — not the page itself, whose title runs edge to edge. */
+[data-swipeclip] { overflow-x:clip; }
+[data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) {
+  transform: translateX(var(--swipe-x, 0px)); opacity: var(--swipe-o, 1); will-change: transform, opacity; }
+[data-swiping="move"] > [data-tabhead] ~ *:not(.at-screenfoot) {
+  transition: transform .22s cubic-bezier(.2,.7,.3,1), opacity .22s ease-out; }
+.at-tabsq[data-swiping] .at-tabq.on::after { transform-origin: left center;
+  transform: translateX(var(--swipe-line-x, 0px)) scaleX(var(--swipe-line-s, 1)); }
+.at-tabsq[data-swiping="move"] .at-tabq.on::after { transition: transform .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  [data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) { transform:none; opacity:1; transition:none; }
+  .at-tabsq[data-swiping] .at-tabq.on::after { transition:none; }
+}
