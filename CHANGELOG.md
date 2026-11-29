@@ -8,6 +8,28 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.774 — 29 November 2026
+
+**The lines between parts of a page are evenly spaced.** On a card, the
+line over "Meanings", "Use in sentences" and "Modules this card belongs
+to" sat right on top of what came before it, with room only underneath.
+Each line now has the same room above it as below it. Every screen was
+measured on a phone-sized window to find the others like it, and these
+are fixed too:
+
+- **A module's and a course's tabs** had a second line just under them
+  and a wide gap before the list. Now one line, and the list close under
+  it, as on the other tabbed pages.
+- **Editing a card, and Settings**: a part ending in a box to type in had
+  half as much room again over the next line as under it. Now even.
+- **A card's Exercises tab, reading and editing**: the gap under the list
+  of forms was wider than the one over it. Now even.
+- **Editing a card, More**: "Description" with nothing added under it had
+  a double gap below it. Now even.
+
+To check by hand on a real phone: open a card and look at the lines
+between its parts; then open a module, and Settings.
+
 ## 0.773 — 29 November 2026
 
 **Swiping from Exercises back to Card no longer makes the card jump.** As
