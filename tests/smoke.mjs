@@ -15522,7 +15522,11 @@ const openPronounTables = async () => {
     created: 1, updated: 1, rev: 1,
     forms: [{ id: "o1", ar: "פעם", en: "Once\u001F\nOne time", lat: "pa'am" }],
   };
-  rr.render(React.createElement(CardEditor, {
+  /* A fresh mount, as the card screen opens each card: the editor reads
+     its card once, when it opens. */
+  rr.unmount();
+  const rr2 = createRoot(rhost);
+  rr2.render(React.createElement(CardEditor, {
     card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
     onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked: true,
   }));
@@ -15537,7 +15541,7 @@ const openPronounTables = async () => {
   check("and a Hebrew word with no niqqud says so in the same short line",
     !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them",
     noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
-  rr.unmount();
+  rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
 }
