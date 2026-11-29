@@ -123,7 +123,7 @@ const ICONS: Record<string, string> = {
   englishLittle:
     "M2 4h5v2H4v3H2zM17 4h5v5h-2V6h-3zM22 20h-5v-2h3v-3h2zM2 20v-5h2v3h3v2zM6.5 8H11v1.6H8.3v1.6h2.4v1.6H8.3v1.6H11V16H6.5zM12.5 8h1.7l2.3 4.4V8h1.7v8h-1.7l-2.3-4.4V16h-1.7z",
   /* A funnel: Filter, everywhere (0.735, the owner's 4a). `tune` stays for
-     settings: the Exercises tab, a card's Advanced tab. */
+     settings: the Exercises tab, a card's Content tab. */
   filter: "M4.25 5.61C6.27 8.2 10 13 10 13v6c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-6s3.72-4.8 5.74-7.39c.51-.66.04-1.61-.79-1.61H5.04c-.83 0-1.3.95-.79 1.61z",
   tune:
     "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
@@ -916,6 +916,20 @@ export function Nudge({ icon, tone = "calm", children, action }: {
   );
 }
 
+/* --- Heed ---------------------------------------------------------
+   Something to put right, said under a heading that already names the
+   section (0.753): one line, its first words in amber, and the way to fix
+   it as a dotted button. Nudge's box is for a screen that is otherwise
+   bare. */
+export function Heed({ lead, children, action }: { lead: Node; children?: Node; action?: Node }) {
+  return (
+    <div className="at-heed">
+      <p className="at-hint at-heedtext"><b className="at-heedlead">{lead}</b>{children ? <> {children}</> : null}</p>
+      {action ? <div className="at-heedact">{action}</div> : null}
+    </div>
+  );
+}
+
 /* --- StickyFoot ---------------------------------------------------
    The foot of an exercise screen: the row of buttons that carries the
    question forward, and above it an optional line of plain text — the
@@ -1117,32 +1131,62 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
   value?: string;
   onChange: (key: string) => void;
   label?: string;
-  /** Tabs with something on them worth looking at — the card screen's
-      unsaved changes, say — marked with a dot and said out loud. */
+  /** Tabs with something on them worth looking at, marked with a dot and
+      said out loud. */
   dots?: string[];
-  /** How many are on each tab, under its name, where the number helps
+  /** How many are on each tab, after its name, where the number helps
       choose between them — the sentences waiting, struck and approved on
-      a card's review (0.685). Most tabs have none. */
+      a card's review. Most tabs have none. */
   counts?: Record<string, number>;
   /** A space's own sections, shown in the bar at the foot of the window
       rather than at the top of the page. Where there is no bar — the
-      component gallery — they stay where they are. */
+      component gallery — they are drawn as a page's tabs. */
   dock?: boolean;
 }) {
   const slot = useContext(DockContext);
-  const strip = (
-    <div className={dock && slot ? "at-docktabs" : "at-nav2"} data-n={tabs.length} role="tablist" aria-label={label}>
+  const docked = !!(dock && slot);
+  const strip = useRef<HTMLDivElement | null>(null);
+  /* A page's tabs are as wide as their names (0.754), so a long set runs
+     past the edge and slides sideways. This brings the current tab into
+     view, and marks the strip while there is more to the right, which is
+     what fades its edge — see .at-tabsq[data-more]. The strip's own
+     scrollLeft is set rather than scrollIntoView called, which would move
+     the page as well. */
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    const mark = () => {
+      if (el.scrollWidth - el.clientWidth - el.scrollLeft > 1) el.setAttribute("data-more", "");
+      else el.removeAttribute("data-more");
+    };
+    const on = el.querySelector<HTMLElement>(".on");
+    if (on) {
+      const left = on.offsetLeft;
+      const right = left + on.offsetWidth;
+      if (left < el.scrollLeft) el.scrollLeft = left;
+      else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+    }
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    return () => {
+      el.removeEventListener("scroll", mark);
+      window.removeEventListener("resize", mark);
+    };
+  }, [docked, value, tabs.length]);
+  const body = (
+    <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
         <button
           key={k}
           type="button"
           role="tab"
-          className={`at-tab2${value === k ? " on" : ""}`}
+          className={`${docked ? "at-tab2" : "at-tabq"}${value === k ? " on" : ""}`}
           aria-selected={value === k}
           aria-current={value === k ? "page" : undefined}
           onClick={() => onChange(k)}
         >
-          {icon ? <Icon name={icon} size={18} /> : null}
+          {icon && docked ? <Icon name={icon} size={18} /> : null}
           {text}
           {counts && k in counts ? <span className="at-tabcount">{counts[k]}</span> : null}
           {dots.includes(k) ? <span className="at-tabdot" aria-label="needs a look" /> : null}
@@ -1150,7 +1194,7 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       ))}
     </div>
   );
-  return dock && slot ? createPortal(strip, slot) : strip;
+  return docked && slot ? createPortal(body, slot) : body;
 }
 
 /* --- Stat ---------------------------------------------------------
@@ -1457,7 +1501,13 @@ export function CardTile({ card, lang, showLat, meta, bar, actions, corner, onCl
       {/* Which of the two kinds of scene, which says more on a tile than
           that it is a scene at all. */}
       {isDialog(card) ? <div className="at-minikind">{isText(card) ? "Text" : "Conversation"}</div> : null}
-      <div className="ar" lang={L.id} dir={L.direction} style={{ ...(L.fontStack ? { fontFamily: L.fontStack } : null), ...scriptVars(L) }}>
+      {/* Its own direction as well as its own lettering (0.758): the
+          stylesheet reads the direction from --sdir, which the screen sets
+          from the teacher's own language, so a Vietnamese card under an
+          Arabic-speaking teacher ran right to left — invisible on "Mì khô",
+          plain on anything with a comma or an ellipsis in it. */}
+      <div className="ar" lang={L.id} dir={L.direction}
+        style={{ ...(L.fontStack ? { fontFamily: L.fontStack } : null), ...scriptVars(L), "--sdir": L.direction || "ltr" } as React.CSSProperties}>
         <Written text={face} />
       </div>
       {/* The meaning and the romanisation leave the same holes the script

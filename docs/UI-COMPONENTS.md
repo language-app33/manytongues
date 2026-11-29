@@ -69,11 +69,17 @@ A titled block. Replaces the hand-built eyebrow-plus-lede opener.
 `tabs, value, onChange, label="Section", dots, counts, dock`
 
 With `dock` the strip goes to the bar at the foot of the window (a space's
-sections). Without it, it is the one full-width track every page's tabs
-share (0.685): equal parts, an icon over each name, the current one raised.
-`counts` puts a number under a tab's name, only where it helps choose
-(the sentence review). Anything that changes what a page lists is `Tabs`;
+sections). Without it, it is the row every page's tabs share (0.754): names alone,
+close together at the left on a thin rule, a line in the accent colour
+under the current one. Icons are drawn only in the bar. A row too long for
+the width slides sideways. `counts` puts a number after a tab's name, only
+where it helps choose (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
+
+A module's screen and a course's (0.753) put the name block above the
+strip and one `role="tabpanel"` under it; the strip's `dots` marks the
+Courses tab of a module in no course. CSS closes the gap between the name
+and the strip and drops the rule over the panel's first part.
 
 ---
 
@@ -399,6 +405,18 @@ the New module panel.
 `slim` (0.733) draws it on one row, the picture beside the words, a third
 of the height: To do on Teaching's Home with nothing in it.
 
+### `Nudge` and `Heed` — shared.tsx
+`Nudge` is a box with an icon and one warm sentence, for a part of a
+screen that is otherwise bare ("Nobody has joined yet."); `tone="attention"`
+puts it in amber. Since 0.753 something to put right under a heading that
+already names the section is a `Heed` instead: `lead` is the first words,
+drawn in amber, `children` the rest of the line, and `action` the way to
+fix it, as a dotted button (`.at-deckadd`, with `.at-addwide` for a full
+width one). A module in no course, number words or pronouns to write, and
+a course's cards that don't reach students use it; To do on Home does not
+use either, it is a list of its own (`TodoSection`, whose `actionsOf`
+returns `{ label, onClick, quiet }` and draws each as a link).
+
 ### `Tile` — 7 uses
 The generic deck/course tile. `title, meta, onOpen, actions, footer`
 
@@ -523,7 +541,7 @@ its play buttons resolve to "missing" rather than fetching.
   theme, language, lock`.
   Use these rather than glyph characters. `filter` (a funnel, 0.735) is for
   a button that narrows a list; `tune` (the sliders) is for settings — a
-  course's Exercises tab, a card's Advanced tab, the admin space.
+  course's Exercises tab, a card's Content tab, the admin space.
 - **`plural(n, noun)`** — `plural(3, "card")` → `"3 cards"`. Use it instead of
   writing `${n} card${n === 1 ? "" : "s"}`.
 - **`localIdFor(cardId)` / `serverCardId(item)`** — a card has two names,

@@ -1352,6 +1352,23 @@ const leaveTraining = async () => {
   return !!back;
 };
 
+/* And "What it is", heading the Content tab — see the note further down. */
+const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll('.at-formblock[data-el="card-kind"]')].pop()
+  || null);
+/* Since 0.757 (the owner's 2a) it is one line, "Noun · thing · masculine",
+   with Change beside it: open on a new card, folded on a saved one. */
+const kindLineText = () => (((kindBlock() || document).querySelector('[data-el="kind-line"]') || {}).textContent || "").trim();
+const kindToggle = () => /** @type {any} */ (kindBlock() && [...kindBlock().querySelectorAll(".at-formhead button")]
+  .find((b) => /^(Change|Done)$/.test((b.textContent || "").trim())) || null);
+/* Opens it where it is folded, so what it asks can be read. */
+const openKind = async () => {
+  const t = kindToggle();
+  if (t && t.getAttribute("aria-expanded") !== "true") {
+    click(t);
+    await sleep(150);
+  }
+};
+
 /*
  * Play the matching grid, if that is what is up.
  *
@@ -5195,6 +5212,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   const cardId = (phraseTile && phraseTile.getAttribute("data-card")) || "";
   click(cardEdit());
   await sleep(400);
+  await openKind();
   const editorOpen = () => !!document.querySelector(".at-screen.cardform");
   /* Since 0.520 Edit and Save float in the bottom corner, and the title
      line holds nothing on the right while the card is written. */
@@ -5246,6 +5264,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     `${savedCards.length - savesBefore} saved · ${buttonNamed(/^Edit$/) ? "reading" : "still editing"}`);
   click(cardEdit());
   await sleep(400);
+  await openKind();
   /* Its description folded to one row while it has none (0.735), and
      written here so the card is saved with one. */
   const descBlock = () => /** @type {any} */ (document.querySelector('.at-screen.cardform [data-el="editor-description"]'));
@@ -5283,6 +5302,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
      reading the card as Save is. A plain Save never asks. */
   click(cardEdit());
   await sleep(400);
+  await openKind();
   check("a card saved with a description opens to be written with its boxes showing",
     (savedCards[savedCards.length - 1]?.forms || [])[0]?.descEn === "where you buy books" &&
       !!descEnBox() && descEnBox().value === "where you buy books" && !!descBox() && descBox().value === "فيه صفحات" &&
@@ -5508,17 +5528,13 @@ const wordKindSaid = () => {
 const thisCardBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-formblock")]
   .find((b) => /^This card$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()))
   || null);
-/* And "What it is", at the head of the Advanced tab since 0.515: the type,
+/* And "What it is", at the head of the Advanced tab since 0.515, of the Content tab since 0.755: the type,
    the subtype and what follows from it. */
-const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll(".at-formblock")]
-  .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()))
-  || null);
 /* The questions it asks, in the order it asks them. */
 const thisCardAsks = () => {
   /* Since 0.515 the name is on the Basic tab and the type and subtype head
-     the Advanced tab, under "What it is": read as one list, in that order. */
-  const kind = [...document.querySelectorAll(".at-formblock")]
-    .find((b) => /^What it is$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
+     the Content tab (Advanced before 0.755), under "What it is": read as one list, in that order. */
+  const kind = kindBlock();
   return [thisCardBlock(), kind].filter(Boolean)
     .flatMap((block) => [...block.querySelectorAll(".at-label, [role=radiogroup] > .at-label, legend")])
     .map((l) => (l.textContent || "").trim());
@@ -5535,7 +5551,9 @@ const formRows = () => [...document.querySelectorAll(
    radio rows, looked for wherever they are drawn. */
 const openWordKind = async () => {
   if (formRows().length) return;
-  /* The subtype is on the Advanced tab since 0.515, there only while
+  /* Folded to its line on a saved card since 0.757: Change first. */
+  await openKind();
+  /* The subtype is on the Content tab (Advanced from 0.515 to 0.754), there only while
      "Build an advanced card" is ticked. */
   const box = [...document.querySelectorAll(".at-tickrow")]
     .find((r) => /Build an advanced card/.test(r.textContent || ""));
@@ -5609,6 +5627,7 @@ const openPronounTables = async () => {
 
   click(cardEdit());
   await sleep(450);
+  await openKind();
 
 
   /* The bug, in one assertion: which editor came up. */
@@ -5884,12 +5903,20 @@ const openPronounTables = async () => {
      "Build an advanced card" over the card's name (0.517), the word itself
      and its decks. What
      kind of card it is — word, sentence or scene — is asked only of a
-     teacher building an advanced card, on the Advanced tab. */
+     teacher building an advanced card, on the Content tab. */
   const advancedBox = () => /** @type {any} */ ([...document.querySelectorAll(".at-tickrow")]
     .find((r) => /Build an advanced card/.test(r.textContent || "")) || null);
   const advancedTick = () => /** @type {any} */ ((advancedBox() || document.createElement("div")).querySelector("input"));
   const tabNames = () => [...document.querySelectorAll('.at-screen.over [role="tab"]')]
     .map((t) => (t.textContent || "").trim());
+  /* Which tab is showing, and which tab's panel a thing is drawn in — the
+     panels are named by their ids: content, sentences, more (0.755). */
+  const tabNow = () => (([...document.querySelectorAll('.at-screen.over [role="tab"]')]
+    .find((t) => t.getAttribute("aria-selected") === "true") || {}).textContent || "").trim();
+  const panelOf = (/** @type {Element | null | undefined} */ el) =>
+    ((el && el.closest('[role="tabpanel"]')) || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+  const headedBlock = (/** @type {RegExp} */ re) => [...document.querySelectorAll(".at-screen.over .at-formblock")]
+    .find((b) => re.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim())) || null;
   check("New card opens straight onto a basic card, with no question first",
     !document.querySelector('[role="radiogroup"][aria-label="What kind of card is this?"]') &&
       !!advancedTick() && !advancedTick().checked && tabNames().join("|") === "Basic|Exercises",
@@ -5968,7 +5995,7 @@ const openPronounTables = async () => {
   }
   const typeRows = () => [...document.querySelectorAll(
     '[role="radiogroup"][aria-label="What type of card"] .at-tickrow')];
-  /* Ticking the box opens the Advanced tab, whose first question is the
+  /* Ticking the box opens the Content tab, whose first question is the
      type; picking one there makes the card that kind. */
   const pickCardKind = async (/** @type {RegExp} */ want) => {
     if (advancedTick() && !advancedTick().checked) {
@@ -5976,7 +6003,7 @@ const openPronounTables = async () => {
       await sleep(250);
     }
     const tab = [...document.querySelectorAll('.at-screen.over [role="tab"]')]
-      .find((t) => /^Advanced$/.test((t.textContent || "").trim()));
+      .find((t) => /^Content$/.test((t.textContent || "").trim()));
     click(tab);
     await sleep(200);
     const row = typeRows().find((r) => want.test((r.textContent || "").trim()));
@@ -6007,6 +6034,11 @@ const openPronounTables = async () => {
     talkText.slice(0, 100) || "(no editor open)");
   check("and the screen is named for what is being made",
     screenTitle() === "Create card", screenTitle() || "(no title)");
+  /* What was the Advanced tab is three since 0.755; a scene has neither
+     of the two new ones. */
+  check("a scene has three tabs: Basic, Content, Exercises",
+    tabNames().join("|") === "Basic|Content|Exercises" && tabNow() === "Content",
+    `${tabNames().join("|")} · on ${tabNow()}`);
 
   /* A scene is a conversation or a text, asked the way a word's subtype
      is, and nothing is chosen for the teacher. */
@@ -6021,6 +6053,8 @@ const openPronounTables = async () => {
       formRows().every((r) => !!r.querySelector("i")),
     formRows().map((r) => (r.textContent || "").slice(0, 16)).join(" | ") || "(no sheet)");
   await pickKind(/^Text/);
+  check("a scene's What it is line says Text once Text is chosen",
+    kindLineText() === "Text", kindLineText() || "(no line)");
   const textEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const textText = textEditor ? (textEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("a text has nobody in it: no speakers, and sentences where turns were",
@@ -6084,8 +6118,68 @@ const openPronounTables = async () => {
   await newCard();
   await pickCardKind(/^Word or phrase/);
   await pickKind(/^Noun/);
+  /* ---- an advanced word's five tabs (0.755) ----
+     Content holds what it is and its forms; In sentences its groups and
+     exact name; More its description, meanings and capitals. */
+  check("an advanced word has five tabs: Basic, Content, In sentences, More, Exercises",
+    tabNames().join("|") === "Basic|Content|In sentences|More|Exercises",
+    tabNames().join("|"));
+  check("and Content holds What it is and the forms, and nothing about sentences or meanings",
+    panelOf(kindBlock()) === "content" && panelOf(headedBlock(/^Forms$/)) === "content" &&
+      !headedBlock(/^Use in sentences$/)?.closest('[aria-label="content"]') &&
+      !headedBlock(/^Meanings$/)?.closest('[aria-label="content"]'),
+    `What it is on ${panelOf(kindBlock()) || "none"} · Forms on ${panelOf(headedBlock(/^Forms$/)) || "none"}`);
+  check("its groups and exact name are on the In sentences tab",
+    panelOf(headedBlock(/^Use in sentences$/)) === "sentences",
+    panelOf(headedBlock(/^Use in sentences$/)) || "(no Use in sentences)");
+  check("and its description, meanings and capital letters are on More",
+    panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) === "more" &&
+      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
+    ["Description", "Meanings", "Capital letters"].map((h) =>
+      `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
+  /* ---- What it is, as one line (0.757, the owner's 2a) ---- */
+  {
+    const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
+    check("a new card's What it is starts open, with Done beside its line",
+      /^Noun( · thing)?$/.test(kindLineText()) && !!kindToggle() && (kindToggle().textContent || "").trim() === "Done" &&
+        typeRows().length === 3,
+      `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"} · ${typeRows().length} types`);
+    const was = saveOff();
+    click(kindToggle());
+    await sleep(150);
+    check("Done folds it to the line and Change, which is not a change to the card",
+      (kindToggle().textContent || "").trim() === "Change" && typeRows().length === 0 &&
+        !kindBlock().querySelector(".at-field") && saveOff() === was,
+      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
+    click(kindToggle());
+    await sleep(150);
+    check("and Change opens every choice again, in place",
+      (kindToggle().textContent || "").trim() === "Done" && typeRows().length === 3 && saveOff() === was,
+      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types`);
+  }
+  {
+    /* Unticked while on one of the new tabs, the card is basic and the
+       screen goes back to Basic; ticked again, the tabs come back. */
+    const tabNamed = (/** @type {string} */ n) => [...document.querySelectorAll('.at-screen.over [role="tab"]')]
+      .find((t) => (t.textContent || "").trim() === n);
+    for (const n of ["In sentences", "More", "Content"]) {
+      click(tabNamed(n));
+      await sleep(150);
+      click(advancedTick());
+      await sleep(250);
+      check(`unticking the advanced box while on ${n} goes back to Basic`,
+        tabNames().join("|") === "Basic|Exercises" && tabNow() === "Basic",
+        `${tabNames().join("|")} · on ${tabNow()}`);
+      click(advancedTick());
+      await sleep(250);
+    }
+    click(tabNamed("Content"));
+    await sleep(150);
+  }
   {
     await pickToggle("Person, animal or thing", "Animal");
+    check("the line says what is chosen: Noun · animal",
+      kindLineText() === "Noun · animal", kindLineText() || "(no line)");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
       .find((i) => (i.getAttribute("aria-label") || "") === label) || null);
     const write = (/** @type {any} */ el, /** @type {string} */ value) => {
@@ -6169,7 +6263,7 @@ const openPronounTables = async () => {
       formFolds().map((b) => b.getAttribute("aria-expanded")).join(" | ") || "(no folds)");
   }
   openFormsAsDrawn = true;
-  check("which asks the type on the Advanced tab, free until the card is saved",
+  check("which asks the type on the Content tab, free until the card is saved",
     typeRows().length === 3 && /It cannot be changed once the card is saved/.test(document.body.textContent || ""),
     `${typeRows().length} types`);
   /* And, underneath, what kind of word it is — which is a second question
@@ -6622,6 +6716,13 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
+  check("a sentence's What it is line says Sentence",
+    kindLineText() === "Sentence", kindLineText() || "(no line)");
+  /* No More on a sentence: nothing on it belongs there (0.755). */
+  check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
+    tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
+      panelOf(headedBlock(/^Blanks in this sentence$/)) === "sentences",
+    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks in this sentence$/)) || "none"}`);
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");
@@ -8116,7 +8217,7 @@ const openPronounTables = async () => {
         `${cardAxis() ? "asked once" : "not asked"} · answers ${grammarBtn() ? "asked their grammar" : "asked nothing"}`);
       check("and it is one toggle in the block that says what kind it is",
         !!cardAxis() && !!cardAxis().closest(".at-formblock") &&
-          /What it is/.test(((cardAxis().closest(".at-formblock").querySelector(".at-formnum")) || {}).textContent || "") &&
+          cardAxis().closest(".at-formblock") === kindBlock() &&
           ["Thing", "Person", "Animal"].every((v) => axisPicks().includes(v)),
         axisPicks().join(" | ") || "(no toggle)");
       /* A box per number, already marked, each with its own pronouns. */
@@ -8322,6 +8423,7 @@ const openPronounTables = async () => {
   openFormsAsDrawn = false;
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
   check("a form with anything written in it opens already open, its word under its name",
     formFolds().length > 0 && formFolds()[0].getAttribute("aria-expanded") === "true" &&
@@ -8534,6 +8636,10 @@ const openPronounTables = async () => {
     .find((t) => ((t.querySelector(".at-mininame") || {}).textContent || "").trim() === "To eat");
   click(tile);
   await sleep(450);
+  /* Read, only the line: no Change and no padlocks (0.757). */
+  check("a verb being read says Verb on one line, with no Change and no padlock",
+    kindLineText() === "Verb" && !kindToggle() && !kindBlock().querySelector(".at-shutlock"),
+    `${kindLineText()} · ${kindToggle() ? "a button" : "no button"}`);
   click(cardEdit());
   await sleep(450);
 
@@ -8542,6 +8648,12 @@ const openPronounTables = async () => {
   check("a verb whose table stands in for its word has no empty Forms section",
     ![...document.querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
     [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim()).join(" | "));
+  /* Saved, What it is starts folded to its line (0.757). */
+  check("a saved verb's What it is is one line, Verb, with Change",
+    kindLineText() === "Verb" && !!kindToggle() && (kindToggle().textContent || "").trim() === "Change" &&
+      !kindBlock().querySelector(".at-field"),
+    `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"}`);
+  await openKind();
   check("a saved verb is still asked nothing about its subtype",
     !wordKindBtn() && !formRows().length,
     wordKindBtn() ? "a list is offered" : "nothing is offered");
@@ -8592,6 +8704,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   check("a card saved as a Name still says Name",
     wordKindSaid() === "Name", wordKindSaid() || "(nothing said)");
   check("and says Person or Place is the way forward",
@@ -8650,6 +8763,7 @@ const openPronounTables = async () => {
     await sleep(450);
     click(cardEdit());
     await sleep(450);
+    await openKind();
   };
   const online = () => {
     w.dispatchEvent(new w.Event("online"));
@@ -8762,6 +8876,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   const field = [...((cardOnScreen() || document).querySelectorAll(".at-field"))].find((f) =>
     /^Card name$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
   const box = /** @type {HTMLInputElement | null} */ (field ? field.querySelector("input") : null);
@@ -8923,9 +9038,12 @@ const openPronounTables = async () => {
   const faceOf = (/** @type {Element} */ t) => ((t.querySelector(".ar") || {}).textContent || "").trim();
   const nameOf = (/** @type {Element} */ t) => ((t.querySelector(".at-mininame") || {}).textContent || "").trim();
   const entry = () => /** @type {any} */ (tiles().find((t) => nameOf(t) === "Pronouns") || null);
-  check("the pronouns are listed as one Pronouns entry, not a tile each, marked as a word set",
+  /* Marked as a word set, or — while some are still to write, as here
+     with one of them — saying how many are left, on the tile itself
+     (0.758, the owner's 4a). */
+  check("the pronouns are listed as one Pronouns entry, not a tile each, marked as a word set or saying what is left",
     !!entry() && !tiles().some((t) => nameOf(t) !== "Pronouns" && faceOf(t) === "أنا") &&
-      /1 pronoun/.test((entry() || {}).textContent || "") && /Word set/.test((entry() || {}).textContent || "") &&
+      /Word set · 1 pronoun|pronouns? still to write/.test((entry() || {}).textContent || "") &&
       !/Built-in/.test((entry() || {}).textContent || ""),
     tiles().map((t) => nameOf(t) || faceOf(t)).join(" | "));
   click(entry());
@@ -8959,7 +9077,19 @@ const openPronounTables = async () => {
     item ? (item.textContent || "").trim() : ((frameNow().querySelector('[data-el="todo"]') || {}).textContent || "(no To do)"));
   check("and Home's button in the bar counts what To do holds",
     /^Home\d+$/.test(((dockTab(/^Home/) || {}).textContent || "").trim()), ((dockTab(/^Home/) || {}).textContent || "(no tab)").trim());
-  click(item && [...item.querySelectorAll("button")].find((b) => /^Review$/.test((b.textContent || "").trim())));
+  /* One quiet list since 0.753 (the owner's 10a, 12a): slim rows, each
+     with its way to fix it as a link; no box, no amber frame, no green
+     button. */
+  const todoBox = /** @type {any} */ (frameNow().querySelector('[data-el="todo"]'));
+  const todoRows = todoBox ? [...todoBox.querySelectorAll('[data-el="todo-item"]')] : [];
+  check("To do is one list of slim rows, with no box and no green button",
+    !!todoBox && !!todoBox.querySelector('[data-el="todo-list"]') && !todoBox.querySelector(".at-nudge") &&
+      !todoBox.querySelector(".at-btn.primary") && todoRows.length > 0 && todoRows.length <= 3,
+    todoBox ? `${todoRows.length} rows · ${todoBox.querySelectorAll(".at-nudge, .at-btn.primary").length} boxes or buttons` : "(no To do)");
+  check("and each row has its way to fix it as a link",
+    todoRows.every((r) => !!r.querySelector(".at-todolink")),
+    todoRows.map((r) => (r.textContent || "").trim()).join(" | "));
+  click(item && [...item.querySelectorAll("button.at-todolink")].find((b) => /^Review$/.test((b.textContent || "").trim())));
   await sleep(300);
   const splits = [...document.querySelectorAll(".at-screen")]
     .find((sc) => /^More than one meaning$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
@@ -8980,6 +9110,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
   const text = () => document.body.textContent || "";
   check("the editor has a Meanings section with a clue",
@@ -9037,6 +9168,7 @@ const openPronounTables = async () => {
   }
   click(cardEdit());
   await sleep(450);
+  await openKind();
   check("and after Edit the tick-boxes are back",
     !!(cardOnScreen() || document).querySelector(".at-practicetick") && !(cardOnScreen() || document).querySelector(".at-practicesaid"));
   await nameIt();
@@ -9122,6 +9254,7 @@ const openPronounTables = async () => {
   await sleep(450);
   click(cardEdit());
   await sleep(450);
+  await openKind();
   await nameIt();
 
   const box = (/** @type {string} */ label) =>
@@ -10024,43 +10157,68 @@ const openPronounTables = async () => {
   check("and the same filter, still in force",
     !!document.querySelector(".at-listbar .at-filterbtn.on") && /^In 1 module$/.test(((document.querySelector(".at-filterchip") || {}).textContent || "").trim()),
     [...document.querySelectorAll(".at-filterbtn, .at-filterchip")].map((b) => (b.textContent || "").trim()).join(" | "));
-  /* Laid out like a card's screen, headed by the deck's own name with a
-     pencil beside it, and Export and Delete behind three dots on the title
-     line; no Edit floating in the corner (0.732, the owner's 1a). */
+  /* Laid out like a card's screen. Since 0.756 (the owner's 4c) the
+     deck's own name is the bar's title, and Rename, Export and Delete are
+     behind three dots beside it (the owner's 2a); no pencil, and no Edit
+     floating in the corner. */
   {
-    const moduleSheet = () => [...document.querySelectorAll(".at-screen.cardform")]
-      .find((el) => ((el.querySelector(".at-screenhead h2") || {}).textContent || "").trim() === "Deck");
+    const moduleSheet = () => [...document.querySelectorAll(".at-screen.cardform.named")]
+      .find((el) => !!el.querySelector('[data-el="module-head"]'));
+    const barName = () => ((moduleSheet() && must(moduleSheet(), "the deck").querySelector(".at-screenhead h2")) || {}).textContent || "";
+    /* The name, then any heading drawn in the sheet itself: there should be none. */
     const moduleHeads = () => moduleSheet()
-      ? [...must(moduleSheet(), "the deck").querySelectorAll(".at-formnum, .at-section > .at-sectiontop > .at-eyebrow")].map((h) => (h.textContent || "").trim())
+      ? [barName().trim(), ...[...must(moduleSheet(), "the deck").querySelectorAll(".at-screenbody .at-formnum, .at-section > .at-sectiontop > .at-eyebrow")].map((h) => (h.textContent || "").trim())].filter(Boolean)
       : [];
-    check("an open deck is headed by its own name, then Cards",
-      moduleHeads().join(" | ") === "Lesson 1 | Cards",
+    check("an open deck has its own name in the bar, with no heading in the sheet under it",
+      moduleHeads().join(" | ") === "Lesson 1",
       moduleHeads().join(" | ") || "(not laid out like the card editor)");
-    const thisModule = () => { const m = moduleSheet(); return m && m.querySelector(".at-formblock"); };
-    const labels = () => { const t = thisModule(); return t ? [...t.querySelectorAll(".at-label")].map((l) => (l.textContent || "").trim()) : []; };
-    check("and under it its courses and quality, with no name box",
-      labels().join(" | ") === "Courses | Deck quality" && !must(thisModule(), "the block").querySelector("input"),
-      labels().join(" | ") || "(no first block)");
-    /* Deck quality is one row since 0.736 (the owner's choice): the
-       score, its bar and how many ways to raise it, opening the advice on
-       a screen of its own, so the cards follow straight after. */
+    /* Marked `named`, whose title wraps to two lines and is cut short past
+       them (.at-screen.cardform.named in the stylesheet; jsdom lays nothing
+       out, so the two lines themselves were checked in a real browser). */
+    check("and the screen is marked as one whose title is a name",
+      !!moduleSheet() && must(moduleSheet(), "the deck").classList.contains("named"));
+    const thisModule = () => { const m = moduleSheet(); return m && m.querySelector('[data-el="module-head"]'); };
+    const openRename = async () => {
+      click(must(moduleSheet(), "the deck").querySelector('.at-screenhead [aria-label="More for this deck"]'));
+      await sleep(150);
+      click([...document.querySelectorAll(".at-moresheet .at-sheetact")].find((b) => /^Rename this deck$/.test(((b.querySelector("b") || b).textContent || "").trim())) || null);
+      await sleep(200);
+    };
+    /* Cards, Courses and Quality are tabs since 0.753 (the owner's 14a),
+       under the name, which shows on every tab; Cards opens first. */
+    const strip = () => { const m = moduleSheet(); return m ? m.querySelector('[role="tablist"]') : null; };
+    const tabsNow = () => { const t = strip(); return t ? [...t.querySelectorAll('[role="tab"]')].map((b) => (b.textContent || "").trim()) : []; };
+    const tabOn = () => { const t = strip(); return ((t && t.querySelector('[aria-selected="true"]')) || {}).textContent || ""; };
+    const panel = () => { const m = moduleSheet(); return m ? m.querySelector('[role="tabpanel"]') : null; };
+    check("and under it the tabs Cards, Courses and Quality, Cards open first, and no name box",
+      tabsNow().join(" | ") === "Cards | Courses | Quality" && tabOn().trim() === "Cards" &&
+        !must(thisModule(), "the block").querySelector("input, .at-label"),
+      `${tabsNow().join(" | ") || "(no tabs)"} · on ${tabOn() || "(none)"}`);
+    check("and the line under the name sits above the tabs, outside the panel",
+      !!strip() && !!thisModule() && !!panel() &&
+        !!(must(thisModule(), "the block").compareDocumentPosition(must(strip(), "tabs")) & 4) &&
+        !must(panel(), "panel").querySelector('[data-el="module-head"]'),
+      "(the line is not above the tabs)");
+    check("and the list is straight inside the Cards tab",
+      !!panel() && !!must(panel(), "panel").querySelector('[data-el="module-cards"] .at-listbar'),
+      "(no list in the Cards tab)");
+    /* The quality is the Quality tab since 0.753: the score and the
+       advice, in the module's own screen; no row and no screen of its own. */
     {
-      const rows = () => { const m = moduleSheet(); return m ? [...m.querySelectorAll(".at-qualityrow")] : []; };
-      check("its quality is one row: the score out of 100 and the ways to raise it, with its bar",
-        rows().length === 1 && /^\d+ of 100( · \d+ ways? to raise it)?/.test((rows()[0].textContent || "").trim()) &&
-          !!rows()[0].querySelector(".at-qualitybar") && rows()[0].tagName === "BUTTON",
-        rows().map((r) => (r.textContent || "").trim()).join(" | ") || "(no quality row)");
-      check("and no advice on the module's own screen",
-        !!moduleSheet() && !must(moduleSheet(), "the deck").querySelector(".at-qfix, .at-qfixtext, .at-qualityreach"),
-        "advice is still drawn on the deck's screen");
-      click(rows()[0]);
+      const qTab = () => { const t = strip(); return t ? [...t.querySelectorAll('[role="tab"]')].find((b) => /Quality/.test(b.textContent || "")) : null; };
+      check("its quality is no row on the Cards tab",
+        !!moduleSheet() && !must(moduleSheet(), "the deck").querySelector(".at-qualityrow, .at-qfix, .at-qualityreach"),
+        "a quality row or advice is still on the Cards tab");
+      click(qTab());
       await sleep(300);
-      const qSheet = () => [...document.querySelectorAll(".at-screen")]
-        .find((el) => ((el.querySelector(".at-screenhead h2") || {}).textContent || "").trim() === "Deck quality");
-      check("pressing the row opens a screen titled Deck quality, with the score and the advice",
+      const qSheet = () => { const p = panel(); return p && p.querySelector('[data-el="module-quality"]'); };
+      check("pressing the Quality tab shows the score and the advice in the module's own screen",
         !!qSheet() && !!must(qSheet(), "quality").querySelector(".at-qualityscore") &&
-          must(qSheet(), "quality").querySelectorAll(".at-qfix").length > 0,
-        qSheet() ? `${must(qSheet(), "quality").querySelectorAll(".at-qfix").length} suggestions` : "(no Deck quality screen)");
+          must(qSheet(), "quality").querySelectorAll(".at-qfix").length > 0 &&
+          ![...document.querySelectorAll(".at-screen .at-screenhead h2")].some((h) => (h.textContent || "").trim() === "Deck quality"),
+        qSheet() ? `${must(qSheet(), "quality").querySelectorAll(".at-qfix").length} suggestions` : "(no quality in the panel)");
+      check("and the name is still in the bar there",
+        barName().trim() === "Lesson 1", "(no name)");
       const heads = () => [...must(qSheet(), "quality").querySelectorAll("button.at-qfixhead")];
       check("and each piece of advice is a row, closed until pressed",
         heads().length > 0 && heads().every((h) => h.getAttribute("aria-expanded") === "false") &&
@@ -10084,50 +10242,52 @@ const openPronounTables = async () => {
         const word = (chips()[0].textContent || "").trim();
         click(chips()[0]);
         await sleep(300);
-        check("and pressing a word opens that card, over the advice",
-          topTitle().trim() !== "Deck quality" && /^Card/.test(topTitle().trim()),
+        check("and pressing a word opens that card, over the module",
+          topTitle().trim() !== "Lesson 1" && /^Card/.test(topTitle().trim()),
           `${word} · on top: ${topTitle() || "(none)"}`);
         click([...document.querySelectorAll(".at-screen .at-back")].pop());
         await sleep(300);
-        check("and Back from the card returns to the advice", topTitle().trim() === "Deck quality", topTitle() || "(none)");
+        check("and Back from the card returns to the module with the Quality tab still open",
+          topTitle().trim() === "Lesson 1" && tabOn().trim() === "Quality" && !!qSheet(),
+          `${topTitle() || "(none)"} · on ${tabOn() || "(none)"}`);
       }
-      click(must(qSheet(), "quality").querySelector(".at-back"));
+      click(tabsNow().length ? [...must(strip(), "tabs").querySelectorAll('[role="tab"]')][0] : null);
       await sleep(300);
-      check("and Back from the advice returns to the deck",
-        !qSheet() && !!moduleSheet(), qSheet() ? "still on the advice" : "(no deck screen)");
+      check("and the Cards tab brings the list back",
+        tabOn().trim() === "Cards" && !!panel() && !!must(panel(), "panel").querySelector(".at-listbar"),
+        `on ${tabOn() || "(none)"}`);
     }
-    check("and its language and size on one line",
-      /^Palestinian Arabic · \d+ cards?$/.test(((thisModule() && must(thisModule(), "the block").querySelector(".at-formrole .at-formline")) || {}).textContent || ""),
+    check("and under the bar, what it is and its language on one line, with no count (said over the list)",
+      /^Deck · Palestinian Arabic$/.test(((thisModule() && must(thisModule(), "the block").querySelector(".at-formrole .at-formline")) || {}).textContent || ""),
       ((thisModule() && must(thisModule(), "the block").querySelector(".at-formrole")) || {}).textContent || "(no line)");
     check("and no Edit floating in the corner, nor Export by the heading",
       !!moduleSheet() && !must(moduleSheet(), "the deck").querySelector(".at-fab") &&
         !must(moduleSheet(), "the deck").querySelector('[aria-label="Export this deck"]'),
       moduleSheet() ? "an Edit or Export is still there" : "(no deck screen)");
-    check("and who made it, where that is known, is at the foot after the cards, not under the name",
+    check("and who made it, where that is known, is under that line, above the tabs, and not at the foot (0.756)",
       (() => {
         const m = moduleSheet();
         if (!m) return false;
-        const first = m.querySelector(".at-formblock");
-        const cards = [...m.querySelectorAll(".at-section")].pop();
-        const made = [...m.querySelectorAll(".at-help")].find((h) => /^Made by/.test((h.textContent || "").trim()));
-        return !/Made by/.test((first && first.textContent) || "") &&
-          (!made || (!!cards && !!(cards.compareDocumentPosition(made) & w.Node.DOCUMENT_POSITION_FOLLOWING) && !cards.contains(made)));
+        const head = thisModule();
+        const inHead = head ? head.querySelector(".at-madeline") : null;
+        const atFoot = [...m.querySelectorAll(".at-help")].some((h) => /^Made by|last changed/.test((h.textContent || "").trim()));
+        return !atFoot && (!inHead || /Made by|last changed/.test(inHead.textContent || ""));
       })(),
-      "(a made-by line above the cards)");
-    /* The three dots: Export and Delete, and nothing else. */
+      "(a made-by line at the foot)");
+    /* The three dots: Rename, Export and Delete, and nothing else. */
     click(must(moduleSheet(), "the deck").querySelector('.at-screenhead [aria-label="More for this deck"]'));
     await sleep(150);
     const sheetLines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((b) => (b.textContent || "").trim());
-    check("its three dots hold exactly Export and Delete this deck",
-      sheetLines.join(" | ") === "Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
+    check("its three dots hold exactly Rename, Export and Delete this deck",
+      sheetLines.join(" | ") === "Rename this deck | Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
-    /* The pencil turns the heading into a name box with Save. */
-    click(must(moduleSheet(), "the deck").querySelector('[aria-label="Rename this deck"]'));
-    await sleep(200);
+    check("and no pencil beside the name", !must(moduleSheet(), "the deck").querySelector('.at-formacts [aria-label="Rename this deck"]'));
+    /* Rename turns the line under the bar into a name box with Save. */
+    await openRename();
     const nameBox = /** @type {any} */ (thisModule() && must(thisModule(), "the block").querySelector("input"));
-    check("the pencil shows the name in a box, with Save and Cancel, and the heading goes",
-      !!nameBox && nameBox.value === "Lesson 1" && moduleHeads().join(" | ") === "Cards" &&
+    check("Rename shows the name in a box, with Save and Cancel, in place of the line under the bar",
+      !!nameBox && nameBox.value === "Lesson 1" && !must(thisModule(), "the block").querySelector(".at-formrole") &&
         !!buttonNamed(/^Save$/) && !!buttonNamed(/^Cancel$/),
       `${nameBox ? nameBox.value : "(no box)"} · ${moduleHeads().join(" | ")}`);
     check("and Save is dimmed until the name changes",
@@ -10141,10 +10301,9 @@ const openPronounTables = async () => {
     click(buttonNamed(/^Cancel$/));
     await sleep(200);
     check("and Cancel leaves the name as it was",
-      moduleHeads().join(" | ") === "Lesson 1 | Cards" && !(thisModule() && must(thisModule(), "the block").querySelector("input")),
+      moduleHeads().join(" | ") === "Lesson 1" && !(thisModule() && must(thisModule(), "the block").querySelector("input")),
       moduleHeads().join(" | "));
-    click(must(moduleSheet(), "the deck").querySelector('[aria-label="Rename this deck"]'));
-    await sleep(200);
+    await openRename();
     const box2 = /** @type {any} */ (thisModule() && must(thisModule(), "the block").querySelector("input"));
     if (box2) {
       const setter = must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the setter").set;
@@ -10154,13 +10313,12 @@ const openPronounTables = async () => {
     await sleep(100);
     click(buttonNamed(/^Save$/));
     await sleep(600);
-    check("and Save renames the deck, the heading showing the new name",
-      moduleHeads().join(" | ") === "Lesson 1 renamed | Cards" && !(thisModule() && must(thisModule(), "the block").querySelector("input")) &&
+    check("and Save renames the deck, the bar showing the new name",
+      moduleHeads().join(" | ") === "Lesson 1 renamed" && !(thisModule() && must(thisModule(), "the block").querySelector("input")) &&
         JSON.stringify(renamedDecks[renamedDecks.length - 1]) === JSON.stringify({ deckId: "d1", title: "Lesson 1 renamed" }),
       moduleHeads().join(" | "));
     /* Put back, since the walk below looks for Lesson 1 by name. */
-    click(must(moduleSheet(), "the deck").querySelector('[aria-label="Rename this deck"]'));
-    await sleep(200);
+    await openRename();
     const box3 = /** @type {any} */ (thisModule() && must(thisModule(), "the block").querySelector("input"));
     if (box3) {
       const setter = must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the setter").set;
@@ -10170,7 +10328,7 @@ const openPronounTables = async () => {
     await sleep(100);
     click(buttonNamed(/^Save$/));
     await sleep(600);
-    check("and renamed back, it reads Lesson 1 again", moduleHeads().join(" | ") === "Lesson 1 | Cards", moduleHeads().join(" | "));
+    check("and renamed back, it reads Lesson 1 again", moduleHeads().join(" | ") === "Lesson 1", moduleHeads().join(" | "));
   }
 
   /* Two views, in turn (0.714): the grid, and a table of five columns. */
@@ -10246,7 +10404,7 @@ const openPronounTables = async () => {
   /* Selecting a card offers taking it out of this deck (0.732). */
   {
     const sheet = must([...document.querySelectorAll(".at-screen.cardform")]
-      .find((el) => ((el.querySelector(".at-screenhead h2") || {}).textContent || "").trim() === "Deck"), "the deck's screen");
+      .find((el) => !!el.querySelector('[data-el="module-head"]')), "the deck's screen");
     const started = await startSelecting(sheet);
     const pick = sheet.querySelector(".at-ckbox.pick");
     click(pick);
@@ -12584,7 +12742,7 @@ const openPronounTables = async () => {
   check("the review screen opens on Waiting",
     tabOf("Waiting")?.getAttribute("aria-selected") === "true",
     [...up().querySelectorAll(".at-reviewtabs [role=tab]")].map((b) => b.textContent).join(" "));
-  check("with how many are on each tab, under its name",
+  check("with how many are on each tab, after its name",
     ["Waiting", "Struck", "Approved", "All"].map((t) => tabOf(t)?.querySelector(".at-tabcount")?.textContent).join(" ") === "1 1 1 3",
     [...up().querySelectorAll(".at-reviewtabs [role=tab]")].map((b) => b.textContent).join(" "));
   check("and a sentence marked there stays where it was", listed() === 3, `${listed()} rows`);
@@ -14082,10 +14240,22 @@ const openPronounTables = async () => {
   const courseScreen0 = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || document.body;
   const pathBlock = courseScreen0().querySelector('[data-el="course-modules"]');
   const heads = [...courseScreen0().querySelectorAll(".at-formnum")].map((h) => (h.textContent || "").trim());
+  const courseBar = ((courseScreen0().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
   const headLine = ((courseScreen0().querySelector('[data-el="course-head"] .at-formrole') || {}).textContent || "").trim();
-  check("a course's first heading is its name, with its language and students under it",
-    heads[0] === "Arabic 101" && /^Palestinian Arabic · 3 students$/.test(headLine) && !heads.includes("This course") && !heads.includes("Path"),
-    `${heads.join(" | ")} · ${headLine}`);
+  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title, and the
+     line under it starts with Course. */
+  check("a course's name is the bar's title, with Course, its language, students and modules under it",
+    courseBar === "Arabic 101" && /^Course · Palestinian Arabic · 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
+    `${courseBar} · ${heads.join(" | ")} · ${headLine}`);
+  /* Above the tabs since 0.753 (the owner's 16a), so it shows on all
+     three; and no pencil for a teacher who is not an administrator. */
+  const courseHead = courseScreen0().querySelector('[data-el="course-head"]');
+  check("and the name and line sit above the tabs, in no tab's panel",
+    !!courseHead && !courseHead.closest('[role="tabpanel"]') &&
+      !!(courseHead.compareDocumentPosition(courseScreen0().querySelector('[role="tablist"]') || courseHead) & 4),
+    courseHead ? "(inside a panel, or under the tabs)" : "(no course head)");
+  check("and a teacher who is not an administrator has no three dots or pencil to rename it",
+    !courseScreen0().querySelector('[aria-label="Rename this course"], [aria-label="More for this course"]'), "(a way to rename is there)");
   const groupLabels = pathBlock ? [...pathBlock.querySelectorAll(".at-modgroup")].map((l) => (l.textContent || "").trim()) : [];
   check("one Modules section, its two labels word for word",
     groupLabels.join(" | ") === "Units, studied in order | Decks, studied in any order", groupLabels.join(" | ") || "no Modules section");
@@ -14354,15 +14524,19 @@ const openPronounTables = async () => {
   click((unitRows().find((x) => /Greetings unit/.test(x.textContent || "")) || document.createElement("div")).querySelector(".at-deckcard"));
   await sleep(600);
   const unitScreen = [...document.querySelectorAll(".at-screen.cardform")].pop();
+  /* Its courses are on its Courses tab since 0.753 (the owner's 14a). */
+  click(unitScreen ? [...unitScreen.querySelectorAll('[role="tab"]')].find((t) => /Courses/.test(t.textContent || "")) || null : null);
+  await sleep(300);
   const unitText = unitScreen ? (unitScreen.textContent || "").replace(/\s+/g, " ") : "";
   const barTitle = ((unitScreen && unitScreen.querySelector(".at-screentitle, h1, h2")) || {}).textContent || "";
-  check("a unit's page is titled Unit, with no checklist, Publish or moves on it",
-    /^Unit$/.test(barTitle.trim()) && !/Checklist|Publish unit|Move earlier|Move later|Open for the class/.test(unitText) &&
+  const unitLine = ((unitScreen && unitScreen.querySelector('[data-el="module-head"] .at-formline')) || {}).textContent || "";
+  check("a unit's page is titled with its name, says Unit under it, and has no checklist, Publish or moves on it",
+    /^Greetings unit$/.test(barTitle.trim()) && /^Unit · /.test(unitLine.trim()) && !/Checklist|Publish unit|Move earlier|Move later|Open for the class/.test(unitText) &&
       !unitScreen?.querySelector('[data-el="unit-checklist-block"]'),
-    `${barTitle} · ${unitText.slice(0, 300)}`);
+    `${barTitle} · ${unitLine} · ${unitText.slice(0, 300)}`);
   const place = unitScreen ? (unitScreen.querySelector('[data-el="unit-place"]') || {}).textContent || "" : "";
   const courseRow = unitScreen ? unitScreen.querySelector('[data-el="unit-course"]') : null;
-  check("a Courses label with a row per course, saying the unit's place there",
+  check("a Courses tab with a row per course, saying the unit's place there",
     /Courses/.test(unitText) && /^Unit 2 of 3 · Open to students$/.test(place) && /Arabic 101/.test((courseRow && courseRow.textContent) || "") &&
       /Open course/.test((courseRow && courseRow.textContent) || ""),
     place || "no place line");
@@ -14370,7 +14544,7 @@ const openPronounTables = async () => {
   await sleep(500);
   const backOnCourse = [...document.querySelectorAll(".at-screen.cardform")].pop();
   check("pressing the row opens the course",
-    ((backOnCourse && backOnCourse.querySelector(".at-formnum")) || {}).textContent === "Arabic 101" &&
+    ((backOnCourse && backOnCourse.querySelector(".at-screenhead h2")) || {}).textContent === "Arabic 101" &&
       !!(backOnCourse && backOnCourse.querySelector('[data-el="course-modules"]')),
     ((backOnCourse && backOnCourse.textContent) || "").slice(0, 120));
   /* And in Material's Modules, a unit is labelled one; a deck is not. */
@@ -14436,35 +14610,48 @@ const openPronounTables = async () => {
      here there are five modules, so it is gone. */
   check("with five modules, Material's line of explanation is gone",
     !/A module is a group of cards/.test(frame().textContent || ""), "still said");
-  /* A unit in no course (0.740): titled Unit, the amber box under Courses
-     with "Add it to a course"; and, empty, two buttons and Restore from a
-     backup file behind the list's three dots. */
+  /* A unit in no course (0.740): titled Unit. Since 0.753 (the owner's
+     13a, 14a): an amber dot on its Courses tab, and on that tab one line,
+     "Not in a course yet", and a dotted Add to a course; no amber box.
+     Empty, two dotted rows, and Restore from a backup file in the screen's
+     own three dots. */
   {
     const spare = [...document.querySelectorAll(".at-deckcard")].find((t) =>
       /^Spare unit$/.test(((t.querySelector(".at-decktitle") || {}).textContent || "").trim()));
     click(spare || null);
     await sleep(600);
     const scr = [...document.querySelectorAll(".at-screen.cardform")].pop();
-    const txt = ((scr && scr.textContent) || "").replace(/\s+/g, " ");
-    check("a unit in no course shows the amber box with Add it to a course",
-      ((scr && scr.querySelector("h2")) || {}).textContent === "Unit" && /Not in a course yet/.test(txt) &&
-        !!scr && [...scr.querySelectorAll("button")].some((b) => (b.textContent || "").trim() === "Add it to a course"),
-      txt.slice(0, 200));
+    const tabs = () => (scr ? [...scr.querySelectorAll('[role="tab"]')] : []);
+    const coursesTab = tabs().find((t) => /Courses/.test(t.textContent || ""));
+    check("a unit in no course has two tabs, the dot on Courses, and no amber box",
+      /^Unit · /.test(((scr && scr.querySelector('[data-el="module-head"] .at-formline')) || {}).textContent || "") &&
+        tabs().map((t) => (t.textContent || "").trim()).join(" | ") === "Cards | Courses" &&
+        !!coursesTab && !!coursesTab.querySelector(".at-tabdot") && !!scr && !scr.querySelector(".at-nudge.attention"),
+      tabs().map((t) => (t.textContent || "").trim()).join(" | ") || "(no tabs)");
     /* Since 0.750 (the owner's 4a, 5a, 6b): one line and two dotted rows,
-       no amber box, and the dots on the Cards heading's line. */
+       no amber box. */
     const box = scr ? scr.querySelector('[data-el="module-empty"]') : null;
     const boxBtns = box ? [...box.querySelectorAll("button")].map((b) => (b.textContent || "").trim()) : [];
     check("an empty module's box holds exactly New card and Add existing cards, as dotted rows, with no amber box",
       boxBtns.join(" | ") === "New card | Add existing cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
         !(scr && [...scr.querySelectorAll(".at-nudge")].some((n) => /No cards/.test(n.textContent || ""))),
       boxBtns.join(" | ") || "(no box)");
-    const cardsSection = scr ? [...scr.querySelectorAll(".at-section")].find((x) => ((x.querySelector(".at-sectiontop .at-eyebrow") || {}).textContent || "").trim() === "Cards") : null;
-    check("and an empty module's list draws no toolbar row",
-      !!cardsSection && !cardsSection.querySelector(".at-listbar"), cardsSection ? "a toolbar is drawn" : "(no Cards section)");
-    click(cardsSection ? cardsSection.querySelector(".at-sectiontop .at-morebtn") : null);
+    const cardsPanel = scr ? scr.querySelector('[role="tabpanel"]') : null;
+    check("and an empty module's list draws no toolbar row, and no three dots in the Cards tab",
+      !!cardsPanel && !cardsPanel.querySelector(".at-listbar, .at-morebtn"), cardsPanel ? "a toolbar or dots are drawn" : "(no Cards tab)");
+    click(coursesTab || null);
+    await sleep(300);
+    const panelNow = scr ? scr.querySelector('[role="tabpanel"]') : null;
+    const heed = panelNow ? panelNow.querySelector(".at-heed") : null;
+    check("its Courses tab says Not in a course yet in one line, with a dotted Add to a course",
+      !!heed && /Not in a course yet/.test(heed.textContent || "") &&
+        [...heed.querySelectorAll("button.at-deckadd")].some((b) => (b.textContent || "").trim() === "Add to a course") &&
+        !!scr && !scr.querySelector(".at-nudge.attention"),
+      ((panelNow && panelNow.textContent) || "(no panel)").replace(/\s+/g, " ").slice(0, 200));
+    click(scr ? scr.querySelector('[aria-label="More for this unit"]') : null);
     await sleep(200);
     const dotRows2 = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((b) => (b.textContent || "").trim());
-    check("and the three dots on the Cards heading's line offer Restore from a backup file", dotRows2.includes("Restore from a backup file"),
+    check("and the screen's own three dots offer Restore from a backup file while it is empty", dotRows2.includes("Restore from a backup file"),
       dotRows2.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
@@ -14710,6 +14897,11 @@ const openPronounTables = async () => {
     click(tabs.find((t) => (t.textContent || "").trim() === "People") || null);
     await sleep(300);
     const panel = scr.querySelector('[role=tabpanel][aria-label="people"]');
+    check("and on People the course's name and line are still above the tabs",
+      /Arabic 101/.test(((scr.querySelector(".at-screenhead h2")) || {}).textContent || "") &&
+        /^Course · /.test(((scr.querySelector('[data-el="course-head"] .at-formline')) || {}).textContent || "") &&
+        !!panel && !panel.querySelector('[data-el="course-head"]'),
+      ((scr.querySelector('[data-el="course-head"]') || {}).textContent || "(no course head)").slice(0, 80));
     const code = panel ? panel.querySelector(".at-codeblock") : null;
     const teachers = panel ? [...panel.querySelectorAll("*")].find((el) => el.children.length === 0 && /^Teachers\b/.test((el.textContent || "").trim())) : null;
     const said = ((panel && panel.textContent) || "").replace(/\s+/g, " ");

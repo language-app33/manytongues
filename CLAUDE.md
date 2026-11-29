@@ -145,6 +145,13 @@ What the page holds:
   must work on a phone, and show what was copied or that copying failed.
 - Selections and notes survive a reload of the page.
 
+**Start from the template, `docs/templates/decision-page.html`.** It is a
+page that already does all of the above, which the owner asked to be kept
+and reused (November 2026). Copy it and change only its content block, as
+the note at its head says; do not build a page of this kind from nothing.
+If the page ever gains something worth keeping, put it back in the
+template.
+
 Follow-up questions go in **a new version of the same page**, not a new
 page and not the chat: the earlier decisions stay on it, shown as settled
 with the owner's notes, and the new questions carry on the numbering.

@@ -90,7 +90,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
-import { partName, partsNow } from "./numbers/types.ts";
+import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
 import { moduleQuality, FIXES_SHOWN, qualityTone, qualityShown } from "./module-quality.ts";
@@ -98,6 +98,7 @@ import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
 import { countingCards, deleteUnitLine, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
+import { todoHidden, todoShown } from "./todo-list.ts";
 import { inPlayWith, langsToMakeIn, teachingChoices } from "./lang-choice.ts";
 import type { LangChoice } from "./lang-choice.ts";
 import type { ReviewState } from "./review.ts";
@@ -151,6 +152,7 @@ import {
   Lede,
   Notice,
   Nudge,
+  Heed,
   Empty,
   TeaArt,
   Screen,
@@ -1709,22 +1711,53 @@ export function verifyBackup(file: any) {
  * course. With nothing waiting it says so warmly, under a cup of tea, so
  * an empty To do reads as done rather than as broken.
  */
+type TodoItem = { key: string; icon: string; text: string; course?: string; module?: string };
+type TodoAction = { label: string; onClick: () => void; quiet?: boolean };
+
+/* One white list since 0.753 (the owner's 10a, 11b, 12a): a slim row per
+   thing waiting, saying what is missing, its way to fix it a green link.
+   The whole row does what its first link does. The first three show; the
+   rest wait behind "Show N more". */
 function TodoSection({ items, actionsOf }: {
-  items: { key: string; icon: string; text: string; course?: string; module?: string }[];
-  actionsOf: (item: { key: string; icon: string; text: string; course?: string; module?: string }) => Node;
+  items: TodoItem[];
+  actionsOf: (item: TodoItem) => TodoAction[];
 }) {
+  const [all, setAll] = useState(false);
+  const shown = todoShown(items, all);
   return (
     <section className="at-section at-coursesection" data-el="todo">
       <h3 className="at-sectionhead">To do</h3>
       {items.length ? (
-        <div className="at-todolist">
-          {items.map((it) => (
-            <div key={it.key} data-el="todo-item" data-todo={it.key}>
-              <Nudge icon={it.icon} tone="attention" action={<div className="at-todoacts">{actionsOf(it)}</div>}>
-                {it.text}
-              </Nudge>
-            </div>
-          ))}
+        <div className="at-todolist" data-el="todo-list">
+          {shown.map((it) => {
+            const acts = actionsOf(it);
+            const first = acts[0];
+            return (
+              <div className="at-todorow" key={it.key} data-el="todo-item" data-todo={it.key}
+                onClick={first ? first.onClick : undefined}>
+                <span className="at-todoico" aria-hidden="true"><Icon name={it.icon} size={18} /></span>
+                <div className="at-todobody">
+                  <p className="at-todotext">{it.text}</p>
+                  {acts.length ? (
+                    <div className="at-todoacts">
+                      {acts.map((a) => (
+                        <button type="button" key={a.label} className={"at-todolink" + (a.quiet ? " quiet" : "")}
+                          onClick={(e) => { e.stopPropagation(); a.onClick(); }}>
+                          {a.label}
+                          {a.quiet ? null : <span className="at-todogo" aria-hidden="true"><Icon name="chevronDown" size={14} /></span>}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+          {todoHidden(items, all) > 0 ? (
+            <button type="button" className="at-todomore" data-el="todo-more" onClick={() => setAll(true)}>
+              {`Show ${todoHidden(items, all)} more`}
+            </button>
+          ) : null}
         </div>
       ) : (
         /* Slim (0.733, the owner's choice): the same dashed box and cup on
@@ -5102,7 +5135,21 @@ function unlockedModules(ds: Module[]): Module[] {
 /* A range of a language's numbers as it stands in a deck's card list: not
    a card, but one entry the way the pronouns are one, marked as a word set.
    (`builtin` is the key's old name, kept: it is only ever read here.) */
-type NumberPart = { id: string; part: string; label: string; builtin: "numbers" };
+type NumberPart = {
+  id: string;
+  part: string;
+  /** Its full name, for a sentence about it: "Numbers · 0 to 9". */
+  label: string;
+  builtin: "numbers";
+  /* As the entry shows itself among a deck's cards (0.758, the owner's
+     word set card): a short name in the card's own place, its first few
+     words where a card has its word, whether its words are still to be
+     written, and what a tap opens. */
+  name?: string;
+  words?: string | null;
+  waiting?: boolean;
+  open?: () => void;
+};
 function isNumberPart(x: any): x is NumberPart {
   return !!x && typeof x === "object" && x.builtin === "numbers";
 }
@@ -6237,8 +6284,7 @@ const FIX_ICON: Record<string, string> = {
 };
 
 /* What the top suggestions would take the score to, and the score's
-   colour: worked out once for the quality row on the module's screen and
-   for the advice screen it opens (0.736), so the two draw the same bar. */
+   colour, for the bar and the advice under it on a module's Quality tab. */
 function qualityPlan(quality: Quality) {
   const score = quality.score || 0;
   const fixes = quality.fixes.slice(0, FIXES_SHOWN);
@@ -6256,37 +6302,6 @@ function QualityBar({ quality }: { quality: Quality }) {
       <span className={`now ${tone}`} style={{ width: `${score}%` }} />
       {fixes.length ? <span className="then" style={{ left: `${score}%`, width: `${reach - score}%` }} /> : null}
     </span>
-  );
-}
-
-/*
- * A module's quality as one row on its screen (0.736, the owner's choice):
- * the score, how many ways there are to raise it, and its bar. The advice
- * itself is a press away on a screen of its own, so the cards follow
- * straight after on the first screen rather than under three cards of
- * advice. Drawn as the app's tiles are, white and outlined: it opens
- * something, it is not chosen.
- */
-function QualityRow({ quality, kindW, onOpen }: { quality: Quality; kindW: string; onOpen: () => void }) {
-  if (quality.score === null) return null;
-  const { score, fixes, tone } = qualityPlan(quality);
-  const n = fixes.length;
-  const u = quality.untaught.length;
-  const KindW = kindW.charAt(0).toUpperCase() + kindW.slice(1);
-  return (
-    <button type="button" className="at-qualityrow" onClick={onOpen}
-      aria-label={`${KindW} quality: ${score} out of 100. Open the advice.`}>
-      <span className="at-qualityrowtop">
-        <span className={`at-qualityrowtext ${tone}`}>
-          <b>{score}</b>
-          {" of 100"}
-          {n ? ` · ${plural(n, "way")} to raise it` : ""}
-          {u ? ` · ${plural(u, "sentence")} to look at` : ""}
-        </span>
-        <span className="at-qualityrowgo" aria-hidden="true"><Icon name="chevronDown" size={20} /></span>
-      </span>
-      <QualityBar quality={quality} />
-    </button>
   );
 }
 
@@ -7056,6 +7071,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   });
 
   const [courseView, setCourseView] = useState<any | null>(null);
+  /* A course's new name while an administrator renames it (0.753). */
+  const [courseDraft, setCourseDraft] = useState<string | null>(null);
+  useEffect(() => { setCourseDraft(null); }, [courseView]);
   /* Which part of the open course is on screen (0.693, the owner's 4b):
      Modules (named Course until 0.750), People or Exercises. Each course
      opens on Modules. */
@@ -7153,7 +7171,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * A card being started: which decks it is going into, and which language
    * it is in, both known by the time the button is pressed or asked for
    * first where they are not. It opens straight onto the Basic tab as a
-   * word; a sentence or a scene is chosen on the Advanced tab — see
+   * word; a sentence or a scene is chosen on the Content tab — see
    * opensAdvanced in card-editor.tsx.
    */
   const setMaking = (m: { decks: string[]; lang?: LangId } | null) => {
@@ -7239,17 +7257,25 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
+  /* And when a module of the space is open (0.758): its number entries
+     show the first words of the set its course uses, which may be another
+     teacher's. Quietly: the entries say less without it, nothing breaks. */
+  useEffect(() => {
+    if (!openModule || mineSide || spaceSets) return;
+    void loadSpaceSets().catch(() => {});
+  }, [openModule, mineSide, spaceSets, loadSpaceSets]);
   /* The open deck, being edited: null while it is only read. */
   const [moduleDraft, setModuleDraft] = useState<ModuleDraft | null>(null);
   const [discardingModule, setDiscardingModule] = useState(false);
-  /* The open module's quality advice, on a screen of its own (0.736). */
-  const [qualityOpen, setQualityOpen] = useState(false);
+  /* Which tab the open module's screen is on (0.753, the owner's 14a):
+     its cards, its courses, or its quality. */
+  const [moduleTab, setModuleTab] = useState("cards");
   /* The panel the green + opens inside a module (0.736): a new card or
      cards the teacher already has. */
   const [addingHow, setAddingHow] = useState(false);
   /* Both belong to the module that was open: another module, or none,
      starts without them, however it was left. */
-  useEffect(() => { setQualityOpen(false); setAddingHow(false); }, [openModule]);
+  useEffect(() => { setModuleTab("cards"); setAddingHow(false); }, [openModule]);
   /* The picker a deck's screen opens to add
      cards the teacher already has: what is ticked, held until Done. */
   const [adding, setAdding] = useState<{ ids: string[]; parts: string[]; pronouns: boolean } | null>(null);
@@ -7816,29 +7842,41 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      on — the one place they are edited. No Delete on it: eight cards gone
      from one bin on a tile would be the easiest mistake on the screen, and
      Select still reaches them for a teacher who means it. */
-  const pronounTile = (group: PronounGroup, extra?: Node) => (
-    <CardTile
-      card={group}
-      /* The teacher's grids (0.733): two a row on a phone, one line each. */
-      className="teach"
-      lang={languages[group.lang as LangId]}
-      meta={<><span className="at-statusbadge">Word set</span>{plural(group.members.length, "pronoun")}</>}
-      onClick={() => setPronouning(group.lang as LangId)}
-      actions={
-        <>
-        <IconButton
-          icon="edit"
-          label="Edit pronouns"
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            setPronouning(group.lang as LangId);
-          }}
-        />
-        {extra}
-        </>
-      }
+  /* How many of a language's pronouns are still to write, said on the
+     set's own tile and row (0.758, the owner's 4a) rather than in a notice
+     above the list. */
+  const pronounsLeft = (group: PronounGroup) => {
+    const lang = languages[group.lang as LangId];
+    const total = lang && hasPronouns(lang) ? personsOf(verbOf(lang)).length : 0;
+    return Math.max(0, total - group.members.length);
+  };
+  /* Edit, and whatever a list adds, behind three dots as on any card
+     (0.758, the owner's 6a) — where an outlined pencil and a wide minus
+     bar were. `corner` stands in for the dots while a removal is under
+     way. "Word set" is a quiet line at the foot, no longer a gold label. */
+  const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
+    <MoreMenu
+      label="More for these pronouns"
+      title="Pronouns"
+      items={[{ label: "Edit pronouns", icon: "edit", onClick: () => setPronouning(group.lang as LangId) }, ...also]}
     />
   );
+  const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
+    const left = pronounsLeft(group);
+    return (
+      <CardTile
+        card={group}
+        /* The teacher's grids (0.733): two a row on a phone, one line each. */
+        className="teach"
+        lang={languages[group.lang as LangId]}
+        meta={left
+          ? <span className="at-statusbadge quiet">{`${plural(left, "pronoun")} still to write`}</span>
+          : `Word set · ${plural(group.members.length, "pronoun")}`}
+        onClick={() => setPronouning(group.lang as LangId)}
+        corner={corner || pronounMenu(group, also)}
+      />
+    );
+  };
   /* Edit and the rest, on a card's tile and at the end of its row: behind
      three dots, as on a module's tile (0.714, the owner's 3a), so the tile
      is the card rather than two buttons. `also` is what a list adds — a
@@ -7889,16 +7927,30 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
       if (isNumberPart(c)) {
+        /* A row like any card's (0.758, the owner's 2a): its name where a
+           card's meaning is, "Word set" under it, its first words on the
+           right, and its three dots. */
         return {
-          cells: { word: clipped(c.label), kind: "Numbers", status: <span className="at-statusbadge">Word set</span> },
-          open: () => {},
+          cells: {
+            word: c.words ? clipped(c.words) : <span className="at-standin">No words yet</span>,
+            meaning: c.name || c.label,
+            kind: "Word set",
+            status: c.waiting ? <span className="at-statuspill">Needs its words</span> : null,
+          },
+          open: c.open,
           actions: actGroup ? actGroup(c) : undefined,
         };
       }
       if (isPronounGroup(c)) {
         const said = cardWords(c, languages[c.lang as LangId]);
+        const left = pronounsLeft(c);
         return {
-          cells: { word: said.short, meaning: said.en, kind: "Pronouns", status: <span className="at-statusbadge">Word set</span> },
+          cells: {
+            word: said.short,
+            meaning: "Pronouns",
+            kind: "Word set",
+            status: left ? <span className="at-statuspill">{`${plural(left, "pronoun")} still to write`}</span> : null,
+          },
           open: () => setPronouning(c.lang as LangId),
           actions: actGroup ? actGroup(c) : undefined,
         };
@@ -7960,32 +8012,32 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       const held = allModules.filter((d) => !d.personal && (d.courses || []).some((l) => l.courseId === c.id));
       if (!held.length)
         out.push({ key: `start:${c.id}`, icon: "folder", course: c.id,
-          text: `${c.title} has no modules yet. Create one so your students have something to practise.` });
+          text: `${c.title} has no modules yet.` });
       else if (!held.some((d) => (d.cardIds || []).length + (d.parts || []).length > 0))
         out.push({ key: `fill:${c.id}`, icon: "cards", course: c.id, module: held[0].id,
           text: held.length === 1
-            ? `${held[0].title} in ${c.title} has no cards yet. Add some so your students have something to practise.`
-            : `The modules in ${c.title} have no cards yet. Add some so your students have something to practise.` });
+            ? `${held[0].title} has no cards yet.`
+            : `The modules in ${c.title} have no cards yet.` });
     }
     if (lostCards > 0)
       out.push({ key: "lost", icon: "mic", text: lostCards === 1
-        ? "A recording is missing on 1 card. Record it again so students can hear it."
-        : `Recordings are missing on ${lostCards} cards. Record them again so students can hear them.` });
+        ? "A recording is missing on 1 card."
+        : `Recordings are missing on ${lostCards} cards.` });
     if (waitingOn > 0)
       out.push({ key: "sentences", icon: "verify", text: waitingOn === 1
-        ? "1 sentence card is waiting for you to review its sentences."
-        : `${waitingOn} sentence cards are waiting for you to review their sentences.` });
+        ? "1 sentence card is waiting for review."
+        : `${waitingOn} sentence cards are waiting for review.` });
     if (importedWaiting > 0)
       out.push({ key: "imported", icon: "upload", text: importedWaiting === 1
-        ? "1 imported card is waiting for review. Students won't see it until you publish it."
-        : `${importedWaiting} imported cards are waiting for review. Students won't see them until you publish them.` });
+        ? "1 imported card is waiting for review."
+        : `${importedWaiting} imported cards are waiting for review.` });
     /* A course's cards that don't reach students yet are not listed here
        (0.721, the owner's 1c): drafts, cards waiting for review and number
        words to write are three jobs with three remedies, and a draft kept
        on purpose held To do open for good. The course's own screen, and
        each module's, still say it. */
     if (twoMeanings.length > 0)
-      out.push({ key: "meanings", icon: "cards", text: `${plural(twoMeanings.length, "card")} ${twoMeanings.length === 1 ? "has" : "have"} more than one meaning on ${twoMeanings.length === 1 ? "it" : "them"}.` });
+      out.push({ key: "meanings", icon: "cards", text: `${plural(twoMeanings.length, "card")} ${twoMeanings.length === 1 ? "has" : "have"} more than one meaning.` });
     return out;
   }, [mineSide, personalOnly, lostCards, waitingOn, importedWaiting, allModules, onCourses, twoMeanings]);
   const [todoKept, setTodoKept] = useState(0);
@@ -10225,20 +10277,124 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const langId = (langOfModule(d) || {}).id || d.lang;
     /* The deck's number ranges, word sets, a range to an entry, ahead of its cards
        — the pronouns are already one entry among them. */
+    /* Whose numbers this module's students get, which is whose words its
+       number entries show and what a tap on one opens: in the space, the
+       set its course uses where that is another teacher's (0.696);
+       otherwise the teacher's own. */
+    const whose = (() => {
+      const owner = !d.personal && spaceSets ? spaceSets.school.numbers[langId] || "" : "";
+      if (spaceSets && owner && owner !== account.handle) {
+        const n = spaceSets.numbers.find((x) => x.lang === langId && x.owner === owner);
+        const sys = n ? readNumberSystem(n.numbers) : null;
+        const clock = n && n.times ? readTimeSystem(n.times) : null;
+        return { owner, sys, clock: clock && sys && clock.numberSystemId === sys.id ? clock : null };
+      }
+      const sys = systems ? systems.numbers.find((n) => n.languageId === langId) || null : null;
+      const clock = sys && systems ? systems.times.find((t) => t.languageId === langId && t.numberSystemId === sys.id) || null : null;
+      return { owner: "", sys, clock };
+    })();
+    /* A part's first few words, where a card shows its word (0.758, the
+       owner's 3a): "không, một, hai, ba…". None where any of them cannot
+       be said yet — a tile showing half a set would read as written. */
+    const firstWords = (r: { kind: string; from: number; to: number; marks?: number[]; style?: "colloquial" | "exact"; period?: boolean }): string | null => {
+      try {
+        const out: string[] = [];
+        if (r.kind === "numbers") {
+          const c = composerFor(langId);
+          if (!c || !whose.sys) return null;
+          for (let n = r.from; n <= Math.min(r.to, r.from + 3); n++) {
+            const said = c.render(n, whose.sys);
+            if (said.warnings.length || !said.text) return null;
+            out.push(said.text);
+          }
+        } else {
+          const tc = timeComposerFor(langId);
+          if (!tc || !whose.clock) return null;
+          const from = Math.max(1, r.from);
+          for (let h = from; h <= Math.min(r.to, from + 2); h++) {
+            const said = tc.renderTime(h, (r.marks || [0])[0] || 0, whose.clock, whose.sys, { style: r.style || "colloquial", period: r.period });
+            if (said.warnings.length || !said.text) return null;
+            out.push(said.text);
+          }
+        }
+        return out.length ? `${out.join(", ")}…` : null;
+      } catch {
+        return null;
+      }
+    };
+    /* What reaches no student yet, as the server reads it — see
+       partsWaiting there — in the parts there are now. */
+    const waitingNow = new Set(partsNow((d.partsWaiting || []).filter((p: string) => (d.parts || []).includes(p))));
+    /* A tap opens the set's words (0.758, the owner's 5a): the course's
+       set where it is another teacher's, which any teacher here can edit,
+       or the teacher's own; and where there is neither yet, the space's
+       word sets to choose one from, as the notice that stood above the
+       list did. */
+    const openNumbers = () => {
+      if (whose.owner) {
+        setSetOwner(whose.owner);
+        setNumbering(langId as LangId);
+      } else if (!d.personal && !whose.sys) {
+        setOpenModule(null);
+        setTab("wordsets");
+      } else {
+        setSetOwner(null);
+        setNumbering(langId as LangId);
+      }
+    };
     const numberEntries: NumberPart[] = numberPartsOf(langId)
       .filter((r) => partsNow(d.parts || []).includes(r.id))
-      .map((r) => ({ id: `numbers:${r.id}`, part: r.id, label: partName(r), builtin: "numbers" }));
+      .map((r) => ({
+        id: `numbers:${r.id}`,
+        part: r.id,
+        label: partName(r),
+        builtin: "numbers",
+        name: shortPartName(r),
+        words: firstWords(r),
+        waiting: waitingNow.has(r.id),
+        open: openNumbers,
+      }));
     const listed: any[] = (numberEntries as any[]).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
     const matchEntry = (it: any, q: string) =>
-      isNumberPart(it) ? it.label.toLowerCase().includes(q) : cardMatches(it, q);
-    const numberTile = (n: NumberPart, extra?: Node) => (
-      <div className="at-minicard teach">
-        <div className="at-minikind">Numbers</div>
-        <div className="ar">{n.label}</div>
-        <div className="at-minimeta"><span className="at-statusbadge">Word set</span></div>
-        {extra ? <div className="at-miniacts">{extra}</div> : null}
+      isNumberPart(it)
+        ? [it.label, it.name || "", it.words || ""].some((x) => x.toLowerCase().includes(q))
+        : cardMatches(it, q);
+    /* The module's language as its cards are drawn in it, for the
+       direction and the lettering of a set's words. */
+    const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
+    /* A number part among the cards, drawn as a card is (0.758, the
+       owner's 1a): its name, its first words, "Word set" quietly at the
+       foot — or that its words are still to write — and three dots. */
+    const numberTile = (n: NumberPart, corner: Node) => (
+      <div
+        className="at-minicard teach cornered"
+        data-card={n.id}
+        role="button"
+        tabIndex={0}
+        onClick={n.open}
+        onKeyDown={(e: React.KeyboardEvent) => {
+          if ((e.key !== "Enter" && e.key !== " ") || e.target !== e.currentTarget) return;
+          e.preventDefault();
+          if (n.open) n.open();
+        }}
+      >
+        <div className="at-minien">{n.name || n.label}</div>
+        {n.words ? (
+          <div className="ar" lang={langId} dir={(entryLang && entryLang.direction) || "ltr"}
+            style={{
+              ...(entryLang && entryLang.fontStack ? { fontFamily: entryLang.fontStack } : null),
+              ...(entryLang ? scriptVars(entryLang) : null),
+              "--sdir": (entryLang && entryLang.direction) || "ltr",
+            } as React.CSSProperties}>{n.words}</div>
+        ) : (
+          <div className="at-nowords">No words yet</div>
+        )}
+        <div className="at-minimeta">
+          {n.waiting ? <span className="at-statusbadge quiet">Needs its words</span> : "Word set"}
+        </div>
+        <div className="at-minicorner">{corner}</div>
       </div>
     );
     const removeBtn = (it: any) => leaving.has(it.id) ? (
@@ -10262,13 +10418,26 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       label: `Remove from this ${kindW}`, icon: "remove", onClick: () => removeFromModule(d, [it]),
     });
     const manageMenu = (it: any) => leaving.has(it.id) ? removeBtn(it) : cardMenu(it, [removeItem(it)], false);
+    /* A word set's three dots on the module's screen (0.758, the owner's
+       6a): open its words, and Remove, where a wide minus bar was. */
+    const setMenu = (it: any) => leaving.has(it.id)
+      ? removeBtn(it)
+      : isNumberPart(it)
+      ? (
+        <MoreMenu
+          label="More for this word set"
+          title={it.name || it.label}
+          items={[it.open && { label: it.waiting ? "Write its words" : "Open its words", icon: "edit", onClick: it.open }, removeItem(it)]}
+        />
+      )
+      : pronounMenu(it, [removeItem(it)]);
     /* A card in the deck, on the deck's screen, with Remove where the Cards
        tab has Delete. */
     const moduleTile = (it: any) =>
       isNumberPart(it)
-        ? numberTile(it, removeBtn(it))
+        ? numberTile(it, setMenu(it))
         : isPronounGroup(it)
-        ? pronounTile(it, removeBtn(it))
+        ? pronounTile(it, [removeItem(it)], leaving.has(it.id) ? removeBtn(it) : undefined)
         : (
           <CardTile
             card={it}
@@ -10324,7 +10493,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        carried it, are gone (see DECISIONS.md, "The audit round"). */
     const unitCourses = isPathUnit(d) ? courses.filter((x) => (x.path || []).includes(d.id)) : [];
     const openCourse = (id: string) => {
-      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setQualityOpen(false); setAddingHow(false);
+      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
       setCourseView(id);
     };
     /* Read and edited on one screen, as a card is: what is shown is the
@@ -10352,20 +10521,32 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         action: () => API.deleteModule(d.id),
       });
     };
+    /* The screen's tabs (0.753): Courses only for a module that can be in
+       one, Quality only once there is something to score. */
+    const hasQuality = !!openQuality && qualityShown(openQuality);
+    const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
+    const moduleTabs: [string, string, string][] = [
+      ["cards", "Cards", "cards"],
+      ...(d.personal ? [] : [["courses", "Courses", "school"] as [string, string, string]]),
+      ...(hasQuality ? [["quality", "Quality", "verify"] as [string, string, string]] : []),
+    ];
+    const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen
-        /* What is being done, not which deck: its name is the first
-           thing on the screen. */
-        title={isPathUnit(d) ? "Unit" : KindW}
+        /* Its name is the bar's title (0.756, the owner's 4c), on up to
+           two lines and cut short past them; what it is, a deck or a unit,
+           opens the line of facts under the bar. */
+        title={d.title}
         scrollKey={d.id}
         /* Laid out like a card's screen — see .at-screen.cardform: one
            sheet ruled into sections, each headed at the editor's size with
-           what it is for straight under the heading. */
-        className="cardform"
+           what it is for straight under the heading. `named`: the title is
+           a name, and wraps — see .at-screen.named. */
+        className="cardform named"
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setQualityOpen(false); setAddingHow(false);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
         }}
         backIcon="back"
         backLabel="Back"
@@ -10379,10 +10560,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             label={`More for this ${kindW}`}
             title={d.title}
             items={[
+              /* Rename first (0.756, the owner's 2a): the name is the bar's
+                 title, with no pencil beside it. */
+              { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
               { label: "Export", icon: "download", onClick: () => exportModules([d.id]) },
+              /* While the module is empty, restoring from a backup file is
+                 here (0.753): the empty Cards tab holds only its two ways
+                 to fill it. */
+              moduleEmpty ? { label: "Restore from a backup file", icon: "upload", onClick: () => setImporting(true) } : null,
               { label: `Delete this ${kindW}`, icon: "delete", danger: true, onClick: askDelete },
             ]}
           />
@@ -10390,27 +10578,24 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       >
             <Notice kind="error">{error}</Notice>
 
-            {/* The deck's name is its heading, with a pencil to rename it
-                where it stands (0.732, the owner's 1a). */}
-            <div className="at-formblock">
-              <div className="at-formhead">
-                {editing ? null : <span className="at-formnum">{d.title}</span>}
-                {editing ? null : (
-                  <span className="at-formacts">
-                    <IconButton icon="edit" label={`Rename this ${kindW}`} onClick={() => setModuleDraft(draftOf(d))} />
-                  </span>
-                )}
-                {/* The language and what the deck holds on one line, and,
-                    only when some of it sends students nothing, why
-                    (0.563). */}
-                <span className="at-formrole">
-                  <span className="at-formline">{`${(langOfModule(d) || {}).name} · ${moduleSize(d, held.length)}`}</span>
+            {/* Under the name in the bar: what it is and its language, and,
+                only when some of it sends students nothing, why (0.563).
+                Then who made it and who last changed it, quieter, on every
+                tab (0.756, the owner's 1c, 3a, 5a, 7b). How many cards it
+                holds is said once, over the list. */}
+            <div className="at-formblock at-namedhead" data-el="module-head">
+              {editing ? null : (
+                <div className="at-formrole">
+                  <span className="at-formline">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
                   {(() => {
                     const off = notReaching(d, held);
                     return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
                   })()}
-                </span>
-              </div>
+                  {madeLine(d, account.handle, shortDate) ? (
+                    <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
+                  ) : null}
+                </div>
+              )}
               {editing ? (
                 <>
                   <Field label={`${KindW} name`}>
@@ -10438,128 +10623,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   </div>
                 </>
               ) : null}
-
-                {/* Which courses carry it, as a card says which decks it
-                    is in: the names, each with its way out, and the way to
-                    add another on the end of the row. Outside the fieldset,
-                    since nothing here waits for Edit: a course added or
-                    taken out is saved as it is tapped (0.725). */}
-                {/* A My space deck is in no course; in their place, whether its
-                    owner practises it (0.545, 59b, 61a). */}
-                {d.personal ? null : isPathUnit(d) ? (
-                /* A unit's courses, each with its place there (0.740): a
-                   row opens that course, where the unit is arranged. */
-                <Field label="Courses">
-                  {unitCourses.length ? (
-                    <div className="at-unitcourses">
-                      {unitCourses.map((course) => {
-                        const path = pathUnits(course, allModules);
-                        const at = path.findIndex((u) => u.id === d.id);
-                        const live = isLiveIn(course, d.id);
-                        const opened = live && (course.opened || []).includes(d.id);
-                        return (
-                          <button type="button" className="at-unitcourse" key={course.id} data-el="unit-course"
-                            aria-label={`Open ${course.title}`} onClick={() => openCourse(course.id)}>
-                            <span className="at-unitcoursetext">
-                              <b>{course.title}</b>
-                              <i data-el="unit-place">{`Unit ${at + 1} of ${path.length} · ${live ? "Open to students" : "Not open yet"}${opened ? " · Opened early" : ""}`}</i>
-                            </span>
-                            <span className="at-unitcoursego" aria-hidden="true">
-                              Open course
-                              <Icon name="chevronDown" size={18} />
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <Nudge
-                      icon="school"
-                      tone="attention"
-                      action={
-                        <button type="button" className="at-deckadd" onClick={() => setPickingCourse(true)}>
-                          <Icon name="add" size={17} />
-                          Add it to a course
-                        </button>
-                      }
-                    >
-                      Not in a course yet, so no students can see it. Add it to a course to share it.
-                    </Nudge>
-                  )}
-                  {pickingCourse && (
-                    <AddSheet
-                      title="Courses"
-                      lede="Choose the courses whose students see this unit."
-                      rows={courses.map((c) => ({ id: c.id, title: c.title, on: shown.courses.includes(c.id), saving: moduleSaving[c.id] }))}
-                      none="You aren't teaching a course yet."
-                      onToggle={(id, on) => saveModuleCourse(d, id, on)}
-                      onClose={() => setPickingCourse(false)}
-                    />
-                  )}
-                </Field>
-                ) : (
-                <Field label="Courses" lede={`Students in these courses see this ${kindW}.`}>
-                  {!shown.courses.length ? (
-                    <Nudge
-                      icon="school"
-                      tone="attention"
-                      action={
-                        <ModuleSwitch
-                          modules={courses.map((c) => ({ id: c.id, title: c.title }))}
-                          chosen={shown.courses}
-                          onToggle={(id, on) => saveModuleCourse(d, id, on)}
-                          saving={moduleSaving}
-                          title="Courses"
-                          size={null}
-                          words={{
-                            first: `Add this ${kindW} to a course`,
-                            another: "Another course",
-                            drop: (t) => `Take this ${kindW} out of ${t}`,
-                            lede: `Choose the courses whose students see this ${kindW}.`,
-                            note: "",
-                            none: "You aren't teaching a course yet.",
-                          }}
-                        />
-                      }
-                    >
-                      Not in a course yet, so no students can see it. Add it to a course to share it.
-                    </Nudge>
-                  ) : (
-                    <ModuleSwitch
-                      modules={courses.map((c) => ({ id: c.id, title: c.title }))}
-                      chosen={shown.courses}
-                      onToggle={(id, on) => saveModuleCourse(d, id, on)}
-                      saving={moduleSaving}
-                      title="Courses"
-                      size={null}
-                      words={{
-                        first: `Add this ${kindW} to a course`,
-                        another: "Another course",
-                        drop: (t) => `Take this ${kindW} out of ${t}`,
-                        lede: `Choose the courses whose students see this ${kindW}.`,
-                        note: "",
-                        none: "You aren't teaching a course yet.",
-                      }}
-                    />
-                  )}
-                </Field>
-                )}
-
-
-              {/* The whole deck, whatever the list below is showing: what a
-                  deck covers is a fact about the deck, not about the cards
-                  a filter has left on screen. How much of it is practised
-                  in context is part of the same score, so it is read under
-                  it rather than under a heading of its own. */}
-              {/* Only once there is a sentence or a recording to score
-                  (0.709); nothing in its place before then. */}
-              {openQuality && qualityShown(openQuality) && (
-                <Field label={`${KindW} quality`}>
-                  <QualityRow quality={openQuality} kindW={kindW} onOpen={() => setQualityOpen(true)} />
-                </Field>
-              )}
             </div>
 
+            {/* Cards, Courses and Quality (0.753, the owner's 14a–17a), in
+                the course screen's tabs, under the name, which shows on
+                every tab. A My space module is in no course, and a module
+                with nothing to score has no Quality, so those tabs are left
+                out, and with one tab there is no strip. */}
+            {moduleTabs.length > 1 ? (
+              <Tabs label="Cards, courses or quality" tabs={moduleTabs} value={tabNow} onChange={setModuleTab}
+                dots={noCourse ? ["courses"] : []} />
+            ) : null}
+            <div role="tabpanel" aria-label={tabNow}>
+            {tabNow === "cards" && (
+            <>
             {/* A personal set's wording, lists and ticks (0.632). Only on a
                 deck made as one (0.633). */}
             {d.set && !d.personal && (
@@ -10584,66 +10661,19 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
             {/* The cards, word sets among them: read, added, selected and
                 removed here, since Manage cards folded into this screen
-                (0.732, the owner's 1a). */}
-            {/* While the module is empty its list draws no toolbar, so the
-                list's three dots sit on this heading's line instead (0.750,
-                the owner's 5a), labelled as the list's own are. */}
-            <Section title="Cards" action={moduleEmpty ? (
-              <MoreMenu label="More for these cards" title="Cards"
-                items={[{ label: "Restore from a backup file", icon: "upload", onClick: () => setImporting(true) }]} />
-            ) : undefined}>
-            {/* A word set the deck holds that is still being written
-                (0.569): what is missing, and the way straight to the set.
-                Students already get what is written, so it says so rather
-                than reading as a fault. Numbers drawn from another
-                teacher's are theirs to write, so no button then. */}
-            {(() => {
-              const notes: { key: string; text: string; open?: () => void }[] = [];
-              const waiting = (d.partsWaiting || []).filter((p) => (d.parts || []).includes(p)).length;
-              if (waiting) {
-                /* A My space module's numbers are the teacher's own; a
-                   space module's are whichever teacher's its course chose
-                   (0.696), so it opens the shared sets to pick from. */
-                const ours = !!d.personal;
-                notes.push({
-                  key: "numbers",
-                  text: `${waiting === 1 ? "A range" : `${waiting} ranges`} of numbers in this ${kindW} still ${waiting === 1 ? "needs its" : "need their"} words written. Students get the other ranges, and ${waiting === 1 ? "this one" : "these"} as soon as ${waiting === 1 ? "it is" : "they are"} written.`,
-                  open: ours ? () => setNumbering(langId) : () => {
-                    setOpenModule(null);
-                    setTab("wordsets");
-                  },
-                });
-              }
-              const lang = languages[langId];
-              const pron = pronounCardsOf(langId);
-              const total = lang && hasPronouns(lang) ? personsOf(verbOf(lang)).length : 0;
-              if (total > pron.length && pron.some((c) => (c.decks || []).includes(d.id))) {
-                const left = total - pron.length;
-                notes.push({
-                  key: "pronouns",
-                  text: `${plural(left, "pronoun")} still to write. Students get the ${plural(pron.length, "pronoun")} already written, and the rest as each is written.`,
-                  open: () => setPronouning(langId),
-                });
-              }
-              return notes.map((n) => (
-                <div className="at-mb3" key={n.key}>
-                  <Nudge
-                    icon={n.key === "numbers" ? "hash" : "person"}
-                    tone="attention"
-                    action={n.open ? <Button size="sm" icon="edit" onClick={n.open}>Write them</Button> : undefined}
-                  >
-                    {n.text}
-                  </Nudge>
-                </div>
-              ));
-            })()}
+                (0.732, the owner's 1a). No heading since 0.753: the tab
+                says Cards. */}
+            <div className="at-section" data-el="module-cards">
+            {/* No notices above the list since 0.758 (the owner's 4a): a
+                number part still to write, and pronouns still to write,
+                say so on their own tile and row, which a tap opens. */}
         <ItemList
           noun="card"
           items={listed}
           total={listedWhole}
           /* In the list's three dots once it holds cards; while it is empty,
-             in the dots on the Cards heading's line (0.750). The empty box
-             holds the two ways to fill it and nothing else. */
+             in the screen's own three dots at the top (0.753). The empty
+             box holds the two ways to fill it and nothing else. */
           more={moduleEmpty ? undefined : [{ label: "Restore from a backup file", icon: "upload", onClick: () => setImporting(true) }]}
           sort={cardSort}
           filter={cardFilterProp}
@@ -10654,7 +10684,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             /* One line and the two ways to fill it, as the same dotted rows
                as Add a unit and Add a deck on the course's screen (0.750,
                the owner's 4a): no box, no colour. Restoring from a backup
-               file is in the dots on the Cards heading's line. */
+               file is in the screen's own three dots. */
             <div data-el="module-empty">
               <p className="at-hint">No cards yet. Students need some to practise.</p>
               <button type="button" className="at-deckadd at-addwide" disabled={!!busy} onClick={newCard}>
@@ -10688,32 +10718,131 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               onClick: (ids) => setConfirm({ kind: "cards", ids: realIds(ids), action: () => {} }),
             },
           ]}
-          views={cardViews("teacher-deck", manageMenu, removeBtn)}
+          views={cardViews("teacher-deck", manageMenu, setMenu)}
           renderItem={moduleTile}
         />
-            </Section>
-
-            {/* Who made it and who last changed it (0.711), at the foot
-                since 0.732. */}
-            {madeLine(d, account.handle, shortDate) ? (
-              <div className="at-formblock at-mt5">
-                <Help>{madeLine(d, account.handle, shortDate)}</Help>
-              </div>
-            ) : null}
-
-        {/* The advice behind the quality row (0.736), on its own screen.
-            Drawn before the card's, so a card opened from it comes up
-            over it and Back returns to the advice. */}
-        {qualityOpen && openQuality && qualityShown(openQuality) && (
-          <Screen title={`${KindW} quality`} onBack={() => setQualityOpen(false)} className="cardform">
-            <div className="at-formblock">
-              <Help>{QUALITY_LEDE}</Help>
-              <ModuleQuality quality={openQuality} cards={held}
-                lang={langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]}
-                onOpenCard={(id) => openCard(held.find((c) => String(c.id) === id))} />
             </div>
-          </Screen>
-        )}
+
+            </>
+            )}
+            {tabNow === "courses" && (
+            <>
+                {/* Which courses carry it (the Courses tab, 0.753): a
+                    course added or taken out is saved as it is tapped
+                    (0.725). A My space module has no such tab. */}
+                {d.personal ? null : isPathUnit(d) ? (
+                /* A unit's courses, each with its place there (0.740): a
+                   row opens that course, where the unit is arranged. */
+                <div className="at-formblock" data-el="module-courses">
+                  {unitCourses.length ? (
+                    <div className="at-unitcourses">
+                      {unitCourses.map((course) => {
+                        const path = pathUnits(course, allModules);
+                        const at = path.findIndex((u) => u.id === d.id);
+                        const live = isLiveIn(course, d.id);
+                        const opened = live && (course.opened || []).includes(d.id);
+                        return (
+                          <button type="button" className="at-unitcourse" key={course.id} data-el="unit-course"
+                            aria-label={`Open ${course.title}`} onClick={() => openCourse(course.id)}>
+                            <span className="at-unitcoursetext">
+                              <b>{course.title}</b>
+                              <i data-el="unit-place">{`Unit ${at + 1} of ${path.length} · ${live ? "Open to students" : "Not open yet"}${opened ? " · Opened early" : ""}`}</i>
+                            </span>
+                            <span className="at-unitcoursego" aria-hidden="true">
+                              Open course
+                              <Icon name="chevronDown" size={18} />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <Heed
+                      lead="Not in a course yet,"
+                      action={
+                        <button type="button" className="at-deckadd at-addwide" onClick={() => setPickingCourse(true)}>
+                          <Icon name="add" size={17} />
+                          Add to a course
+                        </button>
+                      }
+                    >
+                      so students can't see it.
+                    </Heed>
+                  )}
+                </div>
+                ) : (
+                <div className="at-formblock" data-el="module-courses">
+                  <Help>{`Students in these courses see this ${kindW}.`}</Help>
+                  {!shown.courses.length ? (
+                    <Heed
+                      lead="Not in a course yet,"
+                      action={
+                        <ModuleSwitch
+                          modules={courses.map((c) => ({ id: c.id, title: c.title }))}
+                          chosen={shown.courses}
+                          onToggle={(id, on) => saveModuleCourse(d, id, on)}
+                          saving={moduleSaving}
+                          title="Courses"
+                          size={null}
+                          words={{
+                            first: "Add to a course",
+                            another: "Another course",
+                            drop: (t) => `Take this ${kindW} out of ${t}`,
+                            lede: `Choose the courses whose students see this ${kindW}.`,
+                            note: "",
+                            none: "You aren't teaching a course yet.",
+                          }}
+                        />
+                      }
+                    >
+                      so students can't see it.
+                    </Heed>
+                  ) : (
+                    <ModuleSwitch
+                      modules={courses.map((c) => ({ id: c.id, title: c.title }))}
+                      chosen={shown.courses}
+                      onToggle={(id, on) => saveModuleCourse(d, id, on)}
+                      saving={moduleSaving}
+                      title="Courses"
+                      size={null}
+                      words={{
+                        first: `Add this ${kindW} to a course`,
+                        another: "Another course",
+                        drop: (t) => `Take this ${kindW} out of ${t}`,
+                        lede: `Choose the courses whose students see this ${kindW}.`,
+                        note: "",
+                        none: "You aren't teaching a course yet.",
+                      }}
+                    />
+                  )}
+                </div>
+                )}
+            </>
+            )}
+            {/* The whole module's quality, whatever the Cards list is
+                showing (0.753: a tab, where it was a row opening a screen
+                of its own). A card opened from it comes up over the module,
+                and Back returns to this tab. */}
+            {tabNow === "quality" && openQuality && (
+              <div className="at-formblock" data-el="module-quality">
+                <Help>{QUALITY_LEDE}</Help>
+                <ModuleQuality quality={openQuality} cards={held}
+                  lang={langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]}
+                  onOpenCard={(id) => openCard(held.find((c) => String(c.id) === id))} />
+              </div>
+            )}
+            </div>
+
+        {pickingCourse && (
+                    <AddSheet
+                      title="Courses"
+                      lede="Choose the courses whose students see this unit."
+                      rows={courses.map((c) => ({ id: c.id, title: c.title, on: shown.courses.includes(c.id), saving: moduleSaving[c.id] }))}
+                      none="You aren't teaching a course yet."
+                      onToggle={(id, on) => saveModuleCourse(d, id, on)}
+                      onClose={() => setPickingCourse(false)}
+                    />
+                  )}
 
         {/* What the green + adds (0.736): the module's kind and its name
             in quotes, since italics do not exist in every script. */}
@@ -10889,8 +11018,68 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
          ruled into sections, each headed at the editor's size with what it
          is for under the heading. Nothing here waits for Edit: a deck added
          or taken out is saved as it is tapped. */
-      <Screen title="Course" className="cardform" onBack={() => setCourseView(null)}>
+      <Screen
+        /* Its name is the bar's title, as a module's is (0.756, the
+           owner's 8a): up to two lines, cut short past them. */
+        title={c.title}
+        scrollKey={c.id}
+        className="cardform named"
+        onBack={() => { setCourseDraft(null); setCourseView(null); }}
+        /* An administrator renames it from the three dots, where a module
+           is renamed; a teacher who is not one sees no dots. */
+        action={(account.admin || account.orgAdmin) ? (
+          <MoreMenu
+            bare
+            label="More for this course"
+            title={c.title}
+            items={[{ label: "Rename this course", icon: "edit", onClick: () => setCourseDraft(c.title) }]}
+          />
+        ) : undefined}
+      >
             <Notice kind="error">{error}</Notice>
+            {/* Under the name in the bar: that it is a course, its language,
+                how many students and how many modules, above the tabs so it
+                shows on all three (0.756, the owner's 9a). */}
+            <div className="at-formblock at-namedhead" data-el="course-head">
+              {courseDraft === null ? (
+                <div className="at-formrole">
+                  <span className="at-formline">{`Course · ${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+                </div>
+              ) : null}
+              {courseDraft !== null ? (() => {
+                const title = courseDraft.trim();
+                const ok = !!title && title !== c.title && !busy;
+                const save = () => {
+                  if (!ok) return;
+                  run(async () => {
+                    const r: any = await API.renameCourse(c.id, title);
+                    setCourses((prev) => prev.map((x) => (x.id === c.id ? { ...x, title: (r && r.title) || title } : x)));
+                    setCourseDraft(null);
+                  }, `Renamed to ${title}`);
+                };
+                return (
+                  <>
+                    <Field label="Course name">
+                      <input
+                        className="at-input"
+                        value={courseDraft}
+                        maxLength={80}
+                        autoFocus
+                        onChange={(e) => setCourseDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") { e.preventDefault(); save(); }
+                          else if (e.key === "Escape") { e.preventDefault(); setCourseDraft(null); }
+                        }}
+                      />
+                    </Field>
+                    <div className="at-row at-mt3 at-mb3">
+                      <Button variant="primary" size="sm" disabled={!ok} onClick={save}>Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setCourseDraft(null)}>Cancel</Button>
+                    </div>
+                  </>
+                );
+              })() : null}
+            </div>
             {/* Three parts, in the tabs Material's lists are chosen with
                 (0.693, the owner's 4b): what the course teaches, who is in
                 it, and what its students are asked. The first is named
@@ -10904,42 +11093,33 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             {courseTab === "course" && (
             <div role="tabpanel" aria-label="course">
 
-            {/* The course's name is the heading, with its language and how
-                many students it has under it (0.740, the owner's choice). */}
-            <div className="at-formblock" data-el="course-head">
-              <div className="at-formhead">
-                <span className="at-formnum">{c.title}</span>
-                <span className="at-formrole">
-                  <span className="at-formline">{`${languageName(languages, c.language)} · ${plural(c.students.length, "student")}`}</span>
-                </span>
-              </div>
-
             {/* What the course teaches, in one list (0.740, the owner's
                 choice): its units, studied in order, then its decks,
-                studied in any order. See CourseModules. Since 0.750 (the
-                owner's 9a) under the course's name in the same section, with
-                no heading of its own: the tab above already says Modules. */}
+                studied in any order. See CourseModules. No heading of its
+                own: the tab above already says Modules. */}
+            <div className="at-formblock">
             <div className="at-coursemods" data-el="course-modules">
               {courseOff && (
-                <div className="at-mb3">
-                  <Nudge
-                    icon="view"
-                    tone="attention"
+                <div className="at-mb3" data-el="course-heed">
+                  <Heed
+                    lead={`${plural(courseOff.n, "card")} ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet:`}
                     action={courseUnpublished ? (
-                      <Button
-                        size="sm"
+                      <button
+                        type="button"
+                        className="at-deckadd"
                         onClick={() => {
                           setCardFilter({ ...NO_CARD_FILTER, status: "waiting", deckMode: "in", deckIds: courseModules.map((d) => d.id) });
                           setCourseView(null);
                           setTab("cards");
                         }}
                       >
+                        <Icon name="add" size={17} />
                         {courseUnpublished === 1 ? "Show the card" : "Show the cards"}
-                      </Button>
+                      </button>
                     ) : undefined}
                   >
-                    {`${plural(courseOff.n, "card")} in this course ${courseOff.n === 1 ? "doesn't" : "don't"} reach students yet: ${courseOff.why}.`}
-                  </Nudge>
+                    {`${courseOff.why}.`}
+                  </Heed>
                 </div>
               )}
               {/* An empty course has no box of its own (0.748): the tan box
@@ -11143,40 +11323,37 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       setTab("cards");
                     };
                     if (item.key === "lost")
-                      return <Button size="sm" variant="primary" onClick={() => toCards({ ...NO_CARD_FILTER, audio: "lost" })}>
-                        {lostCards === 1 ? "Show the card" : "Show the cards"}
-                      </Button>;
+                      return [{ label: lostCards === 1 ? "Show the card" : "Show the cards",
+                        onClick: () => toCards({ ...NO_CARD_FILTER, audio: "lost" }) }];
                     if (item.key === "sentences")
-                      return <Button size="sm" variant="primary" onClick={() => toCards({ ...NO_CARD_FILTER, review: "waiting" })}>
-                        {waitingOn === 1 ? "Show it" : "Show them"}
-                      </Button>;
+                      return [{ label: waitingOn === 1 ? "Show it" : "Show them",
+                        onClick: () => toCards({ ...NO_CARD_FILTER, review: "waiting" }) }];
                     if (item.key === "imported")
-                      return <>
-                        <Button size="sm" variant="primary" onClick={() => toCards({ ...NO_CARD_FILTER, status: "waiting" })}>
-                          {importedWaiting === 1 ? "Show the card" : "Show the cards"}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setImportedIds([])}>Dismiss</Button>
-                      </>;
+                      return [
+                        { label: importedWaiting === 1 ? "Show the card" : "Show the cards",
+                          onClick: () => toCards({ ...NO_CARD_FILTER, status: "waiting" }) },
+                        { label: "Dismiss", quiet: true, onClick: () => setImportedIds([]) },
+                      ];
                     if (item.key === "meanings")
-                      return <Button size="sm" variant="primary" onClick={() => setSplitting(true)}>Review</Button>;
+                      return [{ label: "Review", onClick: () => setSplitting(true) }];
                     if (item.key.startsWith("start:")) {
                       const c = onCourses.find((x) => x.id === item.course);
-                      return <Button size="sm" variant="primary" icon="add" onClick={() => {
+                      return [{ label: "Create a module", onClick: () => {
                         setSide("space");
                         setNewKind("deck");
                         setNamingFor(c || null);
                         setChoosingKind(true);
-                      }}>Create a module</Button>;
+                      } }];
                     }
                     if (item.module) {
                       const m = item.module;
-                      return <Button size="sm" variant="primary" icon="add" onClick={() => {
+                      return [{ label: "Add cards", onClick: () => {
                         const d = allModules.find((x) => x.id === m);
                         if (d && isPathUnit(d)) setUnitCourse(item.course || null);
                         setOpenModule(m);
-                      }}>Add cards</Button>;
+                      } }];
                     }
-                    return null;
+                    return [];
                   }}
                 />
               ) : null}

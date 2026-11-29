@@ -10135,3 +10135,205 @@ the list: every tile has one now, so none is louder than the rest. The
 cost: the script is smaller here (15px times the script's scale, from
 18), and the order on screen is no longer the order in the markup, so a
 screen reader still hears the script before the meaning.
+
+## Quiet tabs, on the card screen only (0.752)
+
+The owner asked to experiment with a calmer, more discreet kind of tabs
+inside screens, starting with the create/edit card screen alone. From
+mock-ups of each option they chose an underline (names on a thin rule, a
+line in the accent colour under the current one), set close together and
+gathered at the left rather than sharing the width, with no icons (their
+4a, 2a, 3b).
+
+This goes against 0.685 above on purpose: tabs in a page are no longer one
+look while the experiment runs. It is a second strip (`.at-tabsq`, asked
+for with `quiet` on `Tabs`) rather than `.at-nav2` restyled under
+`.at-cardtabs`, so the shared track is untouched and the experiment is one
+prop to take out or to spread. What it costs: the targets are as tall as
+before (44px) but only as wide as each name plus 20px, and all on the left;
+and the icons that told the three tabs apart at a glance are gone.
+
+
+## Calmer calls for attention, tabs in a module (0.753)
+
+The owner was shown a second set of proposals after 0.750 and chose:
+(10a) To do as slim rows in one list, each with its fix as a link; (11b)
+the first three, then "Show N more"; (12a) each says what is missing and
+the way to fix it, and no longer why it matters; (13a) inside a screen,
+something to put right is one line and a dotted button, not an amber box;
+(14a) a module's screen in tabs, Cards, Courses and Quality; (15a) in the
+course screen's tab style; (16a) the name above the tabs, and the same on
+a course's screen; (17a) a tab with nothing to show is left out; (18a,
+20a) built as a plan of its own after 0.750; (19b) the course's rename
+pencil for administrators only, not for every teacher.
+
+Settled while building, without asking: the "Cards" and "Courses"
+headings and the "Deck quality" label inside their own tabs are dropped,
+since the tab already says it; on an empty module "Restore from a backup
+file" moves from the dots on the old Cards heading to the screen's own
+three dots; the quality screen is replaced by the tab, not kept beside
+it; the learner's "Join a course" box is unchanged. The release is 0.753,
+not 0.751 as planned, because 0.751 and 0.752 had already gone out (the
+calmer card tiles, and quiet tabs on the card screen).
+
+`Heed` (in `shared.tsx`) is the one line and dotted button; `Nudge` stays
+for a screen that is otherwise bare. `TodoSection` takes actions as data
+(`{ label, onClick, quiet }`) and draws them as links, so a row can do its
+first action when tapped; the three-then-more rule is `src/todo-list.ts`,
+tested on plain lists. `QualityRow` and its CSS are gone; `ModuleQuality`
+is drawn straight into the Quality tab. The course's pencil calls the
+existing `admin-rename-course`, which already allowed the app's admin and
+a space's admins, so the server is unchanged.
+
+The cost: a module's courses and quality are a tap further away, and an
+amber dot on a tab is easier to miss than the box it replaces.
+
+## Quiet tabs in every page (0.754)
+
+The quiet tabs tried on the card screen in 0.752 worked, and the owner
+asked for them everywhere tabs appear inside a page. Counts go after the
+name, small and grey (5a), and a row too long for the width slides
+sideways, fading at its right edge while there is more, with the current
+tab scrolled into view (6a). Planned as 0.753; that number had gone out
+already, so it is 0.754.
+
+This replaces "Tabs in a page are one track (0.685)" as the look. Its
+other half still holds: what changes what a page lists is `Tabs`, not
+`Segmented`. `Tabs` lost its `quiet` prop: a page's tabs are always
+`.at-tabsq` / `.at-tabq`, and icons are drawn only in the bar at the foot.
+The `.at-tab2` rules were kept because the bar is built on them; they are
+the one piece of the old look left in the stylesheet. The rule under the
+row is an inset shadow rather than a border, because a scrolling box clips
+what is laid over its border (the current tab's underline). The module and
+course screens' "name over tabs" rules from 0.753 were pointed at the new
+strip. The strip sets its own `scrollLeft` rather than calling
+`scrollIntoView`, which would move the page too.
+
+## The Advanced tab split into Content, In sentences / Blanks and More (0.755)
+
+The Advanced tab on the teacher's card screen was four to six phone
+screens long. The owner chose to split it (1a), to call the second tab
+Content and the last More (3c, 9a), to give blanks and groups a tab of
+their own (8a), and to name that tab after the heading under it: In
+sentences on a word, Blanks on a sentence (12a). The name "Advanced"
+disappears from the tabs; the box on Basic keeps its label, "Build an
+advanced card".
+
+| Card | Tabs, in order |
+|---|---|
+| Basic card | Basic, Exercises |
+| Advanced word or phrase | Basic, Content, In sentences, More, Exercises |
+| Sentence | Basic, Content, Blanks, Exercises |
+| Conversation or text | Basic, Content, Exercises |
+
+A sentence has no More tab and a scene neither new tab, because nothing
+on them belongs there: no tab is ever shown empty while editing. Reading
+and editing show the same tabs.
+
+What moved, unchanged in what it draws: Content is `KindBlock` and the
+card's editor; In sentences / Blanks is `BlanksBlock`; More is
+`DescriptionBlock`, `MeaningsBlock` and `CapitalsBlock`, each under the
+condition it had (`meanings`, `asksCapitals`). The list is `tabsFor` in
+`card-editor.tsx`; a tab the card no longer has (the box unticked, the
+kind changed) falls back to Basic. Panels stay mounted while their tab is
+hidden, as before.
+
+`byTab` cuts what a save sends into one piece per tab, and every field
+is in exactly one piece: the groups, the exact name, the renames and
+removals that travel with them, and what a sentence's blanks ask for and
+agree with (`tenses`, `agrees`, `wish`, written on every form) are the
+sentences piece; the clue, capital letters and the description (on the
+first form) are More's on an advanced card and Basic's on a basic one.
+`tests/card-tabs.test.mjs` changes each field and checks that exactly
+one piece moves, the right one.
+
+The brief for this asked for the dot on a tab to land on the right tab.
+The card screen's tabs have had no dots since 0.526; `byTab` still keeps
+the cut, so the dots could come back, but bringing them back is the
+owner's call and was asked separately rather than built.
+
+## A module's and a course's name in the bar (0.756)
+
+The owner found the top of a module's screen clunky: "Deck" in the bar and
+the name as a heading under it, a boxed pencil that dropped onto a row of
+its own under a long name, and wide bands above the name and the tabs. On
+a page of pictures they chose: the name in the bar, two lines at most and
+cut short past them (4c, with that note); the kind in the line of facts
+(1c); Rename behind the three dots (2a); "Made by" under the facts on
+every tab (3a), smaller and fainter (7b); the card count only over the
+list (5a). The course's screen was built the same way and takes the same
+top (8a, 9a: both counts kept, since nothing else on it says them). A
+card's screen has no name over its tabs, so it is left alone (10a). 6b, a
+smaller heading, was overtaken by 4c.
+
+`Screen` was not changed: a screen opts in with the class `named`, and
+`.at-screen.cardform.named` lets the bar's title wrap and clamps it to two
+lines, overriding the card screen's one-line ellipsis. The facts block is
+`.at-namedhead` (`data-el="module-head"` / `"course-head"`) and stays the
+first `.at-formblock`, so the 0.753 rules that close it up on the tabs
+still apply. A course renamed by an administrator still uses the inline
+box, now opened from the three dots; a non-administrator gets no `action`
+at all, rather than an empty menu.
+
+## "What it is" folded to one line (0.757)
+
+The owner's answer 2a: everything from the "What it is" heading down to
+the forms (the type of card, the kind of word, and the properties of the
+whole word that `WordGrammar` asks, drawn inside `KindBlock`) folds into
+one line of the chosen labels joined by " · ", with Change beside it to
+open the controls in place and Done to fold them. A property left unset
+is left out. The line takes the place of the heading: it is the block's
+`.at-formnum`, in a `.at-formhead.at-descrow` with a small `Button`, the
+same row a folded Description uses, so no new control was made.
+
+It starts open on a new card (no `card.id`), because the kind is chosen
+before the forms make sense, and folded on a saved one; whether it is
+open is the block's own state and not part of the card, so it never
+touches Save. Read, only the line is drawn. The two warnings that matter
+before saving (the word from Basic dropped by choosing another type, a
+table put aside) are drawn under the line whether it is open or folded;
+the help that explains the controls shows only with them.
+
+`kindLine` builds the line from the same labels the controls show:
+`categoryLabel`, the grammar options' labels without their article, the
+scene kinds' labels, `shapeLabel`. The smoke harness finds the block by
+`data-el="card-kind"` and opens it after Edit where an older check reads
+the controls, which is how they were always drawn before.
+
+## Reading a card: plain facts, a forms table, empty parts named (0.759)
+
+The owner's answers 4a, 5a, 6a, 7c and 11a: past Basic, a card being read
+keeps the same tabs as when edited, written as plain facts; a word's forms
+are a table, one row per written form, several accepted answers one per
+line with the main one first and darker; empty parts are hidden and named
+in one line at the foot of the tab with a button to edit; the Exercises
+tab is not changed.
+
+**The parity rule, kept.** `src/card-facts.ts` and
+`docs/PROPOSAL-view-only-parity.md` explain why reading is the editor held
+still: so reading can never show less than editing. Drawing the forms a
+second way puts that at risk, so the table (`ReadForms`) is drawn from the
+same draft the editor writes (`word.forms`, the table's `cells`), never
+from a copy of the card, and `tests/card-read-parity.test.mjs` opens every
+card in `tests/card-corpus.mjs` locked (plus the first word with a
+description and a clue) and fails when any text written on it is missing
+from its tabs: every accepted answer in both languages, transliterations,
+number and gender, the description, the clue, the groups, the exact name,
+a scene's lines. A card's note is not checked: this screen never drew it,
+and the owner chose to keep it off (13a). The tabs stay without dots (14a).
+
+How: each word editor (`WordEditor`, `NounEditor`, `TableEditor`,
+`AttachedEditor`, and `VerbTable` for a verb) has a locked branch drawing
+`ReadForms` inside a `FormsSection` keyed apart from the editing one, so
+the editor's folds start fresh on Edit (without the key, forms that open
+folded opened unfolded). Attached pronouns become rows under their form
+(`pronounRows`). Recordings use the locked screen's `AudioPrompt`,
+squared to their icons by CSS. A part left out draws an `Unfilled` marker
+(`data-unfilled`); `TabPanel` reads the markers after every draw and, on
+Content, In sentences / Blanks and More, draws "Not filled in: …" with
+Basic's "Add them" button. Help text, unticked boxes, unchosen options,
+"optional" and padlocks are hidden by one rule under
+`fieldset.at-cardlock:disabled` scoped to those three panels; a line that
+is a fact carries `data-fact` and stays. Edit mode was compared pixel for
+pixel against 0.757 on an emulated iPhone 13 and is unchanged.
+

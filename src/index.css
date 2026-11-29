@@ -460,44 +460,50 @@ button {
 .ob-box h1 { font-family: var(--wordmark); font-size:34px; font-weight:800; margin:0 0 14px;
   text-align:center; letter-spacing:.01em; }
 .ob-box h2 { font-size:22px; font-weight:800; margin:0 0 10px; letter-spacing:-.01em; }
-/* Tabs inside a page (0.685): one track the parts share equally, each its
-   icon over its name. What the card screen's tabs were, now every set in a
-   page; the bar at the foot draws its own (.at-docktabs).
-   The current one is raised out of the well with a dark grey outline and
-   its icon in the accent colour. 0.699 (the owner's 2a, 3a): the names are
-   in ordinary lettering at the bar's size, and the track's edge is the 2px
-   every card, button and field has. 0.699 also made the current tab green;
-   0.700 put its colours back, which the owner found better. */
-.at-nav2 { display:grid; grid-auto-flow:column; grid-auto-columns: minmax(0, 1fr); gap:4px;
-  margin:0 0 16px; padding:4px; border-radius:16px;
-  background: var(--well-deep); border:2px solid var(--line); }
+/* Tabs inside a page (0.754): names alone, close together at the left, on
+   a thin rule; a line in the accent colour, as wide as the name, under the
+   current one. No track, no icons. Tried on the card screen in 0.752 (the
+   owner's 4a, 2a, 3b), then made every page's tabs. The bar at the foot
+   draws its own (.at-docktabs), on the .at-tab2 rules further down.
+   The rule is an inset shadow, not a border: the strip scrolls sideways
+   when its names do not fit (the owner's 6a), and a scrolling box cuts
+   off anything laid over its border. Each tab is padded 10px either side
+   of its name so the target is wider than the word; the first has none on
+   its outer side, so its name starts at the gutter. The weight does not
+   change with the choice, or the names beside it would shift. */
+.at-tabsq { position:relative; display:flex; margin:0 0 16px; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none; box-shadow: inset 0 -1px 0 var(--line); }
+.at-tabsq::-webkit-scrollbar { display:none; }
+/* More to the right than fits: the edge fades, to say so. Set by Tabs. */
+.at-tabsq[data-more] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.at-tabq { position:relative; flex:none; min-height:44px;
+  display:inline-flex; align-items:center; gap:6px; padding:0 10px;
+  font-family: var(--ui); font-size:15px; font-weight:600; line-height:1.2; white-space:nowrap;
+  background:none; border:0; color: var(--muted); cursor:pointer; }
+.at-tabq:first-child { padding-inline-start:0; }
+.at-tabq:not(.on):hover { color: var(--text); }
+.at-tabq:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.at-tabq.on { color: var(--text); }
+.at-tabq.on::after { content:""; position:absolute; inset-inline:10px; bottom:0; height:2px;
+  background: var(--accent); }
+.at-tabq.on:first-child::after { inset-inline-start:0; }
+/* How many are on a tab, after its name, smaller (the owner's 5a). */
+.at-tabsq .at-tabcount { font-size:12px; font-weight:600; color: var(--muted); }
+
+/* What the bar's buttons start from (.at-docktabs .at-tab2 lays them out).
+   These were every page's tabs until 0.754; the bar still reads them. */
 .at-tab2 { position:relative; min-width:0; min-height:44px;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
   padding:6px; font-family: var(--ui); font-size:14px; font-weight:600; line-height:1.2;
   letter-spacing:0; text-transform:none; text-align:center;
   background:none; border:2px solid transparent; border-radius:12px; color: var(--muted); cursor:pointer; }
 .at-tab2:has(> svg) { min-height:52px; }
-/* The names step down with the track rather than break in the middle of a
-   word: four tabs on the narrowest phone, the sentence review's, left
-   "Approved" as APPRO / VED. The same trick the Segmented track uses; the
-   count comes from the markup. */
-.at-nav2 { container-type: inline-size; --n: 3; }
-.at-nav2[data-n="2"] { --n: 2; }
-.at-nav2[data-n="4"] { --n: 4; }
-.at-nav2[data-n="5"] { --n: 5; }
-.at-nav2 > .at-tab2 { font-size: clamp(11px, calc(100cqi / var(--n) * 0.16), 14px);
-  overflow-wrap: normal; padding-inline:2px; }
 .at-tab2 > svg { width:20px; height:20px; flex:none; }
 .at-tab2:not(.on):hover { background: var(--press); color: var(--text); }
-/* The selected tab carries a dark grey outline, so which one is active reads
-   at a glance rather than by shade alone. */
 .at-tab2.on { background: var(--raised); color: var(--text); border-color: var(--tab-stroke); }
 .at-tab2.on > svg { color: var(--accent); }
-/* How many are on a tab, under its name, where the number helps choose. */
 .at-tabcount { font-size:13px; letter-spacing:0; font-variant-numeric: tabular-nums; }
-/* The dot for a change on another part rides on the corner of its tab
-   rather than taking a line of its own. */
-.at-nav2 .at-tabdot { position:absolute; top:7px; right:9px; }
 
 .at-mode { position:fixed; top:calc(12px + var(--banner-h, 0px)); left:12px; }
 /* The dialect-map mark: overlapping zones with no hard borders, the way
@@ -954,16 +960,35 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
    is never a scroll back up; it is the sheet's own colour, with the rule
    the sections use under it. */
 .at-screen.cardform .at-cardtabs { position:sticky; top:0; z-index:3;
-  margin:0 -16px; padding:12px 16px; background: var(--surface); }
-/* The track itself is every page's tabs (.at-nav2); here it only sits
-   flush under the sheet's top edge. */
-.at-screen.cardform .at-cardtabs .at-nav2 { margin:0; }
+  margin:0 -16px; padding:2px 16px 0; background: var(--surface); }
+/* The strip is every page's tabs (.at-tabsq); here it only sits flush
+   under the sheet's top edge. */
+.at-screen.cardform .at-cardtabs .at-tabsq { margin:0; }
 /* A change not yet saved on that tab, or a line on it saying what is in
    the way of saving. Brass, the colour of a thing waiting on the teacher. */
 .at-tabdot { width:8px; height:8px; border-radius:50%; background: var(--brass);
   flex:0 0 auto; }
 /* The first section of a tab sits under the bar, not under a rule. */
 .at-screen.cardform [role="tabpanel"] > fieldset > .at-formblock:first-child { border-top:0; }
+/* A name over tabs (0.753): a module's screen and a course's. The name
+   closes up on the strip, and the panel's first part sits under the strip
+   with no rule, so there is no double rule and no wide gap either side. */
+.at-screen.cardform .at-formblock:has(+ .at-tabsq) { padding-bottom:12px; }
+/* A screen whose title is a name (0.756): a module's and a course's. The
+   name is the bar's title, so it wraps onto a second line rather than
+   being cut at the first, and past two lines it is cut short; Rename shows
+   it whole. Back and the three dots stay level with it. */
+.at-screen.cardform.named .at-screenhead h2 { white-space:normal; line-height:1.25;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2;
+  overflow:hidden; text-overflow:clip; overflow-wrap:anywhere; }
+/* Under the bar, the facts close up on it: no heading-sized gap, since the
+   name the gap was for is up in the bar. */
+.at-screen.cardform .at-formblock.at-namedhead { padding-top:12px; }
+.at-screen.cardform .at-namedhead .at-formrole { line-height:1.5; }
+/* Who made it, quieter than the facts above it (the owner's 7b). */
+.at-namedhead .at-madeline { font-size:12.5px; opacity:.8; margin-top:2px; }
+.at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-formblock:first-child,
+.at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
 
 .at-screen.cardform .at-field { margin-bottom:16px; }
 .at-screen.cardform .at-groupline{ font-size:15px; line-height:1.3; }
@@ -1169,8 +1194,6 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
 /* Dialog titles and screen titles are the same rank, so they are the same
    size — a modal is a small screen, not a different species. */
 .at-modaltitle { font-size:19px; font-weight:800; margin:0 0 10px; }
-/* The teaching tab strip and the learning nav share one type scale. */
-.at-nav2 .at-btn.sm .at-btn.sm { font-size:13px; letter-spacing:.03em; }
 /* A tile carries its own tick when the list is in selecting mode. A finger
    held on one starts selecting (0.728), so iOS is kept from putting its own
    menu for a held link or picture over it; on a touch screen alone, the
@@ -1499,8 +1522,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
 /* A card's status on a teacher's tile: quiet words after a dot, each on a
    line of its own, where it was an outlined label in capitals. Brass for
    ready to look at, grey for a draft, and the red of something to fix
-   for a recording that is missing. "Word set" is not a status and keeps
-   the outlined badge. */
+   for a recording that is missing. "Word set" is not a status: since
+   0.759 it is the quiet line at a set's foot, no longer a gold badge. */
 .at-minicard.teach .at-statusbadge.quiet { display:flex; align-items:baseline; gap:5px; width:100%; margin:0; padding:0; border:0; border-radius:0; font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.4; color: var(--muted); }
 .at-minicard.teach .at-statusbadge.quiet::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background: var(--brass); transform: translateY(-1px); }
 .at-minicard.teach .at-statusbadge.quiet.draft::before { background: var(--faint); }
@@ -1510,6 +1533,8 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
    small picture or play mark before "Picture" or "Recording". */
 .at-minien.standin svg, .at-standin svg { vertical-align:-2px; }
 .at-standin { color: var(--muted); }
+/* A word set with nothing written yet, in its words' place (0.759). */
+.at-minicard.teach .at-nowords { font-size:14px; font-weight:600; color: var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The tick that puts something into a bulk selection. */
 .at-ckbox.pick { position:absolute; top:8px; right:8px; width:22px; height:22px;
   border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface);
@@ -3051,6 +3076,11 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-nudgebody { flex:1; min-width:0; align-self:center; }
 .at-nudgetext { margin:0; font-size:14px; font-weight:600; line-height:1.5; color: var(--text); }
 .at-nudgeact { margin-top:10px; }
+/* Heed (0.753): something to put right inside a screen, one line with its
+   first words in amber and a dotted button under it. */
+.at-heedtext { margin:0; }
+.at-heedlead { color: var(--brass); font-weight:700; }
+.at-heedact { margin-top:8px; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
@@ -3082,10 +3112,23 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 /* The cup of tea under an empty To do (0.693), the Home card's size of
    line at a smaller scale. */
 .at-teaart { display:block; width:150px; height:auto; color: var(--text); }
-/* To do on Teaching's Home (0.693): one Nudge per thing waiting, a gap
-   between, and the buttons of each in a row that wraps on a phone. */
-.at-todolist { display:flex; flex-direction:column; gap:10px; }
-.at-todoacts { display:flex; flex-wrap:wrap; gap:8px; }
+/* To do on Teaching's Home (0.753): one white list, a slim row per thing
+   waiting, its action a link. The first three show; the rest wait behind
+   "Show N more". */
+.at-todolist { display:flex; flex-direction:column; background: var(--surface); border:2px solid var(--line); border-radius: var(--r-lg); overflow:hidden; }
+.at-todorow { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; cursor:pointer; }
+.at-todorow + .at-todorow, .at-todomore { border-top:2px solid var(--line); }
+.at-todoico { flex:0 0 auto; color: var(--brass); margin-top:2px; }
+.at-todobody { flex:1 1 auto; min-width:0; }
+.at-todotext { margin:0; font-size:15px; font-weight:600; line-height:1.4; color: var(--text); }
+.at-todoacts { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:2px; }
+.at-todolink, .at-todomore { background:none; border:0; padding:6px 0; min-height:32px; cursor:pointer; font-family: var(--ui); font-size:15px; font-weight:800; color: var(--jade); }
+.at-todolink { display:inline-flex; align-items:center; gap:2px; }
+.at-todogo { display:inline-flex; }
+.at-todogo svg { transform: rotate(-90deg); }
+.at-todolink.quiet { color: var(--muted); }
+.at-todomore { width:100%; padding:12px; text-align:center; }
+.at-todolink:focus-visible, .at-todomore:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
 .at-empty2 .at-hint { margin:0 auto; max-width: 46ch; }
 .at-empty2 .at-row { justify-content:center; margin-top: var(--s4); }
 /* Teaching's To do with nothing in it (0.733, the owner's choice): the
@@ -3722,6 +3765,60 @@ fieldset.at-cardlock:disabled .at-ckbox { border-color: var(--lock-line); }
 fieldset.at-cardlock:disabled .at-seg.on { background: var(--jade-bg); color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--accent); }
 fieldset.at-cardlock:disabled .at-choosebtn > .at-ic:last-child, fieldset.at-cardlock:disabled button:not(:is(.at-ck, .at-seg, .at-choosebtn, .at-groupfold)) { display:none; }
+
+/* ---- Reading the tabs after Basic (0.759, the owner's 4a, 5a, 6a, 11a) ----
+   Written as plain facts: no help for someone filling the card in, no tick
+   that is off, no option that was not chosen, no padlock. A line that is a
+   fact about this card carries data-fact and stays. Basic and Exercises
+   keep their own reading. */
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  :is(.at-hint, .at-fieldlede, .at-formrole, .at-optional, .at-tickbody i, .at-reqstar, .at-shutlock, .at-readoff):not([data-fact]) {
+  display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickrow { border:0; background:none; padding:0; min-height:0; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickrow > input { display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-tickbody b { font-size:15px; font-weight:600; color: var(--text); }
+/* A choice of a few: the chosen one, as words beside its label. */
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-segmented { border:0; background:none; padding:0; box-shadow:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-seg:not(.on) { display:none; }
+:is([aria-label="content"], [aria-label="sentences"], [aria-label="more"]) > fieldset.at-cardlock:disabled
+  .at-seg.on { background:none; box-shadow:none; border:0; padding:0; color: var(--text); font-size:15px; font-weight:600; }
+
+/* A word's forms, read: one row per form — its name, the word with how it
+   is said, its English, its recordings. Wraps inside its cells and never
+   makes the page scroll sideways. */
+.at-readforms { width:100%; border-collapse:collapse; margin-top:8px; table-layout:fixed; }
+.at-readforms th, .at-readforms td { padding:10px 4px; border-top:1px solid var(--line);
+  vertical-align:top; text-align:start; overflow-wrap:break-word; }
+.at-readforms tr:first-child > * { border-top:0; }
+.at-readforms th { width:23%; font-size:11px; font-weight:800; letter-spacing:.06em;
+  text-transform:uppercase; color: var(--muted); padding-top:14px; letter-spacing:.03em; }
+.at-readforms tr.sub > * { border-top-style:dashed; }
+.at-readforms tr.sub th { padding-inline-start:12px; text-transform:none; letter-spacing:0;
+  font-size:13px; font-weight:700; }
+.at-readword bdi { font-size:20px; line-height:1.35; color: var(--text); }
+.at-readformsaid { margin-inline-start:6px; font-size:14px; font-style:italic; color: var(--muted);
+  display:inline-block; }
+.at-readmain + .at-readalt, .at-readalt + .at-readalt { margin-top:4px; }
+.at-readalt, .at-readalt bdi { color: var(--muted); }
+.at-readalt bdi { font-size:17px; }
+.at-readgram { display:block; font-size:12px; color: var(--muted); }
+.at-readen { width:25%; font-size:15px; color: var(--text); }
+/* The recordings, as play buttons only: the speed is told by the button's
+   own picture (and named for a screen reader), so the words can wrap. */
+.at-readplay { width:44px; padding-inline:0 !important; }
+.at-readplay .at-playrow.compact { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
+.at-readplay .at-playbig { width:40px; height:40px !important; padding:0 !important;
+  justify-content:center; font-size:0 !important; }
+.at-readplay .at-playbig .at-ic { width:18px; height:18px; }
+.at-readplay .at-playrow.compact + .at-playrow.compact { margin-top:4px; }
+.at-readpics { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.at-readpic { width:44px; height:44px; object-fit:cover; border-radius:8px; }
+.at-readfact { font-size:15px; font-weight:600; margin:4px 0 0; }
 
 /* Every other button in a card or deck being read changes it — adds a
    form, an answer, a deck, a recording; checks an ID; opens the on-screen

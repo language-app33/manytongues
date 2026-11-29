@@ -10,7 +10,7 @@
  * owner chose to build first.
  *
  * Kept on the card's own word — its first form — the way its pictures are,
- * so the Basic tab and the Advanced tab write it in the same place and
+ * so the Basic tab and the More tab write it in the same place and
  * ticking "Build an advanced card" carries it over with nothing to copy.
  *
  * Pure, so the rules can be tested without a screen.

@@ -8,6 +8,268 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.759 — 28 November 2026
+
+**Reading a card is lighter.** On a card you are reading (not editing),
+the Content, In sentences / Blanks and More tabs are written as plain
+facts.
+
+- **A word's forms are a table**, one row per form that has anything in
+  it: its name (Singular, Plural, or the person for a verb), the word
+  with how it is said beside it, its English, and a play button for each
+  recording (a second one for a slow recording).
+- **Several accepted answers are one per line**, the main one first in
+  full colour and the others lighter beneath it, each spelling with its
+  own transliteration. The same for several English answers.
+- **A form's attached pronouns are rows under it**, no longer folded
+  away. A verb has one table per tense, with only the persons written in,
+  and its examples still under it. A picture shows as a small thumbnail.
+- **No help text, no greyed boxes, no padlocks.** A tick that is on is
+  its label in plain words ("Uncountable", "Keeps its capital letters");
+  one that is off is not shown. A choice shows only what was chosen.
+  Lines that state a fact about the card (a sentence's blank count, which
+  other cards share its word, whose turn a line is) stay.
+- **Empty parts are left out.** One line at the foot of the tab names
+  them, for example "Not filled in: dual, attached pronouns.", with
+  **Add them**, which opens the card for editing. A tab with nothing
+  written still appears, with only that line, so the tabs are the same
+  when reading and editing.
+- Editing is exactly as before, and so are the Basic and Exercises tabs.
+  A sentence's own words and a conversation's lines keep their reading
+  layout, without the help text and empty parts.
+- A card's note is still not shown on this screen (your answer 13a), and
+  the tabs still have no dots (14a).
+
+**Trade-off.** On a phone the table is narrow: long words wrap inside
+their column, and the play buttons show only their picture, not
+"Regular" or "Slow". A part left out is named but no longer visible as
+an empty box.
+
+**To check by hand.** On a real phone: a noun with three spellings and
+three English answers; playing a recording and a slow recording from the
+table; a word with attached pronouns; a verb; and Add them opening the
+card for editing.
+
+## 0.758 — 28 November 2026
+
+**A word set looks like a card.** On a unit's or a deck's Cards tab, a
+word set such as the numbers 0 to 9 now sits among the cards in the same
+shape as them, in tiles and in the list.
+
+- **Its name is said once, in the same lettering as every card:**
+  "Numbers 0–9", where it was "Numbers" in small capitals over "Numbers ·
+  0 to 9" in a different typeface.
+- **Its first words are shown where a card shows its word**, such as
+  "không, một, hai, ba…", and "Word set" is a quiet line at the foot
+  rather than a gold label. In the list, the name is on the left and the
+  words on the right, as on every other row.
+- **A set whose words are not written yet says so on itself:** "No words
+  yet" and "Needs its words". The notice above the list ("A range of
+  numbers still needs its words written", with Write them) is gone. The
+  red line under the unit's name stays. The pronouns do the same: "3
+  pronouns still to write" is on their tile, no longer in a notice.
+- **Tapping a word set opens its words**, where it did nothing before. In
+  the space, that is the set the course uses, which any teacher there can
+  edit, as from Material's Word sets. Where no set is written yet, it opens
+  Word sets to choose one, as Write them did.
+- **Remove is behind the three dots**, beside "Open its words", where a
+  wide grey bar with a minus was. The pronouns' tile has the same three
+  dots in place of its pencil and minus.
+- **Vietnamese and other left-to-right words on a card tile now always run
+  left to right.** For a teacher whose own language is Arabic, they ran
+  right to left, which put a closing "…" or comma at the wrong end.
+
+**Trade-off.** Removing a word set takes one more tap. The thousands and
+the billions keep their longer names ("Numbers · Thousands and
+millions"), which have no figures to shorten.
+
+**To check by hand.** On a phone, in a module of the space whose course
+uses another teacher's numbers: that the tile shows that teacher's words,
+and a tap opens their set.
+
+## 0.757 — 28 November 2026
+
+**"What it is" is one line.**
+
+- At the top of a card's Content tab, the type of card, the kind of word
+  and what is true of the whole word (a noun's person, animal or thing,
+  and its gender) are now **one line**: for example "Noun · thing ·
+  masculine", "Verb", "Sentence", "Conversation". Anything left unset is
+  left out of the line.
+- **Change**, beside the line, opens every choice as it was, in place;
+  **Done** folds them again. Opening and folding is not a change to the
+  card, so Save does not light up for it.
+- **A new card starts open**, since its kind is chosen before its forms
+  make sense. A saved card starts folded, so on a phone the first form
+  is on the first screen.
+- A card being read shows only the line: no Change and no padlocks.
+- The warnings still show when they apply, folded or open: that choosing
+  a type drops the word written on Basic, and that a table put aside is
+  dropped on saving.
+
+**Trade-off.** Changing the kind of word, or a noun's gender, on a saved
+card is one tap further away, behind Change. The line no longer says in
+words that the type of card cannot be changed; that is said when Change
+is pressed.
+
+**To check by hand.** On a phone: a saved noun opens with its first form
+in view; Change and Done on a noun, a verb, a sentence and a
+conversation; and a new card still asks what it is first.
+
+## 0.756 — 28 November 2026
+
+**A calmer top to a module's screen and a course's.**
+
+- **A module's name is in the bar at the top**, between Back and the
+  three dots, where the word "Deck" or "Unit" used to be. A long name
+  wraps onto a second line there and never a third; past two lines it is
+  cut short with "…", and Rename shows it whole.
+- **Under the bar, one short line says what it is and its language**:
+  "Deck · Palestinian Arabic". The number of cards is said once, over the
+  list, rather than here as well.
+- **"Made by … · last changed by …" is under that line**, smaller and
+  fainter, and shows on every tab. It is no longer at the foot of the
+  screen.
+- **Rename is the first thing behind the three dots.** There is no pencil
+  beside the name any more.
+- **A course's screen has the same top.** Its name is in the bar, with
+  "Course · Palestinian Arabic · 14 students · 7 modules" under it. An
+  administrator renames it from three dots in the bar; a teacher who is
+  not one sees no dots.
+- The wide empty bands above the name and above the tabs are gone, so the
+  list starts higher.
+- A card's screen is unchanged: its "Made by" line stays at the foot.
+
+**Trade-off.** The name is smaller than the old heading, and renaming
+takes one more tap. A very long name is cut short in the bar. On the
+Courses and Quality tabs the number of cards is not in view.
+
+**To check by hand.** On a real phone: a module with a long name (two
+lines in the bar, then "…"), and renaming a course as an administrator.
+
+## 0.755 — 28 November 2026
+
+**A card's Advanced tab is split in three.**
+
+- **The Advanced tab is gone.** An advanced word or phrase now has five
+  tabs: **Basic, Content, In sentences, More, Exercises.**
+  - **Content** holds what the card is (its type and kind of word) and
+    its forms, and nothing else.
+  - **In sentences** holds "Use in sentences": the card's groups and "A
+    name for this exact card".
+  - **More** holds what most cards never need: the description, the
+    other meanings of its word with the clue, and capital letters.
+- **A sentence has four tabs: Basic, Content, Blanks, Exercises.** Its
+  blanks ("Blanks in this sentence") have the Blanks tab to themselves.
+  There is no More tab, since nothing on a sentence belongs there.
+- **A conversation or text has three: Basic, Content, Exercises.**
+- A basic card is unchanged: Basic and Exercises.
+- Nothing on the old tab was dropped, and each part looks as it did. The
+  Exercises tab is unchanged.
+- Unticking "Build an advanced card" while on one of the new tabs takes
+  you back to Basic, as before. The warning under the box now says what
+  would be dropped "from the other tabs".
+- A card being read has the same tabs as when it is edited.
+
+**Trade-off.** Five tabs do not fit across a phone: on a word the row
+slides sideways and Exercises starts just out of sight, with the fade at
+the right edge showing there is more. Something on More or In sentences
+is now a tap further away than scrolling down was.
+
+**To check by hand.** On a phone: that the five tabs of a word are easy
+to reach and Exercises is found by sliding the row; that a clue typed on
+More and a group added on In sentences are saved; and a sentence's Blanks
+tab.
+
+## 0.754 — 28 November 2026
+
+**The quiet tabs, everywhere.**
+
+- **Every set of tabs inside a page now looks like the card screen's.**
+  The quiet tabs tried there in 0.752 replace the old boxed tabs in the
+  other places they appeared: Teaching's Material (Modules / Cards / Word
+  sets), a course (Modules / People / Exercises), Reports (Card reports /
+  Feedback), Super admin's People (All / By space), the sentence review
+  (Waiting / Struck / Approved / All) and Narrow a blank (one tab per
+  blank), and also the tabs on a module's screen. Each is just its name on
+  a thin line, close together at the left, with a short green line under
+  the current one.
+- **The sentence review's numbers sit after each name**, small and grey,
+  rather than under it.
+- **A row too long for the screen slides sideways.** Its right edge fades
+  while there is more to see, and the current tab is always brought into
+  view.
+- The bar at the foot of the window is unchanged.
+
+**Trade-off.** These tabs lose their icons. Each tab is as tall to tap as
+before but only a little wider than its name, and they sit at the left
+rather than sharing the width. On a long row some tabs start out of sight.
+
+**To check by hand.** On a phone: that the names are easy to hit with a
+thumb, and that a sentence with many blanks slides well in Narrow a blank.
+
+## 0.753 — 28 November 2026
+
+**Calmer calls for attention, tabs inside a module, and names above the
+tabs.**
+
+- **To do on Teaching's Home is one quiet list.** Each thing waiting is a
+  slim row in one white box: a small amber picture, a short line saying
+  what is missing ("Arabic Two has no modules yet."), and the way to fix it
+  as a green link. No coloured boxes and no big green buttons. Tapping the
+  row does what its link does. The first three show; any more wait behind
+  **Show N more** at the foot of the list. The count on Home in the bar
+  still counts them all.
+- **Something to put right inside a screen is one line and a dotted
+  button**, where it was an amber box: a module in no course ("Not in a
+  course yet, so students can't see it." and **Add to a course**), number
+  words or pronouns still to write (**Write them**), and a course's cards
+  that don't reach students yet (**Show the cards**). The first words are
+  in amber. The learner's "Join a course" box, and the calm boxes that say
+  something is empty, are as they were.
+- **A unit's or deck's screen has tabs: Cards, Courses and Quality.** Its
+  name, pencil and line of facts stay above the tabs and show on all of
+  them. Cards opens first, with the list straight under the tabs. Courses
+  holds which courses carry it, and gets an amber dot when it is in none.
+  Quality holds the score and the advice, where it used to be a row that
+  opened a screen of its own; a card opened from it comes back to the
+  Quality tab. A module with nothing to score yet has no Quality tab. While
+  a module is empty, **Restore from a backup file** is in the screen's own
+  three dots at the top.
+- **A course's name is above its tabs**, so it shows on Modules, People
+  and Exercises alike, and its line now says how many modules it has too:
+  "Palestinian Arabic · 14 students · 7 modules". **An administrator can
+  rename the course there** with a pencil, as a module is renamed; a
+  teacher who is not an administrator sees no pencil.
+
+**Trade-off:** a module's courses and its quality are now one tap further
+away, behind their tabs, in return for the cards coming first and calmer
+screens. Past three things, the rest of To do is one more tap away too.
+
+**To check by hand:** on a real phone, Home with four or more things to
+do; a module in no course (the dot, and adding a course clearing it); and
+the Quality tab on a module that has a score.
+
+## 0.752 — 28 November 2026
+
+**Quieter tabs on the card screen, as an experiment.**
+
+- When creating, editing or reading a card, the tabs at the top (Basic,
+  Advanced, Exercises) are now **just their names on a thin line**, close
+  together at the left, with a short green line under the one you are on.
+  The boxed track and the icons are gone from this screen.
+- They take about half the height they did, so more of the card shows.
+  They still stay at the top while the page scrolls.
+- Every other screen's tabs are as they were. This is a trial on one
+  screen, to decide whether the quieter kind should spread.
+
+**Trade-off:** each tab is as tall to tap as before but only as wide as
+its name, and all three sit on the left, so they are a smaller target
+than the old full-width ones.
+
+**To check by hand:** on a phone, that the three names are easy to hit
+with a thumb, in both the light and the dark look.
+
 ## 0.751 — 28 November 2026
 
 **Calmer cards in the teacher's lists.**
