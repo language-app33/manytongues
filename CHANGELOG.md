@@ -8,6 +8,45 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.770 — 29 November 2026
+
+**A word that needs no vowel marks can say so.** A card whose word had
+no harakat (or, in Hebrew, no niqqud) said "No harakat yet. Add them" for
+ever, even for a word like ماما that needs none.
+
+- **The line now reads "No harakat yet. Add them · Not needed".** Tapping
+  Not needed saves the card straight away and the line goes, with nothing
+  in its place. On a published card it leaves no changes waiting to be
+  published.
+- **The warning in Edit goes too** for that word.
+- **Writing harakat in undoes it**, so if they are ever taken out again
+  the line comes back. There is no separate Undo.
+- Only for a word or phrase card's own word; the other forms under it are
+  unchanged.
+
+## 0.769 — 29 November 2026
+
+**A back swipe no longer slides the page before the app answers it.** On
+Android, 0.766's back swipe showed Chrome's own going-back animation first,
+with an old picture of the page in it, and only then did the app react.
+
+- **"Leave this session?" comes the moment the swipe ends**, with nothing
+  having moved behind it. The same goes for any screen that asks before
+  closing.
+- **Going back to a tab no longer shows an old picture of it** that then
+  changes: the swipe shows nothing until you let go, then the app changes
+  screen itself.
+- Everything else is as in 0.766: one step back per swipe, Home after
+  another tab, and on Home the swipe closes the app.
+
+On Chrome (on Android since version 120) the app now takes the back swipe
+directly instead of through the browser's history. Other browsers keep
+0.766's way.
+
+To check by hand on a real Android phone: start a practice session and
+swipe back (the question should appear with no slide), and swipe back from
+Cards (Home should appear with no old picture of it first).
+
 ## 0.768 — 29 November 2026
 
 **Reading a card, tidied after trying it.** From your notes on the card
