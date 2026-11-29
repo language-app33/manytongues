@@ -76,6 +76,16 @@ the width slides sideways. `counts` puts a number after a tab's name, only
 where it helps choose (the sentence review). Anything that changes what a page lists is `Tabs`;
 `Segmented` is for a setting.
 
+**A page's tabs can be swiped (0.761).** Swiping sideways across the page
+a strip belongs to moves to the next or previous tab, with no prop to set:
+the strip registers itself (`src/tab-swipe.ts`). Its page is the first box
+round the strip that holds something besides it, and the boxes round that
+which hold nothing else, so give the strip and its panels a shared parent.
+Tabs inside tabs: the innermost wins. Not the bar (`dock`). A swipe is left
+to whatever is under the finger in a text box, a select, anything that
+scrolls sideways or has `touch-action: none`/`pan-y`, and anything marked
+`data-noswipe` — use that on a new sideways gesture of your own.
+
 A module's screen and a course's (0.753) put the name block above the
 strip and one `role="tabpanel"` under it; the strip's `dots` marks the
 Courses tab of a module in no course. CSS closes the gap between the name

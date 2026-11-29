@@ -114,7 +114,7 @@
   background: var(--well); border:1px solid var(--line); border-radius:12px; }
 .at-castrow b { font-size:14px; font-weight:700; color: var(--text); }
 .at-castrow span { font-size:13px; font-weight:500; color: var(--text-soft); }
-/* Cards written with more than one meaning (0.761): one box per card, the
+/* Cards written with more than one meaning (0.762): one box per card, the
    word and its two buttons inside it, so which word a button acts on is
    never in doubt, and the word in its own letters at a size its vowel
    marks can be read at. */

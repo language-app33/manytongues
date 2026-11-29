@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.761 — 29 November 2026
+## 0.762 — 29 November 2026
 
 **The Split button can be read.** On the screen for cards with more than
 one meaning (To do › Review), the green Split button's words were dark grey
@@ -51,6 +51,34 @@ is only sent later.
 **To check by hand.** On a real phone: splitting a card and pressing Undo;
 the Split button in both themes; and, with TalkBack or VoiceOver, opening
 this screen, hearing each button name its word, and closing it again.
+
+## 0.761 — 29 November 2026
+
+**Swipe between tabs.** Wherever a page has tabs across its top — a card
+(Card and Exercises, or Basic and the rest while editing), a module, a
+course, Material, a card's sentence review, Narrow a blank, and Super
+admin's people and reports — you can now swipe left or right across the
+page to go to the next or previous tab, as well as tapping its name.
+
+- The new tab's content slides in briefly from the side you swiped, so
+  it is clear the swipe did it. Phones set to reduce motion get no slide.
+- At the first or last tab, a swipe in that direction does nothing; it
+  does not wrap round.
+- A swipe that starts in a text box, on something that already slides
+  sideways (a long row of tabs, a wide table, a row of pictures), on
+  something you drag, or right at the edge of the screen is left alone,
+  so typing, scrolling and dragging work as before. Scrolling up and down
+  is never taken for a swipe.
+- The bar at the foot of the screen (Home, Progress, Cards; Home,
+  Material) does not change with a swipe: it moves between parts of the
+  app rather than parts of a page.
+- Any tabs added to the app later get the swipe without extra work.
+
+To check by hand on a real phone: a swipe on a card, a module and a
+course, and that scrolling a long list up and down never changes tab.
+
+## 0.760 — 29 November 2026
+
 **Reading a card is one page.** A card you open to read (not to edit) is
 now the card on one page, with its exercises behind a second tab: **Card**
 and **Exercises**, where there were up to five tabs, most of them nearly

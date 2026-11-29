@@ -38,6 +38,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
    own, which dropped a skipped-but-never-answered state when set aside). */
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
+import { swipeTabs } from "./tab-swipe.ts";
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1174,6 +1175,21 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       window.removeEventListener("resize", mark);
     };
   }, [docked, value, tabs.length]);
+  /* Swiping across the page changes tab too (0.761) — every page's tabs,
+     not the bar at the foot of the window. See tab-swipe.ts. The latest
+     tabs and handler are read at the moment of the swipe. */
+  const latest = useRef({ tabs, value, onChange });
+  latest.current = { tabs, value, onChange };
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || docked) return;
+    return swipeTabs(
+      el,
+      () => latest.current.tabs.map(([k]) => k),
+      () => latest.current.value,
+      (k) => latest.current.onChange(k),
+    );
+  }, [docked]);
   const body = (
     <div ref={strip} className={docked ? "at-docktabs" : "at-tabsq"} data-n={tabs.length} role="tablist" aria-label={label}>
       {tabs.map(([k, text, icon]) => (
@@ -5100,7 +5116,7 @@ export function Popover({ className = "", children, onClose, ...rest }: {
  */
 /*
  * The element is read from the screen's ref each time, never kept from when
- * it opened (0.761). A screen draws once where it was written and then
+ * it opened (0.762). A screen draws once where it was written and then
  * again at the app's root, so the element seen at opening is gone a moment
  * later; kept, it made every open screen look stale here. The first Escape
  * then dropped the screen from the stack and did nothing, and the chrome
@@ -5117,7 +5133,7 @@ function reconcileScreens() {
 }
 
 /*
- * What is under the open screen is out of reach while it is open (0.761).
+ * What is under the open screen is out of reach while it is open (0.762).
  *
  * A screen covers the whole window, but the page under it was still there
  * for the keyboard and a screen reader: Tab walked into it and a screen
@@ -5250,7 +5266,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* What had the focus when the screen was asked for — the button that
      opened it, usually. Read while drawing, before anything inside the
      screen can take the focus, and given it back when the screen closes
-     (0.761). */
+     (0.762). */
   const opener: React.MutableRefObject<Element | null> = useRef(typeof document === "undefined" ? null : document.activeElement);
   /* It covers the page, so the page under it holds still. */
   usePageLock();
@@ -5303,7 +5319,7 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   /* Once it is in its place at the app's root: counted again, so the page
      under it is shut off from where it really is, and given the focus, so
      the keyboard and a screen reader start inside it rather than on the
-     page behind (0.761). Not where something inside it has already taken
+     page behind (0.762). Not where something inside it has already taken
      the focus — a search box that opens ready to type in. */
   useEffect(() => {
     if (!host) return;
