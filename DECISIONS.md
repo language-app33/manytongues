@@ -10337,3 +10337,64 @@ Basic's "Add them" button. Help text, unticked boxes, unchosen options,
 is a fact carries `data-fact` and stays. Edit mode was compared pixel for
 pixel against 0.757 on an emulated iPhone 13 and is unchanged.
 
+
+## Reading a card is one page (0.760)
+
+The owner's fourteen answers on reading a card: one page, not five tabs
+(1a), with the exercises behind a second tab (8b) — so reading has
+exactly **Card** and **Exercises**; the word centred in a soft box of its
+own, everything under it from the left (2b); headings small, a heading
+with nothing under it not drawn (3a); a sentence with blanks shows its
+name as the title and each blank as a chip, once (4a); a word with one
+form has no forms table (5a); what is missing said once, in one quiet
+line at the foot, and the no-harakat note a short amber line under the
+box with no heading (6a); "waiting for review" one slim line (7a); the
+grammar one grey line under the meaning, inside the box (9a); labels
+green small capitals with a fine line above each part (10a); pictures in
+the box above the word, tapping one enlarges it (11a); a button per
+recording (12a), regular ones numbered and slow ones saying "Slow" with a
+dashed edge (13a); an enlarged picture fills the screen on a dark ground,
+with "2 of 3", a swipe to the next and a cross (14a).
+
+Choices made for the owner: "Something else" (and a word whose kind is
+not chosen) is not shown as a grey line on its own; the harakat sentence
+is kept word for word; headings keep their words ("Forms", "Use in
+sentences", "Blanks in this sentence", "Modules"); the box shows the
+first form's recordings even when the table shows them too; a card in no
+module keeps "Not in a module yet"; the number-system screen is not
+touched; the card's note stays undrawn.
+
+**How.** Reading is still the editor held still (see the 0.759 entry and
+`tests/card-read-parity.test.mjs`, which passes unchanged). `readTabs`
+gives the two tabs while `locked`; the Content, More and In sentences /
+Blanks panels are told they are showing whenever Card is (their
+`aria-label`s kept, since the reading CSS selects on them), in that
+order. `BasicBlock` draws in two parts while read: `part="top"` (the
+amber line, a basic card's own word where the box does not say it all,
+its description) and `part="foot"` (Modules, the one "Not filled in"
+line, Made by), the foot in its own locked fieldset after the panels.
+Each `TabPanel` hands its missing names up (`onUnfilled`); `CardEditor`
+joins them in page order without repeats, and **Add** opens editing on the
+first tab with something missing. `heroSaysAll` (one accepted answer, one
+meaning) decides when the box says everything: then `ReadForms` draws no
+table and `FormsSection` no heading (`bare`, which still carries its
+`Unfilled` markers), a basic card's Content block goes, and a sentence's
+own first form is not drawn again; the grey line then also says what
+that table row said (the answer's grammar, in full words, and a lexical
+value). `KindBlock` draws nothing while read; its line is `HeroKind` in
+the box. Chips reuse the sentence field's pill (`.at-blankpill`, named by
+`blankLabel`) without its cross. `AudioPrompt`'s `compact` mode, used only
+by a card being read, labels takes as above; the table's narrow column
+still shows icons only. `PictureViewer` replaces the old one-picture
+`FullImage`, portals over the app, holds Escape from the screen under it
+(`useModalHold`, as a confirmation does), takes the focus to its cross and
+gives it back. `ReviewLine` gained `slim`, used while the card is read.
+Every new rule is under `.at-screen.cardform.reading`, so editing is
+untouched; the forms table's cells now share a baseline.
+
+**Trade-off.** The whole card is one scroll, so a long card is longer to
+reach the bottom of than a tab was; Exercises stays one tap away. A
+part's sub-labels are grey and small, which is quieter than before.
+
+**To check by hand.** Swiping between pictures in the large view on a real
+phone, and how the row of recording buttons wraps on a narrow one.

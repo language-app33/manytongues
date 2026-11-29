@@ -8892,7 +8892,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           : undefined}
         about={
           editing.card && editing.card.id ? (
-            <ReviewLine state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
+            <ReviewLine slim={!!editing.locked} state={reviewMap.get(editing.card.id)} onOpen={() => setReviewing(editing.card)} />
           ) : null
         }
         below={
