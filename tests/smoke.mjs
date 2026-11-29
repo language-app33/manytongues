@@ -5087,20 +5087,43 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     const { readFileSync: readCss } = await import("node:fs");
     check("and the stylesheet hides a field's star while the card is read",
       /fieldset\.at-cardlock:disabled \.at-reqstar \{ display:\s*none; \}/.test(readCss(path.resolve("src/teaching.css"), "utf8")));
-    const dots = hero && hero.querySelector('[aria-label="More for this card"]');
-    check("and its three dots work while it is only read", !!dots && !dots.disabled, dots ? "dimmed" : "(no dots)");
+    /* Since 0.761 (the owner's 15) the dots are on the top line, beside
+       the status, with no outline: they act on the whole card. */
+    const dots = /** @type {any} */ (teachRead && teachRead.querySelector('.at-screenhead .at-screenaction [aria-label="More for this card"]'));
+    check("and its three dots, on the top line with no outline, work while it is only read",
+      !!dots && !dots.disabled && dots.classList.contains("bare") && !(hero && hero.querySelector('[aria-label="More for this card"]')),
+      dots ? (dots.disabled ? "dimmed" : dots.className) : "(no dots on the top line)");
     click(dots);
     await sleep(150);
     const lines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((x) => (x.textContent || "").trim());
     check("and hold Export", lines.includes("Export"), lines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
-    /* A word with no vowel marks says so in a short list, with the way to fix it. */
+    /* One page and its exercises (0.760, the owner's 1a and 8b). */
+    const readTabNames = [...(teachRead || document).querySelectorAll(".at-cardtabs [role=tab]")].map((t) => (t.textContent || "").trim());
+    check("a card being read has two tabs, Card and Exercises",
+      readTabNames.join("|") === "Card|Exercises", readTabNames.join("|") || "(no tabs)");
+    /* A word with one form: no table under the box, which says its grammar
+       on the grey line (0.760, the owner's 5a and 9a). */
+    const heroKind = ((teachRead || document).querySelector('.at-cardhero [data-el="kind-line"]') || {}).textContent || "";
+    check("a one-form word has no forms table, and its grammar is on the grey line in its box",
+      !(teachRead || document).querySelector(".at-readforms") &&
+        ![...(teachRead || document).querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms") &&
+        /singular/i.test(heroKind) && /masculine/i.test(heroKind),
+      `${heroKind || "(no line)"} · ${(teachRead || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
+    check("and the card names what is not filled in on one line at most",
+      (teachRead || document).querySelectorAll('[data-el="read-unfilled"]').length <= 1 &&
+        ((teachRead || document).textContent || "").split("Not filled in").length <= 2,
+      `${(teachRead || document).querySelectorAll('[data-el="read-unfilled"]').length} lines`);
+    /* A word with no vowel marks says so in one amber line under the box,
+       with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks shows 1 thing to improve, with Add them",
-      !!improve && /^1 thing to improve$/.test(((improve.querySelector(".at-formnum") || {}).textContent || "").trim()) &&
-        /Add them/.test(improve.textContent || "") && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
-      improve ? (improve.textContent || "").trim() : "(no list)");
+    check("a word written without vowel marks says so in one short line under its box, with Add them and no heading",
+      !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
+        /^No harakat yet\. Add them$/.test((improve.textContent || "").trim()) &&
+        !!improve.querySelector(".at-formneed.unmet") &&
+        !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
+      improve ? (improve.textContent || "").trim() : "(no line)");
     click(improve && [...improve.querySelectorAll("button, [role=button]")].find((x) => /Add them/.test(x.textContent || "")));
     await sleep(300);
     const nowOn = [...document.querySelectorAll(".at-screen.cardform")].pop();
@@ -8636,10 +8659,13 @@ const openPronounTables = async () => {
     .find((t) => ((t.querySelector(".at-mininame") || {}).textContent || "").trim() === "To eat");
   click(tile);
   await sleep(450);
-  /* Read, only the line: no Change and no padlocks (0.757). */
-  check("a verb being read says Verb on one line, with no Change and no padlock",
-    kindLineText() === "Verb" && !kindToggle() && !kindBlock().querySelector(".at-shutlock"),
-    `${kindLineText()} · ${kindToggle() ? "a button" : "no button"}`);
+  /* Read, only the grey line in the word's box (0.760, the owner's 9a):
+     no heading block, no Change and no padlocks. */
+  check("a verb being read says Verb on the grey line in its box, with no Change and no padlock",
+    kindLineText() === "Verb" && !kindToggle() && !kindBlock() &&
+      !!document.querySelector('.at-cardhero [data-el="kind-line"]') &&
+      !document.querySelector(".at-screen.cardform.reading .at-shutlock:not([hidden])"),
+    `${kindLineText()} · ${kindToggle() ? "a button" : "no button"} · ${kindBlock() ? "a heading block" : "no block"}`);
   click(cardEdit());
   await sleep(450);
 
@@ -15425,6 +15451,99 @@ const openPronounTables = async () => {
   vr.unmount();
   vhost.remove();
   check("nothing went wrong in a Hebrew verb's editor", errors.length === verbBefore, errors.slice(verbBefore).join("\n"));
+
+  /* Reading a card on one page (0.760, the owner's 1a–14a), mounted on its
+     own: a word with three forms, three pictures, and regular and slow
+     recordings. Read, two tabs, the table of forms, a button per
+     recording with "Slow" on the slow ones, and its pictures opening
+     large; opened for editing, the five tabs it always had. */
+  const readBefore = errors.length;
+  const H = (/** @type {number} */ n) => n.toString(16).padStart(64, "0");
+  const fullCard = {
+    id: "read-760", lang: "ar-PS", category: "noun", sentence: false, name: "book", fills: ["thing"], decks: [],
+    created: 1, updated: 1, rev: 1,
+    forms: [
+      { id: "r1", ar: "كِتاب", en: "book", lat: "kitaab", number: "singular", gender: "masculine", human: "thing",
+        images: [H(0xa1), H(0xa2), H(0xa3)], clips: [H(0xc1), H(0xc2)], slowClips: [H(0xc3)] },
+      { id: "r2", ar: "كِتابين", en: "two books", lat: "kitaabeen", number: "dual", gender: "masculine", human: "thing" },
+      { id: "r3", ar: "كُتُب", en: "books", lat: "kutub", number: "plural", gender: "masculine", human: "thing" },
+    ],
+  };
+  const rhost = document.createElement("div");
+  document.body.appendChild(rhost);
+  const rr = createRoot(rhost);
+  const drawCard = (/** @type {boolean} */ locked) => rr.render(React.createElement(CardEditor, {
+    card: fullCard, lang: must(LANGUAGES["ar-PS"], "Arabic"), modules: [], allCards: [fullCard],
+    onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked,
+  }));
+  drawCard(true);
+  await sleep(600);
+  const readScreen = () => /** @type {any} */ ([...document.querySelectorAll(".at-screen.cardform")].pop() || null);
+  const tabWords = () => [...(readScreen() || document).querySelectorAll(".at-cardtabs [role=tab]")].map((t) => (t.textContent || "").trim()).join("|");
+  check("a several-form word being read has two tabs, Card and Exercises", tabWords() === "Card|Exercises", tabWords());
+  check("and its forms table, one row a form",
+    (readScreen() || document).querySelectorAll(".at-readforms tbody tr").length === 3,
+    `${(readScreen() || document).querySelectorAll(".at-readforms tbody tr").length} rows`);
+  const heroPlays = [...(readScreen() || document).querySelectorAll(".at-cardhero .at-playbig")];
+  check("its box has a button per recording, the regular ones numbered and the slow one saying Slow, dashed",
+    heroPlays.map((b) => `${b.getAttribute("aria-label")}=${(b.textContent || "").trim()}`).join(" | ") === "Regular=1 | Regular, take 2=2 | Slow=Slow" &&
+      heroPlays[2].classList.contains("slow"),
+    heroPlays.map((b) => `${b.getAttribute("aria-label")}=${(b.textContent || "").trim()}`).join(" | "));
+  const unfilledLines = (readScreen() || document).querySelectorAll('[data-el="read-unfilled"]');
+  check("and at most one line naming what is not filled in, at the foot",
+    unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
+    [...unfilledLines].map((l) => (l.textContent || "").trim()).join(" / ") || "(none)");
+  const pics = [...(readScreen() || document).querySelectorAll(".at-cardhero .at-heropics .at-picbtn")];
+  check("its three pictures are in the box, above the word", pics.length === 3, `${pics.length} pictures`);
+  click(pics[1]);
+  await sleep(200);
+  const viewer = () => /** @type {any} */ (document.querySelector('[data-el="picture-viewer"]'));
+  check("tapping a picture opens it large, saying 2 of 3",
+    !!viewer() && ((viewer() || {}).textContent || "").includes("2 of 3"),
+    viewer() ? (viewer().textContent || "").trim() : "(no viewer)");
+  w.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight" }));
+  await sleep(100);
+  check("and the arrow key goes to the next", ((viewer() || {}).textContent || "").includes("3 of 3"),
+    viewer() ? (viewer().textContent || "").trim() : "(no viewer)");
+  click(viewer() && viewer().querySelector('button[aria-label="Close"]'));
+  await sleep(150);
+  check("and the cross closes it, leaving the card open", !viewer() && !!readScreen(),
+    viewer() ? "still open" : readScreen() ? "closed" : "the card went too");
+  drawCard(false);
+  await sleep(400);
+  check("opened for editing, a card has its five tabs again",
+    tabWords() === "Basic|Content|In sentences|More|Exercises" && !(readScreen() || document).querySelector(".at-cardhero"),
+    tabWords());
+  /* A Hebrew word with one form, two English answers and no niqqud
+     (0.761, the owner's 16 and 17a): both answers on one line in the box,
+     no Forms part, and the short line naming the niqqud. */
+  const onceCard = {
+    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "Once", fills: [], decks: [],
+    created: 1, updated: 1, rev: 1,
+    forms: [{ id: "o1", ar: "פעם", en: "Once\u001F\nOne time", lat: "pa'am" }],
+  };
+  /* A fresh mount, as the card screen opens each card: the editor reads
+     its card once, when it opens. */
+  rr.unmount();
+  const rr2 = createRoot(rhost);
+  rr2.render(React.createElement(CardEditor, {
+    card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
+    onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked: true,
+  }));
+  await sleep(500);
+  const onceHero = (readScreen() || document).querySelector(".at-cardhero");
+  const onceMeaning = ((onceHero && onceHero.querySelector(".at-cardheroen")) || {}).textContent || "";
+  check("a one-form word with two meanings shows both on one line in its box, and no Forms part",
+    onceMeaning === "Once · One time" && !(readScreen() || document).querySelector(".at-readforms") &&
+      ![...(readScreen() || document).querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
+    `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
+  const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
+  check("and a Hebrew word with no niqqud says so in the same short line",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them",
+    noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
+  rr2.unmount();
+  rhost.remove();
+  check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
 }
 
 report();

@@ -8,6 +8,275 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.768 — 29 November 2026
+
+**Reading a card, tidied after trying it.** From your notes on the card
+"Once".
+
+- **A word with one form never repeats itself in a Forms table.** Its
+  other accepted answers are in the box, on the same line as the first
+  and lighter: "**Once** · One time", and likewise a second spelling
+  beside the word. The table stays only when the word has several forms,
+  or when two answers differ in their grammar (one masculine, one
+  feminine), which the box's one grey line could not say.
+- **The vowel-marks line is short:** "No harakat yet. Add them" on an
+  Arabic card, "No niqqud yet. Add them" on a Hebrew one.
+- **"Use in sentences" is one line:** "Fills blanks for" and the groups,
+  those that come with the kind of card and your own, with no headings
+  over two chips.
+- **The card's ⋮ menu is on the top line**, right of the status, with no
+  outline, since it acts on the whole card. It has left the word's box.
+  "Card" and "Ready for review" still fit beside it on a 360px phone.
+
+## 0.767 — 29 November 2026
+
+**A backup tells the truth about itself.** The first batch of fixes from
+the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`, findings
+43, 44, 45 and 47). Nothing changes for students or teachers; this is for
+whoever makes and keeps the backups.
+
+- **Verify a backup now checks everything the file should hold.** It
+  used to count six kinds of record, so a file with every sign-in key,
+  picture and space taken out of it, or with a recording's sound
+  replaced, was called complete. Now a file lists every record it is meant
+  to hold, and Verify names whatever is missing ("Missing from the file:
+  12 sign-in keys, 3 pictures") and whatever has changed since it was made
+  ("Changed since it was made: a part holding 1 recording"). Restore shows
+  the same before anything is written.
+- **Something the server cannot read is named, not left out.** A
+  person's practice or a picture that would not read was skipped, and the
+  file still said it was complete. Now the screen and the file both say
+  "Could not be read on the server, so not in this file: 1 person's
+  practice (sam)".
+- **One damaged record no longer stops the backup.** A half-written card
+  made the whole backup fail, at the moment one was most wanted. Now the
+  rest is backed up and the damaged record is named.
+- **A space's logo is in the backup.** No card names it, so it was left
+  out, and a restored space came back without it.
+- **An emptied record is treated as damaged, never as missing.** A file
+  left empty by a failing disk was read as "never written": a module
+  vanished from students' material, which their devices take as
+  withdrawn. Now the request fails and is tried again, as it does for any
+  other record that cannot be read.
+
+Trade-off: files made from now on are a little larger, because they list
+every record they hold. Files made before this release are checked as
+before; they cannot be checked against their contents in the new way.
+
+To check by hand: make a backup in Super admin and verify it; it should
+say it is complete.
+
+## 0.766 — 29 November 2026
+
+**A back swipe on an Android phone now goes back inside the app**, instead
+of closing it from wherever you were.
+
+- **Anything open on top closes first, one at a time**: a card, a module,
+  Settings, a menu, a sheet, a question. A back swipe does exactly what
+  that screen's own Back or ✕ does.
+- **From Progress or Cards** (or a teacher's Material), a back swipe goes
+  to Home.
+- **On Home, with nothing open**, a back swipe closes the app, as on every
+  Android app.
+- **In a practice session** it asks "Leave this session?", as the ✕ does.
+  Swiping back again is Stay. On the summary at the end, it is Done.
+- **A teacher's screen with changes not yet saved** does what its ✕ does:
+  where the ✕ asks first, so does the swipe; where it does not (the card
+  editor today), the changes go, as they do by the ✕.
+
+On an iPhone, an app added to the home screen has no back swipe, so
+nothing changes there; in a browser, the browser's Back now works the same
+way.
+
+To check by hand on a real Android phone: open a card from Cards, swipe
+back twice (card closes, then Home), and swipe back once more (the app
+closes). Swiping back quickly several times in a row is worth a try too.
+
+## 0.765 — 29 November 2026
+
+**When you swipe between tabs, you see the next tab's content coming in.**
+Before, the space beside the page was empty until the swipe finished, and
+the new tab's content only appeared afterwards. Now the next tab sits right
+beside the current one, with everything on it, and slides in under your
+finger as the current one slides out, like turning a page.
+
+- **Drag part-way to have a look**, then let go to go back: nothing changes.
+- **Drag far enough, or flick,** and the tab you were looking at simply
+  settles into place. What came in is what stays: it does not flash or
+  redraw.
+- Dragging the other way shows the tab on the other side.
+- This is on every page with tabs: a card (read or being edited), a
+  module, a course, Material (Modules, Cards, Word sets), a card's sentence
+  review, Narrow a blank, and Super admin's people and reports.
+- Nothing else about the pages changes. The page no longer fades as you
+  swipe, since you can see what is coming in.
+
+**Trade-off:** the tab you are swiping towards is put together as your
+finger starts to move. On a very long list of cards that can cost a brief
+hitch at the start of the drag.
+
+To check by hand on a real phone: swipe on a module with many cards, and
+watch whether the start of the drag is smooth.
+
+## 0.764 — 29 November 2026
+
+**The page follows your finger when you swipe between tabs.** A swipe
+used to do nothing until you let go, then the tab jumped. Now you see the
+change coming and steer it.
+
+- **The page moves with your finger and fades as it goes**, and the green
+  line under the current tab's name slides towards the tab you are heading
+  for, so you can see which one you will land on.
+- **Changed your mind? Drag back** and let go: everything returns to where
+  it was and the tab stays.
+- **Let go about a quarter of the way across, or flick,** and the change
+  finishes by itself: the old page carries on out and the new one glides
+  in behind it. Let go sooner and it settles back.
+- **At the first or last tab the page gives a little and springs back**,
+  to show there is nothing further that way.
+- While you are dragging sideways the page does not also scroll up and
+  down. A list with cards ticked for an action does not swipe, so a
+  selection is not lost by accident.
+- Phones set to reduce motion change tab at once when you let go, without
+  the movement.
+
+What it does not do: the next tab's own content is not shown under your
+finger while you drag — it arrives as you let go. Showing both at once
+would mean loading every tab of a page up front.
+
+To check by hand on a real phone: that the drag feels smooth on a long
+list of cards, and that scrolling up and down is never caught as a swipe.
+## 0.763 — 29 November 2026
+
+**The Split button can be read.** On the screen for cards with more than
+one meaning (To do › Review), the green Split button's words were dark grey
+on green and could barely be read. They are now white on green, like every
+other green button, in the light and the dark theme. A check now stops a
+list from recolouring the words of a button inside it again. The rest of
+the screen follows your answers to the audit:
+
+- **Each card is one box** with its word and its two buttons inside it, so
+  it is clear which word a button acts on (2a).
+- **The word is larger and in its own letters**, so its vowel marks can be
+  read (3a). **The buttons are full height**, side by side (4a).
+- **The explanation is two short lines**, one for Split and one for Keep,
+  and says "modules" as the rest of the app does (5a).
+- **A split can be undone.** The message after it names the word and has
+  an Undo for a few seconds, which puts the meanings back on one card and
+  takes away the cards the split made (6a). Keep's message names the word
+  too.
+- **With a screen reader**, each button names its word, and after a
+  decision you land on the next card rather than at the top of the page
+  (7a).
+
+**Every screen that opens over the page**, across the app (9b):
+
+- **Escape closes it.** It did nothing before, because the app lost track
+  of the open screen; that also let the bar at the top come back over a
+  screen still open.
+- **The keyboard and a screen reader start inside it**, the page behind it
+  is out of reach while it is open, and when it closes you are back on
+  the button that opened it.
+
+Pinching to zoom stays off (8b), and the outlines of quiet buttons are
+unchanged (10a).
+
+**Trade-off.** Each card takes more room, so about two fit on a phone's
+screen where three did. On the narrowest phones each button's words take
+two lines. Undo is not offered for a split made with no connection, which
+is only sent later.
+
+**To check by hand.** On a real phone: splitting a card and pressing Undo;
+the Split button in both themes; and, with TalkBack or VoiceOver, opening
+this screen, hearing each button name its word, and closing it again.
+
+## 0.762 — 29 November 2026
+
+**The top of a course is lighter.** The notice about cards that don't
+reach students yet is one line, "3 cards don't reach students yet", with
+**Show** at its end (your answer 1a). It was a sentence over two lines
+and a large dotted button, before the first module was in sight.
+
+- Show opens the same list of those cards as the button did.
+- The Add a unit and Add a deck buttons and the line under the course's
+  name are as they were (2c, 3a).
+
+**Trade-off.** How many of the cards are drafts and how many are waiting
+for review is no longer on the course's screen; the list Show opens
+says it for each card. When some of what is missing is not a card Show
+can list (a set of number words still to be written), the full sentence
+stays, with Show as a link at its end.
+
+**To check by hand.** On a real phone: that Show is easy to hit with a
+thumb, and that the line fits on one row with a count in the tens.
+
+## 0.761 — 29 November 2026
+
+**Swipe between tabs.** Wherever a page has tabs across its top — a card
+(Card and Exercises, or Basic and the rest while editing), a module, a
+course, Material, a card's sentence review, Narrow a blank, and Super
+admin's people and reports — you can now swipe left or right across the
+page to go to the next or previous tab, as well as tapping its name.
+
+- The new tab's content slides in briefly from the side you swiped, so
+  it is clear the swipe did it. Phones set to reduce motion get no slide.
+- At the first or last tab, a swipe in that direction does nothing; it
+  does not wrap round.
+- A swipe that starts in a text box, on something that already slides
+  sideways (a long row of tabs, a wide table, a row of pictures), on
+  something you drag, or right at the edge of the screen is left alone,
+  so typing, scrolling and dragging work as before. Scrolling up and down
+  is never taken for a swipe.
+- The bar at the foot of the screen (Home, Progress, Cards; Home,
+  Material) does not change with a swipe: it moves between parts of the
+  app rather than parts of a page.
+- Any tabs added to the app later get the swipe without extra work.
+
+To check by hand on a real phone: a swipe on a card, a module and a
+course, and that scrolling a long list up and down never changes tab.
+
+## 0.760 — 29 November 2026
+
+**Reading a card is one page.** A card you open to read (not to edit) is
+now the card on one page, with its exercises behind a second tab: **Card**
+and **Exercises**, where there were up to five tabs, most of them nearly
+empty.
+
+- **The word sits in its own soft box at the top, centred:** its pictures
+  above it, then the word, how it is said, its meaning, and one grey line
+  saying what it is and its grammar ("Noun · thing · masculine"). Under
+  that, a button for each recording: regular ones numbered when there are
+  several, slow ones saying **Slow** with a dashed edge. "Something else"
+  on its own is not shown as a line.
+- **Tap a picture to see it large.** It fills the screen on a dark
+  background, with "2 of 3" when there are several; swipe sideways (or
+  use the arrow keys) for the next, and the cross or Escape to close.
+  Pictures in a row of the forms table open the same way.
+- **A sentence with blanks** shows its name as the title and the sentence
+  once, each blank a small chip: no curly brackets and no line said
+  three times. A sentence made only of blanks says so: "A sentence made
+  of 2 blanks."
+- **Under the box, only what is filled in**, each part with a fine line
+  above it and a small green label (Forms, Description, Use in
+  sentences, Modules…). Parts inside a part are labelled in grey, so a
+  label is never mistaken for what it labels.
+- **A word with one form has no forms table**: the box already says it
+  all, its grammar included. With several forms, the table stays, and
+  each row's name, word and English now line up.
+- **What is missing is said once**, in one quiet line at the foot of the
+  card: "Not filled in: description, clue, your groups." with **Add**,
+  which opens the card for editing on the first tab with something
+  missing. A word with no vowel marks has one short amber line under the
+  box with **Add them**, instead of a "1 thing to improve" heading.
+- **"Waiting for review" is one slim line** at the top of a sentence card
+  ("40 waiting for review · 0 shown **Review ›**"), amber while something
+  is waiting, instead of a box with a big button.
+- Editing a card is exactly as before, with its own tabs. Students'
+  screens do not change, and nothing about what is saved changes.
+
+**To check on a real phone:** swiping between pictures in the large
+view, and how the row of recording buttons wraps on a narrow phone.
+
 ## 0.759 — 28 November 2026
 
 **Reading a card is lighter.** On a card you are reading (not editing),

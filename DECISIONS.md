@@ -10337,3 +10337,175 @@ Basic's "Add them" button. Help text, unticked boxes, unchosen options,
 is a fact carries `data-fact` and stays. Edit mode was compared pixel for
 pixel against 0.757 on an emulated iPhone 13 and is unchanged.
 
+
+## Reading a card is one page (0.760)
+
+The owner's fourteen answers on reading a card: one page, not five tabs
+(1a), with the exercises behind a second tab (8b) — so reading has
+exactly **Card** and **Exercises**; the word centred in a soft box of its
+own, everything under it from the left (2b); headings small, a heading
+with nothing under it not drawn (3a); a sentence with blanks shows its
+name as the title and each blank as a chip, once (4a); a word with one
+form has no forms table (5a); what is missing said once, in one quiet
+line at the foot, and the no-harakat note a short amber line under the
+box with no heading (6a); "waiting for review" one slim line (7a); the
+grammar one grey line under the meaning, inside the box (9a); labels
+green small capitals with a fine line above each part (10a); pictures in
+the box above the word, tapping one enlarges it (11a); a button per
+recording (12a), regular ones numbered and slow ones saying "Slow" with a
+dashed edge (13a); an enlarged picture fills the screen on a dark ground,
+with "2 of 3", a swipe to the next and a cross (14a).
+
+Choices made for the owner: "Something else" (and a word whose kind is
+not chosen) is not shown as a grey line on its own; the harakat sentence
+is kept word for word; headings keep their words ("Forms", "Use in
+sentences", "Blanks in this sentence", "Modules"); the box shows the
+first form's recordings even when the table shows them too; a card in no
+module keeps "Not in a module yet"; the number-system screen is not
+touched; the card's note stays undrawn.
+
+**How.** Reading is still the editor held still (see the 0.759 entry and
+`tests/card-read-parity.test.mjs`, which passes unchanged). `readTabs`
+gives the two tabs while `locked`; the Content, More and In sentences /
+Blanks panels are told they are showing whenever Card is (their
+`aria-label`s kept, since the reading CSS selects on them), in that
+order. `BasicBlock` draws in two parts while read: `part="top"` (the
+amber line, a basic card's own word where the box does not say it all,
+its description) and `part="foot"` (Modules, the one "Not filled in"
+line, Made by), the foot in its own locked fieldset after the panels.
+Each `TabPanel` hands its missing names up (`onUnfilled`); `CardEditor`
+joins them in page order without repeats, and **Add** opens editing on the
+first tab with something missing. `heroSaysAll` (one accepted answer, one
+meaning) decides when the box says everything: then `ReadForms` draws no
+table and `FormsSection` no heading (`bare`, which still carries its
+`Unfilled` markers), a basic card's Content block goes, and a sentence's
+own first form is not drawn again; the grey line then also says what
+that table row said (the answer's grammar, in full words, and a lexical
+value). `KindBlock` draws nothing while read; its line is `HeroKind` in
+the box. Chips reuse the sentence field's pill (`.at-blankpill`, named by
+`blankLabel`) without its cross. `AudioPrompt`'s `compact` mode, used only
+by a card being read, labels takes as above; the table's narrow column
+still shows icons only. `PictureViewer` replaces the old one-picture
+`FullImage`, portals over the app, holds Escape from the screen under it
+(`useModalHold`, as a confirmation does), takes the focus to its cross and
+gives it back. `ReviewLine` gained `slim`, used while the card is read.
+Every new rule is under `.at-screen.cardform.reading`, so editing is
+untouched; the forms table's cells now share a baseline.
+
+**Trade-off.** The whole card is one scroll, so a long card is longer to
+reach the bottom of than a tab was; Exercises stays one tap away. A
+part's sub-labels are grey and small, which is quieter than before.
+
+**To check by hand.** Swiping between pictures in the large view on a real
+phone, and how the row of recording buttons wraps on a narrow one.
+## A button's words are the button's, and opened screens own the focus (0.763)
+
+The Split button on "More than one meaning" read dark grey on green at 1.8
+to 1. Its list's rule for its own words, `.at-blanklist span`, reached the
+`.at-btnlabel` span Button wraps every label in. Fixing that one list would
+have left the trap for the next; instead `.at .at-btn > .at-btnlabel`
+inherits colour and type from the button, and `tests/button-label.test.mjs`
+fails if any rule that could land on a label outranks it. The screen itself
+now has its own classes (`at-meaninglist`, `at-meaningword`,
+`at-meaningacts`) rather than borrowing the blank list's.
+
+The audit behind it (owner's answers 1a–7a, 9b) found Escape did nothing on
+any `Screen`. The stack kept the element seen when a screen mounted, but a
+screen draws once in place and again at the app's root, so that element
+was gone at once and the first Escape dropped the screen as stale. The
+stack now holds the screen's ref and reads it each time. While it was
+there, the same change made a screen take the focus when it opens (unless
+something inside already has it), shut the page (`.at-wrap`), the dock and
+lower screens with `inert`, and give the focus back to what opened it.
+Only those three are shut: the banner, the snackbar, confirmations and
+sheets sit above a screen and must stay live, and the snackbar's Undo is
+pressed with a screen open.
+
+Undo on a split writes the card's original forms back over the narrowed
+card and deletes the cards the split made. It is offered only when every
+save reached the server; a split kept for later on the device has nothing
+there to take back. Students' progress on the made cards goes with them,
+which within the message's few seconds is nothing.
+
+Pinch-zoom stays off (8b) and quiet outlines stay at 1.3 to 1 (10a): both
+were offered and declined.
+
+
+## The phone's back swipe is a guard entry in the history (0.766)
+
+On Android a back swipe is the browser's Back, and the app had never added
+to the history, so it closed the app from anywhere. The owner chose (on
+the "Back swipe" page): another tab of the bar at the foot goes back to its
+first tab (1a); Home closes the app (2a); a session asks "Leave this
+session?" (3a); and a screen with changes not saved does what its own ✕
+does (4a), so a stray swipe loses no more than a stray tap on the ✕.
+
+The app still does not route by address. Instead anything that can be
+backed out of registers a layer (`useBack` in shared.tsx, the stack in
+`back-swipe.ts`) and, while there is at least one, one extra history entry
+— the guard — is kept on top. A swipe spends it; `popstate` runs the top
+layer's own Back and puts a guard back if anything is still up. With
+nothing up the guard is taken down with `history.back()`, so the next swipe
+on Home closes the app rather than doing nothing. A real router was the
+alternative: it would give each screen an address, but every screen today
+is state inside a component, and rewriting them all to be reachable by
+address is far more than the swipe needs.
+
+Registered in the shared pieces, so nearly everything has it without
+asking: `Screen` (its onBack), `ConfirmModal` (Cancel), `PickSheet`,
+`Popover`, the docked `Tabs`, plus the card editor's picture viewer and tag
+sheet and the practice session. Order is by level (tab, session, anything
+over the page), then by when a layer was first drawn — taken while
+rendering, parent first, not in effects, which run child first. Settling
+the guard waits 30 ms so one layer closing as another opens does not touch
+the history. If the app changes the address in place while the guard is
+current, the entry under it is given that address once the guard is spent.
+
+Known limit: Chrome skips history entries a page added without the person
+touching it since. The guard put back after a swipe is such an entry, but
+it sits on the app's first entry, which Chrome cannot skip past, so it
+holds; this wants checking on a real phone.
+
+## A backup lists what it should hold, and what it could not read (0.767)
+
+From the stability audit of 0.759 (findings 43–45, 47; the owner's 1a).
+The file now carries the manifest's whole `plan` (every key, chunk by
+chunk) and an `unread` list, at the end beside `digests`. `verifyBackup`
+holds a file with a plan to every key in it, so it covers every kind
+without a count per kind; `verifyDigests` recomputes each chunk's SHA-256
+over the records it holds, in plan order, which is the string the server
+digested (JSON round-trips it exactly). It is async, so the restore screen
+runs it in an effect and shows its result a moment after the rest.
+
+The manifest and `admin-backup-chunk` read each key on its own: an
+unreadable one is listed as `unreadable` and the backup goes on. A planned
+key that does not exist is `absent`, which is ordinary (a teacher with no
+numbers has no `mysystems:` record) and is not a problem; it only stops
+Verify from calling that key missing. Files from before keep the old
+checks: there is nothing in them to check against.
+
+`readJson` and `updateJson` treat an empty string as unreadable, not as
+absent (0.601 #13). Nothing writes an empty record, so this only changes
+what a damaged file does: a 500 the device retries, rather than an answer
+missing a deck.
+
+
+
+## Reading a card, after trying it (0.768)
+
+From the owner's notes on the card "Once" and their answers 15–18. **15:**
+the card's ⋮ menu acts on the whole card, so it moved from the word's box
+to the top line, right of the status, with no outline (`MoreMenu bare`);
+the gap and the status button's padding are a little tighter while read
+so "Card" still fits beside "Ready for review" at 360px (at 320px the
+title gives way, as the top line's rule has always been). **16:** a
+form's other accepted answers and meanings are in the box, on the same
+line as the first and lighter. So `heroSaysAll` no longer counts answers:
+the box says all unless the answers differ in their grammar, which its
+one grey line cannot say; a sentence keeps the old rule (`oneOfEach`),
+since its box draws only the first answer. **17a:** "No harakat yet. Add
+them", the language's own name for its marks, so Hebrew reads "No niqqud
+yet". **18a:** read, the groups are one line, "Fills blanks for" and the
+chips, the kind of card's and the teacher's own together, with no
+sub-headings; "your groups" is still named in the foot when there are
+none. Editing is byte-for-byte unchanged on the emulated phone.

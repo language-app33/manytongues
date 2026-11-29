@@ -56,6 +56,7 @@ import {
   Segmented,
   Stat,
   Switch,
+  TabPanels,
   Tabs,
   TileChoice,
   Tile,
@@ -245,7 +246,11 @@ const PLACES: Record<string, [string, string]> = {
   RecordingScreen: [TEACH, "Editing a card · making a recording"],
   ClipDrop: [TEACH, "Editing a card · making a recording · dropping files"],
   ImageScreen: [TEACH, "Editing a card · adding a picture"],
-  FullImage: [TEACH, "Reading a card · a picture full screen"],
+  PictureViewer: [TEACH, "Reading a card · its pictures full screen, swiped through"],
+  PictureRow: [TEACH, "Reading a card · a row of its pictures, each opening full screen"],
+  HeroKind: [TEACH, "Reading a card · the grey line under the word: what it is and its grammar"],
+  HeroSentence: [TEACH, "Reading a card · a sentence in the box at the top, its blanks as chips"],
+  PillText: [TEACH, "Reading a card · a sentence's words with its blanks as chips"],
   StoredImage: [TEACH, "Editing a card · a picture on a form"],
   ModuleQuality: [TEACH, "A module's quality · the score, and what would raise it"],
   CourseModules: [TEACH, "A course · its units and decks, in one Modules list"],
@@ -256,7 +261,7 @@ const PLACES: Record<string, [string, string]> = {
   SetSection: [TEACH, "A personal set: its wording, the decks of words to choose from, words said with the name and what is asked"],
   PronounsEditor: [TEACH, "A language's pronouns, written once"],
   NumberSystemEditor: [TEACH, "A language's number system"],
-  ReviewLine: [TEACH, "A card · where its sentences stand with review"],
+  ReviewLine: [TEACH, "A card · where its sentences stand with review (slim, as one line, while the card is read)"],
   ReviewScreen: [TEACH, "Reviewing a card's sentences"],
   SentenceText: [TEACH, "Reviewing a card's sentences · one sentence"],
   OverCeiling: [TEACH, "Reviewing a card's sentences · too many to read"],
@@ -342,6 +347,7 @@ const PLACES: Record<string, [string, string]> = {
   TileChoice: [PARTS, "One of a few, as tiles with a picture · a course's How much English"],
   MoreMenu: [PARTS, "Three dots, opening a menu of actions"],
   ModeSelector: [PARTS, "Choosing a mode · drawn nowhere yet"],
+  TabPanels: [PARTS, "What is under a row of tabs, one tab at a time"],
   Tabs: [PARTS, "A row of tabs"],
   Screen: [PARTS, "A full screen"],
   SpaceFrame: [PARTS, "The Teaching and Admin frame"],
@@ -1063,7 +1069,7 @@ export function ComponentGallery() {
         </V>
       </Row>
 
-      <Row name="Tabs" what="The tab strip. Handles role, aria-selected and aria-current.">
+      <Row name="Tabs" what="The tab strip, and TabPanels under it. Handles role, aria-selected and aria-current; a swipe across the panels changes tab.">
         <V label="tabs = [key, label, icon]" wide>
           <Tabs
             tabs={[["first", "First", "school"], ["second", "Second", "folder"], ["third", "Third", "tune"]]}
@@ -1071,6 +1077,7 @@ export function ComponentGallery() {
             onChange={setTab}
             label="A tab strip"
           />
+          <TabPanels value={tab} render={(k) => <Help>{`What the ${k} tab shows. Swipe across it on a phone: the next tab's comes in with the finger.`}</Help>} />
         </V>
       </Row>
 

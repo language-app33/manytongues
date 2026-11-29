@@ -2056,6 +2056,9 @@ src/
                    from, apart from the spaces so each reads as itself
   shared.tsx       the component library both sides use
   sync.ts          merging two devices' documents, and clip sync
+  tab-swipe.ts     swiping sideways across a page to change its tabs, with
+                   the next tab's panel drawn beside it (TabPanels);
+                   every Tabs strip but the bar's registers itself
   index.css        the stylesheet every screen loads, design tokens at the top
   teaching.css     the teaching screens' own rules, loaded with spaces.tsx;
                    written by scripts/css-split.mjs, and checked by
