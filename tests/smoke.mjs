@@ -6251,7 +6251,12 @@ const openPronounTables = async () => {
   }
   {
     await pickToggle("Person, animal or thing", "Animal");
-    check("the line says what is chosen: Noun · animal",
+    /* Shut, the property's box says what was picked. */
+    if (kindToggle() && kindToggle().getAttribute("aria-expanded") === "true") {
+      click(kindToggle());
+      await sleep(150);
+    }
+    check("the answers say what is chosen: Noun · animal",
       kindLineText() === "Noun · animal", kindLineText() || "(no line)");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
       .find((i) => (i.getAttribute("aria-label") || "") === label) || null);
@@ -6789,8 +6794,13 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
-  check("a sentence's What it is line says Sentence",
-    kindLineText() === "Sentence", kindLineText() || "(no line)");
+  {
+    /* Not yet saved, the type is still the question, answered Sentence. */
+    const ticked = [...document.querySelectorAll('[role="radiogroup"][aria-label="What type of card"] .at-tickrow')]
+      .filter((r) => !!r.querySelector("input:checked")).map((r) => (r.textContent || "").trim());
+    check("a new sentence's type is answered Sentence",
+      ticked.length === 1 && /^Sentence/.test(ticked[0]), ticked.join(" | ") || "(nothing ticked)");
+  }
   /* No More on a sentence: nothing on it belongs there (0.755). */
   check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
