@@ -8558,6 +8558,24 @@ async function loadData() {
 
 /* Stored sparse: states that have never been answered are left out and
    put back on load. See compactItem in sync.ts for why. */
+/* The sign-in key this device has signed in now, read where courses-api
+   keeps it, and a reload as that person when it is not this tab's (0.778;
+   see tabAccount). Once: a tab going away does not need telling twice. */
+function storedAccountKey(): string {
+  try {
+    const a = JSON.parse(localStorage.getItem("arabic-account") || "null");
+    return (a && a.key) || "";
+  } catch (e) {
+    return "";
+  }
+}
+let reloadingForAccount = false;
+function reloadForAccount() {
+  if (reloadingForAccount) return;
+  reloadingForAccount = true;
+  window.location.reload();
+}
+
 async function saveData(data: Doc) {
   if (!window.storage) return false;
   try {
@@ -11656,6 +11674,29 @@ export default function ArabicTrainer() {
    * call sites.
    */
   const accountKey = account && account.key;
+  /*
+   * Who this tab believes is signed in, for its writes (0.778; audit
+   * 0.759 #21). A second tab left open through a sign-out went on writing
+   * the old person's practice into the device, and the next person's
+   * first sync took it. Before every write, this tab checks the device
+   * still has the same person signed in; if someone else is (or nobody),
+   * it writes nothing and reloads as whoever that is.
+   */
+  const tabAccount = useRef<string>(accountKey || "");
+  /* The one door out, for code above the place it is written (the
+     check of who is signed in, which signs a suspended person out). */
+  const signOutRef = useRef<{ send: () => Promise<boolean>; unsent: () => number; clear: () => Promise<void> } | null>(null);
+  /* Sign out with changes not yet on the account: how many cards, while
+     the question is asked (the owner's 14c). */
+  const [loseAsk, setLoseAsk] = useState(0);
+  /* This tab emptied the device for the next person: what another tab
+     wrote just before (and is heard only now) is the old person's, and is
+     not merged back in. Until someone signs in here again. */
+  const clearedHere = useRef(false);
+  useEffect(() => {
+    tabAccount.current = accountKey || "";
+    if (accountKey) clearedHere.current = false;
+  }, [accountKey]);
   const accountSync = account && account.syncToken;
   const accountHandle = account && account.handle;
   /* A sign-in link opened on a device that is signed in (0.638). The same
@@ -11930,9 +11971,20 @@ export default function ArabicTrainer() {
            closed space or a suspended account signs the device out (B8). */
         const why = String(e && (e as Error).message);
         if (why === "space-closed" || why === "suspended" || why === "suspended-app") {
-          API.clearAccount();
-          setAccount(null);
-          setSignedOutWhy(API.explain(e));
+          /* Through the same door as Sign out (0.778; audit 0.601 #7): the
+             practice goes up to the account first, which still takes it,
+             and nothing of it stays for the next person. */
+          void (async () => {
+            const out = signOutRef.current;
+            const lost = out ? ((await out.send()) ? 0 : out.unsent()) : 0;
+            if (out) await out.clear();
+            API.clearAccount();
+            setAccount(null);
+            setSignedOutWhy(
+              API.explain(e) +
+                (lost ? ` Changes to ${plural(lost, "card")} on this device had not reached your account, and were removed from it.` : ""),
+            );
+          })();
         }
       });
   /* The key, not the account object: a re-render hands back a new
@@ -12088,6 +12140,16 @@ export default function ArabicTrainer() {
      "is one waiting?" can be asked of it. */
   const syncTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null> = useRef(null);
   const syncing = useRef(false);
+  /*
+   * Which sign-in a sync trip belongs to (0.778; audit 0.759 #20). Moved
+   * on whenever the device is cleared for the next person: a trip still in
+   * flight when someone signed out came back afterwards, wrote their
+   * practice into the emptied device and their sync key back with it, and
+   * the next person to sign in inherited both. A trip now checks, when its
+   * answer arrives, that it is still the same sign-in, and drops the answer
+   * if not.
+   */
+  const generation = useRef(0);
   const fromSync = useRef(false);
   /*
    * Whether anything has changed here since the last round trip set out.
@@ -12202,6 +12264,7 @@ export default function ArabicTrainer() {
         return;
       }
       syncing.current = true;
+      const gen = generation.current;
       setSyncState("syncing");
       /* Everything up to here goes in this trip, which reads the document
          as it stands now. Anything written while it is in flight sets this
@@ -12211,6 +12274,8 @@ export default function ArabicTrainer() {
       let sent = false;
       try {
         const { merged, changed, lost, serverNow } = await syncOnce(dataRef.current, key);
+        /* Signed out while it was away: its answer is nobody's here now. */
+        if (gen !== generation.current) return;
         sent = true;
         if (lost) {
           /* The shared copy could not be read and this sync has replaced
@@ -12275,6 +12340,7 @@ export default function ArabicTrainer() {
 
         /* The ledger of recordings sent up is gone with the sending (0.659),
            and the count no longer reads a time from here (0.663). */
+        if (gen !== generation.current) return;
         const { uploaded: _sent, syncedThrough: _through, ...kept } = prevCfg;
         void _sent;
         void _through;
@@ -12333,6 +12399,7 @@ export default function ArabicTrainer() {
             .catch(() => {});
         }
       } catch (err) {
+        if (gen !== generation.current) return;
         const msg = String(
     (err && typeof err === "object" && "message" in err && err.message) || err
   );
@@ -12696,6 +12763,12 @@ export default function ArabicTrainer() {
       clearTimeout(timer.current);
       timer.current = null;
     }
+    /* Someone else is signed in on this device now (or nobody): this tab's
+       document is not theirs to write (0.778; audit 0.759 #21). */
+    if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
+      reloadForAccount();
+      return false;
+    }
     const at = unsaved.current;
     const ok = await saveData(dataRef.current);
     setSaveFailed(!ok);
@@ -12720,36 +12793,58 @@ export default function ArabicTrainer() {
   }, []);
 
   /*
-   * Logging out sets the practice aside, per person (0.580, audit
-   * finding 8).
+   * Signing out leaves nothing of the person behind (0.778; audit 0.759
+   * #19-#23, the owner's answers 10 and 14c).
    *
-   * The document on this device is always the signed-in person's. At log
-   * out it goes up one more time if it can, then is moved to a slot named
-   * by the person's handle, and the main document is emptied — so the next
-   * person to sign in here neither sees it nor has it pushed under their
-   * key. When the same person signs in here again, it is merged back. Set
-   * aside rather than wiped because a log out offline must not lose
-   * answers that never reached the server.
+   * Since 0.580 a sign-out set the practice aside on the device under the
+   * person's handle, to be merged back when they signed in there again.
+   * On a tablet a class shares those copies piled up until the device's
+   * small store was full, and then a sign-out could not set anything aside
+   * and left the practice for the next student, who uploaded it under
+   * their own key. The owner's rule now: the space is the account's, not
+   * the device's. A sign-out sends the practice to the account and clears
+   * the device; whatever could not be sent is said, and only lost if the
+   * person says so (14c). Copies set aside by earlier builds are still
+   * taken back when their person signs in.
+   *
+   * Every door out comes through here: Sign out, being signed out by the
+   * server, leaving a space and closing the account.
    */
-  const parkForLogOut = useCallback(async () => {
-    const who = account && account.handle;
-    if (!who || TRYING || !window.storage) return;
-    if (!isOffline() && loadSyncConfig().token) {
-      await writeNow();
-      /* One more trip, bounded: the document is set aside either way. */
+  const unsentCount = () => {
+    const p = pendingCount(pending.current);
+    return p.cards || (p.other || owed.current ? 1 : 0);
+  };
+  /* Up to the account one last time: after any trip already in flight,
+     which this used to find busy and so sent nothing, then its own.
+     Bounded, so a slow network cannot keep someone signed in. Whether
+     anything is still unsent when it is done. */
+  const sendBeforeSignOut = useCallback(async (): Promise<boolean> => {
+    if (TRYING || !window.storage) return true;
+    if (isOffline() || !loadSyncConfig().token) return unsentCount() === 0;
+    await writeNow();
+    const until = Date.now() + 20000;
+    while (syncing.current && Date.now() < until) await new Promise((r) => setTimeout(r, 150));
+    if (unsentCount() > 0) {
       await Promise.race([
         Promise.resolve(runSync()).catch(() => {}),
-        new Promise((r) => setTimeout(r, 20000)),
+        new Promise((r) => setTimeout(r, Math.max(0, until - Date.now()))),
       ]);
     }
-    const doc = dataRef.current;
-    const slim = { ...doc, items: (doc.items || []).map(compactItem) };
-    const kept = await window.storage.set(PARKED_KEY(who), JSON.stringify(slim));
-    if (!kept) {
-      flash("Not enough space on this device to set your progress aside; it stays until you sign in again.", "warn");
-      return;
-    }
-    /* No more trips under this person's key, and none owed. */
+    return unsentCount() === 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSync, writeNow]);
+  /* The device emptied for whoever comes next: no practice, no sync key,
+     no sync owed, and no memory of which material it last received, which
+     answered the next student "unchanged" and showed them no courses
+     (0.601 #24). */
+  const clearDevice = useCallback(async () => {
+    generation.current += 1;
+    tabAccount.current = "";
+    clearedHere.current = true;
+    /* The account forgotten before the document is emptied: another tab
+       hearing the empty document while the old account was still on the
+       device merged its own copy back in and wrote it (0.778). */
+    API.clearAccount();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
       syncTimer.current = null;
@@ -12758,11 +12853,14 @@ export default function ArabicTrainer() {
     setPending(NO_PENDING);
     saveSyncConfig({ ...loadSyncConfig(), token: "" });
     setSyncCfg((c) => ({ ...c, token: "" }));
+    materialVersion.current = "";
     fromSync.current = true;
     commit({ ...EMPTY });
     await writeNow();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountKey, runSync, writeNow, commit]);
+  }, [commit, writeNow]);
+
+  signOutRef.current = { send: sendBeforeSignOut, unsent: unsentCount, clear: clearDevice };
 
   /* And taken back when they sign in here again. */
   const adoptParked = useCallback(async (handle: string) => {
@@ -12779,6 +12877,13 @@ export default function ArabicTrainer() {
     commit(merge(mergeData(dataRef.current, parked)));
     if (await writeNow()) await window.storage.delete(PARKED_KEY(handle));
   }, [commit, writeNow]);
+  /* And at every launch, not only at the last step of signing in (0.778;
+     audit 0.601 #19): a copy set aside by an earlier build was never
+     looked at again if the app was put away before that step. */
+  useEffect(() => {
+    if (ready && account && account.handle) void adoptParked(account.handle);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accountKey]);
 
   /* Takes the next document, or a function of the current one. The
      function form is for anything that can run while a sync or a course
@@ -12859,7 +12964,30 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (!ready) return undefined;
     const onStorage = (e: StorageEvent) => {
+      /* Signed out, or in as someone else, in another tab: this one goes
+         with it rather than writing the old person back (0.778). */
+      if (e.key === "arabic-account" || (e.key && e.key.endsWith(KEY))) {
+        if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
+          reloadForAccount();
+          return;
+        }
+      }
       if (!e.key || !e.key.endsWith(KEY) || !e.newValue) return;
+      if (clearedHere.current) {
+        /* And if another tab's write lands after the device was emptied (a
+           tab hears the others a moment late, so one can still believe
+           the old person is signed in), it is emptied again while nobody
+           is signed in. That tab hears the sign-out and reloads. */
+        if (!storedAccountKey()) {
+          try {
+            const late = JSON.parse(e.newValue);
+            if (late && Array.isArray(late.items) && late.items.length) void saveData({ ...EMPTY });
+          } catch (err) {
+            /* not a document */
+          }
+        }
+        return;
+      }
       let theirs = null;
       try {
         theirs = JSON.parse(e.newValue);
@@ -16263,10 +16391,15 @@ export default function ArabicTrainer() {
 
   /* Logging out of this device: from Settings, and when switching to the
      person whose sign-in link was opened here (0.638). */
-  const logOutHere = async () => {
-    /* This person's practice is set aside first, so the next
-       person to sign in starts clean (0.580). */
-    await parkForLogOut();
+  const logOutHere = async (discard: boolean = false) => {
+    /* Up to the account first, and the device emptied after, so the next
+       person to sign in starts clean (0.778). What could not be sent is
+       asked about, not dropped in silence (the owner's 14c). */
+    if (!(await sendBeforeSignOut()) && !discard) {
+      setLoseAsk(unsentCount() || 1);
+      return;
+    }
+    await clearDevice();
     /* Every space tried on this device goes too (0.574). */
     API.dropTrial();
     API.clearAccount();
@@ -18274,6 +18407,25 @@ export default function ArabicTrainer() {
           />
         ) : null}
 
+        {loseAsk > 0 && (
+          <ConfirmModal
+            title="Sign out and lose these changes?"
+            confirmLabel="Sign out anyway"
+            danger
+            body={
+              <p>
+                What you did on {plural(loseAsk, "card")} hasn't reached your account yet, and this device can't keep it once you
+                sign out. Connect to the internet and sign out again to keep it.
+              </p>
+            }
+            onCancel={() => setLoseAsk(0)}
+            onConfirm={async () => {
+              setLoseAsk(0);
+              await logOutHere(true);
+            }}
+          />
+        )}
+
         {leaving && (
           <ConfirmModal
             title="Leave this session?"
@@ -18313,10 +18465,17 @@ export default function ArabicTrainer() {
                has to render. What it shows is nobody, not a half-account. */
             account={account || EMPTY_ACCOUNT}
             isAdmin={!!(account && account.admin)}
-            onCloseAccount={() => {
+            onCloseAccount={async (how?: "left" | "closed") => {
+              /* Leaving a space keeps the account, so its practice goes up
+                 first; a closed account's practice was deleted on purpose,
+                 and sending it would only write it back (0.778). */
+              const lost = how === "closed" ? 0 : (await sendBeforeSignOut()) ? 0 : unsentCount();
+              await clearDevice();
+              API.clearAccount();
               setAccount(null);
               setSpace("learn");
               setScreen(null);
+              if (lost) flash(`Changes to ${plural(lost, "card")} had not reached your account, and were removed from this device.`, "warn");
             }}
             onLogOut={logOutHere}
             onBecameAdmin={() =>
@@ -21849,7 +22008,7 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
  * plain address, which lands in another of them.
  */
 function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
-  onLeft: () => void;
+  onLeft: () => void | Promise<void>;
   /** The super admin, who comes back through Super admin → People (0.575). */
   admin?: boolean;
   space?: { id: string; name: string };
@@ -21891,8 +22050,9 @@ function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
                 window.location.assign("/");
                 return;
               }
-              API.clearAccount();
-              onLeft();
+              /* The device is cleared, and the account forgotten, by onLeft:
+                 the practice goes up to the account first (0.778). */
+              await onLeft();
             } catch (e) {
               if (!reach.caught(e, leave)) setError(API.explain(e));
               setBusy(false);
@@ -21905,7 +22065,7 @@ function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
   );
 }
 
-function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => void }) {
+function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => void | Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21952,8 +22112,7 @@ function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => vo
             try {
               await API.deleteAccount();
               reach.ok();
-              API.clearAccount();
-              onClosed();
+              await onClosed();
             } catch (e) {
               if (!reach.caught(e, closeIt)) setError(API.explain(e));
               setBusy(false);
@@ -22861,7 +23020,7 @@ function AccountSettings({
   onReset?: () => void;
   isAdmin?: boolean;
   onBecameAdmin?: () => void;
-  onCloseAccount: () => void;
+  onCloseAccount: (how?: "left" | "closed") => void | Promise<void>;
   onLogOut: () => void;
   allClipIds?: string[];
   /** Which recordings are here, so the screen can say how many are not.
@@ -22998,7 +23157,7 @@ function AccountSettings({
                   label={`Leave ${o.name}`}
                   lede="Its courses leave your Learning, and anything of yours in its My space is deleted. You can still open it from Super admin → Spaces, or add yourself back in Super admin → People."
                 >
-                  <LeaveSpace onLeft={onCloseAccount} space={o} others={theirs.length - 1} admin />
+                  <LeaveSpace onLeft={() => onCloseAccount("left")} space={o} others={theirs.length - 1} admin />
                 </FormField>
               ));
             })()}
@@ -23012,7 +23171,7 @@ function AccountSettings({
                     label={`Leave ${o.name}`}
                     lede="Its courses leave your Learning and you're listed among its former members. Your account and your other spaces stay."
                   >
-                    <LeaveSpace onLeft={onCloseAccount} space={o} others={theirs.length - 1} />
+                    <LeaveSpace onLeft={() => onCloseAccount("left")} space={o} others={theirs.length - 1} />
                   </FormField>
                 ));
               }
@@ -23021,7 +23180,7 @@ function AccountSettings({
                   label="Leave this space"
                   lede="Your account stays, with nothing to open until you come back with an invitation link or a course code. Nothing is deleted."
                 >
-                  <LeaveSpace onLeft={onCloseAccount} space={theirs[0]} />
+                  <LeaveSpace onLeft={() => onCloseAccount("left")} space={theirs[0]} />
                 </FormField>
               );
             })()}
@@ -23030,7 +23189,7 @@ function AccountSettings({
               label="Delete your account"
               lede="Deletes your account, your My space and your practice history, and takes you off every course. Modules and cards you made for your space stay there, under your name, and a record says you left. Cards on this device stay until you clear them. There is no undoing it."
             >
-              <CloseAccount onClosed={onCloseAccount} handle={account.handle} />
+              <CloseAccount onClosed={() => onCloseAccount("closed")} handle={account.handle} />
             </FormField>
           </>
         )}

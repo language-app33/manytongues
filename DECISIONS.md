@@ -10632,3 +10632,38 @@ goes through `onMarksNotNeeded` on the card screen, a save naming only
 `marksNotNeeded` (`touched`), so the server lays it over the card as it
 stands; on a published card that writes the card and any changes beside
 it, and adds no changes of its own (checked against the server).
+
+## One door out, and nothing set aside (0.778)
+
+From the stability audit of 0.759 (findings 19–23, 25, 29 in part) and the
+owner's answers 10 ("the space should be per account, not per device")
+and 14c (warn, then discard). This reverses 0.580's "log out sets the
+practice aside, per person": a set-aside copy per student is what filled
+a shared tablet, and a full tablet is what then handed one student's
+practice to the next.
+
+`sendBeforeSignOut` waits for a trip already in flight (it used to find
+`syncing` set and send nothing), then makes its own, bounded at twenty
+seconds. `clearDevice` moves `generation` on, forgets the account and
+then empties the document, the sync key, what is owed, and
+`materialVersion`. Sign out, the forced sign-out after `whoami`, leaving
+a space and closing the account all go through these two; closing the
+account skips the send, since the server has just deleted that practice
+and the sync door would write it back.
+
+A trip whose answer arrives under another `generation` returns before
+adopting or saving the key. A tab that believes someone is signed in
+refuses to write when the device now says someone else is (or nobody),
+and reloads; the tab that signed out ignores other tabs' writes until
+someone signs in, and empties the device again if a late one lands while
+nobody is signed in. Chromium hands one tab another's localStorage writes
+a moment late, so a stale tab could still write once after the clear;
+this is what put the second guard in.
+
+Old set-aside copies are still read: at any launch with their person
+signed in, merged, and deleted once written. No new ones are made.
+
+Outbox items carry `who`, the handle signed in when they were kept, and
+`drainOutbox` and `waiting` see only the signed-in person's (and items
+from before, which have none).
+

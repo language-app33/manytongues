@@ -34,6 +34,13 @@ export interface Pending {
   at: number;
   /** Whatever the sender needs, as it will be sent. */
   body: unknown;
+  /**
+   * Who kept it: the handle signed in when it was kept (0.778; audit
+   * 0.759 #29). Sent only while that person is signed in, so a teacher's
+   * waiting cards are never sent under the next person's name on a shared
+   * device. Kept before this had none, and go with whoever is signed in.
+   */
+  who?: string;
 }
 
 /*
@@ -66,14 +73,19 @@ export function withKept(
   body: unknown,
   at: number,
   id: string,
+  who: string = "",
 ): Pending[] {
-  const mine = pendingOf(list, kind).concat([{ id, kind, at, body }]);
+  const item: Pending = who ? { id, kind, at, body, who } : { id, kind, at, body };
+  const mine = pendingOf(list, kind).concat([item]);
   const over = Math.max(0, mine.length - OUTBOX_CAP);
   const kept = new Set(mine.slice(over).map((p) => p.id));
   return (list || []).filter((p) => p.kind !== kind || kept.has(p.id)).concat(
-    kept.has(id) ? [{ id, kind, at, body }] : [],
+    kept.has(id) ? [item] : [],
   );
 }
+
+/** Whether an item is this person's to send: theirs, or nobody's. */
+export const isTheirs = (p: Pending, who: string) => !p.who || p.who === who;
 
 export function without(list: Pending[], id: string): Pending[] {
   return (list || []).filter((p) => p.id !== id);
@@ -112,6 +124,18 @@ export const isTransient = (msg: string) => noConnection(msg) || /^http-5\d\d$/.
 export const CARD_OUTBOX = "card";
 
 /* ---------------- storage ---------------- */
+
+/* The handle signed in on this device, read where the account is kept
+   (courses-api's "arabic-account") rather than imported, so this file
+   stays free of the app. */
+function signedIn(): string {
+  try {
+    const a = JSON.parse(globalThis.localStorage.getItem("arabic-account") || "null");
+    return (a && a.handle) || "";
+  } catch (e) {
+    return "";
+  }
+}
 
 const OUTBOX_KEY = "arabic-trainer:outbox";
 
@@ -176,8 +200,9 @@ export function watchOutbox(fn: () => void): () => void {
  */
 export function keep(kind: string, body: unknown, at: number = Date.now()): Pending | null {
   const id = `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  if (!saveOutbox(withKept(fresh(loadOutbox(), at), kind, body, at, id))) return null;
-  return { id, kind, at, body };
+  const who = signedIn();
+  if (!saveOutbox(withKept(fresh(loadOutbox(), at), kind, body, at, id, who))) return null;
+  return who ? { id, kind, at, body, who } : { id, kind, at, body };
 }
 
 export function drop(id: string): void {
@@ -186,7 +211,8 @@ export function drop(id: string): void {
 
 /** How much of one kind is waiting, for anything that wants to say so. */
 export function waiting(kind: string): number {
-  return pendingOf(loadOutbox(), kind).length;
+  const who = signedIn();
+  return pendingOf(loadOutbox(), kind).filter((p) => isTheirs(p, who)).length;
 }
 
 /**
@@ -200,7 +226,9 @@ export async function drainOutbox(
   send: (body: unknown) => Promise<Verdict>,
 ): Promise<{ sent: number; left: number }> {
   let sent = 0;
-  for (const item of pendingOf(fresh(loadOutbox(), Date.now()), kind)) {
+  const who = signedIn();
+  /* Only the signed-in person's: anyone else's waits for them. */
+  for (const item of pendingOf(fresh(loadOutbox(), Date.now()), kind).filter((p) => isTheirs(p, who))) {
     let verdict: Verdict;
     try {
       verdict = await send(item.body);

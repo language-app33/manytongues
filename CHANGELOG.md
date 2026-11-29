@@ -8,6 +8,51 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.778 — 29 November 2026
+
+**Signing out leaves nothing of you on the device.** The third batch of
+fixes from the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`,
+findings 19 to 23, 25 and part of 29), with the owner's answers 10 and
+14c. Most of this matters on a tablet a class shares.
+
+For students:
+
+- **Your practice belongs to your account, not to the device.** Signing
+  out sends it up and then clears the device. Before, it was set aside on
+  the device for when you came back, and on a shared tablet those copies
+  piled up until it was full; after that, signing out left your practice
+  where the next student picked it up under their own name.
+- **If something hasn't been sent yet** (no connection), Sign out asks
+  first: "Sign out and lose these changes?" Connect and sign out again to
+  keep them.
+- **Every way out works the same way:** Sign out, being signed out
+  because a space closed or an account was suspended, and leaving a
+  space. Before, only Sign out cleared the device. Closing your account
+  clears it without sending, since that practice is being deleted.
+- **A sync still running when you sign out can no longer bring your
+  practice back** onto the device afterwards.
+- **A second tab left open follows the sign-out** instead of writing the
+  old practice back.
+- **The next student to sign in on the same page sees their courses.**
+  Before, they could be told "Join a course to get started!".
+- **Practice set aside by an earlier version is still given back** when
+  its owner signs in, now at any launch rather than only at the last step
+  of signing in.
+
+For teachers:
+
+- **Cards waiting to be sent are sent only under your name.** A card saved
+  without a connection used to go up under whoever signed in next, owned
+  by them. Now it waits for you, and is sent when you sign in again.
+
+Trade-off: signing out with no connection after practising, and choosing
+to go ahead, loses those answers; the device no longer keeps them. That
+was the choice (14c). Cards waiting to be sent are the exception: they are
+kept for their teacher.
+
+To check by hand on a real phone or tablet: practise, sign out, sign in as
+someone else; the second person's Progress starts at nought.
+
 ## 0.776 — 29 November 2026
 
 **"Not needed" for harakat saves on every card.** On some cards, tapping
