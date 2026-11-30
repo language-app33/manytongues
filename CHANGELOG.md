@@ -8,6 +8,31 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.785 — 30 November 2026
+
+**A course in Admin now looks like the same course in Teaching.** Its name
+is in the bar at the top, with "Course · language · students · modules"
+under it, and the same three tabs: Modules, People and Exercises. Before,
+it was one long form with no tabs.
+
+- **Modules** lists the course's units in order, then its decks, with
+  whether each unit is open to students. It is to look at: teachers add,
+  order and open modules in Teaching.
+- **People** starts with both join codes, the student code and the teacher
+  code, then everyone in the course with their Teacher and Student
+  switches, and Add someone. Tapping a person opens their private sign-in
+  link and a New sign-in key button, which asks first and then shows the
+  new key once, as on Admin's People tab.
+- **Exercises** is Teaching's choice of what the course's students are
+  asked, so an administrator can now set it too.
+- **Rename, Change language and Delete course** are in the three dots at
+  the top, where Teaching keeps Rename. Delete is still offered to the App
+  admin only, and a course with no language yet opens with the language
+  choice showing.
+
+Still to check by hand: on a phone, opening a course in Admin, the three
+tabs, a person's link and a new key, and the three dots.
+
 ## 0.784 — 30 November 2026
 
 **Every Copy button now says it worked.** A short message appears at the

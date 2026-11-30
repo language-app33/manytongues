@@ -690,6 +690,31 @@ function BelongRow({ label, tone, courses, languages }: {
  * without it the words say "this space". Anything only one screen offers
  * comes after, as children.
  */
+/* Asking before a new sign-in key is made, from Admin's People tab and
+   from a course's People tab in Admin (0.785): the same question in both. */
+function newKeyAsk(
+  u: { handle: string; displayName: string },
+  onNewKey: (made: { name: string; handle: string; key: string }) => void,
+  keyOrg?: string,
+): Pending {
+  return {
+    title: `New sign-in key for ${u.displayName}?`,
+    confirmLabel: "Issue a new key",
+    body: (
+      <p>
+        Their current key, and their sign-in link if they have one, stop working the moment you
+        do this, on every device they use. Their handle, courses and progress are untouched.
+        You&apos;ll see the new key once.
+      </p>
+    ),
+    action: async () => {
+      const r = await API.reissueKey(u.handle, keyOrg);
+      /* Their tile opens by itself, with the key and the new link (0.640). */
+      onNewKey({ name: u.displayName, handle: u.handle, key: r.key });
+    },
+  };
+}
+
 export function PersonActions({ person, org, keyOrg, mayKey, mayAct, suspendable, suspendedHere, removable, onConfirm, onNewKey, children }: {
   person: { handle: string; displayName: string };
   org?: { id: string; name: string } | null;
@@ -712,22 +737,7 @@ export function PersonActions({ person, org, keyOrg, mayKey, mayAct, suspendable
   return (
     <>
       {mayKey && (
-        <IconButton icon="key" label="Issue a new sign-in key" onClick={() => onConfirm({
-          title: `New sign-in key for ${u.displayName}?`,
-          confirmLabel: "Issue a new key",
-          body: (
-            <p>
-              Their current key, and their sign-in link if they have one, stop working the moment you
-              do this, on every device they use. Their handle, courses and progress are untouched.
-              You&apos;ll see the new key once.
-            </p>
-          ),
-          action: async () => {
-            const r = await API.reissueKey(u.handle, keyOrg);
-            /* Their tile opens by itself, with the key and the new link (0.640). */
-            onNewKey({ name: u.displayName, handle: u.handle, key: r.key });
-          },
-        })} />
+        <IconButton icon="key" label="Issue a new sign-in key" onClick={() => onConfirm(newKeyAsk(u, onNewKey, keyOrg))} />
       )}
       {mayAct && suspendable && (suspendedHere ? (
         <IconButton icon="unlock" label={`Reactivate${inWhere}`} onClick={() => onConfirm({
@@ -2078,7 +2088,7 @@ export function CoursesPage({
 /**
  * @param props  The caller knows whose row this is, so only the answer comes back.
  */
-function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, inside }: {
+function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, inside, open = false }: {
   handle: string;
   name?: string;
   me?: string;
@@ -2088,6 +2098,8 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
   onSetRole: (role: "teacher" | "student", on: boolean) => void;
   /** What opening the row shows — their sign-in link (0.640; teachers too since 0.783). Without it, nothing opens. */
   inside?: Node;
+  /** Opened from outside: when a new key has just been made for them. */
+  open?: boolean;
 }) {
   const role: (key: "teacher" | "student", cls: string, label: string, on: boolean) => Node = (key, cls, label, on) => (
     <button
@@ -2110,7 +2122,7 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
      kept on the folded row, so setting up a class is still a tap each. */
   if (inside) {
     return (
-      <PersonFold title={<PersonName name={name} handle={handle} me={me} />} meta={handle} lead={roles}>
+      <PersonFold title={<PersonName name={name} handle={handle} me={me} />} meta={handle} lead={roles} open={open}>
         {inside}
       </PersonFold>
     );
@@ -2507,13 +2519,33 @@ function PracticeSection({ course, cards, lang, busy, onSave }: {
   );
 }
 
+/*
+ * A course in Admin (0.785, the owner's 1a–5a): laid out as the same
+ * course is in Teaching. Its name in the bar, the three dots holding
+ * Rename, Change language and Delete, the summary line under the name,
+ * then Modules, People and Exercises.
+ *
+ * Modules is to look at: changing what a course teaches stays the
+ * teachers' (2a). People starts with both join codes (4a), and opening a
+ * person gives their private sign-in link and a New sign-in key (5a).
+ * Exercises is Teaching's own section, over the course's published cards,
+ * fetched when the tab is first opened: Admin holds modules, not cards.
+ */
 function CourseSettings({
   course,
   users,
+  modules,
   linkSlug = "",
   languages,
   account,
   busy,
+  mayKey,
+  newKey,
+  onNewKey,
+  onNewKeyDone,
+  onAsk,
+  loadCards,
+  onSetPractice,
   onRename,
   onSetLanguage,
   onNewCode,
@@ -2523,11 +2555,24 @@ function CourseSettings({
 }: {
   course: Course;
   users: User[];
+  /** The space's modules, as Admin's overview holds them. */
+  modules: Module[];
   /** The space's address, for its people's sign-in links (0.640). */
   linkSlug?: string;
   languages: Record<LangId, Lang>;
   account: User;
   busy?: boolean;
+  /** Whether this account may make a new key for them (as on Admin's People tab). */
+  mayKey: (u: User) => boolean;
+  /** A key just made, shown once in its person's row. */
+  newKey: { name: string; key: string; handle?: string; fresh?: boolean } | null;
+  onNewKey: (made: { name: string; handle: string; key: string }) => void;
+  onNewKeyDone: () => void;
+  /** Ask before doing it, in Admin's one confirm dialog. */
+  onAsk: (p: Pending) => void;
+  /** The course's published cards, for what Exercises says about them. */
+  loadCards: () => Promise<Card[]>;
+  onSetPractice: (next: CoursePractice) => void;
   onRename: (title: string) => void;
   onSetLanguage: (id: LangId) => void;
   onNewCode: (which: "teacher" | "student") => void;
@@ -2536,13 +2581,27 @@ function CourseSettings({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const [adding, setAdding] = useState(false);
-  const [unlockLang, setUnlockLang] = useState(false);
   const c = course;
+  const [tab, setTab] = useState("modules");
+  const [adding, setAdding] = useState(false);
   /* The title being edited, or null when it is not. Started from the course
      rather than kept in step with it, so a rename in flight is not
      overwritten by the refresh that follows the last one. */
   const [renaming, setRenaming] = useState<string | null>(null);
+  /* A course with no language yet opens with the picker showing: until it
+     is set, its cards fall back to the first language on the list. */
+  const [changingLang, setChangingLang] = useState(!c.language);
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [cardsFailed, setCardsFailed] = useState("");
+
+  const fetchCards = useCallback(() => {
+    setCardsFailed("");
+    loadCards().then(setCards, (e) => setCardsFailed(API.explain(e)));
+  }, [loadCards]);
+  const wantCards = tab === "exercises" && cards === null && !cardsFailed;
+  useEffect(() => {
+    if (wantCards) fetchCards();
+  }, [wantCards, fetchCards]);
 
   /*
    * One row per person, not one per membership. Teaching and studying are
@@ -2556,225 +2615,273 @@ function CourseSettings({
     return u ? u.displayName : h;
   };
   const outsiders = users.filter((u) => !people.includes(u.handle));
-  /* A student's or teacher's sign-in link, where the admin may see it (0.640, 0.783). */
-  const linkOf = (h: string, name: string) => {
+  /* What opening a person shows (0.785, the owner's 5a): a key just made,
+     their private sign-in link (0.640, 0.783), and New sign-in key. */
+  const inside = (h: string) => {
     const u = users.find((x) => x.handle === h);
-    return u && u.linkKey && linkSlug ? <PersonLink name={name} slug={linkSlug} code={u.linkKey} /> : undefined;
+    if (!u) return undefined;
+    const made = newKey && newKey.handle === h ? newKey : null;
+    const link = u.linkKey && linkSlug ? <PersonLink name={u.displayName} slug={linkSlug} code={u.linkKey} /> : null;
+    const key = mayKey(u) ? (
+      <div className="at-row at-mt3">
+        <Button size="sm" icon="key" disabled={busy} onClick={() => onAsk(newKeyAsk(u, onNewKey))}>
+          New sign-in key
+        </Button>
+      </div>
+    ) : null;
+    if (!made && !link && !key) return undefined;
+    return (
+      <>
+        {made ? <NewKeyNote made={made} onDone={onNewKeyDone} /> : null}
+        {link}
+        {key}
+      </>
+    );
+  };
+  const row = (u: { handle: string; displayName: string }, teaching: boolean, studying: boolean, onSetRole2: (role: "teacher" | "student", on: boolean) => void) => (
+    <RosterRow
+      key={u.handle}
+      handle={u.handle}
+      name={u.displayName}
+      me={account.handle}
+      teaching={teaching}
+      studying={studying}
+      busy={busy}
+      inside={inside(u.handle)}
+      open={!!newKey && newKey.handle === u.handle}
+      onSetRole={onSetRole2}
+    />
+  );
+
+  /* What it teaches, as Teaching lists it: units in path order, then decks. */
+  const units = pathUnits(c, modules) as Module[];
+  const decks = modules.filter((d) => !isPathUnit(d) && (c.decks || []).includes(d.id));
+  const opened = new Set(c.opened || []);
+
+  const renameOk = renaming !== null && !!renaming.trim() && renaming.trim() !== c.title && !busy;
+  const saveRename = () => {
+    if (!renameOk || renaming === null) return;
+    onRename(renaming.trim());
+    setRenaming(null);
   };
 
   return (
     <Screen
+      /* Its name is the bar's title, as in Teaching (0.756). */
       title={c.title}
+      scrollKey={c.id}
+      className="cardform named"
       onBack={onClose}
-      className="cardform"
+      action={
+        <MoreMenu
+          bare
+          label="More for this course"
+          title={c.title}
+          items={[
+            { label: "Rename this course", icon: "edit", onClick: () => { setChangingLang(false); setRenaming(c.title); } },
+            {
+              label: "Change language",
+              note: "Converts nothing: cards already written are treated as the new language.",
+              icon: "language",
+              onClick: () => { setRenaming(null); setChangingLang(true); },
+            },
+            onDelete ? { label: "Delete course", note: "For good. You will be asked to confirm.", icon: "delete", danger: true, onClick: onDelete } : null,
+          ]}
+        />
+      }
     >
-      {/* Headed and explained the way the card editor is: each part of the
-          course under a heading, with what it is for straight underneath,
-          and each field's explanation before the control it explains. */}
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">This course</span>
-        </div>
-          {/* A title is a label and nothing hangs off it — decks, people and
-              join codes are all keyed by the course's id — so unlike the
-              language below, renaming is an ordinary edit and needs no
-              warning and no unlocking. */}
-          <Field label="Name">
-            {renaming === null ? (
-              <div className="at-lockrow">
-                <span className="at-lockname">
-                  <Icon name="school" />
-                  {c.title}
-                </span>
-                <Button variant="ghost" size="sm" disabled={busy} onClick={() => setRenaming(c.title)}>
-                  Rename
-                </Button>
-              </div>
-            ) : (
-              <>
-                <input
-                  className="at-input"
-                  value={renaming}
-                  autoFocus
-                  maxLength={80}
-                  aria-label="Course name"
-                  onChange={(e) => setRenaming(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setRenaming(null);
-                    if (e.key === "Enter") e.preventDefault();
-                    if (e.key === "Enter" && renaming.trim() && renaming.trim() !== c.title) {
-                      onRename(renaming.trim());
-                      setRenaming(null);
-                    }
-                  }}
-                />
-                <div className="at-row at-mt3">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon="check"
-                    disabled={busy || !renaming.trim() || renaming.trim() === c.title}
-                    onClick={() => {
-                      onRename(renaming.trim());
-                      setRenaming(null);
-                    }}
-                  >
-                    {busy ? "Saving…" : "Save"}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setRenaming(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              </>
-            )}
-          </Field>
-
-          <Field
-            label={<>Language taught {!c.language && <span className="req">not set</span>}</>}
-            lede={c.language && !unlockLang
-              ? null
-              : c.language
+      {/* Under the name: that it is a course, its language, how many
+          students and how many modules, above the tabs, as in Teaching. */}
+      <div className="at-formblock at-namedhead" data-el="course-head">
+        {renaming === null && !changingLang ? (
+          <div className="at-formrole">
+            <span className="at-formline">{`Course · ${c.language ? languageName(languages, c.language) : "No language set"} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+          </div>
+        ) : null}
+        {renaming !== null ? (
+          <>
+            <Field label="Course name">
+              <input
+                className="at-input"
+                value={renaming}
+                maxLength={80}
+                autoFocus
+                aria-label="Course name"
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); saveRename(); }
+                  else if (e.key === "Escape") { e.preventDefault(); setRenaming(null); }
+                }}
+              />
+            </Field>
+            <div className="at-row at-mt3 at-mb3">
+              <Button variant="primary" size="sm" disabled={!renameOk} onClick={saveRename}>Save</Button>
+              <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
+            </div>
+          </>
+        ) : null}
+        {changingLang ? (
+          <>
+            <Field
+              label={<>Language taught {!c.language && <span className="req">not set</span>}</>}
+              lede={c.language
                 ? "Changing this converts nothing. Cards already written stay as they are and will be treated as the new language, which is usually wrong."
                 : "Until this is set, modules and cards made for this course fall back to the first language on the list, which is rarely the right one."}
-          >
-            {/* Set once, then behind a deliberate act. Changing it later
-                converts nothing — it just relabels every existing card. */}
-            {c.language && !unlockLang ? (
-              <div className="at-lockrow">
-                <span className="at-lockname">
-                  <Icon name="language" />
-                  {languageName(languages, c.language)}
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => setUnlockLang(true)}>
-                  <Icon name="lock" />
-                  Change
-                </Button>
-              </div>
-            ) : (
-              <>
-                {/* The full-width picker, not the compact one. Compact sizes
-                    every option to the longest label and never wraps, which
-                    with three language names comes to 552px — wider than any
-                    phone. Full-width lets a third name take a second row. */}
-                <Segmented
-                  size={null}
-                  label="Language this course teaches"
-                  disabled={busy}
-                  options={Object.values(languages).map((Lx) => ({ value: Lx.id, label: Lx.name }))}
-                  value={c.language}
-                  onChange={(id) => {
-                    if (id !== c.language) onSetLanguage(id);
-                    setUnlockLang(false);
-                  }}
-                />
-              </>
-            )}
-          </Field>
-
-      </div>
-
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">Join codes</span>
-          <span className="at-formrole">
-            Two codes: one lets people study, the other lets them teach.
-          </span>
-        </div>
-          <CodeBox
-            label="Student code"
-            code={c.code}
-            busy={busy}
-            onNew={() => onNewCode("student")}
-            hint="Hand this round a class. It lets someone study the material."
-          />
-          <CodeBox
-            label="Teacher code"
-            code={c.teacherCode}
-            busy={busy}
-            onNew={() => onNewCode("teacher")}
-            hint="Send this privately. It lets someone add and change the material."
-          />
-
-      </div>
-
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">Who is in it</span>
-          <span className="at-formrole">
-            Someone can do both. Switch a role off to drop it; switch off the
-            last one and they leave the course.
-          </span>
-        </div>
-          <div className="at-list">
-            {people.map((h) => (
-              <RosterRow
-                key={h}
-                handle={h}
-                name={nameOf(h)}
-                me={account.handle}
-                teaching={c.teachers.includes(h)}
-                studying={c.students.includes(h)}
-                busy={busy}
-                inside={linkOf(h, nameOf(h))}
-                onSetRole={(role, on) => onSetRole(h, nameOf(h), role, on)}
+            >
+              {/* The full-width picker, not the compact one, which never
+                  wraps and with three names is wider than a phone. */}
+              <Segmented
+                size={null}
+                label="Language this course teaches"
+                disabled={busy}
+                options={Object.values(languages).map((Lx) => ({ value: Lx.id, label: Lx.name }))}
+                value={c.language}
+                onChange={(id) => {
+                  if (id !== c.language) onSetLanguage(id);
+                  setChangingLang(false);
+                }}
               />
-            ))}
-            {!people.length && (
-              <Help>
-                Nobody in this course yet. Share a join code, or add someone below.
-              </Help>
-            )}
-          </div>
+            </Field>
+            {c.language ? (
+              <div className="at-row at-mt3 at-mb3">
+                <Button size="sm" variant="ghost" onClick={() => setChangingLang(false)}>Cancel</Button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
 
-          {/* Adding someone is the same control again: a row per person who
-              is not in the course yet, and the role you switch on is the one
-              they arrive with. It used to be two buttons opening two pickers,
-              neither of which showed what the person already was. */}
-          {adding ? (
-            <Field label="Add someone" className="at-mt3">
-              {outsiders.length ? (
-                <div className="at-list">
-                  {outsiders.map((u) => (
-                    <RosterRow
-                      key={u.handle}
-                      handle={u.handle}
-                      name={u.displayName}
-                      me={account.handle}
-                      teaching={false}
-                      studying={false}
-                      busy={busy}
-                      inside={linkOf(u.handle, u.displayName)}
-                      onSetRole={(role) => onSetRole(u.handle, u.displayName, role, true)}
-                    />
+      <Tabs
+        label="Modules, people or exercises"
+        tabs={[["modules", "Modules", "layers"], ["people", "People", "group"], ["exercises", "Exercises", "tune"]]}
+        value={tab}
+        onChange={setTab}
+      />
+      <TabPanels value={tab} render={(tab) => (<>
+        {tab === "modules" && (
+          /* To look at (the owner's 2a): the rows Teaching shows, with
+             nothing to tap. */
+          <div className="at-formblock">
+            <div className="at-coursemods" data-el="course-modules">
+              <p className="at-eyebrow at-modgroup">Units, studied in order</p>
+              {units.length ? (
+                <div className="at-decklist2" data-el="course-units">
+                  {units.map((u, i) => {
+                    const live = isLiveIn(c, u.id);
+                    return (
+                      <div key={u.id} className="at-unitrow">
+                        <Tile
+                          title={`${i + 1} · ${u.title}`}
+                          meta={`${live ? "Open to students" : "Not open yet"}${live && opened.has(u.id) ? " · Opened early" : ""} · ${plural(heldIn(u), "card")}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <p className="at-hint at-modhint">No units yet.</p>}
+              <p className="at-eyebrow at-modgroup">Decks, studied in any order</p>
+              {decks.length ? (
+                <div className="at-decklist2" data-el="course-decks">
+                  {decks.map((d) => (
+                    <div key={d.id} className="at-unitrow">
+                      <Tile title={d.title} meta={`${d.set ? "Personal set · " : ""}${plural(heldIn(d), "card")}`} />
+                    </div>
                   ))}
                 </div>
-              ) : (
-                <Help>Everyone with an account is already in this course.</Help>
-              )}
-              <Button variant="ghost" size="sm" className="at-mt3" onClick={() => setAdding(false)}>
-                Done
-              </Button>
-            </Field>
-          ) : (
-            <div className="at-row at-mt3">
-              <Button size="sm" onClick={() => setAdding(true)} icon="person">
-                Add someone
-              </Button>
+              ) : <p className="at-hint at-modhint">No decks yet.</p>}
+              <Help>Teachers add, order and open them in Teaching.</Help>
             </div>
-          )}
-      </div>
-
-      {/* At the foot, away from everyday taps, as on a card and a deck.
-          It still asks first. */}
-      {onDelete ? (
-      <div className="at-formblock at-mt5">
-        <div className="at-formhead">
-          <span className="at-formnum">Delete course</span>
-        </div>
-        <p className="at-dangerline">Deleting a course is permanent and cannot be undone.</p>
-        <Button variant="danger" icon="delete" onClick={onDelete}>Delete course</Button>
-      </div>
-      ) : null}
+          </div>
+        )}
+        {tab === "people" && (
+          <div>
+            {/* Both codes first (the owner's 4a): Teaching's People tab
+                starts with the student code; the teacher code is the
+                administrator's to hand out. */}
+            <div className="at-formblock">
+              <CodeBox
+                label="Student code"
+                code={c.code}
+                busy={busy}
+                onNew={() => onNewCode("student")}
+                hint="Hand this round a class. It lets someone study the material."
+              />
+              <CodeBox
+                label="Teacher code"
+                code={c.teacherCode}
+                busy={busy}
+                onNew={() => onNewCode("teacher")}
+                hint="Send this privately. It lets someone add and change the material."
+              />
+            </div>
+            <div className="at-formblock">
+              <div className="at-formhead">
+                <span className="at-formnum">Who is in it</span>
+                <span className="at-formrole">
+                  Someone can do both. Switch a role off to drop it; switch off the
+                  last one and they leave the course. Tap a name for their sign-in link.
+                </span>
+              </div>
+              <div className="at-list">
+                {people.map((h) => row(
+                  { handle: h, displayName: nameOf(h) },
+                  c.teachers.includes(h),
+                  c.students.includes(h),
+                  (role, on) => onSetRole(h, nameOf(h), role, on),
+                ))}
+                {!people.length && (
+                  <Help>
+                    Nobody in this course yet. Share a join code, or add someone below.
+                  </Help>
+                )}
+              </div>
+              {/* Adding someone is the same control again: a row per person
+                  not in the course yet, and the role switched on is the one
+                  they arrive with. */}
+              {adding ? (
+                <Field label="Add someone" className="at-mt3">
+                  {outsiders.length ? (
+                    <div className="at-list">
+                      {outsiders.map((u) => row(u, false, false, (role) => onSetRole(u.handle, u.displayName, role, true)))}
+                    </div>
+                  ) : (
+                    <Help>Everyone with an account is already in this course.</Help>
+                  )}
+                  <Button variant="ghost" size="sm" className="at-mt3" onClick={() => setAdding(false)}>
+                    Done
+                  </Button>
+                </Field>
+              ) : (
+                <div className="at-row at-mt3">
+                  <Button size="sm" onClick={() => setAdding(true)} icon="person">
+                    Add someone
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {tab === "exercises" && (
+          <div>
+            {cardsFailed ? (
+              <>
+                <Notice kind="error">{cardsFailed}</Notice>
+                <Button size="sm" onClick={fetchCards}>Try again</Button>
+              </>
+            ) : cards === null ? (
+              <Help>Fetching the course&apos;s cards…</Help>
+            ) : (
+              <PracticeSection
+                course={c}
+                cards={cards}
+                lang={languages[c.language as LangId] || null}
+                busy={busy}
+                onSave={onSetPractice}
+              />
+            )}
+          </div>
+        )}
+      </>)} />
     </Screen>
   );
 }
@@ -3167,7 +3274,17 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
      narrowed list is hiding. */
   const shownModules = moduleOwner ? modules.filter((d) => d.owner === moduleOwner) : modules;
 
-  /* One course, on its own screen — the same shape as deck settings. */
+  /* The open course's published cards, for its Exercises tab (0.785):
+     each of its modules' cards, as its students are sent them, once each. */
+  const courseCards = useCallback(async () => {
+    const c = ((data && data.courses) || []).find((x) => x.id === openCourse2);
+    const lists = await Promise.all((c ? c.decks || [] : []).map((id) => API.moduleCards(id).then((r: any) => (r && r.cards) || [])));
+    const seen = new Map<string, Card>();
+    for (const k of lists.flat() as Card[]) if (k && k.id && !seen.has(k.id)) seen.set(k.id, k);
+    return [...seen.values()];
+  }, [openCourse2, data]);
+
+  /* One course, on its own screen, laid out as Teaching lays it out (0.785). */
   if (openCourse2) {
     const c = courses.find((x) => x.id === openCourse2);
     if (!c) {
@@ -3180,10 +3297,23 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
         <CourseSettings
           course={c}
           users={users}
+          modules={modules}
           linkSlug={(data && data.linkSlug) || ""}
           languages={languages}
           account={account}
           busy={busy}
+          /* As on the People tab: never an App admin or a space admin,
+             unless you are the App admin. */
+          mayKey={(u) => !!(account.admin || !(u.admin || leads.has(u.handle)))}
+          newKey={newKey as { name: string; key: string; handle?: string; fresh?: boolean } | null}
+          onNewKey={setNewKey}
+          onNewKeyDone={() => setNewKey(null)}
+          onAsk={setConfirm}
+          loadCards={courseCards}
+          onSetPractice={(next) =>
+            run(() => API.setCoursePractice(c.id, next),
+              `${c.title} now asks ${next.mode === "custom" ? "the exercises you chose" : next.mode === "none" ? "no English" : next.mode === "little" ? "little English" : "everything, with translation"}`)
+          }
           onClose={() => setOpenCourse2(null)}
           onRename={(title) => run(() => API.renameCourse(c.id, title), () => `Renamed to ${title}`)}
           onSetLanguage={(id) =>

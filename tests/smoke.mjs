@@ -376,6 +376,8 @@ let whoamiAs = null;
 /** @type {Map<string, any>} */
 const whoamiKeys = new Map();
 /* Saves the stub takes, where a walk turns them on — see save-card below. */
+/* What Admin's overview answers, for the Admin course screen (0.785). */
+let adminOverviewReply = null;
 let takeSaves = false;
 /* A walk's own answer to a save, where it needs the server to fail, be
    unreachable or refuse (0.580): a function of the request, or null. */
@@ -534,6 +536,8 @@ const fakeFetch = async (input, opts = {}) => {
        course hands out, which is what makes them worth trying an exercise
        on: one has a recording and one does not, and one is a phrase that
        teaches the other. */
+    if (action === "admin-overview" && adminOverviewReply) return json(adminOverviewReply);
+    if (action === "deck-cards" && adminOverviewReply) return json({ ok: true, version: 1, cards: [] });
     /* A course's exercises chosen (0.708): saved as asked, and handed back. */
     if (action === "set-course-practice") {
       const body = JSON.parse(opts.body || "{}");
@@ -15634,6 +15638,77 @@ const openPronounTables = async () => {
   rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
+}
+
+/* A course in Admin (0.785, the owner's 1a–5a): its name in the bar, the
+   line under it, and Teaching's three tabs. Modules is to look at, People
+   starts with both codes, and a person opens to their sign-in link and New
+   sign-in key; Rename, Change language and Delete are in the three dots. */
+{
+  const adminBefore = errors.length;
+  const { AdminSpace } = await import(path.join(out, "spaces.js"));
+  const { LANGUAGES } = await import(path.resolve("src/languages.ts"));
+  const me = { handle: "boss-1", displayName: "Boss", admin: true, created: 1 };
+  adminOverviewReply = {
+    ok: true,
+    linkSlug: "lingua",
+    invite: { code: "inv", slug: "lingua", name: "Lingua", admins: [] },
+    users: [
+      { ...me, teaching: [], studying: [] },
+      { handle: "omar-2", displayName: "Omar", created: 1, linkKey: "amber-river-lamp-42", teaching: [], studying: [{ title: "Beginner Arabic" }] },
+    ],
+    courses: [{
+      id: "c1", title: "Beginner Arabic", language: "ar-PS", teachers: [], students: ["omar-2"],
+      decks: ["u1", "d1"], path: ["u1"], pathLive: { u1: 1 }, code: "KITAB-42", teacherCode: "QALAM-17",
+    }],
+    decks: [
+      { id: "u1", owner: "t", title: "Greetings", lang: "ar-PS", unit: true, courses: [{ courseId: "c1" }], cardIds: ["a", "b"], cardCount: 2, ownerName: "T", courseTitles: ["Beginner Arabic"] },
+      { id: "d1", owner: "t", title: "Numbers", lang: "ar-PS", courses: [{ courseId: "c1" }], cardIds: ["c"], cardCount: 1, ownerName: "T", courseTitles: ["Beginner Arabic"] },
+    ],
+    flags: [],
+  };
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  r.render(React.createElement(AdminSpace, { account: me, languages: LANGUAGES, onClose: () => {} }));
+  await sleep(800);
+  click([...host.querySelectorAll(".at-deckcard")].find((t) => /Beginner Arabic/.test(t.textContent || "")) || null);
+  await sleep(400);
+  const scr = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || document.body;
+  const bar = ((scr().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
+  const line = ((scr().querySelector('[data-el="course-head"] .at-formline') || {}).textContent || "").trim();
+  const tabNames = [...scr().querySelectorAll('[role="tab"]')].map((t) => (t.textContent || "").trim());
+  check("a course in Admin has its name in the bar, Teaching's line under it, and Modules, People and Exercises",
+    bar === "Beginner Arabic" && line === "Course · Palestinian Arabic · 1 student · 2 modules" &&
+      tabNames.join() === "Modules,People,Exercises",
+    `${bar} · ${line} · ${tabNames.join()}`);
+  const mods = scr().querySelector('[data-el="course-modules"]');
+  check("and its Modules tab lists the unit, then the deck, with nothing to add",
+    !!mods && /1 · Greetings/.test(mods.textContent || "") && /Open to students · 2 cards/.test(mods.textContent || "") &&
+      /Numbers/.test(mods.textContent || "") && !/Add a unit|Add a deck/.test(mods.textContent || ""),
+    mods ? (mods.textContent || "").slice(0, 160) : "(no modules)");
+  click([...scr().querySelectorAll('[role="tab"]')].find((t) => /People/.test(t.textContent || "")) || null);
+  await sleep(300);
+  const ppl = scr().textContent || "";
+  check("its People tab starts with both codes, before the people",
+    ppl.indexOf("KITAB-42") > -1 && ppl.indexOf("QALAM-17") > -1 && ppl.indexOf("QALAM-17") < ppl.indexOf("Who is in it"),
+    ppl.slice(0, 200));
+  const fold = [...scr().querySelectorAll('[data-el="person-fold"] [aria-expanded]')][0];
+  if (fold && fold.getAttribute("aria-expanded") !== "true") click(fold);
+  await sleep(200);
+  check("and a person opens to their private sign-in link and New sign-in key",
+    /Private sign-in link for Omar/.test(scr().textContent || "") && (scr().textContent || "").includes("/lingua#key=amber-river-lamp-42") &&
+      [...scr().querySelectorAll("button")].some((b) => (b.textContent || "").trim() === "New sign-in key"),
+    (scr().textContent || "").slice(0, 240));
+  click([...scr().querySelectorAll('[role="tab"]')].find((t) => /Exercises/.test(t.textContent || "")) || null);
+  await sleep(400);
+  check("its Exercises tab is Teaching's choice of what students are asked",
+    /With translation/.test(scr().textContent || "") && /No translation/.test(scr().textContent || ""),
+    (scr().textContent || "").slice(0, 200));
+  r.unmount();
+  host.remove();
+  adminOverviewReply = null;
+  check("nothing went wrong on a course in Admin", errors.length === adminBefore, errors.slice(adminBefore).join("\n"));
 }
 
 report();

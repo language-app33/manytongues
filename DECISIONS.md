@@ -10714,3 +10714,27 @@ sign-in: `admin-org-admins` drops it as it adds them. Until 0.783 the
 link was refused and dropped only when next used, which did the same job
 for teachers because a refused link was the only kind left.
 
+
+## A course in Admin is laid out as in Teaching (0.785)
+
+Admin's course screen was one long form (name and language, both codes,
+the roster, Delete at the foot); Teaching's was the name in the bar, a
+summary line, and Modules / People / Exercises. The owner chose the same
+three tabs (1a), Modules to look at rather than change (2a), Rename /
+Change language / Delete in the three dots (3a), both codes at the top of
+People (4a), and a person opening to their sign-in link and New sign-in
+key (5a).
+
+- `CourseSettings` keeps its name and its callers; it now draws Teaching's
+  head (`course-head`, `at-namedhead`) and `Tabs`. The Modules tab reads
+  `pathUnits` over the overview's `decks`, with plain `Tile`s and no
+  `onOpen`: an administrator who teaches the course changes it in Teaching.
+- The confirm for a new key is `newKeyAsk`, shared with `PersonActions`, so
+  the two places ask the same question. `RosterRow` takes `open` so a row
+  whose person just had a key made opens by itself, as People's tile does.
+- Exercises is `PracticeSection` over the course's **published** cards,
+  fetched with `deck-cards` (one request per module) when the tab is first
+  opened, because the overview carries no cards. Teaching passes the
+  teacher's cards, drafts included, so the "would leave N cards with no
+  question" count can differ by the drafts. The server already allowed an
+  administrator to save it (`iManage`).

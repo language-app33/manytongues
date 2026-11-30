@@ -2621,6 +2621,12 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
 .at-flag.warn { color: var(--rose); border-color: var(--rose-soft); }
 .at-tag.sm { font-size:10px; padding:1px 7px; border-width:1px; }
 .at-item:last-child { border-bottom:0; }
+/* A person who opens, in a course's list of who is in it (0.785): a row
+   like .at-item, padded off the list's rounded edge, which clipped the
+   name's first letter on a phone. */
+.at-screen.cardform .at-list > .at-formtile { margin:0; padding:10px 12px;
+  border-bottom:2px solid var(--line); background: var(--surface); }
+.at-screen.cardform .at-list > .at-formtile:last-child { border-bottom:0; }
 .at-item .grow { flex:1; min-width:0; }
 .at-item .ar { font-family: var(--sfont); font-size:calc(21px * var(--sscale, 1)); font-weight:700; direction: var(--sdir); unicode-bidi:isolate; line-height:calc(1.45 * var(--sleading, 1)); }
 .at-item .lat { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--muted); }
