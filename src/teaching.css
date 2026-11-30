@@ -252,10 +252,6 @@
 .at-practiceoff { flex:0 0 100%; font-size:12px; color: var(--muted); }
 .at-practicerow.off .at-practicetitle, .at-practicerow.off .at-practicenote { color: var(--muted); }
 .at-practicetick { width:22px; height:22px; accent-color: var(--jade); cursor:pointer; }
-/* A setting that is deliberately hard to change. */
-.at-lockrow { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.at-lockname { display:inline-flex; align-items:center; gap:8px; font-size:15px;
-  font-weight:700; color: var(--ink); }
 /* ---- a subsection inside a section ----
 
    A block is not one run of fields. What is drilled, what is only written

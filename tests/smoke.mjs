@@ -377,7 +377,7 @@ let whoamiAs = null;
 const whoamiKeys = new Map();
 /* Saves the stub takes, where a walk turns them on — see save-card below. */
 /* What Admin's overview answers, for the Admin course screen (0.785). */
-let adminOverviewReply = null;
+let adminOverviewReply = /** @type {any} */ (null);
 let takeSaves = false;
 /* A walk's own answer to a save, where it needs the server to fail, be
    unreachable or refuse (0.580): a function of the request, or null. */
