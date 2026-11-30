@@ -856,7 +856,7 @@ export interface User {
   orgs?: { id: string; slug: string; name: string; logo: string; colour: string; runs?: boolean }[];
   /** False until the person has ticked that their key is saved (0.544). Absent: saved. */
   keySaved?: boolean;
-  /** Teaches, runs a space or is the App admin: key only, no sign-in link (0.638). Worked out by the server, never stored. Absent from an older server: treat as key only. */
+  /** Runs a space or is the App admin: key only, no sign-in link (0.638; teaching no longer counts since 0.783). Worked out by the server, never stored. Absent from an older server: treat as key only. */
   keyOnly?: boolean;
   /** A student's own sign-in link code (0.640): not their key, but signs in wherever it does. "" when they have none. */
   linkKey?: string;

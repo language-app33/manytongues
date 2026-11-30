@@ -16344,7 +16344,7 @@ export default function ArabicTrainer() {
       <div className={`at ${settings.theme || "auto"}`}>
         {/* Its own way to say something, since the provider further down
             is not reached before sign-in: the key and link shown on
-            creating an account confirm their Copy (0.783). */}
+            creating an account confirm their Copy (0.784). */}
         <SnackbarProvider show={snack.show}>
         <React.Suspense fallback={<ChunkFallback />}>
           <Onboarding
@@ -21871,7 +21871,7 @@ function Guide() {
 function AccountPanel({ me, onRename, children }: { me: User & { key: string }; onRename: (name: string) => void; children?: React.ReactNode }) {
   const [showKey, setShowKey] = useState(false);
   const [copied, setCopied] = useState(false);
-  /* A student's private sign-in link (0.638): built here from the key, never sent anywhere. */
+  /* A student's or teacher's private sign-in link (0.638, 0.783): built here from the key, never sent anywhere. */
   const [showLink, setShowLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const link =

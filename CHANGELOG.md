@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.783 — 30 November 2026
+## 0.784 — 30 November 2026
 
 **Every Copy button now says it worked.** A short message appears at the
 foot of the screen, such as "Sign-in key copied". This covers the sign-in key
@@ -23,6 +23,35 @@ hand. Before, nothing happened.
 
 Still to check by hand: on a real phone, copying the sign-in key from the
 account menu and a course code from Teaching, and seeing the message.
+
+## 0.783 — 30 November 2026
+
+**Teachers now have a private sign-in link too, as students do.** Opening
+it signs them in with nothing to type. Only space admins and the App admin
+still sign in with their key alone.
+
+- **Teachers** see their link on their account page under "Show my link",
+  and on "Keep this somewhere safe" when they join with a teacher's code.
+- **Admins** see a teacher's link in their tile on People, on a course's
+  people and in Super admin's list of everyone, by the same rule as a
+  student's. Adding a teacher, or giving one a new key, shows it under the
+  key.
+- **A student made a teacher keeps the link they have.** Teachers who had
+  none get one the first time an admin opens a list they are on, or the
+  next time they open the app.
+- **Someone made a space admin loses their link at once**, and signs in
+  with their key from then on. Someone who teaches and runs a space has
+  no link.
+
+The trade-off: a forwarded teacher link lets whoever has it act as that
+teacher, editing their courses and seeing their students' progress. Giving
+the teacher a new key ends the old link.
+
+To check by hand, on beta: as a space admin, open a teacher in People;
+their link shows. Open it in a private window: you are in as them. As that
+teacher, open your account page: "Show my link" is there. Give the teacher
+a new key: the old link no longer works. Make a teacher a space admin in
+Super admin: their link stops working and their key still does.
 
 ## 0.782 — 30 November 2026
 
