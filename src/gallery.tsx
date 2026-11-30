@@ -250,6 +250,7 @@ const PLACES: Record<string, [string, string]> = {
   AddCardsScreen: [TEACH, "Add cards · a list of new cards, checked and published"],
   QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],
   InviteClass: [TEACH, "A course's People · Invite your class"],
+  FirstStepsBlock: [TEACH, "Teaching's Home · first steps for a new teacher"],
   PictureViewer: [TEACH, "Reading a card · its pictures full screen, swiped through"],
   PictureRow: [TEACH, "Reading a card · a row of its pictures, each opening full screen"],
   HeroKind: [TEACH, "Reading a card · the grey line under the word: what it is and its grammar"],

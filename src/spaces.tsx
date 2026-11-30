@@ -11,6 +11,8 @@ import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, r
 import type { Row } from "./add-cards.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
+import { dayOf, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
+import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
@@ -7715,6 +7717,58 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
 }
 
 /* ------------------------------------------------------------------
+   First steps (0.789)
+
+   On Teaching's Home, above To do, for a teacher getting a class going:
+   four rows, the first already done — the owner's 4a, 11a, 12a and 3d.
+   When all four are done, one line for the rest of the day. Outside the
+   To do section on purpose: that one holds no box and no green button.
+   ------------------------------------------------------------------ */
+function FirstStepsBlock({ name, courseTitle, mode, done, label2, step3Open, onStep, onHide }: {
+  name: string;
+  courseTitle: string;
+  mode: "list" | "done-line";
+  done: boolean[];
+  label2: string;
+  step3Open: boolean;
+  onStep: (n: number) => void;
+  onHide: () => void;
+}) {
+  if (mode === "done-line") {
+    return (
+      <section className="at-section at-firststeps" data-el="first-steps">
+        <p className="at-fsdoneline"><Icon name="check" size={18} /> Your class is set up.</p>
+      </section>
+    );
+  }
+  const rows = [`You're in ${courseTitle}`, label2, "Try it as a student", "Invite your class"];
+  const count = done.filter(Boolean).length;
+  return (
+    <section className="at-section at-coursesection at-firststeps" data-el="first-steps">
+      <h3 className="at-sectionhead">{name ? `Welcome, ${name}` : "Welcome"}</h3>
+      <div className="at-fshead">
+        <span className="at-fscount">{`Get your class going \u00b7 ${count} of 4`}</span>
+        <button type="button" className="at-fshide" onClick={onHide}>Hide</button>
+      </div>
+      <div className="at-fslist">
+        {rows.map((text, i) => {
+          const n = i + 1;
+          const shut = n === 3 && !step3Open;
+          return (
+            <button type="button" key={n} className={`at-fsrow${done[i] ? " done" : ""}`} data-el="first-step" data-step={String(n)}
+              disabled={shut} aria-label={done[i] ? `${text}, done` : text} onClick={() => onStep(n)}>
+              <span className="at-fstick" aria-hidden="true">{done[i] ? <Icon name="check" size={16} /> : null}</span>
+              <span className="at-fstext">{text}</span>
+              {!done[i] && !shut ? <span className="at-fsgo" aria-hidden="true"><Icon name="chevronDown" size={16} /></span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------
    Invite your class (0.788)
 
    The course's invite link, to share or copy, and its student code; under
@@ -7789,7 +7843,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
   );
 }
 
-export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, resume, onResend, onClose, personalOnly = false }: {
+export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
       address rather than their own. */
@@ -7813,6 +7867,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   onTryStudent?: (plan: { items: any[]; modules?: Module[]; practice?: CoursePractice | null; back?: any }) => boolean;
   /** The course's invite link or code was shared or copied (0.788). */
   onInvited?: (courseId: string) => void;
+  /** First steps on Home (0.789): what the device remembers of them, kept by the app. */
+  firstSteps?: FirstStepsKept;
+  /** Brought back from the You menu. */
+  firstStepsForced?: boolean;
+  onFirstSteps?: (patch: Partial<FirstStepsKept>) => void;
+  onHideFirstSteps?: () => void;
+  /** Told whether there is a course to have them for, and whether they show. */
+  onFirstStepsShown?: (state: { hasCourse: boolean; showing: boolean }) => void;
   resume?: { cardId?: string; tab?: string; deckId?: string | null; courseId?: string | null; unitCourse?: string | null } | null;
   /* Sends a recording the server lacks from this device, where the device
      still has it. True when it went up. */
@@ -7901,6 +7963,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       .map((d) => ({ ...d, cardIds: allCards.filter((c) => (c.decks || []).includes(d.id)).map((c) => String(c.id)) }));
   };
   const [allCards, setCards] = useState<Card[]>(last ? last.cards : []);
+  /* Whether the server has answered since this opened (0.789): until it
+     has, the courses are what was kept, and may predate their students. */
+  const [pulled, setPulled] = useState(false);
   const cards = useMemo(() => allCards.filter((c) => !!c.personal === mineSide), [allCards, mineSide]);
   /*
    * Try it as a student (0.787): the cards a student of these decks gets
@@ -8152,6 +8217,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       setMissingClips(fresh.missingClips);
       /* Part of it may have failed while the rest arrived. */
       if (!fresh.failed) {
+        setPulled(true);
         reach.ok();
         setError("");
       } else if (!background) {
@@ -8822,6 +8888,52 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * badge on Home while the teacher is in My space, whose cards students
    * never see.
    */
+  /*
+   * First steps (0.789), about the first course on Home. Whether its cards
+   * reach students is the trial's rule (trialCards), so "Add your first
+   * cards" is ticked by exactly what "Try it as a student" can ask.
+   */
+  const stepCourse = !mineSide && !personalOnly && firstSteps ? onCourses[0] : undefined;
+  const stepModules = stepCourse
+    ? allModules.filter((d) => !d.personal && ((d.courses || []).some((l) => l.courseId === stepCourse.id) || (stepCourse.path || []).includes(d.id)))
+    : [];
+  const stepReaching = !!stepCourse && trialCards(stepModules, allCards, [stepCourse]).length > 0;
+  const steps = firstSteps ? stepsFor({ kept: firstSteps, hasReachingCards: stepReaching }) : null;
+  const stepsToday = dayOf(new Date());
+  /* Not shown for the first time off what was kept from an earlier visit:
+     the courses then may not yet show the students they have now. */
+  const stepsMode = firstSteps && steps && (pulled || firstSteps.seen || firstStepsForced)
+    ? firstStepsShow({
+      kept: firstSteps,
+      hasCourse: !!stepCourse,
+      anyCourseHasStudents: courses.some((c) => (c.students || []).length > 0),
+      forced: firstStepsForced,
+      today: stepsToday,
+      allDone: steps.count === 4,
+    })
+    : "none";
+  const stepsListed = stepsMode === "list" ? (stepCourse as Course).id : "";
+  const stepsDone = !!steps && steps.count === 4;
+  /* Remembered as they happen: that the list was seen here (and whether a
+     colleague had filled the course by then), and the day it was finished. */
+  useEffect(() => {
+    if (!onFirstSteps || !firstSteps || !stepCourse) return;
+    if (stepsMode === "list" && !firstSteps.seen) onFirstSteps({ seen: true, ...(stepReaching ? { filledAtFirst: true } : {}) });
+    if (stepsDone && !firstSteps.finishedOn && (stepsMode !== "none" || firstSteps.seen)) onFirstSteps({ finishedOn: stepsToday });
+  }, [onFirstSteps, firstSteps, stepCourse, stepsMode, stepReaching, stepsDone, stepsToday]);
+  useEffect(() => {
+    if (onFirstStepsShown) onFirstStepsShown({ hasCourse: !!(firstSteps && !mineSide && !personalOnly && onCourses.length), showing: stepsMode === "list" });
+  }, [onFirstStepsShown, firstSteps, mineSide, personalOnly, onCourses.length, stepsMode]);
+  /* "Show first steps" from the You menu: Home, where they are. */
+  useEffect(() => {
+    if (firstStepsForced) {
+      setSide("space");
+      setTab("courses");
+      setCourseView(null);
+      setOpenModule(null);
+    }
+  }, [firstStepsForced]);
+
   const todo: { key: string; icon: string; text: string; course?: string; module?: string }[] | null = useMemo(() => {
     if (mineSide || personalOnly) return null;
     const out: { key: string; icon: string; text: string; course?: string; module?: string }[] = [];
@@ -8829,6 +8941,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        modules with no card. Getting a course started comes before
        anything else on the list. */
     for (const c of onCourses) {
+      /* Said by First steps while they show, not twice (0.789). */
+      if (c.id === stepsListed) continue;
       const held = allModules.filter((d) => !d.personal && (d.courses || []).some((l) => l.courseId === c.id));
       if (!held.length)
         out.push({ key: `start:${c.id}`, icon: "folder", course: c.id,
@@ -8859,7 +8973,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (twoMeanings.length > 0)
       out.push({ key: "meanings", icon: "cards", text: `${plural(twoMeanings.length, "card")} ${twoMeanings.length === 1 ? "has" : "have"} more than one meaning.` });
     return out;
-  }, [mineSide, personalOnly, lostCards, waitingOn, importedWaiting, allModules, onCourses, twoMeanings]);
+  }, [mineSide, personalOnly, lostCards, waitingOn, importedWaiting, allModules, onCourses, twoMeanings, stepsListed]);
   const [todoKept, setTodoKept] = useState(0);
   useEffect(() => {
     if (todo) setTodoKept(todo.length);
@@ -12340,7 +12454,38 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               busy={busy}
               error={error}
               /* No To do until there is a course to teach (0.695). */
-              top={todo && onCourses.length ? (
+              top={(stepsMode !== "none" && stepCourse && steps) || (todo && onCourses.length) ? (
+                <>
+                {stepsMode !== "none" && stepCourse && steps ? (
+                  <FirstStepsBlock
+                    name={String(account.displayName || "").trim().split(/\s+/)[0] || ""}
+                    courseTitle={stepCourse.title}
+                    mode={stepsMode}
+                    done={steps.done}
+                    label2={steps.label2}
+                    step3Open={steps.step3Open}
+                    onHide={() => onHideFirstSteps && onHideFirstSteps()}
+                    onStep={(n) => {
+                      const c = stepCourse;
+                      setSide("space");
+                      if (n === 1 || (n === 2 && firstSteps && firstSteps.filledAtFirst)) {
+                        setCourseView(c.id);
+                      } else if (n === 2) {
+                        /* Into the course's one deck while it is empty, else a new deck. */
+                        const decks = stepModules.filter((d) => !isPathUnit(d) && !d.set);
+                        const only = decks.length === 1 && stepModules.length === 1 && !(decks[0].cardIds || []).length ? decks[0] : null;
+                        setAddingCards(only ? { deckId: only.id, courseId: c.id } : { courseId: c.id });
+                      } else if (n === 3) {
+                        if (steps.step3Open) tryStudent(stepModules, [c], { tab: "courses" }, c);
+                      } else {
+                        setCourseView(c.id);
+                        setCourseTab("people");
+                        setInviting(c.id);
+                      }
+                    }}
+                  />
+                ) : null}
+                {todo && onCourses.length ? (
                 <TodoSection
                   items={todo}
                   actionsOf={(item) => {
@@ -12389,6 +12534,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     return [];
                   }}
                 />
+                ) : null}
+                </>
               ) : null}
               emptyLead={courses.length ? "None of your courses is in the languages switched on. The language button at the top brings the others back." : undefined}
               /* Join as a button at the foot of My courses and a panel

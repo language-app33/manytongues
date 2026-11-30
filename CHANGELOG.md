@@ -8,6 +8,40 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.789 — 30 November 2026
+
+**A new teacher now finds their first steps on Home.** Above To do, under
+"Welcome, Maya", a short list says how to get a class going, with how
+many are done ("Get your class going · 1 of 4"):
+
+1. **You're in Arabic 101** — already ticked. Tapping it opens the course.
+2. **Add your first cards** — opens Add cards for the course. Ticked once
+   a card in the course reaches students. Where a colleague had already
+   filled the course, it reads "Look at what's in your course" instead.
+3. **Try it as a student** — starts a trial of the course. It waits until
+   there are cards to try, and is ticked once a question has been
+   answered.
+4. **Invite your class** — opens the invite screen. Ticked once the link
+   or the code has been shared or copied.
+
+- When all four are done, the list becomes one line, "Your class is set
+  up.", for the rest of the day, and then goes.
+- **"Hide"** takes it away at once. "Show first steps" in the You menu,
+  in Teaching, brings it back with its ticks.
+- While the list shows, To do does not also say the course has no
+  modules or no cards.
+- It is shown only to a teacher with a course, and not on its own to one
+  whose courses already have students — so an established teacher
+  signing in on a new phone does not get it.
+
+The trade-off: the ticks are remembered on the device, not the account,
+so a teacher who switches phones half way starts the list again there
+(unless their course has students by then).
+
+To check by hand, on beta: as an admin, add a new teacher to an empty
+course and open their link on a real phone; go through the four steps;
+hide the list and show it again from the You menu.
+
 ## 0.788 — 30 November 2026
 
 **Teachers can now invite their class with a link.** A green "Invite your

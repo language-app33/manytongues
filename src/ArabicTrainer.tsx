@@ -374,6 +374,9 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
+import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
+import type { Kept as FirstStepsKept } from "./first-steps.ts";
+import { KEPT_PREFIX as ADD_CARDS_PREFIX } from "./add-cards.ts";
 import { allMapped, counts, ofSkill, skillOf, WORD_SKILL_MAP } from "./word-skills.ts";
 import type { Skill } from "./word-skills.ts";
 import type { CoursePractice } from "./course-practice.ts";
@@ -11307,7 +11310,10 @@ function forgetTeaches() {
     const gone: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith(TEACHES_PREFIX) || k === "arabic-trainer-teaches" || k === TEACHES_IN_KEY)) gone.push(k);
+      /* And a teacher's first steps and Add cards lists (0.789): whoever
+         signs in next is not them. */
+      if (k && (k.startsWith(TEACHES_PREFIX) || k === "arabic-trainer-teaches" || k === TEACHES_IN_KEY ||
+        k.startsWith(FIRST_STEPS_PREFIX) || k.startsWith(ADD_CARDS_PREFIX))) gone.push(k);
     }
     for (const k of gone) localStorage.removeItem(k);
   } catch (e) {
@@ -11643,6 +11649,43 @@ export default function ArabicTrainer() {
      everyone else in their own. Named once, so the corner menu and
      Teaching cannot disagree about it. */
   const shownSpace = account && account.admin && addressSpace ? addressSpace : accountOrg || null;
+  /*
+   * First steps on Teaching's Home (0.789): what this device remembers of
+   * them, per account and space, and whether "Show first steps" brought
+   * them back. Held here, above both Teaching and the You menu, which
+   * both act on them. Kept in memory as well, so a device that will not
+   * store them still ticks for as long as the app is open.
+   */
+  const stepsHandle = account ? account.handle : "";
+  const stepsKey = firstStepsKey((shownSpace && (shownSpace as { id?: string }).id) || "", TRIAL);
+  const stepsMem = useRef<Record<string, Partial<FirstStepsKept>>>({});
+  const [stepsBump, setStepsBump] = useState(0);
+  const firstSteps: FirstStepsKept = useMemo(() => {
+    let kept: FirstStepsKept = { handle: stepsHandle };
+    try {
+      kept = readFirstSteps(localStorage.getItem(stepsKey), stepsHandle);
+    } catch {
+      /* No storage: what is in memory below is all there is. */
+    }
+    return { ...kept, ...(stepsMem.current[`${stepsKey}|${stepsHandle}`] || {}), handle: stepsHandle };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepsKey, stepsHandle, stepsBump]);
+  const patchSteps = useCallback((patch: Partial<FirstStepsKept>) => {
+    if (!stepsHandle) return;
+    const id = `${stepsKey}|${stepsHandle}`;
+    stepsMem.current[id] = { ...(stepsMem.current[id] || {}), ...patch };
+    try {
+      const now = readFirstSteps(localStorage.getItem(stepsKey), stepsHandle);
+      localStorage.setItem(stepsKey, JSON.stringify({ ...now, ...patch, handle: stepsHandle }));
+    } catch {
+      /* Private browsing, or no room: kept in memory for this visit. */
+    }
+    setStepsBump((n) => n + 1);
+  }, [stepsKey, stepsHandle]);
+  const [stepsForced, setStepsForced] = useState(false);
+  /* What Teaching says of them, for the You menu: whether there is a
+     course to have steps for, and whether the list is on screen. */
+  const [stepsShown, setStepsShown] = useState<{ hasCourse: boolean; showing: boolean }>({ hasCourse: false, showing: false });
   const [inviteSetAside, setInviteSetAside] = useState(false);
   /* Joining another space from its invitation (memberships). */
   const [joinBusy, setJoinBusy] = useState(false);
@@ -13044,6 +13087,8 @@ export default function ArabicTrainer() {
   const [trialBack, setTrialBack] = useState<any>(null);
   /* Told when a question of Try it as a student is answered (0.787). */
   const onTriedRef = useRef<(() => void) | null>(null);
+  /* A question of Try it as a student answered ticks its first step (0.789). */
+  onTriedRef.current = firstSteps.tried ? null : () => patchSteps({ tried: true });
   const items = data.items;
   /* Questions answered on a typical recent day, which sizes how many words
      may be in hand — see inHandFor. Read off the log every answer already
@@ -18479,6 +18524,15 @@ export default function ArabicTrainer() {
               onLangChoices={reportTeachChoices}
               onTry={tryExercise}
               onTryStudent={tryAsStudent}
+              onInvited={() => { if (!firstSteps.invited) patchSteps({ invited: true }); }}
+              firstSteps={firstSteps}
+              firstStepsForced={stepsForced}
+              onFirstSteps={patchSteps}
+              onHideFirstSteps={() => {
+                setStepsForced(false);
+                patchSteps({ hidden: true });
+              }}
+              onFirstStepsShown={setStepsShown}
               /* Read once, as this mounts. Cleared on the way out so that
                  opening Teaching again tomorrow is opening Teaching, not
                  reopening whatever was last tried. */
@@ -18753,6 +18807,12 @@ export default function ArabicTrainer() {
             }
             onSettings={() => setScreen("settings")}
             onGuide={() => setScreen("guide")}
+            onShowFirstSteps={space === "teach" && stepsShown.hasCourse && !stepsShown.showing
+              ? () => {
+                patchSteps({ hidden: false });
+                setStepsForced(true);
+              }
+              : undefined}
             onFeedback={account ? () => setSharing(true) : undefined}
           />
         </div>
@@ -22484,7 +22544,7 @@ function AppVersion() {
   );
 }
 
-function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSettings, onGuide, onFeedback, spaceShown }: {
+function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSettings, onGuide, onShowFirstSteps, onFeedback, spaceShown }: {
   account: User | null;
   /** The space you are in, as one quiet line at the top (0.543, 0.576),
       for somebody with no line at the top of the page to say it. */
@@ -22500,6 +22560,8 @@ function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSett
   onCourses?: () => void;
   onSettings: () => void;
   onGuide: () => void;
+  /** Teaching's first steps brought back to Home (0.789), where they are hidden or done. */
+  onShowFirstSteps?: () => void;
   /** Share feedback about the app (0.552), for anyone signed in. */
   onFeedback?: () => void;
 }) {
@@ -22575,6 +22637,21 @@ function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSett
             </span>
             <span className="at-clinetext">How it works</span>
           </button>
+          {onShowFirstSteps && (
+            <button
+              className="at-cline at-cbig"
+              data-el="show-first-steps"
+              onClick={() => {
+                setOpen(false);
+                onShowFirstSteps();
+              }}
+            >
+              <span className="at-cico">
+                <Icon name="check" size={22} />
+              </span>
+              <span className="at-clinetext">Show first steps</span>
+            </button>
+          )}
           {onFeedback && (
             <button
               className="at-cline at-cbig"

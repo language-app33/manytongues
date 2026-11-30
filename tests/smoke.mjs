@@ -353,6 +353,8 @@ let allDraft = false;
 /* Who has joined the stub's course, by handle (0.788). */
 /** @type {string[]} */
 let joinedStudents = [];
+/* A teacher with one course and nothing in it (0.789). */
+let emptyTeacher = false;
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -600,6 +602,8 @@ const fakeFetch = async (input, opts = {}) => {
         ],
       });
     }
+    if (action === "my-decks" && emptyTeacher) return json({ ok: true, decks: [] });
+    if (action === "my-cards" && emptyTeacher) return json({ ok: true, cards: [] });
     if (action === "my-decks") {
       return json({
         ok: true,
@@ -14379,6 +14383,85 @@ const openPronounTables = async () => {
     host.remove();
   }
   check("and nothing threw trying as a student", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
+/* ---- First steps on Teaching's Home (0.789) ----
+   A teacher whose one course is empty sees them, 1 of 4, in place of the
+   To do row for that course; Hide puts the row back; the You menu brings
+   them back; Home's count matches what To do shows. A course that already
+   has a student keeps them away. */
+{
+  const before = errors.length;
+  const openHome = async () => {
+    localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    }));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    r.render(React.createElement(App));
+    await sleep(1500);
+    if (!host.querySelector(".at-screen.bare")) {
+      click(host.querySelector('[data-el="where-you-are"]'));
+      await sleep(200);
+      click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+      await sleep(900);
+    }
+    click([...host.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home\d*$/.test((b.textContent || "").trim())) || null);
+    await sleep(500);
+    return { host, r };
+  };
+  const forget = () => {
+    for (const k of [...Array(localStorage.length).keys()].map((i) => localStorage.key(i) || "")) {
+      if (k.startsWith("arabic-trainer:first-steps:")) localStorage.removeItem(k);
+    }
+  };
+  const block = () => document.querySelector('[data-el="first-steps"]');
+  const rows = () => [...document.querySelectorAll('[data-el="first-step"]')];
+  const todoKeys = () => [...document.querySelectorAll('[data-el="todo"] [data-el="todo-item"]')].map((el) => el.getAttribute("data-todo") || "");
+  const badge = () => ((([...document.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home/.test((b.textContent || "").trim())) || {}).textContent) || "").trim().replace(/^Home/, "");
+  forget();
+  emptyTeacher = true;
+  {
+    const { host, r } = await openHome();
+    const said = ((block() || {}).textContent || "").replace(/\s+/g, " ");
+    check("a teacher with one empty course sees First steps, 1 of 4, with Hide",
+      !!block() && /Welcome, /.test(said) && /Get your class going · 1 of 4/.test(said) && /Hide/.test(said) && rows().length === 4 &&
+        rows()[0].classList.contains("done") && !rows()[1].classList.contains("done") && /You're in Arabic 101/.test(rows()[0].textContent || "") &&
+        /Add your first cards/.test(rows()[1].textContent || "") && /** @type {any} */ (rows()[2]).disabled,
+      said.slice(0, 200) || "(no block)");
+    check("and the block is not inside To do, and To do has no row for that course",
+      !!block() && !block()?.closest('[data-el="todo"]') && !todoKeys().some((k) => /^(start|fill):c1$/.test(k)), todoKeys().join(" | "));
+    check("and Home's count matches the rows To do shows",
+      (badge() === "" && todoKeys().length === 0) || badge() === String(todoKeys().length), `${badge()} · ${todoKeys().join(" | ")}`);
+    click(block() ? [...(block() || document).querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Hide") || null : null);
+    await sleep(400);
+    check("Hide takes the block away, and To do's row for the course comes back",
+      !block() && todoKeys().includes("start:c1"), todoKeys().join(" | ") || "(no To do)");
+    check("and Home's count follows", badge() === String(todoKeys().length), `${badge()} · ${todoKeys().length}`);
+    click(document.querySelector(".at-cornerbtn"));
+    await sleep(250);
+    const item = /** @type {any} */ (document.querySelector('[data-el="show-first-steps"]'));
+    check("the You menu then offers Show first steps", !!item, "(no item)");
+    click(item);
+    await sleep(500);
+    check("and it brings the block back, with its ticks",
+      !!block() && /1 of 4/.test((block() || {}).textContent || "") && !todoKeys().includes("start:c1"),
+      ((block() || {}).textContent || "(no block)").slice(0, 120));
+    r.unmount();
+    host.remove();
+  }
+  forget();
+  emptyTeacher = false;
+  joinedStudents = ["rana-1"];
+  {
+    const { host, r } = await openHome();
+    check("a teacher whose course already has a student is not shown First steps", !block(), ((block() || {}).textContent || "").slice(0, 80));
+    r.unmount();
+    host.remove();
+  }
+  joinedStudents = [];
+  check("and nothing threw on First steps", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
 /* ---- a course's path, in Teaching (0.616) ----

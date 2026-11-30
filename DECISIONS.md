@@ -10852,3 +10852,38 @@ the invite screen as students join, names only (8a).
   course.
 - **`onInvited`** is called when the link or code is shared or copied;
   0.789's first steps use it.
+
+## First steps on Home (0.789)
+
+**30 November 2026** · `src/first-steps.ts`, `FirstStepsBlock` in `src/spaces.tsx`, state in `ArabicTrainer`
+
+The owner chose a short list of first steps on Home with the first
+already done (4a); "Invite your class" ticked by sharing or copying the
+link (11a); a small Hide, and a way to show it again (12a); nothing said
+about the sign-in key or link (3d).
+
+- **Kept on the device**, one value per account and space with the handle
+  inside (`MATERIAL_KEY`'s pattern), and in memory too, so a device that
+  refuses storage still ticks for the visit. Not in the synced settings,
+  which are merged whole, last writer wins. Cleared on sign-out with the
+  teaching flags, as are Add cards' kept lists, which until now outlived
+  a sign-out.
+- **Held in `ArabicTrainer`**, above Teaching and the You menu, which both
+  act on it; Teaching reports whether there is a course and whether the
+  list is on screen, and the You menu offers "Show first steps" from that.
+  Tried is set where a walking trial's answer is graded; invited by the
+  invite screen's `onInvited`.
+- **"Reaches students" is the trial's rule** (`trialCards`), not a second
+  one, so row 2 is ticked by exactly what row 3 can ask.
+- **When it shows** (`shows`): a course; then not if hidden, not after the
+  day it was finished, and not if any course already has a student —
+  unless the list was seen on this device before, so a student joining
+  half way through does not take it away from the teacher using it.
+  "Show first steps" shows it whatever.
+- **Outside To do**, which the smoke walk holds to no box and no green
+  button. To do leaves out its "no modules" and "no cards" rows for the
+  course while the list shows, inside the same `useMemo`, so Home's count
+  in the bar counts what is shown.
+- **Done is one line at once**: the fourth tick usually happens on the
+  invite screen, so coming back to Home finds "Your class is set up."
+  rather than "4 of 4".

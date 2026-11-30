@@ -148,6 +148,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["back-to-teaching", "In place of Keep going and Done at the end of Try it as a student: back to the deck or course it was started from (0.787).", "Back to teaching"],
   ]],
   [SPACES, [
+    ["show-first-steps", "In the You menu, in Teaching only: brings a teacher's first steps back to Home, with their ticks, once they were hidden or finished (0.789).", "Show first steps"],
     ["where-you-are", "The button at the right of every tab's title, and of the app's name on Home (0.601, 0.670): the place, the mode and the languages once some are off; on a phone the languages are left to the sheet. It opens the sheet that changes them. Not there for someone with nothing to choose.", "Lingua · Teaching · Arabic only"],
     ["where-place", "A row of the sheet behind where you are: Super admin, All your spaces, or one of your spaces. Beside each space's name, Learn, Teach and Admin, as far as you can do each there; a space where you only learn has none, and its name takes you to learn there.", "Main · Learn Teach"],
     ["stranded", "The page someone sees when they have no space to open: suspended in, removed from or gone from each of theirs, with a box for an invitation link or a course code.", "You're suspended in Lingua."],
