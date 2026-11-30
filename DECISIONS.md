@@ -10738,3 +10738,54 @@ key (5a).
   teacher's cards, drafts included, so the "would leave N cards with no
   question" count can differ by the drafts. The server already allowed an
   administrator to save it (`iManage`).
+
+## Add cards (0.786)
+
+**30 November 2026** · `src/add-cards.ts`, `AddCardsScreen` in `src/spaces.tsx`, `QuickRecord` in `src/card-editor.tsx`
+
+The first of four releases that get a new teacher going (the plan called
+them 0.785–0.788; 0.785 had already shipped, so they are 0.786–0.789).
+The owner chose a list of cards written at once, not one centred on
+translation (5a): each card may have a meaning, a description, a picture,
+a recording and, as a fifth, a transliteration (15a); all of a card's
+things on one screen (9a); one check screen, then published (10a); the
+card named for the teacher rather than asked (14a); the recording made in
+the card's row (16a).
+
+- **A row becomes a basic word card**, in the shape the editor saves one
+  (`rowToCard`), so it opens in the editor like any other. It goes up
+  through `sendOrKeep` one at a time, always with a status: a ready row
+  `{ status: "draft", publish: true }`, any other `{ status: "draft" }`. A
+  new card sent with no status is stored as published.
+- **Named automatically (14a) means not asked, and `name` stays empty.**
+  The plan had `name` set to the meaning or the word. In the code a name
+  is what the teacher says a card is: it takes the meaning's line on the
+  card's tile and gets a row in "What it is", and the editor leaves it
+  empty on every card but a verb. So a card from here is named by its
+  words, as one from the editor is; `rowName` names it only where a name
+  is wanted on this screen.
+- **The deck is made at the last moment**, when Publish is pressed, so a
+  list left unsent leaves no empty deck. A save stopped part way keeps the
+  deck it made (`addedDeck`), and trying again goes on into it.
+- **Kept on the device while written**, one list per space and target
+  (`keptKey`), with the handle inside as `MATERIAL_KEY` does. Offline,
+  Publish says so and sends nothing; a connection lost half way keeps the
+  cards already handed to the outbox, which sends them later, and says so.
+- **`QuickRecord`** is `RecordingScreen`'s begin, end and store for one
+  normal-speed take, in the same file so the private helpers are shared,
+  not copied. One row records at a time; closing the row or the screen
+  stops it and lets go of the microphone.
+- **A full screen draws twice** (in place, then at the app's root), so the
+  box to focus is held for a moment and whichever drawing of it comes last
+  takes the focus. And a focused box is scrolled clear of the pinned foot
+  and of an iPhone's keyboard: measured on an emulated phone, every other
+  new card's box was behind the Check button with the keyboard up.
+
+**The editor's rule, changed with it (the planner's decision 1):**
+`canSaveWord` accepts a non-blank description on a one-form word, where
+before it wanted English, a picture or a recording. A description is
+asked (`descriptionAsked`) on exactly such a card, so it is something to
+practise. The asterisk on English goes when a description is written.
+
+**Not built, on purpose:** sample decks, a QR code, a product tour, or a
+way for a teacher to start without an admin.

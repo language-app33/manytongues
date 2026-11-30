@@ -1,0 +1,177 @@
+/*
+ * Add cards (0.786): a list of cards written at once, each with what it
+ * can be asked about — its meaning, a description in the language, a
+ * picture, a recording, a transliteration — checked on one screen and
+ * then published. The owner's 5a, 9a, 10a, 14a, 15a and 16a; see
+ * DECISIONS.md, "Add cards".
+ *
+ * Pure, so the rules can be tested without a screen: what a row is, when
+ * it is ready, what the check screen says it has, how it is saved, how a
+ * pasted list becomes rows, and what a new deck is called.
+ */
+import type { Lang } from "./types.ts";
+import { dimValues, inScript } from "./languages.ts";
+import { storedDescription } from "./description.ts";
+import { MAX_IMAGES } from "./images.ts";
+
+/** One card being written: its word or phrase, and the five things it can have. */
+export type Row = {
+  id: string;
+  ar: string;
+  en: string;
+  desc: string;
+  lat: string;
+  images: string[];
+  clips: string[];
+};
+
+type LangLike = Pick<Lang, "id"> & Partial<Pick<Lang, "translitLabel" | "translitDrilled" | "script">>;
+
+const some = (v: unknown): boolean => String(v ?? "").trim() !== "";
+
+let made = 0;
+/** A row nobody has written in yet, with a name of its own for React and for focus. */
+export function blankRow(): Row {
+  made += 1;
+  return { id: `r${Date.now().toString(36)}${made.toString(36)}${Math.random().toString(36).slice(2, 6)}`, ar: "", en: "", desc: "", lat: "", images: [], clips: [] };
+}
+
+/** Whether a word or phrase is typed. Only such a row becomes a card. */
+export const hasWord = (row: Row): boolean => some(row.ar);
+
+/** Whether the transliteration is something a student is asked (Vietnamese's note is not). */
+const latAsked = (lang: LangLike): boolean => lang.translitDrilled !== false;
+
+/*
+ * Whether a row can be published: a word, and at least one thing to ask
+ * about it. A word alone supports no exercise a student could answer, so
+ * it is kept as a draft instead.
+ */
+export function rowReady(row: Row, lang: LangLike): boolean {
+  if (!hasWord(row)) return false;
+  return some(row.en) || some(row.desc) || row.images.length > 0 || row.clips.length > 0 || (some(row.lat) && latAsked(lang));
+}
+
+/** What the check screen says a row has, in lower case and a fixed order. */
+export function rowHas(row: Row, lang: LangLike): string[] {
+  const out: string[] = [];
+  if (some(row.en)) out.push("meaning");
+  if (some(row.desc)) out.push("description");
+  if (row.images.length) out.push("picture");
+  if (row.clips.length) out.push("recording");
+  if (some(row.lat)) out.push(String(lang.translitLabel || "Transliteration").toLowerCase());
+  return out;
+}
+
+/*
+ * What a row is called where a name is wanted (the owner's 14a: named for
+ * the teacher, never asked): its meaning if it has one, otherwise its word
+ * or phrase. One line, trimmed, at most 120 characters, as the server keeps
+ * a card's name.
+ */
+export function rowName(row: Row): string {
+  const from = some(row.en) ? row.en : row.ar;
+  return String(from || "").replace(/\s+/g, " ").trim().slice(0, 120);
+}
+
+/* Braces would make the server store the card as a sentence with blanks. */
+const noBraces = (s: string): string => String(s || "").replace(/\{\{|\}\}/g, "");
+
+/*
+ * The card a row is saved as: a basic word card, in the shape the card
+ * editor saves one (see `basicCard` and the editor's save in spaces.tsx),
+ * so a card made here opens in the editor exactly as one made there.
+ *
+ * Its `name` is left empty, as the editor leaves it on every card but a
+ * verb: a card's list tile and its "What it is" panel read a name as
+ * something the teacher said, and its words already name it (see
+ * DECISIONS.md, "Add cards").
+ */
+export function rowToCard(row: Row, lang: LangLike): Record<string, any> {
+  const main: Record<string, any> = {
+    ar: noBraces(row.ar).trim(),
+    en: noBraces(row.en).trim(),
+    lat: noBraces(row.lat).trim(),
+    clips: row.clips.slice(0, 1),
+    slowClips: [],
+    images: row.images.slice(0, MAX_IMAGES),
+    ...dimValues({}),
+    ...storedDescription({ desc: noBraces(row.desc) }),
+    ask: true,
+  };
+  return {
+    id: "",
+    lang: lang.id,
+    name: "",
+    forms: [main],
+    note: "",
+    category: "",
+    sentence: false,
+    drill: true,
+    examples: [],
+    uses: [],
+    fills: [],
+    ref: "",
+  };
+}
+
+/*
+ * A pasted list, one card per line: a tab splits a line into the word and
+ * its meaning, as a column copied from a spreadsheet arrives. Where the
+ * language has a script of its own and the columns are the wrong way round
+ * — the meaning first — they are swapped.
+ */
+export function rowsFromPaste(text: string, lang: LangLike): Row[] {
+  const lines = noBraces(String(text || "")).split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
+  return lines.map((line) => {
+    const cells = line.split("\t").map((c) => c.trim());
+    let word = cells[0] || "";
+    let meaning = cells[1] || "";
+    if (lang.script && meaning && !inScript(word, lang as Lang) && inScript(meaning, lang as Lang)) {
+      [word, meaning] = [meaning, word];
+    }
+    return { ...blankRow(), ar: word, en: meaning };
+  });
+}
+
+/** What a new deck is called: "Lesson 1", or the lowest Lesson N not taken. */
+export function nextDeckTitle(existingTitles: string[]): string {
+  const taken = new Set((existingTitles || []).map((t) => String(t || "").trim().toLowerCase()));
+  for (let n = 1; ; n++) if (!taken.has(`lesson ${n}`)) return `Lesson ${n}`;
+}
+
+/*
+ * The list kept on this device while it is written, so leaving the screen
+ * loses nothing. One value per target (a course, for a new deck, or a
+ * deck), and per space; whose it is is stored inside and checked, so
+ * signing in as somebody else never shows them the last person's list.
+ * Pictures and recordings are already on the device (putOrHold), so only
+ * their hashes are kept.
+ */
+export const KEPT_PREFIX = "arabic-trainer:add-cards:";
+export const keptKey = (org: string, target: string, trial = ""): string => `${KEPT_PREFIX}${org || "main"}:${target}${trial}`;
+
+export type KeptList = { handle: string; rows: Row[]; title?: string };
+
+/** A kept list read back: only the signed-in person's, and only rows of the right shape. */
+export function readKept(raw: string | null, handle: string): KeptList | null {
+  if (!raw || !handle) return null;
+  let held: any;
+  try {
+    held = JSON.parse(raw);
+  } catch {
+    /* Not ours, or cut short: as if nothing were kept. */
+    return null;
+  }
+  if (!held || held.handle !== handle || !Array.isArray(held.rows)) return null;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  const rows: Row[] = held.rows
+    .filter((r: any) => r && typeof r === "object")
+    .map((r: any) => ({ id: str(r.id) || blankRow().id, ar: str(r.ar), en: str(r.en), desc: str(r.desc), lat: str(r.lat), images: list(r.images), clips: list(r.clips) }));
+  return { handle, rows, ...(typeof held.title === "string" ? { title: held.title } : {}) };
+}
+
+/** Whether a list holds anything worth keeping. */
+export const worthKeeping = (rows: Row[]): boolean =>
+  rows.some((r) => some(r.ar) || some(r.en) || some(r.desc) || some(r.lat) || r.images.length > 0 || r.clips.length > 0);

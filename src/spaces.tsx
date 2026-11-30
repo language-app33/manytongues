@@ -5,7 +5,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, ImageScreen } from "./card-editor.tsx";
+import { CardEditor, ImageScreen, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { flushSync } from "react-dom";
+import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
+import type { Row } from "./add-cards.ts";
+import { MIN_PAIR_MATES } from "./chance.ts";
+import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { keyFromLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
@@ -109,7 +114,7 @@ import { fillerCards } from "./numbers/generate.ts";
 import { rangeChecks } from "./numbers/range.ts";
 import { personsOf } from "./verbs.ts";
 import { countedNouns, withNouns } from "./numbers/nouns.ts";
-import { noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
+import { isOffline, noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
 import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
 
 import { dismissDropped, droppedCards, lockedNote, sendCardMedia as sendWaitingMedia, sendWaitingCards, watchDropped } from "./send-waiting.ts";
@@ -181,6 +186,7 @@ import {
   useFreshSpace,
   useLiveRefresh,
   useSnackbar,
+  usePicture,
   useCopy,
   useRun,
   useReach,
@@ -6366,7 +6372,7 @@ function MoveUnits({ units, startId, busy, error, onApply, onClose }: {
   );
 }
 
-function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf, busy, saving, onOpen, onCreateUnit, onPublish, onEmptyPublish, onStartMove, onOpenForClass, onRemove, onDelete, onToggle, onCreateDeck }: {
+function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf, busy, saving, onOpen, onCreateUnit, onPublish, onEmptyPublish, onStartMove, onOpenForClass, onRemove, onDelete, onToggle, onCreateDeck, onAddCards }: {
   course: Course;
   /** The course's units in path order, drafts included. */
   units: Module[];
@@ -6394,6 +6400,8 @@ function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf
   onToggle: (id: string, on: boolean) => void;
   /** A deck named here: made in the course's language and put in it. */
   onCreateDeck: (title: string) => void;
+  /** Add cards (0.786): a new deck's worth, while the course holds nothing. */
+  onAddCards?: () => void;
 }) {
   /* A new unit or deck being named: one box for both (0.748, the owner's
      3a, 4a, 5a), so making either looks and goes the same way. */
@@ -6421,6 +6429,12 @@ function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf
   const hold = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <>
+      {/* The quickest start (0.786): a deck made and filled in one go. */}
+      {fresh && onAddCards && (
+        <div className="at-addstart" data-el="course-add-cards">
+          <Button variant="primary" wide icon="add" disabled={busy} onClick={onAddCards}>Add cards</Button>
+        </div>
+      )}
       <p className="at-eyebrow at-modgroup">Units, studied in order</p>
       {fresh && <p className="at-hint at-modhint" data-el="course-units-hint">Students work through units one after another.</p>}
       <div className="at-decklist2" data-el="course-units">
@@ -7326,6 +7340,379 @@ function ModulesOrCards({ tab, onTab, withSets }: {
   );
 }
 
+/* ------------------------------------------------------------------
+   Add cards (0.786)
+
+   A list of cards written at once, each with the things it can be asked
+   about, checked on one screen, then published — the owner's 5a, 9a, 10a,
+   14a, 15a and 16a. What a row is and when it is ready live in
+   add-cards.ts; this is the screen. The saving is the caller's, which has
+   the deck to make and the lists to update.
+   ------------------------------------------------------------------ */
+
+type AddPart = "en" | "desc" | "lat" | "rec";
+
+/* "Five", for the line about how many cards every exercise needs: the
+   number is the scheduler's, the word is for reading. */
+const COUNT_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const countWord = (n: number) => COUNT_WORDS[n] || String(n);
+
+/* A picture added to a row, small, as its card's tile would show it. */
+function AddedPicture({ hash }: { hash: string }) {
+  const { src } = usePicture(hash);
+  return src ? <img className="at-addthumb" src={src} alt="" /> : <span className="at-addthumb" aria-hidden="true" />;
+}
+
+export type AddCardsResult = { saved: string[]; error?: string };
+
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }: {
+  lang: Lang;
+  handle: string;
+  /** Where the list is kept on this device while it is written. */
+  keyFor: string;
+  /** The deck to make, with its name to start from; absent when the cards go into a deck that exists. */
+  newDeck?: { title: string };
+  onBack: () => void;
+  /** Saves the rows in order; answers which were saved, and why it stopped if it did. */
+  onSave: (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }) => Promise<AddCardsResult>;
+}) {
+  const kept = useMemo(() => {
+    try {
+      return readKept(localStorage.getItem(keyFor), handle);
+    } catch {
+      /* No storage (private browsing): nothing kept, a fresh list. */
+      return null;
+    }
+  }, [keyFor, handle]);
+  const [rows, setRows] = useState<Row[]>(() => (kept && kept.rows.length ? kept.rows : [blankRow()]));
+  const [title, setTitle] = useState(() => (kept && kept.title) || (newDeck ? newDeck.title : ""));
+  const [open, setOpen] = useState<Record<string, AddPart[]>>({});
+  const [picturing, setPicturing] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
+  const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
+  const inputs = useRef(new Map<string, HTMLInputElement>());
+  /*
+   * The row whose box is to have the focus once drawn. A Screen draws once
+   * in place and again at the app's root, so a box focused on the first
+   * drawing is thrown away with it: the wish is held for a moment and
+   * every drawing of that box takes it, the last one winning.
+   */
+  const pending = useRef<string | null>(null);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusSoon = (id: string) => {
+    pending.current = id;
+    const el = inputs.current.get(id);
+    if (el && el.isConnected) el.focus();
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
+  };
+  /*
+   * A box with the focus is put where it can be seen: under the screen's
+   * head, above the pinned foot, and above an iPhone's keyboard, which
+   * covers the page rather than shrinking it. Measured on an emulated
+   * phone: with the keyboard up, every other new card's box landed behind
+   * the Check button (see docs/DEBUGGING-on-a-phone.md).
+   */
+  const inView = (el: HTMLElement) => {
+    const body = el.closest(".at-screenbody") as HTMLElement | null;
+    const screen = el.closest(".at-screen");
+    if (!body || !screen) return;
+    const box = el.closest(".at-addrow") || el;
+    const r = box.getBoundingClientRect();
+    const head = screen.querySelector(".at-screenhead");
+    const foot = screen.querySelector(".at-screenfoot");
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const top = Math.max(head ? head.getBoundingClientRect().bottom : 0, body.getBoundingClientRect().top) + 8;
+    const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const bottom = Math.min(foot ? foot.getBoundingClientRect().top : seen, seen) - 8;
+    if (r.bottom > bottom) body.scrollTop += Math.min(r.bottom - bottom, r.top - top);
+    else if (r.top < top) body.scrollTop -= top - r.top;
+  };
+  const boxRef = (id: string) => (el: HTMLInputElement | null) => {
+    if (!el) {
+      if (inputs.current.get(id) && !(inputs.current.get(id) as HTMLInputElement).isConnected) inputs.current.delete(id);
+      return;
+    }
+    inputs.current.set(id, el);
+    if (pending.current === id) el.focus();
+  };
+
+  /* Kept on every change, so Back loses nothing. */
+  useEffect(() => {
+    try {
+      if (worthKeeping(rows)) localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title }));
+      else localStorage.removeItem(keyFor);
+    } catch {
+      /* Private browsing, or no room: the list lasts as long as the screen. */
+    }
+  }, [rows, title, keyFor, handle]);
+
+  /* A fresh list opens on its first box. */
+  if (pending.current === null && !pendingTimer.current && !(kept && kept.rows.length) && rows[0]) {
+    pending.current = rows[0].id;
+    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
+  }
+  useEffect(() => () => {
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+  }, []);
+
+  const patch = (id: string, change: Partial<Row>) =>
+    setRows((now) => now.map((r) => (r.id === id ? { ...r, ...change } : r)));
+  const isOpen = (id: string, part: AddPart) => (open[id] || []).includes(part);
+  const toggle = (id: string, part: AddPart) =>
+    setOpen((now) => {
+      const was = now[id] || [];
+      return { ...now, [id]: was.includes(part) ? was.filter((p) => p !== part) : was.concat([part]) };
+    });
+
+  /* Next on the keyboard, or Another card: the next row's box, a new row
+     after the last. Drawn and focused in the same press, so a phone's
+     keyboard stays up. */
+  const next = (id: string) => {
+    const at = rows.findIndex((r) => r.id === id);
+    const after = rows[at + 1];
+    if (after) {
+      const el = inputs.current.get(after.id);
+      if (el) el.focus();
+      return;
+    }
+    const made = blankRow();
+    pending.current = made.id;
+    flushSync(() => setRows((now) => now.concat([made])));
+    focusSoon(made.id);
+  };
+  const another = () => {
+    const last = rows[rows.length - 1];
+    if (last && !hasWord(last)) {
+      const el = inputs.current.get(last.id);
+      if (el) el.focus();
+      return;
+    }
+    const made = blankRow();
+    pending.current = made.id;
+    flushSync(() => setRows((now) => now.concat([made])));
+    focusSoon(made.id);
+  };
+  const remove = (id: string) =>
+    setRows((now) => {
+      const left = now.filter((r) => r.id !== id);
+      return left.length ? left : [blankRow()];
+    });
+
+  /* A list pasted into a box: one card a line, the box's own first. */
+  const pasted = (id: string, e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (!/[\r\n]/.test(text.trim())) return;
+    const made = rowsFromPaste(text, lang);
+    if (!made.length) return;
+    e.preventDefault();
+    setRows((now) => {
+      const at = now.findIndex((r) => r.id === id);
+      const here = now[at];
+      if (!here) return now.concat(made);
+      const [first, ...rest] = made;
+      const fill = !hasWord(here) ? [{ ...here, ar: first.ar, en: here.en || first.en }, ...rest] : [here, ...made];
+      return now.slice(0, at).concat(fill, now.slice(at + 1));
+    });
+  };
+
+  const words = rows.filter(hasWord);
+  const ready = words.filter((r) => rowReady(r, lang));
+  const unready = words.length - ready.length;
+  const enough = MIN_PAIR_MATES + 1;
+
+  const save = async (drafts: boolean) => {
+    if (saving) return;
+    setNote(null);
+    if (isOffline()) {
+      setNote({ kind: "warn", text: "Publishing needs a connection. Your cards are kept here until you're back online." });
+      return;
+    }
+    const going = words.slice();
+    setSaving({ done: 0, total: going.length, drafts });
+    const r = await onSave(going, {
+      title: title.trim() || (newDeck ? newDeck.title : ""),
+      drafts,
+      progress: (done, total) => setSaving({ done, total, drafts }),
+    });
+    setSaving(null);
+    if (r.error) {
+      /* What went is out of the list; what did not is still here. */
+      const gone = new Set(r.saved);
+      setRows((now) => {
+        const left = now.filter((x) => !gone.has(x.id));
+        return left.length ? left : [blankRow()];
+      });
+      setNote({ kind: r.error === "offline" ? "warn" : "error",
+        text: r.error === "offline" ? "Publishing needs a connection. Your cards are kept here until you're back online." : r.error });
+      return;
+    }
+    try {
+      localStorage.removeItem(keyFor);
+    } catch {
+      /* Nothing to clear where nothing could be kept. */
+    }
+  };
+
+  const savingLabel = saving
+    ? saving.total > 1 && saving.done < saving.total ? `Saving ${saving.done + 1} of ${saving.total}…` : "Saving…"
+    : "";
+  const label = (part: AddPart | "pic"): string =>
+    part === "en" ? "Meaning" : part === "desc" ? "Description" : part === "lat" ? lang.translitLabel : part === "rec" ? "Recording" : "Picture";
+
+  /* A row's pictures, on the editor's own screen, over the list. */
+  const picRow = picturing && !checking ? rows.find((r) => r.id === picturing) : null;
+  const pictures = picRow ? (
+    <ImageScreen
+      title={picRow.ar.trim() ? `Pictures for ${picRow.ar.trim()}` : "Pictures"}
+      images={picRow.images}
+      onChange={(images) => patch(picRow.id, { images })}
+      onClose={() => setPicturing(null)}
+    />
+  ) : null;
+
+  if (checking) {
+    return (
+      <Screen title="Check your cards" onBack={() => setChecking(false)} backLabel="Back to the list" className="at-addcards"
+        footer={
+          <div className="at-addfoot">
+            <Button variant="primary" wide disabled={!ready.length || !!saving} aria-busy={saving && !saving.drafts ? "true" : undefined}
+              onClick={() => void save(false)}>
+              {saving && !saving.drafts ? savingLabel : `Publish ${plural(ready.length, "card")}`}
+            </Button>
+            <button type="button" className="at-addquiet" disabled={!!saving} onClick={() => void save(true)}>
+              {saving && saving.drafts ? savingLabel : "Save all as drafts instead"}
+            </button>
+          </div>
+        }>
+        <div data-el="add-check">
+          <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+          <div className="at-addchecklist">
+            {words.map((r) => {
+              const has = rowHas(r, lang);
+              return (
+                <button type="button" key={r.id} className="at-addcheckrow" data-el="add-check-row"
+                  onClick={() => { focusSoon(r.id); setChecking(false); }}>
+                  <b dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{r.ar.trim()}</b>
+                  <span className={rowReady(r, lang) ? "at-addhas" : "at-addhas none"}>{rowReady(r, lang) ? has.join(" · ") : has.length ? `${has.join(" · ")} · nothing to ask yet` : "nothing yet"}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="at-addsum" data-el="add-check-sum">
+            {ready.length === 1 ? "1 is ready." : `${ready.length} are ready.`}
+            {unready > 0 ? ` ${unready === 1 ? "1 will be kept as a draft." : `${unready} will be kept as drafts.`}` : ""}
+          </p>
+        </div>
+      </Screen>
+    );
+  }
+
+  return (
+    <>
+    <Screen title="Add cards" onBack={onBack} backLabel="Back" className="at-addcards"
+      footer={
+        <div className="at-addfoot">
+          <Button variant="primary" wide disabled={!words.length} onClick={() => { setNote(null); setChecking(true); }}>
+            {`Check ${plural(words.length, "card")}`}
+          </Button>
+        </div>
+      }>
+      <div data-el="add-cards">
+        <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+        {newDeck && (
+          <Field label="Goes into the deck">
+            <input className="at-input" value={title} maxLength={120} aria-label="Goes into the deck"
+              onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+        )}
+        <div className="at-addlist">
+          {rows.map((r, i) => {
+            const ticked = (part: AddPart | "pic") =>
+              part === "pic" ? r.images.length > 0 : part === "rec" ? r.clips.length > 0 : String(r[part] || "").trim() !== "";
+            const chip = (part: AddPart | "pic") => (
+              <button type="button" key={part} className={`at-addchip${ticked(part) ? " on" : ""}`}
+                aria-expanded={part === "pic" ? undefined : isOpen(r.id, part as AddPart)}
+                onClick={() => (part === "pic" ? setPicturing(r.id) : toggle(r.id, part))}>
+                {ticked(part) ? `${label(part)} ✓` : `+ ${label(part)}`}
+              </button>
+            );
+            return (
+              <div className="at-addrow" key={r.id} data-el="add-row">
+                <div className="at-addtop">
+                  <input
+                    ref={boxRef(r.id)}
+                    className="at-input at-addword"
+                    lang={lang.id}
+                    dir={r.ar ? "auto" : lang.direction}
+                    style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
+                    placeholder="Word or phrase"
+                    aria-label={`Card ${i + 1}: word or phrase`}
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    value={r.ar}
+                    onChange={(e) => patch(r.id, { ar: e.target.value })}
+                    onPaste={(e) => pasted(r.id, e)}
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      /* After the phone has had its own go at it. */
+                      setTimeout(() => el.isConnected && inView(el), 60);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" || e.shiftKey || (e.nativeEvent as KeyboardEvent).isComposing) return;
+                      e.preventDefault();
+                      next(r.id);
+                    }}
+                  />
+                  <IconButton icon="close" label={`Remove ${rowName(r) || `card ${i + 1}`}`} className="at-addremove" onClick={() => remove(r.id)} />
+                </div>
+                <div className="at-addchips">
+                  {chip("en")}
+                  {chip("desc")}
+                  {chip("pic")}
+                  {chip("rec")}
+                  {chip("lat")}
+                </div>
+                {isOpen(r.id, "en") && (
+                  <input className="at-input at-addpart" lang="en" dir="auto" placeholder="Meaning in English" aria-label={`Meaning of card ${i + 1}`}
+                    value={r.en} onChange={(e) => patch(r.id, { en: e.target.value })} />
+                )}
+                {isOpen(r.id, "desc") && (
+                  <div className="at-addpart">
+                    <ScriptInput lang={lang} value={r.desc} label={`Description of card ${i + 1}`} placeholder={`A few words in ${lang.scriptLabel}`}
+                      onChange={(v) => patch(r.id, { desc: v.slice(0, DESC_MAX) })} />
+                  </div>
+                )}
+                {r.images.length > 0 && (
+                  <div className="at-addpics">
+                    {r.images.map((h) => <AddedPicture key={h} hash={h} />)}
+                    <button type="button" className="at-addquiet" onClick={() => setPicturing(r.id)}>Change</button>
+                  </div>
+                )}
+                {isOpen(r.id, "rec") && (
+                  <QuickRecord clip={r.clips[0] || ""} name={r.ar.trim()} onChange={(h) => patch(r.id, { clips: h ? [h] : [] })} />
+                )}
+                {isOpen(r.id, "lat") && (
+                  <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
+                    value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" className="at-deckadd at-addwide" onClick={another}>
+          <Icon name="add" size={17} />
+          Another card
+        </button>
+        {words.length < enough && <Help>{`${countWord(enough)} or more cards let every exercise work.`}</Help>}
+      </div>
+    </Screen>
+    {pictures}
+    </>
+  );
+}
+
 export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
@@ -7600,6 +7987,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* The panel the green + opens inside a module (0.736): a new card or
      cards the teacher already has. */
   const [addingHow, setAddingHow] = useState(false);
+  /* Add cards (0.786): the screen of several new cards, for a course that
+     needs a deck made for them or for a deck that exists. */
+  const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
+  /* The deck Add cards made, kept so that a save stopped part way and
+     tried again goes on into the same deck rather than making another. */
+  const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
   /* Both belong to the module that was open: another module, or none,
      starts without them, however it was left. */
   useEffect(() => { setModuleTab("cards"); setAddingHow(false); }, [openModule]);
@@ -10602,6 +10995,105 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     );
   };
 
+  /* ---- Add cards (0.786): several new cards on one screen, then into
+         a deck — made for them, for a course that needs one, or one that
+         exists. Over everything, whichever screen opened it. ---- */
+  if (addingCards) {
+    const target = addingCards;
+    const deck = target.deckId ? allModules.find((d) => d.id === target.deckId) : undefined;
+    const course = target.courseId ? courses.find((c) => c.id === target.courseId) : undefined;
+    const lang = (deck && langOfModule(deck)) || (course && course.language && LANGUAGES[course.language as LangId]) || undefined;
+    if ((target.deckId && !deck) || (!target.deckId && !course) || !lang) {
+      setAddingCards(null);
+      return null;
+    }
+    const newDeck = deck ? undefined : { title: nextDeckTitle(allModules.filter((d) => !d.personal).map((d) => d.title)) };
+    const keyFor = keptKey(API.currentOrg(), deck ? `deck:${deck.id}` : `course:${(course as Course).id}`, API.trialSuffix(API.tryingSpace()));
+    const saveAll = async (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }): Promise<AddCardsResult> => {
+      const saved: string[] = [];
+      let into = deck;
+      try {
+        /* The deck is made only now, so a list left unsent leaves no empty
+           deck behind. */
+        if (!into && course) {
+          const was = addedDeck.current && addedDeck.current.courseId === course.id
+            ? allModules.find((d) => d.id === (addedDeck.current as { deckId: string }).deckId)
+            : undefined;
+          if (was) into = was;
+          else {
+            const r = await API.createModule(plan.title || nextDeckTitle([]), "", course.language as LangId);
+            if (!(r && r.deck && r.deck.id)) throw new Error("The deck could not be made.");
+            const a: any = await API.attachModule(r.deck.id, course.id);
+            const made = (a && a.deck) || r.deck;
+            setModules((prev) => (prev.some((d) => d.id === made.id)
+              ? prev.map((d) => (d.id === made.id ? { ...d, ...made, courses: made.courses || d.courses } : d))
+              : prev.concat([{ ...made, cardCount: (made.cardIds || []).length }])));
+            if (a && a.course && a.course.id === course.id) {
+              setCourses((prev) => prev.map((x) => (x.id === course.id
+                ? { ...x, decks: a.course.decks || x.decks || [], path: a.course.path, pathLive: a.course.pathLive, opened: a.course.opened }
+                : x)));
+            }
+            addedDeck.current = { courseId: course.id, deckId: made.id };
+            into = { ...made, courses: made.courses || [{ courseId: course.id }] } as Module;
+          }
+        }
+        if (!into) throw new Error("There is no deck to put them in.");
+        const inDeck: Module = into;
+        const deckId = inDeck.id;
+        let live = 0;
+        let drafts = 0;
+        let later = 0;
+        for (let i = 0; i < rows.length; i++) {
+          plan.progress(i, rows.length);
+          const row = rows[i];
+          const out = !plan.drafts && rowReady(row, lang);
+          /* Always with a status: a new card sent with none is stored as
+             published, ready or not. */
+          const r: any = await sendOrKeep(rowToCard(row, lang) as Partial<Card>, [deckId], out ? { status: "draft", publish: true } : { status: "draft" });
+          absorbSaved(r);
+          saved.push(row.id);
+          if (r && r.kept) later += 1;
+          else if (out) live += 1;
+          else drafts += 1;
+          if (r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === deckId || d.title === inDeck.title))) {
+            return { saved, error: lockedNote(new Set([inDeck.title])) };
+          }
+        }
+        plan.progress(rows.length, rows.length);
+        /* Done: the deck, and what reached students. */
+        const where = course || courses.find((c) => (inDeck.courses || []).some((l) => l.courseId === c.id));
+        const waitsForUnit = !!where && isPathUnit(inDeck) && !isLiveIn(where, deckId);
+        const said = plan.drafts
+          ? `${plural(drafts + later, "card")} saved as drafts.`
+          : live
+            ? `${plural(live, "card")} ${waitsForUnit
+              ? `published. Students get them once ${inDeck.title} is open.`
+              : `${live === 1 ? "is" : "are"} live in ${where ? where.title : inDeck.title}.`}${drafts ? ` ${plural(drafts, "draft")}.` : ""}`
+            : `${plural(drafts, "card")} saved as drafts.`;
+        addedDeck.current = null;
+        setAddingCards(null);
+        if (isPathUnit(inDeck) && where) setUnitCourse(where.id);
+        setOpenModule(deckId);
+        snack(later ? `${said} ${later === 1 ? "1 card goes" : `${later} cards go`} when you're back online.` : said, "good");
+        return { saved };
+      } catch (e) {
+        const offline = String((e as Error)?.message) === "offline" || noConnection(e);
+        return { saved, error: offline ? "offline" : API.explain(e) };
+      }
+    };
+    return (
+      <AddCardsScreen
+        key={keyFor}
+        lang={lang}
+        handle={account.handle}
+        keyFor={keyFor}
+        newDeck={newDeck}
+        onBack={() => setAddingCards(null)}
+        onSave={saveAll}
+      />
+    );
+  }
+
   /* ---- an open deck takes over the screen, showing its cards the same
          way the Cards tab does ---- */
   if (openModule) {
@@ -10831,6 +11323,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
     /* A new card made from the deck's screen goes straight into it. */
     const newCard = () => setMaking({ decks: [d.id], lang: (langOfModule(d) || {}).id });
+    /* Add several cards (0.786): not in a personal set, nor My space, nor
+       a deck whose cards are fixed. */
+    const manyHere = !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
     /* A path unit's page (0.740, the owner's choice): it says where the
        unit stands in each course whose path holds it, and each of those
        rows opens the course, where the unit is published, put in order
@@ -10838,7 +11333,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        carried it, are gone (see DECISIONS.md, "The audit round"). */
     const unitCourses = isPathUnit(d) ? courses.filter((x) => (x.path || []).includes(d.id)) : [];
     const openCourse = (id: string) => {
-      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
+      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
       setCourseView(id);
     };
     /* Read and edited on one screen, as a card is: what is shown is the
@@ -10891,7 +11386,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -11040,6 +11535,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 <Icon name="add" size={17} />
                 Add existing cards
               </button>
+              {manyHere && (
+                <button type="button" className="at-deckadd at-addwide" disabled={!!busy} onClick={() => setAddingCards({ deckId: d.id })}>
+                  <Icon name="add" size={17} />
+                  Add several cards
+                </button>
+              )}
             </div>
           ) : undefined}
           match={matchEntry}
@@ -11198,6 +11699,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 onClick={() => { setAddingHow(false); newCard(); }} />
               <SheetAction icon="cards" label="Add existing cards" note="Choose from your other cards"
                 onClick={() => { setAddingHow(false); openAdding(d); }} />
+              {manyHere && (
+                <SheetAction icon="add" label="Add several cards" note="Write a list of new cards, then check and publish them"
+                  onClick={() => { setAddingHow(false); setAddingCards({ deckId: d.id }); }} />
+              )}
             </div>
           </PickSheet>
         )}
@@ -11517,6 +12022,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   await refresh(true);
                 })}
                 onToggle={toggleModule}
+                onAddCards={c.language ? () => setAddingCards({ courseId: c.id }) : undefined}
                 onCreateDeck={(title) => run(async () => {
                   const r = await API.createModule(title, "", c.language as LangId);
                   if (!(r && r.deck && r.deck.id)) return;
@@ -11711,13 +12217,18 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       ];
                     if (item.key === "meanings")
                       return [{ label: "Review", onClick: () => setSplitting(true) }];
+                    /* Both straight to Add cards (0.786): a deck made for
+                       the course, or the deck it has filled. */
                     if (item.key.startsWith("start:")) {
                       const c = onCourses.find((x) => x.id === item.course);
-                      return [{ label: "Create a module", onClick: () => {
+                      return [{ label: "Add cards", onClick: () => {
                         setSide("space");
-                        setNewKind("deck");
-                        setNamingFor(c || null);
-                        setChoosingKind(true);
+                        if (c && c.language) setAddingCards({ courseId: c.id });
+                        else {
+                          setNewKind("deck");
+                          setNamingFor(c || null);
+                          setChoosingKind(true);
+                        }
                       } }];
                     }
                     if (item.module) {
@@ -11725,7 +12236,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       return [{ label: "Add cards", onClick: () => {
                         const d = allModules.find((x) => x.id === m);
                         if (d && isPathUnit(d)) setUnitCourse(item.course || null);
-                        setOpenModule(m);
+                        setSide("space");
+                        setAddingCards({ deckId: m, courseId: item.course });
                       } }];
                     }
                     return [];

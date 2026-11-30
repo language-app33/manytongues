@@ -247,6 +247,8 @@ const PLACES: Record<string, [string, string]> = {
   RecordingScreen: [TEACH, "Editing a card · making a recording"],
   ClipDrop: [TEACH, "Editing a card · making a recording · dropping files"],
   ImageScreen: [TEACH, "Editing a card · adding a picture"],
+  AddCardsScreen: [TEACH, "Add cards · a list of new cards, checked and published"],
+  QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],
   PictureViewer: [TEACH, "Reading a card · its pictures full screen, swiped through"],
   PictureRow: [TEACH, "Reading a card · a row of its pictures, each opening full screen"],
   HeroKind: [TEACH, "Reading a card · the grey line under the word: what it is and its grammar"],

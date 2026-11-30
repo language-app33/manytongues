@@ -2054,6 +2054,10 @@ test("what can be saved: a word needs its script and its English, a scene a name
   assert.equal(canSaveWord({ ar: "كتاب", en: "  " }, null), false);
   assert.equal(canSaveWord({ ar: "", en: "book" }, null), false);
   assert.equal(canSaveWord({ ar: "كتاب", en: "book" }, { field: "en", missing: ["name"] }), false, "a field disagreeing about a blank");
+  /* A description is something to ask, on a one-form word (0.786). */
+  assert.equal(canSaveWord({ ar: "مخبز", en: "", desc: "مكان نشتري فيه الخبز" }, null), true, "a description alone");
+  assert.equal(canSaveWord({ ar: "مخبز", en: "", desc: "مكان" }, null, false), false, "not on a card with other forms");
+  assert.equal(canSaveWord({ ar: "مخبز", en: "", desc: "   " }, null), false, "a blank description is none");
   assert.equal(canSaveScene("At the door", [{}, {}]), true);
   assert.equal(canSaveScene("  ", [{}, {}]), false);
   assert.equal(canSaveScene("At the door", [{}]), false);

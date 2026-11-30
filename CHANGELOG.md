@@ -8,6 +8,45 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.786 — 30 November 2026
+
+**Teachers can now write several cards at once on one screen, check them,
+and publish them together.** It is called Add cards.
+
+- **Where it is.** On a deck's screen, "Add several cards" sits beside New
+  card and Add existing cards, and in the green +. On a course with nothing
+  in it yet, a green "Add cards" button heads the Modules tab, and the
+  cards go into a new deck, named "Lesson 1" unless you change it. On Home,
+  To do's "has no modules yet" and "has no cards yet" now open it too.
+- **Each card is a box** with its word or phrase, and five things you can
+  add under it: a meaning, a description in the language, a picture, a
+  recording and a transliteration (a pronunciation note in Vietnamese). A
+  recording is made right there in the card's box: tap "+ Recording", say
+  it, tap Stop. "Again" records it once more.
+- **The keyboard's Next key** goes to the next card, adding one after the
+  last, so a list can be typed without leaving the keyboard. A list pasted
+  from a spreadsheet becomes one card per line, with its meaning where a
+  second column has one.
+- **Check, then publish.** "Check N cards" shows each card with what it
+  has. A card with nothing to ask about yet says "nothing yet" and is kept
+  as a draft; the rest are published at once. "Save all as drafts instead"
+  publishes nothing.
+- **Nothing typed is lost.** Leaving the screen keeps the list on this
+  device until you come back to it, and without a connection the cards
+  wait on the screen rather than being half sent.
+
+**And the card editor now saves a word with only a description.** Before,
+a card needed a meaning, a picture or a recording. A description in the
+language is enough now on a card with one form, since students can be
+asked from it.
+
+The trade-off: cards made here are plain word cards. A verb's table, a
+noun's plural or a sentence still need the card editor.
+
+To check by hand, on beta: recording in a card's box on a real iPhone and
+a real Android phone; typing a list with the Arabic keyboard and its Next
+key; pasting a two-column list from a spreadsheet app.
+
 ## 0.785 — 30 November 2026
 
 **A course in Admin now looks like the same course in Teaching.** Its name

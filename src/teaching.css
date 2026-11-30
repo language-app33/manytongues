@@ -1240,3 +1240,37 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-idfoldtext { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .at-idfoldtext b { font-size:15px; }
 .at-idfoldtext i { font-style:normal; font-size:13px; color: var(--muted); }
+
+/* Add cards (0.786): a list of cards, each a box with its word, the five
+   things it can have as small labels, and whatever of them is open. */
+.at-addrow { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised);
+  padding:10px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px; }
+.at-addtop { display:flex; align-items:center; gap:6px; }
+.at-addword { flex:1; min-width:0; font-size:20px; }
+.at-addremove { flex-shrink:0; }
+.at-addchips { display:flex; flex-wrap:wrap; gap:6px; }
+.at-addchip { min-height:34px; padding:0 12px; border-radius:999px; border:1.5px solid var(--line);
+  background:none; color: var(--muted); font-family: var(--ui); font-size:13px; font-weight:700; }
+.at-addchip.on { border-color: var(--jade-soft); background: var(--jade-bg); color: var(--jade); }
+.at-addchip:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+.at-addpics { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.at-addthumb { width:48px; height:48px; border-radius:8px; object-fit:cover; background: var(--line); display:inline-block; }
+.at-addquiet { background:none; border:0; padding:6px 2px; color: var(--muted); font-family: var(--ui);
+  font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.at-addquiet:disabled { opacity:.6; }
+.at-addfoot { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+.at-addfoot .at-addquiet { align-self:center; }
+.at-addstart { margin-bottom:14px; }
+.at-quickrec { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.at-quickrecdot { width:10px; height:10px; border-radius:50%; background: var(--rose); animation: at-recpulse 1s ease-in-out infinite; }
+@keyframes at-recpulse { 50% { opacity:.35; } }
+.at-quickrectime { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--text); font-variant-numeric: tabular-nums; }
+.at-quickrecerr { flex-basis:100%; color: var(--rose); margin:0; }
+/* The check screen: a line per card, what it has, and a rose "nothing yet". */
+.at-addchecklist { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+.at-addcheckrow { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:start;
+  padding:10px 12px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text); }
+.at-addcheckrow b { font-size:19px; }
+.at-addhas { font-family: var(--ui); font-size:13px; color: var(--muted); }
+.at-addhas.none { color: var(--rose); font-weight:700; }
+.at-addsum { font-family: var(--ui); font-size:15px; font-weight:700; color: var(--text); }
