@@ -923,6 +923,8 @@ import {
  */
 const TRYING = API.tryingSpace();
 const TRIAL = API.trialSuffix(TRYING);
+/* The most questions Try it as a student asks (0.787). */
+const TRY_AS_STUDENT = 8;
 const MAIN_KEY = "arabic-trainer-v3";
 const KEY = MAIN_KEY + TRIAL;
 /* Somebody's practice, set aside on this device when they log out, until
@@ -13020,9 +13022,15 @@ export default function ArabicTrainer() {
    */
   const [preview, setPreview] = useState<Item[]>([]);
   const [previewModules, setPreviewModules] = useState<Module[]>([]);
+  /* And the course's switches over them, for Try it as a student (0.787):
+     borrowed cards belong to no course, so without this a trial would ask
+     every exercise, including any the course has switched off. */
+  const [previewPractice, setPreviewPractice] = useState<Map<string, (CoursePractice | null)[]> | null>(null);
   /* And where to put the teacher back down afterwards: the card they
      pressed the button on, and the screen they were looking at it from. */
   const [trialBack, setTrialBack] = useState<any>(null);
+  /* Told when a question of Try it as a student is answered (0.787). */
+  const onTriedRef = useRef<(() => void) | null>(null);
   const items = data.items;
   /* Questions answered on a typical recent day, which sizes how many words
      may be in hand — see inHandFor. Read off the log every answer already
@@ -13071,7 +13079,10 @@ export default function ArabicTrainer() {
   /* And which courses each card came through, with their switches — what
      each form may be asked (0.627). First of the indexes, because the rest
      read what a form can be asked and this changes it. */
-  const practiceIndex = useMemo(() => practiceIndexOf(myCourses, courseModules), [myCourses, courseModules]);
+  const practiceIndex = useMemo(() => {
+    const base = practiceIndexOf(myCourses, courseModules);
+    return previewPractice && previewPractice.size ? new Map([...base, ...previewPractice]) : base;
+  }, [myCourses, courseModules, previewPractice]);
   setPracticeIndex(practiceIndex);
 
   /* And the same for where each word turns up. Rebuilt only when the cards
@@ -13707,7 +13718,53 @@ export default function ArabicTrainer() {
   function endTrial() {
     setSession(null);
     setPreview([]);
+    setPreviewModules([]);
+    setPreviewPractice(null);
     setSpace("teach");
+  }
+
+  /*
+   * Try it as a student (0.787, the owner's 6a and 13a): a real session
+   * over a deck's or a course's published cards, of at most eight
+   * questions, built by the builder a learner's own session uses. It is a
+   * trial like the one above — nothing saved, lifted or reported — that
+   * does not end after its first question (`walk`): it runs to the end
+   * screen a student sees, under a strip saying what it is.
+   */
+  function tryAsStudent({ items: material, modules: setModules, practice, back }: {
+    items: Item[];
+    modules?: Module[];
+    /** The course's switches, where it has any. */
+    practice?: CoursePractice | null;
+    back?: any;
+  }): boolean {
+    if (!material.length) return false;
+    const switches = practice ? new Map(material.map((it) => [it.id, [practice] as (CoursePractice | null)[]])) : null;
+    /* In force now, for the build below, as well as from the next drawing on. */
+    if (switches) setPracticeIndex(new Map([...practiceIndex, ...switches]));
+    const built = buildManualSession({
+      items: material, settings, ids: material.map((it) => it.id), mode: "regular", count: TRY_AS_STUDENT, systems,
+    });
+    if (!built.exercises.length) {
+      if (switches) setPracticeIndex(practiceIndex);
+      flash("These cards don't have enough to practise yet");
+      return false;
+    }
+    setPreview(material);
+    setPreviewModules(setModules || []);
+    setPreviewPractice(switches);
+    setTrialBack(back || null);
+    const { again: _none, ...rest } = built as typeof built & { again?: unknown };
+    const cut = { ...rest, exercises: built.exercises.slice(0, TRY_AS_STUDENT), trial: true, walk: true };
+    warmSession(cut);
+    setSession({ ...cut, practice: false, startedAt: now(), endsAt: 0 });
+    setQi(0);
+    setTally(NO_SCORE);
+    setMoved([]);
+    resetExercise();
+    setSpace("learn");
+    setTab("home");
+    return true;
   }
 
   /*
@@ -15542,7 +15599,8 @@ export default function ArabicTrainer() {
    */
   useEffect(() => {
     if (!session || !session.exercises) return;
-    const next = requeueUnaskable(session.exercises, qi, items, settings, session.backups);
+    /* A trial's cards are borrowed, and are found among what is asked of. */
+    const next = requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups);
     /* Nothing changed: the common case, and it must not churn the session
        object or the question on screen. Asked question by question, since a
        swap or a backup standing in keeps the length the same. */
@@ -15580,7 +15638,7 @@ export default function ArabicTrainer() {
     setListenOff(until);
     saveListenOff(until);
 
-    const next = session ? requeueUnaskable(session.exercises, qi, items, settings, session.backups) : [];
+    const next = session ? requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups) : [];
     if (next.length <= qi) {
       /* Every card left needs sound. Ending here is honest — running the
          queue out would show "Session complete" over a session that was
@@ -16091,13 +16149,25 @@ export default function ArabicTrainer() {
      * to do, so the screen that said so was one tap between the answer
      * and the card it was about.
      */
-    if (session && session.trial) {
+    if (session && session.trial && !session.walk) {
       endTrial();
       sfx("complete");
       return;
     }
     if (!checked) return;
     continuedAt.current = { q: exercise, at: qi };
+    /* Try it as a student (0.787): on to the next question, as a student
+       goes, with the score kept for the end screen and nothing else —
+       settle() writes nothing for a trial, and is not asked to. */
+    if (session && session.trial) {
+      const { correct: right } = verdictOf({ checked, toldAnswer: leaned, overridden, skipped, hintAtAnswer });
+      setTally((t) => scoreAnswer(t, exercise, !!right));
+      if (onTriedRef.current) onTriedRef.current();
+      setQi((i) => i + 1);
+      resetExercise();
+      sfx(qi + 1 >= session.exercises.length ? "complete" : "tick");
+      return;
+    }
     const done = settle();
     const correct = done ? done.correct : !!(checked.ok || overridden);
     setQi((i) => i + 1);
@@ -16289,7 +16359,8 @@ export default function ArabicTrainer() {
       if (session.exercises && qi < session.exercises.length) {
         if (session.trial) endTrial();
         else setLeaving(true);
-      } else setSession(null);
+      } else if (session.trial) endTrial();
+      else setSession(null);
     },
     LEVEL_SESSION,
     !!session,
@@ -16917,6 +16988,16 @@ export default function ArabicTrainer() {
               </>
             )}
 
+            {/* Try it as a student (0.787): one slim strip over the whole
+                session, the end screen included, saying what this is and
+                how to stop it. Everything under it is a student's. */}
+            {session && session.walk && (
+              <div className="at-trialstrip" data-el="trial-strip" role="note">
+                <span className="at-trialstriptext">Trying as a student · nothing is recorded</span>
+                <button type="button" className="at-trialstop" onClick={endTrial}>Stop</button>
+              </div>
+            )}
+
             {session && session.learnt && session.learnt.length > 0 && qi === 0 && (
               <Help className="at-learntnote">
                 Already learnt, so not in this session:{" "}
@@ -16943,7 +17024,7 @@ export default function ArabicTrainer() {
                       you are, which is a question nobody asked of a
                       single question — so the trial gets the way out and
                       nothing else. */}
-                  {!session.trial && (
+                  {(!session.trial || session.walk) && (
                     <>
                       {timeLeft !== null ? (
                         <SessionClock
@@ -18116,11 +18197,10 @@ export default function ArabicTrainer() {
               </>
             )}
 
-            {/* A trial never reaches here: answering its one question
-                puts the teacher back on the card it was about, which is
-                where they were going anyway. There is no score to show
-                them and no schedule to report on, so the screen that used
-                to say as much was a tap between the answer and the card. */}
+            {/* A one-question trial never reaches here: answering it puts
+                the teacher back on the card it was about, which is where
+                they were going anyway. Try it as a student does (0.787):
+                the end a student sees, with one way back to teaching. */}
             {session && !exercise && (
               <div className="at-card">
                 <p className="at-eyebrow">{practice ? "Practice done" : "Session complete"}</p>
@@ -18155,6 +18235,13 @@ export default function ArabicTrainer() {
                 <WhatMoved moved={moved} items={items} settings={settings} />
                 {/* Another session started exactly as this one was, on top
                     and full width, with the way out under it (0.656). */}
+                {session.trial ? (
+                  <div className="at-stack">
+                    <Button variant="primary" data-el="back-to-teaching" onClick={endTrial}>
+                      Back to teaching
+                    </Button>
+                  </div>
+                ) : (
                 <div className="at-stack">
                   {canKeepGoing && (
                     <Button variant="primary" data-el="keep-going-button" onClick={() => startAgain(session.again)}>
@@ -18165,6 +18252,7 @@ export default function ArabicTrainer() {
                     Done
                   </Button>
                 </div>
+                )}
               </div>
             )}
           </>
@@ -18348,6 +18436,7 @@ export default function ArabicTrainer() {
               langsOff={teachLangsOff}
               onLangChoices={reportTeachChoices}
               onTry={tryExercise}
+              onTryStudent={tryAsStudent}
               /* Read once, as this mounts. Cleared on the way out so that
                  opening Teaching again tomorrow is opening Teaching, not
                  reopening whatever was last tried. */

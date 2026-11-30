@@ -27,6 +27,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
   [BOTH, [
     ["card", "The whole exercise block — everything between the progress bar and the buttons at the foot.", ""],
     ["leave-session", "The ✕ at the top left, which offers to end the session.", ""],
+    ["trial-strip", "Across the top of a teacher's Try it as a student, the end screen included: what it is, and Stop, which goes back to teaching (0.787).", "Trying as a student · nothing is recorded"],
     ["session-count", "How far through you are, or the clock in a timed session.", "3 / 20 · 4:35"],
     ["session-progress", "The bar beside it, which fills as the session goes on.", ""],
     ["session-pause", "The small button after the bar in a timed session, which stops the clock and starts it again.", ""],
@@ -144,6 +145,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["what-moved", "The cards this sitting moved up a level, cleared, or learnt — left out altogether when none did.", "airport — learnt · key — up to writing it from a cue"],
     ["keep-going-button", "Starts another session the way this one was started — the same deck, unit or prep, practice, weak spots or not seen lately, or the same cards, kind and length built by hand — dealt afresh. Above Done, and only when that session would have something to ask.", "Keep going"],
     ["done-button", "Back to the home screen.", "Done"],
+    ["back-to-teaching", "In place of Keep going and Done at the end of Try it as a student: back to the deck or course it was started from (0.787).", "Back to teaching"],
   ]],
   [SPACES, [
     ["where-you-are", "The button at the right of every tab's title, and of the app's name on Home (0.601, 0.670): the place, the mode and the languages once some are off; on a phone the languages are left to the sheet. It opens the sheet that changes them. Not there for someone with nothing to choose.", "Lingua · Teaching · Arabic only"],

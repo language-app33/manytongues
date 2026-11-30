@@ -8,6 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.787 — 30 November 2026
+
+**Teachers can now try a deck or a whole course as their students get
+it.** "Try it as a student" is on every deck's screen and every course's
+screen in Teaching.
+
+- **It is a real practice session**, of up to eight questions, over the
+  cards that reach students: published ones, and a unit's only once it is
+  open. Drafts are left out. Where nothing is published yet the button is
+  dimmed and says "Publish a card first."
+- **A slim strip across the top** says "Trying as a student · nothing is
+  recorded" for the whole session, with Stop at its right. Everything
+  under it is exactly the screen a student sees, the end screen included,
+  except that its buttons are replaced by "Back to teaching".
+- **Nothing is kept.** No progress is written and nothing is sent. Stop,
+  the back swipe, the ✕ and Back to teaching all return to the deck or
+  course you started from.
+- **It asks what the course asks.** The exercises the course has switched
+  off on its Exercises tab are left out here too.
+
+**Also fixed:** trying one exercise on a card ("Try it") now uses the
+teacher's personal sets as a student would meet them. Until now it was
+handed none, so a question about a set could not be tried as it looks.
+
+The trade-off: the end screen's line under the score is a student's ("8
+to try again. They will come back soon."), even though nothing will
+come back for the teacher.
+
+To check by hand, on beta: a whole trial on a real phone, with the
+keyboard up on a typed question, to see the strip does not cover the
+question or the answer box; Stop and the back swipe on an iPhone and an
+Android phone.
+
 ## 0.786 — 30 November 2026
 
 **Teachers can now write several cards at once on one screen, check them,

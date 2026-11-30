@@ -10789,3 +10789,38 @@ practise. The asterisk on English goes when a description is written.
 
 **Not built, on purpose:** sample decks, a QR code, a product tour, or a
 way for a teacher to start without an admin.
+
+## Try it as a student (0.787)
+
+**30 November 2026** · `tryAsStudent` in `src/ArabicTrainer.tsx`, `src/try-as-student.ts`
+
+The owner chose "Try it as a student" on any deck or course (6a), with a
+slim strip that stays for the whole session while everything under it is
+what a student gets, the end screen included (13a).
+
+- **A trial that walks.** It is the one-exercise trial's machinery — the
+  `session.trial` guards that save, lift and report nothing all still
+  apply — with `walk: true`, which `applyGrade` reads to go on to the
+  next question instead of ending. The score is kept for the end screen
+  (`scoreAnswer`) without `settle()`. A trial without `walk` behaves as
+  before.
+- **The same builder as a learner's own session**, `buildManualSession`
+  in "regular" mode over the borrowed cards, cut to eight questions.
+- **Only what reaches students** (`trialCards`): published cards, and a
+  path unit's only where it is open in the course. Nothing else of the
+  teacher's library is borrowed, so a question can only lean on what a
+  student would have.
+- **The course's switches apply.** Borrowed cards belong to no course and
+  would be asked everything; the trial lays the course's practice over
+  them in the practice index (`previewPractice`), set at once for the
+  build and kept for the session, cleared by `endTrial`.
+- **A bug found and fixed on the way:** Teaching passed the personal sets
+  to a one-exercise trial as `decks`, and the trial read `modules`, so
+  `previewModules` was always empty. They are passed as `modules` now.
+- **And a guard widened:** the re-check that drops unaskable questions
+  when the connection or the device's recordings change looked for a
+  session's cards among the device's own, where a trial's borrowed cards
+  are not; it would have ended any trial at that moment. A trial's cards
+  are looked for where its questions are asked from (`asking`).
+- **The way back** carries the deck, the course or the unit's course in
+  `resume`, so Teaching reopens where the teacher pressed the button.

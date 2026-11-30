@@ -1274,3 +1274,6 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-addhas { font-family: var(--ui); font-size:13px; color: var(--muted); }
 .at-addhas.none { color: var(--rose); font-weight:700; }
 .at-addsum { font-family: var(--ui); font-size:15px; font-weight:700; color: var(--text); }
+/* Try it as a student (0.787), under a deck's or a course's facts. */
+.at-trystudent { margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.at-trystudent p { margin:0; }

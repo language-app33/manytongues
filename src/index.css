@@ -4315,3 +4315,14 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-screen.cardform.reading .at-formnum { font-size:14px; }
 .at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),
 .at-readout .at-readlabel { font-size:13px; }
+
+/* Try it as a student (0.787): a slim strip over the whole trial, held at
+   the top as the question scrolls, saying what this is and how to stop. */
+.at-trialstrip { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px;
+  margin:-6px 0 14px; padding:6px 6px 6px 12px; border-radius:999px;
+  background: var(--tag-bg); border:1.5px solid var(--tag-line); }
+.at-trialstriptext { flex:1; min-width:0; font-family: var(--ui); font-size:13px; font-weight:700;
+  color: var(--brass); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.at-trialstop { flex-shrink:0; min-height:32px; padding:0 14px; border-radius:999px; border:1.5px solid var(--tag-line);
+  background: var(--raised); color: var(--text); font-family: var(--ui); font-size:13px; font-weight:700; }
+.at-trialstop:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }

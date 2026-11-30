@@ -10,6 +10,7 @@ import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
+import { trialCards } from "./try-as-student.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { keyFromLink, signInLink } from "./sign-in-link.ts";
@@ -7713,7 +7714,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
   );
 }
 
-export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, resume, onResend, onClose, personalOnly = false }: {
+export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
       address rather than their own. */
@@ -7731,8 +7732,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* Told which languages this space holds, so that switch has something to
      offer; told nothing is held on the way out. */
   onLangChoices?: (choices: LangChoice[]) => void;
-  onTry?: (plan: { items: any[], exercise: any, back: any, decks?: Module[] }) => void;
-  resume?: { cardId?: string; tab?: string; deckId?: string | null } | null;
+  onTry?: (plan: { items: any[], exercise: any, back: any, modules?: Module[] }) => void;
+  /** Try it as a student (0.787): a session over these cards, as a student
+      of the course gets it. Answers whether one could be started. */
+  onTryStudent?: (plan: { items: any[]; modules?: Module[]; practice?: CoursePractice | null; back?: any }) => boolean;
+  resume?: { cardId?: string; tab?: string; deckId?: string | null; courseId?: string | null; unitCourse?: string | null } | null;
   /* Sends a recording the server lacks from this device, where the device
      still has it. True when it went up. */
   onResend?: (hash: string) => Promise<boolean>;
@@ -7777,7 +7781,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     instead: () => (lockedHits.current.size ? lockedNote(lockedHits.current) : null),
   });
 
-  const [courseView, setCourseView] = useState<any | null>(null);
+  const [courseView, setCourseView] = useState<any | null>((back && back.courseId) || null);
   /* A course's new name while an administrator renames it (0.753). */
   const [courseDraft, setCourseDraft] = useState<string | null>(null);
   useEffect(() => { setCourseDraft(null); }, [courseView]);
@@ -7795,7 +7799,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      quality is read in. Publishing and the checklist left the unit's
      page in 0.740; its place in each course is said there and arranged
      on the course's screen. */
-  const [unitCourse, setUnitCourse] = useState<string | null>(null);
+  const [unitCourse, setUnitCourse] = useState<string | null>((back && back.unitCourse) || null);
   /* The course picker on a unit's page: its amber box's button, or Add
      to another course in its three dots (0.740). */
   const [pickingCourse, setPickingCourse] = useState(false);
@@ -7821,6 +7825,23 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   };
   const [allCards, setCards] = useState<Card[]>(last ? last.cards : []);
   const cards = useMemo(() => allCards.filter((c) => !!c.personal === mineSide), [allCards, mineSide]);
+  /*
+   * Try it as a student (0.787): the cards a student of these decks gets
+   * (see try-as-student.ts), as a student's device holds them, handed to
+   * the learner's screen with the course's switches and the way back.
+   */
+  const studentCards = (decks: Module[], via: Course[]): Card[] => trialCards(decks, allCards, via);
+  const tryStudent = (decks: Module[], via: Course[], back: Record<string, unknown>, course?: Course) => {
+    if (!onTryStudent) return;
+    const picked = studentCards(decks, via);
+    if (!picked.length) return;
+    onTryStudent({
+      items: picked.map((c) => cardToItem(c, "", "", "", freshStates)),
+      modules: setModulesForTrial(),
+      practice: course ? readPractice(course.practice) : null,
+      back,
+    });
+  };
   /* Which recordings those cards name that the server does not hold, told
      with the cards. Set for the screens that show it as this renders —
      see setLostRecordings. */
@@ -9643,7 +9664,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               /* With the personal sets and their lists, each with its
                  cards, so a set's picture is tried as a student meets it
                  — with a stand-in answer, a teacher having none (0.632). */
-              onTry={onTry ? (plan) => onTry({ ...plan, decks: setModulesForTrial() }) : undefined}
+              /* `modules`, the name the trial reads: until 0.787 they went
+                 as `decks` and arrived as nothing. */
+              onTry={onTry ? (plan) => onTry({ ...plan, modules: setModulesForTrial() }) : undefined}
             />
           ) : null
         }
@@ -11436,6 +11459,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   ) : null}
                 </div>
               )}
+              {/* Try it as a student (0.787): a few questions over what
+                  this module's students get, as they get it. */}
+              {!editing && onTryStudent && !d.personal && (() => {
+                const via = courses.filter((c) => (d.courses || []).some((l) => l.courseId === c.id) || (c.path || []).includes(d.id));
+                const n = studentCards([d], via).length;
+                const shownCourse = (unitCourse && via.find((c) => c.id === unitCourse)) || via[0];
+                return (
+                  <div className="at-trystudent" data-el="try-student">
+                    <Button size="sm" icon="play" disabled={!n || !!busy}
+                      onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
+                      Try it as a student
+                    </Button>
+                    {!n && <Help>Publish a card first.</Help>}
+                  </div>
+                );
+              })()}
               {editing ? (
                 <>
                   <Field label={`${KindW} name`}>
@@ -11896,6 +11935,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   <span className="at-formline">{`Course · ${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
                 </div>
               ) : null}
+              {/* Try it as a student (0.787): over every deck of the course
+                  that reaches its students. */}
+              {courseDraft === null && onTryStudent && (() => {
+                const n = studentCards(courseModules, [c]).length;
+                return (
+                  <div className="at-trystudent" data-el="try-student">
+                    <Button size="sm" icon="play" disabled={!n || !!busy}
+                      onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
+                      Try it as a student
+                    </Button>
+                    {!n && <Help>Publish a card first.</Help>}
+                  </div>
+                );
+              })()}
               {courseDraft !== null ? (() => {
                 const title = courseDraft.trim();
                 const ok = !!title && title !== c.title && !busy;

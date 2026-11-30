@@ -348,6 +348,8 @@ let teacherSets = false;
 /* 0.733's walks: one card a draft, for its badge on a tile and a row; and
    a teacher with nothing waiting, for To do's slim caught-up band. */
 let draftOne = false;
+/* Every teacher card a draft (0.787): nothing reaches students. */
+let allDraft = false;
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -618,7 +620,7 @@ const fakeFetch = async (input, opts = {}) => {
     if (action === "my-cards") {
       return json({
         ok: true,
-        cards: [
+        cards: /** @type {any[]} */ ([
           { ...card, decks: teacherSets ? ["d1", "d4"] : ["d1"] },
           /* A person in the personal set, a picture and a name (0.634). */
           ...(teacherSets ? [{ id: "k777777777777", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d5"],
@@ -635,7 +637,7 @@ const fakeFetch = async (input, opts = {}) => {
           { ...toEat, decks: [] },
           { ...oldName, decks: [] },
           ...(teachesTwo ? [{ ...viTeach, decks: [] }] : []),
-        ],
+        ]).map((c) => (allDraft ? { ...c, status: "draft" } : c)),
       });
     }
     /* Which parts of the numbers a deck holds, as the screen saved them. */
@@ -14297,6 +14299,82 @@ const openPronounTables = async () => {
   host.remove();
   localStorage.removeItem("arabic-trainer:material");
   check("and nothing threw asking a set's questions", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
+/* ---- Try it as a student (0.787) ----
+   From a course's screen: a session over the cards its students get, under
+   a strip, to the end screen with Back to teaching, and nothing stored.
+   With every card a draft, the button is dimmed and says why. */
+{
+  const before = errors.length;
+  const openCourse = async () => {
+    localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    }));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    r.render(React.createElement(App));
+    await sleep(1500);
+    if (!host.querySelector(".at-screen.bare")) {
+      click(host.querySelector('[data-el="where-you-are"]'));
+      await sleep(200);
+      click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+      await sleep(900);
+    }
+    click([...host.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home\d*$/.test((b.textContent || "").trim())) || null);
+    await sleep(500);
+    click([...document.querySelectorAll(".at-deckcard")].find((t) => /Arabic 101/.test(t.textContent || "")) || null);
+    await sleep(500);
+    return { host, r };
+  };
+  const tryBox = () => /** @type {any} */ (([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector('[data-el="try-student"]'));
+  {
+    const { host, r } = await openCourse();
+    const btn = tryBox() ? tryBox().querySelector("button") : null;
+    check("a course with published cards offers Try it as a student",
+      !!btn && /Try it as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
+    const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
+    click(btn);
+    await sleep(800);
+    const strip = () => document.querySelector('[data-el="trial-strip"]');
+    check("and it starts a session under the strip, counting its questions",
+      !!strip() && /Trying as a student · nothing is recorded/.test((strip() || {}).textContent || "") &&
+        /^1 \/ [1-8]$/.test(((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()),
+      `${(strip() || {}).textContent || "(no strip)"} · ${((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()}`);
+    let steps = 0;
+    for (; steps < 12 && !document.querySelector('[data-el="back-to-teaching"]'); steps++) {
+      if (document.querySelector('[data-el="answer-match"]')) await playGrid();
+      else click(buttonNamed(/^I don't know$/));
+      await sleep(150);
+      click(buttonNamed(/Continue|Next/));
+      await sleep(250);
+    }
+    const end = document.querySelector('[data-el="back-to-teaching"]');
+    check("answered through, the end screen has Back to teaching and no Keep going or Done, under the strip",
+      !!end && !!strip() && !document.querySelector('[data-el="keep-going-button"], [data-el="done-button"]'),
+      end ? "ok" : `(no end after ${steps} steps) ${(document.body.textContent || "").slice(0, 120)}`);
+    check("and nothing was written to the stored progress",
+      localStorage.getItem("arabic-trainer:arabic-trainer-v3") === stored, "(changed)");
+    click(end);
+    await sleep(900);
+    check("Back to teaching returns to the course's screen",
+      !strip() && !!tryBox() && /^Arabic 101$/.test((([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector(".at-screenhead h2") || {}).textContent || ""),
+      ((([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector(".at-screenhead h2") || {}).textContent || "(no screen)"));
+    r.unmount();
+    host.remove();
+  }
+  {
+    allDraft = true;
+    const { host, r } = await openCourse();
+    const btn = tryBox() ? tryBox().querySelector("button") : null;
+    check("with only drafts, Try it as a student is dimmed and says to publish a card first",
+      !!btn && btn.disabled && /Publish a card first\./.test((tryBox() || {}).textContent || ""), tryBox() ? tryBox().textContent : "(no button)");
+    allDraft = false;
+    r.unmount();
+    host.remove();
+  }
+  check("and nothing threw trying as a student", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
 /* ---- a course's path, in Teaching (0.616) ----
