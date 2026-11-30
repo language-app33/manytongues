@@ -5651,7 +5651,7 @@ const pickKind = async (/** @type {RegExp} */ want) => {
    panel since 0.319, under a heading that opens it — so a check that reads
    its boxes opens every one first. */
 const pronounFolds = () => [...document.querySelectorAll(".at-formtile .at-groupfold")]
-  .filter((b) => /^Its /.test(((b.querySelector("span") || {}).textContent) || ""));
+  .filter((b) => /^(Its |With attached pronouns$)/.test(((b.querySelector("span") || {}).textContent) || ""));
 const openPronounTables = async () => {
   for (const b of pronounFolds()) {
     if (b.getAttribute("aria-expanded") !== "true") click(b);
