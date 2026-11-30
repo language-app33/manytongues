@@ -2147,11 +2147,11 @@ function WordsUsed({ lang, text, cards, selfId, chosen, onChange, line = false, 
       {/* Named for what the words are (0.776, the owner's 5a): cards
           already made, not every word of the phrase. */}
       <p className="at-eyebrow">Words with their own card</p>
-      {/* Said as the owner put it (0.740), and true: a word's own meaning
+      {/* Said as the owner put it (0.740, and again 0.782, their 45a), and true: a word's own meaning
           is learnt in exercise group 1, and the in-a-phrase exercises are
           in groups 2 and 4 (levelOf), so they come after. A test holds
           the scheduler to it. */}
-      <Help>These already have cards of their own. Ticked ones are learnt first, then practised in this {self}.</Help>
+      <Help>Ticked words are learnt on their own first, then practised inside this {self}.</Help>
       <CheckList
         options={options}
         chosen={chosen || []}

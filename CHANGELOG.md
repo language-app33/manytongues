@@ -8,6 +8,14 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.782 — 30 November 2026
+
+**The line under "Words with their own card" says it as you put it.**
+Your answer to the last question on self-explanatory headings (45a): the
+heading 0.778 brought in stays, and the line under it now reads "Ticked
+words are learnt on their own first, then practised inside this phrase"
+(or sentence, or line of a conversation).
+
 ## 0.781 — 30 November 2026
 
 **Tidier warnings and clearer group headings.**
