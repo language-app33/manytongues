@@ -908,6 +908,10 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
 .at-screen.cardform .at-formhead { display:flex; flex-wrap:wrap;
   align-items:baseline; gap:4px 10px; margin-bottom:18px;
   padding-bottom:0; border-bottom:0; }
+/* A heading with nothing written under it yet (a description not added):
+   its gap was for the content, and without any it doubled the room over
+   the next rule. */
+.at-screen.cardform .at-formhead:last-child { margin-bottom:0; }
 .at-screen.cardform .at-formnum { font-size:25px; font-weight:800;
   letter-spacing:-.015em; line-height:1.15; text-transform:none; color: var(--ink); }
 .at-screen.cardform .at-formacts { order:1; margin-inline-start:auto; }
@@ -987,10 +991,18 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
 .at-screen.cardform .at-namedhead .at-formrole { line-height:1.5; }
 /* Who made it, quieter than the facts above it (the owner's 7b). */
 .at-namedhead .at-madeline { font-size:12.5px; opacity:.8; margin-top:2px; }
-.at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-formblock:first-child,
-.at-screen.cardform .at-tabsq + [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
+/* The panels sit in TabPanels' own box since 0.765 (the swipe), so the
+   panel is reached through it: written as "the strip, then the panel", this
+   stopped matching, and a module's or course's tabs got a second rule under
+   them and a wide gap before the list. */
+.at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > .at-formblock:first-child,
+.at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
 
 .at-screen.cardform .at-field { margin-bottom:16px; }
+/* …but not after the last, as everywhere else (the rule near the top): its
+   16px came on top of the section's own room under it, so the gap over the
+   next rule was half as wide again as the one under it. */
+.at-screen.cardform .at-field:last-child { margin-bottom:0; }
 .at-screen.cardform .at-groupline{ font-size:15px; line-height:1.3; }
 
 /* Icons sit inside buttons at the text baseline. */
@@ -3096,6 +3108,15 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-heed.row .at-heedtext { flex:1; min-width:0; }
 .at-heed.row .at-heedact { margin-top:0; flex:0 0 auto; }
 .at-heedshow { min-height:44px; padding:0 4px; font-size:14px; font-weight:700; }
+/* A link that sits inside a sentence (0.781) — Heed's Show after its
+   reasons, and any other word-button written into a line of text — keeps
+   the line's own height: a 44px box in the middle of a paragraph pushed
+   its line down and opened a gap between the lines. The target stays a
+   thumb high through an invisible layer reaching past the line above and
+   below, as .at-linebtn does with its margins. */
+:is(p, .at-hint) > .at-linkbtn { min-height:0; padding-block:0; line-height:inherit;
+  vertical-align:baseline; position:relative; }
+:is(p, .at-hint) > .at-linkbtn::after { content:""; position:absolute; inset:-11px -4px; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
@@ -4109,7 +4130,10 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
   border-top:1px solid var(--line); padding-top:14px; }
 .at-screen.cardform.reading .at-screeninner .at-formblock .at-formblock {
   margin:0; padding:0; border-top:0; }
-.at-screen.cardform.reading .at-screeninner .at-mt5 { margin-top:0; }
+/* Not on a part, whose 14px above its rule matches the 14px under it: a
+   part that also wore at-mt5 (Meanings, Use in sentences, Modules) lost
+   its room above the rule and sat on whatever came before it. */
+.at-screen.cardform.reading .at-screeninner .at-mt5:not(.at-formblock) { margin-top:0; }
 .at-screen.cardform.reading .at-formhead { margin-bottom:8px; }
 .at-screen.cardform.reading .at-formnum { font-size:12px; font-weight:800; letter-spacing:.1em;
   line-height:1.3; text-transform:uppercase; color: var(--accent); }
@@ -4266,3 +4290,22 @@ p.at-pathhome { cursor:default; font-weight:700; }
   [data-swiping] > [data-tabhead] ~ *:not(.at-screenfoot) { transform:none; opacity:1; transition:none; }
   .at-tabsq[data-swiping] .at-tabq.on::after { transition:none; }
 }
+
+/* Headings on a card are phrases that explain themselves ("Modules this
+   card belongs to", 0.770), so they are written in ordinary letters: a
+   phrase in capitals reads as shouting and is slower to read. Colour and
+   weight still mark them as headings. The card page, reading and editing,
+   and card details (the read-out a student sees). */
+.at-screen.cardform :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel),
+.at-screen.cardform.reading :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel, .at-formtile .at-formnum),
+.at-screen.cardform .at-formtile :is(.at-formnum, .at-label),
+.at-readout :is(.at-eyebrow, .at-readlabel, .at-label) { text-transform:none; letter-spacing:0; }
+/* A heading written as a phrase ("Units, studied in order") is larger
+   than one in capitals (0.781): at the capitals' 13px, in ordinary letters
+   it read smaller than the text under it. Everywhere such a heading is
+   drawn; a section's own title and a reading card's part labels keep their
+   sizes, set more closely above. */
+.at-screen.cardform .at-eyebrow, .at-readout .at-eyebrow { font-size:16px; }
+.at-screen.cardform.reading .at-formnum { font-size:14px; }
+.at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),
+.at-readout .at-readlabel { font-size:13px; }

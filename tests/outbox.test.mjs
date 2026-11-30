@@ -268,3 +268,74 @@ test("only the server's own refusal drops queued work", async () => {
   ];
   for (const [msg, waits] of table) assert.equal(isTransient(msg), waits, msg);
 });
+
+/* ------------------------------------------------------------------
+   Whose it is (0.779; docs/AUDIT-stability-0.759.md #29)
+
+   A teacher signed out with cards waiting, a student signed in on the
+   same device, and the cards went up under the student's name, owned by
+   them. What is kept now says who kept it, and only they send it.
+   ------------------------------------------------------------------ */
+
+const signIn = (/** @type {string} */ handle) =>
+  handle ? store.setItem("arabic-account", JSON.stringify({ handle, key: `key-${handle}` })) : store.removeItem("arabic-account");
+
+test("work kept while signed in says who kept it", () => {
+  store.clear();
+  signIn("teacher-t");
+  const kept = keep("card", { word: "pen" });
+  assert.equal(kept && kept.who, "teacher-t");
+  assert.equal(loadOutbox()[0].who, "teacher-t");
+});
+
+test("someone else signed in sends none of it, and is not told it is waiting", async () => {
+  store.clear();
+  signIn("teacher-t");
+  keep("card", { word: "pen" });
+  keep("card", { word: "book" });
+  signIn("student-s");
+  assert.equal(waiting("card"), 0, "the student is shown the teacher's cards as theirs to send");
+  /** @type {unknown[]} */
+  const sent = [];
+  const out = await drainOutbox("card", async (body) => {
+    sent.push(body);
+    return "sent";
+  });
+  assert.equal(sent.length, 0, "the teacher's cards went up under the student's name");
+  assert.equal(out.sent, 0);
+  assert.equal(loadOutbox().length, 2, "and they are still kept for the teacher");
+
+  signIn("teacher-t");
+  assert.equal(waiting("card"), 2);
+  const back = await drainOutbox("card", async (body) => {
+    sent.push(body);
+    return "sent";
+  });
+  assert.equal(back.sent, 2, "the teacher, back, sends them");
+  assert.deepEqual(sent, [{ word: "pen" }, { word: "book" }]);
+});
+
+test("one person's waiting work does not hold up another's", async () => {
+  store.clear();
+  signIn("teacher-t");
+  keep("card", { word: "pen" });
+  signIn("teacher-u");
+  keep("card", { word: "cup" });
+  /** @type {unknown[]} */
+  const sent = [];
+  await drainOutbox("card", async (body) => {
+    sent.push(body);
+    return "sent";
+  });
+  assert.deepEqual(sent, [{ word: "cup" }]);
+  assert.equal(loadOutbox().length, 1);
+});
+
+test("work kept before it said whose it was still goes, with whoever is signed in", async () => {
+  store.clear();
+  signIn("");
+  keep("flag", { n: 1 });
+  assert.equal(loadOutbox()[0].who, undefined);
+  signIn("student-s");
+  assert.equal(waiting("flag"), 1);
+});

@@ -20,6 +20,11 @@
        page published again: move the answered questions into SETTLED with
        the owner's notes, and let the new ones carry on the numbering.
 
+  Two optional extras: PAGE.intro is HTML drawn under the lede (pictures
+  of the screens a round is about, say), and a question's own `num` keeps
+  its number when it is asked again in a later version, so numbers need
+  not run on without a gap. The numbering carries on from it.
+
   What the engine already does, so a new page need not: numbering that runs
   on across headings, tapping a picture to choose it, the Recommended badge
   and highlight inside the option, "None of these" and a note box on every
@@ -193,6 +198,7 @@ p { margin: 0; }
   <header>
     <h1 id="page-title"></h1>
     <p class="lede" id="page-lede"></p>
+    <div id="page-intro"></div>
   </header>
 
   <section class="group" id="settled-wrap" hidden>
@@ -326,6 +332,7 @@ const GROUPS = [
 
 document.getElementById("page-title").textContent = PAGE.title;
 document.getElementById("page-lede").textContent = PAGE.lede;
+if (PAGE.intro) document.getElementById("page-intro").innerHTML = PAGE.intro;
 
 if (SETTLED.length) {
   document.getElementById("settled-wrap").hidden = false;
@@ -345,7 +352,7 @@ GROUPS.forEach((g) => {
   sec.className = "group";
   sec.innerHTML = `<h2>${g.head}</h2>`;
   g.qs.forEach((q) => {
-    n += 1; NUMS.push(String(n));
+    n = q.num || n + 1; NUMS.push(String(n));
     const el = document.createElement("div");
     el.className = "q";
     el.innerHTML = `<div class="q-head"><span class="q-num">${n}</span><div><h3 id="q${n}-t">${q.title}</h3><p>${q.text}</p></div></div>
@@ -381,6 +388,8 @@ document.querySelectorAll(".note").forEach((t) => {
   t.addEventListener("input", () => { state.note[t.dataset.q] = t.value; keep(); });
 });
 paint();
+/* A version with nothing left to ask, only what was settled: no copy bar. */
+if (!NUMS.length) document.querySelector(".barwrap").hidden = true;
 
 /* One short line: "8a; 9b: a note; 10 none of these". */
 const answers = () => NUMS.map((k) => {

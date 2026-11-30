@@ -4,7 +4,8 @@
  * at every helper below.
  * @typedef {ReturnType<typeof getStore>} Store
  */
-import { getStore } from "../store.js";
+import { getStore, dataRoot } from "../store.js";
+import { readNightlyStatus } from "../nightly.js";
 import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
@@ -3688,6 +3689,12 @@ async function handle(req) {
              whatever it used to answer to. JSON drops the undefined on the
              way to disk. */
           ref: ownRef || undefined,
+          /* Whether the teacher said the card's word needs no vowel marks
+             (0.770) — kept beside the ID, outside the versions, so saying
+             it on a published card leaves no changes waiting. Written only
+             where the sender answered, yes or no; a save from a screen
+             that does not ask keeps whatever was said. */
+          ...(typeof card.marksNotNeeded === "boolean" ? { marksNotNeeded: card.marksNotNeeded || undefined } : {}),
           /* Whether this card is a sentence — a frame other cards are
              dropped into — which is the teacher's answer rather than
              something read off the braces. Stored as a boolean either way
@@ -4268,7 +4275,12 @@ async function handle(req) {
           /* The card screen, on a published card. The header is the one
              part of it that is not a version — see VERSIONED_KEYS — so it
              goes to the card itself; the rest waits in the changes. */
-          nextLive = { ...live, fills: fields.fills, ref: fields.ref };
+          nextLive = {
+            ...live,
+            fills: fields.fills,
+            ref: fields.ref,
+            ...("marksNotNeeded" in fields ? { marksNotNeeded: fields.marksNotNeeded } : {}),
+          };
           nextWork = written(base || live, fields);
         } else {
           /* Anything else writes what students have, as it always did. */
@@ -6738,6 +6750,14 @@ async function handle(req) {
        * space's file from the site's. Its chunks are fetched with
        * admin-backup-chunk like a backup's.
        */
+      /* Whether the copy off the server is being made, and when it last
+         worked (0.774). Only the names of settings that are missing, never
+         their values. */
+      if (action === "admin-nightly-status") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        return json({ ok: true, nightly: await readNightlyStatus(dataRoot) });
+      }
+
       if (action === "admin-backup-manifest" || action === "admin-export-org-manifest" || action === "admin-org-usage") {
         const only = action === "admin-backup-manifest" ? "" : String(body.id || url.searchParams.get("id") || "");
         if (action !== "admin-backup-manifest" && !(await readJson(store, K.org(only)))) return json({ error: "no-space" }, 404);

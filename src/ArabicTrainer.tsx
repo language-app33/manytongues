@@ -8558,6 +8558,24 @@ async function loadData() {
 
 /* Stored sparse: states that have never been answered are left out and
    put back on load. See compactItem in sync.ts for why. */
+/* The sign-in key this device has signed in now, read where courses-api
+   keeps it, and a reload as that person when it is not this tab's (0.779;
+   see tabAccount). Once: a tab going away does not need telling twice. */
+function storedAccountKey(): string {
+  try {
+    const a = JSON.parse(localStorage.getItem("arabic-account") || "null");
+    return (a && a.key) || "";
+  } catch (e) {
+    return "";
+  }
+}
+let reloadingForAccount = false;
+function reloadForAccount() {
+  if (reloadingForAccount) return;
+  reloadingForAccount = true;
+  window.location.reload();
+}
+
 async function saveData(data: Doc) {
   if (!window.storage) return false;
   try {
@@ -11656,6 +11674,29 @@ export default function ArabicTrainer() {
    * call sites.
    */
   const accountKey = account && account.key;
+  /*
+   * Who this tab believes is signed in, for its writes (0.779; audit
+   * 0.759 #21). A second tab left open through a sign-out went on writing
+   * the old person's practice into the device, and the next person's
+   * first sync took it. Before every write, this tab checks the device
+   * still has the same person signed in; if someone else is (or nobody),
+   * it writes nothing and reloads as whoever that is.
+   */
+  const tabAccount = useRef<string>(accountKey || "");
+  /* The one door out, for code above the place it is written (the
+     check of who is signed in, which signs a suspended person out). */
+  const signOutRef = useRef<{ send: () => Promise<boolean>; unsent: () => number; clear: () => Promise<void> } | null>(null);
+  /* Sign out with changes not yet on the account: how many cards, while
+     the question is asked (the owner's 14c). */
+  const [loseAsk, setLoseAsk] = useState(0);
+  /* This tab emptied the device for the next person: what another tab
+     wrote just before (and is heard only now) is the old person's, and is
+     not merged back in. Until someone signs in here again. */
+  const clearedHere = useRef(false);
+  useEffect(() => {
+    tabAccount.current = accountKey || "";
+    if (accountKey) clearedHere.current = false;
+  }, [accountKey]);
   const accountSync = account && account.syncToken;
   const accountHandle = account && account.handle;
   /* A sign-in link opened on a device that is signed in (0.638). The same
@@ -11930,9 +11971,20 @@ export default function ArabicTrainer() {
            closed space or a suspended account signs the device out (B8). */
         const why = String(e && (e as Error).message);
         if (why === "space-closed" || why === "suspended" || why === "suspended-app") {
-          API.clearAccount();
-          setAccount(null);
-          setSignedOutWhy(API.explain(e));
+          /* Through the same door as Sign out (0.779; audit 0.601 #7): the
+             practice goes up to the account first, which still takes it,
+             and nothing of it stays for the next person. */
+          void (async () => {
+            const out = signOutRef.current;
+            const lost = out ? ((await out.send()) ? 0 : out.unsent()) : 0;
+            if (out) await out.clear();
+            API.clearAccount();
+            setAccount(null);
+            setSignedOutWhy(
+              API.explain(e) +
+                (lost ? ` Changes to ${plural(lost, "card")} on this device had not reached your account, and were removed from it.` : ""),
+            );
+          })();
         }
       });
   /* The key, not the account object: a re-render hands back a new
@@ -12088,6 +12140,16 @@ export default function ArabicTrainer() {
      "is one waiting?" can be asked of it. */
   const syncTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null> = useRef(null);
   const syncing = useRef(false);
+  /*
+   * Which sign-in a sync trip belongs to (0.779; audit 0.759 #20). Moved
+   * on whenever the device is cleared for the next person: a trip still in
+   * flight when someone signed out came back afterwards, wrote their
+   * practice into the emptied device and their sync key back with it, and
+   * the next person to sign in inherited both. A trip now checks, when its
+   * answer arrives, that it is still the same sign-in, and drops the answer
+   * if not.
+   */
+  const generation = useRef(0);
   const fromSync = useRef(false);
   /*
    * Whether anything has changed here since the last round trip set out.
@@ -12202,6 +12264,7 @@ export default function ArabicTrainer() {
         return;
       }
       syncing.current = true;
+      const gen = generation.current;
       setSyncState("syncing");
       /* Everything up to here goes in this trip, which reads the document
          as it stands now. Anything written while it is in flight sets this
@@ -12211,6 +12274,8 @@ export default function ArabicTrainer() {
       let sent = false;
       try {
         const { merged, changed, lost, serverNow } = await syncOnce(dataRef.current, key);
+        /* Signed out while it was away: its answer is nobody's here now. */
+        if (gen !== generation.current) return;
         sent = true;
         if (lost) {
           /* The shared copy could not be read and this sync has replaced
@@ -12275,6 +12340,7 @@ export default function ArabicTrainer() {
 
         /* The ledger of recordings sent up is gone with the sending (0.659),
            and the count no longer reads a time from here (0.663). */
+        if (gen !== generation.current) return;
         const { uploaded: _sent, syncedThrough: _through, ...kept } = prevCfg;
         void _sent;
         void _through;
@@ -12333,6 +12399,7 @@ export default function ArabicTrainer() {
             .catch(() => {});
         }
       } catch (err) {
+        if (gen !== generation.current) return;
         const msg = String(
     (err && typeof err === "object" && "message" in err && err.message) || err
   );
@@ -12696,6 +12763,12 @@ export default function ArabicTrainer() {
       clearTimeout(timer.current);
       timer.current = null;
     }
+    /* Someone else is signed in on this device now (or nobody): this tab's
+       document is not theirs to write (0.779; audit 0.759 #21). */
+    if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
+      reloadForAccount();
+      return false;
+    }
     const at = unsaved.current;
     const ok = await saveData(dataRef.current);
     setSaveFailed(!ok);
@@ -12720,36 +12793,58 @@ export default function ArabicTrainer() {
   }, []);
 
   /*
-   * Logging out sets the practice aside, per person (0.580, audit
-   * finding 8).
+   * Signing out leaves nothing of the person behind (0.779; audit 0.759
+   * #19-#23, the owner's answers 10 and 14c).
    *
-   * The document on this device is always the signed-in person's. At log
-   * out it goes up one more time if it can, then is moved to a slot named
-   * by the person's handle, and the main document is emptied — so the next
-   * person to sign in here neither sees it nor has it pushed under their
-   * key. When the same person signs in here again, it is merged back. Set
-   * aside rather than wiped because a log out offline must not lose
-   * answers that never reached the server.
+   * Since 0.580 a sign-out set the practice aside on the device under the
+   * person's handle, to be merged back when they signed in there again.
+   * On a tablet a class shares those copies piled up until the device's
+   * small store was full, and then a sign-out could not set anything aside
+   * and left the practice for the next student, who uploaded it under
+   * their own key. The owner's rule now: the space is the account's, not
+   * the device's. A sign-out sends the practice to the account and clears
+   * the device; whatever could not be sent is said, and only lost if the
+   * person says so (14c). Copies set aside by earlier builds are still
+   * taken back when their person signs in.
+   *
+   * Every door out comes through here: Sign out, being signed out by the
+   * server, leaving a space and closing the account.
    */
-  const parkForLogOut = useCallback(async () => {
-    const who = account && account.handle;
-    if (!who || TRYING || !window.storage) return;
-    if (!isOffline() && loadSyncConfig().token) {
-      await writeNow();
-      /* One more trip, bounded: the document is set aside either way. */
+  const unsentCount = () => {
+    const p = pendingCount(pending.current);
+    return p.cards || (p.other || owed.current ? 1 : 0);
+  };
+  /* Up to the account one last time: after any trip already in flight,
+     which this used to find busy and so sent nothing, then its own.
+     Bounded, so a slow network cannot keep someone signed in. Whether
+     anything is still unsent when it is done. */
+  const sendBeforeSignOut = useCallback(async (): Promise<boolean> => {
+    if (TRYING || !window.storage) return true;
+    if (isOffline() || !loadSyncConfig().token) return unsentCount() === 0;
+    await writeNow();
+    const until = Date.now() + 20000;
+    while (syncing.current && Date.now() < until) await new Promise((r) => setTimeout(r, 150));
+    if (unsentCount() > 0) {
       await Promise.race([
         Promise.resolve(runSync()).catch(() => {}),
-        new Promise((r) => setTimeout(r, 20000)),
+        new Promise((r) => setTimeout(r, Math.max(0, until - Date.now()))),
       ]);
     }
-    const doc = dataRef.current;
-    const slim = { ...doc, items: (doc.items || []).map(compactItem) };
-    const kept = await window.storage.set(PARKED_KEY(who), JSON.stringify(slim));
-    if (!kept) {
-      flash("Not enough space on this device to set your progress aside; it stays until you sign in again.", "warn");
-      return;
-    }
-    /* No more trips under this person's key, and none owed. */
+    return unsentCount() === 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSync, writeNow]);
+  /* The device emptied for whoever comes next: no practice, no sync key,
+     no sync owed, and no memory of which material it last received, which
+     answered the next student "unchanged" and showed them no courses
+     (0.601 #24). */
+  const clearDevice = useCallback(async () => {
+    generation.current += 1;
+    tabAccount.current = "";
+    clearedHere.current = true;
+    /* The account forgotten before the document is emptied: another tab
+       hearing the empty document while the old account was still on the
+       device merged its own copy back in and wrote it (0.779). */
+    API.clearAccount();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
       syncTimer.current = null;
@@ -12758,11 +12853,14 @@ export default function ArabicTrainer() {
     setPending(NO_PENDING);
     saveSyncConfig({ ...loadSyncConfig(), token: "" });
     setSyncCfg((c) => ({ ...c, token: "" }));
+    materialVersion.current = "";
     fromSync.current = true;
     commit({ ...EMPTY });
     await writeNow();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountKey, runSync, writeNow, commit]);
+  }, [commit, writeNow]);
+
+  signOutRef.current = { send: sendBeforeSignOut, unsent: unsentCount, clear: clearDevice };
 
   /* And taken back when they sign in here again. */
   const adoptParked = useCallback(async (handle: string) => {
@@ -12779,6 +12877,13 @@ export default function ArabicTrainer() {
     commit(merge(mergeData(dataRef.current, parked)));
     if (await writeNow()) await window.storage.delete(PARKED_KEY(handle));
   }, [commit, writeNow]);
+  /* And at every launch, not only at the last step of signing in (0.779;
+     audit 0.601 #19): a copy set aside by an earlier build was never
+     looked at again if the app was put away before that step. */
+  useEffect(() => {
+    if (ready && account && account.handle) void adoptParked(account.handle);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accountKey]);
 
   /* Takes the next document, or a function of the current one. The
      function form is for anything that can run while a sync or a course
@@ -12859,7 +12964,30 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (!ready) return undefined;
     const onStorage = (e: StorageEvent) => {
+      /* Signed out, or in as someone else, in another tab: this one goes
+         with it rather than writing the old person back (0.779). */
+      if (e.key === "arabic-account" || (e.key && e.key.endsWith(KEY))) {
+        if (tabAccount.current && storedAccountKey() !== tabAccount.current) {
+          reloadForAccount();
+          return;
+        }
+      }
       if (!e.key || !e.key.endsWith(KEY) || !e.newValue) return;
+      if (clearedHere.current) {
+        /* And if another tab's write lands after the device was emptied (a
+           tab hears the others a moment late, so one can still believe
+           the old person is signed in), it is emptied again while nobody
+           is signed in. That tab hears the sign-out and reloads. */
+        if (!storedAccountKey()) {
+          try {
+            const late = JSON.parse(e.newValue);
+            if (late && Array.isArray(late.items) && late.items.length) void saveData({ ...EMPTY });
+          } catch (err) {
+            /* not a document */
+          }
+        }
+        return;
+      }
       let theirs = null;
       try {
         theirs = JSON.parse(e.newValue);
@@ -15252,7 +15380,9 @@ export default function ArabicTrainer() {
   const gridMarks = () =>
     grid.words.map((w) => ({
       unit: w,
-      right: (matched[w.id] || "") === gridOther(exercise.type, w),
+      /* "My answer should have been accepted" makes the whole grid right,
+         as it does a verb's table (0.771; audit 0.601 #6). */
+      right: overridden || (matched[w.id] || "") === gridOther(exercise.type, w),
     }));
 
   /*
@@ -15424,9 +15554,15 @@ export default function ArabicTrainer() {
       flash("Nothing left in this session that works offline");
       return;
     }
+    /* The question on screen kept, with its verdict or half-typed answer,
+       when the change was elsewhere in the queue (0.771; audit 0.759 #3):
+       clearing it put the same question again, unrecorded, to a learner
+       just shown its answer. Where it did change, its verdict is filed
+       first. */
+    const same = next[qi] === session.exercises[qi];
+    if (!same) settle(false);
     setSession((s: Session | null) => (s ? withQueue(s, next) : s));
-    /* The question at this index may be a different one now. */
-    resetExercise();
+    if (!same) resetExercise();
   /* The two facts that change the answer, and nothing else: re-running this
      on every answer would re-plan the session under the learner. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -15453,6 +15589,8 @@ export default function ArabicTrainer() {
       flash("Nothing left in this session that works without sound");
       return;
     }
+    /* The answer on screen filed first, if it had a verdict (0.771). */
+    settle(false);
     setSession((s: Session | null) => (s ? withQueue(s, next) : s));
     /* The question at this index is a different one now, so nothing typed
        against the old one should survive. */
@@ -15746,7 +15884,7 @@ export default function ArabicTrainer() {
        there was a level to open instead. Read inside the write, which
        `persist` runs there and then. */
     let passes = 0;
-    setEasedFor(exercise);
+    let moved = false;
     persist((cur) => {
       const next = { ...cur, items: cur.items.slice() };
       const idx = next.items.findIndex((i) => i.id === parentItem.id);
@@ -15765,6 +15903,7 @@ export default function ArabicTrainer() {
       const lifted = above ? liftLevel(keys, was, exercise.type) : { ...liftLevel(keys, was, exercise.type), ...liftPass(keys, was) };
       if (!above) passes = passesMade(keys, (k) => lifted[k] || was(k));
       if (!Object.keys(lifted).length) return cur;
+      moved = true;
       const grown = (x: Form) => ({ ...x, s: { ...x.s, ...lifted }, updated: now() });
       if (subId && linesOf(it).some((x) => x.id === subId)) {
         it.lines = linesOf(it).map((x) => (x.id === subId ? grown(x) : x));
@@ -15776,6 +15915,14 @@ export default function ArabicTrainer() {
       next.items[idx] = it;
       return next;
     });
+    /* Nothing to lift (a review from a level already done): said, and the
+       answer is marked as usual on Continue rather than spared (0.771;
+       audit 0.601 #5). */
+    if (!moved) {
+      flash("That level is already done, so nothing moved. Your answer counts as usual.", "warn");
+      return;
+    }
+    setEasedFor(exercise);
     flash(
       above
         ? "Moved up a level. It comes back at the next one."
@@ -15786,29 +15933,30 @@ export default function ArabicTrainer() {
     );
   }
 
-  function applyGrade() {
-    if (!item || !parentItem || !exercise) return;
-    /*
-     * A trial run leaves nothing behind.
-     *
-     * A teacher trying an exercise out to see what it looks like is not
-     * learning anything, and the card is not theirs to have progress on —
-     * it is their own teaching material, borrowed for one question. So
-     * nothing is scheduled, nothing is counted, nothing is told to the
-     * server, and a miss is not re-asked: the question was the point, and
-     * it has been seen.
-     *
-     * And seeing it is the end of it: Continue goes back to the card,
-     * rather than to a screen congratulating a teacher on having looked
-     * at their own material. There is no score to show and nothing left
-     * to do, so the screen that said so was one tap between the answer
-     * and the card it was about.
-     */
-    if (session && session.trial) {
-      endTrial();
-      sfx("complete");
-      return;
-    }
+  /*
+   * The question on screen, settled: its verdict written to the document,
+   * counted, and a miss put back in the queue (0.771; audit 0.759 #1-#3,
+   * 0.601 #1 and #18).
+   *
+   * This was the first half of Continue and nothing else ran it, so an
+   * answer already marked "Correct!" was lost to Leave (whose dialog said
+   * "Answers so far are already saved"), to a timed session running out,
+   * to the app being put away, and to the queue being re-dealt under it.
+   * Now each of those settles first. Once per question on screen, whoever
+   * asks: `settledAt` holds where it was settled, so Continue pressed after
+   * any of them only moves on, and two presses never mark twice.
+   *
+   * Only with a verdict up: an answer not yet checked has nothing to file.
+   * `requeue` is false where the session is ending or its queue is being
+   * replaced, and a miss has nowhere to go back to.
+   */
+  const settledAt = useRef<{ q: Question; at: number } | null>(null);
+  const settledHere = () => !!settledAt.current && settledAt.current.q === exercise && settledAt.current.at === qi;
+  function settle(requeue: boolean = true): { correct: boolean } | null {
+    if (!item || !parentItem || !exercise || !checked) return null;
+    if (session && session.trial) return null;
+    if (settledHere()) return null;
+    settledAt.current = { q: exercise, at: qi };
     /* Before the grading, not after: a question answered is learning done,
        whether it was right or wrong. */
     reportLearning(
@@ -15910,10 +16058,47 @@ export default function ArabicTrainer() {
     if (!correct) {
       setSession((s2: any) => ({
         ...s2,
-        exercises: behindItsTable(requeueMissed(s2.exercises, qi + 1, exercise), qi + 1),
+        exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, exercise), qi + 1) : s2.exercises,
         missed: (s2.missed || 0) + 1,
       }));
     }
+    return { correct: !!correct };
+  }
+
+  /* Continue: the question settled, if nothing settled it already, and the
+     next one. */
+  const continuedAt = useRef<{ q: Question; at: number } | null>(null);
+  const continuedHere = () => !!continuedAt.current && continuedAt.current.q === exercise && continuedAt.current.at === qi;
+  function applyGrade() {
+    if (!item || !parentItem || !exercise) return;
+    /* Once per question on screen: two presses with no redraw between them
+       used to mark it twice and skip the next one (0.601 #18). */
+    if (continuedHere()) return;
+    /*
+     * A trial run leaves nothing behind.
+     *
+     * A teacher trying an exercise out to see what it looks like is not
+     * learning anything, and the card is not theirs to have progress on —
+     * it is their own teaching material, borrowed for one question. So
+     * nothing is scheduled, nothing is counted, nothing is told to the
+     * server, and a miss is not re-asked: the question was the point, and
+     * it has been seen.
+     *
+     * And seeing it is the end of it: Continue goes back to the card,
+     * rather than to a screen congratulating a teacher on having looked
+     * at their own material. There is no score to show and nothing left
+     * to do, so the screen that said so was one tap between the answer
+     * and the card it was about.
+     */
+    if (session && session.trial) {
+      endTrial();
+      sfx("complete");
+      return;
+    }
+    if (!checked) return;
+    continuedAt.current = { q: exercise, at: qi };
+    const done = settle();
+    const correct = done ? done.correct : !!(checked.ok || overridden);
     setQi((i) => i + 1);
     resetExercise();
     // The last card of a session earns a different feel from the rest — and
@@ -15921,6 +16106,41 @@ export default function ArabicTrainer() {
     if (session && correct && qi + 1 >= session.exercises.length) sfx("complete");
     else sfx("tick");
   }
+
+  /*
+   * Put away with a verdict up: settled at once, since a phone often never
+   * brings the page back (0.771). Brought back, the question is behind
+   * the learner and the next one is up, as Continue would have left it.
+   * The latest settle and write, through a ref: the listener is set once.
+   */
+  /* Both marks are for the question on screen and nothing after it. A new
+     session can deal the very same question object at the same place, so
+     they are put down as soon as the question or the session moves on;
+     a miss put back into this session's queue does neither. */
+  const sessionStart = session ? session.startedAt : 0;
+  useEffect(() => {
+    settledAt.current = null;
+    continuedAt.current = null;
+  }, [qi, exercise, sessionStart]);
+  const awayGrade = useRef<() => void>(() => {});
+  awayGrade.current = () => {
+    if (document.visibilityState === "hidden") {
+      if (settle()) void writeNow();
+    } else if (exercise && settledHere() && !continuedHere()) {
+      continuedAt.current = { q: exercise, at: qi };
+      setQi((i) => i + 1);
+      resetExercise();
+    }
+  };
+  useEffect(() => {
+    const on = () => awayGrade.current();
+    document.addEventListener("visibilitychange", on);
+    window.addEventListener("pagehide", on);
+    return () => {
+      document.removeEventListener("visibilitychange", on);
+      window.removeEventListener("pagehide", on);
+    };
+  }, []);
 
   /* ---------------- items ---------------- */
 
@@ -16048,8 +16268,13 @@ export default function ArabicTrainer() {
 
   useEffect(() => {
     if (session && session.endsAt && timeLeft === 0 && exercise) {
+      /* The answer on screen counts (0.771): it was given in time. */
+      settle(false);
       setQi(session.exercises.length); // out of time — jump to the summary
     }
+  /* `settle` is this render's, which is the one holding the verdict; it
+     is not a reason to run again. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, session, exercise]);
 
   /* Signed in, holding another space's invite link (82b). */
@@ -16166,10 +16391,15 @@ export default function ArabicTrainer() {
 
   /* Logging out of this device: from Settings, and when switching to the
      person whose sign-in link was opened here (0.638). */
-  const logOutHere = async () => {
-    /* This person's practice is set aside first, so the next
-       person to sign in starts clean (0.580). */
-    await parkForLogOut();
+  const logOutHere = async (discard: boolean = false) => {
+    /* Up to the account first, and the device emptied after, so the next
+       person to sign in starts clean (0.779). What could not be sent is
+       asked about, not dropped in silence (the owner's 14c). */
+    if (!(await sendBeforeSignOut()) && !discard) {
+      setLoseAsk(unsentCount() || 1);
+      return;
+    }
+    await clearDevice();
     /* Every space tried on this device goes too (0.574). */
     API.dropTrial();
     API.clearAccount();
@@ -18177,15 +18407,37 @@ export default function ArabicTrainer() {
           />
         ) : null}
 
+        {loseAsk > 0 && (
+          <ConfirmModal
+            title="Sign out and lose these changes?"
+            confirmLabel="Sign out anyway"
+            danger
+            body={
+              <p>
+                What you did on {plural(loseAsk, "card")} hasn't reached your account yet, and this device can't keep it once you
+                sign out. Connect to the internet and sign out again to keep it.
+              </p>
+            }
+            onCancel={() => setLoseAsk(0)}
+            onConfirm={async () => {
+              setLoseAsk(0);
+              await logOutHere(true);
+            }}
+          />
+        )}
+
         {leaving && (
           <ConfirmModal
             title="Leave this session?"
             confirmLabel="Leave"
             danger={false}
-            body={<p>Answers so far are already saved.</p>}
+            body={<p>Answers so far are already saved{checked ? ", this one too" : ""}.</p>}
             onCancel={() => setLeaving(false)}
             onConfirm={() => {
               setLeaving(false);
+              /* The answer on screen first (0.771): its verdict is shown,
+                 so it is an answer given. */
+              settle(false);
               setSession(null);
             }}
           />
@@ -18213,10 +18465,17 @@ export default function ArabicTrainer() {
                has to render. What it shows is nobody, not a half-account. */
             account={account || EMPTY_ACCOUNT}
             isAdmin={!!(account && account.admin)}
-            onCloseAccount={() => {
+            onCloseAccount={async (how?: "left" | "closed") => {
+              /* Leaving a space keeps the account, so its practice goes up
+                 first; a closed account's practice was deleted on purpose,
+                 and sending it would only write it back (0.779). */
+              const lost = how === "closed" ? 0 : (await sendBeforeSignOut()) ? 0 : unsentCount();
+              await clearDevice();
+              API.clearAccount();
               setAccount(null);
               setSpace("learn");
               setScreen(null);
+              if (lost) flash(`Changes to ${plural(lost, "card")} had not reached your account, and were removed from this device.`, "warn");
             }}
             onLogOut={logOutHere}
             onBecameAdmin={() =>
@@ -21749,7 +22008,7 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
  * plain address, which lands in another of them.
  */
 function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
-  onLeft: () => void;
+  onLeft: () => void | Promise<void>;
   /** The super admin, who comes back through Super admin → People (0.575). */
   admin?: boolean;
   space?: { id: string; name: string };
@@ -21791,8 +22050,9 @@ function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
                 window.location.assign("/");
                 return;
               }
-              API.clearAccount();
-              onLeft();
+              /* The device is cleared, and the account forgotten, by onLeft:
+                 the practice goes up to the account first (0.779). */
+              await onLeft();
             } catch (e) {
               if (!reach.caught(e, leave)) setError(API.explain(e));
               setBusy(false);
@@ -21805,7 +22065,7 @@ function LeaveSpace({ onLeft, space, others = 0, admin = false }: {
   );
 }
 
-function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => void }) {
+function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => void | Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21852,8 +22112,7 @@ function CloseAccount({ handle, onClosed }: { handle: string; onClosed: () => vo
             try {
               await API.deleteAccount();
               reach.ok();
-              API.clearAccount();
-              onClosed();
+              await onClosed();
             } catch (e) {
               if (!reach.caught(e, closeIt)) setError(API.explain(e));
               setBusy(false);
@@ -22761,7 +23020,7 @@ function AccountSettings({
   onReset?: () => void;
   isAdmin?: boolean;
   onBecameAdmin?: () => void;
-  onCloseAccount: () => void;
+  onCloseAccount: (how?: "left" | "closed") => void | Promise<void>;
   onLogOut: () => void;
   allClipIds?: string[];
   /** Which recordings are here, so the screen can say how many are not.
@@ -22898,7 +23157,7 @@ function AccountSettings({
                   label={`Leave ${o.name}`}
                   lede="Its courses leave your Learning, and anything of yours in its My space is deleted. You can still open it from Super admin → Spaces, or add yourself back in Super admin → People."
                 >
-                  <LeaveSpace onLeft={onCloseAccount} space={o} others={theirs.length - 1} admin />
+                  <LeaveSpace onLeft={() => onCloseAccount("left")} space={o} others={theirs.length - 1} admin />
                 </FormField>
               ));
             })()}
@@ -22912,7 +23171,7 @@ function AccountSettings({
                     label={`Leave ${o.name}`}
                     lede="Its courses leave your Learning and you're listed among its former members. Your account and your other spaces stay."
                   >
-                    <LeaveSpace onLeft={onCloseAccount} space={o} others={theirs.length - 1} />
+                    <LeaveSpace onLeft={() => onCloseAccount("left")} space={o} others={theirs.length - 1} />
                   </FormField>
                 ));
               }
@@ -22921,7 +23180,7 @@ function AccountSettings({
                   label="Leave this space"
                   lede="Your account stays, with nothing to open until you come back with an invitation link or a course code. Nothing is deleted."
                 >
-                  <LeaveSpace onLeft={onCloseAccount} space={theirs[0]} />
+                  <LeaveSpace onLeft={() => onCloseAccount("left")} space={theirs[0]} />
                 </FormField>
               );
             })()}
@@ -22930,7 +23189,7 @@ function AccountSettings({
               label="Delete your account"
               lede="Deletes your account, your My space and your practice history, and takes you off every course. Modules and cards you made for your space stay there, under your name, and a record says you left. Cards on this device stay until you clear them. There is no undoing it."
             >
-              <CloseAccount onClosed={onCloseAccount} handle={account.handle} />
+              <CloseAccount onClosed={() => onCloseAccount("closed")} handle={account.handle} />
             </FormField>
           </>
         )}

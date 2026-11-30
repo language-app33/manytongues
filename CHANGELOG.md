@@ -8,6 +8,364 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.782 — 30 November 2026
+
+**The line under "Words with their own card" says it as you put it.**
+Your answer to the last question on self-explanatory headings (45a): the
+heading 0.778 brought in stays, and the line under it now reads "Ticked
+words are learnt on their own first, then practised inside this phrase"
+(or sentence, or line of a conversation).
+
+## 0.781 — 30 November 2026
+
+**Tidier warnings and clearer group headings.**
+
+- **A warning with a Show link inside it no longer has a gap between its
+  lines.** "3 cards don't reach students yet: 1 waiting for review, 2 need
+  their number words written. Show" now reads as one paragraph. The link
+  was sized for a thumb, which pushed its line down; it is still as easy
+  to tap, without stretching the line. The same holds for any link written
+  into a line of text.
+- **Headings written as a phrase are larger**, so they read as headings
+  rather than small print: "Units, studied in order" and "Decks, studied
+  in any order" on a course, and every heading of the same kind on the
+  course, card and number screens.
+## 0.780 — 29 November 2026
+
+**The card page's headings say what they are about, too.** The second
+half of your rounds on self-explanatory headings (0.772 did card
+details). On the card page, reading and editing alike:
+
+- "Use in sentences" is **How sentences can use this card**, and on a
+  sentence "Blanks in this sentence" is **Blanks other cards fill**.
+  "Blank" stays the word on your screens; students keep "gap".
+- **Capital letters moved in there**, as one tick: "Keeps its capital
+  letters in sentences". It is about the word once it is in a sentence,
+  so while editing it is on the In sentences tab, no longer on More.
+- Under it, "From the kind of card" and "Your groups" are **Groups based
+  on the kind of card** and **Groups you added**.
+- "Examples of this card with filled blanks" is **Sentences students will
+  see**.
+- On a sentence's blank: **Tenses the ‹verb› blank is asked in** and
+  **What the ‹verb› blank agrees with**, with the blank's name in the chip.
+- "What is practised" is **How each form is practised**.
+- "Its attached pronouns" is **With attached pronouns**.
+- "Description" is **Description in** the language taught, for example
+  "Description in Palestinian Arabic".
+- "Clue" is **Clue when another card looks or means the same**.
+- On a conversation, "Who says it" is **Speaker** and "How it reads" is
+  **How it reads with blanks filled**.
+- On an older card, "Reference — never drilled" is **Kept for reference,
+  never asked**.
+- A few headings in boxes while editing (The sentence, Plural, Form 2)
+  were still in capitals; they are in ordinary letters now, like the rest.
+
+On card details:
+
+- The note is **Your note for students** to you, and **Your teacher's
+  note** to a student.
+- The numerals heading names them: **Written in Eastern Arabic numerals**.
+
+Kept as they are, by your choice: This card, Card name, Forms, Meanings,
+A name for this exact card, Blanks in this card, Who is who, Content and
+"Whose wish is it?". Not changed: "Words with their own card", which
+0.778 brought in after you answered that question; see the decision page.
+
+Worth a look on a phone: the In sentences tab of a word while editing,
+with the capital letters tick at its foot.
+
+## 0.779 — 29 November 2026
+
+**Signing out leaves nothing of you on the device.** The third batch of
+fixes from the stability audit of 0.759 (`docs/AUDIT-stability-0.759.md`,
+findings 19 to 23, 25 and part of 29), with the owner's answers 10 and
+14c. Most of this matters on a tablet a class shares.
+
+For students:
+
+- **Your practice belongs to your account, not to the device.** Signing
+  out sends it up and then clears the device. Before, it was set aside on
+  the device for when you came back, and on a shared tablet those copies
+  piled up until it was full; after that, signing out left your practice
+  where the next student picked it up under their own name.
+- **If something hasn't been sent yet** (no connection), Sign out asks
+  first: "Sign out and lose these changes?" Connect and sign out again to
+  keep them.
+- **Every way out works the same way:** Sign out, being signed out
+  because a space closed or an account was suspended, and leaving a
+  space. Before, only Sign out cleared the device. Closing your account
+  clears it without sending, since that practice is being deleted.
+- **A sync still running when you sign out can no longer bring your
+  practice back** onto the device afterwards.
+- **A second tab left open follows the sign-out** instead of writing the
+  old practice back.
+- **The next student to sign in on the same page sees their courses.**
+  Before, they could be told "Join a course to get started!".
+- **Practice set aside by an earlier version is still given back** when
+  its owner signs in, now at any launch rather than only at the last step
+  of signing in.
+
+For teachers:
+
+- **Cards waiting to be sent are sent only under your name.** A card saved
+  without a connection used to go up under whoever signed in next, owned
+  by them. Now it waits for you, and is sent when you sign in again.
+
+Trade-off: signing out with no connection after practising, and choosing
+to go ahead, loses those answers; the device no longer keeps them. That
+was the choice (14c). Cards waiting to be sent are the exception: they are
+kept for their teacher.
+
+To check by hand on a real phone or tablet: practise, sign out, sign in as
+someone else; the second person's Progress starts at nought.
+
+## 0.778 — 29 November 2026
+
+**Editing a card: what kind of card it is reads as something you can
+set.** At the top of a card's Content tab, the type sat as a large
+heading — "Word or phrase" — with a Change button and empty space under
+it. It is now shown the way the app already shows the kind of word, a
+conversation's kind and a card's ID: each question under its own small
+label, the answer in a box beside a padlock where it is fixed and a pencil
+where it can still be changed. The word's own grammar (its gender, say)
+is a box of its own too, with a pencil that opens it in place and a tick
+that closes it. It starts open on a new card and closed on a saved one.
+
+**The note under a word without harakat is one short line.** It said, in
+three lines, why students need to see the harakat. It now says "No
+harakat yet." with **Not needed** beside it on the card's own word, the
+same as a card being read already showed. Tapping it clears the note for
+that word once the card is saved.
+
+**The list of words a phrase is made of says they are cards.** Under a
+phrase, the list was headed "Words in this sentence", even on a phrase.
+It is now "Words with their own card", with the line under it: "These
+already have cards of their own. Ticked ones are learnt first, then
+practised in this phrase" (or sentence, or line of a conversation).
+
+To check by hand on a real phone: open a saved word for editing and look
+at the top of Content; then a word written without harakat.
+
+## 0.777 — 29 November 2026
+
+**When you swipe to a tab, all of it comes in with your finger.** Some
+parts used to appear only once the swipe was over.
+
+- **A card being read:** swiping from Exercises back to Card brought in
+  only the box at the top. Its forms, meanings, "Use in sentences",
+  "Modules this card belongs to" and the "Made by" line appeared
+  afterwards. Now the whole Card tab slides in together. The card looks
+  exactly as it did; nothing on it has moved.
+- **Material › Word sets:** the first time you swiped to it, it slid in
+  saying "Fetching the shared word sets…", and the list arrived after. The
+  list is now fetched while you are on Cards, beside it, so it is there
+  as you swipe.
+
+Measured on every tab of a card (read, editing, and an advanced card),
+Material and a module: nothing on the incoming tab is missing while you
+swipe.
+
+To check by hand on a real phone: open a card with several forms, swipe
+to Exercises and back to Card, and see that everything is there while
+your finger is still moving.
+
+## 0.776 — 29 November 2026
+
+**"Not needed" for harakat saves on every card.** On some cards, tapping
+Not needed beside "No harakat yet" said "Couldn't save that just now. Try
+again in a moment." and the line stayed, however often it was tried. It
+happened on any card that Edit would not save as it stood, most often an
+older card with no card name.
+
+- **Not needed now saves only that,** and nothing else about the card can
+  stop it. The card keeps its status, and a published card still gets no
+  changes waiting to be published.
+- Without a connection it is kept and sent later, like any other save.
+
+To check by hand on a real phone: open the card from the screenshot
+(مع السلامة), tap Not needed: the line goes and no error shows.
+
+## 0.775 — 29 November 2026
+
+**The lines between parts of a page are evenly spaced.** On a card, the
+line over "Meanings", "Use in sentences" and "Modules this card belongs
+to" sat right on top of what came before it, with room only underneath.
+Each line now has the same room above it as below it. Every screen was
+measured on a phone-sized window to find the others like it, and these
+are fixed too:
+
+- **A module's and a course's tabs** had a second line just under them
+  and a wide gap before the list. Now one line, and the list close under
+  it, as on the other tabbed pages.
+- **Editing a card, and Settings**: a part ending in a box to type in had
+  half as much room again over the next line as under it. Now even.
+- **A card's Exercises tab, reading and editing**: the gap under the list
+  of forms was wider than the one over it. Now even.
+- **Editing a card, More**: "Description" with nothing added under it had
+  a double gap below it. Now even.
+
+To check by hand on a real phone: open a card and look at the lines
+between its parts; then open a module, and Settings.
+
+## 0.774 — 29 November 2026
+
+**A copy of everything leaves the server every night.** The last part of
+the first batch of fixes from the stability audit of 0.759
+(`docs/AUDIT-stability-0.759.md`, finding 42; the owner's answers 2a and
+15a). Until now, the only copy of the site was a file an App admin had
+made by hand and kept: if the server's disk were lost, everything since
+that file would go with it.
+
+- **Every night at 03:10 UTC** the server packs every file it stores
+  (accounts, courses, cards, recordings, pictures, reports, feedback and
+  everyone's practice) and sends it to Hetzner's object storage, in
+  Germany, on hydro power.
+- **Locked before it leaves.** The copy is sealed with a passphrase only
+  you hold, so the storage company holds bytes it cannot read.
+- **Thirty nights are kept**; the oldest goes as each new one arrives.
+- **Super admin → Backup says how it is going:** when the last copy was
+  made and how large it was, or, in amber, that the last attempt failed and
+  why, or that it is not set up yet.
+- **Putting a copy back** unpacks it into an empty data folder, ready for
+  a fresh volume. It refuses a wrong passphrase or a damaged copy before
+  writing anything.
+
+**It does nothing until it is set up**, which takes a Hetzner bucket, a
+key for it, a passphrase, and five settings in Railway.
+`docs/NIGHTLY-COPY.md` has the steps.
+
+Trade-off: the storage costs €4.99 a month at Hetzner, which includes far
+more room than the site needs. The passphrase has to be kept somewhere
+other than the server: without it no copy can be opened.
+
+To check by hand once it is set up: Railway's log shows "nightly copy:"
+about ten minutes after the restart, and Super admin → Backup shows the
+date of the copy.
+
+## 0.773 — 29 November 2026
+
+**Swiping from Exercises back to Card no longer makes the card jump.** As
+the swipe finished, everything on a card's Card tab moved up a little,
+about the height of a line's gap. The tab now slides in exactly where it
+stays.
+
+Every other tab swipe was measured too (Material, a module, a card being
+read, and both the simple and the advanced card editor) and nothing moves
+as it lands.
+
+To check by hand on a real phone: open a card, swipe to Exercises and back
+to Card, and watch the word at the top as you let go.
+
+## 0.772 — 29 November 2026
+
+**Headings on a card say what they are about.** Your idea: instead of
+adding help text, let the heading itself explain, as in "Modules this
+card belongs to". The headings you chose, one by one, are reworded on
+the card page and on card details (what a student sees on their own
+card, and you on a card someone reported), reading and editing alike:
+
+- "Modules" is now **Modules this card belongs to**.
+- **Headings on a card are in ordinary letters**, no longer in small
+  capitals: a phrase in capitals is slower to read. They keep their
+  colour and weight, and are a touch larger.
+- "Kind of word" is now **What kind of word this is**.
+- "Groups" is now **Blanks this card can fill**.
+- "Practised" is now **Whether students are asked this card**.
+- "Listed as" is now **Name it is listed under**.
+- "Worth" is now **Value**.
+- "Subjunctive examples", and "How subjunctive is practised" on the card
+  page, are now **Sentences the subjunctive is practised in**.
+- "Who is in it" is now **People in this conversation**.
+- "The student's part", and "The student plays" on the card page, are
+  now **Who the student plays**.
+- "Picked from …" on a line of a conversation is now **Sentence this
+  line comes from: …**.
+- "Who each blank is" is now **Who each blank stands for**.
+
+Still to decide, on the decision page: the note (students see that
+heading too), the numerals heading, "Whose wish is it?", "Clue", and
+the card page's other headings.
+Worth a look on a phone: the longer headings on a narrow screen.
+
+## 0.771 — 29 November 2026
+
+**An answer the app has marked is kept, however the session ends.** The
+second batch of fixes from the stability audit of 0.759
+(`docs/AUDIT-stability-0.759.md`, findings 1 to 6), most of which the
+10 November audit had already found.
+
+For students:
+
+- **Leaving a session keeps the answer on screen.** Answer, see
+  "Correct!" (or the right answer), then leave: that answer used to be
+  thrown away, while the dialog said "Answers so far are already saved".
+  Now it is recorded, and the dialog says "…already saved, this one too".
+- **So does putting the app away or closing it**, and a reload. Come back
+  to the app and the next question is up, as if you had pressed Continue.
+- **A timed session that runs out counts the answer on screen.** The
+  summary used to say "0 / 0" after an answer marked right.
+- **A teacher changing another card no longer wipes your question.** When
+  material changed while you were practising, the answer you had just
+  been shown vanished and the same question was asked again, unrecorded;
+  a half-typed answer was erased. Now the question stays as it was, unless
+  it is the card that changed.
+- **"My answer should have been accepted" on a matching grid marks every
+  pair right.** The screen said "Correct!" while the mismatched words were
+  recorded as wrong, and were then not asked again.
+- **"This was too easy" says so when there is nothing to move.** On a
+  review from a level already done, it said "Moved up a level", moved
+  nothing and threw the answer away, so the same review came back. Now it
+  says "That level is already done, so nothing moved. Your answer counts
+  as usual", and it does.
+- **Continue pressed twice counts once** and moves on one question.
+
+Trade-off: after putting the app away with an answer on screen, the
+"should have been accepted" and "too easy" buttons for that answer are
+gone when you come back, because the answer has already been recorded.
+
+To check by hand on a real phone: answer a question, put the app away
+for a minute, come back: the next question is up and the answer shows on
+Progress.
+
+## 0.770 — 29 November 2026
+
+**A word that needs no vowel marks can say so.** A card whose word had
+no harakat (or, in Hebrew, no niqqud) said "No harakat yet. Add them" for
+ever, even for a word like ماما that needs none.
+
+- **The line now reads "No harakat yet. Add them · Not needed".** Tapping
+  Not needed saves the card straight away and the line goes, with nothing
+  in its place. On a published card it leaves no changes waiting to be
+  published.
+- **The warning in Edit goes too** for that word.
+- **Writing harakat in undoes it**, so if they are ever taken out again
+  the line comes back. There is no separate Undo.
+- Only for a word or phrase card's own word; the other forms under it are
+  unchanged.
+
+## 0.769 — 29 November 2026
+
+**A back swipe no longer slides the page before the app answers it.** On
+Android, 0.766's back swipe showed Chrome's own going-back animation first,
+with an old picture of the page in it, and only then did the app react.
+
+- **"Leave this session?" comes the moment the swipe ends**, with nothing
+  having moved behind it. The same goes for any screen that asks before
+  closing.
+- **Going back to a tab no longer shows an old picture of it** that then
+  changes: the swipe shows nothing until you let go, then the app changes
+  screen itself.
+- Everything else is as in 0.766: one step back per swipe, Home after
+  another tab, and on Home the swipe closes the app.
+
+On Chrome (on Android since version 120) the app now takes the back swipe
+directly instead of through the browser's history. Other browsers keep
+0.766's way.
+
+To check by hand on a real Android phone: start a practice session and
+swipe back (the question should appear with no slide), and swipe back from
+Cards (Home should appear with no old picture of it first).
+
 ## 0.768 — 29 November 2026
 
 **Reading a card, tidied after trying it.** From your notes on the card

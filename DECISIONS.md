@@ -10509,3 +10509,184 @@ yet". **18a:** read, the groups are one line, "Fills blanks for" and the
 chips, the kind of card's and the teacher's own together, with no
 sub-headings; "your groups" is still named in the foot when there are
 none. Editing is byte-for-byte unchanged on the emulated phone.
+
+
+## The back swipe is taken with a CloseWatcher where there is one (0.769)
+
+On a real Android phone the owner found 0.766's guard entry had two faults,
+both Chrome's back animation: the swipe slid in a picture of the entry
+under the guard, so the page seemed to go back before a question such as
+"Leave this session?" appeared; and that picture was taken when the guard
+went up, so a tab gone back to showed its old look and then changed. A
+same-document history entry gets this animation and there is no way to
+turn it off for one page (a CSS opt-out is only a proposal).
+
+CloseWatcher is the platform's own "close the top thing" request: on
+Android the back swipe closes the newest watcher instead of going back in
+the history, with no animation, and the app's answer is the first thing
+seen. So while any layer is up there is one watcher; its close runs the
+top layer's Back and a new watcher goes up if anything is still open.
+Escape is also a close request, and every layer already answers Escape
+itself, so a close within 300 ms of an Escape keydown is ignored rather
+than closing a second layer. Watchers are only ever one at a time, so the
+platform's grouping of watchers made without a tap (one swipe closing a
+whole group) does not arise. Browsers without CloseWatcher (Safari,
+Firefox) keep the history guard; on an iPhone home-screen app there is no
+back swipe at all.
+
+Checked on an emulated phone by wrapping CloseWatcher and asking the
+newest one to close, which is what the platform does on a swipe; Chrome's
+animation itself cannot be seen there, so that wants a real phone.
+
+## A word can need no vowel marks, said beside its ID (0.770)
+
+A card whose word had no harakat or niqqud said "No harakat yet. Add them"
+for ever, even for a word that needs none (ماما). The owner chose a "Not
+needed" link beside Add them (1a, 3a), saved at once, and nothing on the
+card once it is said (2a); no Undo of its own (4: "is there really a
+need?"), because writing marks in undoes it.
+
+`marksNotNeeded` is a card field, not a form field, and it sits with
+`fills` and `ref` outside the two versions: on a published card the
+editor's save goes into the changes, and a teacher's note about the card
+should not leave a version waiting to be published. It is written only
+where a save says yes or no, so a screen that does not ask keeps it. The
+editor sends it only while the word still has no marks, so marks written
+in clear it on the next save. Not in `seenByStudents`, since students are
+never shown it.
+
+## The question on screen is settled by every way out (0.771)
+
+From the stability audit of 0.759 (findings 1–6; 0.601 #1, #5, #6, #18;
+the owner's 1a). `applyGrade` was split: `settle(requeue)` is the marking
+half (report, grade, count, put a miss back), and Continue is `settle()`
+then the next question. Leave, time-up, `visibilitychange` to hidden and
+`pagehide` all call `settle`, and so does a re-deal when the question at
+the current index has changed. `settledAt` and `continuedAt` hold the
+question and its index, not the question alone, because a miss is put
+back as the same object and must be markable again further on.
+
+Hidden settles at once and writes at once, since a phone often never
+brings the page back; brought back, the app moves to the next question.
+The override and "too easy" are lost for that one answer: keeping them
+would mean marking on return, which a page killed in the background never
+reaches. A re-deal that leaves the current question in place no longer
+clears the screen at all.
+
+"Too easy" now spares the answer only when the lift wrote something; the
+fuller fix the 0.601 audit suggested (lifting the level the card is
+actually on) is left, since saying so honestly and counting the answer
+already stops the loss.
+
+
+## A tab sliding in is placed by where its content starts (0.773)
+
+The tab coming in beside the current one is laid over the page
+(position: absolute) at the place it will take. Its first box's top margin
+falls through the panel's edge in flow but stays inside it once laid over
+the page, so a card's Card tab came in 12px lower than where it landed and
+jumped up as the swipe finished (the owner, on a phone). The panel is now
+placed by where its first box starts in both states, rather than by its own
+edge, which leaves every other tab where it was: each swipe was recorded
+frame by frame on an emulated phone, and no text moved at the handover.
+
+## The nightly copy is the data folder, locked, sent with S3's own signing (0.774)
+
+From the stability audit of 0.759 (finding 42; the owner's 2a, 15a).
+`server/nightly.js` copies every file under the data folder rather than
+building one of the app's backup files: it needs no knowledge of what is
+stored, so nothing new can fall out of it the way feedback and logos fell
+out of the backup file, and it is put back by unpacking into an empty
+volume. The copies kept behind documents (`.prev`) and half-done writes
+(`.tmp`) are left out.
+
+Gzip, then AES-256-GCM with a key from scrypt of `BACKUP_PASSPHRASE` and a
+salt per file; the GCM tag is checked over the whole file before anything
+is unpacked, and the last line counts the files, so neither a wrong
+passphrase nor a copy cut short can half-restore. Signature Version 4 is
+written out here, against two of AWS's published examples in
+`tests/nightly.test.mjs`, because the server takes no dependencies.
+
+Once a night at 03:10 UTC, and ten minutes after a start when the last
+good copy is more than 25 hours old, so a deploy over the hour does not
+cost a night. The status is a file in the data folder,
+`nightly-status.json`, read by `admin-nightly-status` for Super admin.
+Thirty nights kept by deleting the night thirty days back (and the six
+before it, for missed nights), which needs no listing.
+
+The copy is built in the container's temporary folder, not on the volume,
+and read whole into memory only by the restore script. A site past a few
+gigabytes would want the restore to stream; it is not near that.
+
+
+## "Not needed" saves only its own field (0.776)
+
+0.770's Not needed set the mark in the editor's draft and then ran the
+editor's whole Save, which waits on `canSave` and `changed`. A card that
+Edit would not save as it stands — most often one with no name, which
+imports and older cards have, since `needsName` holds Save back — failed
+every time with "Couldn't save that just now". Reproduced in the built app
+on an emulated phone against the real server (a nameless card, Ready for
+review): the old build showed the snack, this one saves. Not needed now
+goes through `onMarksNotNeeded` on the card screen, a save naming only
+`marksNotNeeded` (`touched`), so the server lays it over the card as it
+stands; on a published card that writes the card and any changes beside
+it, and adds no changes of its own (checked against the server).
+
+
+## A card's Card tab, while read, is one panel (0.777)
+
+Read, a card's Card tab was five siblings: the overview panel, then the
+Content, More and Blanks panels shown beside it, and the read foot
+(modules, what is not filled in, who made it), which was only drawn while
+Card was the current tab. A swipe to a tab carries in the one panel the
+tab is named for, so swiping back to Card brought the hero alone and the
+rest appeared once it had landed (the owner, on a phone). Read, those four
+are now drawn inside the overview panel, after the hero; editing, each is
+its own tab beside the others, as before. The text of four cards read was
+recorded before and after and is at the same place to the pixel.
+
+Moving them between the two places remounts them when Edit is pressed or
+the card goes back to being read, which loses nothing: what is typed lives
+in the editor's draft, not in the blocks. A tap on a read card's foot used
+to reach no "this card is read" handler; it still does not (the foot stops
+it reaching the panel's).
+
+Word sets in Material fetched its list only when it became the current
+tab; it is now also fetched once from Cards, the tab beside it, so a swipe
+brings it in with its list.
+
+## One door out, and nothing set aside (0.779)
+
+From the stability audit of 0.759 (findings 19–23, 25, 29 in part) and the
+owner's answers 10 ("the space should be per account, not per device")
+and 14c (warn, then discard). This reverses 0.580's "log out sets the
+practice aside, per person": a set-aside copy per student is what filled
+a shared tablet, and a full tablet is what then handed one student's
+practice to the next.
+
+`sendBeforeSignOut` waits for a trip already in flight (it used to find
+`syncing` set and send nothing), then makes its own, bounded at twenty
+seconds. `clearDevice` moves `generation` on, forgets the account and
+then empties the document, the sync key, what is owed, and
+`materialVersion`. Sign out, the forced sign-out after `whoami`, leaving
+a space and closing the account all go through these two; closing the
+account skips the send, since the server has just deleted that practice
+and the sync door would write it back.
+
+A trip whose answer arrives under another `generation` returns before
+adopting or saving the key. A tab that believes someone is signed in
+refuses to write when the device now says someone else is (or nobody),
+and reloads; the tab that signed out ignores other tabs' writes until
+someone signs in, and empties the device again if a late one lands while
+nobody is signed in. Chromium hands one tab another's localStorage writes
+a moment late, so a stale tab could still write once after the clear;
+this is what put the second guard in.
+
+Old set-aside copies are still read: at any launch with their person
+signed in, merged, and deleted once written. No new ones are made.
+
+Outbox items carry `who`, the handle signed in when they were kept, and
+`drainOutbox` and `waiting` see only the signed-in person's (and items
+from before, which have none).
+

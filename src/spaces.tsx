@@ -2874,6 +2874,49 @@ function scriptStyle(languages: Record<LangId, Lang>, langId?: LangId) {
   return { ...(lang.fontStack ? { fontFamily: lang.fontStack } : null), ...scriptVars(lang) };
 }
 
+/*
+ * Whether the copy off the server is being made (0.774; audit 0.759 #42,
+ * the owner's 2a and 15a): the first thing on the Backup section, because
+ * it is the copy that survives the server being lost. Says when the last
+ * one was made, and a failure since then in the warning colour.
+ */
+function NightlyLine() {
+  const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.nightlyStatus().then((r) => live && setN(r.nightly), () => live && setFailed(true));
+    return () => { live = false; };
+  }, []);
+  if (failed) return <Help>Could not ask whether the nightly copy is working.</Help>;
+  if (!n) return null;
+  if (!n.setUp) {
+    return (
+      <Notice kind="warn">
+        The nightly copy off the server is not set up yet, so the only copies are the files backed up
+        here. Missing: {n.missing.join(", ")}.
+      </Notice>
+    );
+  }
+  const when = (t: number) => new Date(t).toLocaleString();
+  const mb = (b?: number) => `${((b || 0) / 1048576).toFixed(1)} MB`;
+  const lastFailed = n.last && !n.last.ok && (!n.lastOk || n.last.at > n.lastOk.at) ? n.last : null;
+  return (
+    <>
+      {n.lastOk ? (
+        <Help>
+          Nightly copy off the server: last made {when(n.lastOk.at)}, {mb(n.lastOk.size)}.{" "}
+          {n.keep} nights are kept.
+          {n.lastOk.unread && n.lastOk.unread.length ? ` ${n.lastOk.unread.length} file(s) could not be read for it.` : ""}
+        </Help>
+      ) : (
+        <Help>Nightly copy off the server: set up, and the first one has not been made yet.</Help>
+      )}
+      {lastFailed ? <Notice kind="warn">The last nightly copy, {when(lastFailed.at)}, failed: {lastFailed.error}</Notice> : null}
+    </>
+  );
+}
+
 export function AdminSpace({ account, spaceName, languages, onClose, superMode = false }: {
   account: User;
   /** The space this is open in: where a restore puts material from before spaces. */
@@ -3910,6 +3953,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
             <Section head title="Backup">
+              <NightlyLine />
               <Help>
                 Everything on the site in one file: people and their courses, the modules, the
                 cards and their recordings. Sign-in keys are held only as fingerprints, so the
@@ -7403,6 +7447,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (tab !== "wordsets" || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
+  /* Fetched already on Cards, the tab beside it, the first time (0.777):
+     a swipe from Cards brings Word sets in with the finger, and it used to
+     come in saying "Fetching…", its list arriving once the swipe was over. */
+  useEffect(() => {
+    if (tab !== "cards" || mineSide || spaceSets) return;
+    void loadSpaceSets().catch(() => {});
+  }, [tab, mineSide, spaceSets, loadSpaceSets]);
   /* And when a module of the space is open (0.758): its number entries
      show the first words of the set its course uses, which may be another
      teacher's. Quietly: the entries say less without it, nothing breaks. */
@@ -9024,6 +9075,21 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         locked={!!editing.locked && !!editing.card && !!editing.card.id}
         onUnlock={() => setEditing((e) => (e ? { ...e, locked: false } : e))}
         onRelock={() => setEditing((e) => (e ? { ...e, locked: true, opened: Date.now() } : e))}
+        /* "Not needed" on a card being read (0.776): that one field, saved
+           on its own, so nothing else about the card can stop it. Kept to
+           send later where there is no connection, as any save is. */
+        onMarksNotNeeded={editing.card && editing.card.id ? async () => {
+          const c = editing.card!;
+          try {
+            const r: any = await sendOrKeep({ id: c.id, lang: c.lang || "", marksNotNeeded: true }, c.decks || editing.decks || [], { touched: ["marksNotNeeded"] });
+            absorbSaved(r);
+            const saved: Card = (r && r.card) || { ...c, marksNotNeeded: true };
+            setEditing((e) => (e && e.card && e.card.id === c.id ? { ...e, card: saved, decks: saved.decks || e.decks } : e));
+            return true;
+          } catch {
+            return false;
+          }
+        } : undefined}
         status={(off) => {
           const c = editing.card;
           return c && c.id ? <StatusMenu card={c} disabled={busy || off} onStatus={(to) => setStatus(c, to)} /> : null;
@@ -9063,7 +9129,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
              card opened from a list is, or to edit where this one was. */
           setEditing({ card: other, decks: other.decks || [], lang: other.lang || (editLang || {}).id || "", opened: Date.now(), locked: !!editing.locked })
         }
-        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish }) =>
+        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
           run(
             async () => {
               const [main, ...subs] = forms;
@@ -9154,6 +9220,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                            card's blank may ask for by name. */
                         ref,
                         drill,
+                        /* And that its word needs no vowel marks, where the
+                           teacher said so (0.770): yes or no, so a no clears it. */
+                        marksNotNeeded: !!(rest as { marksNotNeeded?: boolean }).marksNotNeeded,
                         /* Which verb column it is, where it is a pronoun the
                            Pronouns screen wrote: kept through an edit here,
                            since this screen does not ask it and a save

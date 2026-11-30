@@ -241,6 +241,10 @@
 .at-practicerow.head { border-top:0; padding-top:0; font-size:12px; font-weight:800;
   letter-spacing:.07em; text-transform:uppercase; color: var(--muted); }
 .at-practicerow.head > :not(:first-child) { text-align:center; }
+/* The last row closes on the section's own room, as the head opens on it:
+   its 10px on top of that made the gap over the next rule wider than the
+   gap under it. */
+.at-practicerow:last-child { padding-bottom:0; }
 .at-practicename { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-width:0; }
 .at-practicetitle { font-size:15px; font-weight:700; color: var(--text); }
 .at-practicenote { font-size:18px; color: var(--ink); }

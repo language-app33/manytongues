@@ -1355,12 +1355,14 @@ const leaveTraining = async () => {
 /* And "What it is", heading the Content tab — see the note further down. */
 const kindBlock = () => /** @type {any} */ ([...document.querySelectorAll('.at-formblock[data-el="card-kind"]')].pop()
   || null);
-/* Since 0.757 (the owner's 2a) it is one line, "Noun · thing · masculine",
-   with Change beside it: open on a new card, folded on a saved one. */
-const kindLineText = () => (((kindBlock() || document).querySelector('[data-el="kind-line"]') || {}).textContent || "").trim();
-const kindToggle = () => /** @type {any} */ (kindBlock() && [...kindBlock().querySelectorAll(".at-formhead button")]
-  .find((b) => /^(Change|Done)$/.test((b.textContent || "").trim())) || null);
-/* Opens it where it is folded, so what it asks can be read. */
+/* Since 0.776 (the owner's 4a) it is answered fields, each a box with a
+   padlock or a pencil; what the card is is read off the answers that say it
+   ("Noun · animal"), and the word's property is the one that opens in
+   place: open on a new card, shut on a saved one. */
+const kindLineText = () => [...(kindBlock() || document).querySelectorAll('[data-el="kind-line"]')]
+  .map((e) => (e.textContent || "").trim()).filter(Boolean).join(" · ");
+const kindToggle = () => /** @type {any} */ (kindBlock() && kindBlock().querySelector('[data-el="grammar-toggle"]') || null);
+/* Opens the word's property where it is shut, so what it asks can be read. */
 const openKind = async () => {
   const t = kindToggle();
   if (t && t.getAttribute("aria-expanded") !== "true") {
@@ -4343,6 +4345,55 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   check("and every one of them actually started", openings.length === 6, `${openings.length} started`);
 }
 
+/* ---- an answer already marked is recorded however the session ends ----
+   (0.771; docs/AUDIT-stability-0.759.md #1, 0.601 #1 and #18.) The mark
+   was written by Continue alone, so leaving with a verdict on screen threw
+   the answer away while the dialog said "Answers so far are already
+   saved"; and two presses of Continue with no redraw between them marked
+   it twice and skipped the next question. */
+{
+  const answered = () => {
+    const doc = JSON.parse(localStorage.getItem("arabic-trainer:arabic-trainer-v3") || "null");
+    return Object.values((doc && doc.log) || {}).reduce((/** @type {number} */ n, v) => n + (typeof v === "number" ? v : 0), 0);
+  };
+  click(buttonNamed(/^Practice(?! this)/));
+  await sleep(400);
+  const before = answered();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  check("a verdict is up to leave on", !!document.querySelector('[data-el="verdict"]'));
+  click(document.querySelector('[data-el="leave-session"]'));
+  await sleep(150);
+  check("Leave says the answer on screen is kept",
+    /this one too/.test(document.body.textContent || ""), (document.body.textContent || "").slice(0, 200));
+  click(buttonNamed(/^Leave$/));
+  await sleep(1200);
+  check("leaving with a verdict up records that answer", answered() === before + 1, `${before} → ${answered()}`);
+
+  click(buttonNamed(/^Practice(?! this)/));
+  await sleep(400);
+  const count = () => ((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim();
+  const at = answered();
+  const shown = count();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  const go = document.querySelector('[data-el="continue-button"]');
+  check("Continue is up", !!go);
+  click(go);
+  click(go);
+  await sleep(1200);
+  check("two presses of Continue mark the answer once", answered() === at + 1, `${at} → ${answered()}`);
+  /* A miss is not counted as a question done (sessionCount), so what
+     shows the move is the next question, up and unanswered. */
+  check("and the next question is up, unanswered",
+    !document.querySelector('[data-el="verdict"]') && !!document.querySelector('[data-el="leave-session"]'),
+    `${shown} → ${count()}`);
+  click(document.querySelector('[data-el="leave-session"]'));
+  await sleep(150);
+  click(buttonNamed(/^Leave$/));
+  await sleep(300);
+}
+
 /* ---- pausing a timed session ----
    A clock that cannot be stopped turns a knock at the door into lost
    minutes. Pausing holds the countdown and the bar where they are and
@@ -5118,9 +5169,9 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     /* A word with no vowel marks says so in one amber line under the box,
        with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks says so in one short line under its box, with Add them and no heading",
+    check("a word written without vowel marks says so in one short line under its box, with Add them, Not needed and no heading",
       !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
-        /^No harakat yet\. Add them$/.test((improve.textContent || "").trim()) &&
+        /^No harakat yet\. Add them · Not needed$/.test((improve.textContent || "").trim()) &&
         !!improve.querySelector(".at-formneed.unmet") &&
         !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
       improve ? (improve.textContent || "").trim() : "(no line)");
@@ -5534,7 +5585,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
    answer, and by the button where there is not. At the top level because
    four walks in three blocks ask the same question. */
 const wordKindBtn = () => /** @type {any} */ ([...document.querySelectorAll(".at-choosebtn")]
-  .find((b) => /^(Kind of word|Conversation or text)/.test(b.getAttribute("aria-label") || "")) || null);
+  .find((b) => /^(What kind of word this is|Conversation or text)/.test(b.getAttribute("aria-label") || "")) || null);
 const wordKindPencil = () => /** @type {any} */ ([...document.querySelectorAll("button")]
   .find((b) => b.getAttribute("aria-label") === "Change what kind of word this is") || null);
 /* What the word-kind row is showing, read off the row the pencil is on:
@@ -5569,7 +5620,7 @@ const cardNameField = () => {
     || null);
 };
 const formRows = () => [...document.querySelectorAll(
-  '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow, [role="radiogroup"][aria-label="Conversation or text"] .at-tickrow')];
+  '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow, [role="radiogroup"][aria-label="Conversation or text"] .at-tickrow')];
 /* The subtype's options are in a sheet since 0.241; the rows are the same
    radio rows, looked for wherever they are drawn. */
 const openWordKind = async () => {
@@ -5600,7 +5651,7 @@ const pickKind = async (/** @type {RegExp} */ want) => {
    panel since 0.319, under a heading that opens it — so a check that reads
    its boxes opens every one first. */
 const pronounFolds = () => [...document.querySelectorAll(".at-formtile .at-groupfold")]
-  .filter((b) => /^Its /.test(((b.querySelector("span") || {}).textContent) || ""));
+  .filter((b) => /^(Its |With attached pronouns$)/.test(((b.querySelector("span") || {}).textContent) || ""));
 const openPronounTables = async () => {
   for (const b of pronounFolds()) {
     if (b.getAttribute("aria-expanded") !== "true") click(b);
@@ -5682,7 +5733,7 @@ const openPronounTables = async () => {
     `${[...document.querySelectorAll("input")].filter((i) => /^What line/.test(i.getAttribute("aria-label") || "")).length} turns`);
 
   /* And the part is offered as a question the teacher may decline. */
-  const parts = [...document.querySelectorAll('[role="group"][aria-label="The student plays"] .at-seg')];
+  const parts = [...document.querySelectorAll('[role="group"][aria-label="Who the student plays"] .at-seg')];
   check("the student's part offers 'either' alongside the named parts",
     parts.length === 3 && /Either/.test(parts[0].textContent || ""),
     parts.map((b) => b.textContent).join(" | ") || "(no part picker)");
@@ -6052,7 +6103,7 @@ const openPronounTables = async () => {
   const talkEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const talkText = talkEditor ? (talkEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("picking Scene opens the editor for one",
-    /The scene/.test(talkText) && /Who is in it/.test(talkText) &&
+    /The scene/.test(talkText) && /People in this conversation/.test(talkText) &&
       [...document.querySelectorAll('[role="group"][aria-label="Who says line 1"]')].length === 1,
     talkText.slice(0, 100) || "(no editor open)");
   check("and the screen is named for what is being made",
@@ -6081,7 +6132,7 @@ const openPronounTables = async () => {
   const textEditor = [...document.querySelectorAll(".at-screen.over")].pop();
   const textText = textEditor ? (textEditor.textContent || "").replace(/\s+/g, " ") : "";
   check("a text has nobody in it: no speakers, and sentences where turns were",
-    /The text/.test(textText) && !/Who is in it/.test(textText) && /Sentence 1/.test(textText) &&
+    /The text/.test(textText) && !/People in this conversation/.test(textText) && /Sentence 1/.test(textText) &&
       ![...document.querySelectorAll('[role="group"][aria-label="Who says line 1"]')].length,
     textText.slice(0, 120) || "(no editor open)");
   /* A sentence of a text says, while it is written, which of its words no
@@ -6149,36 +6200,40 @@ const openPronounTables = async () => {
     tabNames().join("|"));
   check("and Content holds What it is and the forms, and nothing about sentences or meanings",
     panelOf(kindBlock()) === "content" && panelOf(headedBlock(/^Forms$/)) === "content" &&
-      !headedBlock(/^Use in sentences$/)?.closest('[aria-label="content"]') &&
+      !headedBlock(/^How sentences can use this card$/)?.closest('[aria-label="content"]') &&
       !headedBlock(/^Meanings$/)?.closest('[aria-label="content"]'),
     `What it is on ${panelOf(kindBlock()) || "none"} · Forms on ${panelOf(headedBlock(/^Forms$/)) || "none"}`);
   check("its groups and exact name are on the In sentences tab",
-    panelOf(headedBlock(/^Use in sentences$/)) === "sentences",
-    panelOf(headedBlock(/^Use in sentences$/)) || "(no Use in sentences)");
-  check("and its description, meanings and capital letters are on More",
+    panelOf(headedBlock(/^How sentences can use this card$/)) === "sentences",
+    panelOf(headedBlock(/^How sentences can use this card$/)) || "(no How sentences can use this card)");
+  /* Capital letters are about the word once it is in a sentence, so they
+     are one line in that section (0.780, the owner's 47a), not on More. */
+  const capitalsLine = () => document.querySelector('.at-screen.over [data-el="editor-capitals"]');
+  check("and its description and meanings are on More, capital letters with sentences",
     panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) === "more" &&
-      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(headedBlock(/^Capital letters$/)) === "more",
-    ["Description", "Meanings", "Capital letters"].map((h) =>
-      `${h} on ${panelOf(h === "Description" ? document.querySelector('.at-screen.over [data-el="editor-description"]') : headedBlock(new RegExp(`^${h}$`))) || "none"}`).join(" · "));
-  /* ---- What it is, as one line (0.757, the owner's 2a) ---- */
+      panelOf(headedBlock(/^Meanings$/)) === "more" && panelOf(capitalsLine()) === "sentences" &&
+      !!capitalsLine()?.closest(".at-formblock")?.querySelector(".at-formnum") &&
+      /^How sentences can use this card$/.test((capitalsLine()?.closest(".at-formblock")?.querySelector(".at-formnum")?.textContent || "").trim()) &&
+      !headedBlock(/^Capital letters$/),
+    `Description on ${panelOf(document.querySelector('.at-screen.over [data-el="editor-description"]')) || "none"} · Meanings on ${panelOf(headedBlock(/^Meanings$/)) || "none"} · capitals on ${panelOf(capitalsLine()) || "none"}`);
+  /* ---- What it is, as answered fields (0.776, the owner's 4a) ---- */
   {
     const saveOff = () => isOff(buttonNamed(/^Save as draft$/));
-    check("a new card's What it is starts open, with Done beside its line",
-      /^Noun( · thing)?$/.test(kindLineText()) && !!kindToggle() && (kindToggle().textContent || "").trim() === "Done" &&
-        typeRows().length === 3,
-      `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"} · ${typeRows().length} types`);
+    const open = () => !!kindToggle() && kindToggle().getAttribute("aria-expanded") === "true";
+    check("a new card asks its type, and its word's property starts open with a tick",
+      /^Noun( · thing)?$/.test(kindLineText()) && open() && typeRows().length === 3,
+      `${kindLineText()} · ${kindToggle() ? (open() ? "open" : "shut") : "(no button)"} · ${typeRows().length} types`);
     const was = saveOff();
     click(kindToggle());
     await sleep(150);
-    check("Done folds it to the line and Change, which is not a change to the card",
-      (kindToggle().textContent || "").trim() === "Change" && typeRows().length === 0 &&
-        !kindBlock().querySelector(".at-field") && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
+    check("the tick shuts it to a box with a pencil, which is not a change to the card",
+      !open() && !!kindBlock().querySelector('[data-el="word-grammar"] .at-shutrow') && typeRows().length === 3 && saveOff() === was,
+      `${open() ? "open" : "shut"} · ${typeRows().length} types · save ${saveOff() === was ? "as it was" : "changed"}`);
     click(kindToggle());
     await sleep(150);
-    check("and Change opens every choice again, in place",
-      (kindToggle().textContent || "").trim() === "Done" && typeRows().length === 3 && saveOff() === was,
-      `${(kindToggle().textContent || "").trim()} · ${typeRows().length} types`);
+    check("and the pencil opens it again, in place",
+      open() && saveOff() === was,
+      `${open() ? "open" : "shut"}`);
   }
   {
     /* Unticked while on one of the new tabs, the card is basic and the
@@ -6201,7 +6256,12 @@ const openPronounTables = async () => {
   }
   {
     await pickToggle("Person, animal or thing", "Animal");
-    check("the line says what is chosen: Noun · animal",
+    /* Shut, the property's box says what was picked. */
+    if (kindToggle() && kindToggle().getAttribute("aria-expanded") === "true") {
+      click(kindToggle());
+      await sleep(150);
+    }
+    check("the answers say what is chosen: Noun · animal",
       kindLineText() === "Noun · animal", kindLineText() || "(no line)");
     const input = (/** @type {string} */ label) => /** @type {any} */ ([...document.querySelectorAll("input")]
       .find((i) => (i.getAttribute("aria-label") || "") === label) || null);
@@ -6308,7 +6368,7 @@ const openPronounTables = async () => {
   await openWordKind();
   check("the subtypes open in a sheet of their own",
     !!document.querySelector('.at-kindsheet[role="dialog"]') &&
-      !!document.querySelector('.at-kindsheet [role="radiogroup"][aria-label="Kind of word"]'),
+      !!document.querySelector('.at-kindsheet [role="radiogroup"][aria-label="What kind of word this is"]'),
     document.querySelector(".at-kindsheet") ? "open" : "(no sheet)");
   check("and opening it lists what the language lets a word be",
     formRows().length > 2 &&
@@ -6349,9 +6409,9 @@ const openPronounTables = async () => {
     const named = () => [...document.querySelectorAll(".at-formblock .at-formnum")]
       .map((n) => (n.textContent || "").trim());
     check("and the decks are a section of their own, under the kind of card",
-      named().indexOf("Modules") === named().indexOf("This card") + 1 &&
+      named().indexOf("Modules this card belongs to") === named().indexOf("This card") + 1 &&
         !!addBtn() && !!addBtn().closest(".at-formblock") &&
-        /^Modules$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
+        /^Modules this card belongs to$/.test(((addBtn().closest(".at-formblock").querySelector(".at-formnum") || {}).textContent || "").trim()),
       named().join(" | "));
     check("and says it is in none yet, as the offer to put it in one",
       !pills().length && /add this card to a module/i.test(addBtn() ? addBtn().textContent || "" : ""),
@@ -6739,13 +6799,18 @@ const openPronounTables = async () => {
     screenTitle() === "Create card" &&
       !/only a sentence can have one/.test(document.body.textContent || ""),
     screenTitle() || "(no editor)");
-  check("a sentence's What it is line says Sentence",
-    kindLineText() === "Sentence", kindLineText() || "(no line)");
+  {
+    /* Not yet saved, the type is still the question, answered Sentence. */
+    const ticked = [...document.querySelectorAll('[role="radiogroup"][aria-label="What type of card"] .at-tickrow')]
+      .filter((r) => !!r.querySelector("input:checked")).map((r) => (r.textContent || "").trim());
+    check("a new sentence's type is answered Sentence",
+      ticked.length === 1 && /^Sentence/.test(ticked[0]), ticked.join(" | ") || "(nothing ticked)");
+  }
   /* No More on a sentence: nothing on it belongs there (0.755). */
   check("a sentence has four tabs: Basic, Content, Blanks, Exercises, its blanks on Blanks",
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
-      panelOf(headedBlock(/^Blanks in this sentence$/)) === "sentences",
-    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks in this sentence$/)) || "none"}`);
+      panelOf(headedBlock(/^Blanks other cards fill$/)) === "sentences",
+    `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks other cards fill$/)) || "none"}`);
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");
@@ -6800,7 +6865,7 @@ const openPronounTables = async () => {
      every field at once, so the fields cannot disagree. */
   {
     const blanks = () => [...document.querySelectorAll(".at-formblock")]
-      .find((b) => /^(Use in sentences|Blanks in this sentence)$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
+      .find((b) => /^(How sentences can use this card|Blanks other cards fill)$/.test(((b.querySelector(".at-formnum") || {}).textContent || "").trim()));
     /* Which half of the section a thing is in. The block is named
        subsections doing opposite jobs and each has a box and a list, so a
        selector over the whole block would answer about whichever came
@@ -6825,9 +6890,9 @@ const openPronounTables = async () => {
     /* The heading of the folded half carries the count of what is behind
        it — "Examples of this card with filled blanks · 2 examples" — so it
        is matched from the front rather than whole. */
-    const SHOWN = /^Examples of this card with filled blanks/;
+    const SHOWN = /^Sentences students will see/;
     const CARDID = /^A name for this exact card$/;
-    const FILLS = /^Groups$/;
+    const FILLS = /^Blanks this card can fill$/;
 
     check("the section is called for what it does (0.740), not Variables or Filling blanks", !!blanks(),
       [...document.querySelectorAll(".at-formnum")].map((n) => n.textContent).join(" | "));
@@ -7244,7 +7309,7 @@ const openPronounTables = async () => {
     check("and stops asking what kind of word it is, because it is not one",
       !wordKindBtn() && !wordKindPencil() &&
         ![...document.querySelectorAll(".at-label")]
-          .some((l) => /^Kind of word$/.test((l.textContent || "").trim())),
+          .some((l) => /^What kind of word this is$/.test((l.textContent || "").trim())),
       wordKindBtn() || wordKindPencil() ? "still asked" : "not asked");
     check("and offers no second form, because another way of saying it is another sentence",
       ![...document.querySelectorAll("button")]
@@ -7431,7 +7496,7 @@ const openPronounTables = async () => {
       /* Since 0.740 a box that does not apply is not drawn: no Groups part
          and no paragraph saying why on a sentence that fills none. */
       check("and a sentence that leaves a blank shows no Groups part at all",
-        !groups().includes("Groups") && !/fills none/.test(((blanks() || {}).textContent) || "") && !newBox(),
+        !groups().includes("Blanks this card can fill") && !/fills none/.test(((blanks() || {}).textContent) || "") && !newBox(),
         groups().join(" | "));
 
       /* The card that fills somebody else's blank has to be a word to be
@@ -7509,7 +7574,7 @@ const openPronounTables = async () => {
         const runs = () => inHalf(FILLS, ".at-eyebrow")
           .map((n) => (n.textContent || "").trim());
         check("the default tags are listed too, in a run of their own",
-          runs()[0] === "From the kind of card" && runs().includes("Your groups") && !runs().includes("Custom tags"),
+          runs()[0] === "Groups based on the kind of card" && runs().includes("Groups you added") && !runs().includes("Custom tags"),
           runs().join(" | ") || "(no runs)");
         /* And each run says what it is directly under its own heading. */
         const underHead = (/** @type {string} */ head) => {
@@ -7517,9 +7582,9 @@ const openPronounTables = async () => {
           return h && h.nextElementSibling ? (h.nextElementSibling.textContent || "").replace(/\s+/g, " ").trim() : "";
         };
         check("each run of tags is explained right under its heading",
-          /follow from the kind of card this is/.test(underHead("From the kind of card")) &&
-            /group that already exists/.test(underHead("Your groups")),
-          `${underHead("From the kind of card")} | ${underHead("Your groups")}`);
+          /follow from the kind of card this is/.test(underHead("Groups based on the kind of card")) &&
+            /group that already exists/.test(underHead("Groups you added")),
+          `${underHead("Groups based on the kind of card")} | ${underHead("Groups you added")}`);
         /* Only the ones this card has: it is a word nobody has said the
            kind of, so {{word}} and no kind of word. */
         check("and only the ones this card actually has are shown",
@@ -7595,7 +7660,7 @@ const openPronounTables = async () => {
          over the default tags it has nothing to do with. */
       {
         const customHead = inHalf(FILLS, ".at-eyebrow")
-          .find((e) => (e.textContent || "").trim() === "Your groups");
+          .find((e) => (e.textContent || "").trim() === "Groups you added");
         check("and the button is under the Custom tags heading",
           !!tagsBtn() && !!customHead && !!(customHead.compareDocumentPosition(tagsBtn()) & 4),
           customHead ? "compared" : "(no heading)");
@@ -7875,7 +7940,7 @@ const openPronounTables = async () => {
       const drillName = () => section
         ? ((section.querySelector(".at-formnum") || {}).textContent || "").trim() : "";
       check("named for what it answers about, which is what is practised",
-        /^What is practised$/.test(drillName()), drillName() || "(no heading)");
+        /^How each form is practised$/.test(drillName()), drillName() || "(no heading)");
       const heads = list ? [...list.querySelectorAll(".at-practicerow.head [role=columnheader]")].map((h) => (h.textContent || "").trim()) : [];
       const only = own ? [...own.querySelectorAll("input.at-practicetick")] : [];
       check("two ticks — on its own, and in sentences — both on",
@@ -7899,7 +7964,7 @@ const openPronounTables = async () => {
        screen. And it has to be opened first — see openWordKind. */
     const formsRow = (/** @type {RegExp} */ re) =>
       /** @type {any} */ ([...document.querySelectorAll(
-        '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow')]
+        '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow')]
         .find((r) => re.test((r.textContent || "").trim())) || null);
     const kindBtn = (/** @type {RegExp} */ re) => {
       const row = formsRow(re);
@@ -7923,7 +7988,7 @@ const openPronounTables = async () => {
     await openWordKind();
     check("and the pencil opens it again, on the answer",
       !!kindBtn(/^Verb/) && kindBtn(/^Verb/).checked,
-      [...document.querySelectorAll('[aria-label="Kind of word"] .at-tickrow input')]
+      [...document.querySelectorAll('[aria-label="What kind of word this is"] .at-tickrow input')]
         .map((/** @type {any} */ b) => b.checked).join(" "));
     click(document.querySelector(".at-screenhead h2"));
     await sleep(200);
@@ -7966,7 +8031,7 @@ const openPronounTables = async () => {
        standing between the card and its table. */
     const heads = [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
     check("and it is asked first in This card, before what subtype it is",
-      /^Card name$/.test(thisCardAsks()[0] || "") && thisCardAsks().indexOf("Kind of word") > 0 &&
+      /^Card name$/.test(thisCardAsks()[0] || "") && thisCardAsks().indexOf("What kind of word this is") > 0 &&
         !heads.includes("What to call it"),
       `${thisCardAsks().join(" | ")} · ${heads.join(" | ")}`);
     /* And it says what it is for, and nothing more: a verb's name carries
@@ -8089,7 +8154,7 @@ const openPronounTables = async () => {
     check("and the examples sit inside the subjunctive's own section, each a panel under the explanation",
       !!examplesSection() && examplesSection().classList.contains("at-part") &&
         /subjunctive/i.test(((examplesSection().closest(".at-formblock") || {}).querySelector(".at-formnum") || {}).textContent || "") &&
-        /How subjunctive is practised/.test(((examplesSection().querySelector(".at-groupline")) || {}).textContent || "") &&
+        /Sentences the subjunctive is practised in/.test(((examplesSection().querySelector(".at-groupline")) || {}).textContent || "") &&
         !!examplesSection().querySelector('.at-part[data-el="editor-verb-example"] .at-groupline'),
       examplesSection() ? (examplesSection().textContent || "").slice(0, 120) : "no section");
     check("and the explanation shows one, said with a form written above",
@@ -8348,7 +8413,7 @@ const openPronounTables = async () => {
          form, "this form" and "this card" are the same thing, and the
          answer belongs in a section rather than tucked under a field. */
       check("and how it is practised is a section about the card, not a footnote to a form",
-        blockNames().includes("What is practised") &&
+        blockNames().includes("How each form is practised") &&
           !/How this form can be practiced/.test(document.body.textContent || ""),
         blockNames().join(" | "));
       const blocksUp = () => [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
@@ -8455,7 +8520,7 @@ const openPronounTables = async () => {
   openFormsAsDrawn = true;
 
   const saved = () => [...document.querySelectorAll(
-    '[role="radiogroup"][aria-label="Kind of word"] .at-tickrow')];
+    '[role="radiogroup"][aria-label="What kind of word this is"] .at-tickrow')];
   /* A card written before the question existed says nothing about what
      kind of word it is and holds no table to be read as one, so it opens
      unanswered — the button, saying so, with the list behind it. */
@@ -8674,22 +8739,22 @@ const openPronounTables = async () => {
   check("a verb whose table stands in for its word has no empty Forms section",
     ![...document.querySelectorAll(".at-formnum")].some((n) => (n.textContent || "").trim() === "Forms"),
     [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim()).join(" | "));
-  /* Saved, What it is starts folded to its line (0.757). */
-  check("a saved verb's What it is is one line, Verb, with Change",
-    kindLineText() === "Verb" && !!kindToggle() && (kindToggle().textContent || "").trim() === "Change" &&
-      !kindBlock().querySelector(".at-field"),
-    `${kindLineText()} · ${kindToggle() ? (kindToggle().textContent || "").trim() : "(no button)"}`);
+  /* Saved, What it is is its answers, with no heading line (0.776). */
+  check("a saved verb's What it is says Verb, with its type padlocked and no heading line",
+    kindLineText() === "Verb" && !!kindBlock().querySelector(".at-shutlock") &&
+      !kindBlock().querySelector(".at-formhead"),
+    `${kindLineText()} · ${kindBlock().querySelector(".at-shutlock") ? "padlock" : "no padlock"}`);
   await openKind();
   check("a saved verb is still asked nothing about its subtype",
     !wordKindBtn() && !formRows().length,
     wordKindBtn() ? "a list is offered" : "nothing is offered");
   check("but the subtype is still on the screen, under its own heading",
-    thisCardAsks().includes("Kind of word"),
+    thisCardAsks().includes("What kind of word this is"),
     thisCardAsks().join(" | ") || "(nothing asked)");
   const subtypeRow = () => {
     const block = kindBlock();
     const field = block && [...block.querySelectorAll(".at-field")].find(
-      (f) => /^Kind of word$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
+      (f) => /^What kind of word this is$/.test(((f.querySelector(".at-label") || {}).textContent || "").trim()));
     return /** @type {any} */ (field ? field.querySelector(".at-shutrow") : null);
   };
   check("and it says Verb",
@@ -9223,7 +9288,7 @@ const openPronounTables = async () => {
   /* And with the table written there are two answers about practice, not
      one: the word, and the shapes beside it. Both in the one section. */
   check("and the practice section holds an answer for the word and one for its other forms",
-    /What is practised/.test(document.body.textContent || "") && practiceRows().length === 2,
+    /How each form is practised/.test(document.body.textContent || "") && practiceRows().length === 2,
     practiceRows().map((r) => ((r.querySelector(".at-practicetitle") || {}).textContent || "").trim()).join(" | ") || "(no heads)");
   {
     const heads = [...document.querySelectorAll(".at-formnum")].map((n) => (n.textContent || "").trim());
@@ -9350,7 +9415,7 @@ const openPronounTables = async () => {
     });
     const [word, ends] = partsOf();
     check("the form is cut into the word and the pronouns on its end, inside the word's panel",
-      named.length === 2 && named[0] === "" && /^Its attached pronouns$/.test(named[1]) &&
+      named.length === 2 && named[0] === "" && /^With attached pronouns$/.test(named[1]) &&
         !!ends && !!ends.parentElement && ends.parentElement.closest(".at-part") === word,
       named.map((n) => n || "(unnamed)").join(" | ") || "(no subsections)");
     await openPractice();
@@ -9359,7 +9424,7 @@ const openPronounTables = async () => {
        foot of its own subsection. */
     const drillsIn = () => [
       practiceRows().find((r) => /^The main form$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
-      practiceRows().find((r) => /^Its attached pronouns$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
+      practiceRows().find((r) => /^With attached pronouns$/.test(((r.querySelector(".at-practicetitle") || {}).textContent || "").trim())),
     ];
     check("and each of them says for itself what is drilled",
       drillsIn().length === 2 && drillsIn().every(Boolean),
@@ -13637,8 +13702,10 @@ const openPronounTables = async () => {
   await logOut();
   check("logging out empties the document on the device", !holds(mainDoc()),
     JSON.stringify(((mainDoc() || {}).items || []).map((/** @type {any} */ i) => i.id)));
-  check("and sets it aside under the person's handle", holds(JSON.parse(localStorage.getItem(PARKED) || "null")),
-    localStorage.getItem(PARKED) ? "set aside without it" : "nothing set aside");
+  /* Not set aside on the device any more (0.779, the owner's 10): it is on
+     the account, and nothing of it waits here for the next person. */
+  check("and sets nothing aside on the device", localStorage.getItem(PARKED) === null, "set aside");
+  check("because it is on the account", holds((remoteDocs.get(tokenA) || {}).data), "not on the account");
 
   /* Somebody else signs in here. */
   whoamiAs = omar;
@@ -13774,8 +13841,10 @@ const openPronounTables = async () => {
     click(app.anywhere(/^Switch to Lina$/));
     await sleep(3500);
     check("switching signs the link's person in", signedInAs() === lina.key, signedInAs() || "nobody");
-    check("and the first person's practice is set aside for them", holds(JSON.parse(localStorage.getItem(PARKED) || "null")),
-      localStorage.getItem(PARKED) ? "set aside without it" : "nothing set aside");
+    /* Nothing of the first person's stays for the one switched to (0.779). */
+    check("and nothing of the first person's is left on the device",
+      localStorage.getItem(PARKED) === null && !holds(JSON.parse(localStorage.getItem(MAIN_DOC) || "null")),
+      "left on the device");
 
     /* 5. The account page offers the link to a student. */
     const settingsHave = async (/** @type {RegExp} */ re) => {
@@ -15493,6 +15562,14 @@ const openPronounTables = async () => {
   check("and at most one line naming what is not filled in, at the foot",
     unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
     [...unfilledLines].map((l) => (l.textContent || "").trim()).join(" / ") || "(none)");
+  /* 0.777: the Card tab is one box, so a swipe back to it from Exercises
+     carries all of it in — the forms, the modules, the foot — rather than
+     the box at the top, with the rest appearing once the swipe is over. */
+  const cardPanel = (readScreen() || document).querySelector('[role="tabpanel"][data-tab="overview"]');
+  const outside = [".at-readforms", ".at-readfoot", '[data-el="card-modules"]']
+    .filter((sel) => (readScreen() || document).querySelector(sel) && !(cardPanel && cardPanel.querySelector(sel)));
+  check("and everything on its Card tab is inside the Card panel, for a swipe to carry in",
+    !!cardPanel && !outside.length, outside.length ? `outside: ${outside.join(", ")}` : cardPanel ? "" : "(no Card panel)");
   const pics = [...(readScreen() || document).querySelectorAll(".at-cardhero .at-heropics .at-picbtn")];
   check("its three pictures are in the box, above the word", pics.length === 3, `${pics.length} pictures`);
   click(pics[1]);
@@ -15517,8 +15594,12 @@ const openPronounTables = async () => {
   /* A Hebrew word with one form, two English answers and no niqqud
      (0.761, the owner's 16 and 17a): both answers on one line in the box,
      no Forms part, and the short line naming the niqqud. */
+  /** @type {any[]} */
+  const onceSaved = [];
+  /* Without a name, as older cards are (0.776): Not needed saved it all
+     the same — only that one field — where the whole card's Save would not. */
   const onceCard = {
-    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "Once", fills: [], decks: [],
+    id: "read-761", lang: "he-IL", category: "other", sentence: false, name: "", fills: [], decks: [],
     created: 1, updated: 1, rev: 1,
     forms: [{ id: "o1", ar: "פעם", en: "Once\u001F\nOne time", lat: "pa'am" }],
   };
@@ -15528,7 +15609,8 @@ const openPronounTables = async () => {
   const rr2 = createRoot(rhost);
   rr2.render(React.createElement(CardEditor, {
     card: onceCard, lang: must(LANGUAGES["he-IL"], "Hebrew"), modules: [], allCards: [onceCard],
-    onSave: () => {}, onClose: () => {}, onUnlock: () => {}, locked: true,
+    onSave: () => { onceSaved.push("whole card"); }, onClose: () => {}, onUnlock: () => {}, locked: true,
+    onMarksNotNeeded: async () => { onceSaved.push("no marks"); return true; },
   }));
   await sleep(500);
   const onceHero = (readScreen() || document).querySelector(".at-cardhero");
@@ -15539,8 +15621,16 @@ const openPronounTables = async () => {
     `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
   const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
   check("and a Hebrew word with no niqqud says so in the same short line",
-    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them · Not needed",
     noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
+  /* Not needed (0.770, the owner's 1a and 3a): the word is marked as
+     needing none and saved at once, and the line goes. */
+  click(noNiqqud && noNiqqud.querySelector('[data-el="marks-not-needed"]'));
+  await sleep(400);
+  check("and Not needed saves that alone, on a card with no name too, and the line goes",
+    onceSaved.join() === "no marks" &&
+      !(readScreen() || document).querySelector('[data-el="card-to-improve"]'),
+    `${onceSaved.join() || "no saves"} · ${(readScreen() || document).querySelector('[data-el="card-to-improve"]') ? "line still there" : "no line"}`);
   rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
