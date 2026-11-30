@@ -1,8 +1,7 @@
 /*
- * Sign-in links are for students only (0.638).
+ * Sign-in links are for students (0.638) and teachers (0.783).
  *
- * The server says who is "key only" (teaches a course, runs a space or is
- * the App admin) on the answers that already exist, and refuses a key-only
+ * The server says who is "key only" (runs a space or is the App admin) on the answers that already exist, and refuses a key-only
  * account that says it came by a link (`via=link`) with `key-only`. A new
  * key kills the old link, because the link is only the key.
  */
@@ -84,16 +83,18 @@ test("a student may come by a link", async () => {
   assert.equal(link.json.user.keyOnly, false);
 });
 
-test("a teacher is key only: the key works, a link is refused", async () => {
+test("a teacher may come by a link too (0.783)", async () => {
   const r = await api("admin-create-user", { key: admin.key, body: { displayName: "Tariq", courseId: course.id, roles: ["teacher"] } });
   assert.equal(r.status, 200);
-  assert.equal(r.json.keyOnly, true);
+  assert.equal(r.json.keyOnly, false);
+  assert.match(r.json.linkKey, /-/);
   const plain = await whoami(r.json.key);
   assert.equal(plain.status, 200);
-  assert.equal(plain.json.user.keyOnly, true);
-  const link = await whoami(r.json.key, true);
-  assert.equal(link.status, 403);
-  assert.equal(link.json.error, "key-only");
+  assert.equal(plain.json.user.keyOnly, false);
+  assert.equal(plain.json.user.linkKey, r.json.linkKey, "their account page shows the same link");
+  const link = await whoami(r.json.linkKey, true);
+  assert.equal(link.status, 200);
+  assert.equal(link.json.user.handle, r.json.user.handle);
 });
 
 test("a space admin and the App admin are key only", async () => {
@@ -107,7 +108,7 @@ test("a space admin and the App admin are key only", async () => {
   }
 });
 
-test("teaching in another space counts, whatever space is asked for", async () => {
+test("running another space counts, whatever space is asked for; teaching there does not", async () => {
   const r = await api("admin-create-user", { key: admin.key, body: { displayName: "Sami", courseId: course.id, roles: ["student"] } });
   const sami = { key: r.json.key, handle: r.json.user.handle };
   assert.equal((await whoami(sami.key, true)).status, 200);
@@ -116,6 +117,9 @@ test("teaching in another space counts, whatever space is asked for", async () =
   assert.equal(joined.status, 200, JSON.stringify(joined.json));
   const assigned = await api("assign-teacher", { key: admin.key, org: B, body: { courseId: bCourse.id, handle: sami.handle } });
   assert.equal(assigned.status, 200, JSON.stringify(assigned.json));
+  assert.equal((await whoami(sami.key, true, "main")).status, 200, "teaching in B leaves the link alone");
+  const ran = await api("admin-org-admins", { key: admin.key, body: { id: B, add: sami.handle } });
+  assert.equal(ran.status, 200, JSON.stringify(ran.json));
   const link = await whoami(sami.key, true, "main");
   assert.equal(link.status, 403);
   assert.equal(link.json.error, "key-only");
@@ -139,26 +143,40 @@ test("a new key kills the old link and answers the space's address", async () =>
   assert.equal((await whoami(again.json.key, true)).status, 200);
 });
 
-test("a student made a teacher is refused by link from then on, with the same key", async () => {
+test("a student made a teacher keeps the same link (0.783)", async () => {
   const r = await api("admin-create-user", { key: admin.key, body: { displayName: "Omar" } });
-  const omar = { key: r.json.key, handle: r.json.user.handle };
+  const omar = { key: r.json.key, handle: r.json.user.handle, link: r.json.linkKey };
   assert.equal(r.json.keyOnly, false);
-  assert.equal((await whoami(omar.key, true)).status, 200);
+  assert.equal((await whoami(omar.link, true)).status, 200);
   const assigned = await api("assign-teacher", { key: admin.key, body: { courseId: course.id, handle: omar.handle } });
   assert.equal(assigned.status, 200);
-  const link = await whoami(omar.key, true);
-  assert.equal(link.status, 403);
-  assert.equal(link.json.error, "key-only");
+  const link = await whoami(omar.link, true);
+  assert.equal(link.status, 200);
+  assert.equal(link.json.user.linkKey, omar.link);
 });
 
-test("signing up with a teacher's course code is key only; a student's is not", async () => {
+test("a teacher made a space admin loses their link at once, and their key still works", async () => {
+  const r = await api("admin-create-user", { key: admin.key, org: B, body: { displayName: "Dana", courseId: bCourse.id, roles: ["teacher"] } });
+  const dana = { key: r.json.key, handle: r.json.user.handle, link: r.json.linkKey };
+  assert.equal((await whoami(dana.link, true, "lingua")).status, 200);
+  assert.equal((await api("admin-org-admins", { key: admin.key, body: { id: B, add: dana.handle } })).status, 200);
+  const stale = await whoami(dana.link, true, "lingua");
+  assert.equal(stale.status, 401, "the link's code no longer signs anyone in");
+  const plain = await whoami(dana.key, false, "lingua");
+  assert.equal(plain.status, 200);
+  assert.equal(plain.json.user.keyOnly, true);
+  assert.equal(plain.json.user.linkKey, "");
+});
+
+test("signing up with either course code gives a link (0.783)", async () => {
   assert.ok(course.code && course.teacherCode, "create-course answers both codes");
   const asStudent = await api("signup", { body: { displayName: "Nadia", code: course.code } });
   assert.equal(asStudent.status, 200);
   assert.equal(asStudent.json.user.keyOnly, false);
   const asTeacher = await api("signup", { body: { displayName: "Faris", code: course.teacherCode } });
   assert.equal(asTeacher.status, 200);
-  assert.equal(asTeacher.json.user.keyOnly, true);
+  assert.equal(asTeacher.json.user.keyOnly, false);
+  assert.match(asTeacher.json.user.linkKey, /-/);
 });
 
 /* ------------------------------------------- a link's own code (0.640) */
@@ -215,19 +233,18 @@ test("a new key makes a new link and ends the old one", async () => {
   assert.equal(fresh.json.user.syncToken, digest(again.json.key));
 });
 
-test("teachers and admins have no link, and a student made a teacher loses theirs", async () => {
-  const t = await api("admin-create-user", { key: admin.key, body: { displayName: "Karim", courseId: course.id, roles: ["teacher"] } });
-  assert.equal(t.json.linkKey, "");
-  assert.equal((await whoami(t.json.key)).json.user.linkKey, "");
-  const s = await api("admin-create-user", { key: admin.key, body: { displayName: "Dana" } });
-  const code = s.json.linkKey;
+test("admins see a teacher's link by the students' rule; one made a space admin loses theirs", async () => {
+  const t = await api("admin-create-user", { key: bAdmin.key, body: { displayName: "Karim", courseId: bCourse.id, roles: ["teacher"] } });
+  assert.match(t.json.linkKey, SHAPE);
+  const seen = (await api("admin-overview", { key: bAdmin.key })).json;
+  assert.equal(seen.users.find((/** @type {any} */ u) => u.handle === t.json.user.handle).linkKey, t.json.linkKey, "their space admin sees it");
+  const everyone = (await api("admin-everyone", { key: admin.key })).json.people;
+  assert.equal(everyone.find((/** @type {any} */ u) => u.handle === t.json.user.handle).linkKey, t.json.linkKey, "so does the super admin");
+  const code = t.json.linkKey;
   assert.equal((await whoami(code)).status, 200);
-  await api("assign-teacher", { key: admin.key, body: { courseId: course.id, handle: s.json.user.handle } });
-  const refused = await whoami(code);
-  assert.equal(refused.status, 403, "refused even when the app does not say it came by link");
-  assert.equal(refused.json.error, "key-only");
-  assert.equal((await whoami(code)).status, 401, "and the code is gone after that");
-  assert.equal((await whoami(s.json.key)).status, 200, "their key still works");
+  await api("admin-org-admins", { key: admin.key, body: { id: B, add: t.json.user.handle } });
+  assert.equal((await whoami(code)).status, 401, "the code is gone");
+  assert.equal((await whoami(t.json.key)).status, 200, "their key still works");
 });
 
 test("a space admin sees the links of their own students, and nobody else's", async () => {

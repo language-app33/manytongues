@@ -734,7 +734,7 @@ export function explain(err: unknown): string {
   return (
     {
       "bad-key": "That sign-in key isn't recognised.",
-      "key-only": "Sign-in links are for students. Type your sign-in key instead.",
+      "key-only": "Whoever runs a space signs in with their key, not a link. Type your sign-in key instead.",
       "bad-code": "Nothing has that code. Check it with whoever gave it to you.",
       "code-required": "You need a code to join: an invitation link, or a course code from your teacher.",
       "other-space": "That belongs to another space.",

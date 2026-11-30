@@ -10690,3 +10690,27 @@ Outbox items carry `who`, the handle signed in when they were kept, and
 `drainOutbox` and `waiting` see only the signed-in person's (and items
 from before, which have none).
 
+## Teachers get a sign-in link too (0.783)
+
+**30 November 2026** · `keyOnly` and `keyOnlyJudge` in `server/api/courses.js`
+
+0.638 kept links to students, so that an account with authority never had
+its credential in the shape most easily forwarded. The owner has now
+given teachers links as well (1a–6a). Only running a space or being the
+App admin makes someone key only.
+
+**The cost, accepted.** A forwarded teacher link gives whoever has it that
+teacher's power: their courses' material, and what they see of their
+students. A new key still ends the link at once.
+
+**One rule, nothing new.** Everything else follows from taking teaching
+out of `keyOnly`: an admin sees a teacher's link by the students' rule
+(3a), a teacher sees their own on their account page (4a), and a student
+made a teacher keeps the same link (5a). Someone who teaches and runs a
+space is key only (2a).
+
+**Made a space admin, the link ends then (6a)**, not at their next
+sign-in: `admin-org-admins` drops it as it adds them. Until 0.783 the
+link was refused and dropped only when next used, which did the same job
+for teachers because a refused link was the only kind left.
+

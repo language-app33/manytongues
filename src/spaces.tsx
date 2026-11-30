@@ -181,6 +181,7 @@ import {
   useFreshSpace,
   useLiveRefresh,
   useSnackbar,
+  useCopy,
   useRun,
   useReach,
   useReachHold,
@@ -987,6 +988,7 @@ export function CodeBox({ label, code, hint, onNew, busy, long = false }: {
   /** A link rather than a code (0.549): the whole width, its buttons on a line underneath. */
   long?: boolean;
 }) {
+  const copy = useCopy();
   return (
     <div className="at-codeblock">
       <div className="at-codehead">{label}</div>
@@ -997,7 +999,7 @@ export function CodeBox({ label, code, hint, onNew, busy, long = false }: {
         <b>{code || "—"}</b>
         <Button variant="ghost" size="sm"
           disabled={!code}
-          onClick={() => navigator.clipboard && navigator.clipboard.writeText(code || "")}
+          onClick={() => void copy(code || "")}
           icon="copy"
         >
           Copy
@@ -1046,7 +1048,7 @@ export function PersonFold({ title, meta, lead, flags, open: opened = false, chi
   );
 }
 
-/* A student's private sign-in link, for an admin to pass on (0.640). Built
+/* A student's or teacher's private sign-in link, for an admin to pass on (0.640, 0.783). Built
    here from the code the server answered with; nothing for anyone else. */
 export function PersonLink({ name, slug, code }: { name: string; slug?: string; code?: string }) {
   if (!code || !slug) return null;
@@ -2084,7 +2086,7 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
   studying: boolean;
   busy?: boolean;
   onSetRole: (role: "teacher" | "student", on: boolean) => void;
-  /** What opening the row shows — a student's sign-in link (0.640). Without it, nothing opens. */
+  /** What opening the row shows — their sign-in link (0.640; teachers too since 0.783). Without it, nothing opens. */
   inside?: Node;
 }) {
   const role: (key: "teacher" | "student", cls: string, label: string, on: boolean) => Node = (key, cls, label, on) => (
@@ -2521,7 +2523,7 @@ function CourseSettings({
 }: {
   course: Course;
   users: User[];
-  /** The space's address, for its students' sign-in links (0.640). */
+  /** The space's address, for its people's sign-in links (0.640). */
   linkSlug?: string;
   languages: Record<LangId, Lang>;
   account: User;
@@ -2554,7 +2556,7 @@ function CourseSettings({
     return u ? u.displayName : h;
   };
   const outsiders = users.filter((u) => !people.includes(u.handle));
-  /* A student's sign-in link, where the admin may see it (0.640). */
+  /* A student's or teacher's sign-in link, where the admin may see it (0.640, 0.783). */
   const linkOf = (h: string, name: string) => {
     const u = users.find((x) => x.handle === h);
     return u && u.linkKey && linkSlug ? <PersonLink name={name} slug={linkSlug} code={u.linkKey} /> : undefined;
@@ -3035,6 +3037,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
   useLiveRefresh(backgroundRefresh);
 
   const snack = useSnackbar();
+  const copy = useCopy();
   /* The card a report is about, when it could not be fetched (0.636). */
   const cardReach = useReach();
 
@@ -3135,12 +3138,9 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
       },
     });
 
-    try {
-      if (!navigator.clipboard) throw new Error("no-clipboard");
-      await navigator.clipboard.writeText(text);
+    if (await copy(text, `${plural(chosen.length, "report")} copied`, { quietFailure: true })) {
       setExporting(null);
-      snack(`${plural(chosen.length, "report")} copied`, "good");
-    } catch {
+    } else {
       /* Blocked, which is what a browser does on a page that is not on
          https. The text is put on screen to be selected by hand instead —
          slower, and still the whole export. */
@@ -3483,7 +3483,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                   )}
 
                   <Help>
-                    You'll get their sign-in key once, to pass on privately. A student also has a
+                    You'll get their sign-in key once, to pass on privately. They also have a
                     private sign-in link, kept in their tile on this list. They don't need to do
                     anything first — the key or the link signs them in on any device.
                   </Help>
@@ -3560,7 +3560,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                 renderItem={(u) => (
                   /* Folded (0.640): the name opens it, as a form opens in the
                      card editor. Opened, what can be done to them, and for a
-                     student their private sign-in link. */
+                     student or teacher their private sign-in link. */
                   <PersonFold
                     title={<PersonName name={u.displayName} handle={u.handle} me={account.handle} />}
                     meta={u.handle}
@@ -13292,6 +13292,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   /* Ticked feedback, and feedback waiting on "Clear?" (0.646). */
   const [pickedFeedback, setPickedFeedback] = useState<Set<string>>(new Set());
   const [clearingFeedback, setClearingFeedback] = useState<string[] | null>(null);
+  const copy = useCopy();
   const [data, setData] = useState<{ orgs: API.SuperOrg[]; flags: (Flag & { org: string })[]; feedback?: Feedback[] } | null>(null);
   const [error, setError] = useState("");
   /* Card reports or feedback about the app (0.552), and whichever was
@@ -13336,7 +13337,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
       release: APP_BUILD,
       names: { kind: feedbackTitle, space: nameOf, when: dateTime },
     });
-    if (navigator.clipboard) void navigator.clipboard.writeText(text);
+    void copy(text, chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`);
   };
   const dismiss = async (work: () => Promise<unknown>): Promise<void> => {
     try {
@@ -13384,7 +13385,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                         when: dateTime,
                       },
                     });
-                    if (navigator.clipboard) void navigator.clipboard.writeText(text);
+                    void copy(text, `${plural(chosen.length, "report")} copied`);
                   }}
                   onClear={(ids) => setClearing({ ids, org })}
                 />

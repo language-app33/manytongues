@@ -871,9 +871,10 @@ const touch = (store, user, field, orgs = []) =>
   });
 
 /*
- * Key only (0.638): whoever teaches a course, runs a space or is the App
- * admin signs in with their key, never by a sign-in link. Read straight
- * from the store, across every space, whatever space the request acts in.
+ * Key only (0.638): whoever runs a space or is the App admin signs in with
+ * their key, never by a sign-in link. Teaching no longer counts (0.783):
+ * teachers have a link as students do. Read straight from the store, across
+ * every space, whatever space the request acts in.
  */
 /** @type {(store: Store, user: any) => Promise<boolean>} */
 async function keyOnly(store, user) {
@@ -883,9 +884,7 @@ async function keyOnly(store, user) {
     const o = await readJson(store, K.org(id));
     if (o && (o.admins || []).includes(user.handle)) return true;
   }
-  const ids = await readIndex(store, "courses");
-  const courses = await readManyJson(store, ids.map((/** @type {string} */ id) => K.course(id)));
-  return courses.some((/** @type {any} */ c) => c && (c.teachers || []).includes(user.handle));
+  return false;
 }
 
 /*
@@ -894,11 +893,9 @@ async function keyOnly(store, user) {
  */
 /** @type {(store: Store) => Promise<(user: any) => boolean>} */
 async function keyOnlyJudge(store) {
-  const courses = await readManyJson(store, (await readIndex(store, "courses")).map((/** @type {string} */ id) => K.course(id)));
   const orgs = await readManyJson(store, (await readIndex(store, "orgs")).map((/** @type {string} */ id) => K.org(id)));
-  const teach = new Set(courses.flatMap((/** @type {any} */ c) => (c && c.teachers) || []));
   const run = new Set(orgs.flatMap((/** @type {any} */ o) => (o && o.admins) || []));
-  return (u) => !u || !!u.admin || teach.has(u.handle) || run.has(u.handle);
+  return (u) => !u || !!u.admin || run.has(u.handle);
 }
 
 /*
@@ -2394,15 +2391,15 @@ async function handle(req) {
         );
       }
       // The key is shown once and cannot be read back from the digest.
-      const asTeacher = !!(target && target.kind === "course" && target.asTeacher);
+      /* A new account runs no space, so it has a link, teacher or not (0.783). */
       return json({
         ok: true,
         user: {
           ...withoutMemberships(user),
           org: orgCard(org),
           orgs: [orgCard(org)],
-          keyOnly: asTeacher,
-          linkKey: asTeacher ? "" : await ensureLink(store, user),
+          keyOnly: false,
+          linkKey: await ensureLink(store, user),
           syncToken: sha(key),
         },
         key,
@@ -2425,9 +2422,10 @@ async function handle(req) {
       if (!found) return json({ error: "bad-key" }, 401);
       /* Suspended across the whole app by the super admin (0.578). */
       if (!found.admin && found.suspendedApp) return json({ error: "suspended-app" }, 403);
-      /* A sign-in link is for students only (0.638). Its own code (0.640)
-         is refused for anyone else whether or not the app says it came by
-         link, and someone who has come to teach or run a space loses theirs. */
+      /* No sign-in link for whoever runs a space or is the App admin
+         (0.638, 0.783). Its own code (0.640) is refused for them whether or
+         not the app says it came by link, and someone who has come to run a
+         space loses theirs. */
       const only = await keyOnly(store, found);
       const byLink = !!found.linkHash && sha(req.headers.get("x-key") || "") === found.linkHash;
       if (only && found.linkHash) await dropLink(store, found);
@@ -7684,6 +7682,8 @@ async function handle(req) {
           if (add && !admins.includes(add)) admins = admins.concat([add]);
           return { ...o, admins };
         });
+        /* Running a space is key only (0.638): their link ends now. */
+        if (add) await dropLink(store, await readJson(store, K.user(add)));
         return json({ ok: true, org: next });
       }
 

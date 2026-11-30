@@ -69,6 +69,7 @@ import {
   useScrollTop,
   useSlowWait,
   useSnackbar,
+  useCopy,
   useSnackbarState,
   useReach,
   WorkingNote,
@@ -16341,6 +16342,10 @@ export default function ArabicTrainer() {
   if (ready && !account) {
     return (
       <div className={`at ${settings.theme || "auto"}`}>
+        {/* Its own way to say something, since the provider further down
+            is not reached before sign-in: the key and link shown on
+            creating an account confirm their Copy (0.784). */}
+        <SnackbarProvider show={snack.show}>
         <React.Suspense fallback={<ChunkFallback />}>
           <Onboarding
             onDone={async (a: any) => {
@@ -16369,6 +16374,8 @@ export default function ArabicTrainer() {
             }}
           />
         </React.Suspense>
+        </SnackbarProvider>
+        {snack.node}
       </div>
     );
   }
@@ -21864,7 +21871,7 @@ function Guide() {
 function AccountPanel({ me, onRename, children }: { me: User & { key: string }; onRename: (name: string) => void; children?: React.ReactNode }) {
   const [showKey, setShowKey] = useState(false);
   const [copied, setCopied] = useState(false);
-  /* A student's private sign-in link (0.638): built here from the key, never sent anywhere. */
+  /* A student's or teacher's private sign-in link (0.638, 0.783): built here from the key, never sent anywhere. */
   const [showLink, setShowLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const link =
@@ -21872,23 +21879,21 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
       ? signInLink(window.location.origin, me.org.slug, me.linkKey)
       : "";
 
+  const copy = useCopy();
+
+  /* Where the clipboard is blocked the snackbar says so, and the field is
+     selectable instead. */
   async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
+    if (await copy(link, "Sign-in link copied")) {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
-    } catch (e) {
-      /* clipboard blocked — the field is selectable instead */
     }
   }
 
   async function copyKey() {
-    try {
-      await navigator.clipboard.writeText(me.key);
+    if (await copy(me.key, "Sign-in key copied")) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch (e) {
-      /* clipboard blocked — the field is selectable instead */
     }
   }
 

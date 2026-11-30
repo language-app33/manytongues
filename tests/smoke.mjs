@@ -437,7 +437,7 @@ const fakeFetch = async (input, opts = {}) => {
     if (action === "whoami") {
       const sentKey = (opts.headers && opts.headers["x-key"]) || "";
       const own = /** @type {any} */ (whoamiKeys.get(sentKey) || whoamiAs || account);
-      /* A sign-in link is for students only (0.638). */
+      /* No sign-in link for whoever runs a space (0.638, 0.783). */
       if (url.searchParams.get("via") === "link" && own && own.keyOnly === true) return json({ error: "key-only" }, 403);
       const orgs = own && Array.isArray(own.orgs) ? own.orgs : own && own.org ? [own.org] : [];
       return json({ ok: true, user: { ...own, key: undefined, orgs } });
@@ -13813,8 +13813,8 @@ const openPronounTables = async () => {
   localStorage.removeItem("arabic-account");
   {
     const app = await open(`/#key=${tariq.key}`);
-    check("a teacher's sign-in link is refused, with the key box offered",
-      !!app.host.querySelector("#signin-key") && /Sign-in links are for students\./.test(app.host.textContent || ""),
+    check("a space admin's sign-in link is refused, with the key box offered",
+      !!app.host.querySelector("#signin-key") && /Whoever runs a space signs in with their key/.test(app.host.textContent || ""),
       (app.host.textContent || "").slice(0, 160));
     check("and nobody is signed in", signedInAs() === "", signedInAs());
     app.close();
@@ -13865,7 +13865,7 @@ const openPronounTables = async () => {
     await sleep(300);
     click([...app.host.querySelectorAll("button.at-cline")].find((b) => /Settings$/.test((b.textContent || "").trim())));
     await sleep(400);
-    check("an account the server has not called a student is offered no link",
+    check("a key-only account is offered no link",
       !!app.here(/^Show my key$/) && !app.here(/^Show my link$/), (app.host.textContent || "").slice(0, 160));
     app.close();
   }
