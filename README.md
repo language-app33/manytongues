@@ -1832,10 +1832,11 @@ Addresses and joining (since 0.543):
   `whoami`. `whoami` answers `syncToken`, the key's digest, because a
   device signed in by link cannot work out where its practice is kept.
   The code rides after `#`, so it never reaches a server, and the app
-  takes it out of the address at start. `keyOnly` (teaches, runs a space,
+  takes it out of the address at start. `keyOnly` (runs a space
   or is the App admin) means no link: `whoami` refuses one with
-  `key-only`, and drops it. A 0.638 link, which carried the key, still
-  works.
+  `key-only`, and drops it; being made a space admin
+  (`admin-org-admins`) drops it at once. Teachers have links since 0.783.
+  A 0.638 link, which carried the key, still works.
 
 Running a space (since 0.544):
 

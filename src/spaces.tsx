@@ -1046,7 +1046,7 @@ export function PersonFold({ title, meta, lead, flags, open: opened = false, chi
   );
 }
 
-/* A student's private sign-in link, for an admin to pass on (0.640). Built
+/* A student's or teacher's private sign-in link, for an admin to pass on (0.640, 0.783). Built
    here from the code the server answered with; nothing for anyone else. */
 export function PersonLink({ name, slug, code }: { name: string; slug?: string; code?: string }) {
   if (!code || !slug) return null;
@@ -2084,7 +2084,7 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
   studying: boolean;
   busy?: boolean;
   onSetRole: (role: "teacher" | "student", on: boolean) => void;
-  /** What opening the row shows — a student's sign-in link (0.640). Without it, nothing opens. */
+  /** What opening the row shows — their sign-in link (0.640; teachers too since 0.783). Without it, nothing opens. */
   inside?: Node;
 }) {
   const role: (key: "teacher" | "student", cls: string, label: string, on: boolean) => Node = (key, cls, label, on) => (
@@ -2521,7 +2521,7 @@ function CourseSettings({
 }: {
   course: Course;
   users: User[];
-  /** The space's address, for its students' sign-in links (0.640). */
+  /** The space's address, for its people's sign-in links (0.640). */
   linkSlug?: string;
   languages: Record<LangId, Lang>;
   account: User;
@@ -2554,7 +2554,7 @@ function CourseSettings({
     return u ? u.displayName : h;
   };
   const outsiders = users.filter((u) => !people.includes(u.handle));
-  /* A student's sign-in link, where the admin may see it (0.640). */
+  /* A student's or teacher's sign-in link, where the admin may see it (0.640, 0.783). */
   const linkOf = (h: string, name: string) => {
     const u = users.find((x) => x.handle === h);
     return u && u.linkKey && linkSlug ? <PersonLink name={name} slug={linkSlug} code={u.linkKey} /> : undefined;
@@ -3483,7 +3483,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                   )}
 
                   <Help>
-                    You'll get their sign-in key once, to pass on privately. A student also has a
+                    You'll get their sign-in key once, to pass on privately. They also have a
                     private sign-in link, kept in their tile on this list. They don't need to do
                     anything first — the key or the link signs them in on any device.
                   </Help>
@@ -3560,7 +3560,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                 renderItem={(u) => (
                   /* Folded (0.640): the name opens it, as a form opens in the
                      card editor. Opened, what can be done to them, and for a
-                     student their private sign-in link. */
+                     student or teacher their private sign-in link. */
                   <PersonFold
                     title={<PersonName name={u.displayName} handle={u.handle} me={account.handle} />}
                     meta={u.handle}
