@@ -3108,7 +3108,7 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-heed.row .at-heedtext { flex:1; min-width:0; }
 .at-heed.row .at-heedact { margin-top:0; flex:0 0 auto; }
 .at-heedshow { min-height:44px; padding:0 4px; font-size:14px; font-weight:700; }
-/* A link that sits inside a sentence (0.780) — Heed's Show after its
+/* A link that sits inside a sentence (0.781) — Heed's Show after its
    reasons, and any other word-button written into a line of text — keeps
    the line's own height: a 44px box in the middle of a paragraph pushed
    its line down and opened a gap between the lines. The target stays a
@@ -4298,9 +4298,10 @@ p.at-pathhome { cursor:default; font-weight:700; }
    and card details (the read-out a student sees). */
 .at-screen.cardform :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel),
 .at-screen.cardform.reading :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel, .at-formtile .at-formnum),
+.at-screen.cardform .at-formtile :is(.at-formnum, .at-label),
 .at-readout :is(.at-eyebrow, .at-readlabel, .at-label) { text-transform:none; letter-spacing:0; }
 /* A heading written as a phrase ("Units, studied in order") is larger
-   than one in capitals (0.780): at the capitals' 13px, in ordinary letters
+   than one in capitals (0.781): at the capitals' 13px, in ordinary letters
    it read smaller than the text under it. Everywhere such a heading is
    drawn; a section's own title and a reading card's part labels keep their
    sizes, set more closely above. */

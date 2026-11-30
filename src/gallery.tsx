@@ -207,7 +207,7 @@ const PLACES: Record<string, [string, string]> = {
   CastChoice: [TEACH, "Editing a card · who each blank of a line is"],
   CastBlock: [TEACH, "Editing a card · who is who in a scene"],
   SentencePicker: [TEACH, "Editing a card · picking a sentence card as a line"],
-  CapitalsBlock: [TEACH, "Editing a card · the tick for whether its English keeps its capital letters in a sentence"],
+  CapitalsLine: [TEACH, "Editing a card, In sentences · the tick for whether its English keeps its capital letters in a sentence"],
   BasicBlock: [TEACH, "Editing a card · the Basic tab: the name, the box for an advanced card, the word and its modules"],
   CardHero: [TEACH, "A card being read · the card itself at the top: its word, how it is said, what it means"],
   DescriptionBlock: [TEACH, "Editing a card · Basic, or More on an advanced card · the word's description in the language itself, and its English"],

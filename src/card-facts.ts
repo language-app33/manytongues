@@ -745,7 +745,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "clue",
     on: "card",
-    label: "Clue",
+    label: "Clue when another card looks or means the same",
     what: "A few words saying which meaning this card is — the plant, direction — shown under a question only where another card the student studies shows the same word or the same meaning. Absent means the question names the other card's answer instead: not patience.",
     reader: "both",
     shown: (value) => (str(value) ? [str(value)] : []),
@@ -817,7 +817,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "numeral",
     on: "card",
-    label: "In its own numerals",
+    label: "Written in its own numerals",
     what:
       "The number a card out of a number system stands for, written in its language's own figures — three as Arabic writes it, in Eastern Arabic numerals, say. " +
       "Only on a language whose pack says it has figures of its own, and only on a card that is one number.",
@@ -855,7 +855,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "note",
     on: "card",
-    label: "Note",
+    label: "Your note for students",
     what: "The teacher's own note on the card. The one thing on a teacher's screen written for the student to read.",
     reader: "both",
     shown: asIs,
@@ -978,7 +978,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "note",
     on: "form",
-    label: "Note",
+    label: "Your note for students",
     what: "A note on this one form, where a card written elsewhere carries one.",
     reader: "both",
     shown: asIs,
