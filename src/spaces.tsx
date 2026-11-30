@@ -181,6 +181,7 @@ import {
   useFreshSpace,
   useLiveRefresh,
   useSnackbar,
+  useCopy,
   useRun,
   useReach,
   useReachHold,
@@ -987,6 +988,7 @@ export function CodeBox({ label, code, hint, onNew, busy, long = false }: {
   /** A link rather than a code (0.549): the whole width, its buttons on a line underneath. */
   long?: boolean;
 }) {
+  const copy = useCopy();
   return (
     <div className="at-codeblock">
       <div className="at-codehead">{label}</div>
@@ -997,7 +999,7 @@ export function CodeBox({ label, code, hint, onNew, busy, long = false }: {
         <b>{code || "—"}</b>
         <Button variant="ghost" size="sm"
           disabled={!code}
-          onClick={() => navigator.clipboard && navigator.clipboard.writeText(code || "")}
+          onClick={() => void copy(code || "")}
           icon="copy"
         >
           Copy
@@ -3035,6 +3037,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
   useLiveRefresh(backgroundRefresh);
 
   const snack = useSnackbar();
+  const copy = useCopy();
   /* The card a report is about, when it could not be fetched (0.636). */
   const cardReach = useReach();
 
@@ -3135,12 +3138,9 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
       },
     });
 
-    try {
-      if (!navigator.clipboard) throw new Error("no-clipboard");
-      await navigator.clipboard.writeText(text);
+    if (await copy(text, `${plural(chosen.length, "report")} copied`, { quietFailure: true })) {
       setExporting(null);
-      snack(`${plural(chosen.length, "report")} copied`, "good");
-    } catch {
+    } else {
       /* Blocked, which is what a browser does on a page that is not on
          https. The text is put on screen to be selected by hand instead —
          slower, and still the whole export. */
@@ -13292,6 +13292,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   /* Ticked feedback, and feedback waiting on "Clear?" (0.646). */
   const [pickedFeedback, setPickedFeedback] = useState<Set<string>>(new Set());
   const [clearingFeedback, setClearingFeedback] = useState<string[] | null>(null);
+  const copy = useCopy();
   const [data, setData] = useState<{ orgs: API.SuperOrg[]; flags: (Flag & { org: string })[]; feedback?: Feedback[] } | null>(null);
   const [error, setError] = useState("");
   /* Card reports or feedback about the app (0.552), and whichever was
@@ -13336,7 +13337,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
       release: APP_BUILD,
       names: { kind: feedbackTitle, space: nameOf, when: dateTime },
     });
-    if (navigator.clipboard) void navigator.clipboard.writeText(text);
+    void copy(text, chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`);
   };
   const dismiss = async (work: () => Promise<unknown>): Promise<void> => {
     try {
@@ -13384,7 +13385,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                         when: dateTime,
                       },
                     });
-                    if (navigator.clipboard) void navigator.clipboard.writeText(text);
+                    void copy(text, `${plural(chosen.length, "report")} copied`);
                   }}
                   onClear={(ids) => setClearing({ ids, org })}
                 />

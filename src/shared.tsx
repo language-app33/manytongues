@@ -4897,6 +4897,37 @@ export function useSnackbar() {
   return React.useContext(SnackbarContext) || noSnackbar;
 }
 
+/*
+ * Copying to the clipboard, said aloud (0.783). Every Copy in the app goes
+ * through here so that every one confirms itself the same way: a snackbar
+ * saying what was copied, or, where the browser refuses the clipboard
+ * (a page not on https, a locked-down browser), one saying so — rather
+ * than a button that was pressed and seemed to do nothing.
+ *
+ * Answers whether the copy went through, for a screen that has its own
+ * fallback when it did not (Reports puts the text on screen to select).
+ * `quietFailure` leaves the refusal to that fallback.
+ */
+export const COPY_REFUSED = "This browser wouldn't let the app copy that. Select it and copy it by hand.";
+
+export function useCopy() {
+  const snack = useSnackbar();
+  return useCallback(
+    async (text: string, said = "Copied", { quietFailure = false }: { quietFailure?: boolean } = {}): Promise<boolean> => {
+      try {
+        if (typeof navigator === "undefined" || !navigator.clipboard) throw new Error("no-clipboard");
+        await navigator.clipboard.writeText(text);
+        snack(said, "good");
+        return true;
+      } catch {
+        if (!quietFailure) snack(COPY_REFUSED, "warn");
+        return false;
+      }
+    },
+    [snack],
+  );
+}
+
 /* ==================================================================
    Can't reach the server (0.636)
    ==================================================================

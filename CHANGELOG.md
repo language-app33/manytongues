@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.783 — 30 November 2026
+
+**Every Copy button now says it worked.** A short message appears at the
+foot of the screen, such as "Sign-in key copied". This covers the sign-in key
+and link on your account, on the screen shown when an account is made,
+and wherever a course or space code is handed out. It also covers copying
+reports and feedback. Before, most of these gave no sign at all, and the
+button looked like it hadn't been pressed.
+
+If the browser won't let the app copy, for example on a page that isn't
+https, the message says so and asks you to select the text and copy it by
+hand. Before, nothing happened.
+
+Still to check by hand: on a real phone, copying the sign-in key from the
+account menu and a course code from Teaching, and seeing the message.
+
 ## 0.782 — 30 November 2026
 
 **The line under "Words with their own card" says it as you put it.**
