@@ -11653,14 +11653,27 @@ export default function ArabicTrainer() {
     !inviteSetAside && !!account && !account.admin && !!accountOrg && !!address.join &&
     !!addressSpace && !accountOrgs.some((o) => o.id === addressSpace.id);
   const accountOrgIds = accountOrgs.map((o) => o.id).join(" ");
+  /* A course's invite link followed by someone already in its space
+     (0.788): joined here, through the same door as the Join a course sheet
+     — see followInvite, set further down where that door is. */
+  const followInvite = useRef<(code: string) => Promise<void>>(async () => {});
+  const followedInvite = useRef("");
   useEffect(() => {
-    /* An invitation to a space you are already in has nothing left to do. */
+    /* An invitation to a space you are already in has nothing left to do
+       but the course in it, if it names one. */
     if (!address.join || !addressSpace || !accountOrgIds.split(" ").includes(addressSpace.id)) return;
     const q = new URLSearchParams(window.location.search);
     if (!q.has("join")) return;
-    q.delete("join");
-    const rest = q.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    const code = address.join;
+    const clear = () => {
+      const now = new URLSearchParams(window.location.search);
+      now.delete("join");
+      const rest = now.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    };
+    if (followedInvite.current === code) return;
+    followedInvite.current = code;
+    void followInvite.current(code).finally(clear);
   }, [address.join, addressSpace, accountOrgIds]);
   useEffect(() => {
     if (!account || account.admin || !accountOrg || !accountOrg.slug || strayInvite) return;
@@ -14235,6 +14248,35 @@ export default function ArabicTrainer() {
     }
     await refreshCourses(true);
     return r;
+  };
+
+  /*
+   * The invite link's course (0.788). Not a teacher's own class: a student
+   * code pasted by its teacher would enrol them as a student of their own
+   * course, so that is said and nothing joined. A code that is not a
+   * course's, or a course already joined, passes without a word.
+   */
+  followInvite.current = async (code: string) => {
+    if (!account || account.admin) return;
+    const wanted = code.replace(/\s+/g, "").toLowerCase();
+    let mine: any[] = [];
+    try {
+      const r: any = await API.myCourses();
+      mine = (r && r.courses) || [];
+    } catch {
+      /* Not reachable now: the join below says nothing either if it fails. */
+    }
+    if (mine.some((c) => c && c.teaching && String(c.code || "").toLowerCase() === wanted)) {
+      flash("That's your own class's invite link.", "warn");
+      return;
+    }
+    const had = new Set(mine.map((c) => c && c.id));
+    try {
+      const r: any = await joinWithCode(code);
+      if (r && r.course && r.course.title && !had.has(r.course.id)) flash(`Joined ${r.course.title}.`, "good");
+    } catch {
+      /* Not a course's code, or nothing to join: nothing to say. */
+    }
   };
 
   /* Fetch, in the background, the recordings a session is about to play.

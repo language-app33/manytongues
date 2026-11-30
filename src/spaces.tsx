@@ -13,7 +13,7 @@ import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
-import { keyFromLink, signInLink } from "./sign-in-link.ts";
+import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn } from "./cards.ts";
 import { cardMatches } from "./search.ts";
@@ -7714,7 +7714,82 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
   );
 }
 
-export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, resume, onResend, onClose, personalOnly = false }: {
+/* ------------------------------------------------------------------
+   Invite your class (0.788)
+
+   The course's invite link, to share or copy, and its student code; under
+   them, the names of the students as they join (the owner's 7b and 8a:
+   a link and a Share button, no QR code; names only). Looked at again
+   every eight seconds while open, so a name appears soon after its
+   student joins.
+   ------------------------------------------------------------------ */
+function InviteClass({ course, slug, refresh, onClose, onInvited }: {
+  course: Course;
+  slug: string;
+  refresh: () => unknown;
+  onClose: () => void;
+  /** Said when the link or the code was shared or copied. */
+  onInvited?: () => void;
+}) {
+  useLiveRefresh(refresh as () => void, 8000);
+  const copy = useCopy();
+  const code = String(course.code || "");
+  const link = courseInviteLink(typeof window === "undefined" ? "" : window.location.origin, slug, code);
+  const students = course.students || [];
+  const nameOf = (h: string) => (course.people && course.people[h]) || h;
+  const copyLink = async () => {
+    if (await copy(link, "Invite link copied") && onInvited) onInvited();
+  };
+  /* The phone's own share sheet where there is one; copying otherwise, or
+     when sharing fails for any reason but the teacher closing the sheet. */
+  const share = async () => {
+    const nav = typeof navigator === "undefined" ? null : (navigator as Navigator & { share?: (d: ShareData) => Promise<void> });
+    if (nav && typeof nav.share === "function") {
+      try {
+        await nav.share({ title: course.title, text: `Join ${course.title} on ManyTongues`, url: link });
+        if (onInvited) onInvited();
+        return;
+      } catch (e) {
+        if (e && (e as Error).name === "AbortError") return;
+        /* Refused or unsupported for this link: copied instead, below. */
+      }
+    }
+    await copyLink();
+  };
+  return (
+    <Screen title="Invite your class" onBack={onClose} backLabel="Back" className="at-invite">
+      <div data-el="invite-class">
+        <Help>Send this to your class. Opening it joins the course.</Help>
+        <div className="at-codebox long">
+          <b data-el="invite-link">{link}</b>
+        </div>
+        <div className="at-invitebtns">
+          <Button variant="primary" wide icon="upload" disabled={!code} onClick={() => void share()}>Share link</Button>
+          <Button wide icon="copy" disabled={!code} onClick={() => void copyLink()}>Copy link</Button>
+        </div>
+        <p className="at-invitecode">
+          <span>Or the code: <b>{code}</b></span>
+          <IconButton icon="copy" label="Copy the student code" className="at-invitecopy" disabled={!code}
+            onClick={() => void copy(code, "Student code copied").then((ok) => { if (ok && onInvited) onInvited(); })} />
+        </p>
+        <div className="at-invitejoined" data-el="invite-joined">
+          {students.length ? (
+            <>
+              <p className="at-label">{`${students.length} ${students.length === 1 ? "has" : "have"} joined`}</p>
+              <div className="at-invitees">
+                {students.map((h) => <span className="at-invitee" key={h}>{nameOf(h)}</span>)}
+              </div>
+            </>
+          ) : (
+            <Help>Nobody has joined yet.</Help>
+          )}
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
       address rather than their own. */
@@ -7736,6 +7811,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /** Try it as a student (0.787): a session over these cards, as a student
       of the course gets it. Answers whether one could be started. */
   onTryStudent?: (plan: { items: any[]; modules?: Module[]; practice?: CoursePractice | null; back?: any }) => boolean;
+  /** The course's invite link or code was shared or copied (0.788). */
+  onInvited?: (courseId: string) => void;
   resume?: { cardId?: string; tab?: string; deckId?: string | null; courseId?: string | null; unitCourse?: string | null } | null;
   /* Sends a recording the server lacks from this device, where the device
      still has it. True when it went up. */
@@ -8011,6 +8088,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* Add cards (0.786): the screen of several new cards, for a course that
      needs a deck made for them or for a deck that exists. */
   const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
+  /* Invite your class (0.788): the course whose invite screen is open. */
+  const [inviting, setInviting] = useState<string | null>(null);
   /* The deck Add cards made, kept so that a save stopped part way and
      tried again goes on into the same deck rather than making another. */
   const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
@@ -11913,7 +11992,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         title={c.title}
         scrollKey={c.id}
         className="cardform named"
-        onBack={() => { setCourseDraft(null); setCourseView(null); }}
+        onBack={() => { setCourseDraft(null); setCourseView(null); setInviting(null); }}
         /* An administrator renames it from the three dots, where a module
            is renamed; a teacher who is not one sees no dots. */
         action={(account.admin || account.orgAdmin) ? (
@@ -12114,6 +12193,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   8a; on the Course tab until then). The teacher code hands
                   over control of the material, so who holds it is the
                   administrator's decision to make, in the admin space. */}
+              {/* Invite your class (0.788): the link, to share, and the
+                  names as they join, on a screen of its own. */}
+              <div className="at-invitestart">
+                <Button variant="primary" wide icon="upload" data-el="invite-open" onClick={() => setInviting(c.id)}>Invite your class</Button>
+              </div>
               <CodeBox label="Student code" code={c.code} hint="Share this with a class so they can join." />
               {people("Teachers", c.teachers, "Nobody yet.")}
               {people("Students", c.students, (
@@ -12140,6 +12224,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             </>)} />
+            {inviting === c.id && (
+              <InviteClass
+                course={c}
+                slug={(account.org && typeof account.org === "object" && account.org.slug) || (typeof window === "undefined" ? "" : window.location.pathname.split("/")[1] || "")}
+                refresh={backgroundRefresh}
+                onClose={() => setInviting(null)}
+                onInvited={onInvited ? () => onInvited(c.id) : undefined}
+              />
+            )}
       </Screen>
     );
   }

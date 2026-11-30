@@ -28,3 +28,9 @@ test("a pasted link gives its key; anything else gives nothing", () => {
   assert.equal(keyFromLink(`${origin}/lingua?join=abc-def-1234`), "", "an invitation is not a sign-in link");
   assert.equal(keyFromLink("just some words"), "");
 });
+
+test("a course's invite link is the space's address with its student code (0.788)", async () => {
+  const { courseInviteLink } = await import("../src/sign-in-link.ts");
+  assert.equal(courseInviteLink("https://manytongues.co", "lingua", "cobalt-opal-77d9"), "https://manytongues.co/lingua?join=cobalt-opal-77d9");
+  assert.equal(courseInviteLink("http://localhost:3111", "", "a b&c"), "http://localhost:3111/main?join=a%20b%26c", "a code that needs encoding, and no slug");
+});

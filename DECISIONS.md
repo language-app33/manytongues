@@ -10824,3 +10824,31 @@ what a student gets, the end screen included (13a).
   are looked for where its questions are asked from (`asking`).
 - **The way back** carries the deck, the course or the unit's course in
   `resume`, so Teaching reopens where the teacher pressed the button.
+
+## Invite your class (0.788)
+
+**30 November 2026** · `InviteClass` in `src/spaces.tsx`, `courseInviteLink` in `src/sign-in-link.ts`, `followInvite` in `src/ArabicTrainer.tsx`
+
+The owner chose a link and a Share button, no QR code (7b), and names on
+the invite screen as students join, names only (8a).
+
+- **The link is the course's student code in `?join=`** on the space's
+  address. No server change: `codeTarget` already takes a course's
+  student code, and a signed-out visitor's onboarding already carried
+  `join` through to the new account.
+- **Share** is `navigator.share` where it exists (its first use in the
+  app); a closed share sheet (`AbortError`) is left alone, and any other
+  failure, or no share at all, copies instead.
+- **Names while open:** a second `useLiveRefresh`, every eight seconds,
+  mounted only with the screen; it pauses when the page is hidden or
+  offline as the main one does.
+- **Signed in, in the same space:** until now the address lost `join` and
+  nothing was joined. It now goes through `joinWithCode`, the Join a
+  course sheet's door, and says "Joined …" only when the course is new to
+  the account. Errors (not a course code) stay quiet.
+- **A teacher's own link** is checked against `my-courses`, which gives a
+  teacher their courses' codes: a match joins nothing and says so, since
+  the server would otherwise enrol the teacher as a student of their own
+  course.
+- **`onInvited`** is called when the link or code is shared or copied;
+  0.789's first steps use it.

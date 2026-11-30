@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.788 — 30 November 2026
+
+**Teachers can now invite their class with a link.** A green "Invite your
+class" button heads a course's People tab in Teaching.
+
+- **It opens a screen with the course's invite link,** a Share link
+  button (the phone's own share sheet, so it can go straight into a
+  message) and a Copy link button. The student code is under them, with
+  its own copy button, for anyone who would rather type it.
+- **Names appear as students join,** under the link, while the screen is
+  open: "2 have joined", then each name. Names only, nothing about their
+  practice.
+- **Opening the link joins the course.** Someone new types their name and
+  is in. Someone already signed in to the same space joins at once and is
+  told "Joined Arabic 101." A teacher who opens their own class's link is
+  not enrolled as a student; they are told "That's your own class's
+  invite link."
+
+The trade-off: the link is the student code in another form, so anyone
+it is forwarded to can join, exactly as with the code. Replacing the code
+is still Admin's.
+
+To check by hand, on beta: the Share button on a real iPhone and a real
+Android phone (the share sheet opens and the link arrives in a message);
+a student tapping the link from a messaging app.
+
 ## 0.787 — 30 November 2026
 
 **Teachers can now try a deck or a whole course as their students get

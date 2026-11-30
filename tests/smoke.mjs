@@ -350,6 +350,9 @@ let teacherSets = false;
 let draftOne = false;
 /* Every teacher card a draft (0.787): nothing reaches students. */
 let allDraft = false;
+/* Who has joined the stub's course, by handle (0.788). */
+/** @type {string[]} */
+let joinedStudents = [];
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -592,7 +595,8 @@ const fakeFetch = async (input, opts = {}) => {
       return json({
         ok: true,
         courses: [
-          { id: "c1", title: "Arabic 101", language: "ar-PS", decks: ["d1"], students: [], teachers: [account.handle], role: "teacher" },
+          { id: "c1", title: "Arabic 101", language: "ar-PS", decks: ["d1"], students: joinedStudents.slice(), teachers: [account.handle], role: "teacher",
+            code: "cobalt-opal-77d9", people: Object.fromEntries(joinedStudents.map((h) => [h, h === "rana-1" ? "Rana Khoury" : h])) },
         ],
       });
     }
@@ -15147,6 +15151,32 @@ const openPronounTables = async () => {
     check("and an empty Students list says Nobody has joined yet, with no button",
       !!nudge && (nudge.textContent || "").trim() === "Nobody has joined yet." && !nudge.querySelector("button"),
       nudge ? nudge.innerHTML.slice(0, 200) : "(no box)");
+    /* Invite your class (0.788): the course's link, and names as they join. */
+    {
+      const open = panel ? panel.querySelector('[data-el="invite-open"]') : null;
+      check("People has Invite your class, a green button above the student code",
+        !!open && open.classList.contains("primary") && !!code && !!(open.compareDocumentPosition(code) & 4),
+        open ? open.outerHTML.slice(0, 120) : "(no button)");
+      click(open);
+      await sleep(400);
+      const inv = () => document.querySelector('[data-el="invite-class"]');
+      const link = (((inv() || document).querySelector('[data-el="invite-link"]')) || {}).textContent || "";
+      check("its screen shows the link built from the course's student code, Share and Copy, and the code",
+        /\/[a-z0-9-]+\?join=cobalt-opal-77d9$/.test(link) && /Share link/.test((inv() || {}).textContent || "") &&
+          /Copy link/.test((inv() || {}).textContent || "") && /Or the code: cobalt-opal-77d9/.test((inv() || {}).textContent || "") &&
+          /Nobody has joined yet\./.test((inv() || {}).textContent || ""),
+        ((inv() || {}).textContent || "(no screen)").slice(0, 200));
+      joinedStudents = ["rana-1"];
+      w.dispatchEvent(new w.Event("focus"));
+      document.dispatchEvent(new w.Event("visibilitychange"));
+      for (let i = 0; i < 60 && !/Rana Khoury/.test(((inv() || {}).textContent || "")); i++) await sleep(250);
+      const joined = (((inv() || document).querySelector('[data-el="invite-joined"]')) || {}).textContent || "";
+      check("and once a student has joined and a refresh runs, their name appears there",
+        /1 has joined/.test(joined) && /Rana Khoury/.test(joined), joined || "(nothing)");
+      joinedStudents = [];
+      click([...document.querySelectorAll(".at-screen.at-invite")].pop()?.querySelector('[aria-label="Back"]') || null);
+      await sleep(300);
+    }
     click(tabs.find((t) => (t.textContent || "").trim() === "Modules") || null);
     await sleep(300);
   }

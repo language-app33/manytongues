@@ -1277,3 +1277,15 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 /* Try it as a student (0.787), under a deck's or a course's facts. */
 .at-trystudent { margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .at-trystudent p { margin:0; }
+/* Invite your class (0.788): the link, two buttons, the code, and the
+   names of whoever has joined as small chips. */
+.at-invitestart { margin:6px 0 16px; }
+.at-invitebtns { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
+.at-invitecode { display:flex; align-items:center; justify-content:space-between; gap:8px; font-family: var(--ui); font-size:14px; color: var(--muted); }
+.at-invitecode b { font-family: var(--mono); color: var(--text); }
+.at-invitejoined { margin-top:20px; }
+.at-invitees { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.at-invitee { padding:5px 12px; border-radius:999px; background: var(--jade-bg); color: var(--text);
+  font-family: var(--ui); font-size:14px; font-weight:700; }
+.at-invitecode > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.at-invitecode .at-invitecopy { flex:0 0 auto; width:44px; }
