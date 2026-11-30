@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.780 — 30 November 2026
+
+**Tidier warnings and clearer group headings.**
+
+- **A warning with a Show link inside it no longer has a gap between its
+  lines.** "3 cards don't reach students yet: 1 waiting for review, 2 need
+  their number words written. Show" now reads as one paragraph. The link
+  was sized for a thumb, which pushed its line down; it is still as easy
+  to tap, without stretching the line. The same holds for any link written
+  into a line of text.
+- **Headings written as a phrase are larger**, so they read as headings
+  rather than small print: "Units, studied in order" and "Decks, studied
+  in any order" on a course, and every heading of the same kind on the
+  course, card and number screens.
+
 ## 0.779 — 29 November 2026
 
 **Signing out leaves nothing of you on the device.** The third batch of

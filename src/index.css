@@ -3108,6 +3108,15 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-heed.row .at-heedtext { flex:1; min-width:0; }
 .at-heed.row .at-heedact { margin-top:0; flex:0 0 auto; }
 .at-heedshow { min-height:44px; padding:0 4px; font-size:14px; font-weight:700; }
+/* A link that sits inside a sentence (0.780) — Heed's Show after its
+   reasons, and any other word-button written into a line of text — keeps
+   the line's own height: a 44px box in the middle of a paragraph pushed
+   its line down and opened a gap between the lines. The target stays a
+   thumb high through an invisible layer reaching past the line above and
+   below, as .at-linebtn does with its margins. */
+:is(p, .at-hint) > .at-linkbtn { min-height:0; padding-block:0; line-height:inherit;
+  vertical-align:baseline; position:relative; }
+:is(p, .at-hint) > .at-linkbtn::after { content:""; position:absolute; inset:-11px -4px; }
 /* A box's buttons with an icon-only one on the end — Import, while the
    list it would fill is empty. The icon keeps its own size; a row of
    worded buttons before it takes the rest of the line. Top-aligned, so
@@ -4290,6 +4299,12 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-screen.cardform :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel),
 .at-screen.cardform.reading :is(.at-formnum, .at-label, .at-groupline, .at-answerhead, .at-eyebrow, .at-readlabel, .at-formtile .at-formnum),
 .at-readout :is(.at-eyebrow, .at-readlabel, .at-label) { text-transform:none; letter-spacing:0; }
+/* A heading written as a phrase ("Units, studied in order") is larger
+   than one in capitals (0.780): at the capitals' 13px, in ordinary letters
+   it read smaller than the text under it. Everywhere such a heading is
+   drawn; a section's own title and a reading card's part labels keep their
+   sizes, set more closely above. */
+.at-screen.cardform .at-eyebrow, .at-readout .at-eyebrow { font-size:16px; }
 .at-screen.cardform.reading .at-formnum { font-size:14px; }
 .at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),
 .at-readout .at-readlabel { font-size:13px; }
