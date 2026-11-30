@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.790 — 30 November 2026
+
+**First steps on Home now wait for a real class before stepping aside.**
+Until now any student on any of the teacher's courses kept the list from
+showing, including the teacher themselves on their own student list, or
+a single test account an admin made. Now the list stays away only once a
+course has three or more students, not counting any of the course's
+teachers.
+
+The trade-off: a teacher whose class is one or two people sees the list
+on a new phone until they hide it.
+
+To check by hand, on beta: a teacher whose course's student list holds
+its teachers and one test student sees the list; at three students it
+no longer shows on a new device.
+
 ## 0.789 — 30 November 2026
 
 **A new teacher now finds their first steps on Home.** Above To do, under

@@ -10887,3 +10887,13 @@ about the sign-in key or link (3d).
 - **Done is one line at once**: the fourth tick usually happens on the
   invite screen, so coming back to Home finds "Your class is set up."
   rather than "4 of 4".
+
+## First steps: a class is three students, the teacher not counted (0.790)
+
+0.789 kept the list from any teacher one of whose courses had a student.
+The owner found that hid it where it was wanted: a teacher on their own
+course's student list, and an admin's test student. They chose (1a) not
+to count the course's teachers, any of them, and to call it a class only
+at three students.
+`hasClass` and `CLASS_SIZE` in `src/first-steps.ts`. The cost: a teacher
+of one or two people sees the list on a new device until they hide it.

@@ -11,7 +11,7 @@ import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, r
 import type { Row } from "./add-cards.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
-import { dayOf, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
+import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
@@ -8906,7 +8906,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     ? firstStepsShow({
       kept: firstSteps,
       hasCourse: !!stepCourse,
-      anyCourseHasStudents: courses.some((c) => (c.students || []).length > 0),
+      /* A class of three or more, its teachers not counted (0.790). */
+      anyCourseHasStudents: courses.some((c) => hasClass(c.students, [...(c.teachers || []), account.handle])),
       forced: firstStepsForced,
       today: stepsToday,
       allDone: steps.count === 4,

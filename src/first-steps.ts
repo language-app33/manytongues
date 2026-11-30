@@ -45,6 +45,17 @@ export function readKept(raw: string | null, handle: string): Kept {
   }
 }
 
+/*
+ * Whether a course already has a class (0.790): at least CLASS_SIZE
+ * students, not counting any of the course's teachers — a teacher on
+ * their own student list, or one or two test accounts, is not a class yet.
+ */
+export const CLASS_SIZE = 3;
+export const hasClass = (students: string[] | undefined, teachers: string[] | undefined): boolean => {
+  const teaching = new Set(teachers || []);
+  return (students || []).filter((h) => h && !teaching.has(h)).length >= CLASS_SIZE;
+};
+
 /** The four rows: which are done, how many, what row 2 says, and whether row 3 can be opened. */
 export function stepsFor({ kept, hasReachingCards }: { kept: Kept; hasReachingCards: boolean }): {
   done: [boolean, boolean, boolean, boolean];
@@ -66,7 +77,7 @@ export function stepsFor({ kept, hasReachingCards }: { kept: Kept; hasReachingCa
  * the rest of the day it was finished), or nothing.
  *
  * Not without a course. Shown on its own unless hidden, finished on an
- * earlier day, or any course already has a student — which is what keeps
+ * earlier day, or any course already has a class (see hasClass) — which is what keeps
  * it from an established teacher on a new device. "Show first steps"
  * (`forced`) shows the list whatever, ticks and all.
  */

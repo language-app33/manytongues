@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayOf, keyOf, readKept, shows, stepsFor } from "../src/first-steps.ts";
+import { CLASS_SIZE, dayOf, hasClass, keyOf, readKept, shows, stepsFor } from "../src/first-steps.ts";
 
 const fresh = { handle: "t-1" };
 const base = { kept: fresh, hasCourse: true, anyCourseHasStudents: false, forced: false, today: "2026-11-30", allDone: false };
@@ -62,4 +62,13 @@ test("what is kept is the signed-in person's only", () => {
   assert.deepEqual(readKept("{oops", "t-1"), { handle: "t-1" });
   assert.equal(keyOf("lingua", ":trial"), "arabic-trainer:first-steps:lingua:trial");
   assert.equal(dayOf(new Date(2026, 0, 5)), "2026-01-05");
+});
+
+test("a class is three students or more, the course's teachers not counted (0.790)", () => {
+  assert.equal(CLASS_SIZE, 3);
+  assert.equal(hasClass([], ["t-1"]), false);
+  assert.equal(hasClass(["t-1"], ["t-1"]), false, "a teacher on their own student list");
+  assert.equal(hasClass(["s-1", "s-2"], ["t-1"]), false, "one or two test accounts");
+  assert.equal(hasClass(["t-1", "t-2", "s-1", "s-2"], ["t-1", "t-2"]), false, "two students and both teachers");
+  assert.equal(hasClass(["s-1", "s-2", "s-3"], ["t-1"]), true);
 });

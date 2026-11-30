@@ -14453,10 +14453,20 @@ const openPronounTables = async () => {
   }
   forget();
   emptyTeacher = false;
-  joinedStudents = ["rana-1"];
+  /* Two students, and a teacher of the course on the list too, are not a
+     class yet (0.790); three are. */
+  joinedStudents = ["rana-1", "omar-2", account.handle];
   {
     const { host, r } = await openHome();
-    check("a teacher whose course already has a student is not shown First steps", !block(), ((block() || {}).textContent || "").slice(0, 80));
+    check("two students and the teacher themselves do not keep First steps away", !!block(), "(no block)");
+    r.unmount();
+    host.remove();
+  }
+  forget();
+  joinedStudents = ["rana-1", "omar-2", "lina-3"];
+  {
+    const { host, r } = await openHome();
+    check("a teacher whose course already has three students is not shown First steps", !block(), ((block() || {}).textContent || "").slice(0, 80));
     r.unmount();
     host.remove();
   }
