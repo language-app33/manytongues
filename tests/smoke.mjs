@@ -12794,7 +12794,11 @@ const openPronounTables = async () => {
       introduced.some((m) => meanings.includes(m.meaning.replace(/\.$/, ""))),
     JSON.stringify(introduced));
   check("and nothing but the sentence shows until it is tapped, with a line saying so",
-    introduced.every((m) => m.shut === "" && /^Tap the sentence to see /.test(m.hint)),
+    introduced.every((m) => m.shut === "" &&
+      /* A sentence written with nothing but its words has nothing behind a
+         tap, and no line saying there is. */
+      (m.meaning || m.said ? /^Tap the sentence to see /.test(m.hint) : m.hint === "")) &&
+      introduced.some((m) => m.hint !== ""),
     JSON.stringify(introduced));
   check("a text with its meanings asks a sentence's meaning, chosen out of four",
     /What does it mean/.test(toMeaning.instruction) && sentences.includes(toMeaning.prompt) &&
