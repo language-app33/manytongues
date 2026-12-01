@@ -8,6 +8,24 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.793 — 1 December 2026
+
+**First steps fit better under their welcome, and come back to Home.**
+
+- **"Get your class going · 2 of 4" is small capitals again**, the app's
+  label style, so it sits under "Welcome, Maya" instead of competing
+  with it. Hide stays at its right.
+- **"Invite your class" opens over Home.** Before, it opened the course
+  and then the invite screen on top, so the phone's back went to the
+  course. Now back, or the screen's own Back, returns straight to Home.
+- **"My courses" is now "Your courses"**, on Home in both Teaching and
+  Learning, so Home speaks to you throughout, as the steps do.
+- **The practice's strip says "Exit"** where it said "Stop".
+
+To check by hand, on beta: on a real phone, tap Invite your class in the
+steps and use the phone's back gesture; it should land on Home. Start
+Practise as a student and leave with Exit.
+
 ## 0.792 — 1 December 2026
 
 **While First steps are on Home, To do is not.** One list of what to do

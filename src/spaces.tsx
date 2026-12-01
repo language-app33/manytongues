@@ -1971,7 +1971,7 @@ export function CoursesPage({
           spaces (memberships), headed by space within it. */}
       {courses.length > 0 && (
         <section className="at-section at-coursesection" data-el="courses-of-space">
-          <h3 className="at-sectionhead">My courses</h3>
+          <h3 className="at-sectionhead">Your courses</h3>
           <ItemList
             noun="course"
             items={groups ? groups.flatMap((g) => g.courses) : courses}
@@ -1996,7 +1996,7 @@ export function CoursesPage({
           screen is bare and holds the way in. */}
       {courses.length === 0 && firstNudge && joinButton ? (
         <section className="at-section at-coursesection" data-el="courses-of-space">
-          <h3 className="at-sectionhead">My courses</h3>
+          <h3 className="at-sectionhead">Your courses</h3>
           <Nudge icon="school" tone="attention" action={<Button variant="primary" icon="add" onClick={() => setJoining(true)}>{joinButton.first}</Button>}>
             {joinButton.none}
           </Nudge>
@@ -7755,9 +7755,10 @@ function FirstStepsBlock({ name, mode, done, step3Open, onStep, onHide }: {
   return (
     <section className="at-section at-coursesection at-firststeps" data-el="first-steps">
       <h3 className="at-sectionhead">{name ? `Welcome, ${name}` : "Welcome"}</h3>
-      {/* A heading like any other on Home (0.792), Hide at its right. */}
+      {/* The app's small-capitals label (0.793, the owner's 13b): under
+          Welcome without competing with it. Hide at its right. */}
       <div className="at-fshead">
-        <h3 className="at-sectionhead at-fscount">{`Get your class going\u00a0\u00b7\u00a0${count}\u00a0of\u00a04`}</h3>
+        <h3 className="at-eyebrow at-fscount">{`Get your class going\u00a0\u00b7\u00a0${count}\u00a0of\u00a04`}</h3>
         <button type="button" className="at-fshide" onClick={onHide}>Hide</button>
       </div>
       <div className="at-fslist">
@@ -12430,6 +12431,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               Home since 0.693 (the owner's 5a), with its count on Home's
               button in the bar. */}
           {kindSheet}
+          {/* Invite your class opened from First steps (0.793): over Home,
+              with no course screen under it. */}
+          {inviting && !courseView && (() => {
+            const c = courses.find((x) => x.id === inviting);
+            return c ? (
+              <InviteClass
+                course={c}
+                slug={(account.org && typeof account.org === "object" && account.org.slug) || (typeof window === "undefined" ? "" : window.location.pathname.split("/")[1] || "")}
+                refresh={backgroundRefresh}
+                onClose={() => setInviting(null)}
+                onInvited={onInvited ? () => onInvited(c.id) : undefined}
+              />
+            ) : null;
+          })()}
           {splitting && (
             <MeaningSplits
               cards={twoMeanings}
@@ -12502,8 +12517,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       } else if (n === 3) {
                         if (steps.step3Open) tryStudent(stepModules, [c], { tab: "courses" }, c);
                       } else {
-                        setCourseView(c.id);
-                        setCourseTab("people");
+                        /* Over Home itself (0.793), so back comes straight
+                           back here rather than to the course. */
                         setInviting(c.id);
                       }
                     }}

@@ -13041,7 +13041,7 @@ const openPronounTables = async () => {
   await sleep(2500);
   const said = (host.textContent || "").replace(/\s+/g, " ");
   check("a teacher's first sign-in on a device opens Teaching's Home, not Learning's",
-    !!host.querySelector(".at-screen.bare") && /My courses/.test(said) && !/Join a course to get started/.test(said),
+    !!host.querySelector(".at-screen.bare") && /Your courses/.test(said) && !/Join a course to get started/.test(said),
     said.slice(0, 200));
   check("and nothing threw on the way", errors.length === before, errors.slice(before, before + 3).join(" | "));
   r.unmount();
@@ -14355,6 +14355,7 @@ const openPronounTables = async () => {
     const strip = () => document.querySelector('[data-el="trial-strip"]');
     check("and it starts a session under the strip, counting its questions",
       !!strip() && /Practising as a student · nothing is recorded/.test((strip() || {}).textContent || "") &&
+        ((strip() || document).querySelector(".at-trialstop") || {}).textContent === "Exit" &&
         /^1 \/ [1-8]$/.test(((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()),
       `${(strip() || {}).textContent || "(no strip)"} · ${((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()}`);
     let steps = 0;
@@ -14451,9 +14452,19 @@ const openPronounTables = async () => {
       !!block() && !document.querySelector('[data-el="todo"]'), todoKeys().join(" | ") || "(To do still there, empty)");
     check("and Home's button in the bar counts nothing",
       badge() === "", badge());
-    const head = block() ? (block() || document).querySelector(".at-fshead h3.at-sectionhead") : null;
-    check("and Get your class going is a heading like To do's, with Hide beside it",
+    const head = block() ? (block() || document).querySelector(".at-fshead h3.at-eyebrow") : null;
+    check("and Get your class going is the small-capitals label, with Hide beside it (0.793)",
       !!head && /^Get your class going\s·\s1\sof\s4$/.test((head.textContent || "").trim()), head ? head.outerHTML.slice(0, 120) : "(no heading)");
+    /* Invite your class opens over Home (0.793): back comes straight home. */
+    click(document.querySelector('[data-el="first-step"][data-step="4"]'));
+    await sleep(400);
+    const invScreen = () => [...document.querySelectorAll(".at-screen.at-invite")].pop();
+    check("Invite your class opens over Home, with no course screen under it",
+      !!invScreen() && !document.querySelector('.at-screen.cardform [data-el="course-head"]'), invScreen() ? "(a course screen under it)" : "(no invite screen)");
+    click(invScreen() ? /** @type {any} */ (invScreen()).querySelector('[aria-label="Back"]') : null);
+    await sleep(400);
+    check("and back from it is Home, with the list still there", !invScreen() && !!block() && !document.querySelector(".at-screen.cardform"),
+      invScreen() ? "(still open)" : "(not Home)");
     click(block() ? [...(block() || document).querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Hide") || null : null);
     await sleep(400);
     check("Hide takes the block away, and To do's row for the course comes back",
@@ -15425,7 +15436,7 @@ const openPronounTables = async () => {
   await sleep(500);
   const heads = [...frame().querySelectorAll(".at-sectionhead")].map((h) => (h.textContent || "").trim());
   check("Teaching's Home has no Join a course as a teacher section",
-    heads.includes("My courses") && !heads.includes("Join a course as a teacher") && !frame().querySelector(".at-joinbox"),
+    heads.includes("Your courses") && !heads.includes("Join a course as a teacher") && !frame().querySelector(".at-joinbox"),
     heads.join(" | ") || "(no headings)");
   const joinBtn = [...frame().querySelectorAll("button.at-joinmore")].find((b) => /Join another course/.test(b.textContent || ""));
   check("a teacher with a course has Join another course at the foot of My courses",

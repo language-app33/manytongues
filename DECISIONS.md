@@ -10928,3 +10928,19 @@ badge in the bar does not count rows nobody can see. The "Your class is
 set up." line leaves To do in place. Cost: To do's other rows (missing
 recordings, cards waiting for review) are neither shown nor counted
 until the steps are hidden or done.
+
+## First steps: a label, one voice, and back to Home (0.793)
+
+**1 December 2026** · decision page, answers 13 and 14, and the owner in conversation
+
+- The count line takes `.at-eyebrow`, the app's small-capitals label
+  (13b): at the section-heading size it clashed with "Welcome, …".
+- "My courses" became "Your courses" (14b) in `CoursesPage`, which both
+  Learning's and Teaching's Home draw, so the app speaks to the person
+  throughout. Nothing else on screen says "my": My space was removed in
+  0.719, and its name survives only in code that is never shown.
+- A step opens its screen over Home, so the phone's back returns there.
+  Only Invite your class did not: it opened the course with the invite
+  screen on top. It now opens `InviteClass` over Home itself, drawn by
+  TeachSpace's frame while no course is open.
+- The trial's strip says "Exit" for its way out, where it said "Stop".

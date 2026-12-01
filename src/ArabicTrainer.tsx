@@ -17081,7 +17081,7 @@ export default function ArabicTrainer() {
             {session && session.walk && (
               <div className="at-trialstrip" data-el="trial-strip" role="note">
                 <span className="at-trialstriptext">Practising as a student · nothing is recorded</span>
-                <button type="button" className="at-trialstop" onClick={endTrial}>Stop</button>
+                <button type="button" className="at-trialstop" onClick={endTrial}>Exit</button>
               </div>
             )}
 
