@@ -14388,7 +14388,8 @@ const openPronounTables = async () => {
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
     check("a course with published cards offers Practise as a student",
-      !!btn && /Practise as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
+      !!btn && btn.getAttribute("aria-label") === "Practise as a student" && (btn.textContent || "").trim() === "Practise" && !btn.disabled &&
+        !!btn.closest('[data-el="facts"]'), tryBox() ? tryBox().textContent : "(no button)");
     const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
     click(btn);
     await sleep(800);
@@ -14588,11 +14589,12 @@ const openPronounTables = async () => {
   const pathBlock = courseScreen0().querySelector('[data-el="course-modules"]');
   const heads = [...courseScreen0().querySelectorAll(".at-formnum")].map((h) => (h.textContent || "").trim());
   const courseBar = ((courseScreen0().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
-  const headLine = ((courseScreen0().querySelector('[data-el="course-head"] .at-formrole') || {}).textContent || "").trim();
-  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title, and the
-     line under it starts with Course. */
-  check("a course's name is the bar's title, with Course, its language, students and modules under it",
-    courseBar === "Arabic 101" && /^Course · Palestinian Arabic · 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
+  const headLine = [...courseScreen0().querySelectorAll('[data-el="course-head"] .at-formline')].map((l) => (l.textContent || "").trim()).join(" | ");
+  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title; since
+     0.795 (the owner's 6a) its language and counts are two lines of a
+     dotted panel under it, without "Course ·". */
+  check("a course's name is the bar's title, with its language, then students and modules, under it",
+    courseBar === "Arabic 101" && /^Palestinian Arabic \| 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
     `${courseBar} · ${heads.join(" | ")} · ${headLine}`);
   /* Above the tabs since 0.753 (the owner's 16a), so it shows on all
      three; and no pencil for a teacher who is not an administrator. */
@@ -15296,14 +15298,16 @@ const openPronounTables = async () => {
     const first = ((scr.querySelector('[role=tabpanel][aria-label="course"]') || {}).textContent || "");
     check("a course's tabs read Modules, People and Exercises, and Modules has no Join code or Modules heading",
       tabWords.join(" | ") === "Modules | People | Exercises" && !/Join code|Student code/.test(first) &&
-        ![...scr.querySelectorAll('[data-el="course-modules"] .at-formnum')].length,
+        ![...scr.querySelectorAll('[data-el="course-modules"] .at-formnum')].length &&
+        /* One line, no heading, on every tab with a line (0.795). */
+        ((scr.querySelector('[role=tabpanel][aria-label="course"] .at-tabline') || {}).textContent || "") === "The groups of cards students in this course learn.",
       `${tabWords.join(" | ")} · ${first.slice(0, 120)}`);
     click(tabs.find((t) => (t.textContent || "").trim() === "People") || null);
     await sleep(300);
     const panel = scr.querySelector('[role=tabpanel][aria-label="people"]');
     check("and on People the course's name and line are still above the tabs",
       /Arabic 101/.test(((scr.querySelector(".at-screenhead h2")) || {}).textContent || "") &&
-        /^Course · /.test(((scr.querySelector('[data-el="course-head"] .at-formline')) || {}).textContent || "") &&
+        /^Palestinian Arabic$/.test(((scr.querySelector('[data-el="course-head"] .at-formline')) || {}).textContent || "") &&
         !!panel && !panel.querySelector('[data-el="course-head"]'),
       ((scr.querySelector('[data-el="course-head"]') || {}).textContent || "(no course head)").slice(0, 80));
     const code = panel ? panel.querySelector(".at-codeblock") : null;
@@ -15311,7 +15315,7 @@ const openPronounTables = async () => {
     const said = ((panel && panel.textContent) || "").replace(/\s+/g, " ");
     check("People opens on the student code, above Teachers",
       !!code && /Student code/.test(code.textContent || "") && !!teachers && !!(code.compareDocumentPosition(teachers) & 4) &&
-        /Your administrator adds and removes people, and hands out teacher codes\./.test(said),
+        !/Your administrator adds/.test(said) && !!panel && !panel.querySelector(".at-formnum"),
       said.slice(0, 200) || "(no People tab)");
     const nudge = panel ? [...panel.querySelectorAll(".at-nudge")].find((n) => /Nobody has joined yet/.test(n.textContent || "")) : null;
     check("and an empty Students list says Nobody has joined yet, with no button",
@@ -16007,10 +16011,10 @@ const openPronounTables = async () => {
   await sleep(400);
   const scr = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || document.body;
   const bar = ((scr().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
-  const line = ((scr().querySelector('[data-el="course-head"] .at-formline') || {}).textContent || "").trim();
+  const line = [...scr().querySelectorAll('[data-el="course-head"] .at-formline')].map((l) => (l.textContent || "").trim()).join(" · ");
   const tabNames = [...scr().querySelectorAll('[role="tab"]')].map((t) => (t.textContent || "").trim());
   check("a course in Admin has its name in the bar, Teaching's line under it, and Modules, People and Exercises",
-    bar === "Beginner Arabic" && line === "Course · Palestinian Arabic · 1 student · 2 modules" &&
+    bar === "Beginner Arabic" && line === "Palestinian Arabic · 1 student · 2 modules" &&
       tabNames.join() === "Modules,People,Exercises",
     `${bar} · ${line} · ${tabNames.join()}`);
   const mods = scr().querySelector('[data-el="course-modules"]');
