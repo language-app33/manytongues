@@ -3431,6 +3431,16 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-scene .at-en { margin:0; }
 .at-scenemeaning { font-family: var(--ui); font-size:14px; font-weight:600; color: var(--muted);
   margin:0; }
+/* A scene read with its help behind a tap (0.794): the line saying so,
+   quiet, under the heading; and each line the tap target, the whole
+   bubble of it. An opened line is ringed, so which are open reads at a
+   glance. */
+.at-scenehint { font-family: var(--ui); font-size:13px; font-weight:600; color: var(--muted);
+  text-align:center; margin:0 0 4px; }
+.at-scenesaid.tappable, .at-scenetext.tappable { cursor:pointer; -webkit-tap-highlight-color: transparent; }
+.at-scenesaid.tappable:focus-visible, .at-scenetext.tappable:focus-visible { outline:3px solid var(--jade); outline-offset:2px; }
+.at-scenesaid.open { box-shadow: 0 0 0 2px var(--jade-soft); }
+.at-scenetext { display:flex; flex-direction:column; gap:3px; }
 /* The turn being asked for. The rule is the length of a held breath, not
    of the answer: a blank as wide as the words would say how many there
    are. */

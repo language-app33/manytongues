@@ -10000,7 +10000,7 @@ function MeaningTap({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers }: {
+function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers, opened = null, onOpen = null, saidOnTap = false }: {
   card: any;
   lines: any[];
   lang: Lang;
@@ -10008,7 +10008,49 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   meanings?: boolean;
   said?: boolean;
   numbers?: Record<string, number>;
+  /* Reading a scene with its help behind a tap (0.794): the lines whose
+     English the reader has opened, and how they open or close some. A
+     line is tapped as a whole — its words included — and the tap also
+     puts its harakat back, so a word has one tap and not two. A text's
+     paragraph opens every sentence of it at once. */
+  opened?: Set<string> | null;
+  onOpen?: ((ids: string[], open: boolean) => void) | null;
+  /* The pronunciation waits behind the same tap — a text's sentence met
+     for the first time — rather than having a button of its own. */
+  saidOnTap?: boolean;
 }) {
+  const marks = useContext(MarksShown);
+  const english = englishModeFor(card.id) !== "hidden";
+  const helpOf = (l: any) => (english && !!l.en) || (saidOnTap && !!l.lat);
+  const isOpen = (ls: any[]) => !!opened && ls.length > 0 && ls.every((l) => opened.has(l.id));
+  /* What a tap does, or null where there is nothing behind one. */
+  const tapFor = (ls: any[]) => {
+    if (!onOpen || !ls.some(helpOf)) return null;
+    const open = isOpen(ls);
+    const flip = () => {
+      if (!open && marks.lend && marks.lang && marks.lang.id === lang.id) {
+        for (const l of ls) for (const p of piecesOf(shownAlternatives(l.ar), lang)) if (p.key) marks.lend(p.key);
+      }
+      onOpen(ls.map((l) => l.id), !open);
+    };
+    return {
+      role: "button",
+      tabIndex: 0,
+      "aria-expanded": open,
+      className: " tappable",
+      /* A recording's own button plays; it does not open the line. */
+      onClick: (e: React.MouseEvent) => {
+        if ((e.target as Element).closest("button, audio")) return;
+        flip();
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if ((e.target as Element).closest("button, audio")) return;
+        e.preventDefault();
+        flip();
+      },
+    };
+  };
   /*
    * A text reads as prose: one paragraph of its sentences, in order, with
    * nobody's name over any of them — and the pronunciation and the meaning,
@@ -10019,19 +10061,24 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   if (isText(card)) {
     const join = (field: "ar" | "lat" | "en") => proseOf(lines, field);
     const heard = lines.filter((l) => (l.recs || []).length > 0);
+    const tap = tapFor(lines);
+    const open = isOpen(lines);
+    const { className: tapClass = "", ...tapProps } = tap || {};
     return (
       <div className="at-scene prose" data-el="scene">
-        <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
-        {said && join("lat") && (
-          <p className="at-scenemeaning" data-el="scene-text-said">
-            {join("lat")}
-          </p>
-        )}
-        {meanings && join("en") && englishModeFor(card.id) !== "hidden" && (
-          <p className="at-scenemeaning" data-el="scene-text-meaning">
-            {join("en")}
-          </p>
-        )}
+        <div className={`at-scenetext${tapClass}`} {...tapProps}>
+          <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+          {(said || (saidOnTap && open)) && join("lat") && (
+            <p className="at-scenemeaning" data-el="scene-text-said">
+              {join("lat")}
+            </p>
+          )}
+          {(meanings || open) && join("en") && english && (
+            <p className="at-scenemeaning" data-el="scene-text-meaning">
+              {join("en")}
+            </p>
+          )}
+        </div>
         {heard.length > 0 && (
           <div className="at-row" data-el="scene-text-recordings">
             {heard.map((l) => (
@@ -10049,6 +10096,9 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     <div className={`at-scene${isTwoSided(card) ? " sided" : ""}`} data-el="scene">
       {lines.map((line) => {
         const n = numbers && numbers[line.id];
+        const tap = line.id === blankId ? null : tapFor([line]);
+        const open = isOpen([line]);
+        const { className: tapClass = "", ...tapProps } = tap || {};
         return (
           <div
             className={`at-sceneline${sideClass(card, line)}${line.id === blankId ? " asked" : ""}`}
@@ -10059,7 +10109,7 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               {n ? `${n}. ` : ""}
               {speakerName(card, line.who || 0)}
             </span>
-            <div className="at-scenesaid">
+            <div className={`at-scenesaid${tapClass}${open ? " open" : ""}`} {...tapProps}>
               {line.id === blankId ? (
                 <p className="at-sceneblank" data-el="scene-turn">
                   <span className="at-blankrule" />
@@ -10067,12 +10117,12 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               ) : (
                 <Arabic text={line.ar} kind="phrase" lang={lang} name="scene-line-text" run="sentence" />
               )}
-              {said && line.lat && (
+              {(said || (saidOnTap && open)) && line.lat && (
                 <p className="at-scenemeaning" data-el="scene-line-said">
                   {line.lat}
                 </p>
               )}
-              {meanings && line.en && englishModeFor(card.id) !== "hidden" && (
+              {(meanings || open) && line.en && english && (
                 <p className="at-scenemeaning" data-el="scene-line-meaning">
                   {asMeaning(line.en)}
                 </p>
@@ -12138,7 +12188,15 @@ export default function ArabicTrainer() {
      and needing to be told what it means — and a reader often wants one
      without the other. Cleared with everything else between questions. */
   const [showSaid, setShowSaid] = useState(false);
-  const [showMeaning, setShowMeaning] = useState(false);
+  /* The lines whose English the reader has tapped open (0.794): one line
+     at a time, rather than the whole scene behind one button. */
+  const [openLines, setOpenLines] = useState<Set<string>>(() => new Set());
+  const openSome = (ids: string[], open: boolean) =>
+    setOpenLines((was) => {
+      const next = new Set(was);
+      for (const id of ids) if (open) next.add(id); else next.delete(id);
+      return next;
+    });
   /* Closed for every new question. Opening it for one card is not a
      standing request to see it for the next twenty. */
   const [leaving, setLeaving] = useState(false);
@@ -14521,7 +14579,7 @@ export default function ArabicTrainer() {
     setFlaggedNow(false);
     setEasedFor(null);
     setShowSaid(false);
-    setShowMeaning(false);
+    setOpenLines(new Set());
     setHintOpen(null);
     setHintUsed(false);
     setHintAtAnswer(false);
@@ -15159,15 +15217,33 @@ export default function ArabicTrainer() {
    *   miss — `marksLent`, folded into `leaned` below.
    */
   const lentKeys = lentFor.ex === exercise ? lentFor.keys : NO_KEYS;
+  /* Reading a scene through for yourself: a tap on a line opens its
+     English and puts its harakat back together (0.794), and opening the
+     English never made "Yes, all of it" a near miss — so neither does the
+     harakat that come with it. The learner's own answer is the marking. */
+  const selfReadScene = !!dialog && !!spec && spec.answerMode === "self";
   const marksLent = lentKeys.length > 0;
   const marksAway = !!exercise && marksAwayFor === exercise;
   /* Right, but with something on the screen that did part of it: the
      transliteration that spelt the word, or the marks put back on a word
      that was being read bare. Either is marked as a near miss. */
-  const marksLeaned = marksLent && answerStands && !toldAnswer;
+  const marksLeaned = marksLent && answerStands && !toldAnswer && !selfReadScene;
   /* And how much English this card's courses let a question show — see
      course-practice.ts. Opened behind its tap, it leans the same way. */
   const englishMode = englishModeFor(exercise ? String(exercise.id || "") : "");
+  /* The line under the heading of a scene read through, saying what a tap
+     shows (0.794). Nothing when there is nothing behind one: a course with
+     no translation, or a scene written without its English. */
+  const sceneTapHint = (() => {
+    if (!dialog || !whole) return "";
+    const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
+    const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
+    const lat = sentenceMet && shown.some((l) => l && l.lat);
+    if (!en && !lat) return "";
+    const what = en && lat ? "what it means and how it sounds" : en ? "what it means" : "how it sounds";
+    const where = !isText(dialog) ? "a line" : sentenceMet ? "the sentence" : "the text";
+    return `Tap ${where} to see ${what}`;
+  })();
   const meaningOpened = englishMode !== "tap" || meaningFor === exercise;
   const meaningLeaned = englishMode === "tap" && meaningFor === exercise && answerStands && !toldAnswer && !marksLeaned;
   const leaned = toldAnswer || marksLeaned || meaningLeaned;
@@ -15240,8 +15316,12 @@ export default function ArabicTrainer() {
     : spec.promptField === "tense"
     ? (verbTense ? verbTense.places.map((p) => String(p.form.ar || "")).join(" ") : "")
     : String(item.ar || "");
+  /* Not on a scene whose lines open with a tap (0.794): there a word's tap
+     opens its whole line, harakat and English together, and the line under
+     the heading already says to tap. */
   const promptBareNow =
-    !!qLang.marks && !marksTell && !checked && (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
+    !!qLang.marks && !marksTell && !checked && !sceneTapHint &&
+    (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
   /* The tip under it, in the learner's first few sessions with a bare word
      and not after (1b): counted once a session, the first time one shows. */
   const sessionToken = session && session.exercises ? session.exercises[0] || null : null;
@@ -17298,6 +17378,11 @@ export default function ArabicTrainer() {
                          down in the box with the answering in it. */
                       spec.answerMode === "order" ? null : (
                         <>
+                          {whole && sceneTapHint && (
+                            <p className="at-scenehint" data-el="scene-tap-hint">
+                              {sceneTapHint}
+                            </p>
+                          )}
                           <Scene
                             card={dialog}
                             lang={qLang}
@@ -17311,8 +17396,14 @@ export default function ArabicTrainer() {
                                else one of them is the answer. A sentence
                                met has how it sounds too: it is the first
                                the learner has seen of it. */
-                            meanings={!!spec.intro || (whole && showMeaning)}
-                            said={sentenceMet || (whole && showSaid)}
+                            said={whole && !spec.intro && showSaid}
+                            /* The English waits behind a tap on each line,
+                               on the read-through as on reading it through
+                               for yourself (0.794); a sentence met has how
+                               it sounds behind the same tap. */
+                            opened={whole ? openLines : null}
+                            onOpen={whole ? openSome : null}
+                            saidOnTap={sentenceMet}
                           />
                           {/* Taken when they are needed rather than given.
                               The script alone is the exercise; each of
@@ -17328,15 +17419,6 @@ export default function ArabicTrainer() {
                               >
                                 {showSaid ? "Hide" : "Show"} the {qLang.translitLabel.toLowerCase()}
                               </Button>
-                              {englishMode !== "hidden" && (
-                              <Button
-                                  size="sm"
-                                  data-el="reveal-meaning"
-                                  onClick={() => setShowMeaning((v) => !v)}
-                                >
-                                  {showMeaning ? "Hide" : "Show"} the meaning
-                                </Button>
-                              )}
                             </div>
                           )}
                         </>

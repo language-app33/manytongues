@@ -8,6 +8,34 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.794 — 1 December 2026
+
+**Reading a scene, the English waits for a tap on the line.**
+
+- **The first read-through of a conversation** shows the lines alone,
+  with "Tap a line to see what it means" under the heading. Tapping a
+  line shows that line's English; tapping it again hides it. This holds
+  in every course, including those with translation.
+- **In Arabic, the same tap puts the line's harakat back**, so tapping
+  a word opens its whole line: one tap, one rule. The "Tap a word to
+  see its harakat" tip is no longer shown on these screens.
+- **A text's sentence, met before its first question,** is shown alone
+  too; one tap on it shows its English and how it sounds together.
+- **"Read the whole conversation" works the same way.** Its "Show the
+  meaning" button is gone; a tap on a line shows that line's English,
+  and the pronunciation keeps its button. Opening a line, harakat
+  included, does not make "Yes, all of it" a near miss.
+- Courses set to "No translation" still show no English, and no line
+  about tapping where there is nothing to show.
+
+The trade-off: a learner who only wanted one word's harakat gets the
+line's English with it, and a first read-through now takes a tap per line
+for someone who wants all the English.
+
+To check by hand, on beta: on a real phone, start a session on a new
+conversation, tap lines in the read-through, then tap a word; and meet a
+new text's first sentence.
+
 ## 0.793 — 1 December 2026
 
 **First steps fit better under their welcome, and come back to Home.**

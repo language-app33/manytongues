@@ -4111,11 +4111,30 @@ check("no console errors during the session", errors.length === 0, errors.slice(
       !document.querySelector('[data-el="dont-know-button"]') &&
       !document.querySelector('[data-el="answer-input"]'),
     `${instruction()} / ${(checkBtn() || {}).textContent || "no button"}`);
-  check("the read-through shows every line, with who said it and what it means",
+  check("the read-through shows every line with who said it, and no English yet",
     document.querySelectorAll('[data-el="scene-line"]').length === 4 &&
-      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4 &&
+      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0 &&
       /Layla/.test(document.body.textContent || ""),
-    `${document.querySelectorAll('[data-el="scene-line"]').length} lines shown`);
+    `${document.querySelectorAll('[data-el="scene-line"]').length} lines shown, ${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings`);
+  /* The English is a tap on a line away, one line at a time (0.794), and
+     a line under the heading says so. */
+  check("a line under the heading says what tapping a line does",
+    /Tap a line to see what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
+    (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
+  {
+    const taps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+    click(taps()[1]);
+    await sleep(80);
+    const one = document.querySelectorAll('[data-el="scene-line-meaning"]').length;
+    const which = (taps()[1].querySelector('[data-el="scene-line-meaning"]') || {}).textContent || "";
+    check("tapping a line opens its English and only its own",
+      one === 1 && which.trim().length > 0, `${one} open: ${which}`);
+    click(taps()[1]);
+    await sleep(80);
+    check("and tapping it again closes it",
+      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
+      `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} still open`);
+  }
   check("and the way on says what it is", /read it/i.test((checkBtn() || {}).textContent || ""),
     (checkBtn() || {}).textContent || "no button");
   /* Two people, one down each side, so whose turn it is is seen rather
@@ -4177,9 +4196,15 @@ check("no console errors during the session", errors.length === 0, errors.slice(
           document.querySelectorAll('[data-el="scene-line-said"]').length === 0 &&
           document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings up front`);
-      click(document.querySelector('[data-el="reveal-meaning"]'));
-      await sleep(120);
-      check("and the meaning is a tap away",
+      check("its English is a tap on a line, not a button for the whole scene",
+        !document.querySelector('[data-el="reveal-meaning"]') && !!document.querySelector('[data-el="scene-tap-hint"]'),
+        (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
+      for (const el of [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded="false"]')]) {
+        click(el);
+        await sleep(40);
+      }
+      await sleep(80);
+      check("and every line opens its own",
         document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} shown`);
       click(document.querySelector('[data-el="reveal-said"]'));
@@ -12527,7 +12552,7 @@ const openPronounTables = async () => {
 
   materialQuiet = true;
   /* What the sentences were introduced as, before their first question. */
-  /** @type {{ instruction: string, scene: string, meaning: string }[]} */
+  /** @type {{ instruction: string, scene: string, meaning: string, said: string, shut: string, hint: string }[]} */
   const introduced = [];
   /* The session may open on something else about the text — a sentence
      met before its first question, or another question about it — so it
@@ -12540,10 +12565,18 @@ const openPronounTables = async () => {
       if (wanted.test(text(host.querySelector(".at-instruction")))) return true;
       const read = button(/^I.ve read it$/);
       if (read) {
+        /* The sentence alone at first; its meaning and how it sounds wait
+           behind one tap on it (0.794). */
+        const shut = text(host.querySelector('[data-el="scene-text-meaning"]')) + text(host.querySelector('[data-el="scene-text-said"]'));
+        const hint = text(host.querySelector('[data-el="scene-tap-hint"]'));
+        click(host.querySelector('.at-scenetext[aria-expanded="false"]'));
+        await sleep(60);
         introduced.push({
           instruction: text(host.querySelector(".at-instruction")),
           scene: text(host.querySelector('[data-el="scene-text"]')),
           meaning: text(host.querySelector('[data-el="scene-text-meaning"]')),
+          said: text(host.querySelector('[data-el="scene-text-said"]')),
+          shut, hint,
         });
         click(read);
         await sleep(300);
@@ -12755,10 +12788,13 @@ const openPronounTables = async () => {
   check("and put back, the sentence is whole and only the word is marked",
     glued.filled === "حقوق الإنسان" && glued.after.replace(/\s+/g, " ").includes("جمعية لحقوق الإنسان"), JSON.stringify(glued));
   materialQuiet = false;
-  check("each sentence of a new text is met on its own before it is asked, with its meaning",
+  check("each sentence of a new text is met on its own before it is asked, its meaning a tap away",
     introduced.length > 0 && introduced.every((m) =>
       /Read the sentence/.test(m.instruction) && sentences.includes(m.scene.replace(/\.$/, ""))) &&
       introduced.some((m) => meanings.includes(m.meaning.replace(/\.$/, ""))),
+    JSON.stringify(introduced));
+  check("and nothing but the sentence shows until it is tapped, with a line saying so",
+    introduced.every((m) => m.shut === "" && /^Tap the sentence to see /.test(m.hint)),
     JSON.stringify(introduced));
   check("a text with its meanings asks a sentence's meaning, chosen out of four",
     /What does it mean/.test(toMeaning.instruction) && sentences.includes(toMeaning.prompt) &&

@@ -10944,3 +10944,19 @@ until the steps are hidden or done.
   screen on top. It now opens `InviteClass` over Home itself, drawn by
   TeachSpace's frame while no course is open.
 - The trial's strip says "Exit" for its way out, where it said "Stop".
+
+## A scene's English is a tap on its line, harakat with it (0.794)
+
+The read-through that introduces a scene showed every line's English, in
+every course but "No translation". The owner chose to put it behind a tap
+in every course (1a), with no button: a line under the heading says so
+(2, 5a), and a tap opens that line only (4a). A text's sentence follows the
+same rule, its pronunciation behind the same tap (3a, 6b), and "Read the
+whole conversation" lost its "Show the meaning" button the same way (7a).
+
+In Arabic the words of a scene were already tap targets, each putting its
+own harakat back. Two taps on one bubble would clash, so the owner chose
+one: a tap anywhere on a line, a word included, opens its English and
+lends every word of it (8a). Lending harakat made a self-marked answer a
+near miss; on a self-read scene it no longer does, since opening the line
+is now the one way to get either and opening the English never counted.
