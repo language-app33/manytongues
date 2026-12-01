@@ -2621,6 +2621,12 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
 .at-flag.warn { color: var(--rose); border-color: var(--rose-soft); }
 .at-tag.sm { font-size:10px; padding:1px 7px; border-width:1px; }
 .at-item:last-child { border-bottom:0; }
+/* A person who opens, in a course's list of who is in it (0.785): a row
+   like .at-item, padded off the list's rounded edge, which clipped the
+   name's first letter on a phone. */
+.at-screen.cardform .at-list > .at-formtile { margin:0; padding:10px 12px;
+  border-bottom:2px solid var(--line); background: var(--surface); }
+.at-screen.cardform .at-list > .at-formtile:last-child { border-bottom:0; }
 .at-item .grow { flex:1; min-width:0; }
 .at-item .ar { font-family: var(--sfont); font-size:calc(21px * var(--sscale, 1)); font-weight:700; direction: var(--sdir); unicode-bidi:isolate; line-height:calc(1.45 * var(--sleading, 1)); }
 .at-item .lat { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--muted); }
@@ -3425,6 +3431,16 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-scene .at-en { margin:0; }
 .at-scenemeaning { font-family: var(--ui); font-size:14px; font-weight:600; color: var(--muted);
   margin:0; }
+/* A scene read with its help behind a tap (0.794): the line saying so,
+   quiet, under the heading; and each line the tap target, the whole
+   bubble of it. An opened line is ringed, so which are open reads at a
+   glance. */
+.at-scenehint { font-family: var(--ui); font-size:13px; font-weight:600; color: var(--muted);
+  text-align:center; margin:0 0 4px; }
+.at-scenesaid.tappable, .at-scenetext.tappable { cursor:pointer; -webkit-tap-highlight-color: transparent; }
+.at-scenesaid.tappable:focus-visible, .at-scenetext.tappable:focus-visible { outline:3px solid var(--jade); outline-offset:2px; }
+.at-scenesaid.open { box-shadow: 0 0 0 2px var(--jade-soft); }
+.at-scenetext { display:flex; flex-direction:column; gap:3px; }
 /* The turn being asked for. The rule is the length of a held breath, not
    of the answer: a blank as wide as the words would say how many there
    are. */
@@ -4309,3 +4325,14 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-screen.cardform.reading .at-formnum { font-size:14px; }
 .at-screen.cardform.reading :is(.at-label, .at-answerhead, .at-part .at-eyebrow),
 .at-readout .at-readlabel { font-size:13px; }
+
+/* Try it as a student (0.787): a slim strip over the whole trial, held at
+   the top as the question scrolls, saying what this is and how to stop. */
+.at-trialstrip { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px;
+  margin:-6px 0 14px; padding:6px 6px 6px 12px; border-radius:999px;
+  background: var(--tag-bg); border:1.5px solid var(--tag-line); }
+.at-trialstriptext { flex:1; min-width:0; font-family: var(--ui); font-size:13px; font-weight:700;
+  color: var(--brass); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.at-trialstop { flex-shrink:0; min-height:32px; padding:0 14px; border-radius:999px; border:1.5px solid var(--tag-line);
+  background: var(--raised); color: var(--text); font-family: var(--ui); font-size:13px; font-weight:700; }
+.at-trialstop:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }

@@ -175,3 +175,14 @@ not a rider on the Cards-screen work it was proposed with.
 **Remind the owner of this whenever the Cards screen or the tabs are
 worked on, and at the end of that work,** until it is built or a decision
 says it never will be. The owner asked to be reminded.
+
+## Teachers who start on their own, without an admin
+
+A teacher who finds ManyTongues and wants to begin without anyone adding
+them: making an account as a teacher, making a course, and going straight
+into the first steps on Home (0.789).
+
+It waits because the owner chose invited teachers first (decision 1a in
+the onboarding plan of November 2026), and because it needs a decision
+first about where such a teacher's course lives: in a space of its own,
+made for them, or in an existing one, and who runs it.

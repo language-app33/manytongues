@@ -5,9 +5,17 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, ImageScreen } from "./card-editor.tsx";
+import { CardEditor, ImageScreen, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { flushSync } from "react-dom";
+import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
+import type { Row } from "./add-cards.ts";
+import { MIN_PAIR_MATES } from "./chance.ts";
+import { trialCards } from "./try-as-student.ts";
+import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
+import type { Kept as FirstStepsKept } from "./first-steps.ts";
+import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
-import { keyFromLink, signInLink } from "./sign-in-link.ts";
+import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn } from "./cards.ts";
 import { cardMatches } from "./search.ts";
@@ -109,7 +117,7 @@ import { fillerCards } from "./numbers/generate.ts";
 import { rangeChecks } from "./numbers/range.ts";
 import { personsOf } from "./verbs.ts";
 import { countedNouns, withNouns } from "./numbers/nouns.ts";
-import { noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
+import { isOffline, noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
 import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
 
 import { dismissDropped, droppedCards, lockedNote, sendCardMedia as sendWaitingMedia, sendWaitingCards, watchDropped } from "./send-waiting.ts";
@@ -181,6 +189,7 @@ import {
   useFreshSpace,
   useLiveRefresh,
   useSnackbar,
+  usePicture,
   useCopy,
   useRun,
   useReach,
@@ -690,6 +699,31 @@ function BelongRow({ label, tone, courses, languages }: {
  * without it the words say "this space". Anything only one screen offers
  * comes after, as children.
  */
+/* Asking before a new sign-in key is made, from Admin's People tab and
+   from a course's People tab in Admin (0.785): the same question in both. */
+function newKeyAsk(
+  u: { handle: string; displayName: string },
+  onNewKey: (made: { name: string; handle: string; key: string }) => void,
+  keyOrg?: string,
+): Pending {
+  return {
+    title: `New sign-in key for ${u.displayName}?`,
+    confirmLabel: "Issue a new key",
+    body: (
+      <p>
+        Their current key, and their sign-in link if they have one, stop working the moment you
+        do this, on every device they use. Their handle, courses and progress are untouched.
+        You&apos;ll see the new key once.
+      </p>
+    ),
+    action: async () => {
+      const r = await API.reissueKey(u.handle, keyOrg);
+      /* Their tile opens by itself, with the key and the new link (0.640). */
+      onNewKey({ name: u.displayName, handle: u.handle, key: r.key });
+    },
+  };
+}
+
 export function PersonActions({ person, org, keyOrg, mayKey, mayAct, suspendable, suspendedHere, removable, onConfirm, onNewKey, children }: {
   person: { handle: string; displayName: string };
   org?: { id: string; name: string } | null;
@@ -712,22 +746,7 @@ export function PersonActions({ person, org, keyOrg, mayKey, mayAct, suspendable
   return (
     <>
       {mayKey && (
-        <IconButton icon="key" label="Issue a new sign-in key" onClick={() => onConfirm({
-          title: `New sign-in key for ${u.displayName}?`,
-          confirmLabel: "Issue a new key",
-          body: (
-            <p>
-              Their current key, and their sign-in link if they have one, stop working the moment you
-              do this, on every device they use. Their handle, courses and progress are untouched.
-              You&apos;ll see the new key once.
-            </p>
-          ),
-          action: async () => {
-            const r = await API.reissueKey(u.handle, keyOrg);
-            /* Their tile opens by itself, with the key and the new link (0.640). */
-            onNewKey({ name: u.displayName, handle: u.handle, key: r.key });
-          },
-        })} />
+        <IconButton icon="key" label="Issue a new sign-in key" onClick={() => onConfirm(newKeyAsk(u, onNewKey, keyOrg))} />
       )}
       {mayAct && suspendable && (suspendedHere ? (
         <IconButton icon="unlock" label={`Reactivate${inWhere}`} onClick={() => onConfirm({
@@ -1952,7 +1971,7 @@ export function CoursesPage({
           spaces (memberships), headed by space within it. */}
       {courses.length > 0 && (
         <section className="at-section at-coursesection" data-el="courses-of-space">
-          <h3 className="at-sectionhead">My courses</h3>
+          <h3 className="at-sectionhead">Your courses</h3>
           <ItemList
             noun="course"
             items={groups ? groups.flatMap((g) => g.courses) : courses}
@@ -1977,7 +1996,7 @@ export function CoursesPage({
           screen is bare and holds the way in. */}
       {courses.length === 0 && firstNudge && joinButton ? (
         <section className="at-section at-coursesection" data-el="courses-of-space">
-          <h3 className="at-sectionhead">My courses</h3>
+          <h3 className="at-sectionhead">Your courses</h3>
           <Nudge icon="school" tone="attention" action={<Button variant="primary" icon="add" onClick={() => setJoining(true)}>{joinButton.first}</Button>}>
             {joinButton.none}
           </Nudge>
@@ -2078,7 +2097,7 @@ export function CoursesPage({
 /**
  * @param props  The caller knows whose row this is, so only the answer comes back.
  */
-function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, inside }: {
+function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, inside, open = false }: {
   handle: string;
   name?: string;
   me?: string;
@@ -2088,6 +2107,8 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
   onSetRole: (role: "teacher" | "student", on: boolean) => void;
   /** What opening the row shows — their sign-in link (0.640; teachers too since 0.783). Without it, nothing opens. */
   inside?: Node;
+  /** Opened from outside: when a new key has just been made for them. */
+  open?: boolean;
 }) {
   const role: (key: "teacher" | "student", cls: string, label: string, on: boolean) => Node = (key, cls, label, on) => (
     <button
@@ -2110,7 +2131,7 @@ function RosterRow({ handle, name, me, teaching, studying, busy, onSetRole, insi
      kept on the folded row, so setting up a class is still a tap each. */
   if (inside) {
     return (
-      <PersonFold title={<PersonName name={name} handle={handle} me={me} />} meta={handle} lead={roles}>
+      <PersonFold title={<PersonName name={name} handle={handle} me={me} />} meta={handle} lead={roles} open={open}>
         {inside}
       </PersonFold>
     );
@@ -2507,13 +2528,33 @@ function PracticeSection({ course, cards, lang, busy, onSave }: {
   );
 }
 
+/*
+ * A course in Admin (0.785, the owner's 1a–5a): laid out as the same
+ * course is in Teaching. Its name in the bar, the three dots holding
+ * Rename, Change language and Delete, the summary line under the name,
+ * then Modules, People and Exercises.
+ *
+ * Modules is to look at: changing what a course teaches stays the
+ * teachers' (2a). People starts with both join codes (4a), and opening a
+ * person gives their private sign-in link and a New sign-in key (5a).
+ * Exercises is Teaching's own section, over the course's published cards,
+ * fetched when the tab is first opened: Admin holds modules, not cards.
+ */
 function CourseSettings({
   course,
   users,
+  modules,
   linkSlug = "",
   languages,
   account,
   busy,
+  mayKey,
+  newKey,
+  onNewKey,
+  onNewKeyDone,
+  onAsk,
+  loadCards,
+  onSetPractice,
   onRename,
   onSetLanguage,
   onNewCode,
@@ -2523,11 +2564,24 @@ function CourseSettings({
 }: {
   course: Course;
   users: User[];
+  /** The space's modules, as Admin's overview holds them. */
+  modules: Module[];
   /** The space's address, for its people's sign-in links (0.640). */
   linkSlug?: string;
   languages: Record<LangId, Lang>;
   account: User;
   busy?: boolean;
+  /** Whether this account may make a new key for them (as on Admin's People tab). */
+  mayKey: (u: User) => boolean;
+  /** A key just made, shown once in its person's row. */
+  newKey: { name: string; key: string; handle?: string; fresh?: boolean } | null;
+  onNewKey: (made: { name: string; handle: string; key: string }) => void;
+  onNewKeyDone: () => void;
+  /** Ask before doing it, in Admin's one confirm dialog. */
+  onAsk: (p: Pending) => void;
+  /** The course's published cards, for what Exercises says about them. */
+  loadCards: () => Promise<Card[]>;
+  onSetPractice: (next: CoursePractice) => void;
   onRename: (title: string) => void;
   onSetLanguage: (id: LangId) => void;
   onNewCode: (which: "teacher" | "student") => void;
@@ -2536,13 +2590,27 @@ function CourseSettings({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const [adding, setAdding] = useState(false);
-  const [unlockLang, setUnlockLang] = useState(false);
   const c = course;
+  const [tab, setTab] = useState("modules");
+  const [adding, setAdding] = useState(false);
   /* The title being edited, or null when it is not. Started from the course
      rather than kept in step with it, so a rename in flight is not
      overwritten by the refresh that follows the last one. */
   const [renaming, setRenaming] = useState<string | null>(null);
+  /* A course with no language yet opens with the picker showing: until it
+     is set, its cards fall back to the first language on the list. */
+  const [changingLang, setChangingLang] = useState(!c.language);
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [cardsFailed, setCardsFailed] = useState("");
+
+  const fetchCards = useCallback(() => {
+    setCardsFailed("");
+    loadCards().then(setCards, (e) => setCardsFailed(API.explain(e)));
+  }, [loadCards]);
+  const wantCards = tab === "exercises" && cards === null && !cardsFailed;
+  useEffect(() => {
+    if (wantCards) fetchCards();
+  }, [wantCards, fetchCards]);
 
   /*
    * One row per person, not one per membership. Teaching and studying are
@@ -2556,225 +2624,273 @@ function CourseSettings({
     return u ? u.displayName : h;
   };
   const outsiders = users.filter((u) => !people.includes(u.handle));
-  /* A student's or teacher's sign-in link, where the admin may see it (0.640, 0.783). */
-  const linkOf = (h: string, name: string) => {
+  /* What opening a person shows (0.785, the owner's 5a): a key just made,
+     their private sign-in link (0.640, 0.783), and New sign-in key. */
+  const inside = (h: string) => {
     const u = users.find((x) => x.handle === h);
-    return u && u.linkKey && linkSlug ? <PersonLink name={name} slug={linkSlug} code={u.linkKey} /> : undefined;
+    if (!u) return undefined;
+    const made = newKey && newKey.handle === h ? newKey : null;
+    const link = u.linkKey && linkSlug ? <PersonLink name={u.displayName} slug={linkSlug} code={u.linkKey} /> : null;
+    const key = mayKey(u) ? (
+      <div className="at-row at-mt3">
+        <Button size="sm" icon="key" disabled={busy} onClick={() => onAsk(newKeyAsk(u, onNewKey))}>
+          New sign-in key
+        </Button>
+      </div>
+    ) : null;
+    if (!made && !link && !key) return undefined;
+    return (
+      <>
+        {made ? <NewKeyNote made={made} onDone={onNewKeyDone} /> : null}
+        {link}
+        {key}
+      </>
+    );
+  };
+  const row = (u: { handle: string; displayName: string }, teaching: boolean, studying: boolean, onSetRole2: (role: "teacher" | "student", on: boolean) => void) => (
+    <RosterRow
+      key={u.handle}
+      handle={u.handle}
+      name={u.displayName}
+      me={account.handle}
+      teaching={teaching}
+      studying={studying}
+      busy={busy}
+      inside={inside(u.handle)}
+      open={!!newKey && newKey.handle === u.handle}
+      onSetRole={onSetRole2}
+    />
+  );
+
+  /* What it teaches, as Teaching lists it: units in path order, then decks. */
+  const units = pathUnits(c, modules) as Module[];
+  const decks = modules.filter((d) => !isPathUnit(d) && (c.decks || []).includes(d.id));
+  const opened = new Set(c.opened || []);
+
+  const renameOk = renaming !== null && !!renaming.trim() && renaming.trim() !== c.title && !busy;
+  const saveRename = () => {
+    if (!renameOk || renaming === null) return;
+    onRename(renaming.trim());
+    setRenaming(null);
   };
 
   return (
     <Screen
+      /* Its name is the bar's title, as in Teaching (0.756). */
       title={c.title}
+      scrollKey={c.id}
+      className="cardform named"
       onBack={onClose}
-      className="cardform"
+      action={
+        <MoreMenu
+          bare
+          label="More for this course"
+          title={c.title}
+          items={[
+            { label: "Rename this course", icon: "edit", onClick: () => { setChangingLang(false); setRenaming(c.title); } },
+            {
+              label: "Change language",
+              note: "Converts nothing: cards already written are treated as the new language.",
+              icon: "language",
+              onClick: () => { setRenaming(null); setChangingLang(true); },
+            },
+            onDelete ? { label: "Delete course", note: "For good. You will be asked to confirm.", icon: "delete", danger: true, onClick: onDelete } : null,
+          ]}
+        />
+      }
     >
-      {/* Headed and explained the way the card editor is: each part of the
-          course under a heading, with what it is for straight underneath,
-          and each field's explanation before the control it explains. */}
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">This course</span>
-        </div>
-          {/* A title is a label and nothing hangs off it — decks, people and
-              join codes are all keyed by the course's id — so unlike the
-              language below, renaming is an ordinary edit and needs no
-              warning and no unlocking. */}
-          <Field label="Name">
-            {renaming === null ? (
-              <div className="at-lockrow">
-                <span className="at-lockname">
-                  <Icon name="school" />
-                  {c.title}
-                </span>
-                <Button variant="ghost" size="sm" disabled={busy} onClick={() => setRenaming(c.title)}>
-                  Rename
-                </Button>
-              </div>
-            ) : (
-              <>
-                <input
-                  className="at-input"
-                  value={renaming}
-                  autoFocus
-                  maxLength={80}
-                  aria-label="Course name"
-                  onChange={(e) => setRenaming(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setRenaming(null);
-                    if (e.key === "Enter") e.preventDefault();
-                    if (e.key === "Enter" && renaming.trim() && renaming.trim() !== c.title) {
-                      onRename(renaming.trim());
-                      setRenaming(null);
-                    }
-                  }}
-                />
-                <div className="at-row at-mt3">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon="check"
-                    disabled={busy || !renaming.trim() || renaming.trim() === c.title}
-                    onClick={() => {
-                      onRename(renaming.trim());
-                      setRenaming(null);
-                    }}
-                  >
-                    {busy ? "Saving…" : "Save"}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setRenaming(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              </>
-            )}
-          </Field>
-
-          <Field
-            label={<>Language taught {!c.language && <span className="req">not set</span>}</>}
-            lede={c.language && !unlockLang
-              ? null
-              : c.language
+      {/* Under the name: that it is a course, its language, how many
+          students and how many modules, above the tabs, as in Teaching. */}
+      <div className="at-formblock at-namedhead" data-el="course-head">
+        {renaming === null && !changingLang ? (
+          <div className="at-formrole">
+            <span className="at-formline">{`Course · ${c.language ? languageName(languages, c.language) : "No language set"} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+          </div>
+        ) : null}
+        {renaming !== null ? (
+          <>
+            <Field label="Course name">
+              <input
+                className="at-input"
+                value={renaming}
+                maxLength={80}
+                autoFocus
+                aria-label="Course name"
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); saveRename(); }
+                  else if (e.key === "Escape") { e.preventDefault(); setRenaming(null); }
+                }}
+              />
+            </Field>
+            <div className="at-row at-mt3 at-mb3">
+              <Button variant="primary" size="sm" disabled={!renameOk} onClick={saveRename}>Save</Button>
+              <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
+            </div>
+          </>
+        ) : null}
+        {changingLang ? (
+          <>
+            <Field
+              label={<>Language taught {!c.language && <span className="req">not set</span>}</>}
+              lede={c.language
                 ? "Changing this converts nothing. Cards already written stay as they are and will be treated as the new language, which is usually wrong."
                 : "Until this is set, modules and cards made for this course fall back to the first language on the list, which is rarely the right one."}
-          >
-            {/* Set once, then behind a deliberate act. Changing it later
-                converts nothing — it just relabels every existing card. */}
-            {c.language && !unlockLang ? (
-              <div className="at-lockrow">
-                <span className="at-lockname">
-                  <Icon name="language" />
-                  {languageName(languages, c.language)}
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => setUnlockLang(true)}>
-                  <Icon name="lock" />
-                  Change
-                </Button>
-              </div>
-            ) : (
-              <>
-                {/* The full-width picker, not the compact one. Compact sizes
-                    every option to the longest label and never wraps, which
-                    with three language names comes to 552px — wider than any
-                    phone. Full-width lets a third name take a second row. */}
-                <Segmented
-                  size={null}
-                  label="Language this course teaches"
-                  disabled={busy}
-                  options={Object.values(languages).map((Lx) => ({ value: Lx.id, label: Lx.name }))}
-                  value={c.language}
-                  onChange={(id) => {
-                    if (id !== c.language) onSetLanguage(id);
-                    setUnlockLang(false);
-                  }}
-                />
-              </>
-            )}
-          </Field>
-
-      </div>
-
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">Join codes</span>
-          <span className="at-formrole">
-            Two codes: one lets people study, the other lets them teach.
-          </span>
-        </div>
-          <CodeBox
-            label="Student code"
-            code={c.code}
-            busy={busy}
-            onNew={() => onNewCode("student")}
-            hint="Hand this round a class. It lets someone study the material."
-          />
-          <CodeBox
-            label="Teacher code"
-            code={c.teacherCode}
-            busy={busy}
-            onNew={() => onNewCode("teacher")}
-            hint="Send this privately. It lets someone add and change the material."
-          />
-
-      </div>
-
-      <div className="at-formblock">
-        <div className="at-formhead">
-          <span className="at-formnum">Who is in it</span>
-          <span className="at-formrole">
-            Someone can do both. Switch a role off to drop it; switch off the
-            last one and they leave the course.
-          </span>
-        </div>
-          <div className="at-list">
-            {people.map((h) => (
-              <RosterRow
-                key={h}
-                handle={h}
-                name={nameOf(h)}
-                me={account.handle}
-                teaching={c.teachers.includes(h)}
-                studying={c.students.includes(h)}
-                busy={busy}
-                inside={linkOf(h, nameOf(h))}
-                onSetRole={(role, on) => onSetRole(h, nameOf(h), role, on)}
+            >
+              {/* The full-width picker, not the compact one, which never
+                  wraps and with three names is wider than a phone. */}
+              <Segmented
+                size={null}
+                label="Language this course teaches"
+                disabled={busy}
+                options={Object.values(languages).map((Lx) => ({ value: Lx.id, label: Lx.name }))}
+                value={c.language}
+                onChange={(id) => {
+                  if (id !== c.language) onSetLanguage(id);
+                  setChangingLang(false);
+                }}
               />
-            ))}
-            {!people.length && (
-              <Help>
-                Nobody in this course yet. Share a join code, or add someone below.
-              </Help>
-            )}
-          </div>
+            </Field>
+            {c.language ? (
+              <div className="at-row at-mt3 at-mb3">
+                <Button size="sm" variant="ghost" onClick={() => setChangingLang(false)}>Cancel</Button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
 
-          {/* Adding someone is the same control again: a row per person who
-              is not in the course yet, and the role you switch on is the one
-              they arrive with. It used to be two buttons opening two pickers,
-              neither of which showed what the person already was. */}
-          {adding ? (
-            <Field label="Add someone" className="at-mt3">
-              {outsiders.length ? (
-                <div className="at-list">
-                  {outsiders.map((u) => (
-                    <RosterRow
-                      key={u.handle}
-                      handle={u.handle}
-                      name={u.displayName}
-                      me={account.handle}
-                      teaching={false}
-                      studying={false}
-                      busy={busy}
-                      inside={linkOf(u.handle, u.displayName)}
-                      onSetRole={(role) => onSetRole(u.handle, u.displayName, role, true)}
-                    />
+      <Tabs
+        label="Modules, people or exercises"
+        tabs={[["modules", "Modules", "layers"], ["people", "People", "group"], ["exercises", "Exercises", "tune"]]}
+        value={tab}
+        onChange={setTab}
+      />
+      <TabPanels value={tab} render={(tab) => (<>
+        {tab === "modules" && (
+          /* To look at (the owner's 2a): the rows Teaching shows, with
+             nothing to tap. */
+          <div className="at-formblock">
+            <div className="at-coursemods" data-el="course-modules">
+              <p className="at-eyebrow at-modgroup">Units, studied in order</p>
+              {units.length ? (
+                <div className="at-decklist2" data-el="course-units">
+                  {units.map((u, i) => {
+                    const live = isLiveIn(c, u.id);
+                    return (
+                      <div key={u.id} className="at-unitrow">
+                        <Tile
+                          title={`${i + 1} · ${u.title}`}
+                          meta={`${live ? "Open to students" : "Not open yet"}${live && opened.has(u.id) ? " · Opened early" : ""} · ${plural(heldIn(u), "card")}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <p className="at-hint at-modhint">No units yet.</p>}
+              <p className="at-eyebrow at-modgroup">Decks, studied in any order</p>
+              {decks.length ? (
+                <div className="at-decklist2" data-el="course-decks">
+                  {decks.map((d) => (
+                    <div key={d.id} className="at-unitrow">
+                      <Tile title={d.title} meta={`${d.set ? "Personal set · " : ""}${plural(heldIn(d), "card")}`} />
+                    </div>
                   ))}
                 </div>
-              ) : (
-                <Help>Everyone with an account is already in this course.</Help>
-              )}
-              <Button variant="ghost" size="sm" className="at-mt3" onClick={() => setAdding(false)}>
-                Done
-              </Button>
-            </Field>
-          ) : (
-            <div className="at-row at-mt3">
-              <Button size="sm" onClick={() => setAdding(true)} icon="person">
-                Add someone
-              </Button>
+              ) : <p className="at-hint at-modhint">No decks yet.</p>}
+              <Help>Teachers add, order and open them in Teaching.</Help>
             </div>
-          )}
-      </div>
-
-      {/* At the foot, away from everyday taps, as on a card and a deck.
-          It still asks first. */}
-      {onDelete ? (
-      <div className="at-formblock at-mt5">
-        <div className="at-formhead">
-          <span className="at-formnum">Delete course</span>
-        </div>
-        <p className="at-dangerline">Deleting a course is permanent and cannot be undone.</p>
-        <Button variant="danger" icon="delete" onClick={onDelete}>Delete course</Button>
-      </div>
-      ) : null}
+          </div>
+        )}
+        {tab === "people" && (
+          <div>
+            {/* Both codes first (the owner's 4a): Teaching's People tab
+                starts with the student code; the teacher code is the
+                administrator's to hand out. */}
+            <div className="at-formblock">
+              <CodeBox
+                label="Student code"
+                code={c.code}
+                busy={busy}
+                onNew={() => onNewCode("student")}
+                hint="Hand this round a class. It lets someone study the material."
+              />
+              <CodeBox
+                label="Teacher code"
+                code={c.teacherCode}
+                busy={busy}
+                onNew={() => onNewCode("teacher")}
+                hint="Send this privately. It lets someone add and change the material."
+              />
+            </div>
+            <div className="at-formblock">
+              <div className="at-formhead">
+                <span className="at-formnum">Who is in it</span>
+                <span className="at-formrole">
+                  Someone can do both. Switch a role off to drop it; switch off the
+                  last one and they leave the course. Tap a name for their sign-in link.
+                </span>
+              </div>
+              <div className="at-list">
+                {people.map((h) => row(
+                  { handle: h, displayName: nameOf(h) },
+                  c.teachers.includes(h),
+                  c.students.includes(h),
+                  (role, on) => onSetRole(h, nameOf(h), role, on),
+                ))}
+                {!people.length && (
+                  <Help>
+                    Nobody in this course yet. Share a join code, or add someone below.
+                  </Help>
+                )}
+              </div>
+              {/* Adding someone is the same control again: a row per person
+                  not in the course yet, and the role switched on is the one
+                  they arrive with. */}
+              {adding ? (
+                <Field label="Add someone" className="at-mt3">
+                  {outsiders.length ? (
+                    <div className="at-list">
+                      {outsiders.map((u) => row(u, false, false, (role) => onSetRole(u.handle, u.displayName, role, true)))}
+                    </div>
+                  ) : (
+                    <Help>Everyone with an account is already in this course.</Help>
+                  )}
+                  <Button variant="ghost" size="sm" className="at-mt3" onClick={() => setAdding(false)}>
+                    Done
+                  </Button>
+                </Field>
+              ) : (
+                <div className="at-row at-mt3">
+                  <Button size="sm" onClick={() => setAdding(true)} icon="person">
+                    Add someone
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {tab === "exercises" && (
+          <div>
+            {cardsFailed ? (
+              <>
+                <Notice kind="error">{cardsFailed}</Notice>
+                <Button size="sm" onClick={fetchCards}>Try again</Button>
+              </>
+            ) : cards === null ? (
+              <Help>Fetching the course&apos;s cards…</Help>
+            ) : (
+              <PracticeSection
+                course={c}
+                cards={cards}
+                lang={languages[c.language as LangId] || null}
+                busy={busy}
+                onSave={onSetPractice}
+              />
+            )}
+          </div>
+        )}
+      </>)} />
     </Screen>
   );
 }
@@ -3167,7 +3283,17 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
      narrowed list is hiding. */
   const shownModules = moduleOwner ? modules.filter((d) => d.owner === moduleOwner) : modules;
 
-  /* One course, on its own screen — the same shape as deck settings. */
+  /* The open course's published cards, for its Exercises tab (0.785):
+     each of its modules' cards, as its students are sent them, once each. */
+  const courseCards = useCallback(async () => {
+    const c = ((data && data.courses) || []).find((x) => x.id === openCourse2);
+    const lists = await Promise.all((c ? c.decks || [] : []).map((id) => API.moduleCards(id).then((r: any) => (r && r.cards) || [])));
+    const seen = new Map<string, Card>();
+    for (const k of lists.flat() as Card[]) if (k && k.id && !seen.has(k.id)) seen.set(k.id, k);
+    return [...seen.values()];
+  }, [openCourse2, data]);
+
+  /* One course, on its own screen, laid out as Teaching lays it out (0.785). */
   if (openCourse2) {
     const c = courses.find((x) => x.id === openCourse2);
     if (!c) {
@@ -3180,10 +3306,23 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
         <CourseSettings
           course={c}
           users={users}
+          modules={modules}
           linkSlug={(data && data.linkSlug) || ""}
           languages={languages}
           account={account}
           busy={busy}
+          /* As on the People tab: never an App admin or a space admin,
+             unless you are the App admin. */
+          mayKey={(u) => !!(account.admin || !(u.admin || leads.has(u.handle)))}
+          newKey={newKey as { name: string; key: string; handle?: string; fresh?: boolean } | null}
+          onNewKey={setNewKey}
+          onNewKeyDone={() => setNewKey(null)}
+          onAsk={setConfirm}
+          loadCards={courseCards}
+          onSetPractice={(next) =>
+            run(() => API.setCoursePractice(c.id, next),
+              `${c.title} now asks ${next.mode === "custom" ? "the exercises you chose" : next.mode === "none" ? "no English" : next.mode === "little" ? "little English" : "everything, with translation"}`)
+          }
           onClose={() => setOpenCourse2(null)}
           onRename={(title) => run(() => API.renameCourse(c.id, title), () => `Renamed to ${title}`)}
           onSetLanguage={(id) =>
@@ -6236,7 +6375,7 @@ function MoveUnits({ units, startId, busy, error, onApply, onClose }: {
   );
 }
 
-function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf, busy, saving, onOpen, onCreateUnit, onPublish, onEmptyPublish, onStartMove, onOpenForClass, onRemove, onDelete, onToggle, onCreateDeck }: {
+function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf, busy, saving, onOpen, onCreateUnit, onPublish, onEmptyPublish, onStartMove, onOpenForClass, onRemove, onDelete, onToggle, onCreateDeck, onAddCards }: {
   course: Course;
   /** The course's units in path order, drafts included. */
   units: Module[];
@@ -6264,6 +6403,8 @@ function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf
   onToggle: (id: string, on: boolean) => void;
   /** A deck named here: made in the course's language and put in it. */
   onCreateDeck: (title: string) => void;
+  /** Add cards (0.786): a new deck's worth, while the course holds nothing. */
+  onAddCards?: () => void;
 }) {
   /* A new unit or deck being named: one box for both (0.748, the owner's
      3a, 4a, 5a), so making either looks and goes the same way. */
@@ -6291,6 +6432,12 @@ function CourseModules({ course, units, decks, spareUnits, deckChoices, othersOf
   const hold = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <>
+      {/* The quickest start (0.786): a deck made and filled in one go. */}
+      {fresh && onAddCards && (
+        <div className="at-addstart" data-el="course-add-cards">
+          <Button variant="primary" wide icon="add" disabled={busy} onClick={onAddCards}>Add cards</Button>
+        </div>
+      )}
       <p className="at-eyebrow at-modgroup">Units, studied in order</p>
       {fresh && <p className="at-hint at-modhint" data-el="course-units-hint">Students work through units one after another.</p>}
       <div className="at-decklist2" data-el="course-units">
@@ -7196,7 +7343,534 @@ function ModulesOrCards({ tab, onTab, withSets }: {
   );
 }
 
-export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, resume, onResend, onClose, personalOnly = false }: {
+/* ------------------------------------------------------------------
+   Add cards (0.786)
+
+   A list of cards written at once, each with the things it can be asked
+   about, checked on one screen, then published — the owner's 5a, 9a, 10a,
+   14a, 15a and 16a. What a row is and when it is ready live in
+   add-cards.ts; this is the screen. The saving is the caller's, which has
+   the deck to make and the lists to update.
+   ------------------------------------------------------------------ */
+
+type AddPart = "en" | "desc" | "lat" | "rec";
+
+/* "Five", for the line about how many cards every exercise needs: the
+   number is the scheduler's, the word is for reading. */
+const COUNT_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const countWord = (n: number) => COUNT_WORDS[n] || String(n);
+
+/* A picture added to a row, small, as its card's tile would show it. */
+function AddedPicture({ hash }: { hash: string }) {
+  const { src } = usePicture(hash);
+  return src ? <img className="at-addthumb" src={src} alt="" /> : <span className="at-addthumb" aria-hidden="true" />;
+}
+
+export type AddCardsResult = { saved: string[]; error?: string };
+
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }: {
+  lang: Lang;
+  handle: string;
+  /** Where the list is kept on this device while it is written. */
+  keyFor: string;
+  /** The deck to make, with its name to start from; absent when the cards go into a deck that exists. */
+  newDeck?: { title: string };
+  onBack: () => void;
+  /** Saves the rows in order; answers which were saved, and why it stopped if it did. */
+  onSave: (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }) => Promise<AddCardsResult>;
+}) {
+  const kept = useMemo(() => {
+    try {
+      return readKept(localStorage.getItem(keyFor), handle);
+    } catch {
+      /* No storage (private browsing): nothing kept, a fresh list. */
+      return null;
+    }
+  }, [keyFor, handle]);
+  const [rows, setRows] = useState<Row[]>(() => (kept && kept.rows.length ? kept.rows : [blankRow()]));
+  const [title, setTitle] = useState(() => (kept && kept.title) || (newDeck ? newDeck.title : ""));
+  const [open, setOpen] = useState<Record<string, AddPart[]>>({});
+  const [picturing, setPicturing] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
+  const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
+  const inputs = useRef(new Map<string, HTMLInputElement>());
+  /*
+   * The row whose box is to have the focus once drawn. A Screen draws once
+   * in place and again at the app's root, so a box focused on the first
+   * drawing is thrown away with it: the wish is held for a moment and
+   * every drawing of that box takes it, the last one winning.
+   */
+  const pending = useRef<string | null>(null);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusSoon = (id: string) => {
+    pending.current = id;
+    const el = inputs.current.get(id);
+    if (el && el.isConnected) el.focus();
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
+  };
+  /*
+   * A box with the focus is put where it can be seen: under the screen's
+   * head, above the pinned foot, and above an iPhone's keyboard, which
+   * covers the page rather than shrinking it. Measured on an emulated
+   * phone: with the keyboard up, every other new card's box landed behind
+   * the Check button (see docs/DEBUGGING-on-a-phone.md).
+   */
+  const inView = (el: HTMLElement) => {
+    const body = el.closest(".at-screenbody") as HTMLElement | null;
+    const screen = el.closest(".at-screen");
+    if (!body || !screen) return;
+    const box = el.closest(".at-addrow") || el;
+    const r = box.getBoundingClientRect();
+    const head = screen.querySelector(".at-screenhead");
+    const foot = screen.querySelector(".at-screenfoot");
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const top = Math.max(head ? head.getBoundingClientRect().bottom : 0, body.getBoundingClientRect().top) + 8;
+    const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const bottom = Math.min(foot ? foot.getBoundingClientRect().top : seen, seen) - 8;
+    if (r.bottom > bottom) body.scrollTop += Math.min(r.bottom - bottom, r.top - top);
+    else if (r.top < top) body.scrollTop -= top - r.top;
+  };
+  const boxRef = (id: string) => (el: HTMLInputElement | null) => {
+    if (!el) {
+      if (inputs.current.get(id) && !(inputs.current.get(id) as HTMLInputElement).isConnected) inputs.current.delete(id);
+      return;
+    }
+    inputs.current.set(id, el);
+    if (pending.current === id) el.focus();
+  };
+
+  /* Kept on every change, so Back loses nothing. */
+  useEffect(() => {
+    try {
+      if (worthKeeping(rows)) localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title }));
+      else localStorage.removeItem(keyFor);
+    } catch {
+      /* Private browsing, or no room: the list lasts as long as the screen. */
+    }
+  }, [rows, title, keyFor, handle]);
+
+  /* A fresh list opens on its first box. */
+  if (pending.current === null && !pendingTimer.current && !(kept && kept.rows.length) && rows[0]) {
+    pending.current = rows[0].id;
+    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
+  }
+  useEffect(() => () => {
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+  }, []);
+
+  const patch = (id: string, change: Partial<Row>) =>
+    setRows((now) => now.map((r) => (r.id === id ? { ...r, ...change } : r)));
+  const isOpen = (id: string, part: AddPart) => (open[id] || []).includes(part);
+  const toggle = (id: string, part: AddPart) =>
+    setOpen((now) => {
+      const was = now[id] || [];
+      return { ...now, [id]: was.includes(part) ? was.filter((p) => p !== part) : was.concat([part]) };
+    });
+
+  /* Next on the keyboard, or Another card: the next row's box, a new row
+     after the last. Drawn and focused in the same press, so a phone's
+     keyboard stays up. */
+  const next = (id: string) => {
+    const at = rows.findIndex((r) => r.id === id);
+    const after = rows[at + 1];
+    if (after) {
+      const el = inputs.current.get(after.id);
+      if (el) el.focus();
+      return;
+    }
+    const made = blankRow();
+    pending.current = made.id;
+    flushSync(() => setRows((now) => now.concat([made])));
+    focusSoon(made.id);
+  };
+  const another = () => {
+    const last = rows[rows.length - 1];
+    if (last && !hasWord(last)) {
+      const el = inputs.current.get(last.id);
+      if (el) el.focus();
+      return;
+    }
+    const made = blankRow();
+    pending.current = made.id;
+    flushSync(() => setRows((now) => now.concat([made])));
+    focusSoon(made.id);
+  };
+  const remove = (id: string) =>
+    setRows((now) => {
+      const left = now.filter((r) => r.id !== id);
+      return left.length ? left : [blankRow()];
+    });
+
+  /* A list pasted into a box: one card a line, the box's own first. */
+  const pasted = (id: string, e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (!/[\r\n]/.test(text.trim())) return;
+    const made = rowsFromPaste(text, lang);
+    if (!made.length) return;
+    e.preventDefault();
+    setRows((now) => {
+      const at = now.findIndex((r) => r.id === id);
+      const here = now[at];
+      if (!here) return now.concat(made);
+      const [first, ...rest] = made;
+      const fill = !hasWord(here) ? [{ ...here, ar: first.ar, en: here.en || first.en }, ...rest] : [here, ...made];
+      return now.slice(0, at).concat(fill, now.slice(at + 1));
+    });
+  };
+
+  const words = rows.filter(hasWord);
+  const ready = words.filter((r) => rowReady(r, lang));
+  const unready = words.length - ready.length;
+  const enough = MIN_PAIR_MATES + 1;
+
+  const save = async (drafts: boolean) => {
+    if (saving) return;
+    setNote(null);
+    if (isOffline()) {
+      setNote({ kind: "warn", text: "Publishing needs a connection. Your cards are kept here until you're back online." });
+      return;
+    }
+    const going = words.slice();
+    setSaving({ done: 0, total: going.length, drafts });
+    const r = await onSave(going, {
+      title: title.trim() || (newDeck ? newDeck.title : ""),
+      drafts,
+      progress: (done, total) => setSaving({ done, total, drafts }),
+    });
+    setSaving(null);
+    if (r.error) {
+      /* What went is out of the list; what did not is still here. */
+      const gone = new Set(r.saved);
+      setRows((now) => {
+        const left = now.filter((x) => !gone.has(x.id));
+        return left.length ? left : [blankRow()];
+      });
+      setNote({ kind: r.error === "offline" ? "warn" : "error",
+        text: r.error === "offline" ? "Publishing needs a connection. Your cards are kept here until you're back online." : r.error });
+      return;
+    }
+    try {
+      localStorage.removeItem(keyFor);
+    } catch {
+      /* Nothing to clear where nothing could be kept. */
+    }
+  };
+
+  const savingLabel = saving
+    ? saving.total > 1 && saving.done < saving.total ? `Saving ${saving.done + 1} of ${saving.total}…` : "Saving…"
+    : "";
+  const label = (part: AddPart | "pic"): string =>
+    part === "en" ? "Meaning" : part === "desc" ? "Description" : part === "lat" ? lang.translitLabel : part === "rec" ? "Recording" : "Picture";
+
+  /* A row's pictures, on the editor's own screen, over the list. */
+  const picRow = picturing && !checking ? rows.find((r) => r.id === picturing) : null;
+  const pictures = picRow ? (
+    <ImageScreen
+      title={picRow.ar.trim() ? `Pictures for ${picRow.ar.trim()}` : "Pictures"}
+      images={picRow.images}
+      onChange={(images) => patch(picRow.id, { images })}
+      onClose={() => setPicturing(null)}
+    />
+  ) : null;
+
+  if (checking) {
+    return (
+      <Screen title="Check your cards" onBack={() => setChecking(false)} backLabel="Back to the list" className="at-addcards"
+        footer={
+          <div className="at-addfoot">
+            <Button variant="primary" wide disabled={!ready.length || !!saving} aria-busy={saving && !saving.drafts ? "true" : undefined}
+              onClick={() => void save(false)}>
+              {saving && !saving.drafts ? savingLabel : `Publish ${plural(ready.length, "card")}`}
+            </Button>
+            <button type="button" className="at-addquiet" disabled={!!saving} onClick={() => void save(true)}>
+              {saving && saving.drafts ? savingLabel : "Save all as drafts instead"}
+            </button>
+          </div>
+        }>
+        <div data-el="add-check">
+          <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+          <div className="at-addchecklist">
+            {words.map((r) => {
+              const has = rowHas(r, lang);
+              return (
+                <button type="button" key={r.id} className="at-addcheckrow" data-el="add-check-row"
+                  onClick={() => { focusSoon(r.id); setChecking(false); }}>
+                  <b dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{r.ar.trim()}</b>
+                  <span className={rowReady(r, lang) ? "at-addhas" : "at-addhas none"}>{rowReady(r, lang) ? has.join(" · ") : has.length ? `${has.join(" · ")} · nothing to ask yet` : "nothing yet"}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="at-addsum" data-el="add-check-sum">
+            {ready.length === 1 ? "1 is ready." : `${ready.length} are ready.`}
+            {unready > 0 ? ` ${unready === 1 ? "1 will be kept as a draft." : `${unready} will be kept as drafts.`}` : ""}
+          </p>
+        </div>
+      </Screen>
+    );
+  }
+
+  return (
+    <>
+    <Screen title="Add cards" onBack={onBack} backLabel="Back" className="at-addcards"
+      footer={
+        <div className="at-addfoot">
+          <Button variant="primary" wide disabled={!words.length} onClick={() => { setNote(null); setChecking(true); }}>
+            {`Check ${plural(words.length, "card")}`}
+          </Button>
+        </div>
+      }>
+      <div data-el="add-cards">
+        <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+        {newDeck && (
+          <Field label="Goes into the deck">
+            <input className="at-input" value={title} maxLength={120} aria-label="Goes into the deck"
+              onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+        )}
+        <div className="at-addlist">
+          {rows.map((r, i) => {
+            const ticked = (part: AddPart | "pic") =>
+              part === "pic" ? r.images.length > 0 : part === "rec" ? r.clips.length > 0 : String(r[part] || "").trim() !== "";
+            const chip = (part: AddPart | "pic") => (
+              <button type="button" key={part} className={`at-addchip${ticked(part) ? " on" : ""}`}
+                aria-expanded={part === "pic" ? undefined : isOpen(r.id, part as AddPart)}
+                onClick={() => (part === "pic" ? setPicturing(r.id) : toggle(r.id, part))}>
+                {ticked(part) ? `${label(part)} ✓` : `+ ${label(part)}`}
+              </button>
+            );
+            return (
+              <div className="at-addrow" key={r.id} data-el="add-row">
+                <div className="at-addtop">
+                  <input
+                    ref={boxRef(r.id)}
+                    className="at-input at-addword"
+                    lang={lang.id}
+                    dir={r.ar ? "auto" : lang.direction}
+                    style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
+                    placeholder="Word or phrase"
+                    aria-label={`Card ${i + 1}: word or phrase`}
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    value={r.ar}
+                    onChange={(e) => patch(r.id, { ar: e.target.value })}
+                    onPaste={(e) => pasted(r.id, e)}
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      /* After the phone has had its own go at it. */
+                      setTimeout(() => el.isConnected && inView(el), 60);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" || e.shiftKey || (e.nativeEvent as KeyboardEvent).isComposing) return;
+                      e.preventDefault();
+                      next(r.id);
+                    }}
+                  />
+                  <IconButton icon="close" label={`Remove ${rowName(r) || `card ${i + 1}`}`} className="at-addremove" onClick={() => remove(r.id)} />
+                </div>
+                <div className="at-addchips">
+                  {chip("en")}
+                  {chip("desc")}
+                  {chip("pic")}
+                  {chip("rec")}
+                  {chip("lat")}
+                </div>
+                {isOpen(r.id, "en") && (
+                  <input className="at-input at-addpart" lang="en" dir="auto" placeholder="Meaning in English" aria-label={`Meaning of card ${i + 1}`}
+                    value={r.en} onChange={(e) => patch(r.id, { en: e.target.value })} />
+                )}
+                {isOpen(r.id, "desc") && (
+                  <div className="at-addpart">
+                    <ScriptInput lang={lang} value={r.desc} label={`Description of card ${i + 1}`} placeholder={`A few words in ${lang.scriptLabel}`}
+                      onChange={(v) => patch(r.id, { desc: v.slice(0, DESC_MAX) })} />
+                  </div>
+                )}
+                {r.images.length > 0 && (
+                  <div className="at-addpics">
+                    {r.images.map((h) => <AddedPicture key={h} hash={h} />)}
+                    <button type="button" className="at-addquiet" onClick={() => setPicturing(r.id)}>Change</button>
+                  </div>
+                )}
+                {isOpen(r.id, "rec") && (
+                  <QuickRecord clip={r.clips[0] || ""} name={r.ar.trim()} onChange={(h) => patch(r.id, { clips: h ? [h] : [] })} />
+                )}
+                {isOpen(r.id, "lat") && (
+                  <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
+                    value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" className="at-deckadd at-addwide" onClick={another}>
+          <Icon name="add" size={17} />
+          Another card
+        </button>
+        {words.length < enough && <Help>{`${countWord(enough)} or more cards let every exercise work.`}</Help>}
+      </div>
+    </Screen>
+    {pictures}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------
+   First steps (0.789)
+
+   On Teaching's Home, above To do, for a teacher getting a class going:
+   four rows, the first already done — the owner's 4a, 11a, 12a and 3d.
+   When all four are done, one line for the rest of the day. Outside the
+   To do section on purpose: that one holds no box and no green button.
+   ------------------------------------------------------------------ */
+function FirstStepsBlock({ name, mode, done, step3Open, onStep, onHide }: {
+  name: string;
+  mode: "list" | "done-line";
+  done: boolean[];
+  step3Open: boolean;
+  onStep: (n: number) => void;
+  onHide: () => void;
+}) {
+  if (mode === "done-line") {
+    return (
+      <section className="at-section at-firststeps" data-el="first-steps">
+        <p className="at-fsdoneline"><Icon name="check" size={18} /> Your class is set up.</p>
+      </section>
+    );
+  }
+  /*
+   * The same words throughout (0.791, the owner's answers 2–12): each step
+   * says what to do, its action word underlined while it can be done, and
+   * the whole open row answers a tap. A done step is plain text, struck
+   * through, and does nothing; step 3 is greyed until step 2 is done.
+   */
+  const rows: { verb: string; rest: string; sub?: string }[] = [
+    { verb: "Join", rest: " a course" },
+    { verb: "Create", rest: " your first cards" },
+    { verb: "Practise", rest: " as a student", sub: "A trial run, as if you were one of your students." },
+    { verb: "Invite", rest: " your class" },
+  ];
+  const count = done.filter(Boolean).length;
+  return (
+    <section className="at-section at-coursesection at-firststeps" data-el="first-steps">
+      <h3 className="at-sectionhead">{name ? `Welcome, ${name}` : "Welcome"}</h3>
+      {/* The app's small-capitals label (0.793, the owner's 13b): under
+          Welcome without competing with it. Hide at its right. */}
+      <div className="at-fshead">
+        <h3 className="at-eyebrow at-fscount">{`Get your class going\u00a0\u00b7\u00a0${count}\u00a0of\u00a04`}</h3>
+        <button type="button" className="at-fshide" onClick={onHide}>Hide</button>
+      </div>
+      <div className="at-fslist">
+        {rows.map((r, i) => {
+          const n = i + 1;
+          const shut = n === 3 && !step3Open;
+          const words = (
+            <span className="at-fstext">
+              {done[i] || shut ? r.verb : <span className="at-fsverb">{r.verb}</span>}{r.rest}
+              {r.sub ? <span className="at-fssub">{r.sub}</span> : null}
+            </span>
+          );
+          const tick = <span className="at-fstick" aria-hidden="true">{done[i] ? <Icon name="check" size={16} /> : null}</span>;
+          /* Done: a line to read, not a button. */
+          if (done[i] || n === 1) {
+            return (
+              <div key={n} className="at-fsrow done" data-el="first-step" data-step={String(n)}>
+                {tick}
+                <span className="at-sr">Done: </span>
+                {words}
+              </div>
+            );
+          }
+          return (
+            <button type="button" key={n} className={`at-fsrow${shut ? " shut" : ""}`} data-el="first-step" data-step={String(n)}
+              disabled={shut} onClick={() => onStep(n)}>
+              {tick}
+              {words}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------
+   Invite your class (0.788)
+
+   The course's invite link, to share or copy, and its student code; under
+   them, the names of the students as they join (the owner's 7b and 8a:
+   a link and a Share button, no QR code; names only). Looked at again
+   every eight seconds while open, so a name appears soon after its
+   student joins.
+   ------------------------------------------------------------------ */
+function InviteClass({ course, slug, refresh, onClose, onInvited }: {
+  course: Course;
+  slug: string;
+  refresh: () => unknown;
+  onClose: () => void;
+  /** Said when the link or the code was shared or copied. */
+  onInvited?: () => void;
+}) {
+  useLiveRefresh(refresh as () => void, 8000);
+  const copy = useCopy();
+  const code = String(course.code || "");
+  const link = courseInviteLink(typeof window === "undefined" ? "" : window.location.origin, slug, code);
+  const students = course.students || [];
+  const nameOf = (h: string) => (course.people && course.people[h]) || h;
+  const copyLink = async () => {
+    if (await copy(link, "Invite link copied") && onInvited) onInvited();
+  };
+  /* The phone's own share sheet where there is one; copying otherwise, or
+     when sharing fails for any reason but the teacher closing the sheet. */
+  const share = async () => {
+    const nav = typeof navigator === "undefined" ? null : (navigator as Navigator & { share?: (d: ShareData) => Promise<void> });
+    if (nav && typeof nav.share === "function") {
+      try {
+        await nav.share({ title: course.title, text: `Join ${course.title} on ManyTongues`, url: link });
+        if (onInvited) onInvited();
+        return;
+      } catch (e) {
+        if (e && (e as Error).name === "AbortError") return;
+        /* Refused or unsupported for this link: copied instead, below. */
+      }
+    }
+    await copyLink();
+  };
+  return (
+    <Screen title="Invite your class" onBack={onClose} backLabel="Back" className="at-invite">
+      <div data-el="invite-class">
+        <Help>Send this to your class. Opening it joins the course.</Help>
+        <div className="at-codebox long">
+          <b data-el="invite-link">{link}</b>
+        </div>
+        <div className="at-invitebtns">
+          <Button variant="primary" wide icon="upload" disabled={!code} onClick={() => void share()}>Share link</Button>
+          <Button wide icon="copy" disabled={!code} onClick={() => void copyLink()}>Copy link</Button>
+        </div>
+        <p className="at-invitecode">
+          <span>Or the code: <b>{code}</b></span>
+          <IconButton icon="copy" label="Copy the student code" className="at-invitecopy" disabled={!code}
+            onClick={() => void copy(code, "Student code copied").then((ok) => { if (ok && onInvited) onInvited(); })} />
+        </p>
+        <div className="at-invitejoined" data-el="invite-joined">
+          {students.length ? (
+            <>
+              <p className="at-label">{`${students.length} ${students.length === 1 ? "has" : "have"} joined`}</p>
+              <div className="at-invitees">
+                {students.map((h) => <span className="at-invitee" key={h}>{nameOf(h)}</span>)}
+              </div>
+            </>
+          ) : (
+            <Help>Nobody has joined yet.</Help>
+          )}
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
       address rather than their own. */
@@ -7214,8 +7888,21 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* Told which languages this space holds, so that switch has something to
      offer; told nothing is held on the way out. */
   onLangChoices?: (choices: LangChoice[]) => void;
-  onTry?: (plan: { items: any[], exercise: any, back: any, decks?: Module[] }) => void;
-  resume?: { cardId?: string; tab?: string; deckId?: string | null } | null;
+  onTry?: (plan: { items: any[], exercise: any, back: any, modules?: Module[] }) => void;
+  /** Try it as a student (0.787): a session over these cards, as a student
+      of the course gets it. Answers whether one could be started. */
+  onTryStudent?: (plan: { items: any[]; modules?: Module[]; practice?: CoursePractice | null; back?: any }) => boolean;
+  /** The course's invite link or code was shared or copied (0.788). */
+  onInvited?: (courseId: string) => void;
+  /** First steps on Home (0.789): what the device remembers of them, kept by the app. */
+  firstSteps?: FirstStepsKept;
+  /** Brought back from the You menu. */
+  firstStepsForced?: boolean;
+  onFirstSteps?: (patch: Partial<FirstStepsKept>) => void;
+  onHideFirstSteps?: () => void;
+  /** Told whether there is a course to have them for, and whether they show. */
+  onFirstStepsShown?: (state: { hasCourse: boolean; showing: boolean }) => void;
+  resume?: { cardId?: string; tab?: string; deckId?: string | null; courseId?: string | null; unitCourse?: string | null } | null;
   /* Sends a recording the server lacks from this device, where the device
      still has it. True when it went up. */
   onResend?: (hash: string) => Promise<boolean>;
@@ -7260,7 +7947,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     instead: () => (lockedHits.current.size ? lockedNote(lockedHits.current) : null),
   });
 
-  const [courseView, setCourseView] = useState<any | null>(null);
+  const [courseView, setCourseView] = useState<any | null>((back && back.courseId) || null);
   /* A course's new name while an administrator renames it (0.753). */
   const [courseDraft, setCourseDraft] = useState<string | null>(null);
   useEffect(() => { setCourseDraft(null); }, [courseView]);
@@ -7278,7 +7965,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      quality is read in. Publishing and the checklist left the unit's
      page in 0.740; its place in each course is said there and arranged
      on the course's screen. */
-  const [unitCourse, setUnitCourse] = useState<string | null>(null);
+  const [unitCourse, setUnitCourse] = useState<string | null>((back && back.unitCourse) || null);
   /* The course picker on a unit's page: its amber box's button, or Add
      to another course in its three dots (0.740). */
   const [pickingCourse, setPickingCourse] = useState(false);
@@ -7303,7 +7990,27 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       .map((d) => ({ ...d, cardIds: allCards.filter((c) => (c.decks || []).includes(d.id)).map((c) => String(c.id)) }));
   };
   const [allCards, setCards] = useState<Card[]>(last ? last.cards : []);
+  /* Whether the server has answered since this opened (0.789): until it
+     has, the courses are what was kept, and may predate their students. */
+  const [pulled, setPulled] = useState(false);
   const cards = useMemo(() => allCards.filter((c) => !!c.personal === mineSide), [allCards, mineSide]);
+  /*
+   * Try it as a student (0.787): the cards a student of these decks gets
+   * (see try-as-student.ts), as a student's device holds them, handed to
+   * the learner's screen with the course's switches and the way back.
+   */
+  const studentCards = (decks: Module[], via: Course[]): Card[] => trialCards(decks, allCards, via);
+  const tryStudent = (decks: Module[], via: Course[], back: Record<string, unknown>, course?: Course) => {
+    if (!onTryStudent) return;
+    const picked = studentCards(decks, via);
+    if (!picked.length) return;
+    onTryStudent({
+      items: picked.map((c) => cardToItem(c, "", "", "", freshStates)),
+      modules: setModulesForTrial(),
+      practice: course ? readPractice(course.practice) : null,
+      back,
+    });
+  };
   /* Which recordings those cards name that the server does not hold, told
      with the cards. Set for the screens that show it as this renders —
      see setLostRecordings. */
@@ -7470,6 +8177,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* The panel the green + opens inside a module (0.736): a new card or
      cards the teacher already has. */
   const [addingHow, setAddingHow] = useState(false);
+  /* Add cards (0.786): the screen of several new cards, for a course that
+     needs a deck made for them or for a deck that exists. */
+  const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
+  /* Invite your class (0.788): the course whose invite screen is open. */
+  const [inviting, setInviting] = useState<string | null>(null);
+  /* The deck Add cards made, kept so that a save stopped part way and
+     tried again goes on into the same deck rather than making another. */
+  const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
   /* Both belong to the module that was open: another module, or none,
      starts without them, however it was left. */
   useEffect(() => { setModuleTab("cards"); setAddingHow(false); }, [openModule]);
@@ -7529,6 +8244,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       setMissingClips(fresh.missingClips);
       /* Part of it may have failed while the rest arrived. */
       if (!fresh.failed) {
+        setPulled(true);
         reach.ok();
         setError("");
       } else if (!background) {
@@ -8199,6 +8915,53 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * badge on Home while the teacher is in My space, whose cards students
    * never see.
    */
+  /*
+   * First steps (0.789), about the first course on Home. Whether its cards
+   * reach students is the trial's rule (trialCards), so "Add your first
+   * cards" is ticked by exactly what "Try it as a student" can ask.
+   */
+  const stepCourse = !mineSide && !personalOnly && firstSteps ? onCourses[0] : undefined;
+  const stepModules = stepCourse
+    ? allModules.filter((d) => !d.personal && ((d.courses || []).some((l) => l.courseId === stepCourse.id) || (stepCourse.path || []).includes(d.id)))
+    : [];
+  const stepReaching = !!stepCourse && trialCards(stepModules, allCards, [stepCourse]).length > 0;
+  const steps = firstSteps ? stepsFor({ kept: firstSteps, hasReachingCards: stepReaching }) : null;
+  const stepsToday = dayOf(new Date());
+  /* Not shown for the first time off what was kept from an earlier visit:
+     the courses then may not yet show the students they have now. */
+  const stepsMode = firstSteps && steps && (pulled || firstSteps.seen || firstStepsForced)
+    ? firstStepsShow({
+      kept: firstSteps,
+      hasCourse: !!stepCourse,
+      /* A class of three or more, its teachers not counted (0.790). */
+      anyCourseHasStudents: courses.some((c) => hasClass(c.students, [...(c.teachers || []), account.handle])),
+      forced: firstStepsForced,
+      today: stepsToday,
+      allDone: steps.count === 4,
+    })
+    : "none";
+  const stepsListed = stepsMode === "list" ? (stepCourse as Course).id : "";
+  const stepsDone = !!steps && steps.count === 4;
+  /* Remembered as they happen: that the list was seen here (and whether a
+     colleague had filled the course by then), and the day it was finished. */
+  useEffect(() => {
+    if (!onFirstSteps || !firstSteps || !stepCourse) return;
+    if (stepsMode === "list" && !firstSteps.seen) onFirstSteps({ seen: true, ...(stepReaching ? { filledAtFirst: true } : {}) });
+    if (stepsDone && !firstSteps.finishedOn && (stepsMode !== "none" || firstSteps.seen)) onFirstSteps({ finishedOn: stepsToday });
+  }, [onFirstSteps, firstSteps, stepCourse, stepsMode, stepReaching, stepsDone, stepsToday]);
+  useEffect(() => {
+    if (onFirstStepsShown) onFirstStepsShown({ hasCourse: !!(firstSteps && !mineSide && !personalOnly && onCourses.length), showing: stepsMode === "list" });
+  }, [onFirstStepsShown, firstSteps, mineSide, personalOnly, onCourses.length, stepsMode]);
+  /* "Show first steps" from the You menu: Home, where they are. */
+  useEffect(() => {
+    if (firstStepsForced) {
+      setSide("space");
+      setTab("courses");
+      setCourseView(null);
+      setOpenModule(null);
+    }
+  }, [firstStepsForced]);
+
   const todo: { key: string; icon: string; text: string; course?: string; module?: string }[] | null = useMemo(() => {
     if (mineSide || personalOnly) return null;
     const out: { key: string; icon: string; text: string; course?: string; module?: string }[] = [];
@@ -8206,6 +8969,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        modules with no card. Getting a course started comes before
        anything else on the list. */
     for (const c of onCourses) {
+      /* Said by First steps while they show, not twice (0.789). */
+      if (c.id === stepsListed) continue;
       const held = allModules.filter((d) => !d.personal && (d.courses || []).some((l) => l.courseId === c.id));
       if (!held.length)
         out.push({ key: `start:${c.id}`, icon: "folder", course: c.id,
@@ -8236,12 +9001,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     if (twoMeanings.length > 0)
       out.push({ key: "meanings", icon: "cards", text: `${plural(twoMeanings.length, "card")} ${twoMeanings.length === 1 ? "has" : "have"} more than one meaning.` });
     return out;
-  }, [mineSide, personalOnly, lostCards, waitingOn, importedWaiting, allModules, onCourses, twoMeanings]);
+  }, [mineSide, personalOnly, lostCards, waitingOn, importedWaiting, allModules, onCourses, twoMeanings, stepsListed]);
   const [todoKept, setTodoKept] = useState(0);
   useEffect(() => {
     if (todo) setTodoKept(todo.length);
   }, [todo]);
-  const todoCount = todo ? todo.length : todoKept;
+  /* While First steps show, To do is not shown, nor counted (0.792). */
+  const todoCount = stepsMode === "list" ? 0 : todo ? todo.length : todoKept;
 
   /* Every blank the teacher's cards have written, for the filter to offer.
      Read off the cards, so a blank appears in the list the moment a card
@@ -9120,7 +9886,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               /* With the personal sets and their lists, each with its
                  cards, so a set's picture is tried as a student meets it
                  — with a stand-in answer, a teacher having none (0.632). */
-              onTry={onTry ? (plan) => onTry({ ...plan, decks: setModulesForTrial() }) : undefined}
+              /* `modules`, the name the trial reads: until 0.787 they went
+                 as `decks` and arrived as nothing. */
+              onTry={onTry ? (plan) => onTry({ ...plan, modules: setModulesForTrial() }) : undefined}
             />
           ) : null
         }
@@ -10472,6 +11240,105 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     );
   };
 
+  /* ---- Add cards (0.786): several new cards on one screen, then into
+         a deck — made for them, for a course that needs one, or one that
+         exists. Over everything, whichever screen opened it. ---- */
+  if (addingCards) {
+    const target = addingCards;
+    const deck = target.deckId ? allModules.find((d) => d.id === target.deckId) : undefined;
+    const course = target.courseId ? courses.find((c) => c.id === target.courseId) : undefined;
+    const lang = (deck && langOfModule(deck)) || (course && course.language && LANGUAGES[course.language as LangId]) || undefined;
+    if ((target.deckId && !deck) || (!target.deckId && !course) || !lang) {
+      setAddingCards(null);
+      return null;
+    }
+    const newDeck = deck ? undefined : { title: nextDeckTitle(allModules.filter((d) => !d.personal).map((d) => d.title)) };
+    const keyFor = keptKey(API.currentOrg(), deck ? `deck:${deck.id}` : `course:${(course as Course).id}`, API.trialSuffix(API.tryingSpace()));
+    const saveAll = async (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }): Promise<AddCardsResult> => {
+      const saved: string[] = [];
+      let into = deck;
+      try {
+        /* The deck is made only now, so a list left unsent leaves no empty
+           deck behind. */
+        if (!into && course) {
+          const was = addedDeck.current && addedDeck.current.courseId === course.id
+            ? allModules.find((d) => d.id === (addedDeck.current as { deckId: string }).deckId)
+            : undefined;
+          if (was) into = was;
+          else {
+            const r = await API.createModule(plan.title || nextDeckTitle([]), "", course.language as LangId);
+            if (!(r && r.deck && r.deck.id)) throw new Error("The deck could not be made.");
+            const a: any = await API.attachModule(r.deck.id, course.id);
+            const made = (a && a.deck) || r.deck;
+            setModules((prev) => (prev.some((d) => d.id === made.id)
+              ? prev.map((d) => (d.id === made.id ? { ...d, ...made, courses: made.courses || d.courses } : d))
+              : prev.concat([{ ...made, cardCount: (made.cardIds || []).length }])));
+            if (a && a.course && a.course.id === course.id) {
+              setCourses((prev) => prev.map((x) => (x.id === course.id
+                ? { ...x, decks: a.course.decks || x.decks || [], path: a.course.path, pathLive: a.course.pathLive, opened: a.course.opened }
+                : x)));
+            }
+            addedDeck.current = { courseId: course.id, deckId: made.id };
+            into = { ...made, courses: made.courses || [{ courseId: course.id }] } as Module;
+          }
+        }
+        if (!into) throw new Error("There is no deck to put them in.");
+        const inDeck: Module = into;
+        const deckId = inDeck.id;
+        let live = 0;
+        let drafts = 0;
+        let later = 0;
+        for (let i = 0; i < rows.length; i++) {
+          plan.progress(i, rows.length);
+          const row = rows[i];
+          const out = !plan.drafts && rowReady(row, lang);
+          /* Always with a status: a new card sent with none is stored as
+             published, ready or not. */
+          const r: any = await sendOrKeep(rowToCard(row, lang) as Partial<Card>, [deckId], out ? { status: "draft", publish: true } : { status: "draft" });
+          absorbSaved(r);
+          saved.push(row.id);
+          if (r && r.kept) later += 1;
+          else if (out) live += 1;
+          else drafts += 1;
+          if (r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === deckId || d.title === inDeck.title))) {
+            return { saved, error: lockedNote(new Set([inDeck.title])) };
+          }
+        }
+        plan.progress(rows.length, rows.length);
+        /* Done: the deck, and what reached students. */
+        const where = course || courses.find((c) => (inDeck.courses || []).some((l) => l.courseId === c.id));
+        const waitsForUnit = !!where && isPathUnit(inDeck) && !isLiveIn(where, deckId);
+        const said = plan.drafts
+          ? `${plural(drafts + later, "card")} saved as drafts.`
+          : live
+            ? `${plural(live, "card")} ${waitsForUnit
+              ? `published. Students get them once ${inDeck.title} is open.`
+              : `${live === 1 ? "is" : "are"} live in ${where ? where.title : inDeck.title}.`}${drafts ? ` ${plural(drafts, "draft")}.` : ""}`
+            : `${plural(drafts, "card")} saved as drafts.`;
+        addedDeck.current = null;
+        setAddingCards(null);
+        if (isPathUnit(inDeck) && where) setUnitCourse(where.id);
+        setOpenModule(deckId);
+        snack(later ? `${said} ${later === 1 ? "1 card goes" : `${later} cards go`} when you're back online.` : said, "good");
+        return { saved };
+      } catch (e) {
+        const offline = String((e as Error)?.message) === "offline" || noConnection(e);
+        return { saved, error: offline ? "offline" : API.explain(e) };
+      }
+    };
+    return (
+      <AddCardsScreen
+        key={keyFor}
+        lang={lang}
+        handle={account.handle}
+        keyFor={keyFor}
+        newDeck={newDeck}
+        onBack={() => setAddingCards(null)}
+        onSave={saveAll}
+      />
+    );
+  }
+
   /* ---- an open deck takes over the screen, showing its cards the same
          way the Cards tab does ---- */
   if (openModule) {
@@ -10701,6 +11568,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
 
     /* A new card made from the deck's screen goes straight into it. */
     const newCard = () => setMaking({ decks: [d.id], lang: (langOfModule(d) || {}).id });
+    /* Add several cards (0.786): not in a personal set, nor My space, nor
+       a deck whose cards are fixed. */
+    const manyHere = !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
     /* A path unit's page (0.740, the owner's choice): it says where the
        unit stands in each course whose path holds it, and each of those
        rows opens the course, where the unit is published, put in order
@@ -10708,7 +11578,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        carried it, are gone (see DECISIONS.md, "The audit round"). */
     const unitCourses = isPathUnit(d) ? courses.filter((x) => (x.path || []).includes(d.id)) : [];
     const openCourse = (id: string) => {
-      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
+      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
       setCourseView(id);
     };
     /* Read and edited on one screen, as a card is: what is shown is the
@@ -10761,7 +11631,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -10811,6 +11681,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   ) : null}
                 </div>
               )}
+              {/* Try it as a student (0.787): a few questions over what
+                  this module's students get, as they get it. */}
+              {!editing && onTryStudent && !d.personal && (() => {
+                const via = courses.filter((c) => (d.courses || []).some((l) => l.courseId === c.id) || (c.path || []).includes(d.id));
+                const n = studentCards([d], via).length;
+                const shownCourse = (unitCourse && via.find((c) => c.id === unitCourse)) || via[0];
+                return (
+                  <div className="at-trystudent" data-el="try-student">
+                    <Button size="sm" icon="play" disabled={!n || !!busy}
+                      onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
+                      Practise as a student
+                    </Button>
+                    {!n && <Help>Publish a card first.</Help>}
+                  </div>
+                );
+              })()}
               {editing ? (
                 <>
                   <Field label={`${KindW} name`}>
@@ -10910,6 +11796,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 <Icon name="add" size={17} />
                 Add existing cards
               </button>
+              {manyHere && (
+                <button type="button" className="at-deckadd at-addwide" disabled={!!busy} onClick={() => setAddingCards({ deckId: d.id })}>
+                  <Icon name="add" size={17} />
+                  Add several cards
+                </button>
+              )}
             </div>
           ) : undefined}
           match={matchEntry}
@@ -11068,6 +11960,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 onClick={() => { setAddingHow(false); newCard(); }} />
               <SheetAction icon="cards" label="Add existing cards" note="Choose from your other cards"
                 onClick={() => { setAddingHow(false); openAdding(d); }} />
+              {manyHere && (
+                <SheetAction icon="add" label="Add several cards" note="Write a list of new cards, then check and publish them"
+                  onClick={() => { setAddingHow(false); setAddingCards({ deckId: d.id }); }} />
+              )}
             </div>
           </PickSheet>
         )}
@@ -11239,7 +12135,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         title={c.title}
         scrollKey={c.id}
         className="cardform named"
-        onBack={() => { setCourseDraft(null); setCourseView(null); }}
+        onBack={() => { setCourseDraft(null); setCourseView(null); setInviting(null); }}
         /* An administrator renames it from the three dots, where a module
            is renamed; a teacher who is not one sees no dots. */
         action={(account.admin || account.orgAdmin) ? (
@@ -11261,6 +12157,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   <span className="at-formline">{`Course · ${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
                 </div>
               ) : null}
+              {/* Try it as a student (0.787): over every deck of the course
+                  that reaches its students. */}
+              {courseDraft === null && onTryStudent && (() => {
+                const n = studentCards(courseModules, [c]).length;
+                return (
+                  <div className="at-trystudent" data-el="try-student">
+                    <Button size="sm" icon="play" disabled={!n || !!busy}
+                      onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
+                      Practise as a student
+                    </Button>
+                    {!n && <Help>Publish a card first.</Help>}
+                  </div>
+                );
+              })()}
               {courseDraft !== null ? (() => {
                 const title = courseDraft.trim();
                 const ok = !!title && title !== c.title && !busy;
@@ -11387,6 +12297,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   await refresh(true);
                 })}
                 onToggle={toggleModule}
+                onAddCards={c.language ? () => setAddingCards({ courseId: c.id }) : undefined}
                 onCreateDeck={(title) => run(async () => {
                   const r = await API.createModule(title, "", c.language as LangId);
                   if (!(r && r.deck && r.deck.id)) return;
@@ -11425,6 +12336,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   8a; on the Course tab until then). The teacher code hands
                   over control of the material, so who holds it is the
                   administrator's decision to make, in the admin space. */}
+              {/* Invite your class (0.788): the link, to share, and the
+                  names as they join, on a screen of its own. */}
+              <div className="at-invitestart">
+                <Button variant="primary" wide icon="upload" data-el="invite-open" onClick={() => setInviting(c.id)}>Invite your class</Button>
+              </div>
               <CodeBox label="Student code" code={c.code} hint="Share this with a class so they can join." />
               {people("Teachers", c.teachers, "Nobody yet.")}
               {people("Students", c.students, (
@@ -11451,6 +12367,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
             )}
             </>)} />
+            {inviting === c.id && (
+              <InviteClass
+                course={c}
+                slug={(account.org && typeof account.org === "object" && account.org.slug) || (typeof window === "undefined" ? "" : window.location.pathname.split("/")[1] || "")}
+                refresh={backgroundRefresh}
+                onClose={() => setInviting(null)}
+                onInvited={onInvited ? () => onInvited(c.id) : undefined}
+              />
+            )}
       </Screen>
     );
   }
@@ -11506,6 +12431,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               Home since 0.693 (the owner's 5a), with its count on Home's
               button in the bar. */}
           {kindSheet}
+          {/* Invite your class opened from First steps (0.793): over Home,
+              with no course screen under it. */}
+          {inviting && !courseView && (() => {
+            const c = courses.find((x) => x.id === inviting);
+            return c ? (
+              <InviteClass
+                course={c}
+                slug={(account.org && typeof account.org === "object" && account.org.slug) || (typeof window === "undefined" ? "" : window.location.pathname.split("/")[1] || "")}
+                refresh={backgroundRefresh}
+                onClose={() => setInviting(null)}
+                onInvited={onInvited ? () => onInvited(c.id) : undefined}
+              />
+            ) : null;
+          })()}
           {splitting && (
             <MeaningSplits
               cards={twoMeanings}
@@ -11558,7 +12497,35 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               busy={busy}
               error={error}
               /* No To do until there is a course to teach (0.695). */
-              top={todo && onCourses.length ? (
+              top={(stepsMode !== "none" && stepCourse && steps) || (todo && onCourses.length) ? (
+                <>
+                {stepsMode !== "none" && stepCourse && steps ? (
+                  <FirstStepsBlock
+                    name={String(account.displayName || "").trim().split(/\s+/)[0] || ""}
+                    mode={stepsMode}
+                    done={steps.done}
+                    step3Open={steps.step3Open}
+                    onHide={() => onHideFirstSteps && onHideFirstSteps()}
+                    onStep={(n) => {
+                      const c = stepCourse;
+                      setSide("space");
+                      if (n === 2) {
+                        /* Into the course's one deck while it is empty, else a new deck. */
+                        const decks = stepModules.filter((d) => !isPathUnit(d) && !d.set);
+                        const only = decks.length === 1 && stepModules.length === 1 && !(decks[0].cardIds || []).length ? decks[0] : null;
+                        setAddingCards(only ? { deckId: only.id, courseId: c.id } : { courseId: c.id });
+                      } else if (n === 3) {
+                        if (steps.step3Open) tryStudent(stepModules, [c], { tab: "courses" }, c);
+                      } else {
+                        /* Over Home itself (0.793), so back comes straight
+                           back here rather than to the course. */
+                        setInviting(c.id);
+                      }
+                    }}
+                  />
+                ) : null}
+                {/* Not while First steps show (0.792): one list of what to do at a time. */}
+                {todo && onCourses.length && stepsMode !== "list" ? (
                 <TodoSection
                   items={todo}
                   actionsOf={(item) => {
@@ -11581,13 +12548,18 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       ];
                     if (item.key === "meanings")
                       return [{ label: "Review", onClick: () => setSplitting(true) }];
+                    /* Both straight to Add cards (0.786): a deck made for
+                       the course, or the deck it has filled. */
                     if (item.key.startsWith("start:")) {
                       const c = onCourses.find((x) => x.id === item.course);
-                      return [{ label: "Create a module", onClick: () => {
+                      return [{ label: "Add cards", onClick: () => {
                         setSide("space");
-                        setNewKind("deck");
-                        setNamingFor(c || null);
-                        setChoosingKind(true);
+                        if (c && c.language) setAddingCards({ courseId: c.id });
+                        else {
+                          setNewKind("deck");
+                          setNamingFor(c || null);
+                          setChoosingKind(true);
+                        }
                       } }];
                     }
                     if (item.module) {
@@ -11595,12 +12567,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                       return [{ label: "Add cards", onClick: () => {
                         const d = allModules.find((x) => x.id === m);
                         if (d && isPathUnit(d)) setUnitCourse(item.course || null);
-                        setOpenModule(m);
+                        setSide("space");
+                        setAddingCards({ deckId: m, courseId: item.course });
                       } }];
                     }
                     return [];
                   }}
                 />
+                ) : null}
+                </>
               ) : null}
               emptyLead={courses.length ? "None of your courses is in the languages switched on. The language button at the top brings the others back." : undefined}
               /* Join as a button at the foot of My courses and a panel

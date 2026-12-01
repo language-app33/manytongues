@@ -374,6 +374,9 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
+import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
+import type { Kept as FirstStepsKept } from "./first-steps.ts";
+import { KEPT_PREFIX as ADD_CARDS_PREFIX } from "./add-cards.ts";
 import { allMapped, counts, ofSkill, skillOf, WORD_SKILL_MAP } from "./word-skills.ts";
 import type { Skill } from "./word-skills.ts";
 import type { CoursePractice } from "./course-practice.ts";
@@ -923,6 +926,8 @@ import {
  */
 const TRYING = API.tryingSpace();
 const TRIAL = API.trialSuffix(TRYING);
+/* The most questions Try it as a student asks (0.787). */
+const TRY_AS_STUDENT = 8;
 const MAIN_KEY = "arabic-trainer-v3";
 const KEY = MAIN_KEY + TRIAL;
 /* Somebody's practice, set aside on this device when they log out, until
@@ -9995,7 +10000,7 @@ function MeaningTap({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers }: {
+function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers, opened = null, onOpen = null, saidOnTap = false }: {
   card: any;
   lines: any[];
   lang: Lang;
@@ -10003,7 +10008,49 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   meanings?: boolean;
   said?: boolean;
   numbers?: Record<string, number>;
+  /* Reading a scene with its help behind a tap (0.794): the lines whose
+     English the reader has opened, and how they open or close some. A
+     line is tapped as a whole — its words included — and the tap also
+     puts its harakat back, so a word has one tap and not two. A text's
+     paragraph opens every sentence of it at once. */
+  opened?: Set<string> | null;
+  onOpen?: ((ids: string[], open: boolean) => void) | null;
+  /* The pronunciation waits behind the same tap — a text's sentence met
+     for the first time — rather than having a button of its own. */
+  saidOnTap?: boolean;
 }) {
+  const marks = useContext(MarksShown);
+  const english = englishModeFor(card.id) !== "hidden";
+  const helpOf = (l: any) => (english && !!l.en) || (saidOnTap && !!l.lat);
+  const isOpen = (ls: any[]) => !!opened && ls.length > 0 && ls.every((l) => opened.has(l.id));
+  /* What a tap does, or null where there is nothing behind one. */
+  const tapFor = (ls: any[]) => {
+    if (!onOpen || !ls.some(helpOf)) return null;
+    const open = isOpen(ls);
+    const flip = () => {
+      if (!open && marks.lend && marks.lang && marks.lang.id === lang.id) {
+        for (const l of ls) for (const p of piecesOf(shownAlternatives(l.ar), lang)) if (p.key) marks.lend(p.key);
+      }
+      onOpen(ls.map((l) => l.id), !open);
+    };
+    return {
+      role: "button",
+      tabIndex: 0,
+      "aria-expanded": open,
+      className: " tappable",
+      /* A recording's own button plays; it does not open the line. */
+      onClick: (e: React.MouseEvent) => {
+        if ((e.target as Element).closest("button, audio")) return;
+        flip();
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if ((e.target as Element).closest("button, audio")) return;
+        e.preventDefault();
+        flip();
+      },
+    };
+  };
   /*
    * A text reads as prose: one paragraph of its sentences, in order, with
    * nobody's name over any of them — and the pronunciation and the meaning,
@@ -10014,19 +10061,24 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   if (isText(card)) {
     const join = (field: "ar" | "lat" | "en") => proseOf(lines, field);
     const heard = lines.filter((l) => (l.recs || []).length > 0);
+    const tap = tapFor(lines);
+    const open = isOpen(lines);
+    const { className: tapClass = "", ...tapProps } = tap || {};
     return (
       <div className="at-scene prose" data-el="scene">
-        <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
-        {said && join("lat") && (
-          <p className="at-scenemeaning" data-el="scene-text-said">
-            {join("lat")}
-          </p>
-        )}
-        {meanings && join("en") && englishModeFor(card.id) !== "hidden" && (
-          <p className="at-scenemeaning" data-el="scene-text-meaning">
-            {join("en")}
-          </p>
-        )}
+        <div className={`at-scenetext${tapClass}`} {...tapProps}>
+          <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+          {(said || (saidOnTap && open)) && join("lat") && (
+            <p className="at-scenemeaning" data-el="scene-text-said">
+              {join("lat")}
+            </p>
+          )}
+          {(meanings || open) && join("en") && english && (
+            <p className="at-scenemeaning" data-el="scene-text-meaning">
+              {join("en")}
+            </p>
+          )}
+        </div>
         {heard.length > 0 && (
           <div className="at-row" data-el="scene-text-recordings">
             {heard.map((l) => (
@@ -10044,6 +10096,9 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     <div className={`at-scene${isTwoSided(card) ? " sided" : ""}`} data-el="scene">
       {lines.map((line) => {
         const n = numbers && numbers[line.id];
+        const tap = line.id === blankId ? null : tapFor([line]);
+        const open = isOpen([line]);
+        const { className: tapClass = "", ...tapProps } = tap || {};
         return (
           <div
             className={`at-sceneline${sideClass(card, line)}${line.id === blankId ? " asked" : ""}`}
@@ -10054,7 +10109,7 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               {n ? `${n}. ` : ""}
               {speakerName(card, line.who || 0)}
             </span>
-            <div className="at-scenesaid">
+            <div className={`at-scenesaid${tapClass}${open ? " open" : ""}`} {...tapProps}>
               {line.id === blankId ? (
                 <p className="at-sceneblank" data-el="scene-turn">
                   <span className="at-blankrule" />
@@ -10062,12 +10117,12 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               ) : (
                 <Arabic text={line.ar} kind="phrase" lang={lang} name="scene-line-text" run="sentence" />
               )}
-              {said && line.lat && (
+              {(said || (saidOnTap && open)) && line.lat && (
                 <p className="at-scenemeaning" data-el="scene-line-said">
                   {line.lat}
                 </p>
               )}
-              {meanings && line.en && englishModeFor(card.id) !== "hidden" && (
+              {(meanings || open) && line.en && english && (
                 <p className="at-scenemeaning" data-el="scene-line-meaning">
                   {asMeaning(line.en)}
                 </p>
@@ -11305,7 +11360,10 @@ function forgetTeaches() {
     const gone: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith(TEACHES_PREFIX) || k === "arabic-trainer-teaches" || k === TEACHES_IN_KEY)) gone.push(k);
+      /* And a teacher's first steps and Add cards lists (0.789): whoever
+         signs in next is not them. */
+      if (k && (k.startsWith(TEACHES_PREFIX) || k === "arabic-trainer-teaches" || k === TEACHES_IN_KEY ||
+        k.startsWith(FIRST_STEPS_PREFIX) || k.startsWith(ADD_CARDS_PREFIX))) gone.push(k);
     }
     for (const k of gone) localStorage.removeItem(k);
   } catch (e) {
@@ -11641,6 +11699,43 @@ export default function ArabicTrainer() {
      everyone else in their own. Named once, so the corner menu and
      Teaching cannot disagree about it. */
   const shownSpace = account && account.admin && addressSpace ? addressSpace : accountOrg || null;
+  /*
+   * First steps on Teaching's Home (0.789): what this device remembers of
+   * them, per account and space, and whether "Show first steps" brought
+   * them back. Held here, above both Teaching and the You menu, which
+   * both act on them. Kept in memory as well, so a device that will not
+   * store them still ticks for as long as the app is open.
+   */
+  const stepsHandle = account ? account.handle : "";
+  const stepsKey = firstStepsKey((shownSpace && (shownSpace as { id?: string }).id) || "", TRIAL);
+  const stepsMem = useRef<Record<string, Partial<FirstStepsKept>>>({});
+  const [stepsBump, setStepsBump] = useState(0);
+  const firstSteps: FirstStepsKept = useMemo(() => {
+    let kept: FirstStepsKept = { handle: stepsHandle };
+    try {
+      kept = readFirstSteps(localStorage.getItem(stepsKey), stepsHandle);
+    } catch {
+      /* No storage: what is in memory below is all there is. */
+    }
+    return { ...kept, ...(stepsMem.current[`${stepsKey}|${stepsHandle}`] || {}), handle: stepsHandle };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepsKey, stepsHandle, stepsBump]);
+  const patchSteps = useCallback((patch: Partial<FirstStepsKept>) => {
+    if (!stepsHandle) return;
+    const id = `${stepsKey}|${stepsHandle}`;
+    stepsMem.current[id] = { ...(stepsMem.current[id] || {}), ...patch };
+    try {
+      const now = readFirstSteps(localStorage.getItem(stepsKey), stepsHandle);
+      localStorage.setItem(stepsKey, JSON.stringify({ ...now, ...patch, handle: stepsHandle }));
+    } catch {
+      /* Private browsing, or no room: kept in memory for this visit. */
+    }
+    setStepsBump((n) => n + 1);
+  }, [stepsKey, stepsHandle]);
+  const [stepsForced, setStepsForced] = useState(false);
+  /* What Teaching says of them, for the You menu: whether there is a
+     course to have steps for, and whether the list is on screen. */
+  const [stepsShown, setStepsShown] = useState<{ hasCourse: boolean; showing: boolean }>({ hasCourse: false, showing: false });
   const [inviteSetAside, setInviteSetAside] = useState(false);
   /* Joining another space from its invitation (memberships). */
   const [joinBusy, setJoinBusy] = useState(false);
@@ -11651,14 +11746,27 @@ export default function ArabicTrainer() {
     !inviteSetAside && !!account && !account.admin && !!accountOrg && !!address.join &&
     !!addressSpace && !accountOrgs.some((o) => o.id === addressSpace.id);
   const accountOrgIds = accountOrgs.map((o) => o.id).join(" ");
+  /* A course's invite link followed by someone already in its space
+     (0.788): joined here, through the same door as the Join a course sheet
+     — see followInvite, set further down where that door is. */
+  const followInvite = useRef<(code: string) => Promise<void>>(async () => {});
+  const followedInvite = useRef("");
   useEffect(() => {
-    /* An invitation to a space you are already in has nothing left to do. */
+    /* An invitation to a space you are already in has nothing left to do
+       but the course in it, if it names one. */
     if (!address.join || !addressSpace || !accountOrgIds.split(" ").includes(addressSpace.id)) return;
     const q = new URLSearchParams(window.location.search);
     if (!q.has("join")) return;
-    q.delete("join");
-    const rest = q.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    const code = address.join;
+    const clear = () => {
+      const now = new URLSearchParams(window.location.search);
+      now.delete("join");
+      const rest = now.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    };
+    if (followedInvite.current === code) return;
+    followedInvite.current = code;
+    void followInvite.current(code).finally(clear);
   }, [address.join, addressSpace, accountOrgIds]);
   useEffect(() => {
     if (!account || account.admin || !accountOrg || !accountOrg.slug || strayInvite) return;
@@ -12080,7 +12188,15 @@ export default function ArabicTrainer() {
      and needing to be told what it means — and a reader often wants one
      without the other. Cleared with everything else between questions. */
   const [showSaid, setShowSaid] = useState(false);
-  const [showMeaning, setShowMeaning] = useState(false);
+  /* The lines whose English the reader has tapped open (0.794): one line
+     at a time, rather than the whole scene behind one button. */
+  const [openLines, setOpenLines] = useState<Set<string>>(() => new Set());
+  const openSome = (ids: string[], open: boolean) =>
+    setOpenLines((was) => {
+      const next = new Set(was);
+      for (const id of ids) if (open) next.add(id); else next.delete(id);
+      return next;
+    });
   /* Closed for every new question. Opening it for one card is not a
      standing request to see it for the next twenty. */
   const [leaving, setLeaving] = useState(false);
@@ -13020,9 +13136,17 @@ export default function ArabicTrainer() {
    */
   const [preview, setPreview] = useState<Item[]>([]);
   const [previewModules, setPreviewModules] = useState<Module[]>([]);
+  /* And the course's switches over them, for Try it as a student (0.787):
+     borrowed cards belong to no course, so without this a trial would ask
+     every exercise, including any the course has switched off. */
+  const [previewPractice, setPreviewPractice] = useState<Map<string, (CoursePractice | null)[]> | null>(null);
   /* And where to put the teacher back down afterwards: the card they
      pressed the button on, and the screen they were looking at it from. */
   const [trialBack, setTrialBack] = useState<any>(null);
+  /* Told when a question of Try it as a student is answered (0.787). */
+  const onTriedRef = useRef<(() => void) | null>(null);
+  /* A question of Try it as a student answered ticks its first step (0.789). */
+  onTriedRef.current = firstSteps.tried ? null : () => patchSteps({ tried: true });
   const items = data.items;
   /* Questions answered on a typical recent day, which sizes how many words
      may be in hand — see inHandFor. Read off the log every answer already
@@ -13071,7 +13195,10 @@ export default function ArabicTrainer() {
   /* And which courses each card came through, with their switches — what
      each form may be asked (0.627). First of the indexes, because the rest
      read what a form can be asked and this changes it. */
-  const practiceIndex = useMemo(() => practiceIndexOf(myCourses, courseModules), [myCourses, courseModules]);
+  const practiceIndex = useMemo(() => {
+    const base = practiceIndexOf(myCourses, courseModules);
+    return previewPractice && previewPractice.size ? new Map([...base, ...previewPractice]) : base;
+  }, [myCourses, courseModules, previewPractice]);
   setPracticeIndex(practiceIndex);
 
   /* And the same for where each word turns up. Rebuilt only when the cards
@@ -13707,7 +13834,53 @@ export default function ArabicTrainer() {
   function endTrial() {
     setSession(null);
     setPreview([]);
+    setPreviewModules([]);
+    setPreviewPractice(null);
     setSpace("teach");
+  }
+
+  /*
+   * Try it as a student (0.787, the owner's 6a and 13a): a real session
+   * over a deck's or a course's published cards, of at most eight
+   * questions, built by the builder a learner's own session uses. It is a
+   * trial like the one above — nothing saved, lifted or reported — that
+   * does not end after its first question (`walk`): it runs to the end
+   * screen a student sees, under a strip saying what it is.
+   */
+  function tryAsStudent({ items: material, modules: setModules, practice, back }: {
+    items: Item[];
+    modules?: Module[];
+    /** The course's switches, where it has any. */
+    practice?: CoursePractice | null;
+    back?: any;
+  }): boolean {
+    if (!material.length) return false;
+    const switches = practice ? new Map(material.map((it) => [it.id, [practice] as (CoursePractice | null)[]])) : null;
+    /* In force now, for the build below, as well as from the next drawing on. */
+    if (switches) setPracticeIndex(new Map([...practiceIndex, ...switches]));
+    const built = buildManualSession({
+      items: material, settings, ids: material.map((it) => it.id), mode: "regular", count: TRY_AS_STUDENT, systems,
+    });
+    if (!built.exercises.length) {
+      if (switches) setPracticeIndex(practiceIndex);
+      flash("These cards don't have enough to practise yet");
+      return false;
+    }
+    setPreview(material);
+    setPreviewModules(setModules || []);
+    setPreviewPractice(switches);
+    setTrialBack(back || null);
+    const { again: _none, ...rest } = built as typeof built & { again?: unknown };
+    const cut = { ...rest, exercises: built.exercises.slice(0, TRY_AS_STUDENT), trial: true, walk: true };
+    warmSession(cut);
+    setSession({ ...cut, practice: false, startedAt: now(), endsAt: 0 });
+    setQi(0);
+    setTally(NO_SCORE);
+    setMoved([]);
+    resetExercise();
+    setSpace("learn");
+    setTab("home");
+    return true;
   }
 
   /*
@@ -14180,6 +14353,35 @@ export default function ArabicTrainer() {
     return r;
   };
 
+  /*
+   * The invite link's course (0.788). Not a teacher's own class: a student
+   * code pasted by its teacher would enrol them as a student of their own
+   * course, so that is said and nothing joined. A code that is not a
+   * course's, or a course already joined, passes without a word.
+   */
+  followInvite.current = async (code: string) => {
+    if (!account || account.admin) return;
+    const wanted = code.replace(/\s+/g, "").toLowerCase();
+    let mine: any[] = [];
+    try {
+      const r: any = await API.myCourses();
+      mine = (r && r.courses) || [];
+    } catch {
+      /* Not reachable now: the join below says nothing either if it fails. */
+    }
+    if (mine.some((c) => c && c.teaching && String(c.code || "").toLowerCase() === wanted)) {
+      flash("That's your own class's invite link.", "warn");
+      return;
+    }
+    const had = new Set(mine.map((c) => c && c.id));
+    try {
+      const r: any = await joinWithCode(code);
+      if (r && r.course && r.course.title && !had.has(r.course.id)) flash(`Joined ${r.course.title}.`, "good");
+    } catch {
+      /* Not a course's code, or nothing to join: nothing to say. */
+    }
+  };
+
   /* Fetch, in the background, the recordings a session is about to play.
      Done here on purpose rather than as a side effect of sync, so the first
      sync on a new device no longer downloads every recording in every
@@ -14377,7 +14579,7 @@ export default function ArabicTrainer() {
     setFlaggedNow(false);
     setEasedFor(null);
     setShowSaid(false);
-    setShowMeaning(false);
+    setOpenLines(new Set());
     setHintOpen(null);
     setHintUsed(false);
     setHintAtAnswer(false);
@@ -15015,15 +15217,33 @@ export default function ArabicTrainer() {
    *   miss — `marksLent`, folded into `leaned` below.
    */
   const lentKeys = lentFor.ex === exercise ? lentFor.keys : NO_KEYS;
+  /* Reading a scene through for yourself: a tap on a line opens its
+     English and puts its harakat back together (0.794), and opening the
+     English never made "Yes, all of it" a near miss — so neither does the
+     harakat that come with it. The learner's own answer is the marking. */
+  const selfReadScene = !!dialog && !!spec && spec.answerMode === "self";
   const marksLent = lentKeys.length > 0;
   const marksAway = !!exercise && marksAwayFor === exercise;
   /* Right, but with something on the screen that did part of it: the
      transliteration that spelt the word, or the marks put back on a word
      that was being read bare. Either is marked as a near miss. */
-  const marksLeaned = marksLent && answerStands && !toldAnswer;
+  const marksLeaned = marksLent && answerStands && !toldAnswer && !selfReadScene;
   /* And how much English this card's courses let a question show — see
      course-practice.ts. Opened behind its tap, it leans the same way. */
   const englishMode = englishModeFor(exercise ? String(exercise.id || "") : "");
+  /* The line under the heading of a scene read through, saying what a tap
+     shows (0.794). Nothing when there is nothing behind one: a course with
+     no translation, or a scene written without its English. */
+  const sceneTapHint = (() => {
+    if (!dialog || !whole) return "";
+    const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
+    const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
+    const lat = sentenceMet && shown.some((l) => l && l.lat);
+    if (!en && !lat) return "";
+    const what = en && lat ? "what it means and how it sounds" : en ? "what it means" : "how it sounds";
+    const where = !isText(dialog) ? "a line" : sentenceMet ? "the sentence" : "the text";
+    return `Tap ${where} to see ${what}`;
+  })();
   const meaningOpened = englishMode !== "tap" || meaningFor === exercise;
   const meaningLeaned = englishMode === "tap" && meaningFor === exercise && answerStands && !toldAnswer && !marksLeaned;
   const leaned = toldAnswer || marksLeaned || meaningLeaned;
@@ -15096,8 +15316,12 @@ export default function ArabicTrainer() {
     : spec.promptField === "tense"
     ? (verbTense ? verbTense.places.map((p) => String(p.form.ar || "")).join(" ") : "")
     : String(item.ar || "");
+  /* Not on a scene whose lines open with a tap (0.794): there a word's tap
+     opens its whole line, harakat and English together, and the line under
+     the heading already says to tap. */
   const promptBareNow =
-    !!qLang.marks && !marksTell && !checked && (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
+    !!qLang.marks && !marksTell && !checked && !sceneTapHint &&
+    (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
   /* The tip under it, in the learner's first few sessions with a bare word
      and not after (1b): counted once a session, the first time one shows. */
   const sessionToken = session && session.exercises ? session.exercises[0] || null : null;
@@ -15542,7 +15766,8 @@ export default function ArabicTrainer() {
    */
   useEffect(() => {
     if (!session || !session.exercises) return;
-    const next = requeueUnaskable(session.exercises, qi, items, settings, session.backups);
+    /* A trial's cards are borrowed, and are found among what is asked of. */
+    const next = requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups);
     /* Nothing changed: the common case, and it must not churn the session
        object or the question on screen. Asked question by question, since a
        swap or a backup standing in keeps the length the same. */
@@ -15580,7 +15805,7 @@ export default function ArabicTrainer() {
     setListenOff(until);
     saveListenOff(until);
 
-    const next = session ? requeueUnaskable(session.exercises, qi, items, settings, session.backups) : [];
+    const next = session ? requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups) : [];
     if (next.length <= qi) {
       /* Every card left needs sound. Ending here is honest — running the
          queue out would show "Session complete" over a session that was
@@ -16091,13 +16316,25 @@ export default function ArabicTrainer() {
      * to do, so the screen that said so was one tap between the answer
      * and the card it was about.
      */
-    if (session && session.trial) {
+    if (session && session.trial && !session.walk) {
       endTrial();
       sfx("complete");
       return;
     }
     if (!checked) return;
     continuedAt.current = { q: exercise, at: qi };
+    /* Try it as a student (0.787): on to the next question, as a student
+       goes, with the score kept for the end screen and nothing else —
+       settle() writes nothing for a trial, and is not asked to. */
+    if (session && session.trial) {
+      const { correct: right } = verdictOf({ checked, toldAnswer: leaned, overridden, skipped, hintAtAnswer });
+      setTally((t) => scoreAnswer(t, exercise, !!right));
+      if (onTriedRef.current) onTriedRef.current();
+      setQi((i) => i + 1);
+      resetExercise();
+      sfx(qi + 1 >= session.exercises.length ? "complete" : "tick");
+      return;
+    }
     const done = settle();
     const correct = done ? done.correct : !!(checked.ok || overridden);
     setQi((i) => i + 1);
@@ -16289,7 +16526,8 @@ export default function ArabicTrainer() {
       if (session.exercises && qi < session.exercises.length) {
         if (session.trial) endTrial();
         else setLeaving(true);
-      } else setSession(null);
+      } else if (session.trial) endTrial();
+      else setSession(null);
     },
     LEVEL_SESSION,
     !!session,
@@ -16917,6 +17155,16 @@ export default function ArabicTrainer() {
               </>
             )}
 
+            {/* Try it as a student (0.787): one slim strip over the whole
+                session, the end screen included, saying what this is and
+                how to stop it. Everything under it is a student's. */}
+            {session && session.walk && (
+              <div className="at-trialstrip" data-el="trial-strip" role="note">
+                <span className="at-trialstriptext">Practising as a student · nothing is recorded</span>
+                <button type="button" className="at-trialstop" onClick={endTrial}>Exit</button>
+              </div>
+            )}
+
             {session && session.learnt && session.learnt.length > 0 && qi === 0 && (
               <Help className="at-learntnote">
                 Already learnt, so not in this session:{" "}
@@ -16943,7 +17191,7 @@ export default function ArabicTrainer() {
                       you are, which is a question nobody asked of a
                       single question — so the trial gets the way out and
                       nothing else. */}
-                  {!session.trial && (
+                  {(!session.trial || session.walk) && (
                     <>
                       {timeLeft !== null ? (
                         <SessionClock
@@ -17130,6 +17378,11 @@ export default function ArabicTrainer() {
                          down in the box with the answering in it. */
                       spec.answerMode === "order" ? null : (
                         <>
+                          {whole && sceneTapHint && (
+                            <p className="at-scenehint" data-el="scene-tap-hint">
+                              {sceneTapHint}
+                            </p>
+                          )}
                           <Scene
                             card={dialog}
                             lang={qLang}
@@ -17143,8 +17396,14 @@ export default function ArabicTrainer() {
                                else one of them is the answer. A sentence
                                met has how it sounds too: it is the first
                                the learner has seen of it. */
-                            meanings={!!spec.intro || (whole && showMeaning)}
-                            said={sentenceMet || (whole && showSaid)}
+                            said={whole && !spec.intro && showSaid}
+                            /* The English waits behind a tap on each line,
+                               on the read-through as on reading it through
+                               for yourself (0.794); a sentence met has how
+                               it sounds behind the same tap. */
+                            opened={whole ? openLines : null}
+                            onOpen={whole ? openSome : null}
+                            saidOnTap={sentenceMet}
                           />
                           {/* Taken when they are needed rather than given.
                               The script alone is the exercise; each of
@@ -17160,15 +17419,6 @@ export default function ArabicTrainer() {
                               >
                                 {showSaid ? "Hide" : "Show"} the {qLang.translitLabel.toLowerCase()}
                               </Button>
-                              {englishMode !== "hidden" && (
-                              <Button
-                                  size="sm"
-                                  data-el="reveal-meaning"
-                                  onClick={() => setShowMeaning((v) => !v)}
-                                >
-                                  {showMeaning ? "Hide" : "Show"} the meaning
-                                </Button>
-                              )}
                             </div>
                           )}
                         </>
@@ -18116,11 +18366,10 @@ export default function ArabicTrainer() {
               </>
             )}
 
-            {/* A trial never reaches here: answering its one question
-                puts the teacher back on the card it was about, which is
-                where they were going anyway. There is no score to show
-                them and no schedule to report on, so the screen that used
-                to say as much was a tap between the answer and the card. */}
+            {/* A one-question trial never reaches here: answering it puts
+                the teacher back on the card it was about, which is where
+                they were going anyway. Try it as a student does (0.787):
+                the end a student sees, with one way back to teaching. */}
             {session && !exercise && (
               <div className="at-card">
                 <p className="at-eyebrow">{practice ? "Practice done" : "Session complete"}</p>
@@ -18155,6 +18404,13 @@ export default function ArabicTrainer() {
                 <WhatMoved moved={moved} items={items} settings={settings} />
                 {/* Another session started exactly as this one was, on top
                     and full width, with the way out under it (0.656). */}
+                {session.trial ? (
+                  <div className="at-stack">
+                    <Button variant="primary" data-el="back-to-teaching" onClick={endTrial}>
+                      Back to teaching
+                    </Button>
+                  </div>
+                ) : (
                 <div className="at-stack">
                   {canKeepGoing && (
                     <Button variant="primary" data-el="keep-going-button" onClick={() => startAgain(session.again)}>
@@ -18165,6 +18421,7 @@ export default function ArabicTrainer() {
                     Done
                   </Button>
                 </div>
+                )}
               </div>
             )}
           </>
@@ -18348,6 +18605,16 @@ export default function ArabicTrainer() {
               langsOff={teachLangsOff}
               onLangChoices={reportTeachChoices}
               onTry={tryExercise}
+              onTryStudent={tryAsStudent}
+              onInvited={() => { if (!firstSteps.invited) patchSteps({ invited: true }); }}
+              firstSteps={firstSteps}
+              firstStepsForced={stepsForced}
+              onFirstSteps={patchSteps}
+              onHideFirstSteps={() => {
+                setStepsForced(false);
+                patchSteps({ hidden: true });
+              }}
+              onFirstStepsShown={setStepsShown}
               /* Read once, as this mounts. Cleared on the way out so that
                  opening Teaching again tomorrow is opening Teaching, not
                  reopening whatever was last tried. */
@@ -18622,6 +18889,12 @@ export default function ArabicTrainer() {
             }
             onSettings={() => setScreen("settings")}
             onGuide={() => setScreen("guide")}
+            onShowFirstSteps={space === "teach" && stepsShown.hasCourse && !stepsShown.showing
+              ? () => {
+                patchSteps({ hidden: false });
+                setStepsForced(true);
+              }
+              : undefined}
             onFeedback={account ? () => setSharing(true) : undefined}
           />
         </div>
@@ -22353,7 +22626,7 @@ function AppVersion() {
   );
 }
 
-function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSettings, onGuide, onFeedback, spaceShown }: {
+function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSettings, onGuide, onShowFirstSteps, onFeedback, spaceShown }: {
   account: User | null;
   /** The space you are in, as one quiet line at the top (0.543, 0.576),
       for somebody with no line at the top of the page to say it. */
@@ -22369,6 +22642,8 @@ function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSett
   onCourses?: () => void;
   onSettings: () => void;
   onGuide: () => void;
+  /** Teaching's first steps brought back to Home (0.789), where they are hidden or done. */
+  onShowFirstSteps?: () => void;
   /** Share feedback about the app (0.552), for anyone signed in. */
   onFeedback?: () => void;
 }) {
@@ -22444,6 +22719,21 @@ function CornerMenu({ account, syncState, syncNote, onSyncNow, onCourses, onSett
             </span>
             <span className="at-clinetext">How it works</span>
           </button>
+          {onShowFirstSteps && (
+            <button
+              className="at-cline at-cbig"
+              data-el="show-first-steps"
+              onClick={() => {
+                setOpen(false);
+                onShowFirstSteps();
+              }}
+            >
+              <span className="at-cico">
+                <Icon name="check" size={22} />
+              </span>
+              <span className="at-clinetext">Show first steps</span>
+            </button>
+          )}
           {onFeedback && (
             <button
               className="at-cline at-cbig"

@@ -128,6 +128,11 @@ const madeModules = [];
 /** @type {Map<string, { etag: string, data: any }>} */
 const remoteDocs = new Map(); // token -> {etag, data}
 const account = { handle: "sara-4f2a", displayName: "Sara", key: "amber-cedar-harbour-lantern-1a2b", admin: false };
+/* The walks of Home's To do are walks of a teacher who has hidden First
+   steps (0.792: while they show, To do is not drawn). Their own walk
+   clears this, and puts it back after. */
+const FIRST_STEPS_KEY = "arabic-trainer:first-steps:main";
+const hideFirstSteps = () => localStorage.setItem(FIRST_STEPS_KEY, JSON.stringify({ handle: account.handle, seen: true, hidden: true }));
 /* Two meanings, in the convention every card uses for them: both are right
    when the question is what the word means, and one of them is the question
    when the word is what is being asked for. */
@@ -348,6 +353,13 @@ let teacherSets = false;
 /* 0.733's walks: one card a draft, for its badge on a tile and a row; and
    a teacher with nothing waiting, for To do's slim caught-up band. */
 let draftOne = false;
+/* Every teacher card a draft (0.787): nothing reaches students. */
+let allDraft = false;
+/* Who has joined the stub's course, by handle (0.788). */
+/** @type {string[]} */
+let joinedStudents = [];
+/* A teacher with one course and nothing in it (0.789). */
+let emptyTeacher = false;
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -376,6 +388,8 @@ let whoamiAs = null;
 /** @type {Map<string, any>} */
 const whoamiKeys = new Map();
 /* Saves the stub takes, where a walk turns them on — see save-card below. */
+/* What Admin's overview answers, for the Admin course screen (0.785). */
+let adminOverviewReply = /** @type {any} */ (null);
 let takeSaves = false;
 /* A walk's own answer to a save, where it needs the server to fail, be
    unreachable or refuse (0.580): a function of the request, or null. */
@@ -534,6 +548,8 @@ const fakeFetch = async (input, opts = {}) => {
        course hands out, which is what makes them worth trying an exercise
        on: one has a recording and one does not, and one is a phrase that
        teaches the other. */
+    if (action === "admin-overview" && adminOverviewReply) return json(adminOverviewReply);
+    if (action === "deck-cards" && adminOverviewReply) return json({ ok: true, version: 1, cards: [] });
     /* A course's exercises chosen (0.708): saved as asked, and handed back. */
     if (action === "set-course-practice") {
       const body = JSON.parse(opts.body || "{}");
@@ -586,10 +602,13 @@ const fakeFetch = async (input, opts = {}) => {
       return json({
         ok: true,
         courses: [
-          { id: "c1", title: "Arabic 101", language: "ar-PS", decks: ["d1"], students: [], teachers: [account.handle], role: "teacher" },
+          { id: "c1", title: "Arabic 101", language: "ar-PS", decks: ["d1"], students: joinedStudents.slice(), teachers: [account.handle], role: "teacher",
+            code: "cobalt-opal-77d9", people: Object.fromEntries(joinedStudents.map((h) => [h, h === "rana-1" ? "Rana Khoury" : h])) },
         ],
       });
     }
+    if (action === "my-decks" && emptyTeacher) return json({ ok: true, decks: [] });
+    if (action === "my-cards" && emptyTeacher) return json({ ok: true, cards: [] });
     if (action === "my-decks") {
       return json({
         ok: true,
@@ -614,7 +633,7 @@ const fakeFetch = async (input, opts = {}) => {
     if (action === "my-cards") {
       return json({
         ok: true,
-        cards: [
+        cards: /** @type {any[]} */ ([
           { ...card, decks: teacherSets ? ["d1", "d4"] : ["d1"] },
           /* A person in the personal set, a picture and a name (0.634). */
           ...(teacherSets ? [{ id: "k777777777777", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d5"],
@@ -631,7 +650,7 @@ const fakeFetch = async (input, opts = {}) => {
           { ...toEat, decks: [] },
           { ...oldName, decks: [] },
           ...(teachesTwo ? [{ ...viTeach, decks: [] }] : []),
-        ],
+        ]).map((c) => (allDraft ? { ...c, status: "draft" } : c)),
       });
     }
     /* Which parts of the numbers a deck holds, as the screen saved them. */
@@ -832,6 +851,7 @@ const dayLater = (s) =>
 /* ---- what the device held before this build: a signed-in account and a
    document from an older build carrying its own private sync key ---- */
 localStorage.setItem("arabic-account", JSON.stringify(account));
+hideFirstSteps();
 /* And it has been opened before, in Learning: a device with no answer yet
    about whether its person teaches moves to Teaching when the first answer
    says so (0.706), and the walks below start in Learning. The walk of a
@@ -4091,11 +4111,30 @@ check("no console errors during the session", errors.length === 0, errors.slice(
       !document.querySelector('[data-el="dont-know-button"]') &&
       !document.querySelector('[data-el="answer-input"]'),
     `${instruction()} / ${(checkBtn() || {}).textContent || "no button"}`);
-  check("the read-through shows every line, with who said it and what it means",
+  check("the read-through shows every line with who said it, and no English yet",
     document.querySelectorAll('[data-el="scene-line"]').length === 4 &&
-      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4 &&
+      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0 &&
       /Layla/.test(document.body.textContent || ""),
-    `${document.querySelectorAll('[data-el="scene-line"]').length} lines shown`);
+    `${document.querySelectorAll('[data-el="scene-line"]').length} lines shown, ${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings`);
+  /* The English is a tap on a line away, one line at a time (0.794), and
+     a line under the heading says so. */
+  check("a line under the heading says what tapping a line does",
+    /Tap a line to see what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
+    (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
+  {
+    const taps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+    click(taps()[1]);
+    await sleep(80);
+    const one = document.querySelectorAll('[data-el="scene-line-meaning"]').length;
+    const which = (taps()[1].querySelector('[data-el="scene-line-meaning"]') || {}).textContent || "";
+    check("tapping a line opens its English and only its own",
+      one === 1 && which.trim().length > 0, `${one} open: ${which}`);
+    click(taps()[1]);
+    await sleep(80);
+    check("and tapping it again closes it",
+      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
+      `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} still open`);
+  }
   check("and the way on says what it is", /read it/i.test((checkBtn() || {}).textContent || ""),
     (checkBtn() || {}).textContent || "no button");
   /* Two people, one down each side, so whose turn it is is seen rather
@@ -4157,9 +4196,15 @@ check("no console errors during the session", errors.length === 0, errors.slice(
           document.querySelectorAll('[data-el="scene-line-said"]').length === 0 &&
           document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings up front`);
-      click(document.querySelector('[data-el="reveal-meaning"]'));
-      await sleep(120);
-      check("and the meaning is a tap away",
+      check("its English is a tap on a line, not a button for the whole scene",
+        !document.querySelector('[data-el="reveal-meaning"]') && !!document.querySelector('[data-el="scene-tap-hint"]'),
+        (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
+      for (const el of [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded="false"]')]) {
+        click(el);
+        await sleep(40);
+      }
+      await sleep(80);
+      check("and every line opens its own",
         document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} shown`);
       click(document.querySelector('[data-el="reveal-said"]'));
@@ -10521,8 +10566,8 @@ const openPronounTables = async () => {
     const rows = () => [...(sheet() ? sheet().querySelectorAll(".at-sheetact b") : [])].map((b) => (b.textContent || "").trim());
     check("the green + opens a panel headed with the deck's name in quotes",
       /^Add to the deck \u201c.+\u201d$/.test(title.trim()), title || "(no panel)");
-    check("and it lists exactly New card and Add existing cards, each with a line saying what it does",
-      rows().join(" | ") === "New card | Add existing cards" &&
+    check("and it lists exactly New card, Add existing cards and Add several cards, each with a line saying what it does",
+      rows().join(" | ") === "New card | Add existing cards | Add several cards" &&
         [...sheet().querySelectorAll(".at-sheetact")].every((r) => !!r.querySelector("i") && !!r.querySelector(".at-sheetactico")),
       rows().join(" | ") || "(no rows)");
     click([...sheet().querySelectorAll(".at-sheetact")][0]);
@@ -11743,6 +11788,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   localStorage.clear();
   remoteDocs.clear();
+  hideFirstSteps();
 
   const host5 = document.createElement("div");
   document.body.appendChild(host5);
@@ -12506,7 +12552,7 @@ const openPronounTables = async () => {
 
   materialQuiet = true;
   /* What the sentences were introduced as, before their first question. */
-  /** @type {{ instruction: string, scene: string, meaning: string }[]} */
+  /** @type {{ instruction: string, scene: string, meaning: string, said: string, shut: string, hint: string }[]} */
   const introduced = [];
   /* The session may open on something else about the text — a sentence
      met before its first question, or another question about it — so it
@@ -12519,10 +12565,18 @@ const openPronounTables = async () => {
       if (wanted.test(text(host.querySelector(".at-instruction")))) return true;
       const read = button(/^I.ve read it$/);
       if (read) {
+        /* The sentence alone at first; its meaning and how it sounds wait
+           behind one tap on it (0.794). */
+        const shut = text(host.querySelector('[data-el="scene-text-meaning"]')) + text(host.querySelector('[data-el="scene-text-said"]'));
+        const hint = text(host.querySelector('[data-el="scene-tap-hint"]'));
+        click(host.querySelector('.at-scenetext[aria-expanded="false"]'));
+        await sleep(60);
         introduced.push({
           instruction: text(host.querySelector(".at-instruction")),
           scene: text(host.querySelector('[data-el="scene-text"]')),
           meaning: text(host.querySelector('[data-el="scene-text-meaning"]')),
+          said: text(host.querySelector('[data-el="scene-text-said"]')),
+          shut, hint,
         });
         click(read);
         await sleep(300);
@@ -12734,10 +12788,17 @@ const openPronounTables = async () => {
   check("and put back, the sentence is whole and only the word is marked",
     glued.filled === "حقوق الإنسان" && glued.after.replace(/\s+/g, " ").includes("جمعية لحقوق الإنسان"), JSON.stringify(glued));
   materialQuiet = false;
-  check("each sentence of a new text is met on its own before it is asked, with its meaning",
+  check("each sentence of a new text is met on its own before it is asked, its meaning a tap away",
     introduced.length > 0 && introduced.every((m) =>
       /Read the sentence/.test(m.instruction) && sentences.includes(m.scene.replace(/\.$/, ""))) &&
       introduced.some((m) => meanings.includes(m.meaning.replace(/\.$/, ""))),
+    JSON.stringify(introduced));
+  check("and nothing but the sentence shows until it is tapped, with a line saying so",
+    introduced.every((m) => m.shut === "" &&
+      /* A sentence written with nothing but its words has nothing behind a
+         tap, and no line saying there is. */
+      (m.meaning || m.said ? /^Tap the sentence to see /.test(m.hint) : m.hint === "")) &&
+      introduced.some((m) => m.hint !== ""),
     JSON.stringify(introduced));
   check("a text with its meanings asks a sentence's meaning, chosen out of four",
     /What does it mean/.test(toMeaning.instruction) && sentences.includes(toMeaning.prompt) &&
@@ -13020,7 +13081,7 @@ const openPronounTables = async () => {
   await sleep(2500);
   const said = (host.textContent || "").replace(/\s+/g, " ");
   check("a teacher's first sign-in on a device opens Teaching's Home, not Learning's",
-    !!host.querySelector(".at-screen.bare") && /My courses/.test(said) && !/Join a course to get started/.test(said),
+    !!host.querySelector(".at-screen.bare") && /Your courses/.test(said) && !/Join a course to get started/.test(said),
     said.slice(0, 200));
   check("and nothing threw on the way", errors.length === before, errors.slice(before, before + 3).join(" | "));
   r.unmount();
@@ -14295,6 +14356,197 @@ const openPronounTables = async () => {
   check("and nothing threw asking a set's questions", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
+/* ---- Try it as a student (0.787) ----
+   From a course's screen: a session over the cards its students get, under
+   a strip, to the end screen with Back to teaching, and nothing stored.
+   With every card a draft, the button is dimmed and says why. */
+{
+  const before = errors.length;
+  const openCourse = async () => {
+    localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    }));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    r.render(React.createElement(App));
+    await sleep(1500);
+    if (!host.querySelector(".at-screen.bare")) {
+      click(host.querySelector('[data-el="where-you-are"]'));
+      await sleep(200);
+      click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+      await sleep(900);
+    }
+    click([...host.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home\d*$/.test((b.textContent || "").trim())) || null);
+    await sleep(500);
+    click([...document.querySelectorAll(".at-deckcard")].find((t) => /Arabic 101/.test(t.textContent || "")) || null);
+    await sleep(500);
+    return { host, r };
+  };
+  const tryBox = () => /** @type {any} */ (([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector('[data-el="try-student"]'));
+  {
+    const { host, r } = await openCourse();
+    const btn = tryBox() ? tryBox().querySelector("button") : null;
+    check("a course with published cards offers Practise as a student",
+      !!btn && /Practise as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
+    const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
+    click(btn);
+    await sleep(800);
+    const strip = () => document.querySelector('[data-el="trial-strip"]');
+    check("and it starts a session under the strip, counting its questions",
+      !!strip() && /Practising as a student · nothing is recorded/.test((strip() || {}).textContent || "") &&
+        ((strip() || document).querySelector(".at-trialstop") || {}).textContent === "Exit" &&
+        /^1 \/ [1-8]$/.test(((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()),
+      `${(strip() || {}).textContent || "(no strip)"} · ${((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()}`);
+    let steps = 0;
+    for (; steps < 12 && !document.querySelector('[data-el="back-to-teaching"]'); steps++) {
+      if (document.querySelector('[data-el="answer-match"]')) await playGrid();
+      else click(buttonNamed(/^I don't know$/));
+      await sleep(150);
+      click(buttonNamed(/Continue|Next/));
+      await sleep(250);
+    }
+    const end = document.querySelector('[data-el="back-to-teaching"]');
+    check("answered through, the end screen has Back to teaching and no Keep going or Done, under the strip",
+      !!end && !!strip() && !document.querySelector('[data-el="keep-going-button"], [data-el="done-button"]'),
+      end ? "ok" : `(no end after ${steps} steps) ${(document.body.textContent || "").slice(0, 120)}`);
+    check("and nothing was written to the stored progress",
+      localStorage.getItem("arabic-trainer:arabic-trainer-v3") === stored, "(changed)");
+    click(end);
+    await sleep(900);
+    check("Back to teaching returns to the course's screen",
+      !strip() && !!tryBox() && /^Arabic 101$/.test((([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector(".at-screenhead h2") || {}).textContent || ""),
+      ((([...document.querySelectorAll(".at-screen.cardform")].pop() || document).querySelector(".at-screenhead h2") || {}).textContent || "(no screen)"));
+    r.unmount();
+    host.remove();
+  }
+  {
+    allDraft = true;
+    const { host, r } = await openCourse();
+    const btn = tryBox() ? tryBox().querySelector("button") : null;
+    check("with only drafts, Practise as a student is dimmed and says to publish a card first",
+      !!btn && btn.disabled && /Publish a card first\./.test((tryBox() || {}).textContent || ""), tryBox() ? tryBox().textContent : "(no button)");
+    allDraft = false;
+    r.unmount();
+    host.remove();
+  }
+  check("and nothing threw trying as a student", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
+/* ---- First steps on Teaching's Home (0.789) ----
+   A teacher whose one course is empty sees them, 1 of 4, in place of the
+   To do row for that course; Hide puts the row back; the You menu brings
+   them back; Home's count matches what To do shows. A course that already
+   has a student keeps them away. */
+{
+  const before = errors.length;
+  const openHome = async () => {
+    localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    }));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    r.render(React.createElement(App));
+    await sleep(1500);
+    if (!host.querySelector(".at-screen.bare")) {
+      click(host.querySelector('[data-el="where-you-are"]'));
+      await sleep(200);
+      click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+      await sleep(900);
+    }
+    click([...host.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home\d*$/.test((b.textContent || "").trim())) || null);
+    await sleep(500);
+    return { host, r };
+  };
+  const forget = () => {
+    for (const k of [...Array(localStorage.length).keys()].map((i) => localStorage.key(i) || "")) {
+      if (k.startsWith("arabic-trainer:first-steps:")) localStorage.removeItem(k);
+    }
+  };
+  const block = () => document.querySelector('[data-el="first-steps"]');
+  const rows = () => [...document.querySelectorAll('[data-el="first-step"]')];
+  const todoKeys = () => [...document.querySelectorAll('[data-el="todo"] [data-el="todo-item"]')].map((el) => el.getAttribute("data-todo") || "");
+  const badge = () => ((([...document.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Home/.test((b.textContent || "").trim())) || {}).textContent) || "").trim().replace(/^Home/, "");
+  forget();
+  emptyTeacher = true;
+  {
+    const { host, r } = await openHome();
+    const said = ((block() || {}).textContent || "").replace(/\s+/g, " ");
+    check("a teacher with one empty course sees First steps, 1 of 4, with Hide",
+      !!block() && /Welcome, /.test(said) && /Get your class going · 1 of 4/.test(said) && /Hide/.test(said) && rows().length === 4 &&
+        rows()[0].classList.contains("done") && !rows()[1].classList.contains("done") && /Join a course/.test(rows()[0].textContent || "") &&
+        /Create your first cards/.test(rows()[1].textContent || "") && /** @type {any} */ (rows()[2]).disabled,
+      said.slice(0, 200) || "(no block)");
+    /* 0.791: the same words throughout; the action word underlined while
+       the step can be done; a done step plain text, not a button. */
+    const verbOf = (/** @type {Element} */ el) => ((el.querySelector(".at-fsverb") || {}).textContent || "");
+    check("each step keeps its words, the action word a link on open steps only",
+      rows().map((r) => (r.querySelector(".at-fstext") || {}).textContent || "").join(" | ") ===
+        "Join a course | Create your first cards | Practise as a studentA trial run, as if you were one of your students. | Invite your class" &&
+        rows()[0].tagName !== "BUTTON" && !verbOf(rows()[0]) && verbOf(rows()[1]) === "Create" && !verbOf(rows()[2]) && verbOf(rows()[3]) === "Invite" &&
+        !document.querySelector(".at-fsgo"),
+      rows().map((r) => `${r.tagName}:${verbOf(r)}:${(r.textContent || "").trim()}`).join(" | "));
+    /* 0.792: To do is not shown at all while the list is, nor counted. */
+    check("and while it shows, To do is not on Home at all",
+      !!block() && !document.querySelector('[data-el="todo"]'), todoKeys().join(" | ") || "(To do still there, empty)");
+    check("and Home's button in the bar counts nothing",
+      badge() === "", badge());
+    const head = block() ? (block() || document).querySelector(".at-fshead h3.at-eyebrow") : null;
+    check("and Get your class going is the small-capitals label, with Hide beside it (0.793)",
+      !!head && /^Get your class going\s·\s1\sof\s4$/.test((head.textContent || "").trim()), head ? head.outerHTML.slice(0, 120) : "(no heading)");
+    /* Invite your class opens over Home (0.793): back comes straight home. */
+    click(document.querySelector('[data-el="first-step"][data-step="4"]'));
+    await sleep(400);
+    const invScreen = () => [...document.querySelectorAll(".at-screen.at-invite")].pop();
+    check("Invite your class opens over Home, with no course screen under it",
+      !!invScreen() && !document.querySelector('.at-screen.cardform [data-el="course-head"]'), invScreen() ? "(a course screen under it)" : "(no invite screen)");
+    click(invScreen() ? /** @type {any} */ (invScreen()).querySelector('[aria-label="Back"]') : null);
+    await sleep(400);
+    check("and back from it is Home, with the list still there", !invScreen() && !!block() && !document.querySelector(".at-screen.cardform"),
+      invScreen() ? "(still open)" : "(not Home)");
+    click(block() ? [...(block() || document).querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Hide") || null : null);
+    await sleep(400);
+    check("Hide takes the block away, and To do's row for the course comes back",
+      !block() && todoKeys().includes("start:c1"), todoKeys().join(" | ") || "(no To do)");
+    check("and Home's count follows", badge() === String(todoKeys().length), `${badge()} · ${todoKeys().length}`);
+    click(document.querySelector(".at-cornerbtn"));
+    await sleep(250);
+    const item = /** @type {any} */ (document.querySelector('[data-el="show-first-steps"]'));
+    check("the You menu then offers Show first steps", !!item, "(no item)");
+    click(item);
+    await sleep(500);
+    check("and it brings the block back, with its ticks",
+      !!block() && /1\sof\s4/.test((block() || {}).textContent || "") && !document.querySelector('[data-el="todo"]'),
+      ((block() || {}).textContent || "(no block)").slice(0, 120));
+    r.unmount();
+    host.remove();
+  }
+  forget();
+  emptyTeacher = false;
+  /* Two students, and a teacher of the course on the list too, are not a
+     class yet (0.790); three are. */
+  joinedStudents = ["rana-1", "omar-2", account.handle];
+  {
+    const { host, r } = await openHome();
+    check("two students and the teacher themselves do not keep First steps away", !!block(), "(no block)");
+    r.unmount();
+    host.remove();
+  }
+  forget();
+  joinedStudents = ["rana-1", "omar-2", "lina-3"];
+  {
+    const { host, r } = await openHome();
+    check("a teacher whose course already has three students is not shown First steps", !block(), ((block() || {}).textContent || "").slice(0, 80));
+    r.unmount();
+    host.remove();
+  }
+  joinedStudents = [];
+  forget();
+  hideFirstSteps();
+  check("and nothing threw on First steps", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
 /* ---- a course's path, in Teaching (0.616) ----
    A course with two units, the first published there: its page shows the
    path above its decks, each unit with its number and whether it is
@@ -14727,8 +14979,8 @@ const openPronounTables = async () => {
        no amber box. */
     const box = scr ? scr.querySelector('[data-el="module-empty"]') : null;
     const boxBtns = box ? [...box.querySelectorAll("button")].map((b) => (b.textContent || "").trim()) : [];
-    check("an empty module's box holds exactly New card and Add existing cards, as dotted rows, with no amber box",
-      boxBtns.join(" | ") === "New card | Add existing cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
+    check("an empty module's box holds New card, Add existing cards and Add several cards, as dotted rows, with no amber box",
+      boxBtns.join(" | ") === "New card | Add existing cards | Add several cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
         !(scr && [...scr.querySelectorAll(".at-nudge")].some((n) => /No cards/.test(n.textContent || ""))),
       boxBtns.join(" | ") || "(no box)");
     const cardsPanel = scr ? scr.querySelector('[role="tabpanel"]') : null;
@@ -14750,7 +15002,64 @@ const openPronounTables = async () => {
       dotRows2.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
-    click(scr ? scr.querySelector('[aria-label="Back"]') : null);
+    /* Add cards (0.786): a list written at once, checked, then published. */
+    {
+      click(scr ? [...scr.querySelectorAll('[role="tab"]')].find((t) => /^Cards/.test((t.textContent || "").trim())) || null : null);
+      await sleep(250);
+      const box2 = scr ? scr.querySelector('[data-el="module-empty"]') : null;
+      click(box2 ? [...box2.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
+      await sleep(400);
+      const adding = () => [...document.querySelectorAll(".at-screen")].find((sc) =>
+        /^Add cards$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
+      const rowsNow = () => [...((adding() || document).querySelectorAll('[data-el="add-row"]'))];
+      const put = (/** @type {any} */ el, /** @type {string} */ v) => {
+        const setter = must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set;
+        must(setter, "the value setter").call(el, v);
+        el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      };
+      const word = (/** @type {number} */ i) => /** @type {any} */ ((rowsNow()[i] || document).querySelector(".at-addword"));
+      check("Add several cards opens Add cards, with one empty card, its box focused, and no deck to name",
+        !!adding() && rowsNow().length === 1 && document.activeElement === word(0) &&
+          !/Goes into the deck/.test((adding() || {}).textContent || ""),
+        adding() ? `${rowsNow().length} rows · focus ${(document.activeElement || {}).className}` : "(no screen)");
+      const chips = (/** @type {number} */ i) => [...((rowsNow()[i] || document).querySelectorAll(".at-addchip"))].map((b) => (b.textContent || "").trim());
+      check("and each card offers its five things to add",
+        chips(0).join(" | ") === "+ Meaning | + Description | + Picture | + Recording | + Transliteration", chips(0).join(" | "));
+      put(word(0), "كتاب");
+      word(0).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await sleep(200);
+      check("Next on the first card makes a second, and moves to it",
+        rowsNow().length === 2 && document.activeElement === word(1), `${rowsNow().length} rows`);
+      put(word(1), "قلم");
+      click([...((rowsNow()[0] || document).querySelectorAll(".at-addchip"))].find((b) => /Meaning/.test(b.textContent || "")) || null);
+      await sleep(150);
+      put(/** @type {any} */ ((rowsNow()[0] || document).querySelector('input[aria-label="Meaning of card 1"]')), "book");
+      await sleep(150);
+      const foot = () => [...((adding() || document).querySelectorAll(".at-btn.primary"))].map((b) => (b.textContent || "").trim());
+      check("two cards, one with a meaning: the meaning is ticked, and the foot says Check 2 cards",
+        chips(0)[0] === "Meaning \u2713" && foot().includes("Check 2 cards") &&
+          /Five or more cards let every exercise work/.test((adding() || {}).textContent || ""),
+        `${chips(0)[0]} · ${foot().join(" | ")}`);
+      click([...((adding() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Check 2 cards$/.test((b.textContent || "").trim())) || null);
+      await sleep(300);
+      const checkScr = [...document.querySelectorAll(".at-screen")].find((sc) =>
+        /^Check your cards$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
+      const lines = checkScr ? [...checkScr.querySelectorAll('[data-el="add-check-row"]')].map((b) => (b.textContent || "").trim()) : [];
+      const sum = ((checkScr && checkScr.querySelector('[data-el="add-check-sum"]')) || {}).textContent || "";
+      check("the check screen says what each card has, 1 ready and 1 kept as a draft",
+        lines.join(" | ") === "كتابmeaning | قلمnothing yet" && sum === "1 is ready. 1 will be kept as a draft." &&
+          !!checkScr && [...checkScr.querySelectorAll(".at-btn.primary")].some((b) => /^Publish 1 card$/.test((b.textContent || "").trim())),
+        `${lines.join(" | ")} · ${sum}`);
+      click(checkScr ? checkScr.querySelector('[aria-label="Back to the list"]') : null);
+      await sleep(200);
+      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
+      await sleep(300);
+      check("and Back keeps the list on this device",
+        [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
+          /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
+        "(nothing kept)");
+    }
+    click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);
   }
   withPath = false;
@@ -15008,6 +15317,32 @@ const openPronounTables = async () => {
     check("and an empty Students list says Nobody has joined yet, with no button",
       !!nudge && (nudge.textContent || "").trim() === "Nobody has joined yet." && !nudge.querySelector("button"),
       nudge ? nudge.innerHTML.slice(0, 200) : "(no box)");
+    /* Invite your class (0.788): the course's link, and names as they join. */
+    {
+      const open = panel ? panel.querySelector('[data-el="invite-open"]') : null;
+      check("People has Invite your class, a green button above the student code",
+        !!open && open.classList.contains("primary") && !!code && !!(open.compareDocumentPosition(code) & 4),
+        open ? open.outerHTML.slice(0, 120) : "(no button)");
+      click(open);
+      await sleep(400);
+      const inv = () => document.querySelector('[data-el="invite-class"]');
+      const link = (((inv() || document).querySelector('[data-el="invite-link"]')) || {}).textContent || "";
+      check("its screen shows the link built from the course's student code, Share and Copy, and the code",
+        /\/[a-z0-9-]+\?join=cobalt-opal-77d9$/.test(link) && /Share link/.test((inv() || {}).textContent || "") &&
+          /Copy link/.test((inv() || {}).textContent || "") && /Or the code: cobalt-opal-77d9/.test((inv() || {}).textContent || "") &&
+          /Nobody has joined yet\./.test((inv() || {}).textContent || ""),
+        ((inv() || {}).textContent || "(no screen)").slice(0, 200));
+      joinedStudents = ["rana-1"];
+      w.dispatchEvent(new w.Event("focus"));
+      document.dispatchEvent(new w.Event("visibilitychange"));
+      for (let i = 0; i < 60 && !/Rana Khoury/.test(((inv() || {}).textContent || "")); i++) await sleep(250);
+      const joined = (((inv() || document).querySelector('[data-el="invite-joined"]')) || {}).textContent || "";
+      check("and once a student has joined and a refresh runs, their name appears there",
+        /1 has joined/.test(joined) && /Rana Khoury/.test(joined), joined || "(nothing)");
+      joinedStudents = [];
+      click([...document.querySelectorAll(".at-screen.at-invite")].pop()?.querySelector('[aria-label="Back"]') || null);
+      await sleep(300);
+    }
     click(tabs.find((t) => (t.textContent || "").trim() === "Modules") || null);
     await sleep(300);
   }
@@ -15141,7 +15476,7 @@ const openPronounTables = async () => {
   await sleep(500);
   const heads = [...frame().querySelectorAll(".at-sectionhead")].map((h) => (h.textContent || "").trim());
   check("Teaching's Home has no Join a course as a teacher section",
-    heads.includes("My courses") && !heads.includes("Join a course as a teacher") && !frame().querySelector(".at-joinbox"),
+    heads.includes("Your courses") && !heads.includes("Join a course as a teacher") && !frame().querySelector(".at-joinbox"),
     heads.join(" | ") || "(no headings)");
   const joinBtn = [...frame().querySelectorAll("button.at-joinmore")].find((b) => /Join another course/.test(b.textContent || ""));
   check("a teacher with a course has Join another course at the foot of My courses",
@@ -15634,6 +15969,77 @@ const openPronounTables = async () => {
   rr2.unmount();
   rhost.remove();
   check("nothing went wrong reading a card on one page", errors.length === readBefore, errors.slice(readBefore).join("\n"));
+}
+
+/* A course in Admin (0.785, the owner's 1a–5a): its name in the bar, the
+   line under it, and Teaching's three tabs. Modules is to look at, People
+   starts with both codes, and a person opens to their sign-in link and New
+   sign-in key; Rename, Change language and Delete are in the three dots. */
+{
+  const adminBefore = errors.length;
+  const { AdminSpace } = await import(path.join(out, "spaces.js"));
+  const { LANGUAGES } = await import(path.resolve("src/languages.ts"));
+  const me = { handle: "boss-1", displayName: "Boss", admin: true, created: 1 };
+  adminOverviewReply = {
+    ok: true,
+    linkSlug: "lingua",
+    invite: { code: "inv", slug: "lingua", name: "Lingua", admins: [] },
+    users: [
+      { ...me, teaching: [], studying: [] },
+      { handle: "omar-2", displayName: "Omar", created: 1, linkKey: "amber-river-lamp-42", teaching: [], studying: [{ title: "Beginner Arabic" }] },
+    ],
+    courses: [{
+      id: "c1", title: "Beginner Arabic", language: "ar-PS", teachers: [], students: ["omar-2"],
+      decks: ["u1", "d1"], path: ["u1"], pathLive: { u1: 1 }, code: "KITAB-42", teacherCode: "QALAM-17",
+    }],
+    decks: [
+      { id: "u1", owner: "t", title: "Greetings", lang: "ar-PS", unit: true, courses: [{ courseId: "c1" }], cardIds: ["a", "b"], cardCount: 2, ownerName: "T", courseTitles: ["Beginner Arabic"] },
+      { id: "d1", owner: "t", title: "Numbers", lang: "ar-PS", courses: [{ courseId: "c1" }], cardIds: ["c"], cardCount: 1, ownerName: "T", courseTitles: ["Beginner Arabic"] },
+    ],
+    flags: [],
+  };
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  r.render(React.createElement(AdminSpace, { account: me, languages: LANGUAGES, onClose: () => {} }));
+  await sleep(800);
+  click([...host.querySelectorAll(".at-deckcard")].find((t) => /Beginner Arabic/.test(t.textContent || "")) || null);
+  await sleep(400);
+  const scr = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || document.body;
+  const bar = ((scr().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
+  const line = ((scr().querySelector('[data-el="course-head"] .at-formline') || {}).textContent || "").trim();
+  const tabNames = [...scr().querySelectorAll('[role="tab"]')].map((t) => (t.textContent || "").trim());
+  check("a course in Admin has its name in the bar, Teaching's line under it, and Modules, People and Exercises",
+    bar === "Beginner Arabic" && line === "Course · Palestinian Arabic · 1 student · 2 modules" &&
+      tabNames.join() === "Modules,People,Exercises",
+    `${bar} · ${line} · ${tabNames.join()}`);
+  const mods = scr().querySelector('[data-el="course-modules"]');
+  check("and its Modules tab lists the unit, then the deck, with nothing to add",
+    !!mods && /1 · Greetings/.test(mods.textContent || "") && /Open to students · 2 cards/.test(mods.textContent || "") &&
+      /Numbers/.test(mods.textContent || "") && !/Add a unit|Add a deck/.test(mods.textContent || ""),
+    mods ? (mods.textContent || "").slice(0, 160) : "(no modules)");
+  click([...scr().querySelectorAll('[role="tab"]')].find((t) => /People/.test(t.textContent || "")) || null);
+  await sleep(300);
+  const ppl = scr().textContent || "";
+  check("its People tab starts with both codes, before the people",
+    ppl.indexOf("KITAB-42") > -1 && ppl.indexOf("QALAM-17") > -1 && ppl.indexOf("QALAM-17") < ppl.indexOf("Who is in it"),
+    ppl.slice(0, 200));
+  const fold = [...scr().querySelectorAll('[data-el="person-fold"] [aria-expanded]')][0];
+  if (fold && fold.getAttribute("aria-expanded") !== "true") click(fold);
+  await sleep(200);
+  check("and a person opens to their private sign-in link and New sign-in key",
+    /Private sign-in link for Omar/.test(scr().textContent || "") && (scr().textContent || "").includes("/lingua#key=amber-river-lamp-42") &&
+      [...scr().querySelectorAll("button")].some((b) => (b.textContent || "").trim() === "New sign-in key"),
+    (scr().textContent || "").slice(0, 240));
+  click([...scr().querySelectorAll('[role="tab"]')].find((t) => /Exercises/.test(t.textContent || "")) || null);
+  await sleep(400);
+  check("its Exercises tab is Teaching's choice of what students are asked",
+    /With translation/.test(scr().textContent || "") && /No translation/.test(scr().textContent || ""),
+    (scr().textContent || "").slice(0, 200));
+  r.unmount();
+  host.remove();
+  adminOverviewReply = null;
+  check("nothing went wrong on a course in Admin", errors.length === adminBefore, errors.slice(adminBefore).join("\n"));
 }
 
 report();

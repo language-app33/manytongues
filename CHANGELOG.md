@@ -8,6 +8,268 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.794 — 1 December 2026
+
+**Reading a scene, the English waits for a tap on the line.**
+
+- **The first read-through of a conversation** shows the lines alone,
+  with "Tap a line to see what it means" under the heading. Tapping a
+  line shows that line's English; tapping it again hides it. This holds
+  in every course, including those with translation.
+- **In Arabic, the same tap puts the line's harakat back**, so tapping
+  a word opens its whole line: one tap, one rule. The "Tap a word to
+  see its harakat" tip is no longer shown on these screens.
+- **A text's sentence, met before its first question,** is shown alone
+  too; one tap on it shows its English and how it sounds together.
+- **"Read the whole conversation" works the same way.** Its "Show the
+  meaning" button is gone; a tap on a line shows that line's English,
+  and the pronunciation keeps its button. Opening a line, harakat
+  included, does not make "Yes, all of it" a near miss.
+- Courses set to "No translation" still show no English, and no line
+  about tapping where there is nothing to show.
+
+The trade-off: a learner who only wanted one word's harakat gets the
+line's English with it, and a first read-through now takes a tap per line
+for someone who wants all the English.
+
+To check by hand, on beta: on a real phone, start a session on a new
+conversation, tap lines in the read-through, then tap a word; and meet a
+new text's first sentence.
+
+## 0.793 — 1 December 2026
+
+**First steps fit better under their welcome, and come back to Home.**
+
+- **"Get your class going · 2 of 4" is small capitals again**, the app's
+  label style, so it sits under "Welcome, Maya" instead of competing
+  with it. Hide stays at its right.
+- **"Invite your class" opens over Home.** Before, it opened the course
+  and then the invite screen on top, so the phone's back went to the
+  course. Now back, or the screen's own Back, returns straight to Home.
+- **"My courses" is now "Your courses"**, on Home in both Teaching and
+  Learning, so Home speaks to you throughout, as the steps do.
+- **The practice's strip says "Exit"** where it said "Stop".
+
+To check by hand, on beta: on a real phone, tap Invite your class in the
+steps and use the phone's back gesture; it should land on Home. Start
+Practise as a student and leave with Exit.
+
+## 0.792 — 1 December 2026
+
+**While First steps are on Home, To do is not.** One list of what to do
+at a time: To do comes back once the steps are hidden or done. Home's
+count in the bar counts nothing while the steps show.
+
+**And "Get your class going · 2 of 4" is now a heading**, the same size
+as To do and My courses, with Hide at its right.
+
+The trade-off: anything To do would have said, such as a missing
+recording or cards waiting for review, isn't shown or counted until the
+steps are hidden or done.
+
+To check by hand, on beta: on a real phone, a new teacher's Home shows
+the steps and no To do; after Hide, To do is back with its count.
+
+## 0.791 — 1 December 2026
+
+**First steps on Home now read the same from start to finish, and say
+plainly what each step does.**
+
+- **The steps are** "Join a course", "Create your first cards",
+  "Practise as a student" (with "A trial run, as if you were one of your
+  students." under it) and "Invite your class". The words no longer
+  change: step 1 used to name the course, and step 2 could turn into
+  "Look at what's in your course".
+- **The action word is underlined, like a link,** on every step still to
+  do, and tapping anywhere on that row does it. The arrows at the right
+  are gone.
+- **A done step is struck through,** in grey, and is no longer tapped.
+  Step 1 is done from the start. Step 3 stays greyed out until cards
+  have been created.
+- **"Try it as a student" is now "Practise as a student"** everywhere: the
+  button on every deck and course, and the strip across the top of the
+  practice, which reads "Practising as a student · nothing is recorded".
+
+The trade-off: a done step can't be tapped to go back to it, for example
+to create more cards; the deck and course screens are the way there.
+
+To check by hand, on beta: the list on a real phone, that the underlined
+words read as links and a tap anywhere on an open row works; a done
+step struck through and doing nothing.
+
+## 0.790 — 30 November 2026
+
+**First steps on Home now wait for a real class before stepping aside.**
+Until now any student on any of the teacher's courses kept the list from
+showing, including the teacher themselves on their own student list, or
+a single test account an admin made. Now the list stays away only once a
+course has three or more students, not counting any of the course's
+teachers.
+
+The trade-off: a teacher whose class is one or two people sees the list
+on a new phone until they hide it.
+
+To check by hand, on beta: a teacher whose course's student list holds
+its teachers and one test student sees the list; at three students it
+no longer shows on a new device.
+
+## 0.789 — 30 November 2026
+
+**A new teacher now finds their first steps on Home.** Above To do, under
+"Welcome, Maya", a short list says how to get a class going, with how
+many are done ("Get your class going · 1 of 4"):
+
+1. **You're in Arabic 101** — already ticked. Tapping it opens the course.
+2. **Add your first cards** — opens Add cards for the course. Ticked once
+   a card in the course reaches students. Where a colleague had already
+   filled the course, it reads "Look at what's in your course" instead.
+3. **Try it as a student** — starts a trial of the course. It waits until
+   there are cards to try, and is ticked once a question has been
+   answered.
+4. **Invite your class** — opens the invite screen. Ticked once the link
+   or the code has been shared or copied.
+
+- When all four are done, the list becomes one line, "Your class is set
+  up.", for the rest of the day, and then goes.
+- **"Hide"** takes it away at once. "Show first steps" in the You menu,
+  in Teaching, brings it back with its ticks.
+- While the list shows, To do does not also say the course has no
+  modules or no cards.
+- It is shown only to a teacher with a course, and not on its own to one
+  whose courses already have students — so an established teacher
+  signing in on a new phone does not get it.
+
+The trade-off: the ticks are remembered on the device, not the account,
+so a teacher who switches phones half way starts the list again there
+(unless their course has students by then).
+
+To check by hand, on beta: as an admin, add a new teacher to an empty
+course and open their link on a real phone; go through the four steps;
+hide the list and show it again from the You menu.
+
+## 0.788 — 30 November 2026
+
+**Teachers can now invite their class with a link.** A green "Invite your
+class" button heads a course's People tab in Teaching.
+
+- **It opens a screen with the course's invite link,** a Share link
+  button (the phone's own share sheet, so it can go straight into a
+  message) and a Copy link button. The student code is under them, with
+  its own copy button, for anyone who would rather type it.
+- **Names appear as students join,** under the link, while the screen is
+  open: "2 have joined", then each name. Names only, nothing about their
+  practice.
+- **Opening the link joins the course.** Someone new types their name and
+  is in. Someone already signed in to the same space joins at once and is
+  told "Joined Arabic 101." A teacher who opens their own class's link is
+  not enrolled as a student; they are told "That's your own class's
+  invite link."
+
+The trade-off: the link is the student code in another form, so anyone
+it is forwarded to can join, exactly as with the code. Replacing the code
+is still Admin's.
+
+To check by hand, on beta: the Share button on a real iPhone and a real
+Android phone (the share sheet opens and the link arrives in a message);
+a student tapping the link from a messaging app.
+
+## 0.787 — 30 November 2026
+
+**Teachers can now try a deck or a whole course as their students get
+it.** "Try it as a student" is on every deck's screen and every course's
+screen in Teaching.
+
+- **It is a real practice session**, of up to eight questions, over the
+  cards that reach students: published ones, and a unit's only once it is
+  open. Drafts are left out. Where nothing is published yet the button is
+  dimmed and says "Publish a card first."
+- **A slim strip across the top** says "Trying as a student · nothing is
+  recorded" for the whole session, with Stop at its right. Everything
+  under it is exactly the screen a student sees, the end screen included,
+  except that its buttons are replaced by "Back to teaching".
+- **Nothing is kept.** No progress is written and nothing is sent. Stop,
+  the back swipe, the ✕ and Back to teaching all return to the deck or
+  course you started from.
+- **It asks what the course asks.** The exercises the course has switched
+  off on its Exercises tab are left out here too.
+
+**Also fixed:** trying one exercise on a card ("Try it") now uses the
+teacher's personal sets as a student would meet them. Until now it was
+handed none, so a question about a set could not be tried as it looks.
+
+The trade-off: the end screen's line under the score is a student's ("8
+to try again. They will come back soon."), even though nothing will
+come back for the teacher.
+
+To check by hand, on beta: a whole trial on a real phone, with the
+keyboard up on a typed question, to see the strip does not cover the
+question or the answer box; Stop and the back swipe on an iPhone and an
+Android phone.
+
+## 0.786 — 30 November 2026
+
+**Teachers can now write several cards at once on one screen, check them,
+and publish them together.** It is called Add cards.
+
+- **Where it is.** On a deck's screen, "Add several cards" sits beside New
+  card and Add existing cards, and in the green +. On a course with nothing
+  in it yet, a green "Add cards" button heads the Modules tab, and the
+  cards go into a new deck, named "Lesson 1" unless you change it. On Home,
+  To do's "has no modules yet" and "has no cards yet" now open it too.
+- **Each card is a box** with its word or phrase, and five things you can
+  add under it: a meaning, a description in the language, a picture, a
+  recording and a transliteration (a pronunciation note in Vietnamese). A
+  recording is made right there in the card's box: tap "+ Recording", say
+  it, tap Stop. "Again" records it once more.
+- **The keyboard's Next key** goes to the next card, adding one after the
+  last, so a list can be typed without leaving the keyboard. A list pasted
+  from a spreadsheet becomes one card per line, with its meaning where a
+  second column has one.
+- **Check, then publish.** "Check N cards" shows each card with what it
+  has. A card with nothing to ask about yet says "nothing yet" and is kept
+  as a draft; the rest are published at once. "Save all as drafts instead"
+  publishes nothing.
+- **Nothing typed is lost.** Leaving the screen keeps the list on this
+  device until you come back to it, and without a connection the cards
+  wait on the screen rather than being half sent.
+
+**And the card editor now saves a word with only a description.** Before,
+a card needed a meaning, a picture or a recording. A description in the
+language is enough now on a card with one form, since students can be
+asked from it.
+
+The trade-off: cards made here are plain word cards. A verb's table, a
+noun's plural or a sentence still need the card editor.
+
+To check by hand, on beta: recording in a card's box on a real iPhone and
+a real Android phone; typing a list with the Arabic keyboard and its Next
+key; pasting a two-column list from a spreadsheet app.
+
+## 0.785 — 30 November 2026
+
+**A course in Admin now looks like the same course in Teaching.** Its name
+is in the bar at the top, with "Course · language · students · modules"
+under it, and the same three tabs: Modules, People and Exercises. Before,
+it was one long form with no tabs.
+
+- **Modules** lists the course's units in order, then its decks, with
+  whether each unit is open to students. It is to look at: teachers add,
+  order and open modules in Teaching.
+- **People** starts with both join codes, the student code and the teacher
+  code, then everyone in the course with their Teacher and Student
+  switches, and Add someone. Tapping a person opens their private sign-in
+  link and a New sign-in key button, which asks first and then shows the
+  new key once, as on Admin's People tab.
+- **Exercises** is Teaching's choice of what the course's students are
+  asked, so an administrator can now set it too.
+- **Rename, Change language and Delete course** are in the three dots at
+  the top, where Teaching keeps Rename. Delete is still offered to the App
+  admin only, and a course with no language yet opens with the language
+  choice showing.
+
+Still to check by hand: on a phone, opening a course in Admin, the three
+tabs, a person's link and a new key, and the three dots.
+
 ## 0.784 — 30 November 2026
 
 **Every Copy button now says it worked.** A short message appears at the

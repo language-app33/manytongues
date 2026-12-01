@@ -10714,3 +10714,249 @@ sign-in: `admin-org-admins` drops it as it adds them. Until 0.783 the
 link was refused and dropped only when next used, which did the same job
 for teachers because a refused link was the only kind left.
 
+
+## A course in Admin is laid out as in Teaching (0.785)
+
+Admin's course screen was one long form (name and language, both codes,
+the roster, Delete at the foot); Teaching's was the name in the bar, a
+summary line, and Modules / People / Exercises. The owner chose the same
+three tabs (1a), Modules to look at rather than change (2a), Rename /
+Change language / Delete in the three dots (3a), both codes at the top of
+People (4a), and a person opening to their sign-in link and New sign-in
+key (5a).
+
+- `CourseSettings` keeps its name and its callers; it now draws Teaching's
+  head (`course-head`, `at-namedhead`) and `Tabs`. The Modules tab reads
+  `pathUnits` over the overview's `decks`, with plain `Tile`s and no
+  `onOpen`: an administrator who teaches the course changes it in Teaching.
+- The confirm for a new key is `newKeyAsk`, shared with `PersonActions`, so
+  the two places ask the same question. `RosterRow` takes `open` so a row
+  whose person just had a key made opens by itself, as People's tile does.
+- Exercises is `PracticeSection` over the course's **published** cards,
+  fetched with `deck-cards` (one request per module) when the tab is first
+  opened, because the overview carries no cards. Teaching passes the
+  teacher's cards, drafts included, so the "would leave N cards with no
+  question" count can differ by the drafts. The server already allowed an
+  administrator to save it (`iManage`).
+
+## Add cards (0.786)
+
+**30 November 2026** · `src/add-cards.ts`, `AddCardsScreen` in `src/spaces.tsx`, `QuickRecord` in `src/card-editor.tsx`
+
+The first of four releases that get a new teacher going (the plan called
+them 0.785–0.788; 0.785 had already shipped, so they are 0.786–0.789).
+The owner chose a list of cards written at once, not one centred on
+translation (5a): each card may have a meaning, a description, a picture,
+a recording and, as a fifth, a transliteration (15a); all of a card's
+things on one screen (9a); one check screen, then published (10a); the
+card named for the teacher rather than asked (14a); the recording made in
+the card's row (16a).
+
+- **A row becomes a basic word card**, in the shape the editor saves one
+  (`rowToCard`), so it opens in the editor like any other. It goes up
+  through `sendOrKeep` one at a time, always with a status: a ready row
+  `{ status: "draft", publish: true }`, any other `{ status: "draft" }`. A
+  new card sent with no status is stored as published.
+- **Named automatically (14a) means not asked, and `name` stays empty.**
+  The plan had `name` set to the meaning or the word. In the code a name
+  is what the teacher says a card is: it takes the meaning's line on the
+  card's tile and gets a row in "What it is", and the editor leaves it
+  empty on every card but a verb. So a card from here is named by its
+  words, as one from the editor is; `rowName` names it only where a name
+  is wanted on this screen.
+- **The deck is made at the last moment**, when Publish is pressed, so a
+  list left unsent leaves no empty deck. A save stopped part way keeps the
+  deck it made (`addedDeck`), and trying again goes on into it.
+- **Kept on the device while written**, one list per space and target
+  (`keptKey`), with the handle inside as `MATERIAL_KEY` does. Offline,
+  Publish says so and sends nothing; a connection lost half way keeps the
+  cards already handed to the outbox, which sends them later, and says so.
+- **`QuickRecord`** is `RecordingScreen`'s begin, end and store for one
+  normal-speed take, in the same file so the private helpers are shared,
+  not copied. One row records at a time; closing the row or the screen
+  stops it and lets go of the microphone.
+- **A full screen draws twice** (in place, then at the app's root), so the
+  box to focus is held for a moment and whichever drawing of it comes last
+  takes the focus. And a focused box is scrolled clear of the pinned foot
+  and of an iPhone's keyboard: measured on an emulated phone, every other
+  new card's box was behind the Check button with the keyboard up.
+
+**The editor's rule, changed with it (the planner's decision 1):**
+`canSaveWord` accepts a non-blank description on a one-form word, where
+before it wanted English, a picture or a recording. A description is
+asked (`descriptionAsked`) on exactly such a card, so it is something to
+practise. The asterisk on English goes when a description is written.
+
+**Not built, on purpose:** sample decks, a QR code, a product tour, or a
+way for a teacher to start without an admin.
+
+## Try it as a student (0.787)
+
+**30 November 2026** · `tryAsStudent` in `src/ArabicTrainer.tsx`, `src/try-as-student.ts`
+
+The owner chose "Try it as a student" on any deck or course (6a), with a
+slim strip that stays for the whole session while everything under it is
+what a student gets, the end screen included (13a).
+
+- **A trial that walks.** It is the one-exercise trial's machinery — the
+  `session.trial` guards that save, lift and report nothing all still
+  apply — with `walk: true`, which `applyGrade` reads to go on to the
+  next question instead of ending. The score is kept for the end screen
+  (`scoreAnswer`) without `settle()`. A trial without `walk` behaves as
+  before.
+- **The same builder as a learner's own session**, `buildManualSession`
+  in "regular" mode over the borrowed cards, cut to eight questions.
+- **Only what reaches students** (`trialCards`): published cards, and a
+  path unit's only where it is open in the course. Nothing else of the
+  teacher's library is borrowed, so a question can only lean on what a
+  student would have.
+- **The course's switches apply.** Borrowed cards belong to no course and
+  would be asked everything; the trial lays the course's practice over
+  them in the practice index (`previewPractice`), set at once for the
+  build and kept for the session, cleared by `endTrial`.
+- **A bug found and fixed on the way:** Teaching passed the personal sets
+  to a one-exercise trial as `decks`, and the trial read `modules`, so
+  `previewModules` was always empty. They are passed as `modules` now.
+- **And a guard widened:** the re-check that drops unaskable questions
+  when the connection or the device's recordings change looked for a
+  session's cards among the device's own, where a trial's borrowed cards
+  are not; it would have ended any trial at that moment. A trial's cards
+  are looked for where its questions are asked from (`asking`).
+- **The way back** carries the deck, the course or the unit's course in
+  `resume`, so Teaching reopens where the teacher pressed the button.
+
+## Invite your class (0.788)
+
+**30 November 2026** · `InviteClass` in `src/spaces.tsx`, `courseInviteLink` in `src/sign-in-link.ts`, `followInvite` in `src/ArabicTrainer.tsx`
+
+The owner chose a link and a Share button, no QR code (7b), and names on
+the invite screen as students join, names only (8a).
+
+- **The link is the course's student code in `?join=`** on the space's
+  address. No server change: `codeTarget` already takes a course's
+  student code, and a signed-out visitor's onboarding already carried
+  `join` through to the new account.
+- **Share** is `navigator.share` where it exists (its first use in the
+  app); a closed share sheet (`AbortError`) is left alone, and any other
+  failure, or no share at all, copies instead.
+- **Names while open:** a second `useLiveRefresh`, every eight seconds,
+  mounted only with the screen; it pauses when the page is hidden or
+  offline as the main one does.
+- **Signed in, in the same space:** until now the address lost `join` and
+  nothing was joined. It now goes through `joinWithCode`, the Join a
+  course sheet's door, and says "Joined …" only when the course is new to
+  the account. Errors (not a course code) stay quiet.
+- **A teacher's own link** is checked against `my-courses`, which gives a
+  teacher their courses' codes: a match joins nothing and says so, since
+  the server would otherwise enrol the teacher as a student of their own
+  course.
+- **`onInvited`** is called when the link or code is shared or copied;
+  0.789's first steps use it.
+
+## First steps on Home (0.789)
+
+**30 November 2026** · `src/first-steps.ts`, `FirstStepsBlock` in `src/spaces.tsx`, state in `ArabicTrainer`
+
+The owner chose a short list of first steps on Home with the first
+already done (4a); "Invite your class" ticked by sharing or copying the
+link (11a); a small Hide, and a way to show it again (12a); nothing said
+about the sign-in key or link (3d).
+
+- **Kept on the device**, one value per account and space with the handle
+  inside (`MATERIAL_KEY`'s pattern), and in memory too, so a device that
+  refuses storage still ticks for the visit. Not in the synced settings,
+  which are merged whole, last writer wins. Cleared on sign-out with the
+  teaching flags, as are Add cards' kept lists, which until now outlived
+  a sign-out.
+- **Held in `ArabicTrainer`**, above Teaching and the You menu, which both
+  act on it; Teaching reports whether there is a course and whether the
+  list is on screen, and the You menu offers "Show first steps" from that.
+  Tried is set where a walking trial's answer is graded; invited by the
+  invite screen's `onInvited`.
+- **"Reaches students" is the trial's rule** (`trialCards`), not a second
+  one, so row 2 is ticked by exactly what row 3 can ask.
+- **When it shows** (`shows`): a course; then not if hidden, not after the
+  day it was finished, and not if any course already has a student —
+  unless the list was seen on this device before, so a student joining
+  half way through does not take it away from the teacher using it.
+  "Show first steps" shows it whatever.
+- **Outside To do**, which the smoke walk holds to no box and no green
+  button. To do leaves out its "no modules" and "no cards" rows for the
+  course while the list shows, inside the same `useMemo`, so Home's count
+  in the bar counts what is shown.
+- **Done is one line at once**: the fourth tick usually happens on the
+  invite screen, so coming back to Home finds "Your class is set up."
+  rather than "4 of 4".
+
+## First steps: a class is three students, the teacher not counted (0.790)
+
+0.789 kept the list from any teacher one of whose courses had a student.
+The owner found that hid it where it was wanted: a teacher on their own
+course's student list, and an admin's test student. They chose (1a) not
+to count the course's teachers, any of them, and to call it a class only
+at three students.
+`hasClass` and `CLASS_SIZE` in `src/first-steps.ts`. The cost: a teacher
+of one or two people sees the list on a new device until they hide it.
+
+## First steps keep their words; the action word is the link (0.791)
+
+**1 December 2026** · `FirstStepsBlock` in `src/spaces.tsx`
+
+Worked out with the owner on a decision page, in twelve answers. The
+words never change (step 1 "Join a course" in place of the course's name,
+2 none of these; step 2 "Create your first cards", 6a, with no "Look at
+what's in your course" variant; step 3 "Practise as a student", 11a, with
+"A trial run, as if you were one of your students." under it, 12a, after
+9a's note that the line should say it is pretend rather than that
+nothing is recorded). The action word is underlined and the whole open
+row is the target (5c), with no arrow (4a). A done step is plain text,
+struck through, not a button (3b). The button on decks and courses and
+the trial's strip say "Practise as a student" too (10a), so the step and
+the button are visibly the same thing.
+
+`filledAtFirst` is still kept but no longer changes a word. The verb is
+"practise", the spelling the app uses for the verb throughout.
+
+## First steps take To do's place while they show (0.792)
+
+**1 December 2026** · the `top` of Teaching's Home in `src/spaces.tsx`
+
+The owner asked for To do to go while the list is on screen, and for the
+count line to be a heading like the rest of Home's. `TodoSection` is not
+drawn while `stepsMode` is "list", and `todoCount` is 0 then, so Home's
+badge in the bar does not count rows nobody can see. The "Your class is
+set up." line leaves To do in place. Cost: To do's other rows (missing
+recordings, cards waiting for review) are neither shown nor counted
+until the steps are hidden or done.
+
+## First steps: a label, one voice, and back to Home (0.793)
+
+**1 December 2026** · decision page, answers 13 and 14, and the owner in conversation
+
+- The count line takes `.at-eyebrow`, the app's small-capitals label
+  (13b): at the section-heading size it clashed with "Welcome, …".
+- "My courses" became "Your courses" (14b) in `CoursesPage`, which both
+  Learning's and Teaching's Home draw, so the app speaks to the person
+  throughout. Nothing else on screen says "my": My space was removed in
+  0.719, and its name survives only in code that is never shown.
+- A step opens its screen over Home, so the phone's back returns there.
+  Only Invite your class did not: it opened the course with the invite
+  screen on top. It now opens `InviteClass` over Home itself, drawn by
+  TeachSpace's frame while no course is open.
+- The trial's strip says "Exit" for its way out, where it said "Stop".
+
+## A scene's English is a tap on its line, harakat with it (0.794)
+
+The read-through that introduces a scene showed every line's English, in
+every course but "No translation". The owner chose to put it behind a tap
+in every course (1a), with no button: a line under the heading says so
+(2, 5a), and a tap opens that line only (4a). A text's sentence follows the
+same rule, its pronunciation behind the same tap (3a, 6b), and "Read the
+whole conversation" lost its "Show the meaning" button the same way (7a).
+
+In Arabic the words of a scene were already tap targets, each putting its
+own harakat back. Two taps on one bubble would clash, so the owner chose
+one: a tap anywhere on a line, a word included, opens its English and
+lends every word of it (8a). Lending harakat made a self-marked answer a
+near miss; on a self-read scene it no longer does, since opening the line
+is now the one way to get either and opening the English never counted.

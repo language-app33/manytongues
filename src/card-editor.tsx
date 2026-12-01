@@ -88,6 +88,8 @@ import {
   Screen,
   Segmented,
   plural,
+  PlayButton,
+  useClipPlayer,
   useOffline,
   usePicture,
   usePageLock,
@@ -673,7 +675,7 @@ function ScriptAnswers({ lang, dims, rows, of = "", onEdit, onCommit, onRecord, 
 
 /* The empty transliteration box's example: its name, then one of the
    language's own, so a teacher sees what kind of thing goes there. */
-const translitHint = (lang: Lang): string => {
+export const translitHint = (lang: Lang): string => {
   const ex = lang.translitExample || ((lang.sample || []).find((x: any) => x.lat) || { lat: "" }).lat;
   const name = lang.translitLabel.toLowerCase();
   return ex ? `${name} (e.g. ${ex})` : name;
@@ -1987,6 +1989,164 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
         );
       })}
     </Screen>
+  );
+}
+
+/*
+ * A recording made in a row of Add cards (0.786, the owner's 16a): one
+ * clip at normal speed, made where the card is written rather than on a
+ * screen of its own. The same microphone, the same cap and the same
+ * storing as RecordingScreen — this is that screen's begin, end and store,
+ * for one take.
+ *
+ * Drawn once "+ Recording" is tapped, and records at once when it has no
+ * clip yet. Recording: a red dot, the time, and Stop. Done: play, its
+ * length where known, and Again, which records a new take in its place.
+ * Only one row records at a time: starting here stops any other, and the
+ * microphone is let go when this row goes away.
+ */
+let quickRecording: { stop: () => void } | null = null;
+
+const clock = (ms: number): string => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+export function QuickRecord({ clip, onChange, name }: {
+  clip: string;
+  /** The new take's hash, or "" when none is kept. */
+  onChange: (clip: string) => void;
+  /** The word being recorded, for what a screen reader hears. */
+  name: string;
+}) {
+  const [state, setState] = useState<"idle" | "recording" | "saving">("idle");
+  const [elapsed, setElapsed] = useState(0);
+  const [length, setLength] = useState(0);
+  const [error, setError] = useState("");
+  const rec = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const live = useRef(true);
+  const change = useRef(onChange);
+  change.current = onChange;
+  const player = useClipPlayer(async (hash) => (await API.getClip(hash)).data);
+  const me = useRef<{ stop: () => void }>({ stop: () => {} });
+
+  const release = () => {
+    if (tick.current) clearInterval(tick.current);
+    if (capTimer.current) clearTimeout(capTimer.current);
+    tick.current = null;
+    capTimer.current = null;
+    if (stream.current) stream.current.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    if (quickRecording === me.current) quickRecording = null;
+  };
+
+  const end = () => {
+    if (tick.current) clearInterval(tick.current);
+    if (capTimer.current) clearTimeout(capTimer.current);
+    if (rec.current && rec.current.state !== "inactive") rec.current.stop();
+    else release();
+  };
+  me.current.stop = end;
+
+  async function begin() {
+    setError("");
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
+      setError("This browser won't let the app use the microphone");
+      return;
+    }
+    /* Another row recording stops first, and keeps what it had. */
+    if (quickRecording && quickRecording !== me.current) quickRecording.stop();
+    try {
+      const got = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!live.current) {
+        got.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream.current = got;
+      const mr = new MediaRecorder(got, { audioBitsPerSecond: 24000 });
+      const chunks: Blob[] = [];
+      const from = Date.now();
+      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        const took = Date.now() - from;
+        release();
+        /* Gone already: the screen closed while it was recording, and
+           nothing is kept of it. */
+        if (!live.current) return;
+        void keep(new Blob(chunks, { type: mr.mimeType || "audio/webm" }), took);
+      };
+      rec.current = mr;
+      quickRecording = me.current;
+      setElapsed(0);
+      setState("recording");
+      tick.current = setInterval(() => setElapsed(Date.now() - from), 200);
+      mr.start();
+      capTimer.current = setTimeout(() => mr.state !== "inactive" && end(), 25000);
+    } catch (e) {
+      release();
+      setError(
+        String(e && (e as any).name) === "NotAllowedError"
+          ? "Microphone permission was refused"
+          : "Couldn't reach the microphone"
+      );
+    }
+  }
+
+  async function keep(blob: Blob, took: number) {
+    setState("saving");
+    try {
+      const hash = await hashOf(blob);
+      /* Offline it is kept on this device and goes up before the card
+         that names it, the same as RecordingScreen's (0.659). */
+      await API.putOrHold("clip", hash, await blobToDataUrl(blob));
+      if (!live.current) return;
+      setLength(took);
+      change.current(hash);
+    } catch (e) {
+      if (live.current) setError(API.explain(e));
+    } finally {
+      if (live.current) setState("idle");
+    }
+  }
+
+  /* Tapped "+ Recording" with nothing kept: record straight away. Let go
+     of the microphone when the row, or the screen, goes. */
+  useEffect(() => {
+    live.current = true;
+    if (!clip) void begin();
+    return () => {
+      live.current = false;
+      if (rec.current && rec.current.state !== "inactive") rec.current.stop();
+      release();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (state === "recording") {
+    return (
+      <div className="at-quickrec" role="status">
+        <span className="at-quickrecdot" aria-hidden="true" />
+        <span className="at-quickrectime">{`Recording\u2026 ${clock(elapsed)}`}</span>
+        <Button size="sm" variant="danger" icon="pause" onClick={end}>Stop</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="at-quickrec">
+      {state === "saving" ? <span className="at-quickrectime">Saving&hellip;</span> : clip ? (
+        <>
+          <PlayButton state={player.state as any} onClick={() => void player.play(clip)} label={`Play the recording of ${name || "this card"}`} />
+          {length ? <span className="at-quickrectime">{clock(length)}</span> : null}
+          <Button size="sm" variant="ghost" icon="mic" onClick={() => void begin()}>Again</Button>
+        </>
+      ) : (
+        <Button size="sm" icon="mic" onClick={() => void begin()}>{error ? "Try again" : "Record"}</Button>
+      )}
+      {error ? <p className="at-hint at-quickrecerr" role="alert">{error}</p> : null}
+    </div>
   );
 }
 
@@ -4775,10 +4935,16 @@ export function askParts(
  * transliteration": a card carrying only the script and a romanisation
  * supports one exercise type, and no student could ever practise it.
  */
+/* Or, since 0.786, a description in the language, on a card whose word is
+   its only form — where a description is asked (see descriptionAsked). */
 export const canSaveWord = (
-  main: { ar?: string; en?: string },
+  main: { ar?: string; en?: string; desc?: string },
   trouble: unknown,
-): boolean => !!(String(main.ar || "").trim() && (String(main.en || "").trim() || soundOrPicture(main)) && !trouble);
+  oneForm = true,
+): boolean => !!(String(main.ar || "").trim() && (String(main.en || "").trim() || soundOrPicture(main) || (oneForm && described(main))) && !trouble);
+
+/* Whether the word has a description to be asked from (0.786). */
+const described = (main: Record<string, any> | null | undefined): boolean => !!String((main && main[DESC]) || "").trim();
 
 /* Whether the word has a recording or a picture — any of its accepted
    answers, either speed. With one, English is optional: the card can be
@@ -6260,7 +6426,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   const needsForm = standsIn && !tableCells.some(
     (c) => String(c.ar || "").trim() && meant(c),
   );
-  const canSave = (standsIn ? canSaveVerb(name, tableCells, trouble, meant) : canSaveWord(main, trouble))
+  const canSave = (standsIn ? canSaveVerb(name, tableCells, trouble, meant) : canSaveWord(main, trouble, ownForms.length === 1))
     && !needsName && refOk && !strayHoles.length && !needsExamples && !examplesWrong;
 
   /* Another form, named so that its own cells can point at it. No number
@@ -8425,9 +8591,9 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
         </p>
       )}
 
-      <Field className={plain ? "at-softrule" : ""} label={plain ? undefined : <>English{required && !soundOrPicture(f) && !setOnly && <Req />}</>}>
+      <Field className={plain ? "at-softrule" : ""} label={plain ? undefined : <>English{required && !soundOrPicture(f) && !described(f) && !setOnly && <Req />}</>}>
         <Alternatives
-          headed={plain ? <>English{required && !soundOrPicture(f) && !setOnly && <Req />}</> : null}
+          headed={plain ? <>English{required && !soundOrPicture(f) && !described(f) && !setOnly && <Req />}</> : null}
           value={f.en}
           of={of}
           moreLabel="Other English answers"
@@ -12040,7 +12206,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
     if (scene) return !talk.title.trim() || !talk.sceneKind || !canSaveScene(talk.title, talk.written, talk.text);
     if (word.needsName) return true;
     if (advanced && word.standsIn) return word.needsForm;
-    return !String(word.main.ar || "").trim() || (!String(word.main.en || "").trim() && !soundOrPicture(word.main) && !setOnly);
+    return !String(word.main.ar || "").trim() || (!String(word.main.en || "").trim() && !soundOrPicture(word.main) && !described(word.main) && !setOnly);
   })();
   /* A tap on a field of a card being read. */
   /* Read fields are plain words now, so a tap on one needs no answer. */

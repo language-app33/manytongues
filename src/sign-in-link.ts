@@ -32,3 +32,12 @@ export function keyFromLink(text: string): string {
     return "";
   }
 }
+
+/*
+ * A course's invite link (0.788): the space's address with the course's
+ * student code in `?join=`. Opening it joins the course — a visitor makes
+ * an account on the way, someone signed in joins at once.
+ */
+export function courseInviteLink(origin: string, slug: string, code: string): string {
+  return `${origin}/${slug || "main"}?join=${encodeURIComponent(code)}`;
+}
