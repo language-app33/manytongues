@@ -8,6 +8,17 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.797 — 1 December 2026
+
+**The welcome screen no longer has a line under the name.**
+
+- "Your language journey starts here. After a quick setup, you can learn
+  anywhere, with or without internet." is gone. The screen shows the name,
+  then Set up and I already have a sign-in key.
+
+To check by hand, on beta: on a real phone, that the buttons sit neatly
+under the name without the line.
+
 ## 0.796 — 1 December 2026
 
 **The button in a course's or module's panel reads "Try as a student".**

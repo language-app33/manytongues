@@ -402,15 +402,6 @@ export function Onboarding({ onDone, place = {} }: {
               </Notice>
             ) : null}
             {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
-            {/* What it used to say: "an account only matters if you join a
-                course or use more than one device". Both exits from this
-                screen are requests to the server, so an account is not
-                optional — it is the door. Somebody installing the app
-                where there is no signal was being told, by the one screen
-                standing in their way, that it should not have been. */}
-            <Lede>
-              Your language journey starts here. After a quick setup, you can learn anywhere, with or without internet.
-            </Lede>
             {!closed && !place.unknown ? (
               <Button variant="primary" wide onClick={() => setStep("new")}>
                 Set up
