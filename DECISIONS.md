@@ -10897,3 +10897,22 @@ to count the course's teachers, any of them, and to call it a class only
 at three students.
 `hasClass` and `CLASS_SIZE` in `src/first-steps.ts`. The cost: a teacher
 of one or two people sees the list on a new device until they hide it.
+
+## First steps keep their words; the action word is the link (0.791)
+
+**1 December 2026** · `FirstStepsBlock` in `src/spaces.tsx`
+
+Worked out with the owner on a decision page, in twelve answers. The
+words never change (step 1 "Join a course" in place of the course's name,
+2 none of these; step 2 "Create your first cards", 6a, with no "Look at
+what's in your course" variant; step 3 "Practise as a student", 11a, with
+"A trial run, as if you were one of your students." under it, 12a, after
+9a's note that the line should say it is pretend rather than that
+nothing is recorded). The action word is underlined and the whole open
+row is the target (5c), with no arrow (4a). A done step is plain text,
+struck through, not a button (3b). The button on decks and courses and
+the trial's strip say "Practise as a student" too (10a), so the step and
+the button are visibly the same thing.
+
+`filledAtFirst` is still kept but no longer changes a word. The verb is
+"practise", the spelling the app uses for the verb throughout.

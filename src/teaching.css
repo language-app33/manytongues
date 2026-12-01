@@ -1301,11 +1301,15 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
   text-align:start; color: var(--text); font-family: var(--ui); font-size:15px; font-weight:800; cursor:pointer; }
 .at-fsrow + .at-fsrow { border-top:2px solid var(--line); }
 .at-fsrow.done { color: var(--muted); font-weight:600; }
-.at-fsrow:disabled { opacity:.5; cursor:default; }
+.at-fsrow.shut, .at-fsrow:disabled { opacity:.5; cursor:default; }
 .at-fsrow:focus-visible { outline:3px solid var(--brass); outline-offset:-3px; }
 .at-fstick { flex:0 0 auto; width:24px; height:24px; border-radius:50%; border:2px solid var(--faint);
   display:inline-flex; align-items:center; justify-content:center; }
 .at-fsrow.done .at-fstick { background: var(--jade); border-color: var(--jade); color: var(--onjade); }
 .at-fstext { flex:1 1 auto; min-width:0; }
-.at-fsgo { flex:0 0 auto; color: var(--jade); transform:rotate(-90deg); display:inline-flex; }
+/* 0.791: the action word is the link's look; a done step is struck through. */
+.at-fsverb { color: var(--jade); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; }
+.at-fsrow.done .at-fstext { text-decoration:line-through; text-decoration-thickness:1.5px; }
+.at-fsrow.done { cursor:default; }
+.at-fssub { display:block; font-weight:600; font-size:13px; color: var(--muted); margin-top:2px; }
 .at-fsdoneline { display:flex; align-items:center; gap:8px; margin:0; font-family: var(--ui); font-size:15px; font-weight:700; color: var(--jade); }

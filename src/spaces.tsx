@@ -7724,12 +7724,10 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
    When all four are done, one line for the rest of the day. Outside the
    To do section on purpose: that one holds no box and no green button.
    ------------------------------------------------------------------ */
-function FirstStepsBlock({ name, courseTitle, mode, done, label2, step3Open, onStep, onHide }: {
+function FirstStepsBlock({ name, mode, done, step3Open, onStep, onHide }: {
   name: string;
-  courseTitle: string;
   mode: "list" | "done-line";
   done: boolean[];
-  label2: string;
   step3Open: boolean;
   onStep: (n: number) => void;
   onHide: () => void;
@@ -7741,7 +7739,18 @@ function FirstStepsBlock({ name, courseTitle, mode, done, label2, step3Open, onS
       </section>
     );
   }
-  const rows = [`You're in ${courseTitle}`, label2, "Try it as a student", "Invite your class"];
+  /*
+   * The same words throughout (0.791, the owner's answers 2–12): each step
+   * says what to do, its action word underlined while it can be done, and
+   * the whole open row answers a tap. A done step is plain text, struck
+   * through, and does nothing; step 3 is greyed until step 2 is done.
+   */
+  const rows: { verb: string; rest: string; sub?: string }[] = [
+    { verb: "Join", rest: " a course" },
+    { verb: "Create", rest: " your first cards" },
+    { verb: "Practise", rest: " as a student", sub: "A trial run, as if you were one of your students." },
+    { verb: "Invite", rest: " your class" },
+  ];
   const count = done.filter(Boolean).length;
   return (
     <section className="at-section at-coursesection at-firststeps" data-el="first-steps">
@@ -7751,15 +7760,31 @@ function FirstStepsBlock({ name, courseTitle, mode, done, label2, step3Open, onS
         <button type="button" className="at-fshide" onClick={onHide}>Hide</button>
       </div>
       <div className="at-fslist">
-        {rows.map((text, i) => {
+        {rows.map((r, i) => {
           const n = i + 1;
           const shut = n === 3 && !step3Open;
+          const words = (
+            <span className="at-fstext">
+              {done[i] || shut ? r.verb : <span className="at-fsverb">{r.verb}</span>}{r.rest}
+              {r.sub ? <span className="at-fssub">{r.sub}</span> : null}
+            </span>
+          );
+          const tick = <span className="at-fstick" aria-hidden="true">{done[i] ? <Icon name="check" size={16} /> : null}</span>;
+          /* Done: a line to read, not a button. */
+          if (done[i] || n === 1) {
+            return (
+              <div key={n} className="at-fsrow done" data-el="first-step" data-step={String(n)}>
+                {tick}
+                <span className="at-sr">Done: </span>
+                {words}
+              </div>
+            );
+          }
           return (
-            <button type="button" key={n} className={`at-fsrow${done[i] ? " done" : ""}`} data-el="first-step" data-step={String(n)}
-              disabled={shut} aria-label={done[i] ? `${text}, done` : text} onClick={() => onStep(n)}>
-              <span className="at-fstick" aria-hidden="true">{done[i] ? <Icon name="check" size={16} /> : null}</span>
-              <span className="at-fstext">{text}</span>
-              {!done[i] && !shut ? <span className="at-fsgo" aria-hidden="true"><Icon name="chevronDown" size={16} /></span> : null}
+            <button type="button" key={n} className={`at-fsrow${shut ? " shut" : ""}`} data-el="first-step" data-step={String(n)}
+              disabled={shut} onClick={() => onStep(n)}>
+              {tick}
+              {words}
             </button>
           );
         })}
@@ -11663,7 +11688,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   <div className="at-trystudent" data-el="try-student">
                     <Button size="sm" icon="play" disabled={!n || !!busy}
                       onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
-                      Try it as a student
+                      Practise as a student
                     </Button>
                     {!n && <Help>Publish a card first.</Help>}
                   </div>
@@ -12137,7 +12162,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   <div className="at-trystudent" data-el="try-student">
                     <Button size="sm" icon="play" disabled={!n || !!busy}
                       onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
-                      Try it as a student
+                      Practise as a student
                     </Button>
                     {!n && <Help>Publish a card first.</Help>}
                   </div>
@@ -12460,18 +12485,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 {stepsMode !== "none" && stepCourse && steps ? (
                   <FirstStepsBlock
                     name={String(account.displayName || "").trim().split(/\s+/)[0] || ""}
-                    courseTitle={stepCourse.title}
                     mode={stepsMode}
                     done={steps.done}
-                    label2={steps.label2}
                     step3Open={steps.step3Open}
                     onHide={() => onHideFirstSteps && onHideFirstSteps()}
                     onStep={(n) => {
                       const c = stepCourse;
                       setSide("space");
-                      if (n === 1 || (n === 2 && firstSteps && firstSteps.filledAtFirst)) {
-                        setCourseView(c.id);
-                      } else if (n === 2) {
+                      if (n === 2) {
                         /* Into the course's one deck while it is empty, else a new deck. */
                         const decks = stepModules.filter((d) => !isPathUnit(d) && !d.set);
                         const only = decks.length === 1 && stepModules.length === 1 && !(decks[0].cardIds || []).length ? decks[0] : null;

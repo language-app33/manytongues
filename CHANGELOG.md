@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.791 — 1 December 2026
+
+**First steps on Home now read the same from start to finish, and say
+plainly what each step does.**
+
+- **The steps are** "Join a course", "Create your first cards",
+  "Practise as a student" (with "A trial run, as if you were one of your
+  students." under it) and "Invite your class". The words no longer
+  change: step 1 used to name the course, and step 2 could turn into
+  "Look at what's in your course".
+- **The action word is underlined, like a link,** on every step still to
+  do, and tapping anywhere on that row does it. The arrows at the right
+  are gone.
+- **A done step is struck through,** in grey, and is no longer tapped.
+  Step 1 is done from the start. Step 3 stays greyed out until cards
+  have been created.
+- **"Try it as a student" is now "Practise as a student"** everywhere: the
+  button on every deck and course, and the strip across the top of the
+  practice, which reads "Practising as a student · nothing is recorded".
+
+The trade-off: a done step can't be tapped to go back to it, for example
+to create more cards; the deck and course screens are the way there.
+
+To check by hand, on beta: the list on a real phone, that the underlined
+words read as links and a tap anywhere on an open row works; a done
+step struck through and doing nothing.
+
 ## 0.790 — 30 November 2026
 
 **First steps on Home now wait for a real class before stepping aside.**

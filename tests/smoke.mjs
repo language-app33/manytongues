@@ -14340,14 +14340,14 @@ const openPronounTables = async () => {
   {
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("a course with published cards offers Try it as a student",
-      !!btn && /Try it as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
+    check("a course with published cards offers Practise as a student",
+      !!btn && /Practise as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
     const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
     click(btn);
     await sleep(800);
     const strip = () => document.querySelector('[data-el="trial-strip"]');
     check("and it starts a session under the strip, counting its questions",
-      !!strip() && /Trying as a student · nothing is recorded/.test((strip() || {}).textContent || "") &&
+      !!strip() && /Practising as a student · nothing is recorded/.test((strip() || {}).textContent || "") &&
         /^1 \/ [1-8]$/.test(((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()),
       `${(strip() || {}).textContent || "(no strip)"} · ${((document.querySelector('[data-el="session-count"]') || {}).textContent || "").trim()}`);
     let steps = 0;
@@ -14376,7 +14376,7 @@ const openPronounTables = async () => {
     allDraft = true;
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("with only drafts, Try it as a student is dimmed and says to publish a card first",
+    check("with only drafts, Practise as a student is dimmed and says to publish a card first",
       !!btn && btn.disabled && /Publish a card first\./.test((tryBox() || {}).textContent || ""), tryBox() ? tryBox().textContent : "(no button)");
     allDraft = false;
     r.unmount();
@@ -14427,9 +14427,18 @@ const openPronounTables = async () => {
     const said = ((block() || {}).textContent || "").replace(/\s+/g, " ");
     check("a teacher with one empty course sees First steps, 1 of 4, with Hide",
       !!block() && /Welcome, /.test(said) && /Get your class going · 1 of 4/.test(said) && /Hide/.test(said) && rows().length === 4 &&
-        rows()[0].classList.contains("done") && !rows()[1].classList.contains("done") && /You're in Arabic 101/.test(rows()[0].textContent || "") &&
-        /Add your first cards/.test(rows()[1].textContent || "") && /** @type {any} */ (rows()[2]).disabled,
+        rows()[0].classList.contains("done") && !rows()[1].classList.contains("done") && /Join a course/.test(rows()[0].textContent || "") &&
+        /Create your first cards/.test(rows()[1].textContent || "") && /** @type {any} */ (rows()[2]).disabled,
       said.slice(0, 200) || "(no block)");
+    /* 0.791: the same words throughout; the action word underlined while
+       the step can be done; a done step plain text, not a button. */
+    const verbOf = (/** @type {Element} */ el) => ((el.querySelector(".at-fsverb") || {}).textContent || "");
+    check("each step keeps its words, the action word a link on open steps only",
+      rows().map((r) => (r.querySelector(".at-fstext") || {}).textContent || "").join(" | ") ===
+        "Join a course | Create your first cards | Practise as a studentA trial run, as if you were one of your students. | Invite your class" &&
+        rows()[0].tagName !== "BUTTON" && !verbOf(rows()[0]) && verbOf(rows()[1]) === "Create" && !verbOf(rows()[2]) && verbOf(rows()[3]) === "Invite" &&
+        !document.querySelector(".at-fsgo"),
+      rows().map((r) => `${r.tagName}:${verbOf(r)}:${(r.textContent || "").trim()}`).join(" | "));
     check("and the block is not inside To do, and To do has no row for that course",
       !!block() && !block()?.closest('[data-el="todo"]') && !todoKeys().some((k) => /^(start|fill):c1$/.test(k)), todoKeys().join(" | "));
     check("and Home's count matches the rows To do shows",

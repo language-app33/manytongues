@@ -17080,7 +17080,7 @@ export default function ArabicTrainer() {
                 how to stop it. Everything under it is a student's. */}
             {session && session.walk && (
               <div className="at-trialstrip" data-el="trial-strip" role="note">
-                <span className="at-trialstriptext">Trying as a student · nothing is recorded</span>
+                <span className="at-trialstriptext">Practising as a student · nothing is recorded</span>
                 <button type="button" className="at-trialstop" onClick={endTrial}>Stop</button>
               </div>
             )}

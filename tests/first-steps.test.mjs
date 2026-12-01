@@ -50,11 +50,6 @@ test("the four rows: the first always done, row 3 closed until row 2 is", () => 
   assert.equal(some.step3Open, true);
 });
 
-test("row 2 reads differently where a colleague had already filled the course", () => {
-  assert.equal(stepsFor({ kept: fresh, hasReachingCards: true }).label2, "Add your first cards");
-  assert.equal(stepsFor({ kept: { ...fresh, filledAtFirst: true }, hasReachingCards: true }).label2, "Look at what's in your course");
-});
-
 test("what is kept is the signed-in person's only", () => {
   const raw = JSON.stringify({ handle: "t-1", seen: true, tried: true, hidden: "yes", finishedOn: "2026-11-30" });
   assert.deepEqual(readKept(raw, "t-1"), { handle: "t-1", seen: true, tried: true, finishedOn: "2026-11-30" });

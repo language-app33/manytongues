@@ -13,9 +13,11 @@ export type Kept = {
   handle: string;
   /** The list has been shown here at least once. */
   seen?: boolean;
-  /** Row 2 was already done the first time it was shown: a colleague filled the course. */
+  /** Row 2 was already done the first time it was shown (a colleague
+      filled the course). Kept for what it says; no longer changes a word,
+      since 0.791 every step's words stay as they are. */
   filledAtFirst?: boolean;
-  /** A question of Try it as a student was answered. */
+  /** A question of Practise as a student was answered. */
   tried?: boolean;
   /** The invite link or code was shared or copied. */
   invited?: boolean;
@@ -56,18 +58,16 @@ export const hasClass = (students: string[] | undefined, teachers: string[] | un
   return (students || []).filter((h) => h && !teaching.has(h)).length >= CLASS_SIZE;
 };
 
-/** The four rows: which are done, how many, what row 2 says, and whether row 3 can be opened. */
+/** The four rows: which are done, how many, and whether row 3 can be opened. */
 export function stepsFor({ kept, hasReachingCards }: { kept: Kept; hasReachingCards: boolean }): {
   done: [boolean, boolean, boolean, boolean];
   count: number;
-  label2: string;
   step3Open: boolean;
 } {
   const done: [boolean, boolean, boolean, boolean] = [true, hasReachingCards, !!kept.tried, !!kept.invited];
   return {
     done,
     count: done.filter(Boolean).length,
-    label2: kept.filledAtFirst ? "Look at what's in your course" : "Add your first cards",
     step3Open: hasReachingCards,
   };
 }

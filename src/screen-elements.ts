@@ -27,7 +27,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
   [BOTH, [
     ["card", "The whole exercise block — everything between the progress bar and the buttons at the foot.", ""],
     ["leave-session", "The ✕ at the top left, which offers to end the session.", ""],
-    ["trial-strip", "Across the top of a teacher's Try it as a student, the end screen included: what it is, and Stop, which goes back to teaching (0.787).", "Trying as a student · nothing is recorded"],
+    ["trial-strip", "Across the top of a teacher's Practise as a student, the end screen included: what it is, and Stop, which goes back to teaching (0.787; worded so since 0.791).", "Practising as a student · nothing is recorded"],
     ["session-count", "How far through you are, or the clock in a timed session.", "3 / 20 · 4:35"],
     ["session-progress", "The bar beside it, which fills as the session goes on.", ""],
     ["session-pause", "The small button after the bar in a timed session, which stops the clock and starts it again.", ""],
@@ -145,7 +145,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["what-moved", "The cards this sitting moved up a level, cleared, or learnt — left out altogether when none did.", "airport — learnt · key — up to writing it from a cue"],
     ["keep-going-button", "Starts another session the way this one was started — the same deck, unit or prep, practice, weak spots or not seen lately, or the same cards, kind and length built by hand — dealt afresh. Above Done, and only when that session would have something to ask.", "Keep going"],
     ["done-button", "Back to the home screen.", "Done"],
-    ["back-to-teaching", "In place of Keep going and Done at the end of Try it as a student: back to the deck or course it was started from (0.787).", "Back to teaching"],
+    ["back-to-teaching", "In place of Keep going and Done at the end of Practise as a student: back to the deck or course it was started from (0.787).", "Back to teaching"],
   ]],
   [SPACES, [
     ["show-first-steps", "In the You menu, in Teaching only: brings a teacher's first steps back to Home, with their ticks, once they were hidden or finished (0.789).", "Show first steps"],
