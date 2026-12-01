@@ -8,6 +8,18 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.796 — 1 December 2026
+
+**The button in a course's or module's panel reads "Try as a student".**
+
+- It said "Practise", which could read as the teacher's own practice. It
+  still starts the same few questions, as a student gets them, with
+  nothing recorded. Home's card keeps "Practise as a student".
+
+To check by hand, on beta: on a real phone, that the button still sits
+beside the language and counts on a course and on a module, rather than
+dropping to a row of its own.
+
 ## 0.795 — 1 December 2026
 
 **A course's tabs start the same way, under a tidier top.**

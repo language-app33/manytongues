@@ -11696,9 +11696,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     const shownCourse = (unitCourse && via.find((c) => c.id === unitCourse)) || via[0];
                     return (
                       <div className="at-trystudent" data-el="try-student">
-                        <Button size="sm" icon="play" className="at-trybtn" aria-label="Practise as a student" disabled={!n || !!busy}
+                        <Button size="sm" icon="play" className="at-trybtn" disabled={!n || !!busy}
                           onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
-                          Practise
+                          Try as a student
                         </Button>
                         {!n && <Help>Publish a card first.</Help>}
                       </div>
@@ -12160,7 +12160,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             {/* Under the name in the bar, above the tabs so it shows on all
                 three (0.756, the owner's 9a): the course's language, then how
                 many students and modules. Since 0.795 (the owner's 6a) in one
-                dotted panel with Practise at its right, where a line of facts
+                dotted panel with Try as a student at its right (0.796, the
+                owner's 8a), where a line of facts
                 and a grey button took two loose rows; "Course ·" went, as the
                 screen it is on says so. */}
             <div className="at-formblock at-namedhead" data-el="course-head">
@@ -12176,9 +12177,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     const n = studentCards(courseModules, [c]).length;
                     return (
                       <div className="at-trystudent" data-el="try-student">
-                        <Button size="sm" icon="play" className="at-trybtn" aria-label="Practise as a student" disabled={!n || !!busy}
+                        <Button size="sm" icon="play" className="at-trybtn" disabled={!n || !!busy}
                           onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
-                          Practise
+                          Try as a student
                         </Button>
                         {!n && <Help>Publish a card first.</Help>}
                       </div>

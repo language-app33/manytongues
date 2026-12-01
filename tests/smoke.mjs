@@ -14387,8 +14387,8 @@ const openPronounTables = async () => {
   {
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("a course with published cards offers Practise as a student",
-      !!btn && btn.getAttribute("aria-label") === "Practise as a student" && (btn.textContent || "").trim() === "Practise" && !btn.disabled &&
+    check("a course with published cards offers Try as a student, in the facts panel",
+      !!btn && (btn.textContent || "").trim() === "Try as a student" && !btn.disabled &&
         !!btn.closest('[data-el="facts"]'), tryBox() ? tryBox().textContent : "(no button)");
     const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
     click(btn);
@@ -14425,7 +14425,7 @@ const openPronounTables = async () => {
     allDraft = true;
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("with only drafts, Practise as a student is dimmed and says to publish a card first",
+    check("with only drafts, Try as a student is dimmed and says to publish a card first",
       !!btn && btn.disabled && /Publish a card first\./.test((tryBox() || {}).textContent || ""), tryBox() ? tryBox().textContent : "(no button)");
     allDraft = false;
     r.unmount();
