@@ -11802,11 +11802,11 @@ const openPronounTables = async () => {
   check("a device with nothing on it opens on the way in, not on an empty session",
     !!buttonHere(/^Set up$/) && !!buttonHere(/sign-in key/),
     (host5.textContent || "").slice(0, 140).replace(/\s+/g, " "));
-  /* It says what setting up costs, because the one screen standing between
-     somebody and the app is the wrong place to be vague about a
-     connection. */
-  check("and says that setting up needs a connection and the rest does not",
-    /connection|internet/i.test(host5.textContent || ""),
+  /* 0.797: the line under the name ("Your language journey starts here…
+     with or without internet") was taken off at the owner's request; the
+     screen is the name and its two buttons. */
+  check("and has no line under the name",
+    !/journey starts here|with or without internet/i.test(host5.textContent || ""),
     (host5.textContent || "").slice(0, 200).replace(/\s+/g, " "));
 
   /* The way in for somebody who has been here before. */
