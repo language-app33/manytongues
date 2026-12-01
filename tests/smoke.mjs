@@ -4119,21 +4119,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   /* The English is a tap on a line away, one line at a time (0.794), and
      a line under the heading says so. */
   check("a line under the heading says what tapping a line does",
-    /Tap a line to see what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
+    /Tap a line once for how it sounds, again for what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
     (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
   {
+    /* Once for how it sounds, again for what it means, a third time shut
+       (0.795) — one line at a time. */
     const taps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+    const count = (/** @type {string} */ el) => document.querySelectorAll(`[data-el="${el}"]`).length;
     click(taps()[1]);
     await sleep(80);
-    const one = document.querySelectorAll('[data-el="scene-line-meaning"]').length;
-    const which = (taps()[1].querySelector('[data-el="scene-line-meaning"]') || {}).textContent || "";
-    check("tapping a line opens its English and only its own",
-      one === 1 && which.trim().length > 0, `${one} open: ${which}`);
+    const said1 = (taps()[1].querySelector('[data-el="scene-line-said"]') || {}).textContent || "";
+    check("tapping a line once shows how it sounds, and only that line's",
+      count("scene-line-said") === 1 && count("scene-line-meaning") === 0 && said1.trim().length > 0,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant: ${said1}`);
     click(taps()[1]);
     await sleep(80);
-    check("and tapping it again closes it",
-      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
-      `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} still open`);
+    check("tapping it again adds what it means",
+      count("scene-line-said") === 1 && count("scene-line-meaning") === 1,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant`);
+    click(taps()[1]);
+    await sleep(80);
+    check("and a third tap closes it",
+      count("scene-line-said") === 0 && count("scene-line-meaning") === 0,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant`);
   }
   check("and the way on says what it is", /read it/i.test((checkBtn() || {}).textContent || ""),
     (checkBtn() || {}).textContent || "no button");
@@ -4196,22 +4204,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
           document.querySelectorAll('[data-el="scene-line-said"]').length === 0 &&
           document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings up front`);
-      check("its English is a tap on a line, not a button for the whole scene",
-        !document.querySelector('[data-el="reveal-meaning"]') && !!document.querySelector('[data-el="scene-tap-hint"]'),
+      check("how it sounds and what it means are taps on a line, not buttons for the whole scene",
+        !document.querySelector('[data-el="reveal-meaning"]') && !document.querySelector('[data-el="reveal-said"]') &&
+          !!document.querySelector('[data-el="scene-tap-hint"]'),
         (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
-      for (const el of [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded="false"]')]) {
+      const lineTaps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+      for (const el of lineTaps()) {
         click(el);
         await sleep(40);
       }
       await sleep(80);
-      check("and every line opens its own",
-        document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4,
-        `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} shown`);
-      click(document.querySelector('[data-el="reveal-said"]'));
-      await sleep(120);
-      check("as is how it sounds, separately",
-        document.querySelectorAll('[data-el="scene-line-said"]').length === 4,
-        `${document.querySelectorAll('[data-el="scene-line-said"]').length} shown`);
+      check("every line's first tap shows how it sounds",
+        document.querySelectorAll('[data-el="scene-line-said"]').length === 4 &&
+          document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
+        `${document.querySelectorAll('[data-el="scene-line-said"]').length} sounds shown`);
+      for (const el of lineTaps()) {
+        click(el);
+        await sleep(40);
+      }
+      await sleep(80);
+      check("and its second what it means",
+        document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4 &&
+          document.querySelectorAll('[data-el="scene-line-said"]').length === 4,
+        `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings shown`);
       /* And the reader says whether they followed it, because nobody else
          was in the room. */
       const answers = [...self.querySelectorAll("button")].map((b) => (b.textContent || "").trim());
@@ -12569,13 +12584,21 @@ const openPronounTables = async () => {
            behind one tap on it (0.794). */
         const shut = text(host.querySelector('[data-el="scene-text-meaning"]')) + text(host.querySelector('[data-el="scene-text-said"]'));
         const hint = text(host.querySelector('[data-el="scene-tap-hint"]'));
+        /* Once for how it sounds, again for what it means (0.795); a
+           sentence with no pronunciation written goes straight to its
+           meaning. */
         click(host.querySelector('.at-scenetext[aria-expanded="false"]'));
         await sleep(60);
+        const said = text(host.querySelector('[data-el="scene-text-said"]'));
+        if (said) {
+          click(host.querySelector('.at-scenetext[aria-expanded="true"]'));
+          await sleep(60);
+        }
         introduced.push({
           instruction: text(host.querySelector(".at-instruction")),
           scene: text(host.querySelector('[data-el="scene-text"]')),
           meaning: text(host.querySelector('[data-el="scene-text-meaning"]')),
-          said: text(host.querySelector('[data-el="scene-text-said"]')),
+          said: said || text(host.querySelector('[data-el="scene-text-said"]')),
           shut, hint,
         });
         click(read);
@@ -12797,7 +12820,7 @@ const openPronounTables = async () => {
     introduced.every((m) => m.shut === "" &&
       /* A sentence written with nothing but its words has nothing behind a
          tap, and no line saying there is. */
-      (m.meaning || m.said ? /^Tap the sentence to see /.test(m.hint) : m.hint === "")) &&
+      (m.meaning || m.said ? /^Tap the sentence (to see|once for) /.test(m.hint) : m.hint === "")) &&
       introduced.some((m) => m.hint !== ""),
     JSON.stringify(introduced));
   check("a text with its meanings asks a sentence's meaning, chosen out of four",

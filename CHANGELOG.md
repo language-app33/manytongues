@@ -8,6 +8,30 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.795 — 1 December 2026
+
+**Reading a scene, a line opens in two taps: first how it sounds, then
+what it means.**
+
+- **The first tap on a line shows its pronunciation** (and in Arabic
+  puts its harakat back), the second adds its English, and a third
+  closes it. A line with no pronunciation written goes straight to its
+  English. The line under the heading now reads "Tap a line once for how
+  it sounds, again for what it means".
+- **The same everywhere a scene opens with a tap**: the first read of a
+  conversation, a text's sentence met before its first question, and
+  "Read the whole conversation", which loses its pronunciation button.
+- **A line's recording is a small play button beside its bubble,**
+  towards the middle of the page, instead of a wide button inside it.
+  Playing it never opens the line. This holds wherever a conversation is
+  shown.
+
+The trade-off: someone who wants a line's English straight away taps
+twice.
+
+To check by hand, on beta: on a real phone, tap a line of a new
+conversation three times; play a line that has a recording.
+
 ## 0.794 — 1 December 2026
 
 **Reading a scene, the English waits for a tap on the line.**

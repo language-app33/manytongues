@@ -10960,3 +10960,17 @@ one: a tap anywhere on a line, a word included, opens its English and
 lends every word of it (8a). Lending harakat made a self-marked answer a
 near miss; on a self-read scene it no longer does, since opening the line
 is now the one way to get either and opening the English never counted.
+
+## A scene's line opens in two taps, sound before meaning (0.795)
+
+The owner chose to put how a line sounds before what it means (9a): the
+first tap shows the pronunciation and lends the harakat, the second adds
+the English, the third shuts the line, and a step the line has nothing for
+is skipped. So the help comes smallest first, and "Read the whole
+conversation" no longer needs its pronunciation button. The cost is a
+second tap for whoever wanted the English at once.
+
+A line's recording moved out of the bubble to a compact button beside it
+(10a), towards the middle of the page. Two things in one bubble each
+wanting a tap is the clash 0.794 had with the harakat; keeping the
+recording outside means playing it can never open the line.
