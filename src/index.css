@@ -991,12 +991,39 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
 .at-screen.cardform .at-namedhead .at-formrole { line-height:1.5; }
 /* Who made it, quieter than the facts above it (the owner's 7b). */
 .at-namedhead .at-madeline { font-size:12.5px; opacity:.8; margin-top:2px; }
+/* A course's or module's facts and Try as a student, in one dotted panel
+   (0.795, the owner's 6a, 7a; the label 0.796, 8a): the facts at the left,
+   the button at the right, and
+   "Publish a card first" on a row of its own under both. The try-student
+   box gives its button and note to the panel's own row. */
+.at-facts { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:8px 12px; padding:10px 12px; border:1.5px dashed var(--faint); border-radius: var(--r-sm); }
+/* The facts keep at least about 9em beside the button; on a phone too
+   narrow for both (an iPhone SE), the button goes under them rather than
+   squeezing them to a word a line (0.796). */
+.at-screen.cardform .at-facts > .at-formrole { order:0; flex:1 1 9em; min-width:0; }
+.at-facts > .at-trystudent { display:contents; }
+.at-facts > .at-trystudent > .at-btn { flex:0 0 auto; }
+.at-facts > .at-trystudent > .at-hint { flex:0 0 100%; margin:0; }
+.at-facts .at-factlead { font-weight:800; color: var(--text); }
+.at-btn.at-trybtn { color: var(--jade); border-color: var(--jade); background: var(--surface); }
+.at-btn.at-trybtn:disabled { color: var(--muted); border-color: var(--line); }
+/* The one line that opens a course's tab, under the strip (0.795, the
+   owner's 1a): no heading, as Material's lists and a module's tabs have
+   none; and the module lists close up under it rather than a heading's
+   width below. */
+.at-hint.at-tabline { margin:0 0 4px; }
+.at-tabline + .at-coursemods .at-eyebrow.at-modgroup:first-of-type { margin-top:14px; }
 /* The panels sit in TabPanels' own box since 0.765 (the swipe), so the
    panel is reached through it: written as "the strip, then the panel", this
    stopped matching, and a module's or course's tabs got a second rule under
    them and a wide gap before the list. */
 .at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > .at-formblock:first-child,
-.at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > .at-section:first-child { border-top:0; padding-top:4px; }
+.at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > .at-section:first-child,
+/* …and a course's tabs, whose sections sit in a box of their own: the
+   room over them was a heading's, and with the headings gone (0.795) it
+   left a gap under the strip twice a module's. */
+.at-screen.cardform .at-tabsq + .at-tabpanels > [role="tabpanel"] > div:first-child > .at-formblock:first-child { border-top:0; padding-top:4px; }
 
 .at-screen.cardform .at-field { margin-bottom:16px; }
 /* …but not after the last, as everywhere else (the rule near the top): its
@@ -3408,13 +3435,19 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    turn on its side; without `sided` every turn stacks at the leading
    edge, which is what a scene of three or four people wants. */
 .at-sceneline { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+/* The bubble and, where the line has one, its recording beside it, small,
+   towards the middle of the page (0.797). The row is the line's width so
+   the bubble's share of it is measured as before. */
+.at-scenerow { display:flex; align-items:center; gap:8px; width:100%; min-width:0; }
+.at-sceneplay { flex:none; }
+.at-sceneplay .at-playrow.compact { flex-direction:column; flex-wrap:nowrap; gap:4px; }
 .at-scenesaid { min-width:0; display:flex; flex-direction:column; gap:3px;
-  max-width: min(86%, 34rem);
+  max-width: min(80%, 34rem);
   background: var(--well); border:1px solid var(--line);
   border-radius:16px; padding:9px 13px; }
 /* Squared off at the corner nearest its speaker's name, which is what
    makes a bubble read as belonging to somebody rather than floating. */
-.at-sceneline > .at-scenesaid { border-start-start-radius:5px; }
+.at-sceneline .at-scenesaid { border-start-start-radius:5px; }
 /* Who is speaking. Small, uppercase and quiet: it is a label on the
    words, and the words are the exercise. Each speaker keeps one colour
    for the whole scene, which is how a run of turns reads as two people
@@ -3448,7 +3481,7 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-blankrule { display:inline-block; width:96px; height:3px; border-radius:2px;
   background: var(--faint); vertical-align:middle; }
 .at-sceneline.asked .at-speaker { color: var(--text); }
-.at-sceneline.asked > .at-scenesaid { border-style:dashed; border-color: var(--muted); }
+.at-sceneline.asked .at-scenesaid { border-style:dashed; border-color: var(--muted); }
 
 /* ---- two people, one down each side ----
 
@@ -3471,11 +3504,12 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    Each side is tinted the colour of the speaker whose name is over it,
    which is a second thing saying the same thing — the one that survives
    a scene read at arm's length. */
-.at-scene.sided .at-sceneline.side0 > .at-scenesaid {
+.at-scene.sided .at-sceneline.side0 .at-scenesaid {
   background: var(--jade-bg); border-color: var(--jade-soft); }
 .at-scene.sided .at-sceneline.side1 {
   align-items:flex-end; }
-.at-scene.sided .at-sceneline.side1 > .at-scenesaid {
+.at-scene.sided .at-sceneline.side1 .at-scenerow { flex-direction:row-reverse; }
+.at-scene.sided .at-sceneline.side1 .at-scenesaid {
   background: var(--tag-bg); border-color: var(--tag-line);
   border-start-start-radius:16px; border-start-end-radius:5px; }
 /* A scene inside the order puzzle keeps its full-width tap target — the

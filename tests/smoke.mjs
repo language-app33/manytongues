@@ -4119,21 +4119,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   /* The English is a tap on a line away, one line at a time (0.794), and
      a line under the heading says so. */
   check("a line under the heading says what tapping a line does",
-    /Tap a line to see what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
+    /Tap a line once for how it sounds, again for what it means/.test((document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || ""),
     (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
   {
+    /* Once for how it sounds, again for what it means, a third time shut
+       (0.797) — one line at a time. */
     const taps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+    const count = (/** @type {string} */ el) => document.querySelectorAll(`[data-el="${el}"]`).length;
     click(taps()[1]);
     await sleep(80);
-    const one = document.querySelectorAll('[data-el="scene-line-meaning"]').length;
-    const which = (taps()[1].querySelector('[data-el="scene-line-meaning"]') || {}).textContent || "";
-    check("tapping a line opens its English and only its own",
-      one === 1 && which.trim().length > 0, `${one} open: ${which}`);
+    const said1 = (taps()[1].querySelector('[data-el="scene-line-said"]') || {}).textContent || "";
+    check("tapping a line once shows how it sounds, and only that line's",
+      count("scene-line-said") === 1 && count("scene-line-meaning") === 0 && said1.trim().length > 0,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant: ${said1}`);
     click(taps()[1]);
     await sleep(80);
-    check("and tapping it again closes it",
-      document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
-      `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} still open`);
+    check("tapping it again adds what it means",
+      count("scene-line-said") === 1 && count("scene-line-meaning") === 1,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant`);
+    click(taps()[1]);
+    await sleep(80);
+    check("and a third tap closes it",
+      count("scene-line-said") === 0 && count("scene-line-meaning") === 0,
+      `${count("scene-line-said")} said, ${count("scene-line-meaning")} meant`);
   }
   check("and the way on says what it is", /read it/i.test((checkBtn() || {}).textContent || ""),
     (checkBtn() || {}).textContent || "no button");
@@ -4196,22 +4204,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
           document.querySelectorAll('[data-el="scene-line-said"]').length === 0 &&
           document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings up front`);
-      check("its English is a tap on a line, not a button for the whole scene",
-        !document.querySelector('[data-el="reveal-meaning"]') && !!document.querySelector('[data-el="scene-tap-hint"]'),
+      check("how it sounds and what it means are taps on a line, not buttons for the whole scene",
+        !document.querySelector('[data-el="reveal-meaning"]') && !document.querySelector('[data-el="reveal-said"]') &&
+          !!document.querySelector('[data-el="scene-tap-hint"]'),
         (document.querySelector('[data-el="scene-tap-hint"]') || {}).textContent || "no hint");
-      for (const el of [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded="false"]')]) {
+      const lineTaps = () => [...document.querySelectorAll('[data-el="scene-line"] [aria-expanded]')];
+      for (const el of lineTaps()) {
         click(el);
         await sleep(40);
       }
       await sleep(80);
-      check("and every line opens its own",
-        document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4,
-        `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} shown`);
-      click(document.querySelector('[data-el="reveal-said"]'));
-      await sleep(120);
-      check("as is how it sounds, separately",
-        document.querySelectorAll('[data-el="scene-line-said"]').length === 4,
-        `${document.querySelectorAll('[data-el="scene-line-said"]').length} shown`);
+      check("every line's first tap shows how it sounds",
+        document.querySelectorAll('[data-el="scene-line-said"]').length === 4 &&
+          document.querySelectorAll('[data-el="scene-line-meaning"]').length === 0,
+        `${document.querySelectorAll('[data-el="scene-line-said"]').length} sounds shown`);
+      for (const el of lineTaps()) {
+        click(el);
+        await sleep(40);
+      }
+      await sleep(80);
+      check("and its second what it means",
+        document.querySelectorAll('[data-el="scene-line-meaning"]').length === 4 &&
+          document.querySelectorAll('[data-el="scene-line-said"]').length === 4,
+        `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings shown`);
       /* And the reader says whether they followed it, because nobody else
          was in the room. */
       const answers = [...self.querySelectorAll("button")].map((b) => (b.textContent || "").trim());
@@ -11802,11 +11817,11 @@ const openPronounTables = async () => {
   check("a device with nothing on it opens on the way in, not on an empty session",
     !!buttonHere(/^Set up$/) && !!buttonHere(/sign-in key/),
     (host5.textContent || "").slice(0, 140).replace(/\s+/g, " "));
-  /* It says what setting up costs, because the one screen standing between
-     somebody and the app is the wrong place to be vague about a
-     connection. */
-  check("and says that setting up needs a connection and the rest does not",
-    /connection|internet/i.test(host5.textContent || ""),
+  /* 0.798: the line under the name ("Your language journey starts here…
+     with or without internet") was taken off at the owner's request; the
+     screen is the name and its two buttons. */
+  check("and has no line under the name",
+    !/journey starts here|with or without internet/i.test(host5.textContent || ""),
     (host5.textContent || "").slice(0, 200).replace(/\s+/g, " "));
 
   /* The way in for somebody who has been here before. */
@@ -12569,13 +12584,21 @@ const openPronounTables = async () => {
            behind one tap on it (0.794). */
         const shut = text(host.querySelector('[data-el="scene-text-meaning"]')) + text(host.querySelector('[data-el="scene-text-said"]'));
         const hint = text(host.querySelector('[data-el="scene-tap-hint"]'));
+        /* Once for how it sounds, again for what it means (0.797); a
+           sentence with no pronunciation written goes straight to its
+           meaning. */
         click(host.querySelector('.at-scenetext[aria-expanded="false"]'));
         await sleep(60);
+        const said = text(host.querySelector('[data-el="scene-text-said"]'));
+        if (said) {
+          click(host.querySelector('.at-scenetext[aria-expanded="true"]'));
+          await sleep(60);
+        }
         introduced.push({
           instruction: text(host.querySelector(".at-instruction")),
           scene: text(host.querySelector('[data-el="scene-text"]')),
           meaning: text(host.querySelector('[data-el="scene-text-meaning"]')),
-          said: text(host.querySelector('[data-el="scene-text-said"]')),
+          said: said || text(host.querySelector('[data-el="scene-text-said"]')),
           shut, hint,
         });
         click(read);
@@ -12797,7 +12820,7 @@ const openPronounTables = async () => {
     introduced.every((m) => m.shut === "" &&
       /* A sentence written with nothing but its words has nothing behind a
          tap, and no line saying there is. */
-      (m.meaning || m.said ? /^Tap the sentence to see /.test(m.hint) : m.hint === "")) &&
+      (m.meaning || m.said ? /^Tap the sentence (to see|once for) /.test(m.hint) : m.hint === "")) &&
       introduced.some((m) => m.hint !== ""),
     JSON.stringify(introduced));
   check("a text with its meanings asks a sentence's meaning, chosen out of four",
@@ -14387,8 +14410,9 @@ const openPronounTables = async () => {
   {
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("a course with published cards offers Practise as a student",
-      !!btn && /Practise as a student/.test(btn.textContent || "") && !btn.disabled, tryBox() ? tryBox().textContent : "(no button)");
+    check("a course with published cards offers Try as a student, in the facts panel",
+      !!btn && (btn.textContent || "").trim() === "Try as a student" && !btn.disabled &&
+        !!btn.closest('[data-el="facts"]'), tryBox() ? tryBox().textContent : "(no button)");
     const stored = localStorage.getItem("arabic-trainer:arabic-trainer-v3");
     click(btn);
     await sleep(800);
@@ -14424,7 +14448,7 @@ const openPronounTables = async () => {
     allDraft = true;
     const { host, r } = await openCourse();
     const btn = tryBox() ? tryBox().querySelector("button") : null;
-    check("with only drafts, Practise as a student is dimmed and says to publish a card first",
+    check("with only drafts, Try as a student is dimmed and says to publish a card first",
       !!btn && btn.disabled && /Publish a card first\./.test((tryBox() || {}).textContent || ""), tryBox() ? tryBox().textContent : "(no button)");
     allDraft = false;
     r.unmount();
@@ -14588,11 +14612,12 @@ const openPronounTables = async () => {
   const pathBlock = courseScreen0().querySelector('[data-el="course-modules"]');
   const heads = [...courseScreen0().querySelectorAll(".at-formnum")].map((h) => (h.textContent || "").trim());
   const courseBar = ((courseScreen0().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
-  const headLine = ((courseScreen0().querySelector('[data-el="course-head"] .at-formrole') || {}).textContent || "").trim();
-  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title, and the
-     line under it starts with Course. */
-  check("a course's name is the bar's title, with Course, its language, students and modules under it",
-    courseBar === "Arabic 101" && /^Course · Palestinian Arabic · 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
+  const headLine = [...courseScreen0().querySelectorAll('[data-el="course-head"] .at-formline')].map((l) => (l.textContent || "").trim()).join(" | ");
+  /* Since 0.756 (the owner's 8a, 9a) the name is the bar's title; since
+     0.795 (the owner's 6a) its language and counts are two lines of a
+     dotted panel under it, without "Course ·". */
+  check("a course's name is the bar's title, with its language, then students and modules, under it",
+    courseBar === "Arabic 101" && /^Palestinian Arabic \| 3 students · \d+ modules?$/.test(headLine) && !heads.includes("Arabic 101") && !heads.includes("This course") && !heads.includes("Path"),
     `${courseBar} · ${heads.join(" | ")} · ${headLine}`);
   /* Above the tabs since 0.753 (the owner's 16a), so it shows on all
      three; and no pencil for a teacher who is not an administrator. */
@@ -15296,14 +15321,16 @@ const openPronounTables = async () => {
     const first = ((scr.querySelector('[role=tabpanel][aria-label="course"]') || {}).textContent || "");
     check("a course's tabs read Modules, People and Exercises, and Modules has no Join code or Modules heading",
       tabWords.join(" | ") === "Modules | People | Exercises" && !/Join code|Student code/.test(first) &&
-        ![...scr.querySelectorAll('[data-el="course-modules"] .at-formnum')].length,
+        ![...scr.querySelectorAll('[data-el="course-modules"] .at-formnum')].length &&
+        /* One line, no heading, on every tab with a line (0.795). */
+        ((scr.querySelector('[role=tabpanel][aria-label="course"] .at-tabline') || {}).textContent || "") === "The groups of cards students in this course learn.",
       `${tabWords.join(" | ")} · ${first.slice(0, 120)}`);
     click(tabs.find((t) => (t.textContent || "").trim() === "People") || null);
     await sleep(300);
     const panel = scr.querySelector('[role=tabpanel][aria-label="people"]');
     check("and on People the course's name and line are still above the tabs",
       /Arabic 101/.test(((scr.querySelector(".at-screenhead h2")) || {}).textContent || "") &&
-        /^Course · /.test(((scr.querySelector('[data-el="course-head"] .at-formline')) || {}).textContent || "") &&
+        /^Palestinian Arabic$/.test(((scr.querySelector('[data-el="course-head"] .at-formline')) || {}).textContent || "") &&
         !!panel && !panel.querySelector('[data-el="course-head"]'),
       ((scr.querySelector('[data-el="course-head"]') || {}).textContent || "(no course head)").slice(0, 80));
     const code = panel ? panel.querySelector(".at-codeblock") : null;
@@ -15311,7 +15338,7 @@ const openPronounTables = async () => {
     const said = ((panel && panel.textContent) || "").replace(/\s+/g, " ");
     check("People opens on the student code, above Teachers",
       !!code && /Student code/.test(code.textContent || "") && !!teachers && !!(code.compareDocumentPosition(teachers) & 4) &&
-        /Your administrator adds and removes people, and hands out teacher codes\./.test(said),
+        !/Your administrator adds/.test(said) && !!panel && !panel.querySelector(".at-formnum"),
       said.slice(0, 200) || "(no People tab)");
     const nudge = panel ? [...panel.querySelectorAll(".at-nudge")].find((n) => /Nobody has joined yet/.test(n.textContent || "")) : null;
     check("and an empty Students list says Nobody has joined yet, with no button",
@@ -16007,10 +16034,10 @@ const openPronounTables = async () => {
   await sleep(400);
   const scr = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || document.body;
   const bar = ((scr().querySelector(".at-screenhead h2") || {}).textContent || "").trim();
-  const line = ((scr().querySelector('[data-el="course-head"] .at-formline') || {}).textContent || "").trim();
+  const line = [...scr().querySelectorAll('[data-el="course-head"] .at-formline')].map((l) => (l.textContent || "").trim()).join(" · ");
   const tabNames = [...scr().querySelectorAll('[role="tab"]')].map((t) => (t.textContent || "").trim());
   check("a course in Admin has its name in the bar, Teaching's line under it, and Modules, People and Exercises",
-    bar === "Beginner Arabic" && line === "Course · Palestinian Arabic · 1 student · 2 modules" &&
+    bar === "Beginner Arabic" && line === "Palestinian Arabic · 1 student · 2 modules" &&
       tabNames.join() === "Modules,People,Exercises",
     `${bar} · ${line} · ${tabNames.join()}`);
   const mods = scr().querySelector('[data-el="course-modules"]');

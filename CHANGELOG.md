@@ -8,6 +8,77 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.798 — 1 December 2026
+
+**The welcome screen no longer has a line under the name.**
+
+- "Your language journey starts here. After a quick setup, you can learn
+  anywhere, with or without internet." is gone. The screen shows the name,
+  then Set up and I already have a sign-in key.
+
+To check by hand, on beta: on a real phone, that the buttons sit neatly
+under the name without the line.
+
+## 0.797 — 1 December 2026
+
+**Reading a scene, a line opens in two taps: first how it sounds, then
+what it means.**
+
+- **The first tap on a line shows its pronunciation** (and in Arabic
+  puts its harakat back), the second adds its English, and a third
+  closes it. A line with no pronunciation written goes straight to its
+  English. The line under the heading now reads "Tap a line once for how
+  it sounds, again for what it means".
+- **The same everywhere a scene opens with a tap**: the first read of a
+  conversation, a text's sentence met before its first question, and
+  "Read the whole conversation", which loses its pronunciation button.
+- **A line's recording is a small play button beside its bubble,**
+  towards the middle of the page, instead of a wide button inside it.
+  Playing it never opens the line. This holds wherever a conversation is
+  shown.
+
+The trade-off: someone who wants a line's English straight away taps
+twice.
+
+To check by hand, on beta: on a real phone, tap a line of a new
+conversation three times; play a line that has a recording.
+## 0.796 — 1 December 2026
+
+**The button in a course's or module's panel reads "Try as a student".**
+
+- It said "Practise", which could read as the teacher's own practice. It
+  still starts the same few questions, as a student gets them, with
+  nothing recorded. Home's card keeps "Practise as a student".
+
+To check by hand, on beta: on a real phone, that the button still sits
+beside the language and counts on a course and on a module, rather than
+dropping to a row of its own.
+
+## 0.795 — 1 December 2026
+
+**A course's tabs start the same way, under a tidier top.**
+
+- **No tab of a course repeats its name as a heading any more**, as
+  Material's lists and a module's tabs never have. Each tab starts just
+  under the strip, and the empty gap above Modules is gone.
+- **Modules and Exercises open with one short line**: "The groups of cards
+  students in this course learn." and "What students in this course are
+  asked." People has no line; Invite your class is the first thing on it.
+- **The note that older phones ask every exercise until they update is
+  gone** from Exercises.
+- **Above the tabs, the course's language and its counts sit in one dotted
+  panel with a green Practise button at its right**, where a line of facts
+  and a grey button that looked like a filter took two rows. "Course ·" is
+  dropped from the line, since the screen says so. A module's screen gets
+  the same panel, with what it is, its language and who made it.
+- The same panel and the Modules line show on a course in Admin.
+
+The trade-off: the button now reads "Practise" rather than "Practise as a
+student"; it is still announced in full to screen readers.
+
+To check by hand, on beta: on a real phone, open a course and go through
+its three tabs, then open a module; and look at both in dark mode.
+
 ## 0.794 — 1 December 2026
 
 **Reading a scene, the English waits for a tap on the line.**

@@ -10000,7 +10000,12 @@ function MeaningTap({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers, opened = null, onOpen = null, saidOnTap = false }: {
+/* How far a line of a scene has been opened by tapping it (0.797). */
+const STAGE_SHUT = 0;
+const STAGE_SAID = 1;
+const STAGE_MEANT = 2;
+
+function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers, stages = null, onStage = null }: {
   card: any;
   lines: any[];
   lang: Lang;
@@ -10008,35 +10013,43 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   meanings?: boolean;
   said?: boolean;
   numbers?: Record<string, number>;
-  /* Reading a scene with its help behind a tap (0.794): the lines whose
-     English the reader has opened, and how they open or close some. A
-     line is tapped as a whole — its words included — and the tap also
-     puts its harakat back, so a word has one tap and not two. A text's
-     paragraph opens every sentence of it at once. */
-  opened?: Set<string> | null;
-  onOpen?: ((ids: string[], open: boolean) => void) | null;
-  /* The pronunciation waits behind the same tap — a text's sentence met
-     for the first time — rather than having a button of its own. */
-  saidOnTap?: boolean;
+  /*
+   * Reading a scene with its help behind taps on a line (0.794, 0.797):
+   * how far each line has been opened, and how to move some on. The
+   * first tap shows how the line sounds, the second adds what it means,
+   * the third closes it; a step the line has nothing for is skipped. A
+   * line is tapped as a whole — its words included — and opening it puts
+   * its harakat back, so a word has one tap and not two. A text's
+   * paragraph moves every sentence of it at once.
+   */
+  stages?: Map<string, number> | null;
+  onStage?: ((ids: string[], stage: number) => void) | null;
 }) {
   const marks = useContext(MarksShown);
   const english = englishModeFor(card.id) !== "hidden";
-  const helpOf = (l: any) => (english && !!l.en) || (saidOnTap && !!l.lat);
-  const isOpen = (ls: any[]) => !!opened && ls.length > 0 && ls.every((l) => opened.has(l.id));
+  const stageOf = (ls: any[]) => (stages && ls.length ? Math.min(...ls.map((l) => stages.get(l.id) || 0)) : 0);
+  /* The steps a tap walks through, closed first: sound, then meaning. */
+  const stepsOf = (ls: any[]) => [
+    STAGE_SHUT,
+    ...(ls.some((l) => l.lat) ? [STAGE_SAID] : []),
+    ...(english && ls.some((l) => l.en) ? [STAGE_MEANT] : []),
+  ];
   /* What a tap does, or null where there is nothing behind one. */
   const tapFor = (ls: any[]) => {
-    if (!onOpen || !ls.some(helpOf)) return null;
-    const open = isOpen(ls);
+    const steps = stepsOf(ls);
+    if (!onStage || steps.length < 2) return null;
+    const now = stageOf(ls);
+    const next = steps[(steps.indexOf(now) + 1) % steps.length];
     const flip = () => {
-      if (!open && marks.lend && marks.lang && marks.lang.id === lang.id) {
+      if (now === STAGE_SHUT && marks.lend && marks.lang && marks.lang.id === lang.id) {
         for (const l of ls) for (const p of piecesOf(shownAlternatives(l.ar), lang)) if (p.key) marks.lend(p.key);
       }
-      onOpen(ls.map((l) => l.id), !open);
+      onStage(ls.map((l) => l.id), next);
     };
     return {
       role: "button",
       tabIndex: 0,
-      "aria-expanded": open,
+      "aria-expanded": now !== STAGE_SHUT,
       className: " tappable",
       /* A recording's own button plays; it does not open the line. */
       onClick: (e: React.MouseEvent) => {
@@ -10062,18 +10075,18 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     const join = (field: "ar" | "lat" | "en") => proseOf(lines, field);
     const heard = lines.filter((l) => (l.recs || []).length > 0);
     const tap = tapFor(lines);
-    const open = isOpen(lines);
+    const stage = stageOf(lines);
     const { className: tapClass = "", ...tapProps } = tap || {};
     return (
       <div className="at-scene prose" data-el="scene">
         <div className={`at-scenetext${tapClass}`} {...tapProps}>
           <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
-          {(said || (saidOnTap && open)) && join("lat") && (
+          {(said || stage !== STAGE_SHUT) && join("lat") && (
             <p className="at-scenemeaning" data-el="scene-text-said">
               {join("lat")}
             </p>
           )}
-          {(meanings || open) && join("en") && english && (
+          {(meanings || stage === STAGE_MEANT) && join("en") && english && (
             <p className="at-scenemeaning" data-el="scene-text-meaning">
               {join("en")}
             </p>
@@ -10097,7 +10110,7 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
       {lines.map((line) => {
         const n = numbers && numbers[line.id];
         const tap = line.id === blankId ? null : tapFor([line]);
-        const open = isOpen([line]);
+        const stage = stageOf([line]);
         const { className: tapClass = "", ...tapProps } = tap || {};
         return (
           <div
@@ -10109,7 +10122,11 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               {n ? `${n}. ` : ""}
               {speakerName(card, line.who || 0)}
             </span>
-            <div className={`at-scenesaid${tapClass}${open ? " open" : ""}`} {...tapProps}>
+            {/* The bubble, and beside it — towards the middle of the page —
+                the line's recording, small (0.797): apart from the bubble,
+                so playing it never opens the line. */}
+            <div className="at-scenerow">
+            <div className={`at-scenesaid${tapClass}${stage !== STAGE_SHUT ? " open" : ""}`} {...tapProps}>
               {line.id === blankId ? (
                 <p className="at-sceneblank" data-el="scene-turn">
                   <span className="at-blankrule" />
@@ -10117,18 +10134,21 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               ) : (
                 <Arabic text={line.ar} kind="phrase" lang={lang} name="scene-line-text" run="sentence" />
               )}
-              {(said || (saidOnTap && open)) && line.lat && (
+              {(said || stage !== STAGE_SHUT) && line.lat && (
                 <p className="at-scenemeaning" data-el="scene-line-said">
                   {line.lat}
                 </p>
               )}
-              {(meanings || open) && line.en && english && (
+              {(meanings || stage === STAGE_MEANT) && line.en && english && (
                 <p className="at-scenemeaning" data-el="scene-line-meaning">
                   {asMeaning(line.en)}
                 </p>
               )}
+            </div>
               {(line.recs || []).length > 0 && (
-                <AudioPrompt recs={line.recs} lead={leadSpeed(line)} />
+                <div className="at-sceneplay" data-el="scene-line-play">
+                  <AudioPrompt recs={line.recs} lead={leadSpeed(line)} compact />
+                </div>
               )}
             </div>
           </div>
@@ -12183,18 +12203,14 @@ export default function ArabicTrainer() {
      questions are swapped out mid-session. */
   const [marksTipShown, setMarksTipShown] = useState(loadMarksTip);
   const marksTipFor = useRef<unknown>(null);
-  /* What the reader has asked to see of a scene they are reading through.
-     Two, because they are two different admissions — needing to hear it
-     and needing to be told what it means — and a reader often wants one
-     without the other. Cleared with everything else between questions. */
-  const [showSaid, setShowSaid] = useState(false);
-  /* The lines whose English the reader has tapped open (0.794): one line
-     at a time, rather than the whole scene behind one button. */
-  const [openLines, setOpenLines] = useState<Set<string>>(() => new Set());
-  const openSome = (ids: string[], open: boolean) =>
-    setOpenLines((was) => {
-      const next = new Set(was);
-      for (const id of ids) if (open) next.add(id); else next.delete(id);
+  /* How far the reader has tapped each line of a scene open (0.794,
+     0.797): one line at a time, sound first and then meaning, rather than
+     the whole scene behind a button. */
+  const [lineStages, setLineStages] = useState<Map<string, number>>(() => new Map());
+  const stageSome = (ids: string[], stage: number) =>
+    setLineStages((was) => {
+      const next = new Map(was);
+      for (const id of ids) next.set(id, stage);
       return next;
     });
   /* Closed for every new question. Opening it for one card is not a
@@ -14578,8 +14594,7 @@ export default function ArabicTrainer() {
     setRetried(false);
     setFlaggedNow(false);
     setEasedFor(null);
-    setShowSaid(false);
-    setOpenLines(new Set());
+    setLineStages(new Map());
     setHintOpen(null);
     setHintUsed(false);
     setHintAtAnswer(false);
@@ -15238,11 +15253,11 @@ export default function ArabicTrainer() {
     if (!dialog || !whole) return "";
     const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
     const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
-    const lat = sentenceMet && shown.some((l) => l && l.lat);
+    const lat = shown.some((l) => l && l.lat);
     if (!en && !lat) return "";
-    const what = en && lat ? "what it means and how it sounds" : en ? "what it means" : "how it sounds";
     const where = !isText(dialog) ? "a line" : sentenceMet ? "the sentence" : "the text";
-    return `Tap ${where} to see ${what}`;
+    if (en && lat) return `Tap ${where} once for how it sounds, again for what it means`;
+    return `Tap ${where} to see ${en ? "what it means" : "how it sounds"}`;
   })();
   const meaningOpened = englishMode !== "tap" || meaningFor === exercise;
   const meaningLeaned = englishMode === "tap" && meaningFor === exercise && answerStands && !toldAnswer && !marksLeaned;
@@ -17390,37 +17405,15 @@ export default function ArabicTrainer() {
                                asked, is that sentence alone. */
                             lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
                             blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
-                            /* A read-through has the meanings beside the
-                               words; reading one through for yourself has
-                               whichever of them you asked for. Everywhere
-                               else one of them is the answer. A sentence
-                               met has how it sounds too: it is the first
-                               the learner has seen of it. */
-                            said={whole && !spec.intro && showSaid}
-                            /* The English waits behind a tap on each line,
-                               on the read-through as on reading it through
-                               for yourself (0.794); a sentence met has how
-                               it sounds behind the same tap. */
-                            opened={whole ? openLines : null}
-                            onOpen={whole ? openSome : null}
-                            saidOnTap={sentenceMet}
+                            /* Where the whole scene is read — meeting it,
+                               or reading it through for yourself — how a
+                               line sounds and what it means wait behind
+                               taps on it (0.794, 0.797): taken when they
+                               are needed rather than given, which is a
+                               thing worth doing rather than a failure. */
+                            stages={whole ? lineStages : null}
+                            onStage={whole ? stageSome : null}
                           />
-                          {/* Taken when they are needed rather than given.
-                              The script alone is the exercise; each of
-                              these is the reader deciding they have got as
-                              far as they can without it, which is a thing
-                              worth doing rather than a failure. */}
-                          {whole && !spec.intro && (
-                            <div className="at-row at-reveals">
-                              <Button
-                                size="sm"
-                                data-el="reveal-said"
-                                onClick={() => setShowSaid((v) => !v)}
-                              >
-                                {showSaid ? "Hide" : "Show"} the {qLang.translitLabel.toLowerCase()}
-                              </Button>
-                            </div>
-                          )}
                         </>
                       )
                     ) : spec.promptField === "clock" ? (
