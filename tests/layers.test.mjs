@@ -631,14 +631,14 @@ test("two people talking take a side of the page each", () => {
   /* Each side tinted the colour of the name above it, which is the second
      thing saying the same thing: the one that survives a scene read at
      arm's length. */
-  assert.match(rule(".at-scene.sided .at-sceneline.side0 > .at-scenesaid"), /background:\s*var\(--jade-bg\)/);
-  assert.match(rule(".at-scene.sided .at-sceneline.side1 > .at-scenesaid"), /background:\s*var\(--tag-bg\)/);
+  assert.match(rule(".at-scene.sided .at-sceneline.side0 .at-scenesaid"), /background:\s*var\(--jade-bg\)/);
+  assert.match(rule(".at-scene.sided .at-sceneline.side1 .at-scenesaid"), /background:\s*var\(--tag-bg\)/);
 
   /* Logical, not physical. Today the page runs the same way whatever is
      being taught, so the two agree; the day a whole screen is handed to an
      Arabic reader, this follows it rather than having to be found. */
-  const sided = [".at-scene", ".at-sceneline", ".at-scenesaid", ".at-scene.sided .at-sceneline.side0 > .at-scenesaid",
-    ".at-scene.sided .at-sceneline.side1 > .at-scenesaid", ".at-formblock.side0", ".at-formblock.side1"]
+  const sided = [".at-scene", ".at-sceneline", ".at-scenesaid", ".at-scene.sided .at-sceneline.side0 .at-scenesaid",
+    ".at-scene.sided .at-sceneline.side1 .at-scenesaid", ".at-formblock.side0", ".at-formblock.side1"]
     .flatMap((sel) => [...css.matchAll(new RegExp(`\\n${sel.replace(/[.]/g, "\\.")}[^{]*\\{([^}]*)\\}`, "g"))])
     .map((m) => m[1])
     .join(" ");
