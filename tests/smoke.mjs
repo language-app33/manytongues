@@ -128,6 +128,11 @@ const madeModules = [];
 /** @type {Map<string, { etag: string, data: any }>} */
 const remoteDocs = new Map(); // token -> {etag, data}
 const account = { handle: "sara-4f2a", displayName: "Sara", key: "amber-cedar-harbour-lantern-1a2b", admin: false };
+/* The walks of Home's To do are walks of a teacher who has hidden First
+   steps (0.792: while they show, To do is not drawn). Their own walk
+   clears this, and puts it back after. */
+const FIRST_STEPS_KEY = "arabic-trainer:first-steps:main";
+const hideFirstSteps = () => localStorage.setItem(FIRST_STEPS_KEY, JSON.stringify({ handle: account.handle, seen: true, hidden: true }));
 /* Two meanings, in the convention every card uses for them: both are right
    when the question is what the word means, and one of them is the question
    when the word is what is being asked for. */
@@ -846,6 +851,7 @@ const dayLater = (s) =>
 /* ---- what the device held before this build: a signed-in account and a
    document from an older build carrying its own private sync key ---- */
 localStorage.setItem("arabic-account", JSON.stringify(account));
+hideFirstSteps();
 /* And it has been opened before, in Learning: a device with no answer yet
    about whether its person teaches moves to Teaching when the first answer
    says so (0.706), and the walks below start in Learning. The walk of a
@@ -11757,6 +11763,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   localStorage.clear();
   remoteDocs.clear();
+  hideFirstSteps();
 
   const host5 = document.createElement("div");
   document.body.appendChild(host5);
@@ -14439,10 +14446,14 @@ const openPronounTables = async () => {
         rows()[0].tagName !== "BUTTON" && !verbOf(rows()[0]) && verbOf(rows()[1]) === "Create" && !verbOf(rows()[2]) && verbOf(rows()[3]) === "Invite" &&
         !document.querySelector(".at-fsgo"),
       rows().map((r) => `${r.tagName}:${verbOf(r)}:${(r.textContent || "").trim()}`).join(" | "));
-    check("and the block is not inside To do, and To do has no row for that course",
-      !!block() && !block()?.closest('[data-el="todo"]') && !todoKeys().some((k) => /^(start|fill):c1$/.test(k)), todoKeys().join(" | "));
-    check("and Home's count matches the rows To do shows",
-      (badge() === "" && todoKeys().length === 0) || badge() === String(todoKeys().length), `${badge()} · ${todoKeys().join(" | ")}`);
+    /* 0.792: To do is not shown at all while the list is, nor counted. */
+    check("and while it shows, To do is not on Home at all",
+      !!block() && !document.querySelector('[data-el="todo"]'), todoKeys().join(" | ") || "(To do still there, empty)");
+    check("and Home's button in the bar counts nothing",
+      badge() === "", badge());
+    const head = block() ? (block() || document).querySelector(".at-fshead h3.at-sectionhead") : null;
+    check("and Get your class going is a heading like To do's, with Hide beside it",
+      !!head && /^Get your class going\s·\s1\sof\s4$/.test((head.textContent || "").trim()), head ? head.outerHTML.slice(0, 120) : "(no heading)");
     click(block() ? [...(block() || document).querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Hide") || null : null);
     await sleep(400);
     check("Hide takes the block away, and To do's row for the course comes back",
@@ -14455,7 +14466,7 @@ const openPronounTables = async () => {
     click(item);
     await sleep(500);
     check("and it brings the block back, with its ticks",
-      !!block() && /1 of 4/.test((block() || {}).textContent || "") && !todoKeys().includes("start:c1"),
+      !!block() && /1\sof\s4/.test((block() || {}).textContent || "") && !document.querySelector('[data-el="todo"]'),
       ((block() || {}).textContent || "(no block)").slice(0, 120));
     r.unmount();
     host.remove();
@@ -14480,6 +14491,8 @@ const openPronounTables = async () => {
     host.remove();
   }
   joinedStudents = [];
+  forget();
+  hideFirstSteps();
   check("and nothing threw on First steps", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 

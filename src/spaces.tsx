@@ -7755,8 +7755,9 @@ function FirstStepsBlock({ name, mode, done, step3Open, onStep, onHide }: {
   return (
     <section className="at-section at-coursesection at-firststeps" data-el="first-steps">
       <h3 className="at-sectionhead">{name ? `Welcome, ${name}` : "Welcome"}</h3>
+      {/* A heading like any other on Home (0.792), Hide at its right. */}
       <div className="at-fshead">
-        <span className="at-fscount">{`Get your class going \u00b7 ${count} of 4`}</span>
+        <h3 className="at-sectionhead at-fscount">{`Get your class going\u00a0\u00b7\u00a0${count}\u00a0of\u00a04`}</h3>
         <button type="button" className="at-fshide" onClick={onHide}>Hide</button>
       </div>
       <div className="at-fslist">
@@ -9004,7 +9005,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   useEffect(() => {
     if (todo) setTodoKept(todo.length);
   }, [todo]);
-  const todoCount = todo ? todo.length : todoKept;
+  /* While First steps show, To do is not shown, nor counted (0.792). */
+  const todoCount = stepsMode === "list" ? 0 : todo ? todo.length : todoKept;
 
   /* Every blank the teacher's cards have written, for the filter to offer.
      Read off the cards, so a blank appears in the list the moment a card
@@ -12507,7 +12509,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     }}
                   />
                 ) : null}
-                {todo && onCourses.length ? (
+                {/* Not while First steps show (0.792): one list of what to do at a time. */}
+                {todo && onCourses.length && stepsMode !== "list" ? (
                 <TodoSection
                   items={todo}
                   actionsOf={(item) => {

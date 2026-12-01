@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.792 — 1 December 2026
+
+**While First steps are on Home, To do is not.** One list of what to do
+at a time: To do comes back once the steps are hidden or done. Home's
+count in the bar counts nothing while the steps show.
+
+**And "Get your class going · 2 of 4" is now a heading**, the same size
+as To do and My courses, with Hide at its right.
+
+The trade-off: anything To do would have said, such as a missing
+recording or cards waiting for review, isn't shown or counted until the
+steps are hidden or done.
+
+To check by hand, on beta: on a real phone, a new teacher's Home shows
+the steps and no To do; after Hide, To do is back with its count.
+
 ## 0.791 — 1 December 2026
 
 **First steps on Home now read the same from start to finish, and say

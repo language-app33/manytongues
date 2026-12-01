@@ -1292,8 +1292,8 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 /* First steps on Teaching's Home (0.789): a count with Hide at its
    right, then four rows in a box, done ones ticked in jade and muted. */
 .at-firststeps { margin-bottom:22px; }
-.at-fshead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 8px; }
-.at-fscount { font-family: var(--ui); font-size:13px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color: var(--muted); }
+.at-fshead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:4px 0 10px; }
+.at-fshead .at-fscount { margin:0; }
 .at-fshide { background:none; border:0; padding:6px 2px; min-height:32px; font-family: var(--ui); font-size:14px; font-weight:700;
   color: var(--muted); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .at-fslist { display:flex; flex-direction:column; background: var(--surface); border:2px solid var(--line); border-radius: var(--r-lg); overflow:hidden; }

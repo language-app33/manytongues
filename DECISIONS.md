@@ -10916,3 +10916,15 @@ the button are visibly the same thing.
 
 `filledAtFirst` is still kept but no longer changes a word. The verb is
 "practise", the spelling the app uses for the verb throughout.
+
+## First steps take To do's place while they show (0.792)
+
+**1 December 2026** · the `top` of Teaching's Home in `src/spaces.tsx`
+
+The owner asked for To do to go while the list is on screen, and for the
+count line to be a heading like the rest of Home's. `TodoSection` is not
+drawn while `stepsMode` is "list", and `todoCount` is 0 then, so Home's
+badge in the bar does not count rows nobody can see. The "Your class is
+set up." line leaves To do in place. Cost: To do's other rows (missing
+recordings, cards waiting for review) are neither shown nor counted
+until the steps are hidden or done.
