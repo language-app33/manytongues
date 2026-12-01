@@ -10961,7 +10961,7 @@ lends every word of it (8a). Lending harakat made a self-marked answer a
 near miss; on a self-read scene it no longer does, since opening the line
 is now the one way to get either and opening the English never counted.
 
-## A scene's line opens in two taps, sound before meaning (0.795)
+## A scene's line opens in two taps, sound before meaning (0.797)
 
 The owner chose to put how a line sounds before what it means (9a): the
 first tap shows the pronunciation and lends the harakat, the second adds

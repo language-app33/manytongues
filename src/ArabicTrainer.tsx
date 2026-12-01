@@ -10000,7 +10000,7 @@ function MeaningTap({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/* How far a line of a scene has been opened by tapping it (0.795). */
+/* How far a line of a scene has been opened by tapping it (0.797). */
 const STAGE_SHUT = 0;
 const STAGE_SAID = 1;
 const STAGE_MEANT = 2;
@@ -10014,7 +10014,7 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   said?: boolean;
   numbers?: Record<string, number>;
   /*
-   * Reading a scene with its help behind taps on a line (0.794, 0.795):
+   * Reading a scene with its help behind taps on a line (0.794, 0.797):
    * how far each line has been opened, and how to move some on. The
    * first tap shows how the line sounds, the second adds what it means,
    * the third closes it; a step the line has nothing for is skipped. A
@@ -10123,7 +10123,7 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
               {speakerName(card, line.who || 0)}
             </span>
             {/* The bubble, and beside it — towards the middle of the page —
-                the line's recording, small (0.795): apart from the bubble,
+                the line's recording, small (0.797): apart from the bubble,
                 so playing it never opens the line. */}
             <div className="at-scenerow">
             <div className={`at-scenesaid${tapClass}${stage !== STAGE_SHUT ? " open" : ""}`} {...tapProps}>
@@ -12204,7 +12204,7 @@ export default function ArabicTrainer() {
   const [marksTipShown, setMarksTipShown] = useState(loadMarksTip);
   const marksTipFor = useRef<unknown>(null);
   /* How far the reader has tapped each line of a scene open (0.794,
-     0.795): one line at a time, sound first and then meaning, rather than
+     0.797): one line at a time, sound first and then meaning, rather than
      the whole scene behind a button. */
   const [lineStages, setLineStages] = useState<Map<string, number>>(() => new Map());
   const stageSome = (ids: string[], stage: number) =>
@@ -17408,7 +17408,7 @@ export default function ArabicTrainer() {
                             /* Where the whole scene is read — meeting it,
                                or reading it through for yourself — how a
                                line sounds and what it means wait behind
-                               taps on it (0.794, 0.795): taken when they
+                               taps on it (0.794, 0.797): taken when they
                                are needed rather than given, which is a
                                thing worth doing rather than a failure. */
                             stages={whole ? lineStages : null}

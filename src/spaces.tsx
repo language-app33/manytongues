@@ -1891,6 +1891,10 @@ function TodoSection({ items, actionsOf }: {
   );
 }
 
+/* The line that opens a course's Modules tab (0.795, the owner's 3a), in
+   Teaching and in Admin alike: what a module is, in Material's words. */
+const MODULES_LINE = "The groups of cards students in this course learn.";
+
 export function CoursesPage({
   courses,
   languages,
@@ -2379,12 +2383,9 @@ function PracticeSection({ course, cards, lang, busy, onSave }: {
   };
   return (
     <div className="at-formblock">
-      <div className="at-formhead">
-        <span className="at-formnum">Exercises</span>
-        <span className="at-formrole">
-          What students in this course are asked. Phones on an older version of the app ask everything until they update.
-        </span>
-      </div>
+      {/* One line, no heading: the tab already says Exercises (0.795, the
+          owner's 1a, 5a). The warning about older phones went with it. */}
+      <Help className="at-tabline">What students in this course are asked.</Help>
       {/* Four choices, each saying what it does (0.735, the owner's 6a):
           every tap changes what students get, so each explains itself
           before it is made. Since 0.738 (the owner's 2b) as tiles with a
@@ -2699,12 +2700,15 @@ function CourseSettings({
         />
       }
     >
-      {/* Under the name: that it is a course, its language, how many
-          students and how many modules, above the tabs, as in Teaching. */}
+      {/* Under the name: its language, how many students and how many
+          modules, above the tabs, in Teaching's dotted panel (0.795). */}
       <div className="at-formblock at-namedhead" data-el="course-head">
         {renaming === null && !changingLang ? (
-          <div className="at-formrole">
-            <span className="at-formline">{`Course · ${c.language ? languageName(languages, c.language) : "No language set"} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+          <div className="at-facts" data-el="facts">
+            <div className="at-formrole">
+              <span className="at-formline at-factlead">{c.language ? languageName(languages, c.language) : "No language set"}</span>
+              <span className="at-formline">{`${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+            </div>
           </div>
         ) : null}
         {renaming !== null ? (
@@ -2771,6 +2775,7 @@ function CourseSettings({
           /* To look at (the owner's 2a): the rows Teaching shows, with
              nothing to tap. */
           <div className="at-formblock">
+            <Help className="at-tabline">{MODULES_LINE}</Help>
             <div className="at-coursemods" data-el="course-modules">
               <p className="at-eyebrow at-modgroup">Units, studied in order</p>
               {units.length ? (
@@ -11669,34 +11674,38 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 tab (0.756, the owner's 1c, 3a, 5a, 7b). How many cards it
                 holds is said once, over the list. */}
             <div className="at-formblock at-namedhead" data-el="module-head">
+              {/* In one dotted panel with Practise at its right since 0.795
+                  (the owner's 7a), as a course's screen has. */}
               {editing ? null : (
-                <div className="at-formrole">
-                  <span className="at-formline">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
-                  {(() => {
-                    const off = notReaching(d, held);
-                    return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
+                <div className="at-facts" data-el="facts">
+                  <div className="at-formrole">
+                    <span className="at-formline at-factlead">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
+                    {(() => {
+                      const off = notReaching(d, held);
+                      return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
+                    })()}
+                    {madeLine(d, account.handle, shortDate) ? (
+                      <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
+                    ) : null}
+                  </div>
+                  {/* Try it as a student (0.787): a few questions over what
+                      this module's students get, as they get it. */}
+                  {onTryStudent && !d.personal && (() => {
+                    const via = courses.filter((c) => (d.courses || []).some((l) => l.courseId === c.id) || (c.path || []).includes(d.id));
+                    const n = studentCards([d], via).length;
+                    const shownCourse = (unitCourse && via.find((c) => c.id === unitCourse)) || via[0];
+                    return (
+                      <div className="at-trystudent" data-el="try-student">
+                        <Button size="sm" icon="play" className="at-trybtn" disabled={!n || !!busy}
+                          onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
+                          Try as a student
+                        </Button>
+                        {!n && <Help>Publish a card first.</Help>}
+                      </div>
+                    );
                   })()}
-                  {madeLine(d, account.handle, shortDate) ? (
-                    <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
-                  ) : null}
                 </div>
               )}
-              {/* Try it as a student (0.787): a few questions over what
-                  this module's students get, as they get it. */}
-              {!editing && onTryStudent && !d.personal && (() => {
-                const via = courses.filter((c) => (d.courses || []).some((l) => l.courseId === c.id) || (c.path || []).includes(d.id));
-                const n = studentCards([d], via).length;
-                const shownCourse = (unitCourse && via.find((c) => c.id === unitCourse)) || via[0];
-                return (
-                  <div className="at-trystudent" data-el="try-student">
-                    <Button size="sm" icon="play" disabled={!n || !!busy}
-                      onClick={() => tryStudent([d], via, { tab, deckId: d.id, unitCourse, courseId: courseView }, shownCourse)}>
-                      Practise as a student
-                    </Button>
-                    {!n && <Help>Publish a card first.</Help>}
-                  </div>
-                );
-              })()}
               {editing ? (
                 <>
                   <Field label={`${KindW} name`}>
@@ -12148,29 +12157,36 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         ) : undefined}
       >
             <Notice kind="error">{error}</Notice>
-            {/* Under the name in the bar: that it is a course, its language,
-                how many students and how many modules, above the tabs so it
-                shows on all three (0.756, the owner's 9a). */}
+            {/* Under the name in the bar, above the tabs so it shows on all
+                three (0.756, the owner's 9a): the course's language, then how
+                many students and modules. Since 0.795 (the owner's 6a) in one
+                dotted panel with Try as a student at its right (0.796, the
+                owner's 8a), where a line of facts
+                and a grey button took two loose rows; "Course ·" went, as the
+                screen it is on says so. */}
             <div className="at-formblock at-namedhead" data-el="course-head">
               {courseDraft === null ? (
-                <div className="at-formrole">
-                  <span className="at-formline">{`Course · ${languageName(languages, c.language)} · ${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+                <div className="at-facts" data-el="facts">
+                  <div className="at-formrole">
+                    <span className="at-formline at-factlead">{languageName(languages, c.language)}</span>
+                    <span className="at-formline">{`${plural(c.students.length, "student")} · ${plural((c.decks || []).length, "module")}`}</span>
+                  </div>
+                  {/* Try it as a student (0.787): over every deck of the
+                      course that reaches its students. */}
+                  {onTryStudent && (() => {
+                    const n = studentCards(courseModules, [c]).length;
+                    return (
+                      <div className="at-trystudent" data-el="try-student">
+                        <Button size="sm" icon="play" className="at-trybtn" disabled={!n || !!busy}
+                          onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
+                          Try as a student
+                        </Button>
+                        {!n && <Help>Publish a card first.</Help>}
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : null}
-              {/* Try it as a student (0.787): over every deck of the course
-                  that reaches its students. */}
-              {courseDraft === null && onTryStudent && (() => {
-                const n = studentCards(courseModules, [c]).length;
-                return (
-                  <div className="at-trystudent" data-el="try-student">
-                    <Button size="sm" icon="play" disabled={!n || !!busy}
-                      onClick={() => tryStudent(courseModules, [c], { tab, courseId: c.id }, c)}>
-                      Practise as a student
-                    </Button>
-                    {!n && <Help>Publish a card first.</Help>}
-                  </div>
-                );
-              })()}
               {courseDraft !== null ? (() => {
                 const title = courseDraft.trim();
                 const ok = !!title && title !== c.title && !busy;
@@ -12222,8 +12238,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             {/* What the course teaches, in one list (0.740, the owner's
                 choice): its units, studied in order, then its decks,
                 studied in any order. See CourseModules. No heading of its
-                own: the tab above already says Modules. */}
+                own: the tab above already says Modules. One line saying what
+                a module is, as each tab of a course has (0.795, the owner's
+                2a, 3a). */}
             <div className="at-formblock">
+            <Help className="at-tabline">{MODULES_LINE}</Help>
             <div className="at-coursemods" data-el="course-modules">
               {/* One line since 0.762 (the owner's 1a): the count in amber and
                   Show at the row's end, where a sentence and a dotted
@@ -12328,10 +12347,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             {courseTab === "people" && (
             <div>
             <div className="at-formblock">
-              <div className="at-formhead">
-                <span className="at-formnum">People</span>
-                <span className="at-formrole">Your administrator adds and removes people, and hands out teacher codes.</span>
-              </div>
+              {/* No heading or line (0.795, the owner's 1a, 4): the tab says
+                  People, and Invite your class says what to do. */}
               {/* Only the student code lives here, first (0.750, the owner's
                   8a; on the Course tab until then). The teacher code hands
                   over control of the material, so who holds it is the
