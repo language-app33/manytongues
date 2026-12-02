@@ -12258,7 +12258,7 @@ const openPronounTables = async () => {
   check("and who a form is about is chosen among the persons of its tense", reading.met.who > 0 &&
     reading.met.whoOptions.every((t) => !!personOf(t)), JSON.stringify(reading.met));
   check("and the right person is marked right", reading.met.whoRight > 0, JSON.stringify(reading.met.verdicts));
-  /* Since 0.804: Learn more is about one form, and these ask the whole
+  /* Since 0.805: Learn more is about one form, and these ask the whole
      tense, so it is left out under them as under the tense on its own. */
   check("reading the forms has no Learn more under it", !reading.met.more.includes("read"), JSON.stringify(reading.met.more));
   /* A learner reported "you (m)" under the praise, beside chips that

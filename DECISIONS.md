@@ -10980,7 +10980,7 @@ A line's recording moved out of the bubble to a compact button beside it
 wanting a tap is the clash 0.794 had with the harakat; keeping the
 recording outside means playing it can never open the line.
 
-## The "not …" note keeps quiet about an answer sharing a word (0.804)
+## The "not …" note keeps quiet about an answer sharing a word (0.805)
 
 `clueFor` (`src/meanings.ts`) names the other cards' answers under a
 prompt that several cards share. A learner asked "My birthday" for

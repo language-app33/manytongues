@@ -228,7 +228,7 @@ export function clueFor(card: Item | null | undefined, siblings: Sibling[], answ
   /* Answered in the language, another card's answer that shares a word
      with this one is not named: "not يوم ميلادي" over a question wanting
      عيد ميلادي shows half the answer, and a learner reported that it
-     helped them answer (0.804). The line still says there is more than
+     helped them answer (0.805). The line still says there is more than
      one answer; one of them typed is asked again unmarked, as before. */
   const mine = new Set(splitAlternatives(String((asked && (asked as Record<string, unknown>)[answerField]) || "")).flatMap(bareWords));
   const named = unique.filter((x) => !bareWords(x).some((w) => mine.has(w)));

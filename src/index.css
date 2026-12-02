@@ -2866,40 +2866,43 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-climbband { display:flex; gap:2px; height:10px; }
 .at-climbband i { display:block; min-width:3px; border-radius:999px; }
 
-/* ---- the sessions kept, as tiles under Saved sessions ----
-   Two or three abreast rather than a row each: they share the home card
-   with its buttons, and a list there would push the buttons apart. Each is
-   its name, how much of its cards is learnt, and a bar of the same in the
-   ring's colour, so the two read as one measure. */
-.at-savedtiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:8px;
-  margin-top: var(--s3); }
-/* Since 0.675 a tile is a box holding two buttons: the tile's face,
-   which starts it, and the dots in its top corner, which open its menu. */
+/* ---- the sessions kept: under Saved sessions, and pinned on Home ----
+   One a line, full width, outlined like the rows of the panel its dots
+   open, a small ring of the share learnt at the start, so a long name has
+   the width to itself and never needs cutting. Focused training's since
+   0.800 (the owner's 1a); Home's too since 0.804 (1c), where they had been
+   grey tiles two abreast. On Home a play mark stands where the dots are. */
+.at-savedtiles { display:grid; grid-template-columns:1fr; gap:8px; margin-top: var(--s3); }
+/* A box holding two buttons (0.675): the row's face, which starts it, and
+   the dots at its end, which open its panel. */
 .at-savedtile { position:relative; min-width:0; display:flex;
-  background: var(--well); border:1px solid transparent; border-radius: var(--r-sm); }
-.at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { border-color: var(--line); }
-.at-savedtilego { flex:1; display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:0;
-  padding:10px 12px 12px; text-align:start; cursor:pointer; font:inherit; color: var(--text);
-  background:none; border:0; border-radius: var(--r-sm); }
+  background:none; border:2px solid var(--line); border-radius:16px; }
+@media (hover: hover) { .at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { background: var(--press); } }
+.at-savedtilego { flex:1; display:flex; flex-direction:row; align-items:center; gap:12px; min-width:0; min-height:60px;
+  padding:8px 4px 8px 10px; text-align:start; cursor:pointer; font:inherit; color: var(--text);
+  background:none; border:0; border-radius:14px; }
 .at-savedtilego:focus-visible { outline:2px solid var(--jade); outline-offset:2px; }
 .at-savedtilego:disabled { cursor:default; }
 .at-savedtile.gone .at-savedtilego { opacity:.5; }
-/* The name leaves room for the dots beside it. */
-.at-savedtile .nm { padding-inline-end:26px; }
-/* What the session is: its kind, its length, its cards. */
-.at-savedtile .ln { font-family: var(--ui); font-size: var(--fs-xs); font-weight:600; line-height:1.3;
+.at-savedtile .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+/* The name, after a pin where the session is on Home (0.680). */
+.at-savedtile .nm { display:flex; align-items:flex-start; gap:4px; font-family: var(--ui); font-size:16px;
+  font-weight:800; line-height:1.25; color: var(--text); }
+.at-savedtile .nmtext { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.at-savedpin { flex:0 0 auto; display:inline-flex; color: var(--jade); margin-top:3px; }
+/* What the session is: its kind, its length, and on Focused training its cards. */
+.at-savedtile .ln { font-family: var(--ui); font-size:13px; font-weight:600; line-height:1.3;
   color: var(--muted); overflow-wrap:anywhere; text-wrap: pretty; }
-.at-savedtilemore { position:absolute; top:4px; inset-inline-end:4px; width:32px; height:32px;
+.at-savedtilemore { flex:0 0 auto; align-self:center; margin-inline-end:6px; width:32px; height:32px;
   display:inline-flex; align-items:center; justify-content:center;
   padding:0; background:none; border:0; border-radius:50%; cursor:pointer; color: var(--muted); }
 .at-savedtilemore:hover { background: var(--raised); color: var(--text); }
 .at-savedtilemore:focus-visible { outline:2px solid var(--jade); outline-offset:1px; }
-/* Home's tiles have no dots, so the name has the width to itself. */
-.at-savedtile.bare .nm { padding-inline-end:0; }
-/* The name, after a pin where the session is on Home (0.680). */
-.at-savedtile .nm { display:flex; align-items:center; gap:4px; }
-.at-savedtile .nmtext { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.at-savedpin { flex:0 0 auto; display:inline-flex; color: var(--jade); }
+/* Home's play mark, in a soft green well: the row says "press me" without
+   dots to say there is more. Inside the row's own button, not a second one. */
+.at-savedplay { flex:0 0 auto; width:32px; height:32px; margin-inline-end:6px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  color: var(--jade); background: color-mix(in srgb, var(--jade) 14%, transparent); }
 /* On Home, under Practice. */
 .at-homepins { margin-top:12px; }
 /* A panel of things to do (0.680, see SheetAction): one row each, drawn
@@ -2926,53 +2929,23 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
    that holds now: edged in the accent and ticked at the end of its row. */
 .at-sheetact.on { border-color: var(--accent); }
 .at-sheetacton { flex:0 0 auto; display:inline-flex; color: var(--accent); }
-.at-savedtile .nm { font-family: var(--ui); font-size: var(--fs-sm); font-weight:700; line-height:1.25;
-  color: var(--text-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.at-savedtile .pc { font-family: var(--ui); font-size:20px; line-height:1; font-weight:800;
-  letter-spacing:-.03em; font-variant-numeric: tabular-nums; }
-.at-savedtile .pc i { font-style:normal; font-size:11px; margin-inline-start:1px; }
-/* A Catch up tile: how many of its cards are due, in place of the share
-   learnt, and no bar. Dimmed when nothing is, but still pressable. */
-.at-savedtile .pc i.due { margin-inline-start:4px; font-weight:700; color: var(--text-soft); }
-.at-savedtile .pc.none { font-size: var(--fs-sm); font-weight:700; letter-spacing:0; color: var(--text-soft); }
-.at-savedtile.quiet .at-savedtilego { opacity:.6; }
-.at-savedtile .bar { display:block; height:5px; border-radius:999px; background: var(--surface); overflow:hidden; }
-.at-savedtile .bar i { display:block; height:100%; border-radius:999px; background: var(--jade); }
-
-/* Focused training's sessions as rows (0.800, the owner's 1a): one a
-   line, full width, outlined like the rows of the panel its dots open,
-   a small ring of the share learnt at the start, so a long name has the
-   width to itself and never needs cutting. Home keeps the tiles. */
-.at-savedtiles.rows { grid-template-columns:1fr; }
-.at-savedtiles.rows .at-savedtile { background:none; border:2px solid var(--line); border-radius:16px; }
-.at-savedtiles.rows .at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { border-color: var(--line); }
-@media (hover: hover) { .at-savedtiles.rows .at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { background: var(--press); } }
-.at-savedtiles.rows .at-savedtilego { flex-direction:row; align-items:center; gap:12px; min-height:60px;
-  padding:8px 4px 8px 10px; border-radius:14px; }
-.at-savedtiles.rows .at-savedtilemore { position:static; align-self:center; margin-inline-end:6px; flex:0 0 auto; }
-.at-savedtiles.rows .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-.at-savedtiles.rows .nm { padding-inline-end:0; font-size:16px; font-weight:800; color: var(--text); }
-.at-savedtiles.rows .nm { align-items:flex-start; }
-.at-savedtiles.rows .at-savedpin { margin-top:3px; }
-.at-savedtiles.rows .nmtext { white-space:normal; overflow-wrap:anywhere; }
-.at-savedtiles.rows .ln { font-size:13px; }
 .at-savedring { position:relative; flex:0 0 auto; width:44px; height:44px; display:inline-flex;
   align-items:center; justify-content:center; }
 .at-savedring svg { position:absolute; inset:0; width:44px; height:44px; }
 .at-savedring circle { fill:none; stroke-width:4.5; }
 .at-savedring .track { stroke: var(--well-deep); }
 .at-savedring .fill { stroke: var(--jade); stroke-linecap:round; }
-.at-savedtile .at-savedring .pc { position:relative; font-size:12px; letter-spacing:-.02em; }
-.at-savedtile .at-savedring .pc i { font-size:8px; }
+.at-savedring .pc { position:relative; font-family: var(--ui); font-size:12px; line-height:1; font-weight:800;
+  letter-spacing:-.02em; font-variant-numeric: tabular-nums; }
+.at-savedring .pc i { font-style:normal; font-size:8px; margin-inline-start:1px; }
 /* A Catch up's: how many are due, in a round well of the colour the app
-   marks what is waiting. */
+   marks what is waiting; with nothing due, a tick in a green one (0.804,
+   the owner's 3b), at full strength, since being caught up is good news. */
 .at-savedring.due { border-radius:50%; background: color-mix(in srgb, var(--brass) 14%, transparent); }
-.at-savedtile .at-savedring.due .pc { display:flex; flex-direction:column; align-items:center; font-size:15px;
-  color: var(--brass); }
-.at-savedtile .at-savedring.due .pc i.due { margin:1px 0 0; font-size:8px; font-weight:800; letter-spacing:.05em;
+.at-savedring.due .pc { display:flex; flex-direction:column; align-items:center; font-size:15px; color: var(--brass); }
+.at-savedring.due .pc i.due { margin:1px 0 0; font-size:8px; font-weight:800; letter-spacing:.05em;
   text-transform:uppercase; color: var(--brass); }
-.at-savedring.due.none { background: var(--well); }
-.at-savedtile .at-savedring.due.none .pc, .at-savedtile .at-savedring.due.none .pc i.due { color: var(--muted); }
+.at-savedring.due.done { color: var(--jade); background: color-mix(in srgb, var(--jade) 14%, transparent); }
 
 /* ---- a card's level, on the student's card screen (0.704) ----
    Four equal parts in a row, filled up to the level the card is on, in the
