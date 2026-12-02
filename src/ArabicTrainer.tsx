@@ -19137,31 +19137,6 @@ function Climb({ items, settings, target = "learnt" }: { items: Item[]; settings
    not long before. */
 const PIN_LIMIT = 2;
 
-/* A saved session's name, after a pin where it is on Home, and the line
-   saying what it is: the same on a tile and a row. */
-function savedName(s: SavedSession, menus: boolean) {
-  return (
-    <span className="nm">
-      {menus && s.pinned ? (
-        <span className="at-savedpin" title="Pinned to Home">
-          <Icon name="pin" size={14} />
-        </span>
-      ) : null}
-      <span className="nmtext">{s.name}</span>
-    </span>
-  );
-}
-function savedLine(s: SavedSession, line: string) {
-  return (
-    <span className="ln" id={`saved-${s.id}-line`}>
-      {/* A number kept on the line with its word, so a narrow tile breaks
-          "30 questions · 1 card" between the parts rather than leaving
-          "card" alone under its 1. */}
-      {line.replace(/(\d) /g, "$1\u00a0")}
-    </span>
-  );
-}
-
 /* A saved session's row starts with a small ring of how much of its cards
    is learnt (0.799, the owner's 1a), drawn as Home's ring is so the two
    read as one measure. A Catch up has how many are due in its place, in
@@ -19263,6 +19238,30 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
   const menus = !!(onEdit && onDelete && onPin);
+  /* A saved session's name, after a pin where it is on Home, and the line
+     saying what it is: the same on a tile and a row. */
+  const savedName = (s: SavedSession) => {
+    return (
+      <span className="nm">
+        {menus && s.pinned ? (
+          <span className="at-savedpin" title="Pinned to Home">
+            <Icon name="pin" size={14} />
+          </span>
+        ) : null}
+        <span className="nmtext">{s.name}</span>
+      </span>
+    );
+  };
+  const savedLine = (s: SavedSession, line: string) => {
+    return (
+      <span className="ln" id={`saved-${s.id}-line`}>
+        {/* A number kept on the line with its word, so a narrow tile breaks
+            "30 questions · 1 card" between the parts rather than leaving
+            "card" alone under its 1. */}
+        {line.replace(/(\d) /g, "$1\u00a0")}
+      </span>
+    );
+  };
   const pinnedCount = sessions.filter((x) => x.pinned).length;
 
   if (!tiles.length) return null;
@@ -19295,13 +19294,13 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               <>
                 <SavedRing due={due} pct={pct} />
                 <span className="tx">
-                  {savedName(s, menus)}
+                  {savedName(s)}
                   {savedLine(s, line)}
                 </span>
               </>
             ) : (
               <>
-                {savedName(s, menus)}
+                {savedName(s)}
                 {savedLine(s, line)}
                 {due !== null ? (
                   due ? (
