@@ -165,6 +165,7 @@ const PLACES: Record<string, [string, string]> = {
   Lately: [LEARN, "The Progress tab · what moved today and this week"],
   ModuleScreen: [LEARN, "The Progress tab · one module, with when it could be learnt"],
   UnitScreen: [LEARN, "A course's path · one unit, its words and sentences"],
+  SavedRing: [LEARN, "Focused training and Home · the ring at the start of a saved session's row: how much of it is learnt, how many are due for a Catch up, or a tick when none are"],
   PathHomeLine: [LEARN, "Home · a course's current unit"],
   PrepScreen: [LEARN, "Focused training · Set a goal (Prep mode until 0.681), getting modules learnt by a date"],
   PrepLine: [LEARN, "The home screen · how long is left to prep, and whether your pace gets you there"],
