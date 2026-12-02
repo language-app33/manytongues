@@ -9445,11 +9445,11 @@ function IdBox({ word }: { word: WordDraft }) {
   const who = lead ? [lead.en, lead.ar].filter(Boolean).join(" · ") : "";
   if (!refName && !String(ref || "").trim() && !adding) {
     /* Read with none, left out and named at the foot of the tab (0.759). */
-    if (locked) return <Unfilled name="a name for this exact card" />;
+    if (locked) return <Unfilled name="card ID" />;
     return (
       <div className="at-idfold" data-el="id-fold">
         <span className="at-idfoldtext">
-          <b>A name for this exact card</b>
+          <b>Card ID</b>
           <i>Optional</i>
         </span>
         {locked ? null : (
@@ -9460,15 +9460,17 @@ function IdBox({ word }: { word: WordDraft }) {
   }
   return (
     <>
-      <p className="at-groupline">A name for this exact card</p>
-      <Help>Lets a sentence ask for this card and no other.</Help>
+      <p className="at-groupline">Card ID</p>
+      {/* Not "a name" (0.807): the card already has one on Basic, and two
+          names read as one thing asked twice. */}
+      <Help>Type <code>{`{{${refName || "colour-red"}}}`}</code> in a sentence to use this card and no other.</Help>
       {refOpen ? (
         <>
           <div className="at-idrow">
             <input
               className={`at-input${refFree ? " ok" : refHeld ? " no" : ""}`}
               value={ref}
-              aria-label="A name for this exact card"
+              aria-label="Card ID"
               placeholder="colour-red"
               autoComplete="off"
               spellCheck={false}
@@ -12599,8 +12601,8 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
           {!locked && morePanel}
 
           {/* ---- In sentences, or Blanks on a sentence ----
-              How other cards' blanks reach this one — its groups and a
-              name for this exact card — or, on a sentence, its own blanks.
+              How other cards' blanks reach this one — its groups and its
+              card ID — or, on a sentence, its own blanks.
               A scene has none. */}
           {!locked && sentencesPanel}
 

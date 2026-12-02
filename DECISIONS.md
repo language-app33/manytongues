@@ -10998,3 +10998,15 @@ Learn more is left out under every drill asked of a whole tense
 (`verbDrill === "row"`: vpattern, vread, vrow), and the form's name under
 the answer (`answer-form-tag`) is left out on "who is it?", whose chips
 already mark every right person.
+
+## 0.807 — "Card ID", not "a name for this exact card"
+
+The owner saw two names on one card: "Card name" on Basic and "A name for
+this exact card" on In sentences. They do different jobs (one lists and
+searches the card, the other is typed in braces by a sentence), so both
+stay; only the second stopped being called a name. The owner chose "Card
+ID" over "Sentence code", "Shortcut" and "Sentence tag", knowing 0.740 had
+moved away from it as technical. Making it from the card name, moving it
+to Basic, or letting sentences use the card name itself were turned down:
+each costs more than the wording did. The help line now shows the ID in
+braces, which is the plainest way to say what it is for.

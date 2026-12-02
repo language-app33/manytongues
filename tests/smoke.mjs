@@ -6709,7 +6709,7 @@ const openPronounTables = async () => {
      pointed at by name. */
   {
     const idBox = () => /** @type {any} */ (
-      [...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "A name for this exact card") || null);
+      [...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "Card ID") || null);
     const withLabel = (/** @type {string} */ label) => /** @type {any} */ (
       [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label) || null);
     const idName = () => (((document.querySelector(".at-idname") || {}).textContent) || "").trim();
@@ -6717,8 +6717,8 @@ const openPronounTables = async () => {
     /* Folded away as optional since 0.740 (the owner's choice): one row,
        its title, "Optional" and Add. */
     const fold = () => document.querySelector('[data-el="id-fold"]');
-    check("a new card is offered a name for this exact card, folded as optional",
-      !!fold() && !idBox() && /A name for this exact card/.test((fold() || {}).textContent || "") &&
+    check("a new card is offered a card ID, folded as optional",
+      !!fold() && !idBox() && /Card ID/.test((fold() || {}).textContent || "") &&
         /Optional/.test((fold() || {}).textContent || ""),
       ((fold() || {}).textContent) || "no such row");
     click([...((fold() || document.createElement("div")).querySelectorAll("button"))].find((b) => /Add/.test(b.textContent || "")) || null);
@@ -6951,7 +6951,7 @@ const openPronounTables = async () => {
        it — "Examples of this card with filled blanks · 2 examples" — so it
        is matched from the front rather than whole. */
     const SHOWN = /^Sentences students will see/;
-    const CARDID = /^A name for this exact card$/;
+    const CARDID = /^Card ID$/;
     const FILLS = /^Blanks this card can fill$/;
 
     check("the section is called for what it does (0.740), not Variables or Filling blanks", !!blanks(),
@@ -7527,7 +7527,7 @@ const openPronounTables = async () => {
       const idFold = () => (blanks() || document).querySelector('[data-el="id-fold"]');
       check("the section is named parts, not one block doing several jobs",
         groups().includes("Blanks in this card") &&
-          (groups().includes("A name for this exact card") || !!idFold()),
+          (groups().includes("Card ID") || !!idFold()),
         groups().join(" | ") || "(no headings)");
       /* And the ID is one of them rather than a field at the top of the
          screen: what it is for is filling somebody else's blank, so it is

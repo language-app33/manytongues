@@ -1235,7 +1235,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 /* The three kinds of card, each with its picture before its name (0.740). */
 .at-shapename { display:inline-flex; align-items:center; gap:8px; }
 .at-shapename > svg { color: var(--jade); flex:none; }
-/* A name for this exact card, folded away as optional (0.740). */
+/* The card ID, folded away as optional (0.740; named so again in 0.807). */
 .at-idfold { display:flex; align-items:center; gap:12px; justify-content:space-between; }
 .at-idfoldtext { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .at-idfoldtext b { font-size:15px; }

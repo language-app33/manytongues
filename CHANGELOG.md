@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.807 — 2 December 2026
+
+**A card has one name again: the other is its "Card ID".**
+
+- On a word's In sentences tab, "A name for this exact card" is now
+  called **Card ID**, so it no longer looks like the "Card name" on the
+  Basic tab asked a second time. Its line of help says what it is for:
+  "Type {{red}} in a sentence to use this card and no other", with the
+  card's own ID in it once it has one.
+- The same wording is used when a card is read, and in its list of facts.
+- Nothing about how it works changes: it is still optional, and every
+  sentence that already uses an ID keeps working.
+
+To check by hand, on beta: open a word, go to In sentences, and see
+"Card ID" with Add; add one, and see the help line show it in braces.
+
 ## 0.806 — 2 December 2026
 
 **In "Read the forms", only the forms you misread are asked again.**

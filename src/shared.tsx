@@ -4110,11 +4110,11 @@ function ReadNames({ card, lang, cards }: {
     <section className="at-panel">
       <p className="at-eyebrow">What other cards call it</p>
       <p className="at-hint">
-        A sentence borrows a word by name. A name for this exact card asks
-        for it and no other; a group names a set of words a sentence will
+        A sentence borrows a word by name. Its card ID asks for it and no
+        other; a group names a set of words a sentence will
         take any of.
       </p>
-      <ReadRow label="A name for this exact card">
+      <ReadRow label="Card ID">
         {own ? <span className="at-slot">{own}</span> : null}
       </ReadRow>
       <ReadRow label="Blanks this card can fill">
