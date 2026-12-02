@@ -15058,8 +15058,8 @@ const openPronounTables = async () => {
        no amber box. */
     const box = scr ? scr.querySelector('[data-el="module-empty"]') : null;
     const boxBtns = box ? [...box.querySelectorAll("button")].map((b) => (b.textContent || "").trim()) : [];
-    check("an empty module's box holds New card, Add existing cards and Add several cards, as dotted rows, with no amber box",
-      boxBtns.join(" | ") === "New card | Add existing cards | Add several cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
+    check("an empty module's box holds New card, Add existing cards, Add word sets and Add several cards, as dotted rows, with no amber box",
+      boxBtns.join(" | ") === "New card | Add existing cards | Add word sets | Add several cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
         !(scr && [...scr.querySelectorAll(".at-nudge")].some((n) => /No cards/.test(n.textContent || ""))),
       boxBtns.join(" | ") || "(no box)");
     const cardsPanel = scr ? scr.querySelector('[role="tabpanel"]') : null;
