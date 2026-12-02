@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.803 — 2 December 2026
+## 0.804 — 2 December 2026
 
 **Three things a learner reported on the answer screen.**
 
@@ -37,6 +37,23 @@ showing what the phrase means from the start (since 0.586).
 To check by hand, on beta: answer "Read the forms" on a verb and see no
 Learn more; answer "Who could this be?" on ساكن and see no person under
 the praise; practise "My birthday" and see the note without يوم ميلادي.
+
+## 0.803 — 2 December 2026
+
+**A word's forms with a pronoun ending are named "my", "his"… and set
+apart from the plain forms.**
+
+- On a noun card being read, the form أخوي (my brother) was labelled "me",
+  as if it meant "me". It is now labelled "my", and the others "your (m)",
+  "your (f)", "his", "her", "our", "your (pl)" and "their".
+- These rows now sit indented on a green line with an arrow, under the
+  form they are built on, so they no longer look like one more plain form
+  between the singular and the plural.
+- Prepositions keep "me", "you", "him", since there the ending does mean
+  the person (معي, with me). The editor keeps its names as they are.
+
+To check by hand, on beta: on a phone, open a noun card that has "my …"
+filled in, and see the row read "↳ my" on a green line under its form.
 
 ## 0.802 — 2 December 2026
 

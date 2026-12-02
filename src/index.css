@@ -3922,9 +3922,16 @@ fieldset.at-cardlock:disabled .at-choosebtn > .at-ic:last-child, fieldset.at-car
 .at-readforms tr:first-child > * { border-top:0; }
 .at-readforms th { width:23%; font-size:11px; font-weight:800; letter-spacing:.06em;
   text-transform:uppercase; color: var(--muted); letter-spacing:.03em; }
-.at-readforms tr.sub > * { border-top-style:dashed; }
-.at-readforms tr.sub th { padding-inline-start:12px; text-transform:none; letter-spacing:0;
-  font-size:13px; font-weight:700; }
+/* A form with a pronoun ending, under the form it is built on: indented on
+   a green line, with an arrow, so it reads as part of that form and not as
+   one of the plain forms (0.803, the owner's 4a). */
+.at-readforms tr.sub > * { border-top:0; }
+.at-readforms tr.sub + tr.sub > * { border-top:1px dashed var(--line); }
+.at-readforms tr.sub th { position:relative; padding-inline-start:22px; text-transform:none; letter-spacing:0;
+  font-size:13px; font-weight:800; color: var(--jade); }
+.at-readforms tr.sub th::before { content:""; position:absolute; inset-inline-start:8px; top:0; bottom:0;
+  width:3px; border-radius:2px; background: var(--jade); }
+.at-readsubmark { font-weight:700; }
 .at-readword bdi { font-size:20px; line-height:1.35; color: var(--text); }
 .at-readformsaid { margin-inline-start:6px; font-size:14px; font-style:italic; color: var(--muted);
   display:inline-block; }

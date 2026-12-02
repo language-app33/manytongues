@@ -18065,7 +18065,7 @@ export default function ArabicTrainer() {
                       {/* Not on "who is it?": the chips already mark every
                           person the form could be, and the name of the one
                           form asked, under the praise, read as if it were
-                          the only right one (a learner's report, 0.803). */}
+                          the only right one (a learner's report, 0.804). */}
                       {tagsAt.answer && spec.picks !== "person" && (
                         <p className="at-asktag" data-el="answer-form-tag">
                           {formLabelText}
@@ -18118,7 +18118,7 @@ export default function ArabicTrainer() {
                           everything there is to say, and the box would be
                           about one of its forms, the one the drill was
                           scheduled on. A learner reported it under "Read
-                          the forms" (0.803). */}
+                          the forms" (0.804). */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
                         {/* The phrase it appeared in, whole, and what it
