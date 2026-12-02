@@ -10979,3 +10979,22 @@ A line's recording moved out of the bubble to a compact button beside it
 (10a), towards the middle of the page. Two things in one bubble each
 wanting a tap is the clash 0.794 had with the harakat; keeping the
 recording outside means playing it can never open the line.
+
+## The "not …" note keeps quiet about an answer sharing a word (0.803)
+
+`clueFor` (`src/meanings.ts`) names the other cards' answers under a
+prompt that several cards share. A learner asked "My birthday" for
+عيد ميلادي read "not يوم ميلادي" and had half the answer. The owner chose
+(over never naming, accepting either answer, or leaving it to a teacher's
+clue) to leave out only the answers that share a word with any accepted
+answer of the form asked, compared without marks or capitals. When none is
+left to name, the line is "More than one answer for this" alone; "word"
+became "answer" throughout, at the owner's request. Only for answers in
+the language: English meanings share "the" and "to" too often to mean
+anything. The sibling's answer typed is still asked again unmarked.
+
+Two other changes from the same round, each explained where it lives:
+Learn more is left out under every drill asked of a whole tense
+(`verbDrill === "row"`: vpattern, vread, vrow), and the form's name under
+the answer (`answer-form-tag`) is left out on "who is it?", whose chips
+already mark every right person.

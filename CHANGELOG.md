@@ -8,6 +8,36 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.803 — 2 December 2026
+
+**Three things a learner reported on the answer screen.**
+
+- "Read the forms", and the other drills that show a whole tense, no
+  longer have Learn more under them. The box was about one form of the
+  tense, while the question was about all of them, and the table already
+  says what there is to say. It was already left out under the tense seen
+  on its own, for the same reason.
+- "Who could this be?" no longer names one person under the praise. On a
+  word like ساكن, where I, he and you (m) are all right, it said "you (m)"
+  alone, which read as if that were the only right answer. The chips
+  already mark every right one.
+- Asked to write an English phrase that another of your cards also means,
+  the note under the question no longer names the other card's answer
+  when it shares a word with this one. Asked "My birthday" for عيد ميلادي,
+  it said "not يوم ميلادي", which shows half the answer. It now says only
+  "More than one answer for this". Where the two answers share nothing
+  (صح and يمين for "right"), the other one is still named. The note now
+  says "answer" rather than "word" everywhere.
+- Typing the other card's answer still isn't marked: the question is
+  asked again, as before.
+
+Left as it is, as decided: "Which word is missing?" in a phrase keeps
+showing what the phrase means from the start (since 0.586).
+
+To check by hand, on beta: answer "Read the forms" on a verb and see no
+Learn more; answer "Who could this be?" on ساكن and see no person under
+the praise; practise "My birthday" and see the note without يوم ميلادي.
+
 ## 0.802 — 2 December 2026
 
 **A word typed right without its vowel marks shows them in the box you

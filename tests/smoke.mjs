@@ -12263,9 +12263,9 @@ const openPronounTables = async () => {
   check("reading the forms has no Learn more under it", !reading.met.more.includes("read"), JSON.stringify(reading.met.more));
   /* A learner reported "you (m)" under the praise, beside chips that
      already mark every right person: the form's own name says one of
-     them as if it were the only one. Three persons share the English
-     here, as they do for ساكن, which is what makes the name appear. */
-  const alike = await walk([verbCard(settled(1, ["vwho"]), { i: { en: "live" }, he: { en: "live" }, "you-m": { en: "live" } }), ...others]);
+     them as if it were the only one. Every person shares the English
+     here, as on ساكن, which is what makes the name appear. */
+  const alike = await walk([verbCard(settled(1, ["vwho"]), Object.fromEntries(present.map(([col]) => [col, { en: "live" }]))), ...others]);
   check("who a form is about names no one form under the answer", alike.met.who > 0 && alike.met.whoTag.length === 0,
     JSON.stringify({ who: alike.met.who, tags: alike.met.whoTag }));
 
