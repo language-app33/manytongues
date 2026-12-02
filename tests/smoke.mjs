@@ -12263,7 +12263,7 @@ const openPronounTables = async () => {
     reading.met.whoOptions.every((t) => !!personOf(t)), JSON.stringify(reading.met));
   check("and the right person is marked right", reading.met.whoRight > 0, JSON.stringify(reading.met.verdicts));
 
-  /* Since 0.804: a table with forms marked Misread comes back later in the
+  /* Since 0.805: a table with forms marked Misread comes back later in the
      session asking those forms and no others. The rest are there to read
      the pattern from, with how they are said showing, and marked as read
      right last time. */
