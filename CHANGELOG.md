@@ -8,6 +8,24 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.804 — 2 December 2026
+
+**In "Read the forms", only the forms you misread are asked again.**
+
+- When you mark any form Misread, the app says "The ones you misread will
+  come back", and the table comes back later in the session. Until now
+  it asked you to read every form again, including the ones you had read
+  right. Now it asks only the ones you misread.
+- The rest of the table is still there to read the pattern from. Their
+  pronunciation is already showing, each says "Read right last time", and
+  there's nothing to tap on them.
+- On later days nothing changes: when a misread form is due again, the
+  whole table is asked, as before.
+
+To check by hand, on beta: in "Read the forms", mark two forms Misread,
+carry on, and when the table comes back see that only those two are
+hidden and the others say "Read right last time".
+
 ## 0.803 — 2 December 2026
 
 **A word's forms with a pronoun ending are named "my", "his"… and set
