@@ -3608,6 +3608,9 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 /* A form's recording beside how it is written, at a button's size (0.661). */
 .at-vheard { display:inline-flex; align-items:center; }
 .at-vreadmark { grid-column: 1 / -1; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+/* On a table come back for the forms misread: the rest, read right the
+   first time, shown and not asked (0.804). */
+.at-vreadbefore { grid-column: 1 / -1; justify-self:end; font-size: var(--fs-sm); color: var(--text-soft); }
 .at-vnow { margin-top:10px; }
 
 /* Fill the row: an empty place a person, and the forms as tiles under it. */

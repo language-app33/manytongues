@@ -10762,6 +10762,9 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
   reading?: {
     /** The forms marked by this question: the rest are shown and not asked. */
     asked: Set<string>;
+    /** The table come back for the forms misread on it: the rest were
+        read right, and say so. */
+    again?: boolean;
     revealed: Set<string>;
     onReveal: (id: string) => void;
     marks: Record<string, boolean>;
@@ -10837,6 +10840,11 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
                 </span>
               ) : null}
             </span>
+            {reading && reading.again && !asked && saysHow(form) && (
+              <span className="at-vreadbefore" data-el="verb-read-before">
+                Read right last time
+              </span>
+            )}
             {asked && reading && (reading.revealed.has(form.id) || checked) && (
               <span className="at-vreadmark" data-el="verb-read-mark">
                 <Button
@@ -14722,11 +14730,15 @@ export default function ArabicTrainer() {
   const verbAsked: Set<string> = useMemo(() => {
     if (!verbTense || !exercise) return new Set();
     const type = typeOf(exercise.type);
+    /* A table come back for the forms misread on it asks those alone. */
+    const again = exercise.reread ? new Set(exercise.reread) : null;
     return new Set(
-      verbTense.places.filter((p) => availableTypes(p.form, qLang).includes(type)).map((p) => p.form.id),
+      verbTense.places
+        .filter((p) => availableTypes(p.form, qLang).includes(type) && (!again || again.has(p.form.id)))
+        .map((p) => p.form.id),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, exercise && exercise.type, qLang.id]);
+  }, [verbTense, exercise && exercise.type, exercise && exercise.reread, qLang.id]);
   /* The tiles of "Fill the row": one a person, in an order of their own
      that stays put while the question is up. */
   const verbTiles: string[] = useMemo(() => {
@@ -16321,9 +16333,15 @@ export default function ArabicTrainer() {
     setTally((t) => scoreAnswer(t, exercise, correct));
 
     if (!correct) {
+      /* "Read the forms" comes back for the forms misread, and no others:
+         the verdict says "The ones you misread will come back". */
+      const again: Question =
+        spec && spec.answerMode === "vread" && !skipped
+          ? { ...exercise, reread: verbMarks(false).filter((m) => !m.right).map((m) => m.unit.id) }
+          : exercise;
       setSession((s2: any) => ({
         ...s2,
-        exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, exercise), qi + 1) : s2.exercises,
+        exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, again), qi + 1) : s2.exercises,
         missed: (s2.missed || 0) + 1,
       }));
     }
@@ -17371,6 +17389,7 @@ export default function ArabicTrainer() {
                               spec.answerMode === "vread"
                                 ? {
                                     asked: verbAsked,
+                                    again: !!exercise.reread,
                                     revealed: new Set(verbAt.revealed),
                                     onReveal: (id) =>
                                       setVerbAt((v) => ({ ...v, revealed: v.revealed.concat([id]) })),

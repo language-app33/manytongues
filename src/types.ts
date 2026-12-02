@@ -1549,6 +1549,13 @@ export interface Question {
    */
   retry?: boolean;
   /**
+   * On the copy of "Read the forms" that a miss puts back: the forms that
+   * were misread, which are the ones asked again. The rest of the tense is
+   * shown with how it is said, to read the pattern from, and not asked —
+   * so "The ones you misread will come back" is what happens (0.804).
+   */
+  reread?: string[];
+  /**
    * Set on the question dealt to practise a tense the session has just
    * shown for the first time. Locked until the table is answered "I get
    * it", so it is kept behind the table wherever the table goes — see
