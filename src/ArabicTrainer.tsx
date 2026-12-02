@@ -19137,6 +19137,70 @@ function Climb({ items, settings, target = "learnt" }: { items: Item[]; settings
    not long before. */
 const PIN_LIMIT = 2;
 
+/* A saved session's name, after a pin where it is on Home, and the line
+   saying what it is: the same on a tile and a row. */
+function savedName(s: SavedSession, menus: boolean) {
+  return (
+    <span className="nm">
+      {menus && s.pinned ? (
+        <span className="at-savedpin" title="Pinned to Home">
+          <Icon name="pin" size={14} />
+        </span>
+      ) : null}
+      <span className="nmtext">{s.name}</span>
+    </span>
+  );
+}
+function savedLine(s: SavedSession, line: string) {
+  return (
+    <span className="ln" id={`saved-${s.id}-line`}>
+      {/* A number kept on the line with its word, so a narrow tile breaks
+          "30 questions · 1 card" between the parts rather than leaving
+          "card" alone under its 1. */}
+      {line.replace(/(\d) /g, "$1\u00a0")}
+    </span>
+  );
+}
+
+/* A saved session's row starts with a small ring of how much of its cards
+   is learnt (0.799, the owner's 1a), drawn as Home's ring is so the two
+   read as one measure. A Catch up has how many are due in its place, in
+   a round well, as its tile has the number instead of the share. */
+function SavedRing({ due, pct }: { due: number | null; pct: number }) {
+  if (due !== null) {
+    return (
+      <span className={`at-savedring due${due ? "" : " none"}`} aria-hidden="true">
+        <span className="pc">
+          {due}
+          <i className="due">due</i>
+        </span>
+      </span>
+    );
+  }
+  const ROUND = 2 * Math.PI * 19;
+  return (
+    <span className="at-savedring" aria-hidden="true">
+      <svg viewBox="0 0 44 44" focusable="false">
+        <circle className="track" cx="22" cy="22" r="19" />
+        {pct > 0 && (
+          <circle
+            className="fill"
+            cx="22"
+            cy="22"
+            r="19"
+            strokeDasharray={`${(ROUND * pct) / 100} ${ROUND}`}
+            transform="rotate(-90 22 22)"
+          />
+        )}
+      </svg>
+      <span className="pc">
+        {pct}
+        <i>%</i>
+      </span>
+    </span>
+  );
+}
+
 /*
  * The sessions somebody kept, as tiles: under "Saved sessions" on Focused
  * training, and the pinned ones on Home under Practice (0.680).
@@ -19165,7 +19229,7 @@ const PIN_LIMIT = 2;
  * screen's "ready to review" counts by, so all three agree. With nothing
  * due the tile is dimmed but still pressable, and says so when pressed.
  */
-function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, className = "" }: {
+function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, rows = false, className = "" }: {
   sessions: SavedSession[];
   items: Item[];
   settings: Settings;
@@ -19175,6 +19239,10 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   onEdit?: (session: SavedSession) => void;
   onDelete?: (id: string) => void;
   onPin?: (id: string, on: boolean) => void;
+  /** One full-width row each, with a small ring for the share learnt,
+      in place of tiles two abreast: Focused training's (0.799, the
+      owner's 1a). Home keeps the tiles. */
+  rows?: boolean;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -19201,7 +19269,7 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   const open = panelFor ? tiles.find((t) => t.s.id === panelFor.id) : undefined;
   const close = () => setPanelFor(null);
   return (
-    <div className={`at-savedtiles${className ? " " + className : ""}`}>
+    <div className={`at-savedtiles${rows ? " rows" : ""}${className ? " " + className : ""}`}>
       {tiles.map(({ s, line, alive, due, pct }) => (
         /* Two buttons side by side rather than one inside the other: the
            tile itself, which starts the session, and the dots in its
@@ -19223,38 +19291,38 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
             aria-describedby={`saved-${s.id}-line`}
             onClick={() => onStart(s)}
           >
-            <span className="nm">
-              {menus && s.pinned ? (
-                <span className="at-savedpin" title="Pinned to Home">
-                  <Icon name="pin" size={14} />
+            {rows ? (
+              <>
+                <SavedRing due={due} pct={pct} />
+                <span className="tx">
+                  {savedName(s, menus)}
+                  {savedLine(s, line)}
                 </span>
-              ) : null}
-              <span className="nmtext">{s.name}</span>
-            </span>
-            <span className="ln" id={`saved-${s.id}-line`}>
-              {/* A number kept on the line with its word, so a narrow
-                  tile breaks "30 questions · 1 card" between the parts
-                  rather than leaving "card" alone under its 1. */}
-              {line.replace(/(\d) /g, "$1\u00a0")}
-            </span>
-            {due !== null ? (
-              due ? (
-                <span className="pc" aria-hidden="true">
-                  {due}
-                  <i className="due">due</i>
-                </span>
-              ) : (
-                <span className="pc none" aria-hidden="true">Nothing due</span>
-              )
+              </>
             ) : (
               <>
-                <span className="pc" aria-hidden="true">
-                  {pct}
-                  <i>%</i>
-                </span>
-                <span className="bar" aria-hidden="true">
-                  {pct > 0 && <i style={{ width: `${pct}%` }} />}
-                </span>
+                {savedName(s, menus)}
+                {savedLine(s, line)}
+                {due !== null ? (
+                  due ? (
+                    <span className="pc" aria-hidden="true">
+                      {due}
+                      <i className="due">due</i>
+                    </span>
+                  ) : (
+                    <span className="pc none" aria-hidden="true">Nothing due</span>
+                  )
+                ) : (
+                  <>
+                    <span className="pc" aria-hidden="true">
+                      {pct}
+                      <i>%</i>
+                    </span>
+                    <span className="bar" aria-hidden="true">
+                      {pct > 0 && <i style={{ width: `${pct}%` }} />}
+                    </span>
+                  </>
+                )}
               </>
             )}
           </button>
@@ -19866,6 +19934,7 @@ function FocusedTrainingSheet({
               onEdit={onEditSaved}
               onDelete={onDeleteSaved}
               onPin={onPinSaved}
+              rows
             />
           </Section>
         )}

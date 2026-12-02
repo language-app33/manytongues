@@ -8,6 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.799 — 2 December 2026
+
+**Saved sessions on Focused training are one row each, with a small
+progress ring.**
+
+- **Each saved session is a full-width row**, outlined like the buttons
+  above it: a ring showing how much of it is learnt, then its name, then
+  what it is ("Regular · 20 questions · 34 cards"), then the dots for
+  Start, Edit, Pin to Home and Delete.
+- **Long names are no longer cut off**; they wrap onto a second line.
+- **A Catch up shows how many cards are due** in place of the ring.
+- The heading stays as it was, and the pinned sessions on Home keep their
+  tiles.
+
+The trade-off: with many sessions kept, the list is a little taller than
+the tiles two abreast were.
+
+To check by hand, on beta: on a real phone, Focused training with a few
+saved sessions, one of them with a long name, and the dots panel still
+opening from each row.
+
 ## 0.798 — 1 December 2026
 
 **The welcome screen no longer has a line under the name.**
