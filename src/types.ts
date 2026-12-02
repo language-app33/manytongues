@@ -198,6 +198,12 @@ export interface VerbPerson {
   /** What the learner is shown — "she", "you (f)". "" where none is wanted. */
   label: string;
   /**
+   * What the person is called where the ending marks whose the thing is —
+   * "my" rather than "me" on a noun being read (0.803, the owner's 1a).
+   * Only the attached pronouns carry it; a preposition keeps `label`.
+   */
+  owns?: string;
+  /**
    * The grammar values on a filler that call for this column — one set,
    * or several where more than one kind of filler does. Arabic's feminine
    * adjective is called for by a feminine singular noun *and* by a plural
@@ -1542,6 +1548,13 @@ export interface Question {
    * missed, whatever happens when it comes back.
    */
   retry?: boolean;
+  /**
+   * On the copy of "Read the forms" that a miss puts back: the forms that
+   * were misread, which are the ones asked again. The rest of the tense is
+   * shown with how it is said, to read the pattern from, and not asked —
+   * so "The ones you misread will come back" is what happens (0.806).
+   */
+  reread?: string[];
   /**
    * Set on the question dealt to practise a tense the session has just
    * shown for the first time. Locked until the table is answered "I get

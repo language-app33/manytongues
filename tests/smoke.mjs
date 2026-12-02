@@ -12068,8 +12068,8 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items */
-  const walk = async (items) => {
+  /** @param {any[]} items @param {{ misread?: RegExp }} [opts] the rows marked Misread on the first reading */
+  const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
       version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
@@ -12086,8 +12086,11 @@ const openPronounTables = async () => {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
+      more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
+      /* Each reading's rows still to be uncovered, by their English. */
+      readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
     };
     const btn = (/** @type {RegExp} */ re) => [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
@@ -12120,6 +12123,10 @@ const openPronounTables = async () => {
           ((li.querySelector('[data-el="verb-row-form"]') || {}).textContent || "").replace(/\s+/g, " ").trim(),
         ]);
         met.playToCheck = [...table.querySelectorAll('[data-el="verb-reveal"]')].filter((b) => /Play to check/.test(b.textContent || "")).length;
+        met.readAsked.push([...table.querySelectorAll("li")]
+          .filter((li) => li.querySelector('[data-el="verb-reveal"]'))
+          .map((li) => ((li.querySelector('[data-el="verb-row-english"]') || {}).textContent || "").trim()));
+        met.readShownNote = table.querySelectorAll('[data-el="verb-read-before"]').length;
         for (let k = 0; k < 10; k++) {
           const hidden = host.querySelector('[data-el="verb-reveal"]');
           if (!hidden) break;
@@ -12130,7 +12137,9 @@ const openPronounTables = async () => {
         met.readHeard = table.querySelectorAll('[data-el="verb-recording"]').length;
         met.readMarks = host.querySelectorAll('[data-el="verb-read-mark"]').length;
         for (const mark of [...host.querySelectorAll('[data-el="verb-read-mark"]')]) {
-          click([...mark.querySelectorAll("button")].find((b) => /Read it right/.test(b.textContent || "")));
+          const en = ((mark.closest("li")?.querySelector('[data-el="verb-row-english"]') || {}).textContent || "").trim();
+          const miss = met.read === 1 && !!opts.misread && opts.misread.test(en);
+          click([...mark.querySelectorAll("button")].find((b) => (miss ? /^Misread$/ : /Read it right/).test((b.textContent || "").trim())));
           await sleep(20);
         }
       } else if (table) {
@@ -12169,6 +12178,9 @@ const openPronounTables = async () => {
       const verdict = host.querySelector('[data-el="verdict"]');
       const ok = !!verdict && verdict.classList.contains("ok");
       if (kind === "pattern" && host.querySelector('[data-el="also-heading"]')) met.patternMore = true;
+      if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
+      const formTag = host.querySelector('[data-el="answer-form-tag"]');
+      if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
@@ -12254,11 +12266,41 @@ const openPronounTables = async () => {
   check("and who a form is about is chosen among the persons of its tense", reading.met.who > 0 &&
     reading.met.whoOptions.every((t) => !!personOf(t)), JSON.stringify(reading.met));
   check("and the right person is marked right", reading.met.whoRight > 0, JSON.stringify(reading.met.verdicts));
+  /* Since 0.805: Learn more is about one form, and these ask the whole
+     tense, so it is left out under them as under the tense on its own. */
+  check("reading the forms has no Learn more under it", !reading.met.more.includes("read"), JSON.stringify(reading.met.more));
+  /* A learner reported "you (m)" under the praise, beside chips that
+     already mark every right person: the form's own name says one of
+     them as if it were the only one. Every person shares the English
+     here, as on ساكن, which is what makes the name appear. */
+  const alike = await walk([verbCard(settled(1, ["vwho"]), Object.fromEntries(present.map(([col]) => [col, { en: "live" }]))), ...others]);
+  check("who a form is about names no one form under the answer", alike.met.who > 0 && alike.met.whoTag.length === 0,
+    JSON.stringify({ who: alike.met.who, tags: alike.met.whoTag }));
+
+  /* Since 0.806: a table with forms marked Misread comes back later in the
+     session asking those forms and no others. The rest are there to read
+     the pattern from, with how they are said showing, and marked as read
+     right last time. */
+  const reread = await walk([verbCard(settled(1, ["vread"])), ...others], { misread: /^(You \(f\) write|She writes)$/ });
+  check("a table with misread forms comes back in the same session", reread.met.read === 2, JSON.stringify(reread.met));
+  check("the first time every form is asked", (reread.met.readAsked[0] || []).length === 6, JSON.stringify(reread.met.readAsked));
+  check("and when it comes back only the misread ones are",
+    JSON.stringify([...(reread.met.readAsked[1] || [])].sort()) === JSON.stringify(["She writes", "You (f) write"]),
+    JSON.stringify(reread.met.readAsked));
+  check("and the rest say they were read right last time", reread.met.readShownNote === 4, JSON.stringify(reread.met));
+  check("and read right the second time, it is marked right", reread.met.verdicts.filter((v) => v === "read:ok").length === 1,
+    JSON.stringify(reread.met.verdicts));
+  const rereadMarks = (reread.verb && reread.verb.forms || []).filter((/** @type {any} */ f) => f.row === "present" && f.s && f.s.vread);
+  check("and the forms read right the first time are not marked a second time",
+    rereadMarks.filter((/** @type {any} */ f) => f.col !== "you-f" && f.col !== "she").every((/** @type {any} */ f) => f.s.vread.right === 1) &&
+    rereadMarks.filter((/** @type {any} */ f) => f.col === "you-f" || f.col === "she").every((/** @type {any} */ f) => f.s.vread.right === 1 && f.s.vread.wrong === 1),
+    JSON.stringify(rereadMarks.map((/** @type {any} */ f) => [f.col, f.s.vread.right, f.s.vread.wrong])));
 
   const filling = await walk([verbCard(settled(2, ["vrow"])), ...others]);
   check("then the row is put back together from tiles, one a person", filling.met.row > 0 && filling.met.tiles === 6,
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
+  check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));

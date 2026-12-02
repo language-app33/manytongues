@@ -2867,14 +2867,14 @@ const HE_SUBJECT_PERSONS: VerbPerson[] = [
 ];
 
 const ATTACHED_PERSONS: VerbPerson[] = [
-  { id: "me", label: "me" },
-  { id: "you-m", label: "you (m)" },
-  { id: "you-f", label: "you (f)" },
-  { id: "him", label: "him" },
-  { id: "her", label: "her" },
-  { id: "us", label: "us" },
-  { id: "you-pl", label: "you (pl)" },
-  { id: "them", label: "them" },
+  { id: "me", label: "me", owns: "my" },
+  { id: "you-m", label: "you (m)", owns: "your (m)" },
+  { id: "you-f", label: "you (f)", owns: "your (f)" },
+  { id: "him", label: "him", owns: "his" },
+  { id: "her", label: "her", owns: "her" },
+  { id: "us", label: "us", owns: "our" },
+  { id: "you-pl", label: "you (pl)", owns: "your (pl)" },
+  { id: "them", label: "them", owns: "their" },
 ];
 
 /* Declared once and spread into both packs, the way the persons above are:
