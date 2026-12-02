@@ -10581,8 +10581,8 @@ const openPronounTables = async () => {
     const rows = () => [...(sheet() ? sheet().querySelectorAll(".at-sheetact b") : [])].map((b) => (b.textContent || "").trim());
     check("the green + opens a panel headed with the deck's name in quotes",
       /^Add to the deck \u201c.+\u201d$/.test(title.trim()), title || "(no panel)");
-    check("and it lists exactly New card, Add existing cards and Add several cards, each with a line saying what it does",
-      rows().join(" | ") === "New card | Add existing cards | Add several cards" &&
+    check("and it lists exactly New card, Add existing cards, Add word sets and Add several cards, each with a line saying what it does",
+      rows().join(" | ") === "New card | Add existing cards | Add word sets | Add several cards" &&
         [...sheet().querySelectorAll(".at-sheetact")].every((r) => !!r.querySelector("i") && !!r.querySelector(".at-sheetactico")),
       rows().join(" | ") || "(no rows)");
     click([...sheet().querySelectorAll(".at-sheetact")][0]);
@@ -10601,28 +10601,40 @@ const openPronounTables = async () => {
     await sleep(300);
     check("and Add existing cards opens the picker", !sheet(), "the panel is still open");
   }
-  check("and adding heads the sets Word sets",
-    [...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Word sets") &&
-      ![...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Built-in"),
+  /* Word sets left Add existing cards in 0.807 (the owner's 1a, 2a): the
+     picker starts at the cards, and the sets have a panel of their own off
+     the green +, saved as each is tapped. */
+  check("and Add existing cards no longer lists the word sets above the cards",
+    ![...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Word sets"),
     [...document.querySelectorAll(".at-eyebrow")].map((e) => e.textContent).join(" | "));
+  click([...document.querySelectorAll(".at-screen .at-back")].pop());
+  await sleep(300);
+  click(document.querySelector(".at-listbar .at-newbtn") || buttonNamed(/^New card$/));
+  await sleep(250);
+  click([...document.querySelectorAll(".at-sheet.at-addhow .at-sheetact")].find((r) => /Add word sets/.test(r.textContent || "")));
+  await sleep(300);
+  const setsSheet = () => /** @type {HTMLElement} */ (document.querySelector(".at-sheet.at-decksheet"));
   const partRow = (/** @type {RegExp} */ re) =>
-    [...document.querySelectorAll(".at-tickrow, label")].find((r) => re.test(r.textContent || ""));
-  check("and adding lists the parts of the numbers, with counting inside them rather than parts of its own",
+    [...(setsSheet() ? setsSheet().querySelectorAll(".at-deckpick") : [])].find((r) => re.test(r.textContent || ""));
+  check("and Add word sets opens a panel headed Word sets",
+    !!setsSheet() && ((setsSheet().querySelector(".at-modaltitle") || {}).textContent || "").trim() === "Word sets",
+    setsSheet() ? (setsSheet().querySelector(".at-modaltitle") || {}).textContent || "(no title)" : "(no panel)");
+  check("which lists the parts of the numbers, with counting inside them rather than parts of its own",
     !!partRow(/Numbers · 0 to 9/) && !!partRow(/Numbers · 10 to 19/) && !partRow(/Counting things/) &&
       !!partRow(/Telling the hour/),
-    [...document.querySelectorAll(".at-tickrow, label")].map((r) => (r.textContent || "").slice(0, 24)).join(" | ") || "(no list)");
-  const box = partRow(/Numbers · 0 to 9/);
-  click(box && (box.querySelector("input") || box));
-  await sleep(150);
+    [...(setsSheet() ? setsSheet().querySelectorAll(".at-deckpick") : [])].map((r) => (r.textContent || "").slice(0, 24)).join(" | ") || "(no list)");
   const partsBefore = savedParts.length;
-  check("and ticking sends nothing until Done", savedParts.length === partsBefore,
-    JSON.stringify(savedParts.slice(partsBefore)));
-  click(document.querySelector('.at-screenaction [aria-label="Done"]'));
+  click(partRow(/Numbers · 0 to 9/) || null);
   await sleep(600);
   const sent = savedParts[savedParts.length - 1];
-  check("and Done tells the server which parts the deck holds",
-    !!sent && sent.deckId === "d1" && JSON.stringify(sent.parts) === JSON.stringify(["numbers:0-9"]),
-    JSON.stringify(savedParts));
+  check("and tapping a set tells the server at once which parts the deck holds",
+    savedParts.length === partsBefore + 1 && !!sent && sent.deckId === "d1" && JSON.stringify(sent.parts) === JSON.stringify(["numbers:0-9"]),
+    JSON.stringify(savedParts.slice(partsBefore)));
+  check("and the panel stays open, the row now saying Added",
+    ((partRow(/Numbers · 0 to 9/) || { getAttribute: () => "" }).getAttribute("aria-pressed")) === "true",
+    (partRow(/Numbers · 0 to 9/) || { textContent: "(no row)" }).textContent || "");
+  click(setsSheet() ? setsSheet().querySelector('[aria-label="Close"], .at-modalclose') : null);
+  await sleep(250);
 
   /* Locking is set aside for now (0.523): no button for it anywhere. */
   check("a deck offers no Lock button while locks are set aside",

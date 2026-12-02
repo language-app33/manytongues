@@ -8,6 +8,28 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.807 — 2 December 2026
+
+**Word sets are added to a module from their own "Add word sets".**
+
+- A module's green + now offers **Add word sets** beside New card and Add
+  existing cards. It opens a short panel of the language's word sets (the
+  ranges of numbers, telling the time, pronouns); tap one to add it, tap
+  it again to take it out. Each is saved as you tap it, the same way a
+  module's courses are chosen, and the panel stays open for the next one.
+- **Add existing cards now starts straight at your cards.** The word sets
+  used to be listed above them, so the cards began a screen or more down,
+  and further with every new set.
+- An empty module offers Add word sets too, among its dotted rows.
+- What it gives up: word sets no longer wait for a Done, so there is no
+  cancelling several of them at once. One added by mistake is tapped
+  again.
+
+To check by hand, on beta: open a module, tap the green +, choose Add
+word sets, add a range of numbers and see it appear among the module's
+cards behind the panel; then open Add existing cards and see it begin
+with Your cards.
+
 ## 0.806 — 2 December 2026
 
 **In "Read the forms", only the forms you misread are asked again.**

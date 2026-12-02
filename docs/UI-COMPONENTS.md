@@ -221,7 +221,8 @@ doing one thing, what each does. `icon, label, note, danger, disabled,
 on, onClick`
 
 A module's green + opens one of these panels (0.736): "Add to the deck
-“…”" with **New card** and **Add existing cards** (0.750), each with its
+“…”" with **New card**, **Add existing cards** (0.750) and **Add word sets**
+(0.807), each with its
 `note`. A list whose + could mean more than one thing asks this way rather
 than adding a second worded button under the list.
 
