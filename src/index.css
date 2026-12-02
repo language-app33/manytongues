@@ -2939,6 +2939,41 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at-savedtile .bar { display:block; height:5px; border-radius:999px; background: var(--surface); overflow:hidden; }
 .at-savedtile .bar i { display:block; height:100%; border-radius:999px; background: var(--jade); }
 
+/* Focused training's sessions as rows (0.800, the owner's 1a): one a
+   line, full width, outlined like the rows of the panel its dots open,
+   a small ring of the share learnt at the start, so a long name has the
+   width to itself and never needs cutting. Home keeps the tiles. */
+.at-savedtiles.rows { grid-template-columns:1fr; }
+.at-savedtiles.rows .at-savedtile { background:none; border:2px solid var(--line); border-radius:16px; }
+.at-savedtiles.rows .at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { border-color: var(--line); }
+@media (hover: hover) { .at-savedtiles.rows .at-savedtile:hover:has(.at-savedtilego:not(:disabled)) { background: var(--press); } }
+.at-savedtiles.rows .at-savedtilego { flex-direction:row; align-items:center; gap:12px; min-height:60px;
+  padding:8px 4px 8px 10px; border-radius:14px; }
+.at-savedtiles.rows .at-savedtilemore { position:static; align-self:center; margin-inline-end:6px; flex:0 0 auto; }
+.at-savedtiles.rows .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.at-savedtiles.rows .nm { padding-inline-end:0; font-size:16px; font-weight:800; color: var(--text); }
+.at-savedtiles.rows .nm { align-items:flex-start; }
+.at-savedtiles.rows .at-savedpin { margin-top:3px; }
+.at-savedtiles.rows .nmtext { white-space:normal; overflow-wrap:anywhere; }
+.at-savedtiles.rows .ln { font-size:13px; }
+.at-savedring { position:relative; flex:0 0 auto; width:44px; height:44px; display:inline-flex;
+  align-items:center; justify-content:center; }
+.at-savedring svg { position:absolute; inset:0; width:44px; height:44px; }
+.at-savedring circle { fill:none; stroke-width:4.5; }
+.at-savedring .track { stroke: var(--well-deep); }
+.at-savedring .fill { stroke: var(--jade); stroke-linecap:round; }
+.at-savedtile .at-savedring .pc { position:relative; font-size:12px; letter-spacing:-.02em; }
+.at-savedtile .at-savedring .pc i { font-size:8px; }
+/* A Catch up's: how many are due, in a round well of the colour the app
+   marks what is waiting. */
+.at-savedring.due { border-radius:50%; background: color-mix(in srgb, var(--brass) 14%, transparent); }
+.at-savedtile .at-savedring.due .pc { display:flex; flex-direction:column; align-items:center; font-size:15px;
+  color: var(--brass); }
+.at-savedtile .at-savedring.due .pc i.due { margin:1px 0 0; font-size:8px; font-weight:800; letter-spacing:.05em;
+  text-transform:uppercase; color: var(--brass); }
+.at-savedring.due.none { background: var(--well); }
+.at-savedtile .at-savedring.due.none .pc, .at-savedtile .at-savedring.due.none .pc i.due { color: var(--muted); }
+
 /* ---- a card's level, on the student's card screen (0.704) ----
    Four equal parts in a row, filled up to the level the card is on, in the
    app's green. */
