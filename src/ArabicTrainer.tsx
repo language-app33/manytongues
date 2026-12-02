@@ -17172,7 +17172,7 @@ export default function ArabicTrainer() {
                     )}
                   </div>
                   {/* The saved sessions pinned to Home (0.680), under
-                      Practice: the rows of Focused training (0.803) with a
+                      Practice: the rows of Focused training (0.804) with a
                       play mark for their dots, so pressing one starts it
                       and that is all (the owner's 5a), and no heading over
                       them (4a). Shown
@@ -19166,7 +19166,7 @@ const PIN_LIMIT = 2;
 /* A saved session's row starts with a small ring of how much of its cards
    is learnt (0.800, the owner's 1a), drawn as Home's ring is so the two
    read as one measure. A Catch up has how many are due in its place, in
-   a round well; with nothing due, a tick in a green well (0.803, the
+   a round well; with nothing due, a tick in a green well (0.804, the
    owner's 3b): good news, where a greyed-out 0 looked switched off. */
 function SavedRing({ due, pct }: { due: number | null; pct: number }) {
   if (due === 0) {
@@ -19216,7 +19216,7 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  *
  * One full-width row each, with a small ring of the share learnt at its
  * start: Focused training's since 0.800 (the owner's 1a), and Home's since
- * 0.803 (the owner's 1c), where they were tiles two abreast whose names
+ * 0.804 (the owner's 1c), where they were tiles two abreast whose names
  * were cut short and which read as labels rather than buttons. One look
  * for a saved session wherever it is. On Home a play mark sits at the end
  * where Focused training has its dots, and the line under the name is only
@@ -19241,7 +19241,7 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * its work; what somebody wants before pressing it is whether anything is
  * waiting. Counted by dueForReview, the rule Catch up asks by and the home
  * screen's "ready to review" counts by, so all three agree. With nothing
- * due it carries a tick at full strength rather than being dimmed (0.803,
+ * due it carries a tick at full strength rather than being dimmed (0.804,
  * the owner's 3b), and still says so when pressed.
  */
 function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, className = "" }: {
@@ -20014,7 +20014,7 @@ function TrainingChoice({ title, icon, note, status, off, disabled, dialog, onCl
  * gone from the session, and saying so before it is started is the
  * difference between a short session and a broken one.
  *
- * `short` is the kind and length alone, for Home (0.803, the owner's 2b):
+ * `short` is the kind and length alone, for Home (0.804, the owner's 2b):
  * what pressing it will do. The cards are left to Focused training.
  */
 function savedSummary(s: SavedSession, items: Item[]): { alive: number; line: string; short: string } {

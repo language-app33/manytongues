@@ -198,6 +198,12 @@ export interface VerbPerson {
   /** What the learner is shown — "she", "you (f)". "" where none is wanted. */
   label: string;
   /**
+   * What the person is called where the ending marks whose the thing is —
+   * "my" rather than "me" on a noun being read (0.803, the owner's 1a).
+   * Only the attached pronouns carry it; a preposition keeps `label`.
+   */
+  owns?: string;
+  /**
    * The grammar values on a filler that call for this column — one set,
    * or several where more than one kind of filler does. Arabic's feminine
    * adjective is called for by a feminine singular noun *and* by a plural

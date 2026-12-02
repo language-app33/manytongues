@@ -1577,3 +1577,19 @@ test("a picture names the count and the gender where the card has others", () =>
   const alone = { ...f("a", "تفاحة", "Apple", "singular", "feminine"), category: "noun" };
   assert.equal(pictureLabel(alone, alone, ar), "");
 });
+
+/* 0.803 (the owner's 1a): on a noun being read, a form with a pronoun
+   ending is named for whose it is — أخوي is "my brother", not "me". Every
+   person of the attached table carries that name, in both Arabic packs. */
+test("every attached pronoun has a possessive name for nouns", () => {
+  for (const id of ["ar-PS", "ar"]) {
+    const lang = LANGUAGES[id];
+    if (!lang) continue;
+    const spec = must(attachedOf(lang), `${id} attached`);
+    const owns = Object.fromEntries(spec.persons.map((p) => [p.id, p.owns]));
+    assert.deepEqual(owns, {
+      me: "my", "you-m": "your (m)", "you-f": "your (f)", him: "his",
+      her: "her", us: "our", "you-pl": "your (pl)", them: "their",
+    });
+  }
+});
