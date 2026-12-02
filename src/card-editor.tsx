@@ -8834,7 +8834,7 @@ function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: R
           const kept = lexical && String(f[lexical.key] || "").trim() ? `${lexical.label}: ${String(f[lexical.key]).trim()}` : "";
           return (
             <tr key={r.key} className={r.sub ? "sub" : undefined}>
-              <th scope="row">{r.name}</th>
+              <th scope="row">{r.sub ? <span className="at-readsubmark" aria-hidden="true">↳ </span> : null}{r.name}</th>
               <td className="at-readword">
                 {answers.map((a, k) => (
                   <div key={k} className={k ? "at-readalt" : "at-readmain"}>
@@ -8866,8 +8866,14 @@ function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: R
 /*
  * A form's attached pronouns, as rows under it in the reading table — the
  * cells of its own table, in the order the table lists its persons.
+ *
+ * On a noun the ending says whose the thing is, so the row is named "my",
+ * "his" rather than "me", "him" (0.803, the owner's 1a): أخوي is "my
+ * brother", and a row called "me" read as if it meant "me". A preposition's
+ * ending is the person itself — معي, with me — and keeps its name, and the
+ * editor's table keeps the person's name throughout (the owner's 3b).
  */
-function pronounRows(word: WordDraft, i: number, f: Record<string, any>): ReadRow[] {
+function pronounRows(word: WordDraft, i: number, f: Record<string, any>, owned = false): ReadRow[] {
   const spec = word.shownSpec;
   if (!spec || !spec.perForm) return [];
   const of = i === 0 ? "" : String(f.id || "");
@@ -8875,7 +8881,7 @@ function pronounRows(word: WordDraft, i: number, f: Record<string, any>): ReadRo
   return tensesOf(spec).flatMap((tense) =>
     personsOf(spec).flatMap((person) => {
       const cell = mine.find((c) => c.row === tense.id && c.col === person.id);
-      return cell ? [{ key: `${i}:${tense.id}:${person.id}`, name: person.label || person.id, form: cell as Record<string, any>, sub: true }] : [];
+      return cell ? [{ key: `${i}:${tense.id}:${person.id}`, name: (owned && person.owns) || person.label || person.id, form: cell as Record<string, any>, sub: true }] : [];
     }),
   );
 }
@@ -10989,7 +10995,7 @@ function NounEditor({ word, lang, allCards, selfId }: {
         continue;
       }
       rows.push({ key: box.key, name: box.title, form: forms[i] });
-      if (!box.unasked) rows.push(...pronounRows(word, i, forms[i]));
+      if (!box.unasked) rows.push(...pronounRows(word, i, forms[i], true));
     }
     nounPlaced.extras.forEach((i, k) => {
       rows.push({
@@ -10998,7 +11004,7 @@ function NounEditor({ word, lang, allCards, selfId }: {
         form: forms[i],
         dims: answerDims(lang, word.category),
       });
-      rows.push(...pronounRows(word, i, forms[i]));
+      rows.push(...pronounRows(word, i, forms[i], true));
     });
     return (
       <>
