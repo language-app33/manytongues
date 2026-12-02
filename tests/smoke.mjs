@@ -12086,6 +12086,7 @@ const openPronounTables = async () => {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
+      more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
     };
@@ -12169,6 +12170,9 @@ const openPronounTables = async () => {
       const verdict = host.querySelector('[data-el="verdict"]');
       const ok = !!verdict && verdict.classList.contains("ok");
       if (kind === "pattern" && host.querySelector('[data-el="also-heading"]')) met.patternMore = true;
+      if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
+      const formTag = host.querySelector('[data-el="answer-form-tag"]');
+      if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
@@ -12254,11 +12258,22 @@ const openPronounTables = async () => {
   check("and who a form is about is chosen among the persons of its tense", reading.met.who > 0 &&
     reading.met.whoOptions.every((t) => !!personOf(t)), JSON.stringify(reading.met));
   check("and the right person is marked right", reading.met.whoRight > 0, JSON.stringify(reading.met.verdicts));
+  /* Since 0.803: Learn more is about one form, and these ask the whole
+     tense, so it is left out under them as under the tense on its own. */
+  check("reading the forms has no Learn more under it", !reading.met.more.includes("read"), JSON.stringify(reading.met.more));
+  /* A learner reported "you (m)" under the praise, beside chips that
+     already mark every right person: the form's own name says one of
+     them as if it were the only one. Three persons share the English
+     here, as they do for ساكن, which is what makes the name appear. */
+  const alike = await walk([verbCard(settled(1, ["vwho"]), { i: { en: "live" }, he: { en: "live" }, "you-m": { en: "live" } }), ...others]);
+  check("who a form is about names no one form under the answer", alike.met.who > 0 && alike.met.whoTag.length === 0,
+    JSON.stringify({ who: alike.met.who, tags: alike.met.whoTag }));
 
   const filling = await walk([verbCard(settled(2, ["vrow"])), ...others]);
   check("then the row is put back together from tiles, one a person", filling.met.row > 0 && filling.met.tiles === 6,
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
+  check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));
