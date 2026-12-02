@@ -49,6 +49,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["verb-reveal", "On Read the forms: a form's pronunciation, blurred until tapped — or, for a form with a recording and no pronunciation written, Play to check (0.661).", "btaakul"],
     ["verb-recording", "On Read the forms, once a form is uncovered: its recording, to hear how it is said (0.661).", ""],
     ["verb-read-mark", "On Read the forms, once a pronunciation is uncovered: whether you had read that form right. Each form is marked on its own.", "Read it right · Misread"],
+    ["verb-read-before", "On Read the forms come back for the forms misread: under each form read right the first time, which is shown and not asked again (0.804).", "Read right last time"],
     ["verb-tiles", "On Fill the row: the forms as tiles, one a person, to put beside each person in the table above.", ""],
     ["question-verb-person", "On Change the person: who to write the form for, under the form you start from.", "Now for: she"],
     ["scene", "The conversation, on a dialog question: as much of it as the question shows.", ""],
