@@ -360,7 +360,7 @@ const PLACES: Record<string, [string, string]> = {
   Snackbar: [PARTS, "The message that appears and goes"],
   useSnackbarState: [PARTS, "The message that appears and goes"],
   ReachBar: [PARTS, "No connection, with Retry"],
-  ReachSnackbar: [PARTS, "No connection, with Retry"],
+  ReachSnackbar: [PARTS, "No connection, with Retry, then You're back online!"],
 };
 
 /* Not in the table: say something readable rather than nothing, and put
@@ -1329,7 +1329,7 @@ export function ComponentGallery() {
       <Row
         name="ReachBar"
         what="No connection, with Retry. Large, and it stays until Retry works, the connection comes back, or it is closed."
-        note="Never drawn by hand: ReachSnackbar, beside the app in main.tsx, draws the one bar. A screen takes part with useReach() — caught(error, retry) on a failure, ok() when it works — or useReachHold(retry) for a failure found elsewhere. Shown here still, in the page."
+        note="Never drawn by hand: ReachSnackbar, beside the app in main.tsx, draws the one bar. A screen takes part with useReach() — caught(error, retry) on a failure, ok() when it works — or useReachHold(retry) for a failure found elsewhere. When it is over, ReachSnackbar says “You're back online!” in the ordinary green snackbar (0.799). Shown here still, in the page."
       >
         <V label="first" wide><ReachBar still onRetry={() => {}} onDismiss={() => {}} /></V>
         <V label="with a line of its own" wide>
