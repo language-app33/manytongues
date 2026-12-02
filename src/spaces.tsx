@@ -6231,7 +6231,8 @@ const heldIn = (m: Module): number => (typeof m.cardCount === "number" ? m.cardC
 function AddSheet({ title, lede, rows, none, find, create, onToggle, onClose }: {
   title: string;
   lede?: string;
-  rows: { id: string; title: string; meta?: string; on: boolean; saving?: "add" | "drop" }[];
+  rows: { id: string; title: string; meta?: string; on: boolean; saving?: "add" | "drop";
+    /** Listed, but nothing to add yet: its line says why. */ disabled?: boolean }[];
   /** Said where there is nothing to list. */
   none?: string;
   /** A search box over the list, with this placeholder. */
@@ -6264,8 +6265,8 @@ function AddSheet({ title, lede, rows, none, find, create, onToggle, onClose }: 
             key={r.id}
             aria-pressed={r.on}
             aria-busy={r.saving ? true : undefined}
-            disabled={!!r.saving}
-            onClick={() => !r.saving && onToggle(r.id, r.on)}
+            disabled={!!r.saving || !!r.disabled}
+            onClick={() => !r.saving && !r.disabled && onToggle(r.id, r.on)}
           >
             <span className="at-tickbody">
               <b>{r.title}</b>
@@ -6277,7 +6278,7 @@ function AddSheet({ title, lede, rows, none, find, create, onToggle, onClose }: 
                   <span className="at-spin" aria-hidden="true" />
                   {r.saving === "add" ? "Adding…" : "Removing…"}
                 </span>
-              ) : r.on ? "Added" : "Add"}
+              ) : r.disabled ? "" : r.on ? "Added" : "Add"}
             </span>
           </button>
         ))}
@@ -8186,7 +8187,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   useEffect(() => { setModuleTab("cards"); setAddingHow(false); }, [openModule]);
   /* The picker a deck's screen opens to add
      cards the teacher already has: what is ticked, held until Done. */
-  const [adding, setAdding] = useState<{ ids: string[]; parts: string[]; pronouns: boolean } | null>(null);
+  const [adding, setAdding] = useState<{ ids: string[] } | null>(null);
+  /* Add word sets (0.808, the owner's 1a, 2a): a panel of the language's
+     word sets, each in or out of the module as it is tapped. */
+  const [addingSets, setAddingSets] = useState(false);
+  const [setSaving, setSetSaving] = useState<Record<string, "add" | "drop">>({});
   /* Already teaching something? Then this is a rare errand, folded away. */
   const [joinNote, setJoinNote] = useState("");
   const [selModules, setSelModules] = useState(() => new Set<string>());
@@ -11068,16 +11073,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     setModuleDraft((dd) => (dd ? { ...dd, parts, pronouns: pronounsOn ? pron.map((c) => c.id) : [] } : dd));
   };
   /* Add existing cards: the teacher's cards in the deck's language, ticked
-     where they are in it already, with the word sets in a group of their
-     own at the top, each saying how much of it is written. Nothing changes
-     until Done. */
+     where they are in it already. Nothing changes until Done. The word
+     sets were listed above them until 0.808; they have a panel of their
+     own now (wordSetsSheet), so the cards start at the top. */
   const addingScreen = (d: Module) => {
     const langId = (langOfModule(d) || {}).id || d.lang;
-    const picked = adding || { ids: [], parts: [], pronouns: false };
-    const parts = numberPartsOf(langId);
-    const pron = pronounCardsOf(langId);
-    const ready = parts.length ? openRanges(langId) : new Set<string>();
-    const pronSet = wordSetsOf(langId).find((s) => s.kind === "pronouns");
+    const picked = adding || { ids: [] };
     const everyOwn = cards.filter((c) => c.lang === langId && !isPronounCard(c));
     const own = sortCards(
       filterCards(everyOwn, cardFilter, waitingIds),
@@ -11104,7 +11105,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           done += 1;
           setApplying({ done, total: changing.length });
         }
-        await saveBuiltins(d, picked.parts, picked.pronouns);
         setAdding(null);
       }, `${d.title} saved`).finally(() => setApplying(null));
     };
@@ -11129,33 +11129,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         }
       >
         <Notice kind="error">{error}</Notice>
-        {(parts.length > 0 || !!pronSet) && (
-          <Section title="Word sets"
-            lede="Lists every language has, written once for the language. Each range of numbers brings the number words it needs. A set still being written can go in: students get what is written so far.">
-            <CheckList
-              options={parts.map((r): { id: string; title: string; note?: string; disabled?: boolean } =>
-                ({ id: r.id, title: partName(r), note: ready.has(r.id) ? undefined : "Words still to write" }))
-                .concat(pronSet ? [{
-                  id: "builtin:pronouns",
-                  title: "Pronouns",
-                  /* Nothing to put in a deck until one is written: a deck
-                     holds the pronouns as their cards. */
-                  disabled: !pron.length,
-                  note: !pron.length
-                    ? "None written yet"
-                    : pronSet.written < pronSet.total
-                      ? `${pronSet.written} of ${plural(pronSet.total, "pronoun")} written`
-                      : undefined,
-                }] : [])}
-              chosen={picked.parts.concat(picked.pronouns ? ["builtin:pronouns"] : [])}
-              onToggle={(id: string) =>
-                setAdding(id === "builtin:pronouns"
-                  ? { ...picked, pronouns: !picked.pronouns }
-                  : { ...picked, parts: flip(picked.parts, id) })
-              }
-            />
-          </Section>
-        )}
         <Section title="Your cards">
           <ItemList
             noun="card"
@@ -11190,12 +11163,68 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     );
   };
   const openAdding = (d: Module) => {
+    setAdding({ ids: cards.filter((c) => (c.decks || []).includes(d.id) && !isPronounCard(c)).map((c) => c.id) });
+  };
+
+  /* Whether the module's language has word sets at all: where it has none,
+     nothing offers to add them. */
+  const hasWordSets = (d: Module) => {
+    const langId = (langOfModule(d) || {}).id || d.lang;
+    return numberPartsOf(langId).length > 0 || wordSetsOf(langId).some((s) => s.kind === "pronouns");
+  };
+  /* Add word sets: every set of the module's language as a row saying Add
+     or Added, saved as it is tapped — as a module's courses are, and as the
+     Numbers and Pronouns screens already put a set in a module from their
+     side. Each row says how much of the set is written. */
+  const wordSetsSheet = (d: Module) => {
+    const langId = (langOfModule(d) || {}).id || d.lang;
     const was = draftOf(d);
-    setAdding({
-      ids: cards.filter((c) => (c.decks || []).includes(d.id) && !isPronounCard(c)).map((c) => c.id),
-      parts: was.parts,
-      pronouns: was.pronouns.length > 0,
-    });
+    const parts = numberPartsOf(langId);
+    const pron = pronounCardsOf(langId);
+    const ready = parts.length ? openRanges(langId) : new Set<string>();
+    const pronSet = wordSetsOf(langId).find((s) => s.kind === "pronouns");
+    const pronOn = was.pronouns.length > 0;
+    const PRON = "builtin:pronouns";
+    const rows = parts.map((r): { id: string; title: string; meta?: string; on: boolean; saving?: "add" | "drop"; disabled?: boolean } =>
+      ({ id: r.id, title: partName(r), meta: ready.has(r.id) ? undefined : "Words still to write", on: was.parts.includes(r.id), saving: setSaving[r.id] }))
+      .concat(pronSet ? [{
+        id: PRON,
+        title: "Pronouns",
+        /* Nothing to put in a module until one is written: a module holds
+           the pronouns as their cards. */
+        disabled: !pron.length,
+        meta: !pron.length
+          ? "None written yet"
+          : pronSet.written < pronSet.total
+            ? `${pronSet.written} of ${plural(pronSet.total, "pronoun")} written`
+            : undefined,
+        on: pronOn,
+        saving: setSaving[PRON],
+      }] : []);
+    const toggle = (id: string, on: boolean) => {
+      /* One at a time: each save sends the whole of what the module holds. */
+      if (Object.keys(setSaving).length) return;
+      const row = rows.find((r) => r.id === id);
+      const name = row ? row.title : "Word set";
+      setSetSaving({ [id]: on ? "drop" : "add" });
+      run(
+        () => saveBuiltins(
+          d,
+          id === PRON ? was.parts : on ? was.parts.filter((x) => x !== id) : was.parts.concat([id]),
+          id === PRON ? !on : pronOn,
+        ),
+        on ? `${name} taken out of ${d.title}` : `${name} added to ${d.title}`,
+      ).finally(() => setSetSaving({}));
+    };
+    return (
+      <AddSheet
+        title="Word sets"
+        lede="Lists every language has, written once for the language. A set still being written can go in: students get what is written so far."
+        rows={rows}
+        onToggle={toggle}
+        onClose={() => setAddingSets(false)}
+      />
+    );
   };
 
   /* Out of this deck, at once, with Undo: a card, the pronouns, or a range
@@ -11574,7 +11603,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        carried it, are gone (see DECISIONS.md, "The audit round"). */
     const unitCourses = isPathUnit(d) ? courses.filter((x) => (x.path || []).includes(d.id)) : [];
     const openCourse = (id: string) => {
-      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
+      setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null);
       setCourseView(id);
     };
     /* Read and edited on one screen, as a card is: what is shown is the
@@ -11627,7 +11656,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingCards(null);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -11796,6 +11825,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 <Icon name="add" size={17} />
                 Add existing cards
               </button>
+              {hasWordSets(d) && (
+                <button type="button" className="at-deckadd at-addwide" disabled={!!busy} onClick={() => setAddingSets(true)}>
+                  <Icon name="add" size={17} />
+                  Add word sets
+                </button>
+              )}
               {manyHere && (
                 <button type="button" className="at-deckadd at-addwide" disabled={!!busy} onClick={() => setAddingCards({ deckId: d.id })}>
                   <Icon name="add" size={17} />
@@ -11960,6 +11995,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 onClick={() => { setAddingHow(false); newCard(); }} />
               <SheetAction icon="cards" label="Add existing cards" note="Choose from your other cards"
                 onClick={() => { setAddingHow(false); openAdding(d); }} />
+              {hasWordSets(d) && (
+                <SheetAction icon="cards" label="Add word sets" note="Numbers, telling the time, pronouns"
+                  onClick={() => { setAddingHow(false); setAddingSets(true); }} />
+              )}
               {manyHere && (
                 <SheetAction icon="add" label="Add several cards" note="Write a list of new cards, then check and publish them"
                   onClick={() => { setAddingHow(false); setAddingCards({ deckId: d.id }); }} />
@@ -11967,6 +12006,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </div>
           </PickSheet>
         )}
+
+        {addingSets && wordSetsSheet(d)}
 
         {cardScreen}
         {cardAction === "add" && cardActionScreen(d.id)}

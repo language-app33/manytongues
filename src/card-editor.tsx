@@ -9463,7 +9463,7 @@ function IdBox({ word }: { word: WordDraft }) {
   return (
     <>
       <p className="at-groupline">Card ID</p>
-      {/* Not "a name" (0.808): the card already has one on Basic, and two
+      {/* Not "a name" (0.809): the card already has one on Basic, and two
           names read as one thing asked twice. */}
       <Help>Type <code>{`{{${refName || "colour-red"}}}`}</code> in a sentence to use this card and no other.</Help>
       {refOpen ? (

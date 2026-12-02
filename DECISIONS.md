@@ -10999,7 +10999,23 @@ Learn more is left out under every drill asked of a whole tense
 the answer (`answer-form-tag`) is left out on "who is it?", whose chips
 already mark every right person.
 
-## 0.808 — "Card ID", not "a name for this exact card"
+## Word sets have their own way into a module (0.808)
+
+`wordSetsSheet` in `src/spaces.tsx`. Add existing cards listed every word
+set above the teacher's cards, so the cards started a screen or more down,
+further with each set to come (months, days of the week), under a name
+that did not say sets were there. The owner chose (1a) a row of their own
+in the green +'s panel, "Add word sets", over one line in the picker that
+opened the list; and (2a) an `AddSheet` saved as each row is tapped, over a
+second ticked screen with Done. Saved-as-tapped is what joins a set and a
+module from the other side already (the Numbers and Pronouns screens), and
+what a module's courses use; ticks held until Done stay for the places
+where many cards change in one go. Cost, accepted: no cancelling several
+sets at once. One save runs at a time, because each sends the whole of
+what the module holds. `AddSheet` rows gained `disabled`, for Pronouns
+while none is written. The row is left out for a language with no sets.
+
+## 0.809 — "Card ID", not "a name for this exact card"
 
 The owner saw two names on one card: "Card name" on Basic and "A name for
 this exact card" on In sentences. They do different jobs (one lists and
