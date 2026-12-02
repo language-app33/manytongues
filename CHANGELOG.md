@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.799 — 2 December 2026
+
+**After "No connection", the app now says when the connection is back.**
+
+- **"You're back online!"** appears in the usual green message at the
+  foot of the screen, and goes after four seconds, once whatever was
+  waiting for the connection has gone through.
+- **Whether it came back by itself or Retry was pressed**, and even if the
+  "No connection" bar was closed with its cross in the meantime.
+- Never after "Sync failed", which is not about the connection. And
+  closing the screen that could not load is not taken for the connection
+  coming back: the message waits until something actually gets through.
+
+To check by hand, on beta: on a real phone, turn on aeroplane mode, do
+something that needs the connection so "No connection" shows, then turn
+it off: the bar should go and "You're back online!" take its place.
+
 ## 0.798 — 1 December 2026
 
 **The welcome screen no longer has a line under the name.**
