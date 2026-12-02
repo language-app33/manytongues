@@ -6724,7 +6724,7 @@ const openPronounTables = async () => {
     click([...((fold() || document.createElement("div")).querySelectorAll("button"))].find((b) => /Add/.test(b.textContent || "")) || null);
     await sleep(200);
     check("and Add opens the box, saying what it is for", !!idBox() &&
-        /Lets a sentence ask for this card and no other\./.test(document.body.textContent || ""),
+        /in a sentence to use this card and no other\./.test(document.body.textContent || ""),
       idBox() ? "opened" : "no box");
 
     /* A card is its words, and with those written it can be saved —
