@@ -278,7 +278,7 @@ export const HOME_SHAPES: HomeShape[] = [
   { name: "Four together", marks: [loop(98, 56, 31, 26, "yellow", 52), loop(142, 56, 31, 26, "coral", 53), loop(98, 96, 31, 26, "mint", 54),
     loop(142, 96, 31, 26, "lavender", 55), dot(120, 76)] },
   /* "Two meeting", two side-by-side loops each with a dot at its centre,
-     was taken out in 0.800: learners said it looked like breasts. Keep
+     was taken out in 0.801: learners said it looked like breasts. Keep
      any new shape clear of that reading. */
 ];
 

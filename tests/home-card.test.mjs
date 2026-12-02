@@ -43,7 +43,7 @@ test("nineteen shapes, each drawn only in the logo's colours and its dot", () =>
   /* Drawn the same way every time: a shape is part of the brand, not a
      surprise. */
   assert.deepEqual(JSON.parse(JSON.stringify(HOME_SHAPES)), JSON.parse(JSON.stringify(HOME_SHAPES)));
-  /* Taken out in 0.800 because learners read it as breasts. */
+  /* Taken out in 0.801 because learners read it as breasts. */
   assert.ok(!names.has("Two meeting"), "the two dotted loops side by side stay out");
 });
 
