@@ -207,7 +207,7 @@ export function answersAlike(a: Form, b: Form, answerField: string): boolean {
  *
  * The teacher's clue where they wrote one — *the plant* — and otherwise
  * the other cards' answers, ruled out, after a word on why they are being
- * ruled out: "More than one meaning — not patience", "More than one word
+ * ruled out: "More than one meaning — not patience", "More than one answer
  * for this — not صح or يمين". A bare "not patience" worked, a learner
  * said, but read as a riddle until they had met it twice; saying first
  * that the word has other meanings is what they asked for. Empty where
@@ -217,15 +217,29 @@ export function answersAlike(a: Form, b: Form, answerField: string): boolean {
  * other meanings; answered in the language, the prompt is the meaning
  * and the siblings are its other words.
  */
-export function clueFor(card: Item | null | undefined, siblings: Sibling[], answerField: string): string {
+export function clueFor(card: Item | null | undefined, siblings: Sibling[], answerField: string, asked?: Form | null): string {
   if (!siblings.length) return "";
   const written = String((card && card.clue) || "").trim();
   if (written) return written;
   const others = siblings.map((s) => firstIn(s.unit, answerField)).filter(Boolean);
   const unique = others.filter((x, i) => others.indexOf(x) === i);
   if (!unique.length) return "";
-  const why = answerField === "en" ? "More than one meaning" : "More than one word for this";
-  return `${why} — not ${unique.join(" or ")}`;
+  if (answerField === "en") return `More than one meaning — not ${unique.join(" or ")}`;
+  /* Answered in the language, another card's answer that shares a word
+     with this one is not named: "not يوم ميلادي" over a question wanting
+     عيد ميلادي shows half the answer, and a learner reported that it
+     helped them answer (0.805). The line still says there is more than
+     one answer; one of them typed is asked again unmarked, as before. */
+  const mine = new Set(splitAlternatives(String((asked && (asked as Record<string, unknown>)[answerField]) || "")).flatMap(bareWords));
+  const named = unique.filter((x) => !bareWords(x).some((w) => mine.has(w)));
+  const why = "More than one answer for this";
+  return named.length ? `${why} — not ${named.join(" or ")}` : why;
+}
+
+/* The words of an answer as a learner would type them: without vowel
+   marks, tones or capitals, so عيدْ and عيد are one word. */
+function bareWords(text: string): string[] {
+  return wordKey(text).normalize("NFD").replace(/\p{M}/gu, "").split(" ").filter(Boolean);
 }
 
 /*

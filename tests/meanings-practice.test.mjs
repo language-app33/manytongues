@@ -73,7 +73,7 @@ test("asked to write 'right', the other word for it is the one ruled out", () =>
   installIndexes([sahh, yamin, book], settings);
   const sibs = siblingsAsked(yamin, lead(yamin), EX.en2ar, settings);
   assert.deepEqual(sibs.map((/** @type {any} */ s) => s.card.id), ["sahh"]);
-  assert.equal(clueFor(yamin, sibs, "ar"), "More than one word for this — not صح");
+  assert.equal(clueFor(yamin, sibs, "ar"), "More than one answer for this — not صح");
 });
 
 test("asked to write 'my birthday', a card spelt the same but for its marks is not ruled out", () => {
@@ -83,4 +83,20 @@ test("asked to write 'my birthday', a card spelt the same but for its marks is n
   /* Either is marked right for the other, so there is nothing to choose. */
   assert.deepEqual(siblingsAsked(mine, lead(mine), EX.en2ar, settings), []);
   assert.deepEqual(siblingsAsked(marked, lead(marked), EX.en2ar, settings), []);
+});
+
+test("asked to write 'my birthday', another card's answer sharing a word with it is not named", () => {
+  /* The learner's report: "not يوم ميلادي" over عيد ميلادي showed half the answer. */
+  const eid = card("eid", "عيد ميلادي", "my birthday", 8);
+  const yoom = card("yoom", "يومْ ميلادي", "my birthday", 9);
+  installIndexes([eid, yoom, book], settings);
+  const sibs = siblingsAsked(eid, lead(eid), EX.en2ar, settings);
+  assert.deepEqual(sibs.map((/** @type {any} */ s) => s.card.id), ["yoom"]);
+  assert.equal(clueFor(eid, sibs, "ar", lead(eid)), "More than one answer for this");
+  /* Answers with no word in common are still named. */
+  const sahh = card("sahh", "صح", "right", 10);
+  const yamin = card("yamin", "يمين", "right", 11);
+  installIndexes([sahh, yamin, book], settings);
+  const other = siblingsAsked(yamin, lead(yamin), EX.en2ar, settings);
+  assert.equal(clueFor(yamin, other, "ar", lead(yamin)), "More than one answer for this — not صح");
 });

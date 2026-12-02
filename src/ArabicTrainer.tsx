@@ -15028,7 +15028,7 @@ export default function ArabicTrainer() {
   const siblingCards = useMemo(() => siblings.map((sb) => sb.card.id), [siblings]);
   const ofSibling = (u: Form) =>
     siblingCards.some((id) => u.id === id || String(u.id || "").startsWith(`${id}-`));
-  const siblingClue = spec && !spec.picks ? clueFor(parentItem, siblings, spec.answerField || "") : "";
+  const siblingClue = spec && !spec.picks ? clueFor(parentItem, siblings, spec.answerField || "", item) : "";
 
   const choices = useMemo(() => {
     if (!spec || !spec.picks) return [];
@@ -18083,7 +18083,11 @@ export default function ArabicTrainer() {
                           "you · plural". The prompt says so only where it
                           has to; this is where a learner looks for it —
                           see formTagsAt. */}
-                      {tagsAt.answer && (
+                      {/* Not on "who is it?": the chips already mark every
+                          person the form could be, and the name of the one
+                          form asked, under the praise, read as if it were
+                          the only right one (a learner's report, 0.805). */}
+                      {tagsAt.answer && spec.picks !== "person" && (
                         <p className="at-asktag" data-el="answer-form-tag">
                           {formLabelText}
                         </p>
@@ -18130,10 +18134,13 @@ export default function ArabicTrainer() {
                           first word alone, without saying which. The
                           owner's call was to leave it out rather than
                           make it five times as long. */}
-                      {/* Nor under a verb's tense seen on its own: the
-                          table is already everything there is to say, and
-                          the box would be about one of its forms. */}
-                      {spec.picks !== "pair" && exercise.type !== "vpattern" && (
+                      {/* Nor under any drill asked of a whole tense (seen,
+                          read or filled in): the table is already
+                          everything there is to say, and the box would be
+                          about one of its forms, the one the drill was
+                          scheduled on. A learner reported it under "Read
+                          the forms" (0.805). */}
+                      {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
                         {/* The phrase it appeared in, whole, and what it
                             means. A gap question showed that meaning with
