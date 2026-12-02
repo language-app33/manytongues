@@ -10999,7 +10999,7 @@ Learn more is left out under every drill asked of a whole tense
 the answer (`answer-form-tag`) is left out on "who is it?", whose chips
 already mark every right person.
 
-## 0.807 — "Card ID", not "a name for this exact card"
+## 0.808 — "Card ID", not "a name for this exact card"
 
 The owner saw two names on one card: "Card name" on Basic and "A name for
 this exact card" on In sentences. They do different jobs (one lists and

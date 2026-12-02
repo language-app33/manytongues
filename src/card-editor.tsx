@@ -7551,8 +7551,8 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
       <div className="at-formblock at-readimprove" data-el="card-to-improve">
         <p className="at-formneed unmet">
           {`No ${lang.marks.name} yet.`}
-          {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>Add them</Pressable></> : null}
-          {onEdit && onMarksNotNeeded ? <>{" · "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>Not needed</Pressable></> : null}
+          {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>{`Add ${lang.marks.name}`}</Pressable></> : null}
+          {onEdit && onMarksNotNeeded ? <>{" · "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>{`This word doesn't have ${lang.marks.name}`}</Pressable></> : null}
         </p>
       </div>
     )}
@@ -8581,13 +8581,15 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
           know it — so a word with none written is never seen vowelled.
           Said rather than refused: some words need none. Not on a
           sentence, which students are shown bare from the start. Said in
-          the words a card being read uses, with the same Not needed
-          (0.776, the owner's 2a): the long explanation it carried was a
-          paragraph under every such word. */}
+          the words a card being read uses, with the same "This word doesn't
+          have …" (0.776, the owner's 2a; worded so in 0.807, the owner's
+          1b, as "Not needed" read as if the reminder was unwanted): the
+          long explanation it carried was a paragraph under every such
+          word. */}
       {!blanks && !locked && !marksNotNeeded && lang.marks && String(f.ar || "").trim() && !hasMarks(String(f.ar), lang) && (
         <p className="at-formneed unmet" data-el="editor-no-marks">
           {`No ${lang.marks.name} yet.`}
-          {onMarksNotNeeded ? <>{" "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>Not needed</Pressable></> : null}
+          {onMarksNotNeeded ? <>{" "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>{`This word doesn't have ${lang.marks.name}`}</Pressable></> : null}
         </p>
       )}
 
@@ -9461,7 +9463,7 @@ function IdBox({ word }: { word: WordDraft }) {
   return (
     <>
       <p className="at-groupline">Card ID</p>
-      {/* Not "a name" (0.807): the card already has one on Basic, and two
+      {/* Not "a name" (0.808): the card already has one on Basic, and two
           names read as one thing asked twice. */}
       <Help>Type <code>{`{{${refName || "colour-red"}}}`}</code> in a sentence to use this card and no other.</Help>
       {refOpen ? (
