@@ -152,7 +152,7 @@ const PLACES: Record<string, [string, string]> = {
   FocusedTrainingSheet: [LEARN, "Focused training · behind the dumbbell on Home: weak spots, not seen lately, building a session, prep mode, and the sessions you kept"],
   TrainingChoice: [LEARN, "Focused training · one of its choices, with its icon, its name and a line saying what it is"],
   SheetAction: [PARTS, "One row of a three-dots panel: a saved session's Start or Delete, a module's Export"],
-  SavedTiles: [LEARN, "Focused training · the sessions you kept, with what each is, how much of it is learnt (or for a Catch up how much is due), and a panel to start, edit, pin to Home or delete it; and on Home, the pinned ones"],
+  SavedTiles: [LEARN, "Focused training · the sessions you kept, one row each, with what each is, how much of it is learnt (or for a Catch up how much is due, or a tick when nothing is), and a panel to start, edit, pin to Home or delete it; and on Home, the pinned ones, the same rows with a play mark and a shorter line"],
   HomeCard: [LEARN, "Home · the card under the progress ring: a shape in the logo's style and a fact about how language varies, with its source"],
   BrandMark: [LEARN, "The app's logo: on its tile in light mode, its loops alone in dark mode"],
   TabTitle: [LEARN, "The title at the top of each tab, with the app's logo beside it"],

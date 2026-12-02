@@ -17172,8 +17172,10 @@ export default function ArabicTrainer() {
                     )}
                   </div>
                   {/* The saved sessions pinned to Home (0.680), under
-                      Practice: the tiles of Focused training without their
-                      dots, so pressing one starts it and that is all. Shown
+                      Practice: the rows of Focused training (0.803) with a
+                      play mark for their dots, so pressing one starts it
+                      and that is all (the owner's 5a), and no heading over
+                      them (4a). Shown
                       whatever else Home leaves off, a prep's included (the
                       owner's 6a): they were put here on purpose. */}
                   {pinnedHere.length > 0 && (
@@ -19164,11 +19166,19 @@ const PIN_LIMIT = 2;
 /* A saved session's row starts with a small ring of how much of its cards
    is learnt (0.800, the owner's 1a), drawn as Home's ring is so the two
    read as one measure. A Catch up has how many are due in its place, in
-   a round well, as its tile has the number instead of the share. */
+   a round well; with nothing due, a tick in a green well (0.803, the
+   owner's 3b): good news, where a greyed-out 0 looked switched off. */
 function SavedRing({ due, pct }: { due: number | null; pct: number }) {
+  if (due === 0) {
+    return (
+      <span className="at-savedring due done" aria-hidden="true">
+        <Icon name="check" size={20} />
+      </span>
+    );
+  }
   if (due !== null) {
     return (
-      <span className={`at-savedring due${due ? "" : " none"}`} aria-hidden="true">
+      <span className="at-savedring due" aria-hidden="true">
         <span className="pc">
           {due}
           <i className="due">due</i>
@@ -19201,11 +19211,16 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
 }
 
 /*
- * The sessions somebody kept, as tiles: under "Saved sessions" on Focused
- * training, and the pinned ones on Home under Practice (0.680).
+ * The sessions somebody kept: under "Saved sessions" on Focused training,
+ * and the pinned ones on Home under Practice (0.680).
  *
- * A tile and not a row: small enough to sit two or three abreast, which is
- * a glance at all of them.
+ * One full-width row each, with a small ring of the share learnt at its
+ * start: Focused training's since 0.800 (the owner's 1a), and Home's since
+ * 0.803 (the owner's 1c), where they were tiles two abreast whose names
+ * were cut short and which read as labels rather than buttons. One look
+ * for a saved session wherever it is. On Home a play mark sits at the end
+ * where Focused training has its dots, and the line under the name is only
+ * its kind and length (the owner's 2b): what pressing it will do.
  *
  * Each carries how much of its own cards is learnt, worked out the way the
  * ring on Home is, so "Thursday's verbs · 40%" and the ring cannot be
@@ -19226,9 +19241,10 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * its work; what somebody wants before pressing it is whether anything is
  * waiting. Counted by dueForReview, the rule Catch up asks by and the home
  * screen's "ready to review" counts by, so all three agree. With nothing
- * due the tile is dimmed but still pressable, and says so when pressed.
+ * due it carries a tick at full strength rather than being dimmed (0.803,
+ * the owner's 3b), and still says so when pressed.
  */
-function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, rows = false, className = "" }: {
+function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, className = "" }: {
   sessions: SavedSession[];
   items: Item[];
   settings: Settings;
@@ -19238,10 +19254,6 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   onEdit?: (session: SavedSession) => void;
   onDelete?: (id: string) => void;
   onPin?: (id: string, on: boolean) => void;
-  /** One full-width row each, with a small ring for the share learnt,
-      in place of tiles two abreast: Focused training's (0.800, the
-      owner's 1a). Home keeps the tiles. */
-  rows?: boolean;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -19250,11 +19262,13 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
       .sort((a, b) => (b.created || 0) - (a.created || 0))
       .map((s) => {
         const cards = cardsOfSaved(s, items);
-        const { line } = savedSummary(s, items);
+        const { line, short } = savedSummary(s, items);
         if (s.mode === "catchup") {
-          return { s, line, alive: cards.length, due: cards.filter((it) => dueForReview(it, settings, items)).length, pct: 0 };
+          const due = cards.filter((it) => dueForReview(it, settings, items)).length;
+          /* Home's line would say "everything due" over a tick. */
+          return { s, line, short: due ? short : `${MODES.catchup.label} · all caught up`, alive: cards.length, due, pct: 0 };
         }
-        return { s, line, alive: cards.length, due: null, pct: climbOf(cards, settings, items).pct };
+        return { s, line, short, alive: cards.length, due: null, pct: climbOf(cards, settings, items).pct };
       });
   }, [sessions, items, settings]);
   /* The session whose panel is open, and the one being asked about
@@ -19292,15 +19306,15 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   const open = panelFor ? tiles.find((t) => t.s.id === panelFor.id) : undefined;
   const close = () => setPanelFor(null);
   return (
-    <div className={`at-savedtiles${rows ? " rows" : ""}${className ? " " + className : ""}`}>
-      {tiles.map(({ s, line, alive, due, pct }) => (
+    <div className={`at-savedtiles${className ? " " + className : ""}`}>
+      {tiles.map(({ s, line, short, alive, due, pct }) => (
         /* Two buttons side by side rather than one inside the other: the
            tile itself, which starts the session, and the dots in its
            corner. The dots stay pressable when every card in it has gone,
            which is when changing or deleting it is the thing to do. */
         <div
           key={s.id}
-          className={`at-savedtile${due === 0 ? " quiet" : ""}${alive ? "" : " gone"}${menus ? "" : " bare"}`}
+          className={`at-savedtile${alive ? "" : " gone"}${menus ? "" : " bare"}`}
         >
           <button
             type="button"
@@ -19308,45 +19322,22 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
             disabled={!alive}
             aria-label={
               due !== null
-                ? `Start ${s.name}, ${due ? `${due} ${due === 1 ? "card" : "cards"} due` : "nothing due"}${menus && s.pinned ? ", pinned to Home" : ""}`
+                ? `Start ${s.name}, ${due ? `${due} ${due === 1 ? "card" : "cards"} due` : "all caught up"}${menus && s.pinned ? ", pinned to Home" : ""}`
                 : `Start ${s.name}, ${pct}% learnt${menus && s.pinned ? ", pinned to Home" : ""}`
             }
             aria-describedby={`saved-${s.id}-line`}
             onClick={() => onStart(s)}
           >
-            {rows ? (
-              <>
-                <SavedRing due={due} pct={pct} />
-                <span className="tx">
-                  {savedName(s)}
-                  {savedLine(s, line)}
-                </span>
-              </>
-            ) : (
-              <>
-                {savedName(s)}
-                {savedLine(s, line)}
-                {due !== null ? (
-                  due ? (
-                    <span className="pc" aria-hidden="true">
-                      {due}
-                      <i className="due">due</i>
-                    </span>
-                  ) : (
-                    <span className="pc none" aria-hidden="true">Nothing due</span>
-                  )
-                ) : (
-                  <>
-                    <span className="pc" aria-hidden="true">
-                      {pct}
-                      <i>%</i>
-                    </span>
-                    <span className="bar" aria-hidden="true">
-                      {pct > 0 && <i style={{ width: `${pct}%` }} />}
-                    </span>
-                  </>
-                )}
-              </>
+            <SavedRing due={due} pct={pct} />
+            <span className="tx">
+              {savedName(s)}
+              {savedLine(s, menus ? line : short)}
+            </span>
+            {/* Home's has no dots, so it says "press me" itself. */}
+            {!menus && (
+              <span className="at-savedplay" aria-hidden="true">
+                <Icon name="play" size={14} />
+              </span>
             )}
           </button>
           {menus && (
@@ -19957,7 +19948,6 @@ function FocusedTrainingSheet({
               onEdit={onEditSaved}
               onDelete={onDeleteSaved}
               onPin={onPinSaved}
-              rows
             />
           </Section>
         )}
@@ -20023,8 +20013,11 @@ function TrainingChoice({ title, icon, note, status, off, disabled, dialog, onCl
  * How much of it is still here matters: a card withdrawn since is simply
  * gone from the session, and saying so before it is started is the
  * difference between a short session and a broken one.
+ *
+ * `short` is the kind and length alone, for Home (0.803, the owner's 2b):
+ * what pressing it will do. The cards are left to Focused training.
  */
-function savedSummary(s: SavedSession, items: Item[]): { alive: number; line: string } {
+function savedSummary(s: SavedSession, items: Item[]): { alive: number; line: string; short: string } {
   const alive = cardsOfSaved(s, items).length;
   const gone = missingFromSaved(s, items).length;
   const mode = (MODES as Record<string, { label: string } | undefined>)[modeOfSaved(s.mode)];
@@ -20035,10 +20028,9 @@ function savedSummary(s: SavedSession, items: Item[]): { alive: number; line: st
     : s.mode === "catchup"
     ? "everything due"
     : "everything";
-  const line = [mode ? mode.label : s.mode, length,
-    !gone ? plural(alive, "card") : `${alive} of ${alive + gone} cards still here`,
-  ].join(" · ");
-  return { alive, line };
+  const short = `${mode ? mode.label : s.mode} · ${length}`;
+  const line = `${short} · ${!gone ? plural(alive, "card") : `${alive} of ${alive + gone} cards still here`}`;
+  return { alive, line, short };
 }
 
 /*

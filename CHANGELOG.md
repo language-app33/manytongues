@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.803 — 2 December 2026
+
+**Saved sessions pinned to Home are rows, the same as on Focused
+training.**
+
+- They were two small grey tiles under Practice, with names cut short and
+  nothing to show they could be pressed. Each is now a full-width row:
+  the ring of how much is learnt (or how many are due), the whole name,
+  and a play mark at the end.
+- On Home the line under the name says only the kind of session and its
+  length, such as "Regular · 20 questions". Focused training still shows
+  how many cards it holds.
+- A Catch up with nothing due is no longer greyed out. Its ring shows a
+  green tick, on Home it says "all caught up", and it is as bright as the
+  rest, on both screens. Pressing it still says nothing is due.
+- Unchanged: no heading over them, and pressing one on Home starts it;
+  changing one is still done on Focused training.
+- The trade-off: two pinned sessions take a little more height on Home
+  than the tiles did.
+
+To check by hand, on beta: on a phone, pin a session with a long name and
+a Catch up to Home, and see that both rows fit and the name is not cut.
+
 ## 0.802 — 2 December 2026
 
 **A word typed right without its vowel marks shows them in the box you
