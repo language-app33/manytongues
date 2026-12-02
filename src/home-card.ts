@@ -14,7 +14,7 @@
  *
  * The facts are the ones the owner approved on the review page, each
  * checked against the source it names (November 2026). The shapes are
- * twenty variations on the logo: hand-drawn loops at one line weight, the
+ * nineteen variations on the logo: hand-drawn loops at one line weight, the
  * small dot, and the speech bubble from the empty home screen. Shapes and
  * facts rotate separately (the owner's 2a), so a fact meets a different
  * shape each time round.
@@ -277,14 +277,16 @@ export const HOME_SHAPES: HomeShape[] = [
   { name: "A crossing", marks: [loop(120, 75, 72, 26, "coral", 50), loop(120, 75, 27, 58, "mint", 51), dot(120, 75)] },
   { name: "Four together", marks: [loop(98, 56, 31, 26, "yellow", 52), loop(142, 56, 31, 26, "coral", 53), loop(98, 96, 31, 26, "mint", 54),
     loop(142, 96, 31, 26, "lavender", 55), dot(120, 76)] },
-  { name: "Two meeting", marks: [loop(86, 75, 36, 31, "yellow", 56), dot(86, 75), loop(154, 75, 36, 31, "coral", 57), dot(154, 75)] },
+  /* "Two meeting", two side-by-side loops each with a dot at its centre,
+     was taken out in 0.800: learners said it looked like breasts. Keep
+     any new shape clear of that reading. */
 ];
 
 /* ------------------------------------------------------------------
    Which card shows. One count per device, moved on by each finished
    session, each time the app is opened (0.674) and on coming back to it
    after half an hour or more (0.676); the shape and the fact are read off
-   it separately, so the twenty shapes and the facts
+   it separately, so the nineteen shapes and the facts
    drift past each other.
    ------------------------------------------------------------------ */
 

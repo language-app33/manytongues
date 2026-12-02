@@ -9101,6 +9101,11 @@ day as the facts, the second day of practice (the owner's 1a), so Home
 opens up once rather than in stages. Before then there is little behind
 it: Weak spots needs a card missed twice running and there are no saved
 sessions. No note announces it (the owner's 2a).
+
+**Nineteen shapes (0.800).** "Two meeting", two loops side by side with a
+dot at the centre of each, was taken out on the owner's word after
+learners said it looked like breasts. A new shape should not put two
+matching rounds with centre dots next to each other.
 ## One rule for "no connection", and three kinds of notice (0.669)
 
 **24 November 2026** · `src/net.ts` (`noConnection`), `src/send-waiting.ts`, `src/reach.ts`
