@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.807 — 2 December 2026
+## 0.808 — 2 December 2026
 
 **Word sets are added to a module from their own "Add word sets".**
 
@@ -29,6 +29,21 @@ To check by hand, on beta: open a module, tap the green +, choose Add
 word sets, add a range of numbers and see it appear among the module's
 cards behind the panel; then open Add existing cards and see it begin
 with Your cards.
+
+## 0.807 — 2 December 2026
+
+**Clearer links on an Arabic or Hebrew word written without its vowel marks.**
+
+- The line under such a word used to say "No harakat yet. Add them · Not
+  needed". "Not needed" read as if the reminder was unwanted, when it
+  means the word has no marks.
+- It now says "No harakat yet. Add harakat · This word doesn't have
+  harakat", and on a Hebrew card "No niqqud yet. Add niqqud · This word
+  doesn't have niqqud". The same wording is used while the card is being
+  edited. What each link does is unchanged.
+
+To check by hand, on beta: open an Arabic card whose word has no harakat,
+and a Hebrew one with no niqqud, and read the line under the word.
 
 ## 0.806 — 2 December 2026
 

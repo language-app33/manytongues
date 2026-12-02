@@ -1277,7 +1277,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   arrows that change nothing until Apply sends the whole order with
   `order-units`; Cancel leaves it, and the close cross asks first when
   something was moved. A module with no cards shows one line and
-  dotted rows, New card, Add existing cards and (0.807) Add word sets, and its Restore from a
+  dotted rows, New card, Add existing cards and (0.808) Add word sets, and its Restore from a
   backup file moves to dots on the Cards heading's line.
   Since 0.753 the course's name, its line (language · students ·
   modules) and, for an administrator, a pencil that renames it

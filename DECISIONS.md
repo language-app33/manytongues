@@ -10999,7 +10999,7 @@ Learn more is left out under every drill asked of a whole tense
 the answer (`answer-form-tag`) is left out on "who is it?", whose chips
 already mark every right person.
 
-## Word sets have their own way into a module (0.807)
+## Word sets have their own way into a module (0.808)
 
 `wordSetsSheet` in `src/spaces.tsx`. Add existing cards listed every word
 set above the teacher's cards, so the cards started a screen or more down,

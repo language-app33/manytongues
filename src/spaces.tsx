@@ -8188,7 +8188,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* The picker a deck's screen opens to add
      cards the teacher already has: what is ticked, held until Done. */
   const [adding, setAdding] = useState<{ ids: string[] } | null>(null);
-  /* Add word sets (0.807, the owner's 1a, 2a): a panel of the language's
+  /* Add word sets (0.808, the owner's 1a, 2a): a panel of the language's
      word sets, each in or out of the module as it is tapped. */
   const [addingSets, setAddingSets] = useState(false);
   const [setSaving, setSetSaving] = useState<Record<string, "add" | "drop">>({});
@@ -11074,7 +11074,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   };
   /* Add existing cards: the teacher's cards in the deck's language, ticked
      where they are in it already. Nothing changes until Done. The word
-     sets were listed above them until 0.807; they have a panel of their
+     sets were listed above them until 0.808; they have a panel of their
      own now (wordSetsSheet), so the cards start at the top. */
   const addingScreen = (d: Module) => {
     const langId = (langOfModule(d) || {}).id || d.lang;

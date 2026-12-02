@@ -5229,17 +5229,17 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     /* A word with no vowel marks says so in one amber line under the box,
        with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks says so in one short line under its box, with Add them, Not needed and no heading",
+    check("a word written without vowel marks says so in one short line under its box, with Add harakat, This word doesn't have harakat and no heading",
       !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
-        /^No harakat yet\. Add them · Not needed$/.test((improve.textContent || "").trim()) &&
+        /^No harakat yet\. Add harakat · This word doesn't have harakat$/.test((improve.textContent || "").trim()) &&
         !!improve.querySelector(".at-formneed.unmet") &&
         !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
       improve ? (improve.textContent || "").trim() : "(no line)");
-    click(improve && [...improve.querySelectorAll("button, [role=button]")].find((x) => /Add them/.test(x.textContent || "")));
+    click(improve && [...improve.querySelectorAll("button, [role=button]")].find((x) => /Add harakat/.test(x.textContent || "")));
     await sleep(300);
     const nowOn = [...document.querySelectorAll(".at-screen.cardform")].pop();
     const editHeads = nowOn ? [...nowOn.querySelectorAll('[role="tabpanel"]:not([hidden]) .at-formnum')].map((h) => (h.textContent || "").trim()) : [];
-    check("and Add them turns the screen to editing, with This card and the advanced box back",
+    check("and Add harakat turns the screen to editing, with This card and the advanced box back",
       !!nowOn && !nowOn.querySelector("fieldset.at-cardlock[disabled]") && editHeads.includes("This card") &&
         /Build an advanced card/.test(nowOn.textContent || "") && !nowOn.querySelector(".at-cardhero"),
       editHeads.join(" | ") || "(no screen)");
@@ -10601,7 +10601,7 @@ const openPronounTables = async () => {
     await sleep(300);
     check("and Add existing cards opens the picker", !sheet(), "the panel is still open");
   }
-  /* Word sets left Add existing cards in 0.807 (the owner's 1a, 2a): the
+  /* Word sets left Add existing cards in 0.808 (the owner's 1a, 2a): the
      picker starts at the cards, and the sets have a panel of their own off
      the green +, saved as each is tapped. */
   check("and Add existing cards no longer lists the word sets above the cards",
@@ -16042,7 +16042,7 @@ const openPronounTables = async () => {
     `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
   const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
   check("and a Hebrew word with no niqqud says so in the same short line",
-    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them · Not needed",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add niqqud · This word doesn't have niqqud",
     noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
   /* Not needed (0.770, the owner's 1a and 3a): the word is marked as
      needing none and saved at once, and the line goes. */
