@@ -15737,7 +15737,7 @@ const openPronounTables = async () => {
       started: !!host.querySelector(".at-instruction"),
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, promptDir: "", promptLang: "",
       tipNiqqud: false, tapped: false, tappedShows: false,
-      writes: 0, inputDir: "", inputLang: "", typedRight: false, answerMarked: false, bareNote: "",
+      writes: 0, inputDir: "", inputLang: "", typedRight: false, answerMarked: false, answerRepeated: false, bareNote: "",
       joinedAsked: false, joinedRight: false, asked: /** @type {string[]} */ ([]),
     };
     for (let n = 0; n < 40 && host.querySelector(".at-instruction"); n++) {
@@ -15784,7 +15784,12 @@ const openPronounTables = async () => {
             met.joinedRight = ok;
           } else if (ok && !met.typedRight) {
             met.typedRight = true;
-            met.answerMarked = host.textContent?.includes(word[0]) || false;
+            /* In the box they typed in, as choosing a word shows it on the
+               option (0.799) — not a second copy under the verdict, and no
+               line pointing at one. */
+            const shown = /** @type {any} */ (host.querySelector('[data-el="answer-input"]'));
+            met.answerMarked = !!shown && shown.value === word[0];
+            met.answerRepeated = !!host.querySelector('[data-el="answer-value"]');
             met.bareNote = text(host.querySelector('[data-el="bare-note"]'));
           }
         }
@@ -15834,8 +15839,8 @@ const openPronounTables = async () => {
   check("and tapping the bare word puts its niqqud back", known.tappedShows, JSON.stringify(known));
   check("\"Write in Hebrew\" is asked, in a box written right to left in Hebrew",
     writing.writes > 0 && writing.inputDir === "rtl" && writing.inputLang === "he-IL", JSON.stringify(writing));
-  check("a word typed there without its niqqud is right, and the answer shows them and says they are above",
-    writing.typedRight && writing.answerMarked && /The niqqud are above/.test(writing.bareNote), JSON.stringify(writing));
+  check("a word typed there without its niqqud is right, and the box shows it with them, with no copy or note under it",
+    writing.typedRight && writing.answerMarked && !writing.answerRepeated && !writing.bareNote, JSON.stringify(writing));
   check("a joined word written with a space for its maqaf is right",
     writing.joinedAsked && writing.joinedRight, JSON.stringify(writing));
   check("nothing went wrong in the Hebrew session", errors.length === before, errors.slice(before).join("\n"));

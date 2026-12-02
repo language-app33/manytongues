@@ -15503,6 +15503,26 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item && item.id, checked, typed, skipped, overridden, spec && spec.answerMode]);
 
+  /* Right, but typed without its vowel marks: the box they typed in shows
+     the word with its marks once checked, the way choosing a word shows
+     them on the right option — no copy of it underneath and no line
+     pointing at one (the owner's choice, 0.799). The spelling shown is the
+     accepted one their letters match, so a card taking two spellings shows
+     the one they wrote. */
+  const markedAnswer = useMemo(() => {
+    if (!item || !checked || !spec || !checked.ok || checked.reason !== "bare" || spec.answerMode !== "ar") return "";
+    const units = [item, ...twins];
+    const accepted = [
+      ...units.flatMap((u) => answersOf(u, answerFields())).map((a) => a.text),
+      ...(spec.answerField === "ar" ? filledVariantsOf(item) : []),
+    ].filter((a) => a && hasMarks(a, qLang));
+    return (
+      accepted.find((a) => checkAnswer(typed, { ...item, ar: a, answers: undefined, lat: "" }, exercise.type, qSettings).ok) ||
+      (hasMarks(item.ar, qLang) ? String(item.ar) : "")
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item && item.id, checked, typed, spec && spec.answerMode]);
+
   /* What the answer screen has to say, once there is one.
      `answerRepeated` is whether the right answer is shown under the
      verdict: it is not, when the answer was right and typed in full —
@@ -15532,7 +15552,7 @@ export default function ArabicTrainer() {
   const answerRepeated =
     !!checked &&
     !marksChoices &&
-    (!answerRight || checked.reason === "bare" || checked.reason === "typo") &&
+    (!answerRight || (checked.reason === "bare" && !markedAnswer) || checked.reason === "typo") &&
     !(spec && spec.answerMode === "part") &&
     /* Nor under a verb's tense, which shows each person's form where it
        stands. */
@@ -17800,7 +17820,7 @@ export default function ArabicTrainer() {
                              own keys can still write the figures, below. */
                           inputMode={figures ? "numeric" : ownFigures ? "none" : undefined}
                           autoComplete={figures || ownFigures ? "off" : undefined}
-                          value={typed}
+                          value={markedAnswer || typed}
                           readOnly={!!checked || ownFigures}
                           placeholder={figures ? "Type the number" : ownFigures ? ownPrompt : spec.placeholder}
                           onChange={(e) => setTyped(e.target.value)}
@@ -18065,7 +18085,7 @@ export default function ArabicTrainer() {
                           about. It sat below the Learn more box, which put
                           the box between the nudge and the thing to look
                           at. */}
-                      {checked.reason === "bare" && (
+                      {checked.reason === "bare" && !markedAnswer && (
                         <Help data-el="bare-note">{verdictWord(qLang, "bare")}</Help>
                       )}
                       {answeredMeaning && englishMode !== "hidden" && (meaningOpened ? (

@@ -8,6 +8,24 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.799 — 2 December 2026
+
+**A word typed right without its vowel marks shows them in the box you
+typed in.**
+
+- Until now the app accepted the answer, wrote the word out again with its
+  marks under the verdict, and added "The harakat are above — worth a
+  look." Now the box you typed in changes to the word with its marks once
+  checked, the same way choosing a word shows the marks on the right
+  option. There is no second copy and no line about it.
+- The same for every language with marks: tone marks, niqqud and the rest.
+- Where a card accepts more than one spelling, the box shows the one your
+  letters match.
+
+To check by hand, on beta: on a real phone, type an Arabic word without
+its harakat, check it, and see that the box shows it with them and nothing
+is repeated underneath.
+
 ## 0.798 — 1 December 2026
 
 **The welcome screen no longer has a line under the name.**
