@@ -5042,6 +5042,8 @@ export function ReachBar({ again = false, retrying = false, detail = "", title =
  * root for its theme, and found again each time it changes, because the
  * sign-in page and the app are different roots.
  */
+export const BACK_ONLINE = "You're back online!";
+
 export function ReachSnackbar() {
   const [s, setS] = useState<ReachState>(reachState);
   useEffect(() => watchReach(setS), []);
@@ -5050,6 +5052,41 @@ export function ReachSnackbar() {
     document.documentElement.classList.toggle("at-reaching", s.shown);
     return () => document.documentElement.classList.remove("at-reaching");
   }, [s.shown]);
+  /* After "No connection", the word that it is over (0.799): the ordinary
+     green snackbar, for as long as any other, in the bar's place. Drawn
+     here rather than by the app's own snackbar so that it is said on the
+     sign-in page too. Numbered like the app's, so saying it again plays
+     its entrance again. */
+  const [backShown, setBackShown] = useState(0);
+  /* Only a new one: not one said before this was drawn. */
+  const backSeen = useRef(s.back);
+  useEffect(() => {
+    if (s.back <= backSeen.current) return undefined;
+    backSeen.current = s.back;
+    setBackShown(s.back);
+    const t = setTimeout(() => setBackShown(0), SNACK_DWELL_MS);
+    return () => clearTimeout(t);
+  }, [s.back]);
+  const backing = !!backShown && !s.shown;
+  /* Anything the app says at the same moment — "Saved", from the retry
+     that just worked — goes above it rather than on top of it. */
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    document.documentElement.classList.toggle("at-backing", backing);
+    return () => document.documentElement.classList.remove("at-backing");
+  }, [backing]);
+  if (backing) {
+    const msg = (
+      <div key={backShown} className="at-snack good at-back" role="status" aria-live="polite">
+        <span className="msg">{BACK_ONLINE}</span>
+        <button className="at-snackx" onClick={() => setBackShown(0)} aria-label="Dismiss">
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+    );
+    if (typeof document === "undefined") return msg;
+    return createPortal(msg, document.querySelector(".at") || document.body);
+  }
   if (!s.shown) return null;
   const view = (
     <ReachBar
