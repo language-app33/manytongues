@@ -321,7 +321,7 @@ import type { Sibling, SiblingIndex } from "./meanings.ts";
 import { buildContextIndex } from "./context-index.ts";
 import { sentenceWords } from "./sentence-words.ts";
 import { canAsk, isFigureForm } from "./offers.ts";
-import { isOffline, noConnection, SAVED_FOR_LATER, watchReached } from "./net.ts";
+import { isOffline, noConnection, noteReached, SAVED_FOR_LATER, watchReached } from "./net.ts";
 import { holdReach, isUnreachable, releaseReach, showReach, updateReach } from "./reach.ts";
 import { knownMissing as knownMissingAt, MISSING_CLIPS, MISSING_FOR_MS, pictureData } from "./pictures.ts";
 import { CARD_OUTBOX, drainOutbox, isTransient, keep as keepPending, waiting as waitingToSend, watchOutbox } from "./outbox.ts";
@@ -12410,6 +12410,10 @@ export default function ArabicTrainer() {
         /* Signed out while it was away: its answer is nobody's here now. */
         if (gen !== generation.current) return;
         sent = true;
+        /* Through, like any request the app makes: what was waiting for
+           the connection can go, and "You're back online!" can be said
+           (0.800). */
+        noteReached();
         if (lost) {
           /* The shared copy could not be read and this sync has replaced
              it. What is on this device is safe; anything another device
@@ -15506,7 +15510,7 @@ export default function ArabicTrainer() {
   /* Right, but typed without its vowel marks: the box they typed in shows
      the word with its marks once checked, the way choosing a word shows
      them on the right option — no copy of it underneath and no line
-     pointing at one (the owner's choice, 0.799). The spelling shown is the
+     pointing at one (the owner's choice, 0.800). The spelling shown is the
      accepted one their letters match, so a card taking two spellings shows
      the one they wrote. */
   const markedAnswer = useMemo(() => {

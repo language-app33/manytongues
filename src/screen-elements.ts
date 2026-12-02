@@ -131,7 +131,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["answer-form-tag", "Which form of the card was asked, on every question about a card with more than one form, in whole words. The question says it only where it has to.", "feminine"],
     ["answer-fill-tag", "The same, beside the answer: what the word dropped into the sentence was, where its English could be more than one form of it.", "Your name: plural"],
     ["answer-grammar", "Which of the accepted answers they wrote, where the card takes more than one and they differ in something the language names.", "You wrote the feminine one."],
-    ["bare-note", "A nudge when a right answer was typed without its marks, only where the box cannot show the word with them (it normally does, from 0.799).", "The harakat are above — worth a look."],
+    ["bare-note", "A nudge when a right answer was typed without its marks, only where the box cannot show the word with them (it normally does, from 0.800).", "The harakat are above — worth a look."],
     ["card-note", "The teacher's own note on the card, if there is one.", ""],
     ["flag-button", "Opens the list of what can be wrong with the question, and closes it again.", "⚑ Flag a problem"],
     ["flag-menu", "The screen it opens, titled Flag a problem: one card per kind of problem, each with a line saying when to pick it, the box for saying more, and Send at the foot.", ""],

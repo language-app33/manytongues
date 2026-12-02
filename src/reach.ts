@@ -43,6 +43,9 @@ export interface ReachState {
   again: boolean;
   detail: string;
   title: string;
+  /** How many times "You're back online!" has been said: a new number is
+      a new time to say it (0.799). */
+  back: number;
 }
 
 const held: Map<number, Held> = new Map();
@@ -52,6 +55,22 @@ let again = false;
 /* Closed with its cross. Opens again on the next failure, not on the next
    retry of the old ones, which carry on quietly behind it. */
 let dismissed = false;
+
+/*
+ * "You're back online!" (0.799, the owner's 1a, 2a, 3, 4a). Said once the
+ * "No connection" bar has been shown — closed with its cross or not — and
+ * everything it was waiting on is done, whether the connection came back
+ * by itself or Retry was pressed. Never after "Sync failed", which is not
+ * the connection.
+ *
+ * A failure is also let go when its screen closes, which says nothing
+ * about the connection, so the bar going is not enough on its own: the
+ * message waits for proof that something got through since the last
+ * failure — a request answered, or a retry that left nothing waiting.
+ */
+let wasDown = false;
+let reachedSince = false;
+let back = 0;
 
 type Listener = (s: ReachState) => void;
 const listeners: Set<Listener> = new Set();
@@ -64,11 +83,17 @@ export function reachState(): ReachState {
     again: again && held.size > 0,
     detail: (last && last.detail) || "",
     title: (last && last.title) || "",
+    back,
   };
 }
 
 function tell() {
+  if (!held.size && wasDown && reachedSince) {
+    wasDown = false;
+    back += 1;
+  }
   const s = reachState();
+  if (s.shown && !s.title) wasDown = true;
   for (const fn of [...listeners]) {
     try {
       fn(s);
@@ -93,6 +118,8 @@ export function holdReach(h: Held): number {
   const id = nextId++;
   held.set(id, h);
   dismissed = false;
+  /* Failing now: whatever got through before does not count. */
+  reachedSince = false;
   tell();
   return id;
 }
@@ -156,6 +183,8 @@ export async function retryReach({ auto = false }: { auto?: boolean } = {}) {
   await new Promise((r) => setTimeout(r, SETTLE_MS));
   retrying = false;
   again = held.size > 0;
+  /* Everything retried worked: that is the connection back. */
+  if (!held.size) reachedSince = true;
   tell();
 }
 
@@ -172,6 +201,8 @@ function wire() {
      others succeed cannot turn this into a loop. */
   let last = 0;
   watchReached(() => {
+    reachedSince = true;
+    if (wasDown && !held.size) tell();
     const t = Date.now();
     if (retrying || !held.size || t - last < 30000) return;
     last = t;
@@ -185,5 +216,8 @@ export function resetReach() {
   retrying = false;
   again = false;
   dismissed = false;
+  wasDown = false;
+  reachedSince = false;
+  back = 0;
   tell();
 }

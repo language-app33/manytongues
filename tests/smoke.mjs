@@ -15785,7 +15785,7 @@ const openPronounTables = async () => {
           } else if (ok && !met.typedRight) {
             met.typedRight = true;
             /* In the box they typed in, as choosing a word shows it on the
-               option (0.799) — not a second copy under the verdict, and no
+               option (0.800) — not a second copy under the verdict, and no
                line pointing at one. */
             const shown = /** @type {any} */ (host.querySelector('[data-el="answer-input"]'));
             met.answerMarked = !!shown && shown.value === word[0];

@@ -2073,6 +2073,9 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-reachretry:disabled { opacity:.6; cursor:default; }
 .at-reachbar.still { position: static; transform:none; animation:none; width:auto; }
 html.at-reaching .at-snack { bottom: calc(176px + env(safe-area-inset-bottom)); }
+/* "You're back online!" (0.799) takes the bar's place as it goes; anything
+   else said at that moment sits above it, as over the bar. */
+html.at-backing .at-snack:not(.at-back) { bottom: calc(176px + env(safe-area-inset-bottom)); }
 /* And the You menu, which opens from the dock under the bar: lifted clear
    of it, so its sync row — the one Sync now is pressed from — is not hidden
    by the "Sync failed" that pressing it can bring up (0.655). */

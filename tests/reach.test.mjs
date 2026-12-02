@@ -21,7 +21,9 @@ const {
   showReach,
   reachState,
   resetReach,
+  updateReach,
 } = await import("../src/reach.ts");
+const { noteReached } = await import("../src/net.ts");
 
 beforeEach(() => resetReach());
 
@@ -67,7 +69,8 @@ test("Retry redoes everything waiting, and says nothing more if it all worked", 
   assert.equal(reachState().retrying, true);
   await going;
   assert.deepEqual(done.sort(), ["courses", "join"]);
-  assert.deepEqual(reachState(), { shown: false, retrying: false, again: false, detail: "", title: "" });
+  /* And, everything having worked, the connection is back (0.799). */
+  assert.deepEqual(reachState(), { shown: false, retrying: false, again: false, detail: "", title: "", back: 1 });
 });
 
 test("a retry that fails again says so, and keeps Retry", async () => {
@@ -109,4 +112,75 @@ test("the line under the headline is the newest failure's own", () => {
   assert.equal(reachState().detail, "");
   holdReach({ retry: () => {}, detail: "Setting up needs a connection." });
   assert.equal(reachState().detail, "Setting up needs a connection.");
+});
+
+/* "You're back online!" (0.799, the owner's 1a, 2a, 3, 4a). */
+
+test("back online: said when the connection comes back by itself", () => {
+  const id = holdReach({ retry: () => {} });
+  /* Something got through, and the screen that failed loads. */
+  noteReached();
+  assert.equal(reachState().back, 0, "not while something still waits");
+  releaseReach(id);
+  assert.equal(reachState().back, 1);
+});
+
+test("back online: said when Retry works", async () => {
+  /** @type {number[]} */
+  const ids = [];
+  ids.push(holdReach({ retry: () => releaseReach(ids[0]) }));
+  await retryReach();
+  assert.equal(reachState().back, 1);
+});
+
+test("back online: said even when the bar was closed", () => {
+  const id = holdReach({ retry: () => {} });
+  dismissReach();
+  noteReached();
+  releaseReach(id);
+  assert.equal(reachState().back, 1);
+});
+
+test("back online: not when the screen that failed was only closed", () => {
+  const id = holdReach({ retry: () => {} });
+  releaseReach(id);
+  assert.equal(reachState().back, 0);
+  /* Said once something does get through. */
+  noteReached();
+  assert.equal(reachState().back, 1);
+  noteReached();
+  assert.equal(reachState().back, 1, "once, not on every request");
+});
+
+test("back online: not when a retry fails again", async () => {
+  holdReach({ retry: () => Promise.reject(new Error("offline")) });
+  await retryReach();
+  assert.equal(reachState().back, 0);
+});
+
+test("back online: not after Sync failed, which is not the connection", () => {
+  const id = holdReach({ retry: () => {}, title: "Sync failed" });
+  noteReached();
+  releaseReach(id);
+  assert.equal(reachState().back, 0);
+});
+
+test("back online: not before the bar was ever shown", () => {
+  noteReached();
+  assert.equal(reachState().back, 0);
+});
+
+test("back online: a sync failure that becomes no connection counts", () => {
+  const id = holdReach({ retry: () => {}, title: "Sync failed" });
+  updateReach(id, { title: "" });
+  noteReached();
+  releaseReach(id);
+  assert.equal(reachState().back, 1);
+});
+
+test("back online: a new failure forgets what got through before it", () => {
+  noteReached();
+  const id = holdReach({ retry: () => {} });
+  releaseReach(id);
+  assert.equal(reachState().back, 0);
 });
