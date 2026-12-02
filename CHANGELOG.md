@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.801 — 2 December 2026
+## 0.802 — 2 December 2026
 
 **A word typed right without its vowel marks shows them in the box you
 typed in.**
@@ -25,6 +25,15 @@ typed in.**
 To check by hand, on beta: on a real phone, type an Arabic word without
 its harakat, check it, and see that the box shows it with them and nothing
 is repeated underneath.
+
+## 0.801 — 2 December 2026
+
+**One of the drawings on the fact card on Home is gone.**
+
+- Some learners said the drawing of two round loops side by side, each
+  with a dot in the middle, looked like breasts. It has been taken out,
+  so the card now turns through nineteen drawings instead of twenty.
+- Nothing else about the card changes: the facts carry on as before.
 
 ## 0.800 — 2 December 2026
 

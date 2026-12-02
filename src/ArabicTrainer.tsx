@@ -15510,7 +15510,7 @@ export default function ArabicTrainer() {
   /* Right, but typed without its vowel marks: the box they typed in shows
      the word with its marks once checked, the way choosing a word shows
      them on the right option — no copy of it underneath and no line
-     pointing at one (the owner's choice, 0.801). The spelling shown is the
+     pointing at one (the owner's choice, 0.802). The spelling shown is the
      accepted one their letters match, so a card taking two spellings shows
      the one they wrote. */
   const markedAnswer = useMemo(() => {

@@ -23,10 +23,10 @@ test("every fact has a title, a short text and a source that opens in the browse
   }
 });
 
-test("twenty shapes, each drawn only in the logo's colours and its dot", () => {
-  assert.equal(HOME_SHAPES.length, 20);
+test("nineteen shapes, each drawn only in the logo's colours and its dot", () => {
+  assert.equal(HOME_SHAPES.length, 19);
   const names = new Set(HOME_SHAPES.map((s) => s.name));
-  assert.equal(names.size, 20, "each shape has its own name");
+  assert.equal(names.size, 19, "each shape has its own name");
   for (const s of HOME_SHAPES) {
     assert.ok(s.marks.length > 0, `${s.name} draws something`);
     for (const m of s.marks) {
@@ -43,6 +43,8 @@ test("twenty shapes, each drawn only in the logo's colours and its dot", () => {
   /* Drawn the same way every time: a shape is part of the brand, not a
      surprise. */
   assert.deepEqual(JSON.parse(JSON.stringify(HOME_SHAPES)), JSON.parse(JSON.stringify(HOME_SHAPES)));
+  /* Taken out in 0.801 because learners read it as breasts. */
+  assert.ok(!names.has("Two meeting"), "the two dotted loops side by side stay out");
 });
 
 test("shapes and facts turn separately, so a fact meets a different shape each time round", () => {
@@ -52,9 +54,9 @@ test("shapes and facts turn separately, so a fact meets a different shape each t
   /* One turn moves both on. */
   assert.equal(homeCardAt(1).shape, HOME_SHAPES[1]);
   assert.equal(homeCardAt(1).fact, HOME_FACTS[1]);
-  /* After twenty turns the shapes start again but the facts carry on. */
-  assert.equal(homeCardAt(20).shape, HOME_SHAPES[0]);
-  assert.equal(homeCardAt(20).fact, HOME_FACTS[20 % HOME_FACTS.length]);
+  /* After nineteen turns the shapes start again but the facts carry on. */
+  assert.equal(homeCardAt(19).shape, HOME_SHAPES[0]);
+  assert.equal(homeCardAt(19).fact, HOME_FACTS[19 % HOME_FACTS.length]);
   /* A count that is not a count shows the first card rather than nothing. */
   assert.equal(homeCardAt(NaN).fact, HOME_FACTS[0]);
   assert.equal(homeCardAt(-3).fact, HOME_FACTS[0]);
