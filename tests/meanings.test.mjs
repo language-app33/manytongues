@@ -133,6 +133,7 @@ import path from "node:path";
 import {
   anotherMeaningOf,
   anotherWordDraft,
+  cardsLike,
   cardsSharingChange,
   carryWordChanges,
   meaningsOnCard,
@@ -192,6 +193,28 @@ test("a spelling fix is offered to the cards still saying the old thing, and car
   assert.equal(moved.forms[0].ar, "صَبْر");
   assert.equal(moved.forms[0].en, "patience", "what it means is untouched");
   assert.equal(carryWordChanges(unrelated, changes), null);
+});
+
+test("a copy with the same meaning is not asked about, only another meaning is (0.810)", () => {
+  const before = teacherCard();
+  const after = before.forms.map((/** @type {any} */ f, /** @type {number} */ i) => (i === 0 ? { ...f, ar: "صَبْر" } : f));
+  const changes = wordChanges(before, after);
+  const meaning = { ...before, id: "c2", forms: before.forms.map((/** @type {any} */ f) => ({ ...f, en: "patience" })) };
+  const twin = { ...before, id: "c3", forms: before.forms.map((/** @type {any} */ f) => ({ ...f, en: "Cactus" })) };
+  const unsaid = { ...before, id: "c4", forms: before.forms.map((/** @type {any} */ f) => ({ ...f, en: "" })) };
+  const ids = cardsSharingChange([before, meaning, twin, unsaid], { id: "c1", lang: "ar-PS" }, changes, after).map((c) => c.id);
+  assert.deepEqual(ids, ["c2", "c4"], "the twin is a copy; a card with no meaning may be another");
+});
+
+test("a new card looks like one already made: same word without vowel marks, one meaning in common (0.810)", () => {
+  const have = [card("s", "شَمْس", "sun\u001F\nthe sun"), card("n", "شَمس", "Shams"), card("k", "كتاب", "book")];
+  const self = { id: "", lang: "ar-PS" };
+  const like = (/** @type {string} */ ar, /** @type {string} */ en) => cardsLike(have, self, /** @type {any} */ ({ id: "", ar, en, lat: "" })).map((c) => c.id);
+  assert.deepEqual(like("شمس", "Sun"), ["s"], "vowel marks and capitals aside");
+  assert.deepEqual(like("شَمْس", "the sun"), ["s"], "one of several meanings is enough");
+  assert.deepEqual(like("شمس", "star"), [], "the same word with another meaning is not a copy");
+  assert.deepEqual(like("شمس", ""), [], "nothing until the meaning is written");
+  assert.deepEqual(cardsLike(have, { id: "s", lang: "ar-PS" }, have[0].forms[0]), [], "never itself");
 });
 
 test("a card with two meanings is offered for splitting, and split into one card each", () => {

@@ -4391,3 +4391,23 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-trialstop { flex-shrink:0; min-height:32px; padding:0 14px; border-radius:999px; border:1.5px solid var(--tag-line);
   background: var(--raised); color: var(--text); font-family: var(--ui); font-size:13px; font-weight:700; }
 .at-trialstop:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+
+/* Another card, inside the question about a shared word and the note that
+   a new card looks like one already made (0.810): its picture when it has
+   one, its word, its English or what stands in for it, and where it is. */
+.at-othercard { display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 auto; }
+.at-otherpic { width:40px; height:40px; border-radius:10px; object-fit:cover; flex:0 0 auto; border:1px solid var(--line); }
+.at-otherword { font-size:18px; font-weight:700; line-height:1.3; align-self:flex-start; }
+.at-tickbody b.at-otherlat { font-weight:600; font-style:italic; color: var(--text-soft); }
+.at-carry { display:flex; flex-direction:column; gap:12px; text-align:left; }
+.at-carry p { margin:0; }
+.at-carrywhat { display:flex; flex-direction:column; gap:6px; border:2px solid var(--line); border-radius: var(--r-sm); padding:10px 12px; }
+.at-carrywhat .at-eyebrow { margin:0; font-size:11px; }
+.at-carryrow { display:flex; justify-content:space-between; gap:12px; font-size:14px; flex-wrap:wrap; }
+.at-carryrow + .at-carryrow { border-top:1px solid var(--line); padding-top:6px; }
+.at-looksalike { margin-top:12px; display:flex; flex-direction:column; gap:8px; padding:10px 12px;
+  border:2px solid var(--brass); border-radius: var(--r-sm); background: color-mix(in srgb, var(--brass) 10%, var(--surface)); }
+.at-looksalikehead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.at-looksalikehead b { color: var(--brass); font-size:14px; }
+.at-looksalikecard { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;
+  background: var(--surface); border:2px solid var(--line); border-radius: var(--r-sm); padding:8px 10px; }

@@ -863,7 +863,7 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "ref",
     on: "card",
-    label: "A name for this exact card",
+    label: "Card ID",
     what: "The name the teacher gave this card, so another card's sentence can borrow this word by name rather than any word of a kind.",
     reader: "teacher",
     shown: (value) => {

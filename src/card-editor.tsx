@@ -18,7 +18,7 @@ import { MAX_EXAMPLES, blankSentence, exampleCells, examplesRowOf, filledExample
 import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { cellsIn, citationOf, citedWord, foldJoined, framesOf, isCell, isFrame, joinsOf, keepsApartIn, linkLoops, NO_PARTNER, partnerOf, personsOf, rowIdsOf, slotLinks, slotRows, tensesOf, waitsOnWord } from "./verbs.ts";
-import { formsOf, leadOf, subFormsOf, wordOf } from "./cards.ts";
+import { formsOf, leadOf, standIn, subFormsOf, wordOf } from "./cards.ts";
 import { cardMatches } from "./search.ts";
 import type { Node } from "./shared.tsx";
 import { primePicture } from "./pictures.ts";
@@ -62,7 +62,7 @@ import { subtypeTakesCapitals, tickCapitals } from "./capitals.ts";
 import { readSpan, spanTag } from "./numbers/spans.ts";
 import type { Span } from "./numbers/spans.ts";
 import { NUMBER_RANGES } from "./numbers/types.ts";
-import { LEARNING_LANGUAGE, buttonWord, cardsSharingChange, sharedWith, wordChanges } from "./meanings.ts";
+import { LEARNING_LANGUAGE, buttonWord, cardsLike, cardsSharingChange, sharedWith, wordChanges } from "./meanings.ts";
 import type { WordChange } from "./meanings.ts";
 import { MAX_IMAGES, shrinkImage } from "./images.ts";
 import type { Answer } from "./answers.ts";
@@ -7488,7 +7488,10 @@ function PillText({ text }: { text: string }) {
   );
 }
 
-function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, onMarksNotNeeded, setOnly = false, made = "", part, children }: {
+function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUntick, onAdvanced, drops, modules, chosen, onToggleModule, onSetModules, onCreateModule, onDelete, onEdit, onMarksNotNeeded, setOnly = false, made = "", part, children, afterWord }: {
+  /** Under the word on a basic card: the note that it looks like a card
+      already made (0.810). */
+  afterWord?: Node;
   /** Read: the teacher says the card's word needs no vowel marks, saved
       at once (0.770, the owner's 1a and 3a). */
   onMarksNotNeeded?: () => void;
@@ -7551,8 +7554,8 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
       <div className="at-formblock at-readimprove" data-el="card-to-improve">
         <p className="at-formneed unmet">
           {`No ${lang.marks.name} yet.`}
-          {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>Add them</Pressable></> : null}
-          {onEdit && onMarksNotNeeded ? <>{" · "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>Not needed</Pressable></> : null}
+          {onEdit ? <>{" "}<Pressable className="at-linkbtn" onClick={onEdit}>{`Add ${lang.marks.name}`}</Pressable></> : null}
+          {onEdit && onMarksNotNeeded ? <>{" · "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>{`This word doesn't have ${lang.marks.name}`}</Pressable></> : null}
         </p>
       </div>
     )}
@@ -7660,6 +7663,7 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
             dims={[]}
             bare
           />
+          {afterWord}
           {setOnly && (
             <Help className="at-mt3">In a personal set the English is optional: only how the name is spelt in English.</Help>
           )}
@@ -8581,13 +8585,15 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
           know it — so a word with none written is never seen vowelled.
           Said rather than refused: some words need none. Not on a
           sentence, which students are shown bare from the start. Said in
-          the words a card being read uses, with the same Not needed
-          (0.776, the owner's 2a): the long explanation it carried was a
-          paragraph under every such word. */}
+          the words a card being read uses, with the same "This word doesn't
+          have …" (0.776, the owner's 2a; worded so in 0.807, the owner's
+          1b, as "Not needed" read as if the reminder was unwanted): the
+          long explanation it carried was a paragraph under every such
+          word. */}
       {!blanks && !locked && !marksNotNeeded && lang.marks && String(f.ar || "").trim() && !hasMarks(String(f.ar), lang) && (
         <p className="at-formneed unmet" data-el="editor-no-marks">
           {`No ${lang.marks.name} yet.`}
-          {onMarksNotNeeded ? <>{" "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>Not needed</Pressable></> : null}
+          {onMarksNotNeeded ? <>{" "}<Pressable className="at-linkbtn" data-el="marks-not-needed" onClick={onMarksNotNeeded}>{`This word doesn't have ${lang.marks.name}`}</Pressable></> : null}
         </p>
       )}
 
@@ -9445,11 +9451,11 @@ function IdBox({ word }: { word: WordDraft }) {
   const who = lead ? [lead.en, lead.ar].filter(Boolean).join(" · ") : "";
   if (!refName && !String(ref || "").trim() && !adding) {
     /* Read with none, left out and named at the foot of the tab (0.759). */
-    if (locked) return <Unfilled name="a name for this exact card" />;
+    if (locked) return <Unfilled name="card ID" />;
     return (
       <div className="at-idfold" data-el="id-fold">
         <span className="at-idfoldtext">
-          <b>A name for this exact card</b>
+          <b>Card ID</b>
           <i>Optional</i>
         </span>
         {locked ? null : (
@@ -9460,15 +9466,17 @@ function IdBox({ word }: { word: WordDraft }) {
   }
   return (
     <>
-      <p className="at-groupline">A name for this exact card</p>
-      <Help>Lets a sentence ask for this card and no other.</Help>
+      <p className="at-groupline">Card ID</p>
+      {/* Not "a name" (0.809): the card already has one on Basic, and two
+          names read as one thing asked twice. */}
+      <Help>Type <code>{`{{${refName || "colour-red"}}}`}</code> in a sentence to use this card and no other.</Help>
       {refOpen ? (
         <>
           <div className="at-idrow">
             <input
               className={`at-input${refFree ? " ok" : refHeld ? " no" : ""}`}
               value={ref}
-              aria-label="A name for this exact card"
+              aria-label="Card ID"
               placeholder="colour-red"
               autoComplete="off"
               spellCheck={false}
@@ -11720,35 +11728,162 @@ function MeaningsBlock({ lang, selfId, lead, allCards, clue, onClue, canAdd, onA
 }
 
 /*
- * The question a change to a shared word asks.
+ * Another card, as the two questions below show it (0.810, the owner's 1a
+ * and 4a): its picture, its word, its English — or, with none, its
+ * transliteration or "Recording only", as a tile in a deck says — and its
+ * decks and status, so a teacher can tell which card it is without
+ * leaving the question. With no picture, no space is kept for one.
+ */
+const STATUS_WORD: Record<string, string> = { draft: "Draft", review: "Ready for review" };
+function OtherCard({ card, lang, modules }: { card: Card; lang: Lang; modules: Module[] }) {
+  const lead = firstOfEach(leadOf(card) as Record<string, any>);
+  const pics = (leadOf(card) as Record<string, any>).images;
+  const pic = Array.isArray(pics) && pics.length ? String(pics[0]) : "";
+  const stand = standIn(card);
+  const named = String((card as Record<string, any>).name || "").trim();
+  const decks = (card.decks || []).map((id) => (modules.find((m) => m.id === id) || { title: "" }).title).filter(Boolean);
+  const where = [decks.join(", "), card.status && card.status !== "published" ? STATUS_WORD[card.status] || "" : "Published"]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <span className="at-othercard" data-card={card.id}>
+      {pic ? <StoredImage hash={pic} alt="" className="at-otherpic" /> : null}
+      <span className="at-tickbody">
+        <bdi className="at-otherword" lang={lang.id} dir={lang.direction} style={{ fontFamily: lang.fontStack }}>
+          {lead.ar || "(no word)"}
+        </bdi>
+        {lead.en ? (
+          <b>{lead.en}</b>
+        ) : named ? (
+          <b>{named}</b>
+        ) : stand && stand.kind === "lat" ? (
+          <b className="at-otherlat">{stand.text}</b>
+        ) : stand && stand.kind === "recording" ? (
+          <b className="at-otherlat">Recording only</b>
+        ) : stand && stand.kind === "picture" ? (
+          <b className="at-otherlat">Picture only</b>
+        ) : null}
+        {where ? <i>{where}</i> : null}
+      </span>
+    </span>
+  );
+}
+
+/*
+ * The question a change to a word asks, where the same word means
+ * something else on another card.
  *
  * Fixing a spelling or a recording on صَبِر = cactus says nothing about
  * whether صَبِر = patience was wrong too — usually it was, since one was
- * copied from the other, but only the teacher knows. So it asks, naming
- * the cards.
+ * copied from the other, but only the teacher knows. So it asks (the
+ * owner's 7a), showing each card (1a), what would change on it (2a), and
+ * a tick on each, all ticked to start (3a). Worded as the owner wrote it
+ * (5, 11a). A card with the same word and the same meaning is a copy, not
+ * another meaning, and is never asked about — see cardsSharingChange.
  */
-function CarryAsk({ cards, onAnswer, onCancel }: {
+function CarryAsk({ cards, changes, lang, modules, onAnswer, onCancel }: {
   cards: Card[];
-  onAnswer: (carry: boolean) => void;
+  changes: WordChange[];
+  lang: Lang;
+  modules: Module[];
+  onAnswer: (ids: string[]) => void;
   onCancel: () => void;
 }) {
-  const names = cards.map((c) => leadOf(c).en || leadOf(c).ar || "another card");
+  const [on, setOn] = useState<string[]>(() => cards.map((c) => c.id));
+  const one = cards.length === 1;
+  /* What changes, once over: the card's own word is what is shown, and a
+     form further down is named by its spelling. */
+  const spelt = changes.filter((ch) => "ar" in ch.to);
+  const heard = changes.some((ch) => "clips" in ch.to || "slowClips" in ch.to);
+  const saidHow = changes.some((ch) => "lat" in ch.to);
+  const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack } };
   return (
     <ConfirmModal
       danger={false}
-      title="Change it on the other card too?"
+      title={one
+        ? "Also update the card that carries the same word with a different meaning?"
+        : "Also update the cards that carry the same word with different meanings?"}
       body={
-        <p>
-          {names.length === 1 ? "This word is also on" : "This word is also on these cards:"}{" "}
-          {names.map((n) => `“${n}”`).join(", ")}. Change the spelling and recordings there as well?
-        </p>
+        <div className="at-carry">
+          <p>{one ? "Untick to leave it as it is." : "Untick any to leave as it is."}</p>
+          <div className="at-ticklist">
+            {cards.map((c) => (
+              <label className="at-tickrow" key={c.id}>
+                <input
+                  type="checkbox"
+                  checked={on.includes(c.id)}
+                  aria-label={`Update ${firstOfEach(leadOf(c) as Record<string, any>).en || firstOfEach(leadOf(c) as Record<string, any>).ar || "this card"}`}
+                  onChange={(e) => setOn((x) => (e.target.checked ? x.concat([c.id]) : x.filter((y) => y !== c.id)))}
+                />
+                <OtherCard card={c} lang={lang} modules={modules} />
+              </label>
+            ))}
+          </div>
+          <div className="at-carrywhat">
+            <span className="at-eyebrow">{one ? "What changes on it" : "What changes on the ticked cards"}</span>
+            {spelt.map((ch) => (
+              <span className="at-carryrow" key={`${ch.at}:${ch.id}`}>
+                <span>Spelling</span>
+                <span>
+                  <bdi {...script}>{String(ch.from.ar || "")}</bdi>
+                  {" → "}
+                  <bdi {...script}>{String(ch.to.ar || "") || "(empty)"}</bdi>
+                </span>
+              </span>
+            ))}
+            {saidHow ? (
+              <span className="at-carryrow">
+                <span>Transliteration</span>
+                <span>Yours, as you wrote it</span>
+              </span>
+            ) : null}
+            {heard ? (
+              <span className="at-carryrow">
+                <span>Recordings</span>
+                <span>Yours, as you recorded them</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
       }
-      altLabel="Only this card"
-      onAlt={() => onAnswer(false)}
-      confirmLabel={names.length === 1 ? "Change both" : "Change them all"}
+      confirmLabel="Save"
       onCancel={onCancel}
-      onConfirm={() => onAnswer(true)}
+      onConfirm={() => onAnswer(on)}
     />
+  );
+}
+
+/*
+ * A new card that looks like one already made (0.810, the owner's 8a, 9c
+ * and 10a): said under the word while it is written, with the card it
+ * looks like, a way to open that card, and a cross to put the note away.
+ * It never stops the save — a second copy is sometimes wanted. Put away,
+ * it stays away for that card; a word or meaning that comes to match a
+ * different card brings it back for that one.
+ */
+function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
+  cards: Card[];
+  lang: Lang;
+  modules: Module[];
+  onOpen?: (card: Card) => void;
+  onDismiss: () => void;
+}) {
+  if (!cards.length) return null;
+  return (
+    <div className="at-looksalike" data-el="looks-like" role="status">
+      <div className="at-looksalikehead">
+        <b>{cards.length === 1 ? "This looks like a card you already have" : "This looks like cards you already have"}</b>
+        <IconButton icon="close" label="Dismiss" ghost onClick={onDismiss} />
+      </div>
+      {cards.map((c) => (
+        <div className="at-looksalikecard" key={c.id}>
+          <OtherCard card={c} lang={lang} modules={modules} />
+          {onOpen ? (
+            <Pressable className="at-linkbtn" onClick={() => onOpen(c)}>Open it ›</Pressable>
+          ) : null}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -12157,6 +12292,25 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
      what would be saved, and which cards it would be offered to. */
   const [carrying, setCarrying] = useState<{ written: ReturnType<typeof writtenCard>, cards: Card[], changes: WordChange[], next: "meaning" | "word" | null, exit: boolean, publish: boolean } | null>(null);
   const meanings = advanced && shape === "word";
+  /* A new card that looks like one already made (0.810): worked out from
+     what is typed, and put away card by card with its cross. */
+  const [waved, setWaved] = useState<string[]>([]);
+  const [peek, setPeek] = useState<Card | null>(null);
+  const leadNow = (word.forms[0] || {}) as Record<string, any>;
+  const alike = useMemo(
+    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allCards, stored, locked, shape, selfId, lang.id, leadNow.ar, leadNow.en],
+  ).filter((c) => !waved.includes(c.id));
+  const looksLike = alike.length ? (
+    <LooksLike
+      cards={alike}
+      lang={lang}
+      modules={modules || []}
+      onOpen={setPeek}
+      onDismiss={() => setWaved((x) => x.concat(alike.map((c) => c.id)))}
+    />
+  ) : null;
   /* The card as a save would write it — a basic card cut down to its word. */
   const written = () => {
     const w = writtenCard({ word, talk, shape, chosen });
@@ -12251,7 +12405,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       capitals: asksCapitals ? capitals : undefined,
     };
     const changes = stored && shape === "word" ? wordChanges(card, out.forms as any) : [];
-    const others = cardsSharingChange(allCards, { id: selfId, lang: lang.id }, changes);
+    const others = cardsSharingChange(allCards, { id: selfId, lang: lang.id }, changes, out.forms as any);
     if (others.length) {
       setCarrying({ written: out, cards: others, changes, next: extra.next, exit, publish });
       return;
@@ -12391,6 +12545,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onPick={(next) => reshape(next, true)}
               dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
             />
+            {advanced ? looksLike : null}
             <div className="at-mt5">
             {layout === "scene" ? (
               <SceneEditor talk={talk} lang={lang} allCards={allCards} selfId={selfId} />
@@ -12578,6 +12733,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
+              afterWord={advanced ? null : looksLike}
               onMarksNotNeeded={locked && shape === "word" && onMarksNotNeeded ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}
@@ -12599,8 +12755,8 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
           {!locked && morePanel}
 
           {/* ---- In sentences, or Blanks on a sentence ----
-              How other cards' blanks reach this one — its groups and a
-              name for this exact card — or, on a sentence, its own blanks.
+              How other cards' blanks reach this one — its groups and its
+              card ID — or, on a sentence, its own blanks.
               A scene has none. */}
           {!locked && sentencesPanel}
 
@@ -12654,11 +12810,29 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       <Locked.Provider value={locked}>
         <RecordingOverlays word={word} talk={talk} />
       </Locked.Provider>
+      {/* The card a new one looks like, opened to read over it (0.810, the
+          owner's 10a): closing it comes back to the new card as it was
+          left, to finish or to cancel. */}
+      {peek && (
+        <CardEditor
+          card={peek}
+          lang={lang}
+          modules={modules}
+          inModules={peek.decks || []}
+          allCards={allCards}
+          locked
+          onSave={() => {}}
+          onClose={() => setPeek(null)}
+        />
+      )}
       {carrying && (
         <CarryAsk
           cards={carrying.cards}
+          changes={carrying.changes}
+          lang={lang}
+          modules={modules || []}
           onCancel={() => setCarrying(null)}
-          onAnswer={(carry) => {
+          onAnswer={(ids) => {
             const { written, cards, changes, next, exit, publish } = carrying;
             setCarrying(null);
             onSave({
@@ -12668,7 +12842,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               next,
               exit,
               publish,
-              carry: carry ? { ids: cards.map((c) => c.id), changes } : null,
+              carry: ids.length ? { ids: cards.map((c) => c.id).filter((id) => ids.includes(id)), changes } : null,
             });
           }}
         />

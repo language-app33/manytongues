@@ -8,6 +8,90 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.810 — 2 December 2026
+
+**The question about another card now shows which card it means, and a
+new card that copies one you have says so.**
+
+- **Fixing a word that has another meaning on another card.** The
+  question used to say only "This word is also on “Shams”". It now reads
+  "Also update the card that carries the same word with a different
+  meaning?" and shows the other card itself: its picture, its word, its
+  English (or, with none, its transliteration or "Recording only"), its
+  modules and whether it is published. Under it, what would change on it:
+  the old and new spelling, and the recordings or transliteration where
+  those changed.
+- **A tick on each card**, all ticked to start. Untick any to leave it as
+  it is, then Save. Nothing ticked saves this card only.
+- **It is asked only about another meaning.** A card with the same word
+  and the same meaning is a copy, not another meaning, and is no longer
+  asked about when you save.
+- **New: "This looks like a card you already have".** While you write a
+  new card, once the word and its English match a card you have (vowel
+  marks and capitals aside, and any one of its accepted meanings is
+  enough), a note under the word shows that card. "Open it" shows the card
+  to read; Back returns to the new card as you left it. The cross puts the
+  note away for that card. It never stops you saving a second copy.
+
+To check by hand, on beta: give two cards the same Arabic with different
+English, edit one's spelling and save, and see the question show the other
+card with its tick. Then start a new card with the same Arabic and English
+as one you have, and see the note under the word; open it, come back, and
+dismiss it.
+
+## 0.809 — 2 December 2026
+
+**A card has one name again: the other is its "Card ID".**
+
+- On a word's In sentences tab, "A name for this exact card" is now
+  called **Card ID**, so it no longer looks like the "Card name" on the
+  Basic tab asked a second time. Its line of help says what it is for:
+  "Type {{red}} in a sentence to use this card and no other", with the
+  card's own ID in it once it has one.
+- The same wording is used when a card is read, and in its list of facts.
+- Nothing about how it works changes: it is still optional, and every
+  sentence that already uses an ID keeps working.
+
+To check by hand, on beta: open a word, go to In sentences, and see
+"Card ID" with Add; add one, and see the help line show it in braces.
+
+## 0.808 — 2 December 2026
+
+**Word sets are added to a module from their own "Add word sets".**
+
+- A module's green + now offers **Add word sets** beside New card and Add
+  existing cards. It opens a short panel of the language's word sets (the
+  ranges of numbers, telling the time, pronouns); tap one to add it, tap
+  it again to take it out. Each is saved as you tap it, the same way a
+  module's courses are chosen, and the panel stays open for the next one.
+- **Add existing cards now starts straight at your cards.** The word sets
+  used to be listed above them, so the cards began a screen or more down,
+  and further with every new set.
+- An empty module offers Add word sets too, among its dotted rows.
+- What it gives up: word sets no longer wait for a Done, so there is no
+  cancelling several of them at once. One added by mistake is tapped
+  again.
+
+To check by hand, on beta: open a module, tap the green +, choose Add
+word sets, add a range of numbers and see it appear among the module's
+cards behind the panel; then open Add existing cards and see it begin
+with Your cards.
+
+## 0.807 — 2 December 2026
+
+**Clearer links on an Arabic or Hebrew word written without its vowel marks.**
+
+- The line under such a word used to say "No harakat yet. Add them · Not
+  needed". "Not needed" read as if the reminder was unwanted, when it
+  means the word has no marks.
+- It now says "No harakat yet. Add harakat · This word doesn't have
+  harakat", and on a Hebrew card "No niqqud yet. Add niqqud · This word
+  doesn't have niqqud". The same wording is used while the card is being
+  edited. What each link does is unchanged.
+
+To check by hand, on beta: open an Arabic card whose word has no harakat,
+and a Hebrew one with no niqqud, and read the line under the word.
+
 ## 0.806 — 2 December 2026
 
 **In "Read the forms", only the forms you misread are asked again.**

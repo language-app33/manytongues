@@ -434,7 +434,12 @@ const mateIn = (other: Card, ch: WordChange): Form | null => {
  * The other cards a change to the word should be offered to: those whose
  * matching form still says exactly what this one said before.
  */
-export function cardsSharingChange(cards: Card[], self: { id: string; lang: string }, changes: WordChange[]): Card[] {
+export function cardsSharingChange(
+  cards: Card[],
+  self: { id: string; lang: string },
+  changes: WordChange[],
+  mine: Form[] = [],
+): Card[] {
   if (!changes.length) return [];
   return (cards || []).filter((c) => {
     if (!c || String(c.id) === self.id || madeByApp(c)) return false;
@@ -442,8 +447,51 @@ export function cardsSharingChange(cards: Card[], self: { id: string; lang: stri
     return changes.some((ch) => {
       const mate = mateIn(c, ch);
       if (!mate) return false;
+      /* Only another meaning of the word (0.810, the owner's 6a): a card
+         with the same word and the same meaning is a copy of this one,
+         not a second meaning of it, and is not asked about. A card with
+         no meaning written is not known to be a copy, so it is. */
+      const own = mine[ch.at];
+      if (own && sameMeaning(own, mate)) return false;
       return Object.keys(ch.from).every((k) => same((mate as Record<string, unknown>)[k], ch.from[k]));
     });
+  });
+}
+
+/* Whether two forms share a meaning: any one of the meanings either
+   accepts, compared the way an answer is (no capitals, no leading "the"). */
+export function sameMeaning(a: Form, b: Form): boolean {
+  const mine = meaningKeysOf(a);
+  return mine.length > 0 && meaningKeysOf(b).some((k) => mine.includes(k));
+}
+
+/*
+ * A word as it is spelt, without its vowel marks, tones or capitals: what
+ * a card typed again a little differently still has in common with the
+ * first one. شمس and شَمْس, *Sun* and *sun*.
+ */
+export function looseWordKey(text: string | null | undefined): string {
+  return wordKey(text).normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
+}
+
+/*
+ * The cards a new one looks like a copy of (0.810, the owner's 8a and
+ * 9c): the same word, ignoring vowel marks and capitals, and at least one
+ * meaning in common — "sun" matches "sun / the sun". The same word with a
+ * different meaning is a second meaning, never a copy, and is left to the
+ * Meanings block. Nothing until both the word and its meaning are written.
+ */
+export function cardsLike(cards: Card[], self: { id: string; lang: string }, lead: Form): Card[] {
+  const words = splitAlternatives(lead && lead.ar).map(looseWordKey).filter(Boolean);
+  if (!words.length || !meaningKeysOf(lead).length) return [];
+  return (cards || []).filter((c) => {
+    if (!c || !c.id || String(c.id) === self.id || madeByApp(c)) return false;
+    if (c.lang && self.lang && c.lang !== self.lang) return false;
+    if (Array.isArray(c.lines) && c.lines.length) return false;
+    const theirs = formsOf(c)[0];
+    if (!theirs) return false;
+    if (!splitAlternatives(theirs.ar).map(looseWordKey).some((k) => words.includes(k))) return false;
+    return sameMeaning(lead, theirs);
   });
 }
 

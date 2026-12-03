@@ -5229,17 +5229,17 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     /* A word with no vowel marks says so in one amber line under the box,
        with no heading, and a link to fix it (0.760, the owner's 6a). */
     const improve = (teachRead || document).querySelector('[data-el="card-to-improve"]');
-    check("a word written without vowel marks says so in one short line under its box, with Add them, Not needed and no heading",
+    check("a word written without vowel marks says so in one short line under its box, with Add harakat, This word doesn't have harakat and no heading",
       !!improve && !improve.querySelector(".at-formnum") && !/thing to improve/.test(improve.textContent || "") &&
-        /^No harakat yet\. Add them · Not needed$/.test((improve.textContent || "").trim()) &&
+        /^No harakat yet\. Add harakat · This word doesn't have harakat$/.test((improve.textContent || "").trim()) &&
         !!improve.querySelector(".at-formneed.unmet") &&
         !improve.previousElementSibling && !(teachRead || document).querySelector('[data-el="editor-no-marks"]'),
       improve ? (improve.textContent || "").trim() : "(no line)");
-    click(improve && [...improve.querySelectorAll("button, [role=button]")].find((x) => /Add them/.test(x.textContent || "")));
+    click(improve && [...improve.querySelectorAll("button, [role=button]")].find((x) => /Add harakat/.test(x.textContent || "")));
     await sleep(300);
     const nowOn = [...document.querySelectorAll(".at-screen.cardform")].pop();
     const editHeads = nowOn ? [...nowOn.querySelectorAll('[role="tabpanel"]:not([hidden]) .at-formnum')].map((h) => (h.textContent || "").trim()) : [];
-    check("and Add them turns the screen to editing, with This card and the advanced box back",
+    check("and Add harakat turns the screen to editing, with This card and the advanced box back",
       !!nowOn && !nowOn.querySelector("fieldset.at-cardlock[disabled]") && editHeads.includes("This card") &&
         /Build an advanced card/.test(nowOn.textContent || "") && !nowOn.querySelector(".at-cardhero"),
       editHeads.join(" | ") || "(no screen)");
@@ -6709,7 +6709,7 @@ const openPronounTables = async () => {
      pointed at by name. */
   {
     const idBox = () => /** @type {any} */ (
-      [...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "A name for this exact card") || null);
+      [...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "Card ID") || null);
     const withLabel = (/** @type {string} */ label) => /** @type {any} */ (
       [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label) || null);
     const idName = () => (((document.querySelector(".at-idname") || {}).textContent) || "").trim();
@@ -6717,14 +6717,14 @@ const openPronounTables = async () => {
     /* Folded away as optional since 0.740 (the owner's choice): one row,
        its title, "Optional" and Add. */
     const fold = () => document.querySelector('[data-el="id-fold"]');
-    check("a new card is offered a name for this exact card, folded as optional",
-      !!fold() && !idBox() && /A name for this exact card/.test((fold() || {}).textContent || "") &&
+    check("a new card is offered a card ID, folded as optional",
+      !!fold() && !idBox() && /Card ID/.test((fold() || {}).textContent || "") &&
         /Optional/.test((fold() || {}).textContent || ""),
       ((fold() || {}).textContent) || "no such row");
     click([...((fold() || document.createElement("div")).querySelectorAll("button"))].find((b) => /Add/.test(b.textContent || "")) || null);
     await sleep(200);
     check("and Add opens the box, saying what it is for", !!idBox() &&
-        /Lets a sentence ask for this card and no other\./.test(document.body.textContent || ""),
+        /in a sentence to use this card and no other\./.test(document.body.textContent || ""),
       idBox() ? "opened" : "no box");
 
     /* A card is its words, and with those written it can be saved —
@@ -6951,7 +6951,7 @@ const openPronounTables = async () => {
        it — "Examples of this card with filled blanks · 2 examples" — so it
        is matched from the front rather than whole. */
     const SHOWN = /^Sentences students will see/;
-    const CARDID = /^A name for this exact card$/;
+    const CARDID = /^Card ID$/;
     const FILLS = /^Blanks this card can fill$/;
 
     check("the section is called for what it does (0.740), not Variables or Filling blanks", !!blanks(),
@@ -7527,7 +7527,7 @@ const openPronounTables = async () => {
       const idFold = () => (blanks() || document).querySelector('[data-el="id-fold"]');
       check("the section is named parts, not one block doing several jobs",
         groups().includes("Blanks in this card") &&
-          (groups().includes("A name for this exact card") || !!idFold()),
+          (groups().includes("Card ID") || !!idFold()),
         groups().join(" | ") || "(no headings)");
       /* And the ID is one of them rather than a field at the top of the
          screen: what it is for is filling somebody else's blank, so it is
@@ -10581,8 +10581,8 @@ const openPronounTables = async () => {
     const rows = () => [...(sheet() ? sheet().querySelectorAll(".at-sheetact b") : [])].map((b) => (b.textContent || "").trim());
     check("the green + opens a panel headed with the deck's name in quotes",
       /^Add to the deck \u201c.+\u201d$/.test(title.trim()), title || "(no panel)");
-    check("and it lists exactly New card, Add existing cards and Add several cards, each with a line saying what it does",
-      rows().join(" | ") === "New card | Add existing cards | Add several cards" &&
+    check("and it lists exactly New card, Add existing cards, Add word sets and Add several cards, each with a line saying what it does",
+      rows().join(" | ") === "New card | Add existing cards | Add word sets | Add several cards" &&
         [...sheet().querySelectorAll(".at-sheetact")].every((r) => !!r.querySelector("i") && !!r.querySelector(".at-sheetactico")),
       rows().join(" | ") || "(no rows)");
     click([...sheet().querySelectorAll(".at-sheetact")][0]);
@@ -10601,28 +10601,40 @@ const openPronounTables = async () => {
     await sleep(300);
     check("and Add existing cards opens the picker", !sheet(), "the panel is still open");
   }
-  check("and adding heads the sets Word sets",
-    [...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Word sets") &&
-      ![...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Built-in"),
+  /* Word sets left Add existing cards in 0.808 (the owner's 1a, 2a): the
+     picker starts at the cards, and the sets have a panel of their own off
+     the green +, saved as each is tapped. */
+  check("and Add existing cards no longer lists the word sets above the cards",
+    ![...document.querySelectorAll(".at-eyebrow")].some((e) => (e.textContent || "").trim() === "Word sets"),
     [...document.querySelectorAll(".at-eyebrow")].map((e) => e.textContent).join(" | "));
+  click([...document.querySelectorAll(".at-screen .at-back")].pop());
+  await sleep(300);
+  click(document.querySelector(".at-listbar .at-newbtn") || buttonNamed(/^New card$/));
+  await sleep(250);
+  click([...document.querySelectorAll(".at-sheet.at-addhow .at-sheetact")].find((r) => /Add word sets/.test(r.textContent || "")));
+  await sleep(300);
+  const setsSheet = () => /** @type {HTMLElement} */ (document.querySelector(".at-sheet.at-decksheet"));
   const partRow = (/** @type {RegExp} */ re) =>
-    [...document.querySelectorAll(".at-tickrow, label")].find((r) => re.test(r.textContent || ""));
-  check("and adding lists the parts of the numbers, with counting inside them rather than parts of its own",
+    [...(setsSheet() ? setsSheet().querySelectorAll(".at-deckpick") : [])].find((r) => re.test(r.textContent || ""));
+  check("and Add word sets opens a panel headed Word sets",
+    !!setsSheet() && ((setsSheet().querySelector(".at-modaltitle") || {}).textContent || "").trim() === "Word sets",
+    setsSheet() ? (setsSheet().querySelector(".at-modaltitle") || {}).textContent || "(no title)" : "(no panel)");
+  check("which lists the parts of the numbers, with counting inside them rather than parts of its own",
     !!partRow(/Numbers · 0 to 9/) && !!partRow(/Numbers · 10 to 19/) && !partRow(/Counting things/) &&
       !!partRow(/Telling the hour/),
-    [...document.querySelectorAll(".at-tickrow, label")].map((r) => (r.textContent || "").slice(0, 24)).join(" | ") || "(no list)");
-  const box = partRow(/Numbers · 0 to 9/);
-  click(box && (box.querySelector("input") || box));
-  await sleep(150);
+    [...(setsSheet() ? setsSheet().querySelectorAll(".at-deckpick") : [])].map((r) => (r.textContent || "").slice(0, 24)).join(" | ") || "(no list)");
   const partsBefore = savedParts.length;
-  check("and ticking sends nothing until Done", savedParts.length === partsBefore,
-    JSON.stringify(savedParts.slice(partsBefore)));
-  click(document.querySelector('.at-screenaction [aria-label="Done"]'));
+  click(partRow(/Numbers · 0 to 9/) || null);
   await sleep(600);
   const sent = savedParts[savedParts.length - 1];
-  check("and Done tells the server which parts the deck holds",
-    !!sent && sent.deckId === "d1" && JSON.stringify(sent.parts) === JSON.stringify(["numbers:0-9"]),
-    JSON.stringify(savedParts));
+  check("and tapping a set tells the server at once which parts the deck holds",
+    savedParts.length === partsBefore + 1 && !!sent && sent.deckId === "d1" && JSON.stringify(sent.parts) === JSON.stringify(["numbers:0-9"]),
+    JSON.stringify(savedParts.slice(partsBefore)));
+  check("and the panel stays open, the row now saying Added",
+    ((partRow(/Numbers · 0 to 9/) || { getAttribute: () => "" }).getAttribute("aria-pressed")) === "true",
+    (partRow(/Numbers · 0 to 9/) || { textContent: "(no row)" }).textContent || "");
+  click(setsSheet() ? setsSheet().querySelector('[aria-label="Close"], .at-modalclose') : null);
+  await sleep(250);
 
   /* Locking is set aside for now (0.523): no button for it anywhere. */
   check("a deck offers no Lock button while locks are set aside",
@@ -15046,8 +15058,8 @@ const openPronounTables = async () => {
        no amber box. */
     const box = scr ? scr.querySelector('[data-el="module-empty"]') : null;
     const boxBtns = box ? [...box.querySelectorAll("button")].map((b) => (b.textContent || "").trim()) : [];
-    check("an empty module's box holds New card, Add existing cards and Add several cards, as dotted rows, with no amber box",
-      boxBtns.join(" | ") === "New card | Add existing cards | Add several cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
+    check("an empty module's box holds New card, Add existing cards, Add word sets and Add several cards, as dotted rows, with no amber box",
+      boxBtns.join(" | ") === "New card | Add existing cards | Add word sets | Add several cards" && !!box && [...box.querySelectorAll("button")].every((b) => b.classList.contains("at-deckadd")) &&
         !(scr && [...scr.querySelectorAll(".at-nudge")].some((n) => /No cards/.test(n.textContent || ""))),
       boxBtns.join(" | ") || "(no box)");
     const cardsPanel = scr ? scr.querySelector('[role="tabpanel"]') : null;
@@ -16030,7 +16042,7 @@ const openPronounTables = async () => {
     `${onceMeaning || "(no meaning line)"} · ${(readScreen() || document).querySelector(".at-readforms") ? "a table" : "no table"}`);
   const noNiqqud = (readScreen() || document).querySelector('[data-el="card-to-improve"]');
   check("and a Hebrew word with no niqqud says so in the same short line",
-    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add them · Not needed",
+    !!noNiqqud && (noNiqqud.textContent || "").trim() === "No niqqud yet. Add niqqud · This word doesn't have niqqud",
     noNiqqud ? (noNiqqud.textContent || "").trim() : "(no line)");
   /* Not needed (0.770, the owner's 1a and 3a): the word is marked as
      needing none and saved at once, and the line goes. */
