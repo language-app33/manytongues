@@ -2528,6 +2528,8 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
   border-radius:5px; padding:0 .08em;
   text-decoration: underline; text-decoration-color: var(--rose);
   text-decoration-thickness:2px; text-underline-offset:.16em; }
+/* A letter left out: an empty slot in the word, marked like a wrong one. */
+.at-spellgap { padding:0 .04em; }
 textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:vertical; min-height:140px; }
 
 .at-blankpilloff .at-ic { width:1em; height:1em; }
