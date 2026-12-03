@@ -8,6 +8,37 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.810 — 2 December 2026
+
+**The question about another card now shows which card it means, and a
+new card that copies one you have says so.**
+
+- **Fixing a word that has another meaning on another card.** The
+  question used to say only "This word is also on “Shams”". It now reads
+  "Also update the card that carries the same word with a different
+  meaning?" and shows the other card itself: its picture, its word, its
+  English (or, with none, its transliteration or "Recording only"), its
+  modules and whether it is published. Under it, what would change on it:
+  the old and new spelling, and the recordings or transliteration where
+  those changed.
+- **A tick on each card**, all ticked to start. Untick any to leave it as
+  it is, then Save. Nothing ticked saves this card only.
+- **It is asked only about another meaning.** A card with the same word
+  and the same meaning is a copy, not another meaning, and is no longer
+  asked about when you save.
+- **New: "This looks like a card you already have".** While you write a
+  new card, once the word and its English match a card you have (vowel
+  marks and capitals aside, and any one of its accepted meanings is
+  enough), a note under the word shows that card. "Open it" shows the card
+  to read; Back returns to the new card as you left it. The cross puts the
+  note away for that card. It never stops you saving a second copy.
+
+To check by hand, on beta: give two cards the same Arabic with different
+English, edit one's spelling and save, and see the question show the other
+card with its tick. Then start a new card with the same Arabic and English
+as one you have, and see the note under the word; open it, come back, and
+dismiss it.
+
 ## 0.809 — 2 December 2026
 
 **A card has one name again: the other is its "Card ID".**
