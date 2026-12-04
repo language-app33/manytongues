@@ -106,6 +106,10 @@ export interface Fix {
   /** The cards it is about, worst first, where it is about particular ones
       (0.561): the words that need sentences, the words without a picture. */
   cards?: string[];
+  /** For a suggestion about words the course doesn't teach (0.812): which
+      entries of Quality's `untaught` it claims, by their place in that
+      list. Each entry is claimed by exactly one suggestion. */
+  untaught?: number[];
 }
 
 export interface Quality {
@@ -121,8 +125,31 @@ export interface Quality {
   /** Every sentence that uses words no card in the course teaches, with
       those words (0.586): a warning shown in full beside the score, not
       only when it is among the suggestions worth most. A learner asked to
-      practise each word on its own before meeting it in a sentence. */
-  untaught: { id: string; text: string; words: string[] }[];
+      practise each word on its own before meeting it in a sentence. Since
+      0.812 shown under the suggestion that claims it (Fix's `untaught`):
+      one entry per sentence, so a conversation can have several with the
+      same `id`. With `own` (0.813), `have`: each untaught word that a card
+      of the teacher's own, outside the module, teaches, with those cards. */
+  untaught: { id: string; text: string; words: string[]; have?: Record<string, string[]> }[];
+  /** Each word card that repeats an earlier one, with the earlier card it
+      repeats (the first in the module to have the same word and meaning):
+      the Quality tab shows the pair. */
+  repeats: { id: string; of: string }[];
+  /** Each sentence over the limit, with its most words (across the ways
+      it is written) and the limit, for "15 words · aim for 12 or fewer". */
+  long: { id: string; words: number; limit: number }[];
+  /** With `own` (0.813): for each word card short of sentences, the
+      sentence cards of the teacher's own, outside the module, that hold one
+      of its forms and would count if added — those holding a form it still
+      lacks first, then those with no untaught word, then shortest first. */
+  ready: Record<string, string[]>;
+  /** With `pending` (0.814): each word of the module the app spotted in a
+      sentence of it, unconfirmed — the sentence's card, the line where it
+      is a line of a conversation (null for a sentence card), the first of
+      its texts the word was found in, the word's card and the form found.
+      One per sentence and word, as many as the "Confirm" suggestion
+      counts. */
+  spotted: { cardId: string; line: number | null; text: string; wordId: string; form: string }[];
 }
 
 export interface QualityOptions {
@@ -137,8 +164,13 @@ export interface QualityOptions {
   partsOf?: (card: Held) => PartSentences[];
   /** A sentence card a conversation's line was picked from. */
   cardById?: (id: string) => Held | undefined;
-  /** Also offer the links nobody has confirmed — slower, so for one deck. */
+  /** For the one module whose page is open: also offer the links nobody
+      has confirmed, and read `own` for cards and sentences the teacher
+      already has (0.813). Slower, so never for the list of every module. */
   pending?: boolean;
+  /** The cards the teacher could add to this module: their own, in its
+      language, not in it. Read only with `pending`. */
+  own?: Held[];
 }
 
 /* ---- what is in a deck ---- */
@@ -275,42 +307,70 @@ const recorded = (unit: Held) =>
 /* ---- what the course teaches ---- */
 
 /*
- * Which words of a sentence no card teaches, worked out for many sentences
- * at once. Looked up through the language's keys where it has them — see
- * `keyed` on LangContext — and asked of every word otherwise.
+ * Which cards teach a run of words: every answer of every form without a
+ * blank, of every word card, filed by how many words it is. Looked up
+ * through the language's keys where it has them — see `keyed` on
+ * LangContext — and asked of every word otherwise. What "taught" means for
+ * unknownFinder, and what "you already have this card" means on the
+ * Quality tab (0.813): one rule, so the two cannot disagree.
  */
-export function unknownFinder(known: Held[], lang: Lang | null | undefined) {
-  if (!supportsContext(lang)) return () => [] as string[];
+export function wordIndex(cards: Held[], lang: Lang | null | undefined) {
+  const none = { lengths: [] as number[], knows: (_w: string, _n: number) => false, teachers: (_w: string) => [] as string[] };
+  if (!supportsContext(lang)) return none;
   const keyed = lang.context.keyed;
   const MAX = 6;
-  const byLength: Map<number, { keys: Set<string>; words: string[] }> = new Map();
-  for (const card of known || []) {
+  const byLength: Map<number, { keys: Map<string, string[]>; words: { word: string; id: string }[] }> = new Map();
+  for (const card of cards || []) {
     if (!card || isDialog(card) || isSentence(card) || kindOf(card, lang) !== "word") continue;
+    const id = String(card.id);
     for (const form of formsOf(card) as Held[]) {
       if (hasSlots(form)) continue;
       /* Each answer a form accepts is a word it teaches. */
       for (const ar of answersIn(form.ar)) {
         const len = contextTokens(ar, lang).length;
         if (!len || len > MAX) continue;
-        const bucket = byLength.get(len) || { keys: new Set<string>(), words: [] };
+        const bucket = byLength.get(len) || { keys: new Map<string, string[]>(), words: [] };
         if (keyed) {
           const k = keyed.word(ar);
-          if (k) bucket.keys.add(k);
-        } else bucket.words.push(ar);
+          if (k) bucket.keys.set(k, (bucket.keys.get(k) || []).concat([id]));
+        } else bucket.words.push({ word: ar, id });
         byLength.set(len, bucket);
       }
     }
   }
-  const lengths = [...byLength.keys()];
+  /* Whether any card teaches it: stops at the first. */
+  const knows = (window: string, len: number): boolean => {
+    const bucket = byLength.get(len);
+    return !!bucket && (keyed
+      ? keyed.token(window).some((k) => bucket.keys.has(k))
+      : bucket.words.some((w) => lang.context.matches(window, w.word)));
+  };
+  /* Which cards teach it, each once, in the order they were handed. */
+  const teachers = (window: string): string[] => {
+    const bucket = byLength.get(contextTokens(window, lang).length);
+    if (!bucket) return [];
+    const ids = keyed
+      ? keyed.token(window).flatMap((k) => bucket.keys.get(k) || [])
+      : bucket.words.filter((w) => lang.context.matches(window, w.word)).map((w) => w.id);
+    return [...new Set(ids)];
+  };
+  return { lengths: [...byLength.keys()], knows, teachers };
+}
+
+/*
+ * Which words of a sentence no card teaches, worked out for many sentences
+ * at once, through wordIndex.
+ */
+export function unknownFinder(known: Held[], lang: Lang | null | undefined) {
+  if (!supportsContext(lang)) return () => [] as string[];
+  const index = wordIndex(known, lang);
+  const lengths = index.lengths;
   const seen: Map<string, boolean> = new Map();
   const isKnown = (window: string, len: number): boolean => {
     const at = `${len}|${window}`;
     const had = seen.get(at);
     if (had !== undefined) return had;
-    const bucket = byLength.get(len);
-    const yes = !!bucket && (keyed
-      ? keyed.token(window).some((k) => bucket.keys.has(k))
-      : bucket.words.some((w) => lang.context.matches(window, w)));
+    const yes = index.knows(window, len);
     seen.set(at, yes);
     return yes;
   };
@@ -515,19 +575,23 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const unreviewed = reviewing.filter((c) => toReview(stateFrom(c, parts.get(String(c.id)) || [])));
   /* A card is a repeat when an earlier one shares an answer and a meaning
      with it — any of each, where a card accepts several. */
-  const seenWords: Set<string> = new Set();
+  /* Each key, with the first card that had it: the card a repeat repeats. */
+  const seenWords: Map<string, string> = new Map();
   let repeats = 0;
   const repeated: string[] = [];
+  const repeatPairs: { id: string; of: string }[] = [];
   for (const c of words) {
     const w = wordOf(c);
     const keys = answersIn(w.ar).flatMap((a) =>
       splitForms(String(w.en || "")).map((e) => `${a}|${e.toLowerCase()}`));
     if (!keys.length) keys.push(`${trim(w.ar)}|${trim(w.en).toLowerCase()}`);
-    if (keys.some((k) => seenWords.has(k))) {
+    const first = keys.find((k) => seenWords.has(k));
+    if (first) {
       repeats++;
       repeated.push(String(c.id));
+      repeatPairs.push({ id: String(c.id), of: seenWords.get(first) as string });
     }
-    for (const k of keys) seenWords.add(k);
+    for (const k of keys) if (!seenWords.has(k)) seenWords.set(k, String(c.id));
   }
   const longest = lang ? longSentenceOf(lang) : 12;
   const long = said.filter((s) => lang && s.texts.some((t) => wordCount(t, lang) > longest));
@@ -545,7 +609,10 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     { key: "scene", weight: SCENE_POINTS, share: scenes.length ? 1 : 0, applies: true },
   ];
 
-  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [] };
+  const longRows = lang
+    ? long.map((s) => ({ id: String(s.card.id), words: Math.max(...s.texts.map((t) => wordCount(t, lang))), limit: longest }))
+    : [];
+  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [], repeats: repeatPairs, long: longRows, ready: {}, spotted: [] };
   if (!words.length && !said.length) return empty;
 
   /* The conversation is worth its 5 whatever else applies; the points of a
@@ -562,8 +629,13 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
 
   /* ---- what would raise it ---- */
   const fixes: Fix[] = [];
+  /* A sentence using words the course doesn't teach is always offered,
+     however little mending it would add: the Quality tab says those
+     words there and nowhere else, so a module of hundreds of sentences
+     must not lose them (0.812). The points are unchanged. */
+  const always = new Set(["unknown", "both", "starved-unknown"]);
   const add = (key: string, gain: number, title: string, text: string, cards?: string[]) => {
-    if (gain > 0.05) fixes.push({ key, gain, title, text, ...(cards && cards.length ? { cards: [...new Set(cards)] } : null) });
+    if (gain > (always.has(key) ? 0 : 0.05)) fixes.push({ key, gain, title, text, ...(cards && cards.length ? { cards: [...new Set(cards)] } : null) });
   };
   const idsOf = (list: Said[]) => list.map((x) => String(x.card.id));
   if (short.length) {
@@ -574,12 +646,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       short.slice().sort((a, b) => a.share - b.share).map((w) => w.id));
   } else if (!said.length && words.length) {
     add("words", worth("words"), "Add sentences",
-      "None of this module's words appear in a sentence yet, so they can't be practised in context.");
+      "None of this module's words appear in a sentence yet, so they can't be practised in context.",
+      words.map((c) => String(c.id)));
   }
   /* Links the app can see and nobody has confirmed: worth what confirming
      them all would add. Only where asked for — it reads every word of the
      deck against every sentence, which is for one deck's page and not for
      the list of all of them. */
+  const spotted: Quality["spotted"] = [];
   if (options.pending && supportsContext(lang) && said.length && words.length) {
     const more: typeof met = new Map([...met].map(([id, m]) => [id, new Map([...m].map(([ar, set]) => [ar, new Set(set)]))]));
     let n = 0;
@@ -587,9 +661,13 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       for (const card of words) {
         const id = String(card.id);
         if (s.uses.includes(id) || s.card.id === card.id) continue;
-        const found = s.texts.map((t) => formIn(t, toMeet.get(id) || [], lang)).filter((f) => !!f);
+        const each = s.texts.map((t) => formIn(t, toMeet.get(id) || [], lang));
+        const found = each.filter((f) => !!f);
         if (!found.length) continue;
         n++;
+        const first = each.findIndex((f) => !!f);
+        const line = s.key.includes("#") ? Number(s.key.slice(s.key.indexOf("#") + 1)) : null;
+        spotted.push({ cardId: String(s.card.id), line, text: s.texts[first], wordId: id, form: found[0].ar });
         const into = more.get(id) || new Map();
         for (const f of found) into.set(f.ar, (into.get(f.ar) || new Set()).add(s.key));
         more.set(id, into);
@@ -598,7 +676,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     if (n) {
       add("confirm", worth("words") * (mean(rowsFrom(more)) - mean(wordRows)),
         `Confirm ${count(n, "word")} found in a sentence`,
-        `The app spotted ${n === 1 ? "a word" : "words"} of this module inside a sentence. Confirm ${n === 1 ? "it" : "them"} on the In context tab so ${n === 1 ? "it counts" : "they count"}.`);
+        "The app spotted words of this module inside a sentence. Say whether each is right.");
     }
   }
   if (said.length) {
@@ -613,7 +691,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     if (onlyStrange.length) {
       const n = onlyStrange.length;
       add("unknown", worth("sentences") * (n / said.length),
-        `${count(n, "sentence")} ${verb(n, "uses", "use")} words nobody teaches`,
+        `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
         `No module in the course has a card for: ${sampleOf(onlyStrange)}. Add cards for them, or reword the ${n === 1 ? "sentence" : "sentences"}.`,
         idsOf(onlyStrange));
     }
@@ -671,7 +749,94 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   fixes.sort((a, b) => b.gain - a.gain);
 
   const untaught = strange.map((x) => ({ id: String(x.card.id), text: x.texts[0] || "", words: unknownOf(x) }));
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught };
+  /* Which suggestion says each of them (0.812): the one whose sentences
+     it is among. */
+  const claims: [string, Said[]][] = [["unknown", onlyStrange], ["both", both], ["starved-unknown", starvedStrange]];
+  for (const fix of fixes) {
+    const list = (claims.find(([key]) => key === fix.key) || [])[1];
+    if (list) fix.untaught = strange.map((x, at) => (list.includes(x) ? at : -1)).filter((at) => at >= 0);
+  }
+  /* ---- what the teacher already has (0.813) ---- */
+  const own = options.pending ? (options.own || []).filter(Boolean) : [];
+  const ready: Record<string, string[]> = {};
+  if (own.length && supportsContext(lang)) {
+    /* A card that would teach an untaught word. */
+    const teach = wordIndex(own, lang);
+    for (const u of untaught) {
+      const have: Record<string, string[]> = {};
+      for (const w of u.words) {
+        const ids = teach.teachers(w);
+        if (ids.length) have[w] = ids;
+      }
+      (u as Quality["untaught"][number]).have = have;
+    }
+    /* Sentences that would count, read once for every word: a sentence
+       card as saidIn reads one, with no blank in any asked version. */
+    const candidates = own.flatMap((card) => {
+      if (isDialog(card) || !practised(card) || card.derived) return [];
+      if (!isSentence(card) && kindOf(card, lang) === "word") return [];
+      const asked = (formsOf(card) as Held[]).filter((f) => isAsked(f as never));
+      if (asked.some((f) => hasSlots(f))) return [];
+      const texts = asked.flatMap((f) => answersIn(f.ar));
+      if (!texts.length) return [];
+      return [{ id: String(card.id), texts, size: Math.min(...texts.map((t) => wordCount(t, lang))), strange: null as boolean | null }];
+    });
+    /* Filed by the keys of their words, where the language has keys, so a
+       word reads only the sentences that can hold it; formIn still has the
+       last word. A form of several words, or a language without keys,
+       reads them all. */
+    const keyed = lang.context.keyed;
+    const byKey: Map<string, Set<number>> = new Map();
+    if (keyed) {
+      candidates.forEach((c, at) => {
+        for (const t of c.texts) {
+          for (const token of contextTokens(t, lang)) {
+            for (const k of keyed.token(token)) byKey.set(k, (byKey.get(k) || new Set()).add(at));
+          }
+        }
+      });
+    }
+    const mayHold = (forms: { ar: string }[]) => {
+      if (!keyed) return candidates;
+      const at: Set<number> = new Set();
+      for (const f of forms) {
+        for (const w of answersIn(f.ar)) {
+          if (contextTokens(w, lang).length !== 1) return candidates;
+          for (const i of byKey.get(keyed.word(w)) || []) at.add(i);
+        }
+      }
+      return [...at].sort((x, y) => x - y).map((i) => candidates[i]);
+    };
+    for (const row of short) {
+      const forms = toMeet.get(row.id) || [];
+      const lacking = new Set(row.forms.filter((f) => f.met < f.need).map((f) => f.ar));
+      const hits: { id: string; lacks: boolean; strange: boolean; size: number }[] = [];
+      for (const c of mayHold(forms)) {
+        const found = c.texts.map((t) => formIn(t, forms, lang)).filter((f) => !!f);
+        if (!found.length) continue;
+        if (c.strange === null) c.strange = c.texts.some((t) => unknownIn(t).length > 0);
+        hits.push({ id: c.id, lacks: found.some((f) => lacking.has(f.ar)), strange: c.strange, size: c.size });
+      }
+      hits.sort((a, b) => Number(b.lacks) - Number(a.lacks) || Number(a.strange) - Number(b.strange) || a.size - b.size);
+      if (hits.length) ready[row.id] = hits.map((h) => h.id);
+    }
+  }
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted };
+}
+
+/** Suggestions about words the course doesn't teach: always shown. */
+export const UNTAUGHT_FIXES = ["unknown", "both", "starved-unknown"];
+
+/** Which suggestions the Quality tab shows (0.812, the owner's decisions
+    8 and 9): the top three; then any about words the course doesn't
+    teach that are not among them, since those words are said nowhere
+    else; and the rest, in the same order, behind "N more ways to
+    improve". */
+export function fixesShown(fixes: Fix[]): { top: Fix[]; always: Fix[]; rest: Fix[] } {
+  const top = fixes.slice(0, FIXES_SHOWN);
+  const always = fixes.filter((f) => UNTAUGHT_FIXES.includes(f.key) && !top.includes(f));
+  const rest = fixes.filter((f) => !top.includes(f) && !always.includes(f));
+  return { top, always, rest };
 }
 
 /** Whether a module has enough in it for its score to be shown:

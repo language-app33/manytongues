@@ -8,6 +8,118 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.814 — 4 December 2026
+
+**Confirm the words the app spotted, right on the Quality tab.**
+
+- **"Confirm N words found in a sentence"** now opens to one row per
+  sentence and word: the sentence, "Practises كتاب?" under it, and **Yes**
+  or **No**. It used to send you to the In context tab.
+- **Yes** links the word to the sentence exactly as the In context tab
+  does (on the line itself, for a conversation). The row goes and the
+  score rises.
+- **No** hides the row until you leave the module. It is not remembered:
+  come back and the app will ask again.
+- Tapping the sentence opens its card.
+
+To check by hand, on beta: in a module where a sentence uses one of its
+words without being linked to it, open Quality, open "Confirm … words",
+press Yes on one and see the row go and the score rise; press No on
+another and see it go; leave the module and come back to see it asked
+again.
+
+## 0.813 — 4 December 2026
+
+**The Quality tab offers what you already have, and starts the card you
+need.**
+
+- **A word the course doesn't teach, which you have a card for.** Under
+  the sentence, the word now shows your card with its meaning, "You
+  already have this card", and **Add to module**. It does not say which
+  module the card is in now. Adding it puts it in this module and changes
+  nothing else on it: changes waiting on a published card stay waiting.
+- **A word with no card anywhere** shows "No card yet" and **Make a
+  card**, which opens a new card in this module with the word already
+  written in.
+- **A word that needs sentences** has **Write a sentence** beside it. It
+  opens a new sentence card in this module, already linked to that word
+  (the link shows ticked, and you can untick it). Nothing is typed for
+  you.
+- **Sentences you already wrote elsewhere.** Under such a word, "You
+  already have 2 that use it:" lists up to three of your own sentence
+  cards outside this module that hold one of its forms, those with a form
+  it still lacks first, each with **Add**. "Show N more" lists the rest.
+  Add puts the sentence in this module and links it to that word, so it
+  counts at once.
+- After any of these the tab updates by itself.
+- **Cost:** on a very large collection the Quality tab takes a moment
+  longer to open (about a tenth to a fifth of a second for 2,000 cards on
+  the test machine).
+
+To check by hand, on beta: in a module whose sentence uses a word you
+have a card for in another module, open Quality, open the suggestion
+about words the course doesn't teach, and press Add to module; the row
+should go. Press Make a card under a word with none and see the word
+written in. Press Write a sentence beside a word and see a new sentence
+card with that word ticked under "Words with their own card". Where a
+sentence of yours elsewhere holds the word, press its Add and see the
+word's line change.
+
+## 0.812 — 4 December 2026
+
+**A module's Quality tab now says exactly what each card is missing.**
+
+- **Cards as rows, not bubbles.** Open a suggestion and its cards are
+  listed one under another, each a full-width row you tap to open the
+  card. Back brings you to the same place on the Quality tab.
+- **Each row says what that card lacks.** A word that needs sentences
+  says "In 1 sentence, needs 2" or "In no sentence yet, needs 2", and
+  names any of its forms never used in a sentence ("form كتب never
+  used"). A long sentence says "15 words · aim for 12 or fewer". A
+  repeated word shows both of its cards together, each with its meaning,
+  so you can see which two to merge. Others say "No recording yet", "No
+  picture yet" and so on.
+- **The three suggestions worth most, then the rest.** Under them, "5
+  more ways to improve" opens all the others, most points first; "Show
+  fewer" folds them away again. It starts folded every time.
+- **Words the course doesn't teach are said once.** The grey box of
+  sentences under the suggestions is gone. Instead the suggestion about
+  those sentences is always shown, even when other suggestions are worth
+  more, and opened it lists every sentence with the words that have no
+  card. Its title now reads "… use words the course doesn't teach".
+- **Unchanged:** the score itself, for every module, and what the top
+  three suggestions are.
+
+To check by hand, on beta: open a module with a few words and sentences,
+then its Quality tab. Open "Use … words in more sentences" and see each
+word on its own row saying how many sentences it is in and needs; tap one
+and come back. Tap "… more ways to improve" and see the rest. In a module
+with a sentence using a word no card teaches, see that suggestion even if
+it is fourth, and the word named under the sentence. Try it on a phone
+with an Arabic module: a long sentence should be cut at its end, not its
+beginning.
+
+## 0.811 — 3 December 2026
+
+**A wrong answer is marked only where you wrote it; the right answer
+underneath is shown clean.**
+
+- **Writing in the language's own script, answered wrong.** The letters
+  that went wrong are still marked in your answer, but the right answer
+  underneath no longer carries any marks, so it reads as the word should
+  be written.
+- **A letter left out** used to be marked only on the right answer, since
+  there was nothing of yours to point at. It now shows as a small marked
+  gap in your own answer, where the letter belongs.
+- **Unchanged:** a right answer still shows nothing underneath, and an
+  answer counted as right but not exact (one letter out in English, or
+  Arabic without its vowel marks) still shows the correct spelling.
+
+To check by hand, on beta: on a "Write in Arabic" question, write the
+answer with one letter changed and one left out, and see both marked in
+your answer, the gap where the missing letter goes, and the answer
+underneath unmarked.
+
 ## 0.810 — 2 December 2026
 
 **The question about another card now shows which card it means, and a

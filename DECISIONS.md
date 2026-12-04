@@ -11026,3 +11026,102 @@ moved away from it as technical. Making it from the card name, moving it
 to Basic, or letting sentences use the card name itself were turned down:
 each costs more than the wording did. The help line now shows the ID in
 braces, which is the plainest way to say what it is for.
+
+## The Quality tab says what each card is missing (0.812)
+
+The owner settled ten decisions in December 2026 for making the Quality
+tab something to act on, to ship in three releases; this is the first
+(their 4, 5, 6, 8 and 9), and changes what is shown, not the score.
+
+- **Rows, not pills (6).** `QRow` in `spaces.tsx`: a full-width button
+  with the card's words on one line, what it lacks under them and a
+  chevron; `action` beside it and `children` under it are siblings of the
+  button, for the buttons the next stage adds. No list component fitted
+  (`OpenRow` is a tile), so it is local. The "+2" that lived only in a
+  pill's `title` is now written out.
+- **What a card lacks (4, 5)** comes from new facts on `Quality`, still
+  pure: `repeats` (each repeated card with the first one it repeats) and
+  `long` (each long sentence's most words, across its answers, and the
+  limit). A word's row is read off `words`, needs as the data says.
+- **Top three, then "more" (8); untaught words said once (9).**
+  `fixesShown` in `module-quality.ts`: the top three, then any of
+  `unknown`, `both`, `starved-unknown` not among them, then the rest. The
+  `.at-qwarn` box is gone. `reach` still counts the top three only.
+- **Nothing lost when the box went.** Every sentence in `untaught` is
+  claimed by exactly one of those three suggestions; `Fix.untaught` says
+  which entries, by place, so a conversation's two lines under two
+  suggestions are not mixed (tested). One case would have lost some: a
+  suggestion is only made when worth more than 0.05 points, and one
+  untaught sentence among more than about 200 is worth less. Those three
+  are now made whenever they are worth anything. The score is unchanged.
+- **The plan's "Add sentences" case did not arise.** In a module with
+  words and no sentences every word is short, so the words suggestion is
+  already "Use N words in more sentences" and lists them all (tested).
+  The "Add sentences" branch it named, reachable only when a verb's own
+  examples meet every form, now lists the words too.
+- **"nobody teaches" became "the course doesn't teach"**, because the next
+  stage offers the teacher's own card for such a word, which would make
+  "nobody" untrue.
+
+Assumptions the owner did not settle, listed for them to overrule: a "No"
+to a spotted word will not be stored; ready-made sentences are sentence
+cards only; neither an existing card nor a ready-made sentence says which
+module it is in; at most three ready-made sentences per word, then "Show
+N more"; three stages, three releases.
+
+## The Quality tab uses what the teacher already has (0.813)
+
+The second of the three releases for the owner's December decisions (1,
+2, 3 and 10). Still nothing changes without a tap, and the score is
+unchanged.
+
+- **The teacher's own cards, read only for the open module.** `own` on
+  QualityOptions: the teacher's cards in the module's language and not in
+  it, passed by `qualityOf` only with `pending`. From it, `have` on each
+  untaught sentence (the cards that teach each untaught word) and `ready`
+  on Quality (each short word's sentence cards that would count).
+- **One rule for "this card teaches that word".** `wordIndex` is the
+  card-filing half of `unknownFinder`, which now uses it; `have` asks the
+  same index which cards, so a word the tab calls untaught and the card it
+  offers for it cannot disagree. `unknownFinder` answers as before.
+- **Ready sentences** are sentence cards only (assumption B), with no
+  blank in any asked version, practised, not a word; ordered by a form the
+  word still lacks, then no untaught word, then fewest words. A token index
+  over them (by the language's keys) keeps a 2,000-card collection to about
+  0.1–0.2 s on the test machine; without it, 0.7 s. The screen shows three,
+  then "Show N more" (assumption D). Neither they nor an existing card say
+  which module they are in (decision 1, assumption C).
+- **Add under a word also links the sentence to that word.** Decided
+  while building: the plan's Add was "into the module and nothing else",
+  but a sentence counts for a word only through a link the teacher
+  confirmed, so added alone it would change nothing on the tab and the
+  teacher would see no effect. Choosing the sentence under the word is
+  that confirmation. Add to module for a word card does put it in the
+  module and nothing else. Both go through `saveNamed`, which names only
+  what changed (`decks`, and `uses` for the sentence), so a published card
+  with changes waiting does not publish them (smoke-checked).
+- **Write a sentence** opens the editor as a sentence (`making:
+  "sentence"`) with `draft.uses`, the smallest seed the editor lacked:
+  `useWordDraft` starts its links from it, `initialForms` keeps it off the
+  first form, and "Words with their own card" now shows a linked word on a
+  sentence with nothing typed yet, so the link can be seen and removed.
+  Make a card is the In context tab's `onAddWord` plus the module.
+- **Buttons are beside the row, never inside it**: `QRow` takes `action`
+  as a sibling of its button, and wraps it under the row on a narrow
+  phone. Every button is off while a save is under way.
+
+## Spotted words are confirmed on the Quality tab (0.814)
+
+The last of the three releases for the owner's December decisions (7).
+`spotted` on Quality, worked out in the loop that already counted the
+"Confirm" suggestion, so the rows and the title cannot disagree: one per
+sentence and word, with the line of a conversation where it is one. Yes is
+`linkWord` in TeachSpace, the In context tab's handler lifted out
+unchanged and called from both places, so the link and its message are
+the same. No is component state (`refused`), stored nowhere and not
+counted out of the title or the points (assumption A): storing it would
+need new saved data and the In context tab to honour it. The found word
+is not bolded inside the sentence: `findWordSpan` gives a span in words,
+not letters, and mapping it back through a right-to-left sentence was more
+than the plan allowed for.
+

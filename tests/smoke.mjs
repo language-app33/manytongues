@@ -360,6 +360,13 @@ let allDraft = false;
 let joinedStudents = [];
 /* A teacher with one course and nothing in it (0.789). */
 let emptyTeacher = false;
+/* A module of its own for the Quality tab's buttons (0.813): its cards,
+   kept as saves change them, and the saves themselves. */
+let qualityTeacher = false;
+/** @type {any[]} */
+let qualityCards = [];
+/** @type {any[]} */
+const qualitySaves = [];
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -606,6 +613,22 @@ const fakeFetch = async (input, opts = {}) => {
             code: "cobalt-opal-77d9", people: Object.fromEntries(joinedStudents.map((h) => [h, h === "rana-1" ? "Rana Khoury" : h])) },
         ],
       });
+    }
+    if (action === "my-decks" && qualityTeacher) {
+      return json({ ok: true, decks: [
+        { id: "d1", title: "Quality lesson", owner: account.handle, lang: "ar-PS", cardIds: qualityCards.filter((c) => (c.decks || []).includes("d1")).map((c) => c.id),
+          cardCount: qualityCards.filter((c) => (c.decks || []).includes("d1")).length, courses: [{ courseId: "c1", addedAt: 1 }] },
+        { id: "dx", title: "Spare", owner: account.handle, lang: "ar-PS", cardIds: [], cardCount: 0, courses: [] },
+      ] });
+    }
+    if (action === "my-cards" && qualityTeacher) return json({ ok: true, cards: qualityCards });
+    if (action === "save-card" && qualityTeacher) {
+      const body = JSON.parse(opts.body || "{}");
+      qualitySaves.push(body);
+      const was = qualityCards.find((c) => c.id === (body.card || {}).id);
+      const saved = { ...(was || {}), ...(body.card || {}), id: (body.card && body.card.id) || `kq-${qualitySaves.length}`, decks: body.decks || [] };
+      qualityCards = qualityCards.filter((c) => c.id !== saved.id).concat([saved]);
+      return json({ ok: true, card: saved, decks: [] });
     }
     if (action === "my-decks" && emptyTeacher) return json({ ok: true, decks: [] });
     if (action === "my-cards" && emptyTeacher) return json({ ok: true, cards: [] });
@@ -5620,11 +5643,11 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   check("and stands where the answer box stood, rather than under it",
     !document.querySelector('[data-el="answer-input"]'),
     document.querySelector('[data-el="answer-input"]') ? "both are on screen" : "in its place");
-  /* The other half. A letter written wrong is marked on both sides; a
-     letter left out can only be marked here. */
+  /* The answer underneath is shown clean (0.811): the marks are on what
+     they wrote and nowhere else. */
   const right = document.querySelector('[data-el="answer-value-text"]');
-  check("and the answer underneath marks the letter that should have been there",
-    !!right && JSON.stringify(marksIn(right)) === JSON.stringify(["ب"]),
+  check("and the answer underneath is the word itself, with nothing marked on it",
+    !!right && (right.textContent || "").trim() === "كتاب" && marksIn(right).length === 0,
     right ? `${(right.textContent || "").trim()} · marked ${marksIn(right).join(", ") || "nothing"}` : "(no answer shown)");
 
   click(buttonNamed(/^Continue$/));
@@ -10376,24 +10399,40 @@ const openPronounTables = async () => {
           !must(qSheet(), "quality").querySelector(".at-qfixes .at-qfixtext, .at-qfixes .at-qfixword") &&
           heads().every((h) => !!h.querySelector(".at-qfixico") && !!h.querySelector(".at-qfixtitle") && /^\+\d+points$/.test(((h.querySelector(".at-qfixgain") || {}).textContent || "").trim())),
         heads().map((h) => `${h.getAttribute("aria-expanded")} ${(h.textContent || "").trim()}`).join(" | "));
+      /* Since 0.812 (the owner's 8 and 9): the top three, then any about
+         words the course doesn't teach, then "N more ways to improve";
+         and no box of untaught words under them. */
+      const UNTAUGHT = ["unknown", "both", "starved-unknown"];
+      const keysNow = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfix")].map((li) => li.getAttribute("data-fix") || "");
+      const moreBtn = () => must(qSheet(), "quality").querySelector("button.at-qmore");
+      check("and the top three are shown, with only words the course doesn't teach after them, and no box of them",
+        keysNow().length >= 1 && keysNow().slice(3).every((k) => UNTAUGHT.includes(k)) &&
+          !must(qSheet(), "quality").querySelector(".at-qwarn, .at-qfixword"),
+        keysNow().join(", "));
       const withWords = heads().find((h) => /sentence/i.test(h.textContent || "")) || heads()[0];
       click(withWords);
       await sleep(150);
-      const chips = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfixes .at-qfixword")];
-      check("pressing one opens it: what to do, and its words, with no count on them",
+      const rows = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfixes .at-qrow button.at-qrowopen")];
+      check("pressing one opens it: what to do, and its cards as rows, each with a chevron",
         withWords.getAttribute("aria-expanded") === "true" && !!must(qSheet(), "quality").querySelector(".at-qfixtext") &&
-          chips().every((c) => !/\+/.test(c.textContent || "") && !c.querySelector("i")) &&
-          ![...must(qSheet(), "quality").querySelectorAll(".at-qfixhint")].some((h) => /The number is/.test(h.textContent || "")),
-        `${withWords.getAttribute("aria-expanded")} · ${chips().map((c) => c.textContent).join(", ")}`);
-      if (chips().length) {
+          rows().length > 0 && rows().every((r) => !!r.querySelector(".at-qrowgo svg") && !r.hasAttribute("title")),
+        `${withWords.getAttribute("aria-expanded")} · ${rows().map((r) => r.textContent).join(" | ")}`);
+      check("and a word's row says what it lacks, with the needs from the data",
+        (() => {
+          const words = must(qSheet(), "quality").querySelector('.at-qfix[data-fix="words"]');
+          if (!words || words.querySelector(".at-qfixhead")?.getAttribute("aria-expanded") !== "true") return true;
+          return [...words.querySelectorAll(".at-qrowtext small")].every((s) => /needs \d|never used/.test(s.textContent || ""));
+        })(),
+        [...must(qSheet(), "quality").querySelectorAll(".at-qrowtext small")].map((s) => s.textContent).join(" | "));
+      if (rows().length) {
         const topTitle = () => {
           const t = [...document.querySelectorAll(".at-screen")].pop();
           return ((t && t.querySelector(".at-screenhead h2")) || {}).textContent || "";
         };
-        const word = (chips()[0].textContent || "").trim();
-        click(chips()[0]);
+        const word = (rows()[0].textContent || "").trim();
+        click(rows()[0]);
         await sleep(300);
-        check("and pressing a word opens that card, over the module",
+        check("and pressing a row opens that card, over the module",
           topTitle().trim() !== "Lesson 1" && /^Card/.test(topTitle().trim()),
           `${word} · on top: ${topTitle() || "(none)"}`);
         click([...document.querySelectorAll(".at-screen .at-back")].pop());
@@ -10401,6 +10440,18 @@ const openPronounTables = async () => {
         check("and Back from the card returns to the module with the Quality tab still open",
           topTitle().trim() === "Lesson 1" && tabOn().trim() === "Quality" && !!qSheet(),
           `${topTitle() || "(none)"} · on ${tabOn() || "(none)"}`);
+      }
+      if (moreBtn()) {
+        const before = keysNow().length;
+        const said = (must(moreBtn(), "more").textContent || "").trim();
+        click(moreBtn());
+        await sleep(150);
+        check("and \"N more ways to improve\" shows the rest, and then reads Show fewer",
+          new RegExp(`^${keysNow().length - before} more ways? to improve$`).test(said) &&
+            /^Show fewer$/.test((must(moreBtn(), "more").textContent || "").trim()),
+          `${said} · ${before} → ${keysNow().length}`);
+        click(moreBtn());
+        await sleep(150);
       }
       click(tabsNow().length ? [...must(strip(), "tabs").querySelectorAll('[role="tab"]')][0] : null);
       await sleep(300);
@@ -15582,6 +15633,173 @@ const openPronounTables = async () => {
   host.remove();
   teacherQuiet = false;
   check("and nothing threw on Teaching's Home", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
+/* ---- the Quality tab's buttons: what the teacher already has (0.813) ----
+   A module of a two-form word and two sentences, each using a word the
+   course doesn't teach: one the teacher has a card for outside the module,
+   one with no card anywhere; and a sentence of the teacher's own, outside
+   the module, holding the word's plural. The module is d1, the deck the
+   stub's course Arabic 101 holds, so the course teaches its words. */
+{
+  const before = errors.length;
+  const word = (/** @type {string} */ id, /** @type {string[]} */ forms, /** @type {string} */ category, /** @type {string[]} */ decks, extra = {}) =>
+    ({ id, owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, category, decks, status: "published",
+      forms: forms.map((ar, i) => ({ ar, en: i ? `${id}s` : id, lat: "x" })), ...extra });
+  const sentence = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, /** @type {string[]} */ uses, /** @type {string[]} */ decks) =>
+    ({ id, owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, uses, decks, status: "published", forms: [{ ar, en, lat: "x" }] });
+  qualityCards = [
+    word("kqbook", ["كتاب", "كتب"], "noun", ["d1"]),
+    sentence("kqs1", "بدي كتاب", "I want a book", ["kqbook"], ["d1"]),
+    sentence("kqs2", "كتاب زمرد", "an emerald book", ["kqbook"], ["d1"]),
+    /* A published card with a change waiting: adding it to a module must
+       not publish the change. */
+    word("kqwant", ["بدي"], "verb", ["dx"], { pending: { forms: [{ ar: "بدي", en: "I want (new)", lat: "x" }] } }),
+    sentence("kqready", "عندي كتب", "I have books", [], ["dx"]),
+    /* A conversation whose second line holds the word's plural, and a
+       sentence holding the word, neither linked: two words spotted. */
+    { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
+      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
+    sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
+  ];
+  qualityTeacher = true;
+  localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+  }));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  r.render(React.createElement(App));
+  await sleep(1500);
+  if (!host.querySelector(".at-screen.bare")) {
+    click(host.querySelector('[data-el="where-you-are"]'));
+    await sleep(200);
+    click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+    await sleep(900);
+  }
+  click([...document.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Material/.test((b.textContent || "").trim())) || null);
+  await sleep(500);
+  click([...document.querySelectorAll('[role="tab"]')].find((b) => /^Modules/.test((b.textContent || "").trim())) || null);
+  await sleep(400);
+  click([...document.querySelectorAll(".at-deckcard, .at-decktitle")].find((b) => /Quality lesson/.test(b.textContent || "")) || null);
+  await sleep(600);
+  click([...document.querySelectorAll('[role="tab"]')].find((b) => /^Quality/.test((b.textContent || "").trim())) || null);
+  await sleep(400);
+  const q = () => document.querySelector('[data-el="module-quality"]');
+  const fixOf = (/** @type {string} */ key) => { const p = q(); return p ? p.querySelector(`.at-qfix[data-fix="${key}"]`) : null; };
+  const openFix = async (/** @type {string} */ key) => {
+    const h = fixOf(key) && must(fixOf(key), key).querySelector(".at-qfixhead");
+    if (h && h.getAttribute("aria-expanded") !== "true") { click(h); await sleep(200); }
+  };
+  const btn = (/** @type {Element | null} */ within, /** @type {RegExp} */ re) =>
+    within ? [...within.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim())) || null : null;
+  check("a module's Quality tab opens on its own module",
+    !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
+  await openFix("unknown");
+  const unknown = () => fixOf("unknown");
+  const subRows = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qsub .at-qrow")].map((x) => (x.textContent || "").trim()) : [];
+  check("under each sentence, its untaught words: the card the teacher has, and Make a card for the one with none",
+    subRows().some((t) => /^بدي · kqwant.*You already have this card.*Add to module$/i.test(t)) &&
+      subRows().some((t) => /^زمرد.*No card yet.*Make a card$/.test(t)) &&
+      !subRows().some((t) => /Spare/.test(t)),
+    subRows().join(" | "));
+  const adds = qualitySaves.length;
+  click(btn(unknown(), /^Add to module$/));
+  await sleep(900);
+  const added = qualitySaves[adds] || {};
+  check("Add to module puts the card in this module and changes nothing else",
+    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
+    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
+  await openFix("unknown");
+  check("and its row goes, the word being taught now",
+    !subRows().some((t) => /بدي/.test(t)), subRows().join(" | "));
+  click(btn(unknown(), /^Make a card$/));
+  await sleep(700);
+  const editor = () => [...document.querySelectorAll(".at-screen")].pop();
+  check("Make a card opens a new card with the word written in, in this module",
+    /Create card/.test(((must(editor(), "editor").querySelector(".at-screenhead h2")) || {}).textContent || "") &&
+      cardSays(editor()).includes("زمرد") && /Quality lesson/.test(cardSays(editor())),
+    cardSays(editor()).replace(/\s+/g, " ").slice(0, 160));
+  click(must(editor(), "editor").querySelector(".at-back"));
+  await sleep(400);
+  clickNamed(/^Discard/);
+  await sleep(400);
+  await openFix("words");
+  const words = () => fixOf("words");
+  const bookRow = () => (words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")]
+    .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
+  const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
+  check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
+    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses it/.test((words() && must(words(), "words").textContent) || "") &&
+      !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
+    ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
+  const bookBefore = bookLine();
+  const readyAdds = qualitySaves.length;
+  click(btn(must(bookRow(), "book").querySelector(".at-qready"), /^Add$/));
+  await sleep(900);
+  const readyAdded = qualitySaves[readyAdds] || {};
+  await openFix("words");
+  check("Add puts the sentence in the module, linked to the word, and the word's count rises",
+    (readyAdded.card || {}).id === "kqready" && ((readyAdded.card || {}).uses || []).includes("kqbook") && (readyAdded.decks || []).includes("d1") &&
+      /never used/.test(bookBefore) && !/never used/.test(bookLine()),
+    `${JSON.stringify(readyAdded.touched)} · ${bookBefore} → ${bookLine()}`);
+  /* The book has all it needs now, so its row is gone; the word just
+     added has none, and is offered the button. */
+  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")].find((x) => !!btn(x, /^Write a sentence$/)) : null;
+  const writeFor = ((writeRow && writeRow.querySelector(".at-qrowmain b")) || {}).textContent || "";
+  check("and the book, with all it needs, is no longer listed", !bookRow(), bookLine());
+  click(btn(writeRow || null, /^Write a sentence$/));
+  await sleep(700);
+  click([...must(editor(), "editor").querySelectorAll('[role="tab"]')].find((t) => /^Content/.test(t.textContent || "")) || null);
+  await sleep(300);
+  const ticked = () => [...must(editor(), "editor").querySelectorAll("input[type=checkbox]")].filter((i) => /** @type {any} */ (i).checked)
+    .map((i) => ((i.closest("label") || i.parentElement || {}).textContent || "").trim());
+  check("Write a sentence opens a new sentence in this module, already linked to the word, with nothing typed",
+    !!writeFor && ticked().some((t) => t.includes(writeFor.trim())) && !new RegExp(writeFor.trim()).test(
+      [...must(editor(), "editor").querySelectorAll('[dir="rtl"] input, input[dir="rtl"], textarea[dir="rtl"]')].map((i) => /** @type {any} */ (i).value).join("")),
+    `${writeFor} · ${ticked().join(" | ") || "(nothing ticked)"}`);
+  /* Spotted words, confirmed in place (0.814, the owner's 7). */
+  click(must(editor(), "editor").querySelector(".at-back"));
+  await sleep(400);
+  clickNamed(/^Discard/);
+  await sleep(400);
+  await openFix("confirm");
+  const spots = () => fixOf("confirm") ? [...must(fixOf("confirm"), "confirm").querySelectorAll(".at-qrows > .at-qrow")] : [];
+  const spotOf = (/** @type {RegExp} */ re) => spots().find((x) => re.test((x.textContent || "").trim())) || null;
+  check("the spotted words are listed, each with its sentence, Practises …? and Yes and No",
+    !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
+      /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
+    spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
+  const saves0 = qualitySaves.length;
+  click(btn(spotOf(/^شفت كتاب/), /^No$/));
+  await sleep(300);
+  check("No takes the row away and stores nothing",
+    !spotOf(/^شفت كتاب/) && qualitySaves.length === saves0, `${qualitySaves.length - saves0} saves`);
+  const scoreWas = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
+  click(btn(spotOf(/^كتب كتير/), /^Yes$/));
+  await sleep(900);
+  const yes = qualitySaves[saves0] || {};
+  const yesLines = ((yes.card || {}).lines || []);
+  check("Yes stores the link on the conversation's line, as the In context tab does",
+    (yes.card || {}).id === "kqscene" && (yesLines[1] && yesLines[1].uses || []).includes("kqbook") && !(yesLines[0] && (yesLines[0].uses || []).length) &&
+      JSON.stringify(yes.touched) === '["lines"]',
+    JSON.stringify({ id: (yes.card || {}).id, touched: yes.touched, lines: yesLines.map((/** @type {any} */ l) => l.uses || []) }));
+  await openFix("confirm");
+  check("and the row goes", !spotOf(/^كتب كتير/), spots().map((x) => (x.textContent || "").trim()).join(" | "));
+  /* The book had all it needs already, so that link added nothing; the
+     word just added to the module has no sentence yet, and one does. */
+  click(btn(spotOf(/^بدي كتاب.*Practises بدي/), /^Yes$/));
+  await sleep(900);
+  await openFix("confirm");
+  const scoreNow = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
+  check("and Yes for a word short of sentences raises the score",
+    !spotOf(/^بدي كتاب.*Practises بدي/) && Number(scoreNow) > Number(scoreWas) &&
+      ((qualitySaves.at(-1) || {}).card || {}).id === "kqs1" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqwant"),
+    `${scoreWas} → ${scoreNow}`);
+  r.unmount();
+  host.remove();
+  qualityTeacher = false;
+  check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
 /* ---- the teacher's cards on a phone (0.733) ----
