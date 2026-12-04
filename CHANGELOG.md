@@ -8,6 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.811 — 3 December 2026
+
+**A wrong answer is marked only where you wrote it; the right answer
+underneath is shown clean.**
+
+- **Writing in the language's own script, answered wrong.** The letters
+  that went wrong are still marked in your answer, but the right answer
+  underneath no longer carries any marks, so it reads as the word should
+  be written.
+- **A letter left out** used to be marked only on the right answer, since
+  there was nothing of yours to point at. It now shows as a small marked
+  gap in your own answer, where the letter belongs.
+- **Unchanged:** a right answer still shows nothing underneath, and an
+  answer counted as right but not exact (one letter out in English, or
+  Arabic without its vowel marks) still shows the correct spelling.
+
+To check by hand, on beta: on a "Write in Arabic" question, write the
+answer with one letter changed and one left out, and see both marked in
+your answer, the gap where the missing letter goes, and the answer
+underneath unmarked.
+
 ## 0.810 — 2 December 2026
 
 **The question about another card now shows which card it means, and a

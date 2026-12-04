@@ -9794,9 +9794,8 @@ function Arabic({ text, kind, lang, name, run = "word", inChoice = false }: {
  * as <mark>, which is what marking a run of text for attention is, so the
  * highlight reaches a screen reader as well as an eye.
  *
- * `className` rather than `kind`: this stands in for two different things
- * on the answer screen — the box the learner typed into, and the answer
- * printed underneath — and each keeps the look of what it replaces.
+ * Drawn only in the box the learner typed into, which it replaces with the
+ * same look; the answer underneath is shown clean (0.811).
  */
 function Spelt({ runs, lang, name, className }: {
   runs: Run[];
@@ -9814,7 +9813,15 @@ function Spelt({ runs, lang, name, className }: {
       style={{ fontFamily: L.fontStack, direction: L.direction, ...scriptVars(L) }}
     >
       {runs.map((run, i) =>
-        run.wrong ? (
+        run.gap ? (
+          /* Where letters of the answer were left out: a slot the width of
+             a narrow letter, marked as a wrong letter is. Joiners either
+             side keep the letters round it in their joined shapes, so the
+             word still reads as one word with something missing from it. */
+          <mark className="at-spellwrong at-spellgap" key={i} aria-label="missing letter" title="Missing letter">
+            {"\u200d\u2002\u200d"}
+          </mark>
+        ) : run.wrong ? (
           <mark className="at-spellwrong" key={i}>
             {run.text}
           </mark>
@@ -15515,7 +15522,7 @@ export default function ArabicTrainer() {
       .filter(Boolean);
     const marked = spellRuns(typed, accepted, (ch) => fold(ch, qSettings));
     if (!marked.wrong) return null;
-    return { ...marked, one: accepted.length === 1 };
+    return marked;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item && item.id, checked, typed, skipped, overridden, spec && spec.answerMode]);
 
@@ -18036,24 +18043,11 @@ export default function ArabicTrainer() {
                               )}
                               meanings
                             />
-                          ) : spelling && spelling.one ? (
-                            /* The answer with the letters they did not
-                               write marked — which is the only mark there
-                               is when a letter was left out rather than
-                               written wrong, and so the half that a word
-                               typed one letter short depends on entirely.
-
-                               Only where the card accepts one spelling.
-                               Where it accepts several the point of the
-                               line is that any of them is right, and
-                               pointing at the letters of one would be
-                               quietly withdrawing the others. */
-                            <Spelt
-                              runs={spelling.theirs}
-                              lang={qLang}
-                              name="answer-value-text"
-                              className={`at-arabic ${item.kind || "word"}`}
-                            />
+                          /* The answer itself is never marked (the owner's
+                             choice, 0.811): the marks are on what the
+                             learner wrote, gaps for letters left out
+                             included, and the answer underneath is the word
+                             clean, to be read as it should be written. */
                           ) : spec.answerField === "images" ? (
                             /* The picture that was wanted, which is the
                                answer to a question asked in pictures. */

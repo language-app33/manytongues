@@ -19,9 +19,10 @@ const ar = LANGUAGES["ar-PS"];
 const vi = LANGUAGES["vi"];
 const he = LANGUAGES["he-IL"];
 
-/** One side of a marking, as a string with the marked stretches in [ ]. */
+/** One side of a marking, as a string with the marked stretches in [ ]
+    and a gap for letters left out as [_]. */
 const show = (/** @type {import("../src/spelling.ts").Run[]} */ runs) =>
-  runs.map((r) => (r.wrong ? `[${r.text}]` : r.text)).join("");
+  runs.map((r) => (r.gap ? "[_]" : r.wrong ? `[${r.text}]` : r.text)).join("");
 
 /** How a language folds one character — every pack here declares one. */
 const foldOf = (/** @type {any} */ lang, /** @type {any} */ settings) =>
@@ -44,14 +45,35 @@ test("a letter written in place of another is marked on both sides", () => {
   assert.equal(show(m.theirs), "كتا[ب]");
 });
 
-test("a letter left out is marked on the answer, where it is the only mark there is", () => {
+test("a letter left out is a gap in what they wrote, where it belongs", () => {
   const m = mark(ar, "كتب", "كتاب");
   assert.equal(m.wrong, true);
   /* Nothing they wrote is wrong — every letter of it is in the word. What
-     is wrong is what is not there, and it can only be shown on the answer:
-     this is the half the feature would be useless without. */
-  assert.equal(show(m.yours), "كتب");
+     is wrong is what is not there. The answer underneath is shown clean
+     (0.811), so the gap in their own word is the only place it is shown. */
+  assert.equal(show(m.yours), "كت[_]ب");
   assert.equal(show(m.theirs), "كت[ا]ب");
+});
+
+test("a gap sits after the harakat, and on the right side of a space", () => {
+  /* The vowel belongs to the letter before the gap, not after it. */
+  assert.equal(show(mark(ar, "كِتَب", "كتاب").yours), "كِتَ[_]ب");
+  /* A word's last letter left out is drawn at the end of that word, not at
+     the start of the next. */
+  assert.equal(show(mark(ar, "مرحب صديقي", "مرحبا صديقي").yours), "مرحب[_] صديقي");
+  /* And a word's first letter, at the start of its own word. */
+  assert.equal(show(mark(ar, "مرحبا صديقي", "مرحبا وصديقي").yours), "مرحبا [_]صديقي");
+  /* At either end of the whole answer. */
+  assert.equal(show(mark(ar, "تاب", "كتاب").yours), "[_]تاب");
+  assert.equal(show(mark(ar, "كتا", "كتاب").yours), "كتا[_]");
+  /* Two letters left out together are one gap. */
+  assert.equal(show(mark(ar, "مدرة", "مدرسة ").yours), "مدر[_]ة");
+});
+
+test("the screen the owner reported: wrong letters marked, missing ones gapped", () => {
+  const m = mark(ar, "جمغية لحقوق الانسن", "جمعية لحقوق الإنسان");
+  /* ا for إ is a wrong letter here, where hamza is not set aside. */
+  assert.equal(show(m.yours), "جم[غ]ية لحقوق ال[ا]نس[_]ن");
 });
 
 test("a letter too many is marked in what they wrote", () => {
@@ -124,11 +146,11 @@ test("a word with nothing of the answer in it is not a misspelling", () => {
      spelt wrong, and painting all of it says nothing the verdict has not
      said. */
   assert.equal(mark(ar, "سفر", "كتاب").wrong, false);
-  /* But a word one letter short still carries its mark — on the answer,
-     which is the only side that case has one. */
+  /* But a word one letter short still carries its mark — a gap in what
+     they wrote, where the letter belongs. */
   const short = mark(ar, "كتب", "كتاب");
   assert.equal(short.wrong, true);
-  assert.equal(show(short.theirs), "كت[ا]ب");
+  assert.equal(show(short.yours), "كت[_]ب");
 });
 
 test("Hebrew marks its letters and not its niqqud", () => {
@@ -267,18 +289,12 @@ test("nothing to measure is measured as miles out, not as a near miss", () => {
 test("an answer with no letters in it at all is a word missed, not a word misspelt", () => {
   /*
    * Punctuation, or a harakat on its own: the fold leaves nothing, so
-   * there is not one letter of theirs to point at. The mark belongs on the
-   * answer — these are the letters that are missing — and that is the only
-   * mark this case has.
-   *
-   * It is the opposite case to the one below it, and the guard that tells
-   * them apart asks whether the learner wrote any letters at all. Without
-   * that question an empty hand reads as "every letter wrong", which is
-   * the one shape the app deliberately does not paint.
+   * there is not one letter of theirs to point at. The answer underneath
+   * is shown clean (0.811), so there is nothing to mark on either side, and
+   * "wrong" says all there is to say.
    */
   const none = mark(ar, "؟؟", "كتاب");
-  assert.equal(none.wrong, true, "the answer's letters are marked as missing");
-  assert.equal(show(none.theirs), "[كتاب]");
+  assert.equal(none.wrong, false, "nothing to point at");
   assert.equal(show(none.yours), "؟؟", "and what they typed is given back unmarked");
 
   /* Whereas a word in which not one letter belongs is a word nobody knew,

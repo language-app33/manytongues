@@ -41,11 +41,20 @@
 export interface Run {
   text: string;
   wrong?: boolean;
+  /**
+   * Where letters of the answer were left out, on what the learner wrote:
+   * a run with no text, standing in the place the missing letters belong.
+   * Only ever on `yours` — the answer underneath is shown clean (0.811),
+   * so a letter left out has to be pointed at in the learner's own word or
+   * it is pointed at nowhere.
+   */
+  gap?: boolean;
 }
 
 /** The two answers, marked — and whether there is anything marked at all. */
 export interface Spelling {
-  /** What the learner wrote, with the letters that do not belong marked. */
+  /** What the learner wrote, with the letters that do not belong marked,
+      and a gap where letters of the answer are missing. */
   yours: Run[];
   /** The answer, with the letters they did not write marked. */
   theirs: Run[];
@@ -88,7 +97,10 @@ function lettersOf(s: string, letter: Letter): { keys: string[]; at: number[] } 
  * letters written the wrong way round rather than as two missing and two
  * too many — the same number of edits, and the first is what happened.
  */
-function misses(a: string[], b: string[]): { aBad: boolean[]; bBad: boolean[]; cost: number } {
+function misses(
+  a: string[],
+  b: string[],
+): { aBad: boolean[]; bBad: boolean[]; gaps: Map<number, number>; cost: number } {
   const n = a.length;
   const m = b.length;
   const d: number[][] = [];
@@ -108,6 +120,9 @@ function misses(a: string[], b: string[]): { aBad: boolean[]; bBad: boolean[]; c
   }
   const aBad = new Array(n).fill(false);
   const bBad = new Array(m).fill(false);
+  /* Before which of their letters something of the answer is missing (n
+     for after the last), and the first missing letter of the answer there. */
+  const gaps = new Map<number, number>();
   let i = n;
   let j = m;
   while (i > 0 || j > 0) {
@@ -124,12 +139,14 @@ function misses(a: string[], b: string[]): { aBad: boolean[]; bBad: boolean[]; c
       aBad[i - 1] = true;
       i -= 1;
     } else {
-      /* A letter of the answer they did not write. */
+      /* A letter of the answer they did not write. Walked backwards, so
+         the last one met at a place is the first of them in the answer. */
       bBad[j - 1] = true;
+      gaps.set(i, j - 1);
       j -= 1;
     }
   }
-  return { aBad, bBad, cost: d[n][m] };
+  return { aBad, bBad, gaps, cost: d[n][m] };
 }
 
 /**
@@ -228,12 +245,17 @@ export function typoed(
  * highlight rather than in a gap of its own; a space takes no mark,
  * because the run either side of it is a different word.
  */
-function runsOf(s: string, at: number[], bad: boolean[]): Run[] {
+function runsOf(s: string, at: number[], bad: boolean[], gapAt: Set<number> = new Set()): Run[] {
   const mark = new Map<number, boolean>();
   at.forEach((where, k) => mark.set(where, !!bad[k]));
   const out: Run[] = [];
   let last = false;
-  for (let i = 0; i < s.length; i++) {
+  for (let i = 0; i <= s.length; i++) {
+    if (gapAt.has(i)) {
+      out.push({ text: "", gap: true });
+      last = false;
+    }
+    if (i === s.length) break;
     const ch = s[i];
     let wrong: boolean;
     if (mark.has(i)) {
@@ -246,10 +268,47 @@ function runsOf(s: string, at: number[], bad: boolean[]): Run[] {
       wrong = last;
     }
     const tail = out[out.length - 1];
-    if (tail && !!tail.wrong === wrong) tail.text += ch;
+    if (tail && !tail.gap && !!tail.wrong === wrong) tail.text += ch;
     else out.push(wrong ? { text: ch, wrong: true } : { text: ch });
   }
   return out;
+}
+
+/*
+ * Where, in the string they wrote, each gap is drawn.
+ *
+ * A gap falls between two of their letters, and the place between them is
+ * not one character: the harakat on the first belong to it, and there may
+ * be a space. The gap goes after the harakat, always. Across a space it
+ * goes where the missing letter stood in the answer — at the start of the
+ * next word if the answer's word began with it, at the end of this one if
+ * it did not — so a dropped last letter is not drawn on the next word.
+ */
+function gapPlaces(
+  wrote: string,
+  at: number[],
+  gaps: Map<number, number>,
+  form: string,
+  wantAt: number[],
+  letter: Letter,
+): Set<number> {
+  const places = new Set<number>();
+  const startsWord = (j: number) => {
+    let p = wantAt[j] - 1;
+    while (p >= 0 && !/\s/.test(form[p]) && !letter(form[p])) p -= 1;
+    return p < 0 || /\s/.test(form[p]);
+  };
+  for (const [i, j] of gaps) {
+    if (i === 0) {
+      places.add(0);
+      continue;
+    }
+    const next = i < at.length ? at[i] : wrote.length;
+    let p = at[i - 1] + 1;
+    while (p < next && !/\s/.test(wrote[p])) p += 1;
+    places.add(p < next && startsWord(j) ? next : p);
+  }
+  return places;
 }
 
 /*
@@ -262,13 +321,13 @@ function runsOf(s: string, at: number[], bad: boolean[]): Run[] {
  * not enough: two letters wrong in four is as much another word as the
  * same word.
  *
- * An answer with no letters in it at all is the one exception. There is
- * nothing of theirs to point at, and what the answer's marks say — these
- * are the letters that are missing — is still true and still the only
- * thing to say.
+ * An answer with no letters in it at all is not one either. There is
+ * nothing of theirs to point at, and since the answer underneath is shown
+ * clean (0.811) there is nowhere left to say "all of these are missing"
+ * that "wrong" has not said already.
  */
 function misspelt(wrote: number, want: number, bad: boolean[]): boolean {
-  if (!wrote) return true;
+  if (!wrote) return false;
   const kept = bad.filter((b) => !b).length;
   return kept * 2 > Math.max(wrote, want);
 }
@@ -323,7 +382,7 @@ export function spellRuns(
   let fewest = Infinity;
   for (const form of forms) {
     const want = lettersOf(form, letter);
-    const { aBad, bBad } = misses(mine.keys, want.keys);
+    const { aBad, bBad, gaps } = misses(mine.keys, want.keys);
     const count =
       aBad.filter(Boolean).length + bBad.filter(Boolean).length;
     if (count >= fewest) continue;
@@ -332,7 +391,7 @@ export function spellRuns(
       count > 0 && !misspelt(mine.keys.length, want.keys.length, aBad)
         ? plain(wrote, form)
         : {
-            yours: runsOf(wrote, mine.at, aBad),
+            yours: runsOf(wrote, mine.at, aBad, gapPlaces(wrote, mine.at, gaps, form, want.at, letter)),
             theirs: runsOf(form, want.at, bBad),
             wrong: count > 0,
           };

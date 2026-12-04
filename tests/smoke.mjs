@@ -5620,11 +5620,11 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   check("and stands where the answer box stood, rather than under it",
     !document.querySelector('[data-el="answer-input"]'),
     document.querySelector('[data-el="answer-input"]') ? "both are on screen" : "in its place");
-  /* The other half. A letter written wrong is marked on both sides; a
-     letter left out can only be marked here. */
+  /* The answer underneath is shown clean (0.811): the marks are on what
+     they wrote and nowhere else. */
   const right = document.querySelector('[data-el="answer-value-text"]');
-  check("and the answer underneath marks the letter that should have been there",
-    !!right && JSON.stringify(marksIn(right)) === JSON.stringify(["ب"]),
+  check("and the answer underneath is the word itself, with nothing marked on it",
+    !!right && (right.textContent || "").trim() === "كتاب" && marksIn(right).length === 0,
     right ? `${(right.textContent || "").trim()} · marked ${marksIn(right).join(", ") || "nothing"}` : "(no answer shown)");
 
   click(buttonNamed(/^Continue$/));
