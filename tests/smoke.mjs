@@ -15661,6 +15661,10 @@ const openPronounTables = async () => {
     { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
+    /* A verb saved with its own word, the past "he", blank (0.815): it
+       goes by the form that is written, never by nothing. */
+    word("kqtalk", ["", "تحكي"], "verb", ["d1"], { name: "to talk" }),
+    sentence("kqmust", "لازم تحكي", "you must talk", [], ["d1"]),
   ];
   qualityTeacher = true;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -15770,6 +15774,10 @@ const openPronounTables = async () => {
     !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
       /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
     spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
+  check("a verb whose own word is blank goes by the form that is written, never \"Practises ?\"",
+    !!spotOf(/^لازم تحكي.*Practises تحكي\?/) && !spots().some((x) => /Practises \?/.test(x.textContent || "")) &&
+      ![...must(q(), "quality").querySelectorAll(".at-qrowmain b")].some((b) => !(b.textContent || "").trim()),
+    spots().map((x) => (x.textContent || "").trim()).join(" | "));
   const saves0 = qualitySaves.length;
   click(btn(spotOf(/^شفت كتاب/), /^No$/));
   await sleep(300);

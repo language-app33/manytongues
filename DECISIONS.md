@@ -11125,3 +11125,13 @@ is not bolded inside the sentence: `findWordSpan` gives a span in words,
 not letters, and mapping it back through a right-to-left sentence was more
 than the plan allowed for.
 
+## A verb with a blank lead is named on the Quality tab (0.815)
+
+The owner's screenshot showed "Practises ?" six times. `cardWords` reads a
+card's lead form, and a verb saved with its past "he" blank has an empty
+one. `wordOf` in cards.ts is the app's answer to that, the first form
+written; ModuleQuality's rows now draw a card through it, so a verb is
+named by that form and its meaning (its name). `cardWords` itself is
+unchanged, because its other screens were not part of the report. The
+owner also settled 1a: Add under a word links the sentence to it (0.813).
+

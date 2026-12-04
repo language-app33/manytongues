@@ -17,7 +17,7 @@ import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
-import { formsOf, leadOf, standIn } from "./cards.ts";
+import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
 import { cardMatches } from "./search.ts";
 
 /*
@@ -6763,7 +6763,17 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
   const longOf = new Map(quality.long.map((l) => [l.id, l]));
   const script = { fontFamily: lang.fontStack, ...scriptVars(lang as Lang) };
   const say = (text: string) => <span lang={lang.id} dir={lang.direction} style={script}>{text}</span>;
-  const wordsOf = (id: string) => cardWords(byId.get(id) as Card, lang as Lang);
+  /* A card's words as its row shows them. A verb saved with its own word
+     (the past "he") blank goes by the first form that is written, as
+     everywhere else it is named (wordOf): read by its lead alone it was a
+     row with no word, and "Practises ?" (0.815). */
+  const wordsOf = (id: string) => {
+    const card = byId.get(id) as Card;
+    const lead = leadOf(card);
+    const word = wordOf(card);
+    const shown = word === lead ? card : { ...card, forms: [word, ...formsOf(card).filter((f) => f !== word)] };
+    return cardWords(shown, lang as Lang);
+  };
   const { top, always, rest } = fixesShown(quality.fixes);
   const shown = [...top, ...always, ...(more ? rest : [])];
   const toggle = (key: string) => setOpen((was) => {

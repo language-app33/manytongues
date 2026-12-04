@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.815 — 4 December 2026
+
+**A verb with its "he" form left blank is named on the Quality tab.**
+
+- "Confirm … words found in a sentence" read **"Practises ?"** with no
+  word, and the verb's rows in other suggestions had no word above "In no
+  sentence yet" or "No recording yet". That happened for a verb saved
+  with its first form (the past "he") empty. It now goes by the first
+  form that is written, "Practises تحكي?", as the rest of the app already
+  names such a card.
+
+To check by hand, on beta: open the module from the screenshot ("Words +
+a verb"), its Quality tab, and "Confirm 6 words": each row should name
+the verb.
+
 ## 0.814 — 4 December 2026
 
 **Confirm the words the app spotted, right on the Quality tab.**
