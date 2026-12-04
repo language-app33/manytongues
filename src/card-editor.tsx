@@ -2261,7 +2261,10 @@ function WordsUsed({ lang, text, cards, selfId, chosen, onChange, line = false, 
   const keptCards = (cards || []).filter((c) => kept.includes(c.id));
 
   const locked = useContext(Locked);
-  if (!supportsContext(lang) || !String(text || "").trim() || (kind === "word" && !line)) return null;
+  /* A sentence with nothing written yet still shows a word it was linked
+     to on the way in (0.813), so the link can be seen and taken off. */
+  const blank = !String(text || "").trim() || (kind === "word" && !line);
+  if (!supportsContext(lang) || (blank && !(sentence && keptCards.length))) return null;
   /* Read with none ticked: left out, and named at the foot (0.759). */
   if (locked && !(chosen || []).length) return <Unfilled name="words with their own card" />;
   /* What this card is called in the list's line (0.776): a line of a
@@ -4018,7 +4021,11 @@ export function initialForms(
   card: Card | null,
   draft: Record<string, any> | null,
 ): Record<string, any>[] {
-  if (!card) return [{ ...blankForm(), ...(draft || {}) }];
+  if (!card) {
+    /* `uses` seeds the card's links, not its first form (0.813). */
+    const { uses: _links, ...first } = draft || {};
+    return [{ ...blankForm(), ...first }];
+  }
   /*
    * Through leadOf, which is how every reader asks for the card's own word.
    *
@@ -5438,7 +5445,9 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   /* Which words this phrase teaches. Confirmed, never assumed: the matcher
      below proposes and the teacher decides, because peeling prefixes off an
      Arabic word occasionally lands on a different real one. */
-  const [uses, setUses] = useState((card && card.uses) || []);
+  /* A new sentence written from a module's Quality tab arrives already
+     linked to the word it is for (0.813), and the link can be taken off. */
+  const [uses, setUses] = useState((card && card.uses) || (!card && draft && draft.uses) || []);
   /* No "which form's recordings are being made" here any more. Recordings
      belong to an accepted answer, and the rows an answer is edited in live
      inside ScriptAnswers — so the screen for them opens from there, over

@@ -1166,9 +1166,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   is what lets every deck in the list be scored at once. A module's
   Quality tab shows the three suggestions worth most, any about words the
   course doesn't teach, and the rest behind "more"; opened, each lists its
-  cards as rows saying what each lacks (0.812). Tests:
+  cards as rows saying what each lacks (0.812), with the teacher's own
+  card to add for an untaught word, Make a card, Write a sentence, and
+  their sentences elsewhere that would count (0.813). Tests:
   `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
-  (0.461)" and "The Quality tab says what each card is missing (0.812)".
+  (0.461)", "The Quality tab says what each card is missing (0.812)" and
+  "The Quality tab uses what the teacher already has (0.813)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,

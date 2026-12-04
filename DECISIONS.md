@@ -11069,3 +11069,44 @@ cards only; neither an existing card nor a ready-made sentence says which
 module it is in; at most three ready-made sentences per word, then "Show
 N more"; three stages, three releases.
 
+## The Quality tab uses what the teacher already has (0.813)
+
+The second of the three releases for the owner's December decisions (1,
+2, 3 and 10). Still nothing changes without a tap, and the score is
+unchanged.
+
+- **The teacher's own cards, read only for the open module.** `own` on
+  QualityOptions: the teacher's cards in the module's language and not in
+  it, passed by `qualityOf` only with `pending`. From it, `have` on each
+  untaught sentence (the cards that teach each untaught word) and `ready`
+  on Quality (each short word's sentence cards that would count).
+- **One rule for "this card teaches that word".** `wordIndex` is the
+  card-filing half of `unknownFinder`, which now uses it; `have` asks the
+  same index which cards, so a word the tab calls untaught and the card it
+  offers for it cannot disagree. `unknownFinder` answers as before.
+- **Ready sentences** are sentence cards only (assumption B), with no
+  blank in any asked version, practised, not a word; ordered by a form the
+  word still lacks, then no untaught word, then fewest words. A token index
+  over them (by the language's keys) keeps a 2,000-card collection to about
+  0.1–0.2 s on the test machine; without it, 0.7 s. The screen shows three,
+  then "Show N more" (assumption D). Neither they nor an existing card say
+  which module they are in (decision 1, assumption C).
+- **Add under a word also links the sentence to that word.** Decided
+  while building: the plan's Add was "into the module and nothing else",
+  but a sentence counts for a word only through a link the teacher
+  confirmed, so added alone it would change nothing on the tab and the
+  teacher would see no effect. Choosing the sentence under the word is
+  that confirmation. Add to module for a word card does put it in the
+  module and nothing else. Both go through `saveNamed`, which names only
+  what changed (`decks`, and `uses` for the sentence), so a published card
+  with changes waiting does not publish them (smoke-checked).
+- **Write a sentence** opens the editor as a sentence (`making:
+  "sentence"`) with `draft.uses`, the smallest seed the editor lacked:
+  `useWordDraft` starts its links from it, `initialForms` keeps it off the
+  first form, and "Words with their own card" now shows a linked word on a
+  sentence with nothing typed yet, so the link can be seen and removed.
+  Make a card is the In context tab's `onAddWord` plus the module.
+- **Buttons are beside the row, never inside it**: `QRow` takes `action`
+  as a sibling of its button, and wraps it under the row on a narrow
+  phone. Every button is off while a save is under way.
+

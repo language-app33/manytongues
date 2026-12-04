@@ -360,6 +360,13 @@ let allDraft = false;
 let joinedStudents = [];
 /* A teacher with one course and nothing in it (0.789). */
 let emptyTeacher = false;
+/* A module of its own for the Quality tab's buttons (0.813): its cards,
+   kept as saves change them, and the saves themselves. */
+let qualityTeacher = false;
+/** @type {any[]} */
+let qualityCards = [];
+/** @type {any[]} */
+const qualitySaves = [];
 let teacherQuiet = false;
 /* A module of the teacher's own in My space (0.712), where a walk asks. */
 let teacherPersonal = false;
@@ -606,6 +613,22 @@ const fakeFetch = async (input, opts = {}) => {
             code: "cobalt-opal-77d9", people: Object.fromEntries(joinedStudents.map((h) => [h, h === "rana-1" ? "Rana Khoury" : h])) },
         ],
       });
+    }
+    if (action === "my-decks" && qualityTeacher) {
+      return json({ ok: true, decks: [
+        { id: "d1", title: "Quality lesson", owner: account.handle, lang: "ar-PS", cardIds: qualityCards.filter((c) => (c.decks || []).includes("d1")).map((c) => c.id),
+          cardCount: qualityCards.filter((c) => (c.decks || []).includes("d1")).length, courses: [{ courseId: "c1", addedAt: 1 }] },
+        { id: "dx", title: "Spare", owner: account.handle, lang: "ar-PS", cardIds: [], cardCount: 0, courses: [] },
+      ] });
+    }
+    if (action === "my-cards" && qualityTeacher) return json({ ok: true, cards: qualityCards });
+    if (action === "save-card" && qualityTeacher) {
+      const body = JSON.parse(opts.body || "{}");
+      qualitySaves.push(body);
+      const was = qualityCards.find((c) => c.id === (body.card || {}).id);
+      const saved = { ...(was || {}), ...(body.card || {}), id: (body.card && body.card.id) || `kq-${qualitySaves.length}`, decks: body.decks || [] };
+      qualityCards = qualityCards.filter((c) => c.id !== saved.id).concat([saved]);
+      return json({ ok: true, card: saved, decks: [] });
     }
     if (action === "my-decks" && emptyTeacher) return json({ ok: true, decks: [] });
     if (action === "my-cards" && emptyTeacher) return json({ ok: true, cards: [] });
@@ -15610,6 +15633,130 @@ const openPronounTables = async () => {
   host.remove();
   teacherQuiet = false;
   check("and nothing threw on Teaching's Home", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
+/* ---- the Quality tab's buttons: what the teacher already has (0.813) ----
+   A module of a two-form word and two sentences, each using a word the
+   course doesn't teach: one the teacher has a card for outside the module,
+   one with no card anywhere; and a sentence of the teacher's own, outside
+   the module, holding the word's plural. The module is d1, the deck the
+   stub's course Arabic 101 holds, so the course teaches its words. */
+{
+  const before = errors.length;
+  const word = (/** @type {string} */ id, /** @type {string[]} */ forms, /** @type {string} */ category, /** @type {string[]} */ decks, extra = {}) =>
+    ({ id, owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, category, decks, status: "published",
+      forms: forms.map((ar, i) => ({ ar, en: i ? `${id}s` : id, lat: "x" })), ...extra });
+  const sentence = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, /** @type {string[]} */ uses, /** @type {string[]} */ decks) =>
+    ({ id, owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, uses, decks, status: "published", forms: [{ ar, en, lat: "x" }] });
+  qualityCards = [
+    word("kqbook", ["كتاب", "كتب"], "noun", ["d1"]),
+    sentence("kqs1", "بدي كتاب", "I want a book", ["kqbook"], ["d1"]),
+    sentence("kqs2", "كتاب زمرد", "an emerald book", ["kqbook"], ["d1"]),
+    /* A published card with a change waiting: adding it to a module must
+       not publish the change. */
+    word("kqwant", ["بدي"], "verb", ["dx"], { pending: { forms: [{ ar: "بدي", en: "I want (new)", lat: "x" }] } }),
+    sentence("kqready", "عندي كتب", "I have books", [], ["dx"]),
+  ];
+  qualityTeacher = true;
+  localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+  }));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  r.render(React.createElement(App));
+  await sleep(1500);
+  if (!host.querySelector(".at-screen.bare")) {
+    click(host.querySelector('[data-el="where-you-are"]'));
+    await sleep(200);
+    click([...document.querySelectorAll(".at-wheremode")].find((b) => /^Teach$/.test(b.textContent || "")) || null);
+    await sleep(900);
+  }
+  click([...document.querySelectorAll(".at-dock [role=tab]")].find((b) => /^Material/.test((b.textContent || "").trim())) || null);
+  await sleep(500);
+  click([...document.querySelectorAll('[role="tab"]')].find((b) => /^Modules/.test((b.textContent || "").trim())) || null);
+  await sleep(400);
+  click([...document.querySelectorAll(".at-deckcard, .at-decktitle")].find((b) => /Quality lesson/.test(b.textContent || "")) || null);
+  await sleep(600);
+  click([...document.querySelectorAll('[role="tab"]')].find((b) => /^Quality/.test((b.textContent || "").trim())) || null);
+  await sleep(400);
+  const q = () => document.querySelector('[data-el="module-quality"]');
+  const fixOf = (/** @type {string} */ key) => { const p = q(); return p ? p.querySelector(`.at-qfix[data-fix="${key}"]`) : null; };
+  const openFix = async (/** @type {string} */ key) => {
+    const h = fixOf(key) && must(fixOf(key), key).querySelector(".at-qfixhead");
+    if (h && h.getAttribute("aria-expanded") !== "true") { click(h); await sleep(200); }
+  };
+  const btn = (/** @type {Element | null} */ within, /** @type {RegExp} */ re) =>
+    within ? [...within.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim())) || null : null;
+  check("a module's Quality tab opens on its own module",
+    !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
+  await openFix("unknown");
+  const unknown = () => fixOf("unknown");
+  const subRows = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qsub .at-qrow")].map((x) => (x.textContent || "").trim()) : [];
+  check("under each sentence, its untaught words: the card the teacher has, and Make a card for the one with none",
+    subRows().some((t) => /^بدي · kqwant.*You already have this card.*Add to module$/i.test(t)) &&
+      subRows().some((t) => /^زمرد.*No card yet.*Make a card$/.test(t)) &&
+      !subRows().some((t) => /Spare/.test(t)),
+    subRows().join(" | "));
+  const adds = qualitySaves.length;
+  click(btn(unknown(), /^Add to module$/));
+  await sleep(900);
+  const added = qualitySaves[adds] || {};
+  check("Add to module puts the card in this module and changes nothing else",
+    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
+    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
+  await openFix("unknown");
+  check("and its row goes, the word being taught now",
+    !subRows().some((t) => /بدي/.test(t)), subRows().join(" | "));
+  click(btn(unknown(), /^Make a card$/));
+  await sleep(700);
+  const editor = () => [...document.querySelectorAll(".at-screen")].pop();
+  check("Make a card opens a new card with the word written in, in this module",
+    /Create card/.test(((must(editor(), "editor").querySelector(".at-screenhead h2")) || {}).textContent || "") &&
+      cardSays(editor()).includes("زمرد") && /Quality lesson/.test(cardSays(editor())),
+    cardSays(editor()).replace(/\s+/g, " ").slice(0, 160));
+  click(must(editor(), "editor").querySelector(".at-back"));
+  await sleep(400);
+  clickNamed(/^Discard/);
+  await sleep(400);
+  await openFix("words");
+  const words = () => fixOf("words");
+  const bookRow = () => (words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")]
+    .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
+  const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
+  check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
+    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses it/.test((words() && must(words(), "words").textContent) || "") &&
+      !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
+    ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
+  const bookBefore = bookLine();
+  const readyAdds = qualitySaves.length;
+  click(btn(must(bookRow(), "book").querySelector(".at-qready"), /^Add$/));
+  await sleep(900);
+  const readyAdded = qualitySaves[readyAdds] || {};
+  await openFix("words");
+  check("Add puts the sentence in the module, linked to the word, and the word's count rises",
+    (readyAdded.card || {}).id === "kqready" && ((readyAdded.card || {}).uses || []).includes("kqbook") && (readyAdded.decks || []).includes("d1") &&
+      /never used/.test(bookBefore) && !/never used/.test(bookLine()),
+    `${JSON.stringify(readyAdded.touched)} · ${bookBefore} → ${bookLine()}`);
+  /* The book has all it needs now, so its row is gone; the word just
+     added has none, and is offered the button. */
+  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")].find((x) => !!btn(x, /^Write a sentence$/)) : null;
+  const writeFor = ((writeRow && writeRow.querySelector(".at-qrowmain b")) || {}).textContent || "";
+  check("and the book, with all it needs, is no longer listed", !bookRow(), bookLine());
+  click(btn(writeRow || null, /^Write a sentence$/));
+  await sleep(700);
+  click([...must(editor(), "editor").querySelectorAll('[role="tab"]')].find((t) => /^Content/.test(t.textContent || "")) || null);
+  await sleep(300);
+  const ticked = () => [...must(editor(), "editor").querySelectorAll("input[type=checkbox]")].filter((i) => /** @type {any} */ (i).checked)
+    .map((i) => ((i.closest("label") || i.parentElement || {}).textContent || "").trim());
+  check("Write a sentence opens a new sentence in this module, already linked to the word, with nothing typed",
+    !!writeFor && ticked().some((t) => t.includes(writeFor.trim())) && !new RegExp(writeFor.trim()).test(
+      [...must(editor(), "editor").querySelectorAll('[dir="rtl"] input, input[dir="rtl"], textarea[dir="rtl"]')].map((i) => /** @type {any} */ (i).value).join("")),
+    `${writeFor} · ${ticked().join(" | ") || "(nothing ticked)"}`);
+  r.unmount();
+  host.remove();
+  qualityTeacher = false;
+  check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
 /* ---- the teacher's cards on a phone (0.733) ----
