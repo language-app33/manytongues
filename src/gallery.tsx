@@ -261,6 +261,7 @@ const PLACES: Record<string, [string, string]> = {
   PillText: [TEACH, "Reading a card · a sentence's words with its blanks as chips"],
   StoredImage: [TEACH, "Editing a card · a picture on a form"],
   ModuleQuality: [TEACH, "A module's quality · the score, and what would raise it"],
+  QRow: [TEACH, "A module\u2019s quality \u00b7 one card under a suggestion, and what it lacks"],
   CourseModules: [TEACH, "A course · its units and decks, in one Modules list"],
   MoveUnits: [TEACH, "A course · putting its units in order, saved on Apply"],
   AddSheet: [TEACH, "A panel of things to add: decks to a course, or a unit to courses"],

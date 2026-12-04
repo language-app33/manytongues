@@ -11026,3 +11026,46 @@ moved away from it as technical. Making it from the card name, moving it
 to Basic, or letting sentences use the card name itself were turned down:
 each costs more than the wording did. The help line now shows the ID in
 braces, which is the plainest way to say what it is for.
+
+## The Quality tab says what each card is missing (0.812)
+
+The owner settled ten decisions in December 2026 for making the Quality
+tab something to act on, to ship in three releases; this is the first
+(their 4, 5, 6, 8 and 9), and changes what is shown, not the score.
+
+- **Rows, not pills (6).** `QRow` in `spaces.tsx`: a full-width button
+  with the card's words on one line, what it lacks under them and a
+  chevron; `action` beside it and `children` under it are siblings of the
+  button, for the buttons the next stage adds. No list component fitted
+  (`OpenRow` is a tile), so it is local. The "+2" that lived only in a
+  pill's `title` is now written out.
+- **What a card lacks (4, 5)** comes from new facts on `Quality`, still
+  pure: `repeats` (each repeated card with the first one it repeats) and
+  `long` (each long sentence's most words, across its answers, and the
+  limit). A word's row is read off `words`, needs as the data says.
+- **Top three, then "more" (8); untaught words said once (9).**
+  `fixesShown` in `module-quality.ts`: the top three, then any of
+  `unknown`, `both`, `starved-unknown` not among them, then the rest. The
+  `.at-qwarn` box is gone. `reach` still counts the top three only.
+- **Nothing lost when the box went.** Every sentence in `untaught` is
+  claimed by exactly one of those three suggestions; `Fix.untaught` says
+  which entries, by place, so a conversation's two lines under two
+  suggestions are not mixed (tested). One case would have lost some: a
+  suggestion is only made when worth more than 0.05 points, and one
+  untaught sentence among more than about 200 is worth less. Those three
+  are now made whenever they are worth anything. The score is unchanged.
+- **The plan's "Add sentences" case did not arise.** In a module with
+  words and no sentences every word is short, so the words suggestion is
+  already "Use N words in more sentences" and lists them all (tested).
+  The "Add sentences" branch it named, reachable only when a verb's own
+  examples meet every form, now lists the words too.
+- **"nobody teaches" became "the course doesn't teach"**, because the next
+  stage offers the teacher's own card for such a word, which would make
+  "nobody" untrue.
+
+Assumptions the owner did not settle, listed for them to overrule: a "No"
+to a spotted word will not be stored; ready-made sentences are sentence
+cards only; neither an existing card nor a ready-made sentence says which
+module it is in; at most three ready-made sentences per word, then "Show
+N more"; three stages, three releases.
+

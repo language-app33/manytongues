@@ -1,7 +1,7 @@
 /* The teaching screens' own styles, which arrive with them (0.580) — see
    scripts/css-split.mjs. */
 import "./teaching.css";
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
@@ -101,7 +101,7 @@ import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
-import { moduleQuality, FIXES_SHOWN, qualityTone, qualityShown } from "./module-quality.ts";
+import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTAUGHT_FIXES } from "./module-quality.ts";
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
@@ -6613,6 +6613,7 @@ const QUALITY_LEDE =
 /* The picture beside each suggestion: what it asks you to go and add. */
 const FIX_ICON: Record<string, string> = {
   words: "cards", sentences: "add", confirm: "check", unlinked: "edit", unknown: "search", both: "edit",
+  starved: "edit", "starved-unknown": "edit",
   recordings: "mic", pictures: "image", pronunciation: "language", reviewed: "verify",
   repeats: "copy", long: "sort", scene: "group",
 };
@@ -6643,49 +6644,146 @@ function QualityBar({ quality }: { quality: Quality }) {
  * A deck's quality (0.561): the score with a bar and where the top
  * suggestions would take it; the suggestions, each with what to do,
  * why, what it is worth and, where it is about particular cards, those
- * cards to tap (0.563). On a screen of its own since 0.736, each
- * suggestion a row that opens: closed, the rows are compared by their
- * points at a glance; open, one says why and which words. How many more
- * sentences a word needs is in its chip's title, no longer a "+2" on it.
+ * cards to tap (0.563). On a screen of its own since 0.736, a tab since
+ * 0.753, each suggestion a row that opens.
+ *
+ * Since 0.812 (the owner's decisions 4, 5, 6, 8 and 9): open, a
+ * suggestion lists its cards as rows, each saying what that card lacks —
+ * how many sentences a word is in and needs, which of its forms were never
+ * used, how long a sentence is against the limit, and the two cards of a
+ * repeated word together. The top three are shown, then "N more ways to
+ * improve"; a sentence using words the course doesn't teach is always
+ * shown, and the words are said there, once.
  */
+/* One card in a suggestion: the card's words on the left, what it lacks
+   under them, a chevron at the right edge. The whole of it opens the card.
+   `action` sits beside the row and `children` under it, siblings of the
+   button rather than inside it. */
+function QRow({ text, dir, sub, onOpen, action, children }: {
+  text: Node;
+  /* The script's direction, so a sentence too long for the row is cut at
+     its end, not its beginning. */
+  dir?: string;
+  sub?: Node;
+  onOpen: () => void;
+  action?: Node;
+  children?: Node;
+}) {
+  return (
+    <li className="at-qrow">
+      <div className="at-qrowmain">
+        <button type="button" className="at-qrowopen" onClick={onOpen}>
+          <span className="at-qrowtext">
+            <b dir={dir}>{text}</b>
+            {sub ? <small>{sub}</small> : null}
+          </span>
+          <span className="at-qrowgo" aria-hidden="true"><Icon name="chevronRight" size={20} /></span>
+        </button>
+        {action}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/* What a word still lacks (decision 4): "In 1 sentence, needs 2 · form
+   كتب never used". The needs are the data's, never a written 2. */
+function wordLacks(row: Quality["words"][number], say: (t: string) => Node): Node {
+  const [own, ...rest] = row.forms;
+  const parts: Node[] = [];
+  if (own && own.met === 0) parts.push(`In no sentence yet, needs ${own.need}`);
+  else if (own && own.met < own.need) parts.push(`In ${plural(own.met, "sentence")}, needs ${own.need}`);
+  const never = rest.filter((f) => f.met === 0);
+  if (never.length === 1) parts.push(<>form {say(never[0].ar)} never used</>);
+  else if (never.length > 1 && never.length <= 3) {
+    parts.push(<>{never.map((f, i) => <Fragment key={f.ar}>{i ? ", " : ""}{say(f.ar)}</Fragment>)} never used</>);
+  } else if (never.length > 3) parts.push(`${never.length} forms never used`);
+  if (!parts.length) return null;
+  return <>{parts.map((p, i) => <Fragment key={i}>{i ? " · " : ""}{p}</Fragment>)}</>;
+}
+
+/* What every card of a suggestion lacks, where it is the same for each. */
+const LACKS: Record<string, string> = {
+  recordings: "No recording yet",
+  pictures: "No picture yet",
+  pronunciation: "No pronunciation written",
+  reviewed: "Sentences waiting to be checked",
+  unlinked: "Not linked to a word",
+  starved: "Nothing fills its blank",
+};
+
 function ModuleQuality({ quality, cards, lang, onOpenCard }: {
   quality: Quality;
   cards: Card[];
   lang: Partial<Lang>;
   onOpenCard: (id: string) => void;
 }) {
-  /* Which suggestions are open: all closed to begin with. */
+  /* Which suggestions are open, and whether the rest are: all closed to
+     begin with, every time the tab opens. */
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [more, setMore] = useState(false);
   if (quality.score === null) return null;
-  const { fixes, gainOf, reach, tone } = qualityPlan(quality);
+  const { gainOf, reach, tone } = qualityPlan(quality);
   const byId = new Map(cards.map((c) => [String(c.id), c]));
   const rowOf = new Map(quality.words.map((w) => [w.id, w]));
+  const longOf = new Map(quality.long.map((l) => [l.id, l]));
   const script = { fontFamily: lang.fontStack, ...scriptVars(lang as Lang) };
+  const say = (text: string) => <span lang={lang.id} dir={lang.direction} style={script}>{text}</span>;
+  const wordsOf = (id: string) => cardWords(byId.get(id) as Card, lang as Lang);
+  const { top, always, rest } = fixesShown(quality.fixes);
+  const shown = [...top, ...always, ...(more ? rest : [])];
   const toggle = (key: string) => setOpen((was) => {
     const next = new Set(was);
     if (next.has(key)) next.delete(key);
     else next.add(key);
     return next;
   });
+  const rowsOf = (f: Quality["fixes"][number]) => {
+    const ids = (f.cards || []).filter((id) => byId.has(id));
+    if (UNTAUGHT_FIXES.includes(f.key)) {
+      return (f.untaught || []).map((at) => ({ ...quality.untaught[at], at })).filter((u) => byId.has(u.id)).map((u) => (
+        <QRow key={u.at} text={say(u.text)} dir={lang.direction} onOpen={() => onOpenCard(u.id)}
+          sub={<>No card for: {say(u.words.join(", "))}</>} />
+      ));
+    }
+    if (f.key === "repeats") {
+      /* Both cards of each pair, boxed together (decision 5). */
+      return quality.repeats.filter((r) => ids.includes(r.id)).map((r) => (
+        <li className="at-qpair" key={r.id}>
+          <ul className="at-qrows">
+            {[r.of, r.id].filter((id) => byId.has(id)).map((id) => (
+              <QRow key={id} text={wordsOf(id).word} dir={lang.direction} sub={wordsOf(id).meaning} onOpen={() => onOpenCard(id)} />
+            ))}
+          </ul>
+        </li>
+      ));
+    }
+    return ids.map((id) => {
+      const row = f.key === "words" ? rowOf.get(id) : null;
+      const long = f.key === "long" ? longOf.get(id) : null;
+      const sub = row ? wordLacks(row, say)
+        : long ? `${plural(long.words, "word")} · aim for ${long.limit} or fewer`
+        : LACKS[f.key] || null;
+      return <QRow key={id} text={wordsOf(id).word} dir={lang.direction} sub={sub} onOpen={() => onOpenCard(id)} />;
+    });
+  };
   return (
     <>
       <p className={`at-qualityscore ${tone}`}>
         <b>{quality.score}</b> <span>out of 100</span>
       </p>
       <QualityBar quality={quality} />
-      {/* Always shown (0.562): there are at most three, and they are the
-          most useful thing here. */}
-      {fixes.length > 0 && (
+      {shown.length > 0 && (
         <>
               <p className="at-qualityreach">
                 {reach >= 100 ? "These would take it to 100." : `These would take it to about ${reach}.`}
               </p>
               <ul className="at-qfixes">
-                {fixes.map((f) => {
-                  const ids = (f.cards || []).filter((id) => byId.has(id));
+                {shown.map((f) => {
                   const isOpen = open.has(f.key);
+                  const rows = isOpen ? rowsOf(f) : [];
                   return (
-                    <li className={`at-qfix${isOpen ? " open" : ""}`} key={f.key}>
+                    <li className={`at-qfix${isOpen ? " open" : ""}`} key={f.key} data-fix={f.key}>
                       <button type="button" className="at-qfixhead" aria-expanded={isOpen} onClick={() => toggle(f.key)}>
                         <span className="at-qfixico"><Icon name={FIX_ICON[f.key] || "star"} size={20} /></span>
                         <span className="at-qfixtitle">{f.title}</span>
@@ -6695,66 +6793,20 @@ function ModuleQuality({ quality, cards, lang, onOpenCard }: {
                       {isOpen ? (
                       <div className="at-qfixbody">
                         <p className="at-qfixtext">{f.text}</p>
-                        {ids.length ? (
-                          <div className="at-qfixwords">
-                            {ids.map((id) => {
-                              const row = f.key === "words" ? rowOf.get(id) : null;
-                              const owed = row ? row.forms.reduce((t, x) => t + Math.max(0, x.need - x.met), 0) : 0;
-                              return (
-                                <button type="button" className="at-qfixword" key={id} onClick={() => onOpenCard(id)}
-                                  title={owed ? `Needs ${plural(owed, "more sentence")} · open this card` : "Open this card"}>
-                                  <b lang={lang.id} dir={lang.direction} style={script}>
-                                    {cardWords(byId.get(id) as Card, lang as Lang).word}
-                                  </b>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : null}
-                        {ids.length ? <p className="at-qfixhint">Tap one to open it.</p> : null}
+                        {rows.length ? <ul className="at-qrows">{rows}</ul> : null}
                       </div>
                       ) : null}
                     </li>
                   );
                 })}
               </ul>
-        </>
-      )}
-      {/* Every sentence with words no card teaches, in full (0.586). A
-          learner asked to practise a sentence's words on their own before
-          meeting the sentence; this says which sentences cannot be, and
-          which words they are waiting on. The app adds nothing to
-          practise: the teacher decides whether to add the cards or
-          reword the sentence. */}
-      {quality.untaught.length > 0 && (
-        <div className="at-qwarn" role="note">
-          <p className="at-qfixtitle">
-            <Icon name="search" size={18} />{" "}
-            {plural(quality.untaught.length, "sentence")} {quality.untaught.length === 1 ? "has" : "have"} words
-            students can't practise on their own
-          </p>
-          <p className="at-qfixtext">
-            No card in the course teaches these words, so students meet them for the first time inside the sentence. Add a card
-            for each, or reword the sentence.
-          </p>
-          <ul className="at-qwarnlist">
-            {quality.untaught.map((u, i) => (
-              <li key={`${u.id}-${i}`}>
-                <button type="button" className="at-qfixword" onClick={() => onOpenCard(u.id)} title="Open this card">
-                  <b lang={lang.id} dir={lang.direction} style={script}>
-                    {u.text}
-                  </b>
+              {rest.length > 0 && (
+                <button type="button" className="at-qmore" aria-expanded={more} onClick={() => setMore(!more)}>
+                  <span>{more ? "Show fewer" : `${rest.length} more ${rest.length === 1 ? "way" : "ways"} to improve`}</span>
+                  <Icon name={more ? "chevronUp" : "chevronDown"} size={20} />
                 </button>
-                <span className="at-qwarnwords">
-                  {"No card for: "}
-                  <span lang={lang.id} dir={lang.direction} style={script}>
-                    {u.words.join(", ")}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+              )}
+        </>
       )}
     </>
   );

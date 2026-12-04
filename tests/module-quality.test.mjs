@@ -10,7 +10,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moduleQuality, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, wantsSentences } from "../src/module-quality.ts";
+import { moduleQuality, fixesShown, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, wantsSentences } from "../src/module-quality.ts";
 import { LANGUAGES } from "../src/languages.ts";
 import { ALT_SEP } from "../src/answers.ts";
 import { must } from "./helpers.mjs";
@@ -207,7 +207,7 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   near(checkOf(q, "sentences").share, 1 / 3, "only the first is linked and knows all its words");
   const unknown = q.fixes.find((f) => f.key === "unknown");
   assert.ok(unknown);
-  assert.match(unknown.title, /^1 sentence uses words nobody teaches/);
+  assert.match(unknown.title, /^1 sentence uses words the course doesn.t teach/);
   assert.match(unknown.text, /No module in the course has a card for: افتح\./);
   assert.ok(q.fixes.some((f) => f.key === "unlinked"));
 });
@@ -625,4 +625,84 @@ test("one sentence is enough for the score to be shown", () => {
   const open = { id: "q3", lang: "ar-PS", uses: ["q1"], forms: [{ id: "q3", ar: "سكّر الباب", en: "close the door", lat: "sakker il-baab" }] };
   const q = moduleQuality([door, open], { lang: ar, pool: [door, open], known: [door, open] });
   assert.equal(qualityShown(q), true);
+});
+
+/* ---- what the Quality tab says about each card (0.812) ---- */
+
+test("a repeated word names the card it repeats", () => {
+  const word = (/** @type {string} */ id, /** @type {string} */ w, /** @type {string} */ en) =>
+    ({ id, lang: "ar-PS", category: "noun", forms: [{ ar: w, en }] });
+  /* Two doors and a house: the second door repeats the first; the third
+     door repeats the first too, the first card to have the word. */
+  const module = [word("a", "باب", "door"), word("h", "بيت", "house"), word("b", "باب", "door"), word("c", "باب", "door")];
+  const q = moduleQuality(module, { lang: ar, pool: module });
+  assert.deepEqual(q.repeats, [{ id: "b", of: "a" }, { id: "c", of: "a" }]);
+  assert.deepEqual(must(q.fixes.find((f) => f.key === "repeats"), "the repeats fix").cards, ["b", "c"]);
+});
+
+test("a long sentence says how many words it has and the limit; one at the limit is not long", () => {
+  const door = wordCard("door", ["باب"], "noun");
+  /* Arabic's limit is 12: thirteen words is long, twelve is not. A card
+     with two answers is as long as its longer one. */
+  const thirteen = sentenceCard("s13", [Array(5).fill("باب").join(" "), Array(13).fill("باب").join(" ")].join(ALT_SEP), ["door"]);
+  const twelve = sentenceCard("s12", Array(12).fill("باب").join(" "), ["door"]);
+  const module = [door, thirteen, twelve];
+  const q = moduleQuality(module, { lang: ar, pool: module });
+  assert.deepEqual(q.long, [{ id: "s13", words: 13, limit: 12 }]);
+});
+
+test("a module of words and no sentences names every word in its suggestion", () => {
+  const a = wordCard("a", ["باب"], "noun");
+  const b = wordCard("b", ["بيت"], "noun");
+  const q = moduleQuality([a, b], { lang: ar, pool: [a, b] });
+  /* Every word is short of all its sentences, so the words suggestion is
+     "Use 2 words in more sentences" and names both, in module order. */
+  const fix = must(q.fixes.find((f) => f.key === "words"), "the words fix");
+  assert.equal(fix.title, "Use 2 words in more sentences");
+  assert.deepEqual(fix.cards, ["a", "b"]);
+});
+
+test("a sentence with untaught words is always a suggestion, however many sentences the module has", () => {
+  const door = wordCard("door", ["باب"], "noun");
+  /* 250 well-made sentences and one with a word nobody teaches: worth
+     10 × 1/251 ≈ 0.04 points, under the 0.05 other suggestions need. */
+  const good = Array.from({ length: 250 }, (_, i) => sentenceCard(`g${i}`, "باب باب", ["door"]));
+  const odd = sentenceCard("odd", "باب زمرد", ["door"]);
+  const module = [door, ...good, odd];
+  const q = moduleQuality(module, { lang: ar, pool: module });
+  const fix = must(q.fixes.find((f) => f.key === "unknown"), "the untaught fix");
+  assert.ok(fix.gain < 0.05);
+  assert.deepEqual(fix.cards, ["odd"]);
+  assert.deepEqual(q.untaught.map((u) => u.id), ["odd"]);
+  assert.deepEqual(fix.untaught, [0]);
+});
+
+test("every sentence with untaught words is claimed by exactly one suggestion that lists it", () => {
+  const door = wordCard("door", ["باب"], "noun");
+  /* Linked with an untaught word: "unknown". Unlinked with one: "both".
+     A conversation with one line of each: two entries with one id. */
+  const linked = sentenceCard("linked", "باب زمرد", ["door"]);
+  const loose = sentenceCard("loose", "باب ياقوت", []);
+  const scene = { id: "sc", lang: "ar-PS", speakers: ["A", "B"],
+    lines: [{ ar: "باب عقيق", en: "x", who: 0, uses: ["door"] }, { ar: "باب مرجان", en: "y", who: 1 }] };
+  const module = [door, linked, loose, scene];
+  const q = moduleQuality(module, { lang: ar, pool: module });
+  const under = (/** @type {number} */ at) => q.fixes.filter((f) => (f.untaught || []).includes(at));
+  assert.deepEqual(q.untaught.map((u, at) => [u.id, under(at).map((f) => f.key).join()]),
+    [["linked", "unknown"], ["loose", "both"], ["sc", "unknown"], ["sc", "both"]]);
+  for (const [at, u] of q.untaught.entries()) {
+    assert.ok(must(under(at)[0], "its suggestion").cards?.includes(u.id), `${u.id} is among its suggestion's cards`);
+  }
+});
+
+test("the tab shows the top three, then words the course doesn't teach, then the rest behind More", () => {
+  const fix = (/** @type {string} */ key, /** @type {number} */ gain) => ({ key, gain, title: key, text: "" });
+  const fixes = [fix("words", 40), fix("confirm", 10), fix("recordings", 5), fix("pictures", 4),
+    fix("both", 2), fix("long", 1), fix("unknown", 0.04)];
+  const { top, always, rest } = fixesShown(fixes);
+  assert.deepEqual(top.map((f) => f.key), ["words", "confirm", "recordings"]);
+  assert.deepEqual(always.map((f) => f.key), ["both", "unknown"], "outranked, and shown all the same");
+  assert.deepEqual(rest.map((f) => f.key), ["pictures", "long"], "in the same order, most points first");
+  const inTop = fixesShown([fix("unknown", 9), fix("words", 5)]);
+  assert.deepEqual([inTop.top.length, inTop.always.length, inTop.rest.length], [2, 0, 0], "never shown twice");
 });

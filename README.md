@@ -1163,8 +1163,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   about students. The sentences a blank makes are the list review already
   works out, and finding unknown words in a sentence goes through `keyed` on
   the language's context, a lookup rather than a comparison per word, which
-  is what lets every deck in the list be scored at once. Tests:
-  `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality (0.461)".
+  is what lets every deck in the list be scored at once. A module's
+  Quality tab shows the three suggestions worth most, any about words the
+  course doesn't teach, and the rest behind "more"; opened, each lists its
+  cards as rows saying what each lacks (0.812). Tests:
+  `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
+  (0.461)" and "The Quality tab says what each card is missing (0.812)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,

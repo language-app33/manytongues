@@ -8,6 +8,40 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.812 — 4 December 2026
+
+**A module's Quality tab now says exactly what each card is missing.**
+
+- **Cards as rows, not bubbles.** Open a suggestion and its cards are
+  listed one under another, each a full-width row you tap to open the
+  card. Back brings you to the same place on the Quality tab.
+- **Each row says what that card lacks.** A word that needs sentences
+  says "In 1 sentence, needs 2" or "In no sentence yet, needs 2", and
+  names any of its forms never used in a sentence ("form كتب never
+  used"). A long sentence says "15 words · aim for 12 or fewer". A
+  repeated word shows both of its cards together, each with its meaning,
+  so you can see which two to merge. Others say "No recording yet", "No
+  picture yet" and so on.
+- **The three suggestions worth most, then the rest.** Under them, "5
+  more ways to improve" opens all the others, most points first; "Show
+  fewer" folds them away again. It starts folded every time.
+- **Words the course doesn't teach are said once.** The grey box of
+  sentences under the suggestions is gone. Instead the suggestion about
+  those sentences is always shown, even when other suggestions are worth
+  more, and opened it lists every sentence with the words that have no
+  card. Its title now reads "… use words the course doesn't teach".
+- **Unchanged:** the score itself, for every module, and what the top
+  three suggestions are.
+
+To check by hand, on beta: open a module with a few words and sentences,
+then its Quality tab. Open "Use … words in more sentences" and see each
+word on its own row saying how many sentences it is in and needs; tap one
+and come back. Tap "… more ways to improve" and see the rest. In a module
+with a sentence using a word no card teaches, see that suggestion even if
+it is fourth, and the word named under the sentence. Try it on a phone
+with an Arabic module: a long sentence should be cut at its end, not its
+beginning.
+
 ## 0.811 — 3 December 2026
 
 **A wrong answer is marked only where you wrote it; the right answer

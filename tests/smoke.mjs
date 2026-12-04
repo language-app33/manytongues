@@ -10376,24 +10376,40 @@ const openPronounTables = async () => {
           !must(qSheet(), "quality").querySelector(".at-qfixes .at-qfixtext, .at-qfixes .at-qfixword") &&
           heads().every((h) => !!h.querySelector(".at-qfixico") && !!h.querySelector(".at-qfixtitle") && /^\+\d+points$/.test(((h.querySelector(".at-qfixgain") || {}).textContent || "").trim())),
         heads().map((h) => `${h.getAttribute("aria-expanded")} ${(h.textContent || "").trim()}`).join(" | "));
+      /* Since 0.812 (the owner's 8 and 9): the top three, then any about
+         words the course doesn't teach, then "N more ways to improve";
+         and no box of untaught words under them. */
+      const UNTAUGHT = ["unknown", "both", "starved-unknown"];
+      const keysNow = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfix")].map((li) => li.getAttribute("data-fix") || "");
+      const moreBtn = () => must(qSheet(), "quality").querySelector("button.at-qmore");
+      check("and the top three are shown, with only words the course doesn't teach after them, and no box of them",
+        keysNow().length >= 1 && keysNow().slice(3).every((k) => UNTAUGHT.includes(k)) &&
+          !must(qSheet(), "quality").querySelector(".at-qwarn, .at-qfixword"),
+        keysNow().join(", "));
       const withWords = heads().find((h) => /sentence/i.test(h.textContent || "")) || heads()[0];
       click(withWords);
       await sleep(150);
-      const chips = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfixes .at-qfixword")];
-      check("pressing one opens it: what to do, and its words, with no count on them",
+      const rows = () => [...must(qSheet(), "quality").querySelectorAll(".at-qfixes .at-qrow button.at-qrowopen")];
+      check("pressing one opens it: what to do, and its cards as rows, each with a chevron",
         withWords.getAttribute("aria-expanded") === "true" && !!must(qSheet(), "quality").querySelector(".at-qfixtext") &&
-          chips().every((c) => !/\+/.test(c.textContent || "") && !c.querySelector("i")) &&
-          ![...must(qSheet(), "quality").querySelectorAll(".at-qfixhint")].some((h) => /The number is/.test(h.textContent || "")),
-        `${withWords.getAttribute("aria-expanded")} · ${chips().map((c) => c.textContent).join(", ")}`);
-      if (chips().length) {
+          rows().length > 0 && rows().every((r) => !!r.querySelector(".at-qrowgo svg") && !r.hasAttribute("title")),
+        `${withWords.getAttribute("aria-expanded")} · ${rows().map((r) => r.textContent).join(" | ")}`);
+      check("and a word's row says what it lacks, with the needs from the data",
+        (() => {
+          const words = must(qSheet(), "quality").querySelector('.at-qfix[data-fix="words"]');
+          if (!words || words.querySelector(".at-qfixhead")?.getAttribute("aria-expanded") !== "true") return true;
+          return [...words.querySelectorAll(".at-qrowtext small")].every((s) => /needs \d|never used/.test(s.textContent || ""));
+        })(),
+        [...must(qSheet(), "quality").querySelectorAll(".at-qrowtext small")].map((s) => s.textContent).join(" | "));
+      if (rows().length) {
         const topTitle = () => {
           const t = [...document.querySelectorAll(".at-screen")].pop();
           return ((t && t.querySelector(".at-screenhead h2")) || {}).textContent || "";
         };
-        const word = (chips()[0].textContent || "").trim();
-        click(chips()[0]);
+        const word = (rows()[0].textContent || "").trim();
+        click(rows()[0]);
         await sleep(300);
-        check("and pressing a word opens that card, over the module",
+        check("and pressing a row opens that card, over the module",
           topTitle().trim() !== "Lesson 1" && /^Card/.test(topTitle().trim()),
           `${word} · on top: ${topTitle() || "(none)"}`);
         click([...document.querySelectorAll(".at-screen .at-back")].pop());
@@ -10401,6 +10417,18 @@ const openPronounTables = async () => {
         check("and Back from the card returns to the module with the Quality tab still open",
           topTitle().trim() === "Lesson 1" && tabOn().trim() === "Quality" && !!qSheet(),
           `${topTitle() || "(none)"} · on ${tabOn() || "(none)"}`);
+      }
+      if (moreBtn()) {
+        const before = keysNow().length;
+        const said = (must(moreBtn(), "more").textContent || "").trim();
+        click(moreBtn());
+        await sleep(150);
+        check("and \"N more ways to improve\" shows the rest, and then reads Show fewer",
+          new RegExp(`^${keysNow().length - before} more ways? to improve$`).test(said) &&
+            /^Show fewer$/.test((must(moreBtn(), "more").textContent || "").trim()),
+          `${said} · ${before} → ${keysNow().length}`);
+        click(moreBtn());
+        await sleep(150);
       }
       click(tabsNow().length ? [...must(strip(), "tabs").querySelectorAll('[role="tab"]')][0] : null);
       await sleep(300);

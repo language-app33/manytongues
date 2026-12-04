@@ -106,6 +106,10 @@ export interface Fix {
   /** The cards it is about, worst first, where it is about particular ones
       (0.561): the words that need sentences, the words without a picture. */
   cards?: string[];
+  /** For a suggestion about words the course doesn't teach (0.812): which
+      entries of Quality's `untaught` it claims, by their place in that
+      list. Each entry is claimed by exactly one suggestion. */
+  untaught?: number[];
 }
 
 export interface Quality {
@@ -121,8 +125,18 @@ export interface Quality {
   /** Every sentence that uses words no card in the course teaches, with
       those words (0.586): a warning shown in full beside the score, not
       only when it is among the suggestions worth most. A learner asked to
-      practise each word on its own before meeting it in a sentence. */
+      practise each word on its own before meeting it in a sentence. Since
+      0.812 shown under the suggestion that claims it (Fix's `untaught`):
+      one entry per sentence, so a conversation can have several with the
+      same `id`. */
   untaught: { id: string; text: string; words: string[] }[];
+  /** Each word card that repeats an earlier one, with the earlier card it
+      repeats (the first in the module to have the same word and meaning):
+      the Quality tab shows the pair. */
+  repeats: { id: string; of: string }[];
+  /** Each sentence over the limit, with its most words (across the ways
+      it is written) and the limit, for "15 words · aim for 12 or fewer". */
+  long: { id: string; words: number; limit: number }[];
 }
 
 export interface QualityOptions {
@@ -137,7 +151,9 @@ export interface QualityOptions {
   partsOf?: (card: Held) => PartSentences[];
   /** A sentence card a conversation's line was picked from. */
   cardById?: (id: string) => Held | undefined;
-  /** Also offer the links nobody has confirmed — slower, so for one deck. */
+  /** For the one module whose page is open: also offer the links nobody
+      has confirmed, and anything else that reads more than the module's
+      own cards. Slower, so never for the list of every module. */
   pending?: boolean;
 }
 
@@ -515,19 +531,23 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const unreviewed = reviewing.filter((c) => toReview(stateFrom(c, parts.get(String(c.id)) || [])));
   /* A card is a repeat when an earlier one shares an answer and a meaning
      with it — any of each, where a card accepts several. */
-  const seenWords: Set<string> = new Set();
+  /* Each key, with the first card that had it: the card a repeat repeats. */
+  const seenWords: Map<string, string> = new Map();
   let repeats = 0;
   const repeated: string[] = [];
+  const repeatPairs: { id: string; of: string }[] = [];
   for (const c of words) {
     const w = wordOf(c);
     const keys = answersIn(w.ar).flatMap((a) =>
       splitForms(String(w.en || "")).map((e) => `${a}|${e.toLowerCase()}`));
     if (!keys.length) keys.push(`${trim(w.ar)}|${trim(w.en).toLowerCase()}`);
-    if (keys.some((k) => seenWords.has(k))) {
+    const first = keys.find((k) => seenWords.has(k));
+    if (first) {
       repeats++;
       repeated.push(String(c.id));
+      repeatPairs.push({ id: String(c.id), of: seenWords.get(first) as string });
     }
-    for (const k of keys) seenWords.add(k);
+    for (const k of keys) if (!seenWords.has(k)) seenWords.set(k, String(c.id));
   }
   const longest = lang ? longSentenceOf(lang) : 12;
   const long = said.filter((s) => lang && s.texts.some((t) => wordCount(t, lang) > longest));
@@ -545,7 +565,10 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     { key: "scene", weight: SCENE_POINTS, share: scenes.length ? 1 : 0, applies: true },
   ];
 
-  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [] };
+  const longRows = lang
+    ? long.map((s) => ({ id: String(s.card.id), words: Math.max(...s.texts.map((t) => wordCount(t, lang))), limit: longest }))
+    : [];
+  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [], repeats: repeatPairs, long: longRows };
   if (!words.length && !said.length) return empty;
 
   /* The conversation is worth its 5 whatever else applies; the points of a
@@ -562,8 +585,13 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
 
   /* ---- what would raise it ---- */
   const fixes: Fix[] = [];
+  /* A sentence using words the course doesn't teach is always offered,
+     however little mending it would add: the Quality tab says those
+     words there and nowhere else, so a module of hundreds of sentences
+     must not lose them (0.812). The points are unchanged. */
+  const always = new Set(["unknown", "both", "starved-unknown"]);
   const add = (key: string, gain: number, title: string, text: string, cards?: string[]) => {
-    if (gain > 0.05) fixes.push({ key, gain, title, text, ...(cards && cards.length ? { cards: [...new Set(cards)] } : null) });
+    if (gain > (always.has(key) ? 0 : 0.05)) fixes.push({ key, gain, title, text, ...(cards && cards.length ? { cards: [...new Set(cards)] } : null) });
   };
   const idsOf = (list: Said[]) => list.map((x) => String(x.card.id));
   if (short.length) {
@@ -574,7 +602,8 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       short.slice().sort((a, b) => a.share - b.share).map((w) => w.id));
   } else if (!said.length && words.length) {
     add("words", worth("words"), "Add sentences",
-      "None of this module's words appear in a sentence yet, so they can't be practised in context.");
+      "None of this module's words appear in a sentence yet, so they can't be practised in context.",
+      words.map((c) => String(c.id)));
   }
   /* Links the app can see and nobody has confirmed: worth what confirming
      them all would add. Only where asked for — it reads every word of the
@@ -613,7 +642,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     if (onlyStrange.length) {
       const n = onlyStrange.length;
       add("unknown", worth("sentences") * (n / said.length),
-        `${count(n, "sentence")} ${verb(n, "uses", "use")} words nobody teaches`,
+        `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
         `No module in the course has a card for: ${sampleOf(onlyStrange)}. Add cards for them, or reword the ${n === 1 ? "sentence" : "sentences"}.`,
         idsOf(onlyStrange));
     }
@@ -671,7 +700,29 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   fixes.sort((a, b) => b.gain - a.gain);
 
   const untaught = strange.map((x) => ({ id: String(x.card.id), text: x.texts[0] || "", words: unknownOf(x) }));
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught };
+  /* Which suggestion says each of them (0.812): the one whose sentences
+     it is among. */
+  const claims: [string, Said[]][] = [["unknown", onlyStrange], ["both", both], ["starved-unknown", starvedStrange]];
+  for (const fix of fixes) {
+    const list = (claims.find(([key]) => key === fix.key) || [])[1];
+    if (list) fix.untaught = strange.map((x, at) => (list.includes(x) ? at : -1)).filter((at) => at >= 0);
+  }
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows };
+}
+
+/** Suggestions about words the course doesn't teach: always shown. */
+export const UNTAUGHT_FIXES = ["unknown", "both", "starved-unknown"];
+
+/** Which suggestions the Quality tab shows (0.812, the owner's decisions
+    8 and 9): the top three; then any about words the course doesn't
+    teach that are not among them, since those words are said nowhere
+    else; and the rest, in the same order, behind "N more ways to
+    improve". */
+export function fixesShown(fixes: Fix[]): { top: Fix[]; always: Fix[]; rest: Fix[] } {
+  const top = fixes.slice(0, FIXES_SHOWN);
+  const always = fixes.filter((f) => UNTAUGHT_FIXES.includes(f.key) && !top.includes(f));
+  const rest = fixes.filter((f) => !top.includes(f) && !always.includes(f));
+  return { top, always, rest };
 }
 
 /** Whether a module has enough in it for its score to be shown:
