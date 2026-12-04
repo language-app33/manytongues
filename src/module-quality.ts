@@ -143,6 +143,13 @@ export interface Quality {
       of its forms and would count if added — those holding a form it still
       lacks first, then those with no untaught word, then shortest first. */
   ready: Record<string, string[]>;
+  /** With `pending` (0.814): each word of the module the app spotted in a
+      sentence of it, unconfirmed — the sentence's card, the line where it
+      is a line of a conversation (null for a sentence card), the first of
+      its texts the word was found in, the word's card and the form found.
+      One per sentence and word, as many as the "Confirm" suggestion
+      counts. */
+  spotted: { cardId: string; line: number | null; text: string; wordId: string; form: string }[];
 }
 
 export interface QualityOptions {
@@ -605,7 +612,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const longRows = lang
     ? long.map((s) => ({ id: String(s.card.id), words: Math.max(...s.texts.map((t) => wordCount(t, lang))), limit: longest }))
     : [];
-  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [], repeats: repeatPairs, long: longRows, ready: {} };
+  const empty = { score: null, checks, fixes: [], words: wordRows, untaught: [], repeats: repeatPairs, long: longRows, ready: {}, spotted: [] };
   if (!words.length && !said.length) return empty;
 
   /* The conversation is worth its 5 whatever else applies; the points of a
@@ -646,6 +653,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
      them all would add. Only where asked for — it reads every word of the
      deck against every sentence, which is for one deck's page and not for
      the list of all of them. */
+  const spotted: Quality["spotted"] = [];
   if (options.pending && supportsContext(lang) && said.length && words.length) {
     const more: typeof met = new Map([...met].map(([id, m]) => [id, new Map([...m].map(([ar, set]) => [ar, new Set(set)]))]));
     let n = 0;
@@ -653,9 +661,13 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       for (const card of words) {
         const id = String(card.id);
         if (s.uses.includes(id) || s.card.id === card.id) continue;
-        const found = s.texts.map((t) => formIn(t, toMeet.get(id) || [], lang)).filter((f) => !!f);
+        const each = s.texts.map((t) => formIn(t, toMeet.get(id) || [], lang));
+        const found = each.filter((f) => !!f);
         if (!found.length) continue;
         n++;
+        const first = each.findIndex((f) => !!f);
+        const line = s.key.includes("#") ? Number(s.key.slice(s.key.indexOf("#") + 1)) : null;
+        spotted.push({ cardId: String(s.card.id), line, text: s.texts[first], wordId: id, form: found[0].ar });
         const into = more.get(id) || new Map();
         for (const f of found) into.set(f.ar, (into.get(f.ar) || new Set()).add(s.key));
         more.set(id, into);
@@ -664,7 +676,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     if (n) {
       add("confirm", worth("words") * (mean(rowsFrom(more)) - mean(wordRows)),
         `Confirm ${count(n, "word")} found in a sentence`,
-        `The app spotted ${n === 1 ? "a word" : "words"} of this module inside a sentence. Confirm ${n === 1 ? "it" : "them"} on the In context tab so ${n === 1 ? "it counts" : "they count"}.`);
+        "The app spotted words of this module inside a sentence. Say whether each is right.");
     }
   }
   if (said.length) {
@@ -809,7 +821,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       if (hits.length) ready[row.id] = hits.map((h) => h.id);
     }
   }
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready };
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted };
 }
 
 /** Suggestions about words the course doesn't teach: always shown. */

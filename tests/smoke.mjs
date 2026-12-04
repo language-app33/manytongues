@@ -15656,6 +15656,11 @@ const openPronounTables = async () => {
        not publish the change. */
     word("kqwant", ["بدي"], "verb", ["dx"], { pending: { forms: [{ ar: "بدي", en: "I want (new)", lat: "x" }] } }),
     sentence("kqready", "عندي كتب", "I have books", [], ["dx"]),
+    /* A conversation whose second line holds the word's plural, and a
+       sentence holding the word, neither linked: two words spotted. */
+    { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
+      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
+    sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
   ];
   qualityTeacher = true;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -15753,6 +15758,44 @@ const openPronounTables = async () => {
     !!writeFor && ticked().some((t) => t.includes(writeFor.trim())) && !new RegExp(writeFor.trim()).test(
       [...must(editor(), "editor").querySelectorAll('[dir="rtl"] input, input[dir="rtl"], textarea[dir="rtl"]')].map((i) => /** @type {any} */ (i).value).join("")),
     `${writeFor} · ${ticked().join(" | ") || "(nothing ticked)"}`);
+  /* Spotted words, confirmed in place (0.814, the owner's 7). */
+  click(must(editor(), "editor").querySelector(".at-back"));
+  await sleep(400);
+  clickNamed(/^Discard/);
+  await sleep(400);
+  await openFix("confirm");
+  const spots = () => fixOf("confirm") ? [...must(fixOf("confirm"), "confirm").querySelectorAll(".at-qrows > .at-qrow")] : [];
+  const spotOf = (/** @type {RegExp} */ re) => spots().find((x) => re.test((x.textContent || "").trim())) || null;
+  check("the spotted words are listed, each with its sentence, Practises …? and Yes and No",
+    !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
+      /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
+    spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
+  const saves0 = qualitySaves.length;
+  click(btn(spotOf(/^شفت كتاب/), /^No$/));
+  await sleep(300);
+  check("No takes the row away and stores nothing",
+    !spotOf(/^شفت كتاب/) && qualitySaves.length === saves0, `${qualitySaves.length - saves0} saves`);
+  const scoreWas = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
+  click(btn(spotOf(/^كتب كتير/), /^Yes$/));
+  await sleep(900);
+  const yes = qualitySaves[saves0] || {};
+  const yesLines = ((yes.card || {}).lines || []);
+  check("Yes stores the link on the conversation's line, as the In context tab does",
+    (yes.card || {}).id === "kqscene" && (yesLines[1] && yesLines[1].uses || []).includes("kqbook") && !(yesLines[0] && (yesLines[0].uses || []).length) &&
+      JSON.stringify(yes.touched) === '["lines"]',
+    JSON.stringify({ id: (yes.card || {}).id, touched: yes.touched, lines: yesLines.map((/** @type {any} */ l) => l.uses || []) }));
+  await openFix("confirm");
+  check("and the row goes", !spotOf(/^كتب كتير/), spots().map((x) => (x.textContent || "").trim()).join(" | "));
+  /* The book had all it needs already, so that link added nothing; the
+     word just added to the module has no sentence yet, and one does. */
+  click(btn(spotOf(/^بدي كتاب.*Practises بدي/), /^Yes$/));
+  await sleep(900);
+  await openFix("confirm");
+  const scoreNow = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
+  check("and Yes for a word short of sentences raises the score",
+    !spotOf(/^بدي كتاب.*Practises بدي/) && Number(scoreNow) > Number(scoreWas) &&
+      ((qualitySaves.at(-1) || {}).card || {}).id === "kqs1" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqwant"),
+    `${scoreWas} → ${scoreNow}`);
   r.unmount();
   host.remove();
   qualityTeacher = false;

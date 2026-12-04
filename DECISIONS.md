@@ -11110,3 +11110,18 @@ unchanged.
   as a sibling of its button, and wraps it under the row on a narrow
   phone. Every button is off while a save is under way.
 
+## Spotted words are confirmed on the Quality tab (0.814)
+
+The last of the three releases for the owner's December decisions (7).
+`spotted` on Quality, worked out in the loop that already counted the
+"Confirm" suggestion, so the rows and the title cannot disagree: one per
+sentence and word, with the line of a conversation where it is one. Yes is
+`linkWord` in TeachSpace, the In context tab's handler lifted out
+unchanged and called from both places, so the link and its message are
+the same. No is component state (`refused`), stored nowhere and not
+counted out of the title or the points (assumption A): storing it would
+need new saved data and the In context tab to honour it. The found word
+is not bolded inside the sentence: `findWordSpan` gives a span in words,
+not letters, and mapping it back through a right-to-left sentence was more
+than the plan allowed for.
+

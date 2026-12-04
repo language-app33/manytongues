@@ -6725,7 +6725,7 @@ const LACKS: Record<string, string> = {
   starved: "Nothing fills its blank",
 };
 
-function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCard, onWriteSentence }: {
+function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCard, onWriteSentence, onConfirm }: {
   quality: Quality;
   /** Every card of the teacher's, so a card outside the module can be
       named and opened (0.813). */
@@ -6743,11 +6743,17 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
   onMakeCard: (text: string) => void;
   /** A new sentence card in this module, already linked to the word. */
   onWriteSentence: (wordId: string) => void;
+  /** Yes to a word the app spotted in a sentence (0.814): what confirming
+      it on the In context tab does. */
+  onConfirm: (spot: Quality["spotted"][number]) => void;
 }) {
   /* Which suggestions are open, and whether the rest are: all closed to
      begin with, every time the tab opens. */
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [more, setMore] = useState(false);
+  /* The spotted words answered No (0.814): hidden until the module's page
+     is left, and stored nowhere (assumption A). */
+  const [refused, setRefused] = useState<Set<string>>(() => new Set());
   /* The words whose ready-made sentences are all shown. */
   const [allReady, setAllReady] = useState<Set<string>>(() => new Set());
   if (quality.score === null) return null;
@@ -6794,6 +6800,21 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
             })}
           </ul>
         </QRow>
+      ));
+    }
+    if (f.key === "confirm") {
+      /* Each sentence and the word spotted in it, with Yes and No
+         (decision 7). */
+      const keyOf = (x: Quality["spotted"][number]) => `${x.cardId}|${x.line}|${x.wordId}`;
+      return (quality.spotted || []).filter((x) => byId.has(x.cardId) && byId.has(x.wordId) && !refused.has(keyOf(x))).map((x) => (
+        <QRow key={keyOf(x)} text={say(x.text)} dir={lang.direction} onOpen={() => onOpenCard(x.cardId)}
+          sub={<>Practises {wordsOf(x.wordId).word}?</>}
+          action={
+            <span className="at-qyesno">
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => onConfirm(x)}>Yes</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRefused((was) => new Set(was).add(keyOf(x)))}>No</Button>
+            </span>
+          } />
       ));
     }
     if (f.key === "repeats") {
@@ -9644,6 +9665,37 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       ? { touched: touchedBy(card, modules), decksWere: card.decks || [] }
       : { personal: mineSide });
   };
+  /* Confirm that a sentence practises a word (0.814: one function for the
+     In context tab and the Quality tab's Yes). */
+  const linkWord = (card: Card, word: { id: string, ar: string, en: string }, line: number | null) =>
+    run(
+      async () => {
+        /* A link belongs where the words are. On a phrase card
+           that is the card; on a conversation it is the turn
+           that says them, because a scene has no text of its
+           own and the session builder reads a line's own
+           `uses` to know what it teaches. */
+        const add = (had: string[] | undefined) => [
+          ...new Set((had || []).concat([word.id])),
+        ];
+        absorbSaved(
+          await saveNamed(
+            line === null
+              ? { ...card, uses: add(card.uses) }
+              : {
+                  ...card,
+                  lines: linesOf(card).map((l: any, at: number) =>
+                    at === line ? { ...l, uses: add(l.uses) } : l
+                  ),
+                },
+            card.decks || []
+          )
+        );
+        return { word, line };
+      },
+      (r: any) =>
+        `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
+    );
   const sendOrKeep = useCallback(async (given0: Partial<Card>, modules: string[], given: API.SaveExtra = {}) => {
     /* Its offline pictures and recordings first; if they cannot go, the
        card is kept with them (0.659). */
@@ -12130,7 +12182,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                   onWriteSentence={(wordId) => setEditing({
                     card: null, decks: [d.id], lang: (langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]).id,
                     making: "sentence", draft: { uses: [wordId] }, opened: Date.now(),
-                  })} />
+                  })}
+                  onConfirm={(x) => {
+                    const card = cards.find((c) => String(c.id) === x.cardId);
+                    const word = cards.find((c) => String(c.id) === x.wordId);
+                    if (!card || !word) return;
+                    const lead = leadOf(word);
+                    void linkWord(card, { id: String(word.id), ar: lead.ar || "", en: lead.en || "" }, x.line);
+                  }} />
               </div>
             )}
             </>)} />
@@ -12835,36 +12894,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               languages={taughtOn}
               langOfCard={langOfCard}
               busy={busy}
-              onLink={(card, word, line) =>
-                run(
-                  async () => {
-                    /* A link belongs where the words are. On a phrase card
-                       that is the card; on a conversation it is the turn
-                       that says them, because a scene has no text of its
-                       own and the session builder reads a line's own
-                       `uses` to know what it teaches. */
-                    const add = (had: string[] | undefined) => [
-                      ...new Set((had || []).concat([word.id])),
-                    ];
-                    absorbSaved(
-                      await saveNamed(
-                        line === null
-                          ? { ...card, uses: add(card.uses) }
-                          : {
-                              ...card,
-                              lines: linesOf(card).map((l: any, at: number) =>
-                                at === line ? { ...l, uses: add(l.uses) } : l
-                              ),
-                            },
-                        card.decks || []
-                      )
-                    );
-                    return { word, line };
-                  },
-                  (r: any) =>
-                    `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
-                )
-              }
+              onLink={linkWord}
               onAddWord={(text, lang) =>
                 setEditing({ card: null, decks: [], lang: lang.id, draft: { ar: text } })
               }

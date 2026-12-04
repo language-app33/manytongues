@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.814 — 4 December 2026
+
+**Confirm the words the app spotted, right on the Quality tab.**
+
+- **"Confirm N words found in a sentence"** now opens to one row per
+  sentence and word: the sentence, "Practises كتاب?" under it, and **Yes**
+  or **No**. It used to send you to the In context tab.
+- **Yes** links the word to the sentence exactly as the In context tab
+  does (on the line itself, for a conversation). The row goes and the
+  score rises.
+- **No** hides the row until you leave the module. It is not remembered:
+  come back and the app will ask again.
+- Tapping the sentence opens its card.
+
+To check by hand, on beta: in a module where a sentence uses one of its
+words without being linked to it, open Quality, open "Confirm … words",
+press Yes on one and see the row go and the score rise; press No on
+another and see it go; leave the module and come back to see it asked
+again.
+
 ## 0.813 — 4 December 2026
 
 **The Quality tab offers what you already have, and starts the card you

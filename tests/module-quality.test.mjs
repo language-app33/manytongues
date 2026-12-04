@@ -770,3 +770,26 @@ test("reading 2,000 of the teacher's cards for the open module stays quick", () 
   assert.ok(ms < 1500, `${Math.round(ms)} ms`);
   console.log(`# reading 2,000 cards for the Quality tab: ${Math.round(ms)} ms`);
 });
+
+/* ---- spotted words, confirmed in place (0.814) ---- */
+
+test("each word spotted in a sentence is listed once, as many as the suggestion counts; a confirmed one is not", () => {
+  const book = wordCard("book", ["كتاب", "كتب"], "noun");
+  const door = wordCard("door", ["باب"], "noun");
+  /* s1: book confirmed, door spotted. s2: book spotted (as its plural) in
+     the second of two answers. A conversation: door spotted in line 1. */
+  const s1 = sentenceCard("s1", "كتاب باب", ["book"]);
+  const s2 = sentenceCard("s2", ["هاد قلم", "هاي كتب"].join(ALT_SEP), []);
+  const scene = { id: "sc", lang: "ar-PS", speakers: ["A", "B"], lines: [{ ar: "مرحبا", en: "hi", who: 0 }, { ar: "سكّر الباب", en: "shut the door", who: 1 }] };
+  const module = [book, door, s1, s2, scene];
+  const q = moduleQuality(module, { lang: ar, pool: module, pending: true });
+  assert.deepEqual(q.spotted, [
+    { cardId: "s1", line: null, text: "كتاب باب", wordId: "door", form: "باب" },
+    { cardId: "s2", line: null, text: "هاي كتب", wordId: "book", form: "كتب" },
+    { cardId: "sc", line: 1, text: "سكّر الباب", wordId: "door", form: "باب" },
+  ]);
+  const fix = must(q.fixes.find((f) => f.key === "confirm"), "the confirm fix");
+  assert.match(fix.title, /^Confirm 3 words found in a sentence/);
+  assert.equal(fix.text, "The app spotted words of this module inside a sentence. Say whether each is right.");
+  assert.deepEqual(moduleQuality(module, { lang: ar, pool: module }).spotted, [], "only for the open module");
+});

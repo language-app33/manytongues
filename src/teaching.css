@@ -417,6 +417,8 @@
 /* What can be done about a row (0.813): beside it, or on a line of its
    own under it where the row is too narrow; never inside its button. */
 .at-qrowact { flex:none; display:flex; justify-content:flex-end; margin-inline-start:auto; padding:4px 0; }
+/* Yes and No to a spotted word (0.814), side by side. */
+.at-qyesno { display:flex; gap:6px; }
 /* Rows under a row: the words of a sentence, a word's ready sentences. */
 .at-qrows.at-qsub { margin:0 0 8px 12px; padding-inline-start:10px; border-top:0; border-inline-start:2px solid var(--line); }
 .at-qsub .at-qrow:last-child { border-bottom:0; }

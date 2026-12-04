@@ -1168,10 +1168,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   course doesn't teach, and the rest behind "more"; opened, each lists its
   cards as rows saying what each lacks (0.812), with the teacher's own
   card to add for an untaught word, Make a card, Write a sentence, and
-  their sentences elsewhere that would count (0.813). Tests:
+  their sentences elsewhere that would count (0.813), and Yes or No to
+  each word the app spotted in a sentence (0.814). Tests:
   `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
   (0.461)", "The Quality tab says what each card is missing (0.812)" and
-  "The Quality tab uses what the teacher already has (0.813)".
+  "The Quality tab uses what the teacher already has (0.813)", "Spotted
+  words are confirmed on the Quality tab (0.814)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,
