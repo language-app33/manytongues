@@ -1074,12 +1074,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   sentence is cleared (`sentencesCleared` in `quietUnits`), and the
   progress a text made before 0.434 is handed down to its sentences once
   (`carryToSentences`). A sentence not yet met waits until its words
-  are known — every word card found in it (eight in ten until 0.819), each
+  are known — every word card found in it (eight in ten until 0.820), each
   with the bottom of its own ladder cleared (`sentenceWaits`, matched by
   `sentenceWords` in `src/sentence-words.ts`), in a text begun before as
   much as a new one, since progress handed down is not practice
   (`practisedAlone`); a word with no card, or whose card is never asked on
-  its own, is not counted. Since 0.819 a conversation's lines and a phrase
+  its own, is not counted. Since 0.820 a conversation's lines and a phrase
   or sentence card wait the same way, the whole conversation with any of
   its lines, and so do the example sentences a word is shown in
   (`knownContexts`): those whose other words are known. The editor lists the words with no card under each sentence, with a
@@ -1185,7 +1185,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   "The Quality tab uses what the teacher already has (0.813)", "Spotted
   words are confirmed on the Quality tab (0.814)", "Following a Quality
   suggestion never lowers the score (0.816)", "The score after a review
-  against the research, and sentences that wait for their words (0.819)".
+  against the research, and sentences that wait for their words (0.820)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,

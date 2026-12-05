@@ -1555,7 +1555,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
   images: string[];
   onChange: (next: string[]) => void;
   onClose: () => void;
-  /** On the card's own word (0.819): whether the teacher says no picture
+  /** On the card's own word (0.820): whether the teacher says no picture
       fits it, which the Quality score then does not ask for. Shown only
       while the form has no picture. */
   noneFits?: { on: boolean; set: (on: boolean) => void };

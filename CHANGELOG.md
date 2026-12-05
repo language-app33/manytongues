@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.819 — 5 December 2026
+## 0.820 — 5 December 2026
 
 **Sentences wait until you know their words, and the quality score
 follows the research more closely.**
@@ -22,6 +22,8 @@ For students:
   now wait for all of them too.
 - The example sentences shown while learning a word only use words
   already learnt, apart from the word itself.
+- A card you mark "Practise this first" still comes in your next
+  session, whatever is in it.
 - The trade-off: a module's sentences start a few days later than
   before, once their words are in.
 
@@ -49,6 +51,25 @@ suggestions can now include "Bring back words from earlier units", and
 a noun's pictures screen shows "No picture fits this word" until it has
 a picture.
 
+## 0.819 — 5 December 2026
+
+**A module's warnings each say what they are, and a tap shows the cards.**
+
+- At the top of a module, "3 don't reach students yet: 1 draft, 2 waiting
+  for review" is now one line per reason, said of the cards: "1 draft
+  card", "2 cards waiting for review", "1 card needs its number words
+  written".
+- Tapping a line opens the cards it counts: the drafts, or the cards
+  waiting for review, in the module's card list (from the Courses or
+  Quality tab too). The number words line opens the number words to
+  write, as tapping that tile does.
+- The card filter's Status gains "Draft" and "Ready for review", which is
+  what those taps set, so the filter can be cleared or changed as usual.
+- The course screen's sentence is unchanged.
+
+To check by hand, on beta: open a module with a draft and a card ready for
+review. Each should have its own line under the module's name; tapping
+each should leave only those cards in the list.
 ## 0.818 — 5 December 2026
 
 **The Quality tab names the form it found, not only the card's word.**

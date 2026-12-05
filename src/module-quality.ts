@@ -7,12 +7,12 @@
  *
  *   * **Words met in sentences: 45 points.** Every form of a word a
  *     student is asked wants a sentence in the same deck — the word itself
- *     three (two until 0.819), each other form one. A form short of them
+ *     three (two until 0.820), each other form one. A form short of them
  *     earns its share. A
  *     card is scored first, the word itself half of it and its other forms
  *     the other half between them, and every card counts the same, so a
  *     verb of thirty forms does not outweigh thirty words.
- *   * **No word the course doesn't teach: 10 points** (0.819, its own
+ *   * **No word the course doesn't teach: 10 points** (0.820, its own
  *     part; before, one flaw among three sharing 10). A reader follows a
  *     text only once about 95 to 98 words in 100 are known, so this is the
  *     best-founded check of all. A verb's own examples are read for it too.
@@ -21,14 +21,14 @@
  *     student meets (0.600): a blank no card fills, or whose sentences are
  *     none of them approved, is a sentence nobody is ever shown.
  *   * **Earlier words coming back: 5 points**, for a unit of a course's
- *     path only (0.819): its sentences use words the units before it
+ *     path only (0.820): its sentences use words the units before it
  *     taught, at least one in each of half of them for full marks. Meeting
  *     a word again after a gap is what keeps it. Read in the course the
  *     unit's page was opened from; a deck, and the first unit of a path,
  *     are not asked.
  *   * **Seven smaller checks, 5 points each**: recordings, pictures (of
  *     nouns, and of any word that has one, unless the teacher says none
- *     fits — 0.819), pronunciation written, sentences reviewed, no word on
+ *     fits — 0.820), pronunciation written, sentences reviewed, no word on
  *     two cards, no overly long sentence, and a conversation or text in
  *     the deck.
  *
@@ -148,7 +148,7 @@ export interface Quality {
       same `id`. With `own` (0.813), `have`: each untaught word that a card
       of the teacher's own, outside the module, teaches, with those cards.
       `line`, for a conversation's line, which one (0.816). `example`,
-      for one of a verb's own examples, which one (0.819): nothing is
+      for one of a verb's own examples, which one (0.820): nothing is
       linked to it. */
   untaught: { id: string; text: string; words: string[]; line?: number; example?: number; have?: Record<string, string[]> }[];
   /** Each word card that repeats an earlier one, with the earlier card it
@@ -183,7 +183,7 @@ export interface QualityOptions {
   /** The cards taught by the decks of the deck's courses — what a word in a
       sentence may come from. Defaults to the pool. */
   known?: Held[];
-  /** For a unit of a course's path (0.819): the cards of the units before
+  /** For a unit of a course's path (0.820): the cards of the units before
       it on the path, in the course it is read in. Left out for a deck, or
       the first unit, and the check for earlier words is then not asked. */
   earlier?: Held[];
@@ -350,7 +350,7 @@ export function wordIndex(cards: Held[], lang: Lang | null | undefined) {
   const byLength: Map<number, { keys: Map<string, string[]>; words: { word: string; id: string }[] }> = new Map();
   for (const card of cards || []) {
     if (!card || isDialog(card) || isSentence(card) || kindOf(card, lang) !== "word") continue;
-    /* A card never practised teaches nothing (0.819): a student is never
+    /* A card never practised teaches nothing (0.820): a student is never
        asked it, so a word only it holds is never learnt. */
     if (card.drill === false) continue;
     const id = String(card.id);
@@ -557,7 +557,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const unknownIn = unknownFinder(options.known || pool || [], lang);
   const unknownOf = (s: Said) => [...new Set(s.texts.flatMap((t) => unknownIn(t)))];
   const unlinked = said.filter((s) => !s.uses.length && !s.holed);
-  /* A verb's own examples are sentences a student is shown too (0.819),
+  /* A verb's own examples are sentences a student is shown too (0.820),
      read for untaught words though they are no sentence of the deck for
      the other checks: the verb's place in them is a blank. */
   const examples: Said[] = words.flatMap((card) => verbExamplesOf(card).map((ex, n) => ({
@@ -573,7 +573,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
      flaws do not meet. */
   const starved = said.filter((s) => s.holed && shown.get(s.key) === false);
   const flawed = said.filter((s) => unlinked.includes(s) || starved.includes(s));
-  /* Untaught words are a part of their own since 0.819, but a sentence
+  /* Untaught words are a part of their own since 0.820, but a sentence
      with them and another flaw is still offered as one fix, for both. */
   const both = unlinked.filter((s) => strange.includes(s));
   const starvedStrange = starved.filter((s) => strange.includes(s));
@@ -604,14 +604,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   }
   const cardsOfUnits = (list: Held[][]) => list.map((u) => unitCard.get(u) || "").filter(Boolean);
   const unrecorded = units.filter((u) => u.some((v) => !heard(v)));
-  /* Pictures (0.819, the owner's 3a): asked of a noun, unless the teacher
+  /* Pictures (0.820, the owner's 3a): asked of a noun, unless the teacher
      says none fits, and counted on any other word that has one. A picture
      helps with a thing that can be seen, not with "because". */
   const pictured = (c: Held) => (formsOf(c) as Held[]).some((f) => Array.isArray(f.images) && f.images.length > 0);
   const noneFits = (c: Held) => (formsOf(c) as Held[]).some((f) => !!f.noPicture);
   const picturable = words.filter((c) => pictured(c) || (trim(c.category) === "noun" && !noneFits(c)));
   const unpictured = picturable.filter((c) => !pictured(c));
-  /* Earlier words coming back (0.819): a sentence holding at least one
+  /* Earlier words coming back (0.820): a sentence holding at least one
      word an earlier unit of the path teaches. */
   const earlierIndex = options.earlier && options.earlier.length && supportsContext(lang) ? wordIndex(options.earlier, lang) : null;
   const earlierIn = earlierIndex && earlierIndex.lengths.length ? earlierIndex : null;

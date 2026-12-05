@@ -11196,7 +11196,7 @@ trimmed), so the usual case still reads "it" and "Practises كتاب?". The
 app cannot tell that إنتَ is not really a form of بحب; naming what it
 matched is what lets the teacher see it.
 
-## The score after a review against the research, and sentences that wait for their words (0.819)
+## The score after a review against the research, and sentences that wait for their words (0.820)
 
 The owner asked for the score to be held up against studies of language
 learning (the review page, December 2026) and answered: a word wants
@@ -11251,7 +11251,10 @@ sentences waited, and only for eight in ten. Decided (6a, 7a, 8a):
 
 What does not hold a sentence back: a word with no card on the device,
 and a word whose card is never asked on its own, since neither can be
-learnt first. A word in a unit not reached yet does hold it, until the
+learnt first. Nor does anything hold back a card the learner marked
+"Practise this first": the mark promises it in the next session. And a
+teacher trying their own material out sees every example, as they see
+every blank filled, since nothing there is this device's progress. A word in a unit not reached yet does hold it, until the
 unit opens. Cost: a module's sentences start a few days later than
-before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.818) and
+before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.819) and
 `tests/module-quality.test.mjs`.
