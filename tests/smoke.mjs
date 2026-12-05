@@ -15661,6 +15661,15 @@ const openPronounTables = async () => {
     { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
+    /* A verb saved with its own word, the past "he", blank (0.815): it
+       goes by the form that is written, never by nothing. */
+    word("kqtalk", ["", "تحكي"], "verb", ["d1"], { name: "to talk" }),
+    sentence("kqmust", "لازم تحكي", "you must talk", [], ["d1"]),
+    /* A card with nothing written where it is named (0.816): a
+       conversation whose first line is blank. Its row shows its meaning,
+       said to be one, never nothing. */
+    { id: "kqhush", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
+      name: "an empty one", lines: [{ ar: "", en: "", who: 0 }, { ar: "مرحبا", en: "hello", who: 1 }] },
   ];
   qualityTeacher = true;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -15710,6 +15719,13 @@ const openPronounTables = async () => {
   check("Add to module puts the card in this module and changes nothing else",
     (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
     JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
+  /* And links it to the sentence it was offered under (0.816): unlinked,
+     the card was a word of the module no sentence practised, and the
+     score fell. */
+  const linkedTo = qualitySaves[adds + 1] || {};
+  check("and links the sentence it was offered under to it, and nothing else",
+    (linkedTo.card || {}).id === "kqs1" && ((linkedTo.card || {}).uses || []).join() === "kqbook,kqwant" && JSON.stringify(linkedTo.touched) === '["uses"]',
+    JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
   check("and its row goes, the word being taught now",
     !subRows().some((t) => /بدي/.test(t)), subRows().join(" | "));
@@ -15770,6 +15786,10 @@ const openPronounTables = async () => {
     !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
       /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
     spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
+  check("a verb whose own word is blank goes by the form that is written, never \"Practises ?\"",
+    !!spotOf(/^لازم تحكي.*Practises تحكي\?/) && !spots().some((x) => /Practises \?/.test(x.textContent || "")) &&
+      ![...must(q(), "quality").querySelectorAll(".at-qrowmain b")].some((b) => !(b.textContent || "").trim()),
+    spots().map((x) => (x.textContent || "").trim()).join(" | "));
   const saves0 = qualitySaves.length;
   click(btn(spotOf(/^شفت كتاب/), /^No$/));
   await sleep(300);
@@ -15787,15 +15807,22 @@ const openPronounTables = async () => {
   await openFix("confirm");
   check("and the row goes", !spotOf(/^كتب كتير/), spots().map((x) => (x.textContent || "").trim()).join(" | "));
   /* The book had all it needs already, so that link added nothing; the
-     word just added to the module has no sentence yet, and one does. */
-  click(btn(spotOf(/^بدي كتاب.*Practises بدي/), /^Yes$/));
+     verb has no sentence yet, and one does. */
+  const scoreMid = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
+  click(btn(spotOf(/^لازم تحكي.*Practises تحكي/), /^Yes$/));
   await sleep(900);
   await openFix("confirm");
   const scoreNow = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
   check("and Yes for a word short of sentences raises the score",
-    !spotOf(/^بدي كتاب.*Practises بدي/) && Number(scoreNow) > Number(scoreWas) &&
-      ((qualitySaves.at(-1) || {}).card || {}).id === "kqs1" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqwant"),
-    `${scoreWas} → ${scoreNow}`);
+    !spotOf(/^لازم تحكي.*Practises تحكي/) && Number(scoreNow) > Number(scoreMid) &&
+      ((qualitySaves.at(-1) || {}).card || {}).id === "kqmust" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqtalk"),
+    `${scoreWas} → ${scoreMid} → ${scoreNow}`);
+  await openFix("recordings");
+  await openFix("pictures");
+  const blankRows = [...must(q(), "quality").querySelectorAll(".at-qrow")].filter((x) => /an empty one/i.test(x.textContent || ""));
+  check("a card with no word written shows its meaning and says so",
+    blankRows.length > 0 && blankRows.every((x) => /No word written/.test(x.textContent || "")),
+    blankRows.map((x) => (x.textContent || "").trim()).join(" | ") || "(no row for it)");
   r.unmount();
   host.remove();
   qualityTeacher = false;

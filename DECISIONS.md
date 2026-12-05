@@ -11125,3 +11125,59 @@ is not bolded inside the sentence: `findWordSpan` gives a span in words,
 not letters, and mapping it back through a right-to-left sentence was more
 than the plan allowed for.
 
+## A verb with a blank lead is named on the Quality tab (0.815)
+
+The owner's screenshot showed "Practises ?" six times. `cardWords` reads a
+card's lead form, and a verb saved with its past "he" blank has an empty
+one. `wordOf` in cards.ts is the app's answer to that, the first form
+written; ModuleQuality's rows now draw a card through it, so a verb is
+named by that form and its meaning (its name). `cardWords` itself is
+unchanged, because its other screens were not part of the report. The
+owner also settled 1a: Add under a word links the sentence to it (0.813).
+
+## Following a Quality suggestion never lowers the score (0.816)
+
+The owner added a card offered under "… words the course doesn't teach"
+and the score fell. Reproduced on the built app: 25 → 26 in Arabic and
+27 → 24 in Vietnamese. The card became a word of the module, and "words
+in sentences" (55 points, the mean of each word card's share) counted it
+at nothing, because its link to the sentence was only spotted, never
+confirmed; it also brought a recording and a picture to make. The owner
+chose (decision page, "Why adding a card lowered the score"):
+
+- 1a: Add links the sentence it was offered under to the card
+  (`addPlan` in TeachSpace, `withUse` shared with `linkWord`). A line of a
+  conversation is linked on the line, so `Quality.untaught` entries carry
+  `line` for one. Only that sentence: others that use the word may mean
+  something else by it, and stay under Confirm. Measured after: 25 → 31,
+  27 → 29.
+- 2: check that every suggestion raises the score, without numbers on the
+  buttons. `ModuleQuality` takes `rises`, which scores the module again
+  with the change made (`qualityOf` with `swap`, not pending: about 8 ms
+  for 60 cards against a 2,000-card pool), cached per score. An Add that
+  would not raise it is left out; under an untaught word the card is still
+  named, without the button, so the word does not vanish from a sentence
+  whose text names it. Ready-made sentences are checked as they come to be
+  shown, so a long list costs only what it shows. "Raise" is the rounded
+  score going up; a tie is left out. The score's rules are unchanged:
+  a module whose words have plenty of sentences can still be pulled down
+  by one more word with one sentence, which is exactly what is now not
+  offered as an Add.
+- 3a: a row for a card with no word written shows its meaning with "No
+  word written", or "A card with no word written". The owner's
+  screenshots of empty rows did not arrive; the cause found was 0.815's.
+
+## A card whose Add would not help is left out (0.817)
+
+The owner asked what the point was of naming a card, with no button, whose
+Add would not raise the score (0.816), and chose 1a: leave it out, and its
+word from the suggestion's line too. ModuleQuality drops such a word's row
+under its sentence; `textOf` writes the line again with `untaughtText`
+(module-quality.ts, which writes it in the first place) from the words
+still offered in some sentence the suggestion claims: Make a card where
+the teacher has no card, or a card whose Add rises. With none left the
+line says to reword the sentences or write more with the module's words.
+The sentence row itself stays, since the sentence still has a word the
+course doesn't teach, and the suggestion's count and points are the
+score's, unchanged.
+

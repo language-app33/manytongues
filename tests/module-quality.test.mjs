@@ -10,7 +10,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moduleQuality, fixesShown, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, wantsSentences } from "../src/module-quality.ts";
+import { moduleQuality, fixesShown, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, untaughtText, wantsSentences } from "../src/module-quality.ts";
 import { LANGUAGES } from "../src/languages.ts";
 import { ALT_SEP } from "../src/answers.ts";
 import { must } from "./helpers.mjs";
@@ -263,6 +263,14 @@ test("every sentence with untaught words is listed for the warning, with its wor
   const known = [door, shut];
   const q = moduleQuality([door, good, odd], { lang: ar, pool: known, known });
   assert.deepEqual(q.untaught, [{ id: "o", text: "افتح الباب", words: ["افتح"] }]);
+});
+
+test("a conversation's line with untaught words says which line it is, so an Add can link it there (0.816)", () => {
+  const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
+  const scene = { id: "sc", lang: "ar-PS", speakers: ["A", "B"],
+    lines: [{ ar: "باب", en: "door", who: 0, uses: ["door"] }, { ar: "افتح الباب", en: "open the door", who: 1, uses: ["door"] }] };
+  const q = moduleQuality([door, scene], { lang: ar, pool: [door], known: [door] });
+  assert.deepEqual(q.untaught, [{ id: "sc", text: "افتح الباب", words: ["افتح"], line: 1 }]);
 });
 
 test("small words that hold a sentence together are never unknown", () => {
@@ -792,4 +800,12 @@ test("each word spotted in a sentence is listed once, as many as the suggestion 
   assert.match(fix.title, /^Confirm 3 words found in a sentence/);
   assert.equal(fix.text, "The app spotted words of this module inside a sentence. Say whether each is right.");
   assert.deepEqual(moduleQuality(module, { lang: ar, pool: module }).spotted, [], "only for the open module");
+});
+
+test("the line under an untaught suggestion names only the words it is given, and says what else to do with none (0.817)", async () => {
+  assert.equal(untaughtText("unknown", 2, ["a", "b", "c", "d"]), "No module in the course has a card for: a, b, c. Add cards for them, or reword the sentences.");
+  assert.equal(untaughtText("unknown", 1, []), "Reword this sentence, or write more sentences with this module's words first.");
+  assert.equal(untaughtText("both", 1, []), "Choose which words it practises.");
+  assert.match(untaughtText("starved-unknown", 2, ["x"]), /approve its sentences, and add cards for: x\.$/);
+  assert.doesNotMatch(untaughtText("starved-unknown", 2, []), /add cards for/);
 });

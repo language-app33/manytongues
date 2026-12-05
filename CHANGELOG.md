@@ -8,6 +8,64 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.817 — 5 December 2026
+
+**A card that wouldn't raise the score is no longer shown.**
+
+- Under "… words the course doesn't teach", a card of yours whose "Add to
+  module" would not raise the score used to stay listed, with "Adding it
+  now would not raise the score" instead of the button. It is now left
+  out, and so is its word in the line at the top of the suggestion, so
+  the list shows only what helps. With no word left to name, that line
+  says to reword the sentence, or to write more sentences with the
+  module's words first.
+
+To check by hand, on beta: open a module's Quality tab and "… words the
+course doesn't teach". Every card listed should have "Add to module", and
+the words named at the top should each have a row below.
+
+## 0.816 — 5 December 2026
+
+**Following a Quality suggestion raises the score, never lowers it.**
+
+- **"Add to module"**, under a sentence that uses a word the course
+  doesn't teach, now also links that sentence to the card you add, since
+  you have just said that is the word in it. Before, the card arrived as a
+  word of the module that no sentence practised yet, and the score fell
+  (25 → 26 or 27 → 24 on the test courses). Now it rises (25 → 31,
+  27 → 29). Other sentences that use the word still come up under
+  "Confirm", for you to say Yes or No.
+- **Every Add on the Quality tab is checked first**: it is offered only
+  if it would raise the score. A card whose Add would not is still named,
+  and opens, with "Adding it now would not raise the score" instead of the
+  button. That happens when a module's words already have more sentences
+  than a newcomer would, so one more word with one sentence pulls the
+  average down. The buttons show no numbers.
+- **No more empty rows.** A card with no word written at all is shown by
+  its meaning, with "No word written" under it, or as "A card with no word
+  written". Your screenshots of empty rows did not come through; if you
+  still see one, please send it again.
+
+To check by hand, on beta: in a module whose Quality tab says "… use
+words the course doesn't teach", open it and tap "Add to module" under a
+sentence. The score should go up, and the message say "linked to this
+sentence".
+
+## 0.815 — 4 December 2026
+
+**A verb with its "he" form left blank is named on the Quality tab.**
+
+- "Confirm … words found in a sentence" read **"Practises ?"** with no
+  word, and the verb's rows in other suggestions had no word above "In no
+  sentence yet" or "No recording yet". That happened for a verb saved
+  with its first form (the past "he") empty. It now goes by the first
+  form that is written, "Practises تحكي?", as the rest of the app already
+  names such a card.
+
+To check by hand, on beta: open the module from the screenshot ("Words +
+a verb"), its Quality tab, and "Confirm 6 words": each row should name
+the verb.
+
 ## 0.814 — 4 December 2026
 
 **Confirm the words the app spotted, right on the Quality tab.**
