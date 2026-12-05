@@ -15652,6 +15652,8 @@ const openPronounTables = async () => {
     word("kqbook", ["كتاب", "كتب"], "noun", ["d1"]),
     sentence("kqs1", "بدي كتاب", "I want a book", ["kqbook"], ["d1"]),
     sentence("kqs2", "كتاب زمرد", "an emerald book", ["kqbook"], ["d1"]),
+    /* The third a word wants since 0.819. */
+    sentence("kqs3", "في كتاب", "in a book", ["kqbook"], ["d1"]),
     /* A published card with a change waiting: adding it to a module must
        not publish the change. */
     word("kqwant", ["بدي"], "verb", ["dx"], { pending: { forms: [{ ar: "بدي", en: "I want (new)", lat: "x" }] } }),

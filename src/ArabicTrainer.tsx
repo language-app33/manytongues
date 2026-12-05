@@ -2980,8 +2980,14 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
      * its lines waits the whole of it does. Its lines are not otherwise
      * held to each other: one with every word known is asked while the
      * next still waits.
+     *
+     * Not a card the learner marked to practise first: the mark promises
+     * it in the next session, and the learner asked for it knowing what
+     * is in it.
      */
-    if (isDialog(card)) {
+    if (card.priority) {
+      /* As marked: nothing waits. */
+    } else if (isDialog(card)) {
       let waiting = false;
       for (const line of linesOf(card)) {
         if (!sentenceWaits(line, wordsIn(lang), lang)) continue;
@@ -13410,7 +13416,14 @@ export default function ArabicTrainer() {
   /* The examples a learner may be shown wait on their words (0.819) —
      see knownContexts. Read once every count above is in, as prepare
      does. */
-  const shownContexts = useMemo(() => knownContexts(contextIndex, asking, settings), [contextIndex, asking, settings]);
+  /* Not while a teacher is trying their own material out: nothing there is
+     this device's progress, so every example stands, as every blank does
+     (see fillFor's `preview`). */
+  const trial = preview.length > 0;
+  const shownContexts = useMemo(
+    () => (trial ? contextIndex : knownContexts(contextIndex, asking, settings)),
+    [trial, contextIndex, asking, settings],
+  );
   setContextIndex(shownContexts);
   const quietCells = useMemo(() => quietUnits(asking, settings), [asking, settings]);
   setQuietUnits(quietCells);
