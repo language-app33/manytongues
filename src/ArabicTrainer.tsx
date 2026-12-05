@@ -2732,7 +2732,7 @@ const STRETCH_SHARE = 0.6;
 
 /*
  * The share of a sentence's words a learner must know before it is met:
- * every one — see sentenceWaits. Eight in ten until 0.818, when the owner
+ * every one — see sentenceWaits. Eight in ten until 0.819, when the owner
  * settled on every word, for sentences and texts alike: a reader follows
  * a text only once about 95 to 98 words in 100 are known, and in a short
  * sentence eight in ten still let one unknown word through in five.
@@ -2970,7 +2970,7 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
     }
     /*
      * A conversation's lines, and a phrase or sentence card, wait on their
-     * words the same way (0.818, the owner's decision): met only once
+     * words the same way (0.819, the owner's decision): met only once
      * every word in them that has a card is recognised. Before, only a
      * text waited, and a sentence could be dealt on the same day as the
      * words in it, or before them — a module scoring well still put words
@@ -3196,7 +3196,7 @@ export function contextIndexOf(items: Item[], settings: Settings): Map<string, a
 
 /*
  * The example sentences a learner may be shown, out of every one there is
- * (0.818, the owner's decision): those whose other words are all
+ * (0.819, the owner's decision): those whose other words are all
  * recognised, by the rule a sentence waits on its words — see
  * sentenceWaits. The word the sentence is an example of is the one being
  * learnt, so it is not waited on. Before, a word met in its gap exercise
@@ -3440,7 +3440,7 @@ export function installIndexes(
   const reach = valueReachOf(lent, settings);
   setValueReach(reach.map, reach.forms);
   setValueOwner(reach.owner);
-  /* The examples a learner may be shown wait on their words (0.818), read
+  /* The examples a learner may be shown wait on their words (0.819), read
      once every count above is in. */
   setContextIndex(knownContexts(CONTEXT_INDEX, items, settings));
   const quiet = quietUnits(items, settings);
@@ -13407,7 +13407,7 @@ export default function ArabicTrainer() {
      row out reads the ladder for every cell in it, and the ladder reads
      what a cell can be asked, which is the question the count above
      answers. */
-  /* The examples a learner may be shown wait on their words (0.818) —
+  /* The examples a learner may be shown wait on their words (0.819) —
      see knownContexts. Read once every count above is in, as prepare
      does. */
   const shownContexts = useMemo(() => knownContexts(contextIndex, asking, settings), [contextIndex, asking, settings]);

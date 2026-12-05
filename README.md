@@ -1074,12 +1074,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   sentence is cleared (`sentencesCleared` in `quietUnits`), and the
   progress a text made before 0.434 is handed down to its sentences once
   (`carryToSentences`). A sentence not yet met waits until its words
-  are known — every word card found in it (eight in ten until 0.818), each
+  are known — every word card found in it (eight in ten until 0.819), each
   with the bottom of its own ladder cleared (`sentenceWaits`, matched by
   `sentenceWords` in `src/sentence-words.ts`), in a text begun before as
   much as a new one, since progress handed down is not practice
   (`practisedAlone`); a word with no card, or whose card is never asked on
-  its own, is not counted. Since 0.818 a conversation's lines and a phrase
+  its own, is not counted. Since 0.819 a conversation's lines and a phrase
   or sentence card wait the same way, the whole conversation with any of
   its lines, and so do the example sentences a word is shown in
   (`knownContexts`): those whose other words are known. The editor lists the words with no card under each sentence, with a
@@ -1178,13 +1178,14 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   each word the app spotted in a sentence (0.814). Every Add there is
   offered only where it would raise the score, and an Add under a sentence
   links that sentence to the card (0.816); a card whose Add would not is
-  left out, with its word (0.817). Tests:
+  left out, with its word (0.817). Where what it found is another form of
+  a card, not its word, the tab names that form (0.818). Tests:
   `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
   (0.461)", "The Quality tab says what each card is missing (0.812)" and
   "The Quality tab uses what the teacher already has (0.813)", "Spotted
   words are confirmed on the Quality tab (0.814)", "Following a Quality
   suggestion never lowers the score (0.816)", "The score after a review
-  against the research, and sentences that wait for their words (0.818)".
+  against the research, and sentences that wait for their words (0.819)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,

@@ -4,7 +4,7 @@
  *
  * Every number here was worked out by hand from the owner's rules before
  * the test was run: 45 points for words met in sentences (three for the
- * word itself since 0.818, one for each other form, half the card each),
+ * word itself since 0.819, one for each other form, half the card each),
  * 10 for no word the course doesn't teach, 5 for sentences well made, 5
  * for a unit's earlier words coming back, 5 for each of seven smaller
  * checks, and the points of a check with nothing to measure shared among
@@ -211,7 +211,7 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   const known = [door, shut];
   const q = moduleQuality([door, good, odd, bare], { lang: ar, pool: known, known });
   near(checkOf(q, "sentences").share, 2 / 3, "one is linked to no word");
-  near(checkOf(q, "untaught").share, 2 / 3, "and one uses a word the course doesn't teach (0.818: a part of its own)");
+  near(checkOf(q, "untaught").share, 2 / 3, "and one uses a word the course doesn't teach (0.819: a part of its own)");
   const unknown = q.fixes.find((f) => f.key === "unknown");
   assert.ok(unknown);
   assert.match(unknown.title, /^1 sentence uses words the course doesn.t teach/);
@@ -493,7 +493,7 @@ test("sentences with two flaws are a fix of their own, and neither single fix cl
   assert.match(both.title, /^Link 2 sentences and teach their new words/);
   assert.match(both.text, /add cards for: ăn, phở, cơm\./);
 
-  /* Since 0.818 untaught words are a part of their own, so each half of
+  /* Since 0.819 untaught words are a part of their own, so each half of
      the fix is worth its own points; still offered as one fix. */
   const linked = module.map((c) => (c.id === "b1" || c.id === "b2" ? { ...c, uses: ["w1"] } : c));
   assert.ok(must(score(linked).score, "score") > must(q.score, "score"), "linking them alone raises the score");
@@ -755,6 +755,8 @@ test("a short word is offered the teacher's sentences that would count, those wi
   const q = moduleQuality([book, a, b, c], { lang: ar, pool: known.concat(own), known, pending: true, own });
   assert.deepEqual(rowOf(q, "book").forms.map((/** @type {any} */ f) => f.met), [3, 0]);
   assert.deepEqual(q.ready, { book: ["plur", "sing"] }, "never a blank, a conversation or a sentence without the word");
+  /* And the form each holds, the lacking plural first (0.818). */
+  assert.deepEqual(q.readyForm, { book: { plur: "كتب", sing: "كتاب" } });
   /* Without the open page, nothing is read and the score is the same. */
   const plain = moduleQuality([book, a, b, c], { lang: ar, pool: known.concat(own), known, own });
   assert.deepEqual(plain.ready, {});
@@ -821,7 +823,7 @@ test("the line under an untaught suggestion names only the words it is given, an
   assert.doesNotMatch(untaughtText("starved-unknown", 2, []), /add cards for/);
 });
 
-/* ---- 0.818: the owner's answers to the review of the score ---- */
+/* ---- 0.819: the owner's answers to the review of the score ---- */
 
 test("pictures are asked of nouns, unless none fits, and counted on any word that has one", () => {
   const noun = (/** @type {string} */ id, /** @type {string} */ w, extra = {}) => ({ ...wordCard(id, [w], "noun"), ...extra });

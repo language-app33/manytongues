@@ -1030,7 +1030,7 @@ export const CARD_FACTS: FieldRule[] = [
     key: "noPicture",
     on: "form",
     label: "No picture fits",
-    what: "The teacher says no picture fits this word, so the Quality score does not ask for one (0.818).",
+    what: "The teacher says no picture fits this word, so the Quality score does not ask for one (0.819).",
     reader: "teacher",
     shown: (value) => (value === true ? ["Yes"] : []),
   },

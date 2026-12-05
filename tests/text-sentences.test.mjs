@@ -178,7 +178,7 @@ test("a sentence is not met until most of its words are known", () => {
   assert.ok(quiet([since, ...begun.slice(1)]).has("t0"), "practised on its own, it still waits");
 });
 
-test("every word must be known, not eight in ten (0.818)", () => {
+test("every word must be known, not eight in ten (0.819)", () => {
   const ar = ["كتاب", "قلم", "باب", "شباك", "طاولة"];
   const items = [
     text({ lines: [{ id: "t0", who: 0, ar: ar.join(" "), en: "things", lat: "", recs: [], uses: [], s: {} }] }),
@@ -191,7 +191,7 @@ test("every word must be known, not eight in ten (0.818)", () => {
   assert.ok(!quietUnits(all, settings).has("t0"), "all five: met");
 });
 
-/* ---- sentence cards and conversations wait on their words too (0.818) ---- */
+/* ---- sentence cards and conversations wait on their words too (0.819) ---- */
 
 /** A sentence card. @param {string} id @param {string} ar @param {string} en */
 const sentence = (id, ar, en) => ({
