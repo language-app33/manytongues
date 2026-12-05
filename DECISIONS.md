@@ -11181,3 +11181,18 @@ The sentence row itself stays, since the sentence still has a word the
 course doesn't teach, and the suggestion's count and points are the
 score's, unchanged.
 
+## The Quality tab names the form it found (0.818)
+
+Two of the owner's screenshots: sentences offered under بحب that never
+held بحب, and "Practises بحب?" on six sentences beginning انت. Reproduced
+in the built app with a card بحب whose second form is إنتَ: both are the
+app matching that form, and naming the card by its own word. The owner
+chose 1a (the heading over the teacher's ready sentences names the form)
+and 2b ("Practises إنتَ?", the form alone, not "a form of بحب").
+`Quality.readyForm` carries, per word and sentence, the form each ready
+sentence holds (the one the word lacks first); `spotted` already carried
+`form`. A form is named when it is not the card's own word (`wordOf`,
+trimmed), so the usual case still reads "it" and "Practises كتاب?". The
+app cannot tell that إنتَ is not really a form of بحب; naming what it
+matched is what lets the teacher see it.
+

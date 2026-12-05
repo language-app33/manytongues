@@ -27,6 +27,25 @@ and moves once per batch of work you would notice, not once per commit.
 To check by hand, on beta: open a module with a draft and a card ready for
 review. Each should have its own line under the module's name; tapping
 each should leave only those cards in the list.
+## 0.818 — 5 December 2026
+
+**The Quality tab names the form it found, not only the card's word.**
+
+- Under "Use … words in more sentences", the sentences you already have
+  used to be headed "You already have 2 that use it", even when they hold
+  another form on the card and not its word. The heading now names the
+  form: **"You already have 2 that use إنتَ:"**. Where the sentences hold
+  different forms, each row says which.
+- "Confirm … words found in a sentence" asked **"Practises بحب?"** about
+  sentences that hold إنتَ, a second form on the بحب card. It now names the
+  form it found: **"Practises إنتَ?"**. For a plural it reads "Practises
+  كتب?".
+
+Both of your screenshots came from one card: بحب has إنتَ written as one
+of its forms. Correct or remove that form and both suggestions go away.
+
+To check by hand, on beta: open "Words + a verb", its Quality tab, and
+both suggestions: each should name إنتَ, not بحب.
 
 ## 0.817 — 5 December 2026
 
