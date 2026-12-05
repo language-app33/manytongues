@@ -101,7 +101,7 @@ import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
-import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTAUGHT_FIXES } from "./module-quality.ts";
+import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTAUGHT_FIXES, untaughtText } from "./module-quality.ts";
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
@@ -6808,6 +6808,22 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
     else next.add(key);
     return next;
   });
+  /* Where an untaught word in a sentence is offered: Make a card when the
+     teacher has none, else Add for a card of theirs that would raise the
+     score. */
+  const intoOf = (u: Quality["untaught"][number]) => ({ id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) });
+  const offered = (u: Quality["untaught"][number], w: string) => {
+    const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
+    return !had.length || had.some((id) => helps(id, undefined, intoOf(u)));
+  };
+  /* A suggestion's line, naming only the words its list offers (0.817). */
+  const textOf = (f: Quality["fixes"][number]) => {
+    if (!UNTAUGHT_FIXES.includes(f.key) || !f.untaught) return f.text;
+    const claimed = f.untaught.map((at) => quality.untaught[at]).filter(Boolean);
+    const words = [...new Set(claimed.flatMap((u) => u.words))];
+    const kept = words.filter((w) => claimed.some((u) => u.words.includes(w) && offered(u, w)));
+    return kept.length === words.length ? f.text : untaughtText(f.key, claimed.length, kept);
+  };
   const rowsOf = (f: Quality["fixes"][number]) => {
     const ids = (f.cards || []).filter((id) => byId.has(id));
     if (UNTAUGHT_FIXES.includes(f.key)) {
@@ -6818,23 +6834,13 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
         <QRow key={u.at} text={say(u.text)} dir={lang.direction} onOpen={() => onOpenCard(u.id)}>
           <ul className="at-qrows at-qsub">
             {u.words.flatMap((w) => {
-              const into = { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
+              const into = intoOf(u);
               const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
-              /* Add only where it would raise the score (0.816). A card
-                 whose Add would not is still named, and opens, but has no
-                 Add: the score counts it as a word that wants sentences
-                 of its own, more than the one sentence it fixes. */
+              /* Add only where it would raise the score (0.816); a word
+                 whose every card would not is left out altogether, and
+                 from the line above too (0.817, the owner's 1a). */
               const have = had.filter((id) => helps(id, undefined, into));
-              if (had.length && !have.length) {
-                return had.map((id) => {
-                  const meaning = wordsOf(id).meaning;
-                  return (
-                    <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>}
-                      sub="You already have this card. Adding it now would not raise the score."
-                      onOpen={() => onOpenCard(id)} />
-                  );
-                });
-              }
+              if (had.length && !have.length) return [];
               if (!have.length) {
                 return [
                   <QRow key={w} text={say(w)} sub="No card yet"
@@ -6952,7 +6958,7 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
                       </button>
                       {isOpen ? (
                       <div className="at-qfixbody">
-                        <p className="at-qfixtext">{f.text}</p>
+                        <p className="at-qfixtext">{textOf(f)}</p>
                         {rows.length ? <ul className="at-qrows">{rows}</ul> : null}
                       </div>
                       ) : null}

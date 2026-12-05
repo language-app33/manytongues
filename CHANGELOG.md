@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.817 — 5 December 2026
+
+**A card that wouldn't raise the score is no longer shown.**
+
+- Under "… words the course doesn't teach", a card of yours whose "Add to
+  module" would not raise the score used to stay listed, with "Adding it
+  now would not raise the score" instead of the button. It is now left
+  out, and so is its word in the line at the top of the suggestion, so
+  the list shows only what helps. With no word left to name, that line
+  says to reword the sentence, or to write more sentences with the
+  module's words first.
+
+To check by hand, on beta: open a module's Quality tab and "… words the
+course doesn't teach". Every card listed should have "Add to module", and
+the words named at the top should each have a row below.
+
 ## 0.816 — 5 December 2026
 
 **Following a Quality suggestion raises the score, never lowers it.**

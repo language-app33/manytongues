@@ -681,7 +681,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     }
   }
   if (said.length) {
-    const sampleOf = (list: Said[]) => [...new Set(list.flatMap(unknownOf))].slice(0, 3).join(", ");
+    const wordsOf = (list: Said[]) => [...new Set(list.flatMap(unknownOf))];
     if (onlyUnlinked.length) {
       const n = onlyUnlinked.length;
       add("unlinked", worth("sentences") * (n / said.length),
@@ -693,14 +693,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       const n = onlyStrange.length;
       add("unknown", worth("sentences") * (n / said.length),
         `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
-        `No module in the course has a card for: ${sampleOf(onlyStrange)}. Add cards for them, or reword the ${n === 1 ? "sentence" : "sentences"}.`,
+        untaughtText("unknown", n, wordsOf(onlyStrange)),
         idsOf(onlyStrange));
     }
     if (both.length) {
       const n = both.length;
       add("both", worth("sentences") * (n / said.length),
         `Link ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
-        `Choose which words ${n === 1 ? "it practises" : "each practises"}, and add cards for: ${sampleOf(both)}.`,
+        untaughtText("both", n, wordsOf(both)),
         idsOf(both));
     }
     if (onlyStarved.length) {
@@ -714,7 +714,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       const n = starvedStrange.length;
       add("starved-unknown", worth("sentences") * (n / said.length),
         `Fill the blank in ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
-        `Students never see ${n === 1 ? "this sentence" : "these sentences"}: nothing fills the blank. Add cards that fill it or approve its sentences, and add cards for: ${sampleOf(starvedStrange)}.`,
+        untaughtText("starved-unknown", n, wordsOf(starvedStrange)),
         idsOf(starvedStrange));
     }
   } else if (words.length) {
@@ -832,6 +832,27 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
 
 /** Suggestions about words the course doesn't teach: always shown. */
 export const UNTAUGHT_FIXES = ["unknown", "both", "starved-unknown"];
+
+/**
+ * The line under a suggestion about words the course doesn't teach, for
+ * `n` sentences naming up to three of `words`. The Quality tab writes it
+ * again without the words whose card it does not offer (0.817), so the
+ * line never names a word the list below leaves out; with none left, it
+ * says what else to do.
+ */
+export function untaughtText(key: string, n: number, words: string[]): string {
+  const sample = words.slice(0, 3).join(", ");
+  const these = n === 1 ? "this sentence" : "these sentences";
+  if (key === "both") {
+    return `Choose which words ${n === 1 ? "it practises" : "each practises"}${sample ? `, and add cards for: ${sample}` : ""}.`;
+  }
+  if (key === "starved-unknown") {
+    return `Students never see ${these}: nothing fills the blank. Add cards that fill it or approve its sentences${sample ? `, and add cards for: ${sample}` : ""}.`;
+  }
+  return sample
+    ? `No module in the course has a card for: ${sample}. Add cards for them, or reword the ${n === 1 ? "sentence" : "sentences"}.`
+    : `Reword ${these}, or write more sentences with this module's words first.`;
+}
 
 /** Which suggestions the Quality tab shows (0.812, the owner's decisions
     8 and 9): the top three; then any about words the course doesn't

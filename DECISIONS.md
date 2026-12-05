@@ -11167,3 +11167,17 @@ chose (decision page, "Why adding a card lowered the score"):
   word written", or "A card with no word written". The owner's
   screenshots of empty rows did not arrive; the cause found was 0.815's.
 
+## A card whose Add would not help is left out (0.817)
+
+The owner asked what the point was of naming a card, with no button, whose
+Add would not raise the score (0.816), and chose 1a: leave it out, and its
+word from the suggestion's line too. ModuleQuality drops such a word's row
+under its sentence; `textOf` writes the line again with `untaughtText`
+(module-quality.ts, which writes it in the first place) from the words
+still offered in some sentence the suggestion claims: Make a card where
+the teacher has no card, or a card whose Add rises. With none left the
+line says to reword the sentences or write more with the module's words.
+The sentence row itself stays, since the sentence still has a word the
+course doesn't teach, and the suggestion's count and points are the
+score's, unchanged.
+

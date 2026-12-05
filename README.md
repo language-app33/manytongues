@@ -1171,7 +1171,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   their sentences elsewhere that would count (0.813), and Yes or No to
   each word the app spotted in a sentence (0.814). Every Add there is
   offered only where it would raise the score, and an Add under a sentence
-  links that sentence to the card (0.816). Tests:
+  links that sentence to the card (0.816); a card whose Add would not is
+  left out, with its word (0.817). Tests:
   `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
   (0.461)", "The Quality tab says what each card is missing (0.812)" and
   "The Quality tab uses what the teacher already has (0.813)", "Spotted
