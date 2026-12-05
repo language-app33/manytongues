@@ -15819,6 +15819,10 @@ const openPronounTables = async () => {
     !spotOf(/^لازم تحكي.*Practises تحكي/) && Number(scoreNow) > Number(scoreMid) &&
       ((qualitySaves.at(-1) || {}).card || {}).id === "kqmust" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqtalk"),
     `${scoreWas} → ${scoreMid} → ${scoreNow}`);
+  /* With untaught words and earlier words worth more since 0.820, these
+     can sit behind "N more ways to improve". */
+  const moreWays = [...must(q(), "quality").querySelectorAll("button")].find((b) => /more ways? to improve$/.test((b.textContent || "").trim()));
+  if (moreWays) { click(moreWays); await sleep(200); }
   await openFix("recordings");
   await openFix("pictures");
   const blankRows = [...must(q(), "quality").querySelectorAll(".at-qrow")].filter((x) => /an empty one/i.test(x.textContent || ""));
