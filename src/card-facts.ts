@@ -1027,6 +1027,14 @@ export const CARD_FACTS: FieldRule[] = [
       Array.isArray(value) && value.length ? [`${value.length} image${value.length === 1 ? "" : "s"}`] : [],
   },
   {
+    key: "noPicture",
+    on: "form",
+    label: "No picture fits",
+    what: "The teacher says no picture fits this word, so the Quality score does not ask for one (0.818).",
+    reader: "teacher",
+    shown: (value) => (value === true ? ["Yes"] : []),
+  },
+  {
     key: "ask",
     on: "form",
     label: "",
