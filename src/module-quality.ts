@@ -144,6 +144,10 @@ export interface Quality {
       of its forms and would count if added — those holding a form it still
       lacks first, then those with no untaught word, then shortest first. */
   ready: Record<string, string[]>;
+  /** For each of those sentences, the form of the word it holds (0.818),
+      by word and then sentence: the one the word lacks where it holds
+      several. The Quality tab names it when it is not the word itself. */
+  readyForm?: Record<string, Record<string, string>>;
   /** With `pending` (0.814): each word of the module the app spotted in a
       sentence of it, unconfirmed — the sentence's card, the line where it
       is a line of a conversation (null for a sentence card), the first of
@@ -765,6 +769,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   /* ---- what the teacher already has (0.813) ---- */
   const own = options.pending ? (options.own || []).filter(Boolean) : [];
   const ready: Record<string, string[]> = {};
+  const readyForm: Record<string, Record<string, string>> = {};
   if (own.length && supportsContext(lang)) {
     /* A card that would teach an untaught word. */
     const teach = wordIndex(own, lang);
@@ -816,18 +821,22 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     for (const row of short) {
       const forms = toMeet.get(row.id) || [];
       const lacking = new Set(row.forms.filter((f) => f.met < f.need).map((f) => f.ar));
-      const hits: { id: string; lacks: boolean; strange: boolean; size: number }[] = [];
+      const hits: { id: string; lacks: boolean; strange: boolean; size: number; form: string }[] = [];
       for (const c of mayHold(forms)) {
         const found = c.texts.map((t) => formIn(t, forms, lang)).filter((f) => !!f);
         if (!found.length) continue;
         if (c.strange === null) c.strange = c.texts.some((t) => unknownIn(t).length > 0);
-        hits.push({ id: c.id, lacks: found.some((f) => lacking.has(f.ar)), strange: c.strange, size: c.size });
+        const lacks = found.filter((f) => lacking.has(f.ar));
+        hits.push({ id: c.id, lacks: lacks.length > 0, strange: c.strange, size: c.size, form: (lacks[0] || found[0]).ar });
       }
       hits.sort((a, b) => Number(b.lacks) - Number(a.lacks) || Number(a.strange) - Number(b.strange) || a.size - b.size);
-      if (hits.length) ready[row.id] = hits.map((h) => h.id);
+      if (hits.length) {
+        ready[row.id] = hits.map((h) => h.id);
+        readyForm[row.id] = Object.fromEntries(hits.map((h) => [h.id, h.form]));
+      }
     }
   }
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted };
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted, ...(Object.keys(readyForm).length ? { readyForm } : {}) };
 }
 
 /** Suggestions about words the course doesn't teach: always shown. */

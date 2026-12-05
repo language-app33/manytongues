@@ -744,6 +744,8 @@ test("a short word is offered the teacher's sentences that would count, those wi
   const q = moduleQuality([book, a, b], { lang: ar, pool: known.concat(own), known, pending: true, own });
   assert.deepEqual(rowOf(q, "book").forms.map((/** @type {any} */ f) => f.met), [2, 0]);
   assert.deepEqual(q.ready, { book: ["plur", "sing"] }, "never a blank, a conversation or a sentence without the word");
+  /* And the form each holds, the lacking plural first (0.818). */
+  assert.deepEqual(q.readyForm, { book: { plur: "كتب", sing: "كتاب" } });
   /* Without the open page, nothing is read and the score is the same. */
   const plain = moduleQuality([book, a, b], { lang: ar, pool: known.concat(own), known, own });
   assert.deepEqual(plain.ready, {});

@@ -15746,7 +15746,7 @@ const openPronounTables = async () => {
     .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
   const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
   check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
-    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses it/.test((words() && must(words(), "words").textContent) || "") &&
+    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses كتب:/.test((words() && must(words(), "words").textContent) || "") &&
       !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
     ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
   const bookBefore = bookLine();
@@ -15783,7 +15783,7 @@ const openPronounTables = async () => {
   const spots = () => fixOf("confirm") ? [...must(fixOf("confirm"), "confirm").querySelectorAll(".at-qrows > .at-qrow")] : [];
   const spotOf = (/** @type {RegExp} */ re) => spots().find((x) => re.test((x.textContent || "").trim())) || null;
   check("the spotted words are listed, each with its sentence, Practises …? and Yes and No",
-    !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
+    !!spotOf(/^كتب كتير.*Practises كتب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
       /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
     spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
   check("a verb whose own word is blank goes by the form that is written, never \"Practises ?\"",
