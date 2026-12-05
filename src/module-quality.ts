@@ -5,20 +5,32 @@
  * The owner's rules, settled in conversation before any of this was
  * written (see DECISIONS.md, "A deck's quality"):
  *
- *   * **Words met in sentences: 55 points.** Every form of a word a
+ *   * **Words met in sentences: 45 points.** Every form of a word a
  *     student is asked wants a sentence in the same deck — the word itself
- *     two, each other form one. A form short of them earns its share. A
+ *     three (two until 0.820), each other form one. A form short of them
+ *     earns its share. A
  *     card is scored first, the word itself half of it and its other forms
  *     the other half between them, and every card counts the same, so a
  *     verb of thirty forms does not outweigh thirty words.
- *   * **Sentences that are well made: 10 points** — linked to at least one
- *     word card, using no word that no deck of the course teaches, and,
- *     where it has a blank, making at least one sentence a student meets
- *     (0.600): a blank no card fills, or whose sentences are none of them
- *     approved, is a sentence nobody is ever shown.
- *   * **Seven smaller checks, 5 points each**: recordings, pictures,
- *     pronunciation written, sentences reviewed, no word on two cards, no
- *     overly long sentence, and a conversation or text in the deck.
+ *   * **No word the course doesn't teach: 10 points** (0.820, its own
+ *     part; before, one flaw among three sharing 10). A reader follows a
+ *     text only once about 95 to 98 words in 100 are known, so this is the
+ *     best-founded check of all. A verb's own examples are read for it too.
+ *   * **Sentences that are well made: 5 points** — linked to at least one
+ *     word card, and, where it has a blank, making at least one sentence a
+ *     student meets (0.600): a blank no card fills, or whose sentences are
+ *     none of them approved, is a sentence nobody is ever shown.
+ *   * **Earlier words coming back: 5 points**, for a unit of a course's
+ *     path only (0.820): its sentences use words the units before it
+ *     taught, at least one in each of half of them for full marks. Meeting
+ *     a word again after a gap is what keeps it. Read in the course the
+ *     unit's page was opened from; a deck, and the first unit of a path,
+ *     are not asked.
+ *   * **Seven smaller checks, 5 points each**: recordings, pictures (of
+ *     nouns, and of any word that has one, unless the teacher says none
+ *     fits — 0.820), pronunciation written, sentences reviewed, no word on
+ *     two cards, no overly long sentence, and a conversation or text in
+ *     the deck.
  *
  * What counts as a sentence: a phrase or sentence card, or one line of a
  * conversation or text. A card is one sentence however
@@ -63,13 +75,18 @@ type Held = Record<string, any>;
 
 /* ---- the weights ---- */
 
-export const WORDS_POINTS = 55;
-export const SENTENCES_POINTS = 10;
+export const WORDS_POINTS = 45;
+export const UNTAUGHT_POINTS = 10;
+export const SENTENCES_POINTS = 5;
+export const EARLIER_POINTS = 5;
 export const CHECK_POINTS = 5;
+/** The share of a unit's sentences that bring back an earlier unit's word
+    for full marks on that check. */
+export const EARLIER_SHARE = 0.5;
 /** What a conversation or text is worth, whichever other checks apply. */
 export const SCENE_POINTS = 5;
 /** Sentences the word itself wants, and each of its other forms. */
-export const SENTENCES_FOR_WORD = 2;
+export const SENTENCES_FOR_WORD = 3;
 export const SENTENCES_FOR_FORM = 1;
 /** Where the colour changes. */
 export const GOOD_FROM = 80;
@@ -82,7 +99,7 @@ export const FIXES_SHOWN = 3;
 export const NAME_KINDS = ["person", "place", "name"];
 
 export type CheckKey =
-  | "words" | "sentences" | "recordings" | "pictures" | "pronunciation"
+  | "words" | "untaught" | "sentences" | "earlier" | "recordings" | "pictures" | "pronunciation"
   | "reviewed" | "repeats" | "long" | "scene";
 
 export interface Check {
@@ -130,8 +147,10 @@ export interface Quality {
       one entry per sentence, so a conversation can have several with the
       same `id`. With `own` (0.813), `have`: each untaught word that a card
       of the teacher's own, outside the module, teaches, with those cards.
-      `line`, for a conversation's line, which one (0.816). */
-  untaught: { id: string; text: string; words: string[]; line?: number; have?: Record<string, string[]> }[];
+      `line`, for a conversation's line, which one (0.816). `example`,
+      for one of a verb's own examples, which one (0.820): nothing is
+      linked to it. */
+  untaught: { id: string; text: string; words: string[]; line?: number; example?: number; have?: Record<string, string[]> }[];
   /** Each word card that repeats an earlier one, with the earlier card it
       repeats (the first in the module to have the same word and meaning):
       the Quality tab shows the pair. */
@@ -144,6 +163,10 @@ export interface Quality {
       of its forms and would count if added — those holding a form it still
       lacks first, then those with no untaught word, then shortest first. */
   ready: Record<string, string[]>;
+  /** For each of those sentences, the form of the word it holds (0.818),
+      by word and then sentence: the one the word lacks where it holds
+      several. The Quality tab names it when it is not the word itself. */
+  readyForm?: Record<string, Record<string, string>>;
   /** With `pending` (0.814): each word of the module the app spotted in a
       sentence of it, unconfirmed — the sentence's card, the line where it
       is a line of a conversation (null for a sentence card), the first of
@@ -160,6 +183,10 @@ export interface QualityOptions {
   /** The cards taught by the decks of the deck's courses — what a word in a
       sentence may come from. Defaults to the pool. */
   known?: Held[];
+  /** For a unit of a course's path (0.820): the cards of the units before
+      it on the path, in the course it is read in. Left out for a deck, or
+      the first unit, and the check for earlier words is then not asked. */
+  earlier?: Held[];
   /** The sentences a card with blanks makes, as review lists them; passed
       in where the caller has them already. */
   partsOf?: (card: Held) => PartSentences[];
@@ -203,7 +230,7 @@ export function wantsSentences(card: Held, lang: Lang | null | undefined): boole
 
 /**
  * The forms of a word a student is asked, each once: the word itself
- * first, wanting two sentences, and the rest one each. Two forms spelt
+ * first, wanting three sentences, and the rest one each. Two forms spelt
  * the same are one — a verb's own word is a cell of its table, and two
  * persons are often written alike.
  */
@@ -323,6 +350,9 @@ export function wordIndex(cards: Held[], lang: Lang | null | undefined) {
   const byLength: Map<number, { keys: Map<string, string[]>; words: { word: string; id: string }[] }> = new Map();
   for (const card of cards || []) {
     if (!card || isDialog(card) || isSentence(card) || kindOf(card, lang) !== "word") continue;
+    /* A card never practised teaches nothing (0.820): a student is never
+       asked it, so a word only it holds is never learnt. */
+    if (card.drill === false) continue;
     const id = String(card.id);
     for (const form of formsOf(card) as Held[]) {
       if (hasSlots(form)) continue;
@@ -527,7 +557,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const unknownIn = unknownFinder(options.known || pool || [], lang);
   const unknownOf = (s: Said) => [...new Set(s.texts.flatMap((t) => unknownIn(t)))];
   const unlinked = said.filter((s) => !s.uses.length && !s.holed);
-  const strange = said.filter((s) => unknownOf(s).length > 0);
+  /* A verb's own examples are sentences a student is shown too (0.820),
+     read for untaught words though they are no sentence of the deck for
+     the other checks: the verb's place in them is a blank. */
+  const examples: Said[] = words.flatMap((card) => verbExamplesOf(card).map((ex, n) => ({
+    key: `${card.id}@${n}`, card, texts: answersIn(ex.ar), uses: [String(card.id)], holed: true, units: [],
+  }))).filter((x) => x.texts.length);
+  const read = said.length + examples.length;
+  const strange = said.concat(examples).filter((s) => unknownOf(s).length > 0);
   /* A blank nothing fills (0.600, the owner's rule): no card fits it, or
      review lets none of its sentences through, so no student is ever shown
      it. Only a blank that was read is judged — a line picked from a
@@ -535,10 +572,9 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
      alone here. A sentence with a blank is never unlinked, so the two
      flaws do not meet. */
   const starved = said.filter((s) => s.holed && shown.get(s.key) === false);
-  const flawed = said.filter((s) => unlinked.includes(s) || strange.includes(s) || starved.includes(s));
-  /* A sentence earns its share only once it has no flaw, so each fix is
-     offered for the sentences it alone would mend, and those with two
-     flaws are a fix of their own. */
+  const flawed = said.filter((s) => unlinked.includes(s) || starved.includes(s));
+  /* Untaught words are a part of their own since 0.820, but a sentence
+     with them and another flaw is still offered as one fix, for both. */
   const both = unlinked.filter((s) => strange.includes(s));
   const starvedStrange = starved.filter((s) => strange.includes(s));
   const onlyStarved = starved.filter((s) => !starvedStrange.includes(s));
@@ -568,8 +604,31 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   }
   const cardsOfUnits = (list: Held[][]) => list.map((u) => unitCard.get(u) || "").filter(Boolean);
   const unrecorded = units.filter((u) => u.some((v) => !heard(v)));
-  const unpictured = words.filter((c) =>
-    !(formsOf(c) as Held[]).some((f) => Array.isArray(f.images) && f.images.length > 0));
+  /* Pictures (0.820, the owner's 3a): asked of a noun, unless the teacher
+     says none fits, and counted on any other word that has one. A picture
+     helps with a thing that can be seen, not with "because". */
+  const pictured = (c: Held) => (formsOf(c) as Held[]).some((f) => Array.isArray(f.images) && f.images.length > 0);
+  const noneFits = (c: Held) => (formsOf(c) as Held[]).some((f) => !!f.noPicture);
+  const picturable = words.filter((c) => pictured(c) || (trim(c.category) === "noun" && !noneFits(c)));
+  const unpictured = picturable.filter((c) => !pictured(c));
+  /* Earlier words coming back (0.820): a sentence holding at least one
+     word an earlier unit of the path teaches. */
+  const earlierIndex = options.earlier && options.earlier.length && supportsContext(lang) ? wordIndex(options.earlier, lang) : null;
+  const earlierIn = earlierIndex && earlierIndex.lengths.length ? earlierIndex : null;
+  const bringsBack = (s: Said) => !!earlierIn && s.texts.some((t) => {
+    const tokens = contextTokens(t, lang as Lang).map((x) => x.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, ""));
+    for (let i = 0; i < tokens.length; i++) {
+      for (const len of earlierIn.lengths) {
+        const span = tokens.slice(i, i + len);
+        if (span.length < len || span.some((x) => !x || /[{}]/.test(x))) continue;
+        if (len === 1 && isFunctionWord(span[0], lang as Lang)) continue;
+        if (earlierIn.knows(span.join(" "), len)) return true;
+      }
+    }
+    return false;
+  });
+  const fresh = earlierIn ? said.filter((s) => !bringsBack(s)) : [];
+  const earlierShare = said.length ? Math.min(1, (said.length - fresh.length) / (said.length * EARLIER_SHARE)) : 0;
   const writesApart = !!(lang && lang.script);
   const unspelt = units.filter((u) => u.some((v) => !spelt(v)));
   const reviewing = module.filter((c) => parts.has(String(c.id)));
@@ -600,9 +659,11 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const share = (bad: number, all: number) => (all ? 1 - bad / all : 0);
   const checks: Check[] = [
     { key: "words", weight: WORDS_POINTS, share: mean(wordRows), applies: words.length > 0 },
+    { key: "untaught", weight: UNTAUGHT_POINTS, share: share(strange.length, read), applies: words.length > 0 || read > 0 },
     { key: "sentences", weight: SENTENCES_POINTS, share: share(flawed.length, said.length), applies: words.length > 0 || said.length > 0 },
+    { key: "earlier", weight: EARLIER_POINTS, share: earlierShare, applies: !!earlierIn && said.length > 0 },
     { key: "recordings", weight: CHECK_POINTS, share: share(unrecorded.length, units.length), applies: units.length > 0 },
-    { key: "pictures", weight: CHECK_POINTS, share: share(unpictured.length, words.length), applies: words.length > 0 },
+    { key: "pictures", weight: CHECK_POINTS, share: share(unpictured.length, picturable.length), applies: picturable.length > 0 },
     { key: "pronunciation", weight: CHECK_POINTS, share: share(unspelt.length, units.length), applies: writesApart && units.length > 0 },
     { key: "reviewed", weight: CHECK_POINTS, share: share(unreviewed.length, reviewing.length), applies: reviewing.length > 0 },
     { key: "repeats", weight: CHECK_POINTS, share: share(repeats, words.length), applies: words.length > 0 },
@@ -643,7 +704,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     const lost = wordRows.reduce((t, w) => t + (1 - w.share), 0) / wordRows.length;
     add("words", worth("words") * lost,
       `Use ${count(short.length, "word")} in more sentences`,
-      "Each word should appear in 2 sentences in this module, and each of its other forms in 1.",
+      `Each word should appear in ${SENTENCES_FOR_WORD} sentences in this module, and each of its other forms in ${SENTENCES_FOR_FORM}.`,
       short.slice().sort((a, b) => a.share - b.share).map((w) => w.id));
   } else if (!said.length && words.length) {
     add("words", worth("words"), "Add sentences",
@@ -680,7 +741,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
         "The app spotted words of this module inside a sentence. Say whether each is right.");
     }
   }
-  if (said.length) {
+  if (read) {
     const wordsOf = (list: Said[]) => [...new Set(list.flatMap(unknownOf))];
     if (onlyUnlinked.length) {
       const n = onlyUnlinked.length;
@@ -691,14 +752,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     }
     if (onlyStrange.length) {
       const n = onlyStrange.length;
-      add("unknown", worth("sentences") * (n / said.length),
+      add("unknown", worth("untaught") * (n / read),
         `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
         untaughtText("unknown", n, wordsOf(onlyStrange)),
         idsOf(onlyStrange));
     }
     if (both.length) {
       const n = both.length;
-      add("both", worth("sentences") * (n / said.length),
+      add("both", worth("sentences") * (n / said.length) + worth("untaught") * (n / read),
         `Link ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
         untaughtText("both", n, wordsOf(both)),
         idsOf(both));
@@ -712,12 +773,13 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     }
     if (starvedStrange.length) {
       const n = starvedStrange.length;
-      add("starved-unknown", worth("sentences") * (n / said.length),
+      add("starved-unknown", worth("sentences") * (n / said.length) + worth("untaught") * (n / read),
         `Fill the blank in ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
         untaughtText("starved-unknown", n, wordsOf(starvedStrange)),
         idsOf(starvedStrange));
     }
-  } else if (words.length) {
+  }
+  if (!said.length && words.length) {
     add("sentences", worth("sentences"), "Add sentences",
       "None of this module's words appear in a sentence yet, so they can't be practised in context.");
   }
@@ -725,9 +787,9 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     `Record ${count(unrecorded.length, "word or sentence", "words or sentences")}`,
     "Students hear them as they practise.",
     cardsOfUnits(unrecorded));
-  add("pictures", worth("pictures") * (1 - share(unpictured.length, words.length)),
+  add("pictures", worth("pictures") * (1 - share(unpictured.length, picturable.length)),
     `Add a picture to ${count(unpictured.length, "word")}`,
-    "Pictures help students remember a word.",
+    "Pictures help students remember things they can see. Where no picture fits a word, say so in its pictures.",
     unpictured.map((c) => String(c.id)));
   add("pronunciation", worth("pronunciation") * (1 - share(unspelt.length, units.length)),
     `Write the pronunciation of ${count(unspelt.length, "word or sentence", "words or sentences")}`,
@@ -745,6 +807,10 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     `Shorten ${count(long.length, "long sentence")}`,
     `Sentences over ${longest} words are hard to answer.`,
     idsOf(long));
+  add("earlier", worth("earlier") * (1 - earlierShare),
+    `Bring back words from earlier units`,
+    `Use a word the earlier units taught in ${count(Math.max(1, Math.ceil(said.length * EARLIER_SHARE) - (said.length - fresh.length)), "more sentence")}. Meeting a word again after a while is what makes it stick.`,
+    idsOf(fresh));
   add("scene", worth("scene") * (scenes.length ? 0 : 1), "Add a conversation or a text",
     "It practises the module's words together, the way they're really used.");
   fixes.sort((a, b) => b.gain - a.gain);
@@ -753,7 +819,8 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
      the card to that line, where the session builder reads it. */
   const untaught = strange.map((x) => ({
     id: String(x.card.id), text: x.texts[0] || "", words: unknownOf(x),
-    ...(x.key !== String(x.card.id) ? { line: Number(x.key.slice(x.key.lastIndexOf("#") + 1)) } : {}),
+    ...(x.key.includes("@") ? { example: Number(x.key.slice(x.key.lastIndexOf("@") + 1)) }
+      : x.key !== String(x.card.id) ? { line: Number(x.key.slice(x.key.lastIndexOf("#") + 1)) } : {}),
   }));
   /* Which suggestion says each of them (0.812): the one whose sentences
      it is among. */
@@ -765,6 +832,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   /* ---- what the teacher already has (0.813) ---- */
   const own = options.pending ? (options.own || []).filter(Boolean) : [];
   const ready: Record<string, string[]> = {};
+  const readyForm: Record<string, Record<string, string>> = {};
   if (own.length && supportsContext(lang)) {
     /* A card that would teach an untaught word. */
     const teach = wordIndex(own, lang);
@@ -816,18 +884,22 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     for (const row of short) {
       const forms = toMeet.get(row.id) || [];
       const lacking = new Set(row.forms.filter((f) => f.met < f.need).map((f) => f.ar));
-      const hits: { id: string; lacks: boolean; strange: boolean; size: number }[] = [];
+      const hits: { id: string; lacks: boolean; strange: boolean; size: number; form: string }[] = [];
       for (const c of mayHold(forms)) {
         const found = c.texts.map((t) => formIn(t, forms, lang)).filter((f) => !!f);
         if (!found.length) continue;
         if (c.strange === null) c.strange = c.texts.some((t) => unknownIn(t).length > 0);
-        hits.push({ id: c.id, lacks: found.some((f) => lacking.has(f.ar)), strange: c.strange, size: c.size });
+        const lacks = found.filter((f) => lacking.has(f.ar));
+        hits.push({ id: c.id, lacks: lacks.length > 0, strange: c.strange, size: c.size, form: (lacks[0] || found[0]).ar });
       }
       hits.sort((a, b) => Number(b.lacks) - Number(a.lacks) || Number(a.strange) - Number(b.strange) || a.size - b.size);
-      if (hits.length) ready[row.id] = hits.map((h) => h.id);
+      if (hits.length) {
+        ready[row.id] = hits.map((h) => h.id);
+        readyForm[row.id] = Object.fromEntries(hits.map((h) => [h.id, h.form]));
+      }
     }
   }
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted };
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted, ...(Object.keys(readyForm).length ? { readyForm } : {}) };
 }
 
 /** Suggestions about words the course doesn't teach: always shown. */

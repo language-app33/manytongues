@@ -1073,12 +1073,16 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   (`withReadThroughs`). The whole text is read through once every
   sentence is cleared (`sentencesCleared` in `quietUnits`), and the
   progress a text made before 0.434 is handed down to its sentences once
-  (`carryToSentences`). A sentence not yet met waits until most of its
-  words are known — eight in ten of the word cards found in it, each with
-  the bottom of its own ladder cleared (`sentenceWaits`, matched by
+  (`carryToSentences`). A sentence not yet met waits until its words
+  are known — every word card found in it (eight in ten until 0.820), each
+  with the bottom of its own ladder cleared (`sentenceWaits`, matched by
   `sentenceWords` in `src/sentence-words.ts`), in a text begun before as
   much as a new one, since progress handed down is not practice
-  (`practisedAlone`); a word with no card is not counted, and the editor lists those words under each sentence, with a
+  (`practisedAlone`); a word with no card, or whose card is never asked on
+  its own, is not counted. Since 0.820 a conversation's lines and a phrase
+  or sentence card wait the same way, the whole conversation with any of
+  its lines, and so do the example sentences a word is shown in
+  (`knownContexts`): those whose other words are known. The editor lists the words with no card under each sentence, with a
   warning when a sentence passes the language's `longSentence` (twelve
   words unless it says otherwise). One kind with a subtype, the way
   a word is one kind whether it is a noun or a verb: `sceneKind: "text"`,
@@ -1147,9 +1151,11 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
 
   | part | points | what earns it |
   |---|---|---|
-  | words met in sentences | 55 | every form a student is asked, in sentences of the same deck: two for the word itself, one for each other form. A card is half its own word and half its other forms, and every card counts the same |
-  | sentences well made | 10 | the share linked to a word card and using no word that no deck of the course teaches |
-  | recordings · pictures · pronunciation · reviewed · no repeats · not too long · a scene | 5 each | the share of forms and sentences with a recording, of words with a picture, of forms and sentences with pronunciation written, of cards with blanks fully reviewed, of words on one card only, of sentences no longer than the language's long mark; and whether there is a conversation or text |
+  | words met in sentences | 45 | every form a student is asked, in sentences of the same deck: three for the word itself, one for each other form. A card is half its own word and half its other forms, and every card counts the same |
+  | no untaught word | 10 | the share of sentences, and of a verb's own examples, using no word that no deck of the course teaches (a card never practised teaches nothing) |
+  | sentences well made | 5 | the share linked to a word card, and whose blank makes a sentence a student meets |
+  | earlier words back | 5 | a unit of a path only, read in the course its page was opened from: the share of its sentences holding a word an earlier unit teaches, half of them for full marks |
+  | recordings · pictures · pronunciation · reviewed · no repeats · not too long · a scene | 5 each | the share of forms and sentences with a recording, of nouns (unless the teacher ticks "No picture fits", `noPicture`) and of other words that have one with a picture, of forms and sentences with pronunciation written, of cards with blanks fully reviewed, of words on one card only, of sentences no longer than the language's long mark; and whether there is a conversation or text |
 
   A sentence is a phrase or sentence card, or a line of a conversation or
   text. A word is in one through a link the teacher confirmed, a blank it
@@ -1172,12 +1178,14 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   each word the app spotted in a sentence (0.814). Every Add there is
   offered only where it would raise the score, and an Add under a sentence
   links that sentence to the card (0.816); a card whose Add would not is
-  left out, with its word (0.817). Tests:
+  left out, with its word (0.817). Where what it found is another form of
+  a card, not its word, the tab names that form (0.818). Tests:
   `tests/module-quality.test.mjs`; why: DECISIONS.md, "A deck's quality
   (0.461)", "The Quality tab says what each card is missing (0.812)" and
   "The Quality tab uses what the teacher already has (0.813)", "Spotted
   words are confirmed on the Quality tab (0.814)", "Following a Quality
-  suggestion never lowers the score (0.816)".
+  suggestion never lowers the score (0.816)", "The score after a review
+  against the research, and sentences that wait for their words (0.820)".
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
   deck with `unit: true`; a course lists its units in `path`, in order,

@@ -3,10 +3,12 @@
  * A deck's quality — see src/module-quality.ts.
  *
  * Every number here was worked out by hand from the owner's rules before
- * the test was run: 55 points for words met in sentences (two for the word
- * itself, one for each other form, half the card each), 10 for sentences
- * well made, 5 for each of seven smaller checks, and the points of a check
- * with nothing to measure shared among the rest.
+ * the test was run: 45 points for words met in sentences (three for the
+ * word itself since 0.820, one for each other form, half the card each),
+ * 10 for no word the course doesn't teach, 5 for sentences well made, 5
+ * for a unit's earlier words coming back, 5 for each of seven smaller
+ * checks, and the points of a check with nothing to measure shared among
+ * the rest.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +30,7 @@ const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what || ""} ${
 
 /* ---- what is asked to be in sentences ---- */
 
-test("each form a student is asked is counted once: the word itself wants two sentences, the rest one", () => {
+test("each form a student is asked is counted once: the word itself wants three sentences, the rest one", () => {
   const card = {
     id: "book", lang: "ar-PS", category: "noun",
     forms: [
@@ -39,7 +41,7 @@ test("each form a student is asked is counted once: the word itself wants two se
       { id: "empty", ar: "", en: "nothing written" },
     ],
   };
-  assert.deepEqual(formsToMeet(card), [{ ar: "كتاب", need: 2 }, { ar: "كتب", need: 1 }]);
+  assert.deepEqual(formsToMeet(card), [{ ar: "كتاب", need: 3 }, { ar: "كتب", need: 1 }]);
 });
 
 test("names, and cards there only to fill blanks, are not asked to be in sentences", () => {
@@ -62,17 +64,20 @@ test("a small deck, scored by hand", () => {
     { id: "k1", lang: "vi", category: "pronoun", forms: [{ ar: "tôi", en: "I" }] },
     { id: "k2", lang: "vi", category: "verb", forms: [{ ar: "uống", en: "to drink" }] }];
   const q = moduleQuality([coffee, drink], { lang: vi, pool: known, known });
-  /* The word is in one sentence of the two it wants: half of 55. The one
-     sentence is linked and knows all its words: 10. Recordings, pictures,
-     no repeats, nothing long: 5 each. No conversation: 0. Pronunciation
-     and review have nothing to measure in Vietnamese with no blanks, so
-     the 90 points left are scaled to 100. (27.5 + 10 + 20) / 90. */
-  assert.equal(checkOf(q, "words").share, 0.5);
+  /* The word is in one sentence of the three it wants: a third of 45.
+     No untaught word: 10. The one sentence is linked: 5. Recordings,
+     pictures, no repeats, nothing long: 5 each. No conversation: 0.
+     Pronunciation, review and earlier words have nothing to measure in a
+     Vietnamese deck with no blanks, so the 80 points left share the 95
+     beside the conversation. (15 + 10 + 5 + 20) × 95 / 80. */
+  near(checkOf(q, "words").share, 1 / 3);
+  assert.equal(checkOf(q, "untaught").share, 1);
   assert.equal(checkOf(q, "sentences").share, 1);
+  assert.equal(checkOf(q, "earlier").applies, false, "a deck, not a unit");
   assert.equal(checkOf(q, "pronunciation").applies, false, "Vietnamese is written in Latin letters");
   assert.equal(checkOf(q, "reviewed").applies, false, "nothing has a blank");
   assert.equal(checkOf(q, "scene").share, 0);
-  assert.equal(q.score, Math.round((57.5 * 100) / 90));
+  assert.equal(q.score, Math.round((50 * 95) / 80));
   assert.equal(q.fixes[0].key, "words", "the change worth most comes first");
   assert.match(q.fixes[0].title, /^Use 1 word in more sentences/);
   assert.ok(q.fixes.some((f) => f.key === "scene"));
@@ -87,9 +92,9 @@ test("a deck with nothing to learn from is not scored, and a deck of words alone
   const q = moduleQuality([door], { lang: ar, pool: [door] });
   assert.equal(checkOf(q, "words").applies, true);
   assert.equal(checkOf(q, "sentences").applies, true, "no sentences is not spared, it is nothing earned");
-  /* Recordings, pictures, pronunciation, no repeats: 20 of 90 — review
-     and length have nothing to measure. */
-  assert.equal(q.score, Math.round((20 * 100) / 90));
+  /* Recordings, pictures, pronunciation, no repeats: 20 of 80 — review,
+     length and earlier words have nothing to measure. */
+  assert.equal(q.score, Math.round((20 * 95) / 80));
   assert.ok(q.fixes.some((f) => f.key === "sentences"));
 });
 
@@ -103,16 +108,17 @@ test("a confirmed link counts, for the form the sentence holds; an unconfirmed o
   const three = { id: "s3", lang: "ar-PS", forms: [{ ar: "وين الكتاب", en: "where is the book" }] };
   const pool = [book, one, two, three];
   const q = moduleQuality(pool, { lang: ar, pool, pending: true });
-  assert.deepEqual(rowOf(q, "book").forms, [{ ar: "كتاب", need: 2, met: 1 }, { ar: "كتب", need: 1, met: 1 }],
+  assert.deepEqual(rowOf(q, "book").forms, [{ ar: "كتاب", need: 3, met: 1 }, { ar: "كتب", need: 1, met: 1 }],
     "the plural is met in the sentence that has the plural; the unconfirmed sentence counts for nothing");
-  assert.equal(rowOf(q, "book").share, 0.75);
+  near(rowOf(q, "book").share, 2 / 3);
   const confirm = q.fixes.find((f) => f.key === "confirm");
   assert.ok(confirm, "the link nobody has confirmed is offered");
   assert.match(confirm.title, /^Confirm 1 word found in a sentence/);
-  /* Confirming it takes the card from 0.75 to 1: a quarter of 55, scaled
-     to the 95 points the checks besides the conversation share. */
+  /* Confirming it takes the word itself from one sentence to two: a sixth
+     of the card, of 45, scaled to the 95 points the checks besides the
+     conversation share. */
   const total = q.checks.filter((c) => c.applies && c.key !== "scene").reduce((t, c) => t + c.weight, 0);
-  assert.ok(Math.abs(confirm.gain - (55 * 0.25 * 95) / total) < 1e-9);
+  near(confirm.gain, (45 * (1 / 6) * 95) / total);
 
   const elsewhere = moduleQuality([book], { lang: ar, pool });
   assert.equal(rowOf(elsewhere, "book").share, 0, "a sentence in another deck does not count");
@@ -153,12 +159,12 @@ test("one sentence with a blank that takes every form covers all of them", () =>
   const pool = [...pronouns, speak, frame];
   const q = moduleQuality([speak, frame], { lang: ar, pool });
   /* Every person of both tenses stands in it once; the he-past is the
-     verb's own word, which wants two. Half of a half, plus every other
-     form: 0.25 + 0.5. */
+     verb's own word, which wants three. A third of a half, plus every
+     other form: 1/6 + 0.5. */
   const row = rowOf(q, "speak");
   assert.equal(row.forms.length, 7, "the he-past and the card's own word are one");
   assert.ok(row.forms.every((/** @type {any} */ f) => f.met === 1), JSON.stringify(row.forms));
-  assert.equal(row.share, 0.75);
+  near(row.share, 2 / 3);
 });
 
 test("a blank that takes only some forms covers exactly those", () => {
@@ -204,7 +210,8 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   const bare = { id: "b", lang: "ar-PS", forms: [{ ar: "سكّر الباب", en: "close the door" }] };
   const known = [door, shut];
   const q = moduleQuality([door, good, odd, bare], { lang: ar, pool: known, known });
-  near(checkOf(q, "sentences").share, 1 / 3, "only the first is linked and knows all its words");
+  near(checkOf(q, "sentences").share, 2 / 3, "one is linked to no word");
+  near(checkOf(q, "untaught").share, 2 / 3, "and one uses a word the course doesn't teach (0.820: a part of its own)");
   const unknown = q.fixes.find((f) => f.key === "unknown");
   assert.ok(unknown);
   assert.match(unknown.title, /^1 sentence uses words the course doesn.t teach/);
@@ -231,7 +238,7 @@ test("a sentence whose blank nothing fills is no well-made sentence (0.600)", ()
   const fix = must(fixOf(empty), "the fix for a blank nothing fills");
   assert.match(fix.title, /^Fill the blank in 1 sentence$/);
   assert.deepEqual(fix.cards, ["f"]);
-  near(fix.gain, 10 * (95 / must(empty.checks.filter((/** @type {any} */ c) => c.applies && c.key !== "scene")
+  near(fix.gain, 5 * (95 / must(empty.checks.filter((/** @type {any} */ c) => c.applies && c.key !== "scene")
     .reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight, 0), "weights")), "all of the sentences part");
 
   /* A card fits, and review has let none of its sentences through. */
@@ -451,7 +458,7 @@ test("a card is flawed, unrecorded or unspelt when any of its versions is", () =
   ] };
   const known = [want, book, card];
   const q = moduleQuality([want, book, card], { lang: ar, pool: known, known });
-  assert.equal(checkOf(q, "sentences").share, 0, "جديد is in the second version, and nothing teaches it");
+  assert.equal(checkOf(q, "untaught").share, 0, "جديد is in the second version, and nothing teaches it");
   assert.match(must(q.fixes.find((f) => f.key === "unknown"), "the unknown fix").text, /جديد/);
   /* Units: the two word forms and the one sentence. */
   near(checkOf(q, "recordings").share, 0, "the words have none, and the sentence's second version none");
@@ -486,14 +493,17 @@ test("sentences with two flaws are a fix of their own, and neither single fix cl
   assert.match(both.title, /^Link 2 sentences and teach their new words/);
   assert.match(both.text, /add cards for: ăn, phở, cơm\./);
 
+  /* Since 0.820 untaught words are a part of their own, so each half of
+     the fix is worth its own points; still offered as one fix. */
   const linked = module.map((c) => (c.id === "b1" || c.id === "b2" ? { ...c, uses: ["w1"] } : c));
-  assert.equal(score(linked).score, q.score, "linking them alone leaves the score where it was");
+  assert.ok(must(score(linked).score, "score") > must(q.score, "score"), "linking them alone raises the score");
   const words = ["ăn", "phở", "cơm"].map((w, i) => vw(`t${i}`, w));
-  assert.equal(score(module, words).score, q.score, "and so does teaching their words alone");
+  assert.ok(must(score(module, words).score, "score") > must(q.score, "score"), "and so does teaching their words alone");
   const mended = score(linked, words);
   assert.equal(mended.score, 100);
-  /* The raw gain: 2 of 5 sentences' share of the 10, scaled to 95 of 85. */
-  near(both.gain, (10 * 2 / 5) * 95 / 85);
+  /* The raw gain: 2 of 5 sentences' share of the 5 and of the 10, scaled
+     to 95 of 80. */
+  near(both.gain, ((5 + 10) * 2 / 5) * 95 / 80);
 });
 
 /* ---- a line picked from a sentence of the deck ---- */
@@ -558,7 +568,7 @@ test("where every check applies, the score is the points earned, as it always wa
     lines: [{ ar: "وين الكتاب؟", en: "where", who: 0, uses: ["book"], clips: ["c"], lat: "ween" }] };
   const module = [speak, book, frame, have, scene];
   const pool = [...pronouns, ...module];
-  const q = moduleQuality(module, { lang: ar, pool });
+  const q = moduleQuality(module, { lang: ar, pool, earlier: [book] });
   assert.ok(q.checks.every((/** @type {any} */ c) => c.applies), JSON.stringify(q.checks));
   const earned = q.checks.reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight * c.share, 0);
   assert.equal(q.score, Math.round(earned));
@@ -730,22 +740,25 @@ test("an untaught word names the teacher's own card that teaches it; a known car
 });
 
 test("a short word is offered the teacher's sentences that would count, those with a form it lacks first", () => {
-  /* كتاب is met twice, so only كتب (needed once) is lacking. */
+  /* كتاب is met three times, so only كتب (needed once) is lacking. */
   const book = wordCard("book", ["كتاب", "كتب"], "noun");
   const a = sentenceCard("a", "عندي كتاب", ["book"]);
   const b = sentenceCard("b", "شفت كتاب", ["book"]);
-  const known = /** @type {any[]} */ ([book, a, b, wordCard("have", ["عندي"]), wordCard("saw", ["شفت"])]);
+  const c = sentenceCard("c", "بدي كتاب", ["book"]);
+  const known = /** @type {any[]} */ ([book, a, b, c, wordCard("have", ["عندي"]), wordCard("saw", ["شفت"]), wordCard("want", ["بدي"])]);
   const sing = sentenceCard("sing", "عندي كتاب", []);
   const plur = sentenceCard("plur", "عندي كتب", []);
   const holed = sentenceCard("holed", "عندي {{noun}} كتب", []);
   const scene = { id: "sc", lang: "ar-PS", speakers: ["A", "B"], lines: [{ ar: "عندي كتب", en: "x", who: 0 }] };
   const elsewhere = { id: "no", lang: "ar-PS", forms: [{ ar: "عندي قلم", en: "pen" }] };
   const own = /** @type {any[]} */ ([sing, holed, scene, elsewhere, plur]);
-  const q = moduleQuality([book, a, b], { lang: ar, pool: known.concat(own), known, pending: true, own });
-  assert.deepEqual(rowOf(q, "book").forms.map((/** @type {any} */ f) => f.met), [2, 0]);
+  const q = moduleQuality([book, a, b, c], { lang: ar, pool: known.concat(own), known, pending: true, own });
+  assert.deepEqual(rowOf(q, "book").forms.map((/** @type {any} */ f) => f.met), [3, 0]);
   assert.deepEqual(q.ready, { book: ["plur", "sing"] }, "never a blank, a conversation or a sentence without the word");
+  /* And the form each holds, the lacking plural first (0.818). */
+  assert.deepEqual(q.readyForm, { book: { plur: "كتب", sing: "كتاب" } });
   /* Without the open page, nothing is read and the score is the same. */
-  const plain = moduleQuality([book, a, b], { lang: ar, pool: known.concat(own), known, own });
+  const plain = moduleQuality([book, a, b, c], { lang: ar, pool: known.concat(own), known, own });
   assert.deepEqual(plain.ready, {});
   assert.ok(plain.untaught.every((u) => !u.have));
   assert.equal(plain.score, q.score);
@@ -808,4 +821,61 @@ test("the line under an untaught suggestion names only the words it is given, an
   assert.equal(untaughtText("both", 1, []), "Choose which words it practises.");
   assert.match(untaughtText("starved-unknown", 2, ["x"]), /approve its sentences, and add cards for: x\.$/);
   assert.doesNotMatch(untaughtText("starved-unknown", 2, []), /add cards for/);
+});
+
+/* ---- 0.820: the owner's answers to the review of the score ---- */
+
+test("pictures are asked of nouns, unless none fits, and counted on any word that has one", () => {
+  const noun = (/** @type {string} */ id, /** @type {string} */ w, extra = {}) => ({ ...wordCard(id, [w], "noun"), ...extra });
+  const door = noun("door", "باب");
+  const freedom = { ...noun("freedom", "حرية"), forms: [{ id: "freedom", ar: "حرية", en: "freedom", noPicture: true }] };
+  const because = wordCard("because", ["لأنه"], "conjunction");
+  const big = { ...wordCard("big", ["كبير"], "adjective"), forms: [{ id: "big", ar: "كبير", en: "big", images: ["i"] }] };
+  const module = [door, freedom, because, big];
+  const q = moduleQuality(module, { lang: ar, pool: module });
+  /* Asked: the door (a noun) and big (it has one). Not freedom (none
+     fits) nor because (no noun, no picture). One of two. */
+  near(checkOf(q, "pictures").share, 1 / 2);
+  assert.deepEqual(must(q.fixes.find((f) => f.key === "pictures"), "the picture fix").cards, ["door"]);
+  const words = [freedom, because];
+  assert.equal(checkOf(moduleQuality(words, { lang: ar, pool: words }), "pictures").applies, false, "nothing to ask a picture of");
+});
+
+test("a unit earns points for bringing back an earlier unit's words; a deck is not asked", () => {
+  const house = wordCard("house", ["بيت"], "noun");
+  const book = wordCard("book", ["كتاب"], "noun");
+  const back = sentenceCard("s1", "الكتاب بالبيت", ["book"]);
+  const fresh = sentenceCard("s2", "عندي كتاب", ["book"]);
+  const fresh2 = sentenceCard("s3", "شفت كتاب", ["book"]);
+  const known = [house, book, wordCard("have", ["عندي"]), wordCard("saw", ["شفت"])];
+  const score = (/** @type {any[]} */ cards, /** @type {any} */ earlier) =>
+    moduleQuality(cards, { lang: ar, pool: known.concat(cards), known, ...(earlier ? { earlier } : {}) });
+  assert.equal(checkOf(score([book, back, fresh], null), "earlier").applies, false, "a deck, or a first unit: not asked");
+  assert.equal(checkOf(score([book, back, fresh], [house]), "earlier").share, 1, "one of two sentences brings بيت back: half is full marks");
+  near(checkOf(score([book, back, fresh, fresh2], [house]), "earlier").share, 2 / 3, "one of three: two thirds");
+  assert.equal(checkOf(score([book, fresh, fresh2], [house]), "earlier").share, 0, "none of them");
+  const fix = must(score([book, fresh, fresh2], [house]).fixes.find((f) => f.key === "earlier"), "the earlier fix");
+  assert.match(fix.text, /in 1 more sentence\./, "half of two is one");
+  assert.deepEqual(fix.cards, ["s2", "s3"]);
+  /* A small word an earlier unit has a card for brings nothing back. */
+  const small = sentenceCard("s4", "في كتاب", ["book"]);
+  assert.equal(checkOf(score([book, small], [wordCard("in", ["في"])]), "earlier").share, 0);
+});
+
+test("a verb's own examples are read for untaught words, and a card never practised teaches nothing", () => {
+  const eat = {
+    id: "eat", lang: "ar-PS", category: "verb",
+    forms: [{ id: "eat", ar: "أكل", en: "to eat" }, { id: "sub-i", row: "subjunctive", col: "i", ar: "آكل", en: "eat" }],
+    examples: [{ ar: "لازم {{verb}} هلأ", en: "{{verb-who}} must {{verb-plain}} now" }],
+  };
+  const must_ = wordCard("must", ["لازم"]);
+  const q = moduleQuality([eat], { lang: ar, pool: [eat, must_], known: [eat, must_] });
+  assert.deepEqual(q.untaught, [{ id: "eat", text: "لازم {{verb}} هلأ", words: ["هلأ"], example: 0 }]);
+  assert.equal(checkOf(q, "untaught").share, 0);
+  const now = wordCard("now", ["هلأ"]);
+  const taught = moduleQuality([eat], { lang: ar, pool: [eat, must_, now], known: [eat, must_, now] });
+  assert.deepEqual(taught.untaught, []);
+  const never = { ...now, drill: false };
+  const unpractised = moduleQuality([eat], { lang: ar, pool: [eat, must_, never], known: [eat, must_, never] });
+  assert.deepEqual(unpractised.untaught.map((u) => u.words), [["هلأ"]], "a card nobody is asked teaches nothing");
 });

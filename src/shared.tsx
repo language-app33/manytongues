@@ -486,7 +486,7 @@ export function moduleSize(d: { cardCount?: number; parts?: string[] }, cards = 
 export function notReaching(
   d: { parts?: string[]; partsWaiting?: string[] },
   cards: { status?: string }[],
-): { n: number; long: string; why: string } | null {
+): { n: number; long: string; why: string; lines: { kind: "draft" | "review" | "numbers"; n: number; text: string }[] } | null {
   const drafts = cards.filter((c) => c.status === "draft").length;
   const review = cards.filter((c) => c.status === "review").length;
   const held = d.parts || [];
@@ -498,8 +498,19 @@ export function notReaching(
     review ? `${review} waiting for review` : "",
     numbers ? `${numbers} ${numbers === 1 ? "needs its" : "need their"} number words written` : "",
   ].filter(Boolean).join(", ");
+  /* Each reason on its own, said of the cards (0.819, the owner's ask):
+     "3 cards waiting for review", which the deck's screen shows one to a
+     line, each a tap into the cards it counts. */
+  const lines = [
+    drafts ? { kind: "draft" as const, n: drafts, text: `${plural(drafts, "draft card")}` } : null,
+    review ? { kind: "review" as const, n: review, text: `${plural(review, "card")} waiting for review` } : null,
+    numbers
+      ? { kind: "numbers" as const, n: numbers, text: `${plural(numbers, "card")} ${numbers === 1 ? "needs its" : "need their"} number words written` }
+      : null,
+  ].filter(Boolean) as { kind: "draft" | "review" | "numbers"; n: number; text: string }[];
   return {
     n,
+    lines,
     long: `${n} ${n === 1 ? "doesn't" : "don't"} reach students yet: ${why}`,
     /* The reasons alone, for a sentence that names the cards its own way —
        a course's (0.679). */

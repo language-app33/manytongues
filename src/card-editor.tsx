@@ -1550,11 +1550,15 @@ const picturesOf = (made: number): string => (made ? plural(made, "image") : "Ad
  * the Paste button where the browser lets a page read the clipboard
  * (it asks the first time, or offers its own Paste bubble on a phone).
  */
-export function ImageScreen({ title, images, onChange, onClose }: {
+export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
   title: string;
   images: string[];
   onChange: (next: string[]) => void;
   onClose: () => void;
+  /** On the card's own word (0.820): whether the teacher says no picture
+      fits it, which the Quality score then does not ask for. Shown only
+      while the form has no picture. */
+  noneFits?: { on: boolean; set: (on: boolean) => void };
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1702,6 +1706,20 @@ export function ImageScreen({ title, images, onChange, onClose }: {
           </div>
         )}
         {!locked && full && <Help>That is as many as one form may have. Remove one to add another.</Help>}
+        {noneFits && !images.length && (
+          <label className="at-tickrow" style={{ marginTop: 12 }} data-el="no-picture-fits">
+            <input
+              type="checkbox"
+              checked={noneFits.on}
+              disabled={!!locked}
+              onChange={(e) => noneFits.set(e.target.checked)}
+            />
+            <span className="at-tickbody">
+              <b>No picture fits this word</b>
+              <i>For words like “freedom” or “because”. The Quality score stops asking for one.</i>
+            </span>
+          </label>
+        )}
       </section>
     </Screen>
   );
@@ -8703,6 +8721,7 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
         images={images}
         onChange={(next) => onChange({ images: next })}
         onClose={() => setSeeing(false)}
+        {...(required ? { noneFits: { on: !!f.noPicture, set: (on: boolean) => onChange({ noPicture: on || undefined }) } } : null)}
       />
     )}
     </>

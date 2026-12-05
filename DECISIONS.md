@@ -11181,3 +11181,80 @@ The sentence row itself stays, since the sentence still has a word the
 course doesn't teach, and the suggestion's count and points are the
 score's, unchanged.
 
+## The Quality tab names the form it found (0.818)
+
+Two of the owner's screenshots: sentences offered under بحب that never
+held بحب, and "Practises بحب?" on six sentences beginning انت. Reproduced
+in the built app with a card بحب whose second form is إنتَ: both are the
+app matching that form, and naming the card by its own word. The owner
+chose 1a (the heading over the teacher's ready sentences names the form)
+and 2b ("Practises إنتَ?", the form alone, not "a form of بحب").
+`Quality.readyForm` carries, per word and sentence, the form each ready
+sentence holds (the one the word lacks first); `spotted` already carried
+`form`. A form is named when it is not the card's own word (`wordOf`,
+trimmed), so the usual case still reads "it" and "Practises كتاب?". The
+app cannot tell that إنتَ is not really a form of بحب; naming what it
+matched is what lets the teacher see it.
+
+## The score after a review against the research, and sentences that wait for their words (0.820)
+
+The owner asked for the score to be held up against studies of language
+learning (the review page, December 2026) and answered: a word wants
+three sentences for full marks (1b); untaught words are a part of their
+own, 10 points (2a); pictures are asked of nouns, with "No picture fits"
+to excuse one, and count on any word that has one (3a); a unit earns 5
+for bringing back an earlier unit's words, units only, never decks (4a,
+with the owner's note), read in the course the unit's page was opened
+from (5a). Words in sentences went from 55 to 45 and sentences well made
+from 10 to 5 to pay for the two new parts. A check that does not apply
+still shares its points among the rest, so a deck, which is never asked
+about earlier words, is scored out of the same 100.
+
+**Why untaught words got their own part.** Readers need about 95 to 98
+words in 100 known to follow a text (Laufer; Hu and Nation; Schmitt,
+Jiang and Grabe). Sharing 10 points with linking and blanks, a module
+whose every sentence had an unknown word lost at most a few points. A
+sentence with untaught words and another flaw is still offered as one
+suggestion, now worth both parts.
+
+**Why "most" sentences for earlier words means half.** Meeting a word
+again after a gap is what keeps it (spacing research); review already
+brings words back, so the score only asks that half of a unit's
+sentences hold at least one earlier word. Small words (`isFunctionWord`)
+bring nothing back. Not asked of a deck: a deck has no order, so
+"earlier" means nothing there.
+
+**Two leaks closed.** A card never practised (`drill: false`) taught a
+word for the score though no student is ever asked it; it no longer
+does (`wordIndex`). A verb's own examples were never read for untaught
+words; they are now, for that part only, and an Add under one links
+nothing (`example` on the untaught entry).
+
+**Sentences wait for their words.** The owner reported a module scoring
+82 that kept showing words they did not know. The score asks whether a
+word is taught somewhere in the course; practice never asked whether
+this learner had learnt it. New sentences came in shuffled with new
+words, so a sentence could be met before its words, and only a text's
+sentences waited, and only for eight in ten. Decided (6a, 7a, 8a):
+
+- A conversation's lines and every phrase or sentence card wait in
+  `quietUnits`, by the rule a text's sentences already used
+  (`sentenceWaits`), and a conversation waits whole while any line does,
+  since it is shown whole at its first meeting.
+- Every carded word, not eight in ten (`SENTENCE_SHARE` = 1), for texts
+  too: in a short sentence eight in ten let one unknown word through in
+  five.
+- The example sentences a word is shown in (the gap exercise, "where it
+  turned up") are only those whose other words are known
+  (`knownContexts`, applied in `installIndexes` and the trainer after
+  every count is in); the word being learnt is not waited on.
+
+What does not hold a sentence back: a word with no card on the device,
+and a word whose card is never asked on its own, since neither can be
+learnt first. Nor does anything hold back a card the learner marked
+"Practise this first": the mark promises it in the next session. And a
+teacher trying their own material out sees every example, as they see
+every blank filled, since nothing there is this device's progress. A word in a unit not reached yet does hold it, until the
+unit opens. Cost: a module's sentences start a few days later than
+before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.819) and
+`tests/module-quality.test.mjs`.

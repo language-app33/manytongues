@@ -105,7 +105,7 @@ import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTA
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
-import { countingCards, deleteUnitLine, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
+import { countingCards, deleteUnitLine, drawsFrom, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
 import { todoHidden, todoShown } from "./todo-list.ts";
 import { inPlayWith, langsToMakeIn, teachingChoices } from "./lang-choice.ts";
 import type { LangChoice } from "./lang-choice.ts";
@@ -6723,6 +6723,7 @@ const LACKS: Record<string, string> = {
   reviewed: "Sentences waiting to be checked",
   unlinked: "Not linked to a word",
   starved: "Nothing fills its blank",
+  earlier: "No word from an earlier unit",
 };
 
 function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, onMakeCard, onWriteSentence, onConfirm }: {
@@ -6793,6 +6794,8 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
     if (!blank) return { ...words, blank: false, dir: lang.direction };
     return { ...words, blank: true, dir: undefined, word: words.meaning ? <i>{words.meaning}</i> : "A card with no word written" };
   };
+  /* A card's own word as written, to tell it from another of its forms. */
+  const ownOf = (id: string) => String(wordOf(byId.get(id) as Card).ar || "").trim();
   /* What a row says under it, with "No word written" first when its
      meaning stands in for the word. */
   const subOf = (id: string, sub: Node): Node => {
@@ -6811,7 +6814,10 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
   /* Where an untaught word in a sentence is offered: Make a card when the
      teacher has none, else Add for a card of theirs that would raise the
      score. */
-  const intoOf = (u: Quality["untaught"][number]) => ({ id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) });
+  /* One of a verb's own examples (0.820) is linked to nothing: the card
+     is only added to the module. */
+  const intoOf = (u: Quality["untaught"][number]) =>
+    u.example !== undefined ? undefined : { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
   const offered = (u: Quality["untaught"][number], w: string) => {
     const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
     return !had.length || had.some((id) => helps(id, undefined, intoOf(u)));
@@ -6866,7 +6872,9 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
       const keyOf = (x: Quality["spotted"][number]) => `${x.cardId}|${x.line}|${x.wordId}`;
       return (quality.spotted || []).filter((x) => byId.has(x.cardId) && byId.has(x.wordId) && !refused.has(keyOf(x))).map((x) => (
         <QRow key={keyOf(x)} text={say(x.text)} dir={lang.direction} onOpen={() => onOpenCard(x.cardId)}
-          sub={<>Practises {wordsOf(x.wordId).word}?</>}
+          /* The form found, where it is not the word itself (0.818, the
+             owner's 2b): "Practises إنتَ?", not the card's own word. */
+          sub={<>Practises {x.form && x.form.trim() !== ownOf(x.wordId) ? say(x.form.trim()) : wordsOf(x.wordId).word}?</>}
           action={
             <span className="at-qyesno">
               <Button size="sm" variant="primary" disabled={busy} onClick={() => onConfirm(x)}>Yes</Button>
@@ -6908,17 +6916,26 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
       }
       const left = offered.length - at;
       const count = listed.length + left;
+      /* The form each holds (0.818, the owner's 1a): named in the heading
+         when they all hold the same one and it is not the word itself, or
+         on each row that holds another. */
+      const formOf = (x: string) => ((quality.readyForm || {})[id] || {})[x] || ownOf(id);
+      const forms = [...new Set(listed.map(formOf))];
+      const shared = forms.length === 1 ? forms[0] : "";
       return (
         <QRow key={id} text={wordsOf(id).word} dir={wordsOf(id).dir} sub={subOf(id, sub)} onOpen={() => onOpenCard(id)}
           action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onWriteSentence(id)}>Write a sentence</Button>}>
           {count ? (
             <div className="at-qready">
               <p className="at-qreadyhead">
-                {count === 1 ? "You already have 1 that uses it:" : `You already have ${count} that use it:`}
+                {count === 1 ? "You already have 1 that uses " : `You already have ${count} that use `}
+                {shared && shared !== ownOf(id) ? say(shared) : "it"}:
               </p>
               <ul className="at-qrows at-qsub">
                 {listed.map((x) => (
-                  <QRow key={x} bare text={wordsOf(x).word} dir={wordsOf(x).dir} sub={wordsOf(x).blank ? subOf(x, null) : wordsOf(x).en} onOpen={() => onOpenCard(x)}
+                  <QRow key={x} bare text={wordsOf(x).word} dir={wordsOf(x).dir}
+                    sub={wordsOf(x).blank ? subOf(x, null) : !shared && formOf(x) !== ownOf(id) ? <>{wordsOf(x).en} · uses {say(formOf(x))}</> : wordsOf(x).en}
+                    onOpen={() => onOpenCard(x)}
                     action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onAdd(x, id)}>Add</Button>} />
                 ))}
               </ul>
@@ -7424,6 +7441,10 @@ export function filterCards(
     if (review === "sentences" && !needsReview(c)) return false;
     if (status === "waiting" && !waitingToPublish(c)) return false;
     if (status === "published" && waitingToPublish(c)) return false;
+    /* A draft, or a card ready for review, alone (0.819): what a deck's
+       own "2 draft cards" and "3 cards waiting for review" open on. */
+    if (status === "draft" && c.status !== "draft") return false;
+    if (status === "review" && c.status !== "review") return false;
     if (forms === "several" && cardFormCount(c) < 2) return false;
     if (kinds.length) {
       const kind = cardKindOf(c);
@@ -8802,10 +8823,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         : linked.size
         ? lendable.filter((c) => !owned.has(c.id) || (c.decks || []).some((id) => linked.has(id)))
         : lendable;
+      /* The units before it on that path, for whether their words come
+         back (0.820): none for a deck, or for the first unit. */
+      const before = onPath ? drawsFrom(onPath, allModules, module.id) : new Set<string>();
+      before.delete(module.id);
+      const earlier = before.size ? lendable.filter((c) => (c.decks || []).some((id) => before.has(id))) : [];
       return moduleQuality(held, {
         lang: langOfModule(module),
         pool: lendable,
         known,
+        ...(earlier.length ? { earlier } : null),
         partsOf: (c) => sentenceParts.get(String(c.id)) || [],
         cardById: (id) => lentById.get(id),
         pending,
@@ -8816,7 +8843,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           : undefined,
       });
     },
-    [cards, courses, lendable, langOfModule, langOfCard, sentenceParts, lentById, courseOfUnit, countingFor],
+    [cards, courses, lendable, langOfModule, langOfCard, sentenceParts, lentById, courseOfUnit, countingFor, allModules],
   );
   const qualities: Map<string, Quality> = useMemo(
     () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
@@ -9328,6 +9355,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   const STATUS_OPTIONS = [
     { value: "any", label: "Any" },
     { value: "waiting", label: "Waiting to publish" },
+    { value: "draft", label: "Draft" },
+    { value: "review", label: "Ready for review" },
     { value: "published", label: "Published" },
   ];
   const filterGroups: FilterGroup[] = [
@@ -11727,7 +11756,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         waiting: waitingNow.has(r.id),
         open: openNumbers,
       }));
-    const listed: any[] = (numberEntries as any[]).concat(moduleView ? moduleView.listed : []);
+    /* A deck's number parts are never drafts nor ready for review, so a
+       list narrowed to those leaves them out (0.819). */
+    const cardsOnly = cardFilter.status === "draft" || cardFilter.status === "review";
+    const listed: any[] = (cardsOnly ? [] : (numberEntries as any[])).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
     const matchEntry = (it: any, q: string) =>
@@ -11966,10 +11998,29 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 <div className="at-facts" data-el="facts">
                   <div className="at-formrole">
                     <span className="at-formline at-factlead">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
-                    {(() => {
-                      const off = notReaching(d, held);
-                      return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
-                    })()}
+                    {/* Each reason a card doesn't reach students, on its
+                        own line and said of the cards (0.819, the owner's
+                        ask): a tap shows the cards it counts — the drafts,
+                        or the cards waiting for review, in the list below;
+                        the number words, where they are written. */}
+                    {(notReaching(d, held) || { lines: [] }).lines.map((l) => (
+                      <button
+                        type="button"
+                        key={l.kind}
+                        className="at-formline at-linkbtn at-notreach at-notreachbtn"
+                        data-el={`notreach-${l.kind}`}
+                        onClick={() => {
+                          if (l.kind === "numbers") {
+                            openNumbers();
+                            return;
+                          }
+                          setCardFilter({ ...NO_CARD_FILTER, status: l.kind });
+                          setModuleTab("cards");
+                        }}
+                      >
+                        {l.text}
+                      </button>
+                    ))}
                     {madeLine(d, account.handle, shortDate) ? (
                       <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
                     ) : null}

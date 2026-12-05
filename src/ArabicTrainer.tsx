@@ -2732,11 +2732,12 @@ const STRETCH_SHARE = 0.6;
 
 /*
  * The share of a sentence's words a learner must know before it is met:
- * eight in ten — see sentenceWaits. The number line's share was the same
- * until 0.622, when it was lowered and this was not: a sentence is read
- * whole, and two unknown words in ten is already a lot to read past.
+ * every one — see sentenceWaits. Eight in ten until 0.820, when the owner
+ * settled on every word, for sentences and texts alike: a reader follows
+ * a text only once about 95 to 98 words in 100 are known, and in a short
+ * sentence eight in ten still let one unknown word through in five.
  */
-const SENTENCE_SHARE = 0.8;
+const SENTENCE_SHARE = 1;
 
 /* An exercise the learner has been through once: cleared now, or out of
    its first learning and into review at some point, which a slip back to
@@ -2837,8 +2838,10 @@ function heldIn(text: string, held: WordsHeld, lang: Lang): { card: Item; form: 
   return out;
 }
 
-function sentenceWaits(line: Form, held: WordsHeld, lang: Lang): boolean {
-  const hits = heldIn(String(line.ar || ""), held, lang);
+function sentenceWaits(line: Form, held: WordsHeld, lang: Lang, except = ""): boolean {
+  /* `except`: the card a sentence is shown to teach, as an example of it
+     (see knownContexts), which is not yet known and is not waited on. */
+  const hits = heldIn(String(line.ar || ""), held, lang).filter(({ card }) => card.id !== except);
   if (!hits.length) return false;
   const known = hits.filter(({ card: word, form }) => {
     const unit = isAsked(form) ? form : leadOf(word);
@@ -2964,6 +2967,38 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
          for its words is no easier to read inside the paragraph. */
       if (waiting || !sentencesCleared(card, lang)) out.add(leadOf(card).id);
       continue;
+    }
+    /*
+     * A conversation's lines, and a phrase or sentence card, wait on their
+     * words the same way (0.820, the owner's decision): met only once
+     * every word in them that has a card is recognised. Before, only a
+     * text waited, and a sentence could be dealt on the same day as the
+     * words in it, or before them — a module scoring well still put words
+     * in front of a learner that nobody had taught them yet.
+     *
+     * A conversation is shown whole at its first meeting, so while any of
+     * its lines waits the whole of it does. Its lines are not otherwise
+     * held to each other: one with every word known is asked while the
+     * next still waits.
+     *
+     * Not a card the learner marked to practise first: the mark promises
+     * it in the next session, and the learner asked for it knowing what
+     * is in it.
+     */
+    if (card.priority) {
+      /* As marked: nothing waits. */
+    } else if (isDialog(card)) {
+      let waiting = false;
+      for (const line of linesOf(card)) {
+        if (!sentenceWaits(line, wordsIn(lang), lang)) continue;
+        out.add(line.id);
+        waiting = true;
+      }
+      if (waiting) out.add(leadOf(card).id);
+    } else if (kindOf(card, lang) !== "word") {
+      for (const { unit } of unitsOf(card)) {
+        if (sentenceWaits(unit, wordsIn(lang), lang)) out.add(unit.id);
+      }
     }
     /*
      * A number's word waits with its stretch — see homeStretch. The word
@@ -3163,6 +3198,36 @@ export function contextIndexOf(items: Item[], settings: Settings): Map<string, a
     }
   }
   return merged;
+}
+
+/*
+ * The example sentences a learner may be shown, out of every one there is
+ * (0.820, the owner's decision): those whose other words are all
+ * recognised, by the rule a sentence waits on its words — see
+ * sentenceWaits. The word the sentence is an example of is the one being
+ * learnt, so it is not waited on. Before, a word met in its gap exercise
+ * or under the answer came in any sentence of the learner's cards, one
+ * from a module not started included, and brought its unknown words with
+ * it. A word with no example left is asked without one until it has one.
+ */
+export function knownContexts(index: Map<string, any[]>, items: Item[], settings: Settings): Map<string, any[]> {
+  const owner: Map<string, Item> = new Map();
+  for (const card of items) for (const { unit } of unitsOf(card)) owner.set(unit.id, card);
+  const words: Map<string, WordsHeld> = new Map();
+  const out: Map<string, any[]> = new Map();
+  for (const [unitId, list] of index) {
+    const card = owner.get(unitId);
+    if (!card) {
+      out.set(unitId, list);
+      continue;
+    }
+    const lang = langOf(settingsFor(settings, card));
+    if (!words.has(lang.id)) words.set(lang.id, wordsHeldIn(items, settings, lang));
+    const held = words.get(lang.id) as WordsHeld;
+    const kept = list.filter((c) => !sentenceWaits({ ar: c.ar } as Form, held, lang, card.id));
+    if (kept.length) out.set(unitId, kept);
+  }
+  return out;
 }
 
 /**
@@ -3381,6 +3446,9 @@ export function installIndexes(
   const reach = valueReachOf(lent, settings);
   setValueReach(reach.map, reach.forms);
   setValueOwner(reach.owner);
+  /* The examples a learner may be shown wait on their words (0.820), read
+     once every count above is in. */
+  setContextIndex(knownContexts(CONTEXT_INDEX, items, settings));
   const quiet = quietUnits(items, settings);
   setQuietUnits(quiet);
   setQuietUnits(withFacesWaiting(quiet, items, settings, systems));
@@ -13345,6 +13413,18 @@ export default function ArabicTrainer() {
      row out reads the ladder for every cell in it, and the ladder reads
      what a cell can be asked, which is the question the count above
      answers. */
+  /* The examples a learner may be shown wait on their words (0.820) —
+     see knownContexts. Read once every count above is in, as prepare
+     does. */
+  /* Not while a teacher is trying their own material out: nothing there is
+     this device's progress, so every example stands, as every blank does
+     (see fillFor's `preview`). */
+  const trying = preview.length > 0;
+  const shownContexts = useMemo(
+    () => (trying ? contextIndex : knownContexts(contextIndex, asking, settings)),
+    [trying, contextIndex, asking, settings],
+  );
+  setContextIndex(shownContexts);
   const quietCells = useMemo(() => quietUnits(asking, settings), [asking, settings]);
   setQuietUnits(quietCells);
   /* And a face that counts things with nothing yet to count — see

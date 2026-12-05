@@ -15746,7 +15746,7 @@ const openPronounTables = async () => {
     .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
   const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
   check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
-    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses it/.test((words() && must(words(), "words").textContent) || "") &&
+    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses كتب:/.test((words() && must(words(), "words").textContent) || "") &&
       !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
     ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
   const bookBefore = bookLine();
@@ -15759,11 +15759,13 @@ const openPronounTables = async () => {
     (readyAdded.card || {}).id === "kqready" && ((readyAdded.card || {}).uses || []).includes("kqbook") && (readyAdded.decks || []).includes("d1") &&
       /never used/.test(bookBefore) && !/never used/.test(bookLine()),
     `${JSON.stringify(readyAdded.touched)} · ${bookBefore} → ${bookLine()}`);
-  /* The book has all it needs now, so its row is gone; the word just
-     added has none, and is offered the button. */
-  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")].find((x) => !!btn(x, /^Write a sentence$/)) : null;
+  /* The book's plural is met now, and it still wants a third sentence for
+     its word (0.820); the word just added has none, and is offered the
+     button. */
+  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")]
+    .find((x) => !!btn(x, /^Write a sentence$/) && x !== bookRow()) : null;
   const writeFor = ((writeRow && writeRow.querySelector(".at-qrowmain b")) || {}).textContent || "";
-  check("and the book, with all it needs, is no longer listed", !bookRow(), bookLine());
+  check("and the book lacks only its third sentence now", /^In 2 sentences, needs 3$/.test(bookLine().trim()), bookLine());
   click(btn(writeRow || null, /^Write a sentence$/));
   await sleep(700);
   click([...must(editor(), "editor").querySelectorAll('[role="tab"]')].find((t) => /^Content/.test(t.textContent || "")) || null);
@@ -15783,7 +15785,7 @@ const openPronounTables = async () => {
   const spots = () => fixOf("confirm") ? [...must(fixOf("confirm"), "confirm").querySelectorAll(".at-qrows > .at-qrow")] : [];
   const spotOf = (/** @type {RegExp} */ re) => spots().find((x) => re.test((x.textContent || "").trim())) || null;
   check("the spotted words are listed, each with its sentence, Practises …? and Yes and No",
-    !!spotOf(/^كتب كتير.*Practises كتاب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
+    !!spotOf(/^كتب كتير.*Practises كتب\?.*Yes.*No$/) && !!spotOf(/^شفت كتاب.*Practises كتاب\?.*Yes.*No$/) &&
       /Say whether each is right/.test(((fixOf("confirm") && must(fixOf("confirm"), "confirm").querySelector(".at-qfixtext")) || {}).textContent || ""),
     spots().map((x) => (x.textContent || "").trim()).join(" | ") || "(no confirm suggestion)");
   check("a verb whose own word is blank goes by the form that is written, never \"Practises ?\"",
@@ -15817,6 +15819,10 @@ const openPronounTables = async () => {
     !spotOf(/^لازم تحكي.*Practises تحكي/) && Number(scoreNow) > Number(scoreMid) &&
       ((qualitySaves.at(-1) || {}).card || {}).id === "kqmust" && (((qualitySaves.at(-1) || {}).card || {}).uses || []).includes("kqtalk"),
     `${scoreWas} → ${scoreMid} → ${scoreNow}`);
+  /* With untaught words and earlier words worth more since 0.820, these
+     can sit behind "N more ways to improve". */
+  const moreWays = [...must(q(), "quality").querySelectorAll("button")].find((b) => /more ways? to improve$/.test((b.textContent || "").trim()));
+  if (moreWays) { click(moreWays); await sleep(200); }
   await openFix("recordings");
   await openFix("pictures");
   const blankRows = [...must(q(), "quality").querySelectorAll(".at-qrow")].filter((x) => /an empty one/i.test(x.textContent || ""));
