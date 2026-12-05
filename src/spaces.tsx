@@ -105,7 +105,7 @@ import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTA
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
-import { countingCards, deleteUnitLine, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
+import { countingCards, deleteUnitLine, drawsFrom, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
 import { todoHidden, todoShown } from "./todo-list.ts";
 import { inPlayWith, langsToMakeIn, teachingChoices } from "./lang-choice.ts";
 import type { LangChoice } from "./lang-choice.ts";
@@ -6723,6 +6723,7 @@ const LACKS: Record<string, string> = {
   reviewed: "Sentences waiting to be checked",
   unlinked: "Not linked to a word",
   starved: "Nothing fills its blank",
+  earlier: "No word from an earlier unit",
 };
 
 function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, onMakeCard, onWriteSentence, onConfirm }: {
@@ -6811,7 +6812,10 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
   /* Where an untaught word in a sentence is offered: Make a card when the
      teacher has none, else Add for a card of theirs that would raise the
      score. */
-  const intoOf = (u: Quality["untaught"][number]) => ({ id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) });
+  /* One of a verb's own examples (0.818) is linked to nothing: the card
+     is only added to the module. */
+  const intoOf = (u: Quality["untaught"][number]) =>
+    u.example !== undefined ? undefined : { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
   const offered = (u: Quality["untaught"][number], w: string) => {
     const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
     return !had.length || had.some((id) => helps(id, undefined, intoOf(u)));
@@ -8802,10 +8806,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         : linked.size
         ? lendable.filter((c) => !owned.has(c.id) || (c.decks || []).some((id) => linked.has(id)))
         : lendable;
+      /* The units before it on that path, for whether their words come
+         back (0.818): none for a deck, or for the first unit. */
+      const before = onPath ? drawsFrom(onPath, allModules, module.id) : new Set<string>();
+      before.delete(module.id);
+      const earlier = before.size ? lendable.filter((c) => (c.decks || []).some((id) => before.has(id))) : [];
       return moduleQuality(held, {
         lang: langOfModule(module),
         pool: lendable,
         known,
+        ...(earlier.length ? { earlier } : null),
         partsOf: (c) => sentenceParts.get(String(c.id)) || [],
         cardById: (id) => lentById.get(id),
         pending,
@@ -8816,7 +8826,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           : undefined,
       });
     },
-    [cards, courses, lendable, langOfModule, langOfCard, sentenceParts, lentById, courseOfUnit, countingFor],
+    [cards, courses, lendable, langOfModule, langOfCard, sentenceParts, lentById, courseOfUnit, countingFor, allModules],
   );
   const qualities: Map<string, Quality> = useMemo(
     () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),

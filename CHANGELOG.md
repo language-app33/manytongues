@@ -8,6 +8,47 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.818 — 5 December 2026
+
+**Sentences wait until you know their words, and the quality score
+follows the research more closely.**
+
+For students:
+
+- A sentence, a phrase or a conversation is met only once every word in
+  it that has a card has been learnt. Before, a sentence could come
+  before its words, so a well-scored module still showed words nobody
+  had taught yet. Texts already waited, but only for 8 words in 10; they
+  now wait for all of them too.
+- The example sentences shown while learning a word only use words
+  already learnt, apart from the word itself.
+- The trade-off: a module's sentences start a few days later than
+  before, once their words are in.
+
+For teachers, the module quality score:
+
+- A word now needs 3 sentences for full marks (it was 2).
+- "No word the course doesn't teach" is its own part, worth 10 points.
+  Words in sentences are worth 45 (was 55), well-made sentences 5 (was 10).
+- Units earn 5 points when their sentences bring back words from earlier
+  units: half of the sentences doing so is full marks. Decks are not
+  asked.
+- Pictures are asked only of nouns, and a noun's pictures screen has a
+  new "No picture fits this word" tick. A picture on any other word
+  still counts.
+- A verb's own example sentences are now checked for untaught words,
+  and a word whose only card is never practised no longer counts as
+  taught.
+- Most existing scores will drop a little, mostly from needing a third
+  sentence.
+
+To check by hand, on beta: as a student, start a new module with a few
+words and a sentence using them; the sentence should come only after
+its words are learnt. As a teacher, open a unit's Quality tab: the
+suggestions can now include "Bring back words from earlier units", and
+a noun's pictures screen shows "No picture fits this word" until it has
+a picture.
+
 ## 0.817 — 5 December 2026
 
 **A card that wouldn't raise the score is no longer shown.**

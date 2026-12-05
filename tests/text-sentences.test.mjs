@@ -17,7 +17,8 @@ import path from "node:path";
 const here = path.dirname(new URL(import.meta.url).pathname);
 
 const built = await buildOnce(["ArabicTrainer.tsx"]);
-const { buildSession, installIndexes, quietUnits, carryToSentences, laddered, resolveQuestion, withoutQuestionAt } = await import(path.join(built, "ArabicTrainer.js"));
+const ArabicTrainer = await import(path.join(built, "ArabicTrainer.js"));
+const { buildSession, installIndexes, quietUnits, carryToSentences, laddered, resolveQuestion, withoutQuestionAt } = ArabicTrainer;
 const { TYPES, LANGUAGES } = await import(path.join(here, "..", "src", "languages.ts"));
 const { sentenceWords, wordCount, longSentenceOf, LONG_SENTENCE } = await import(path.join(here, "..", "src", "sentence-words.ts"));
 
@@ -177,17 +178,81 @@ test("a sentence is not met until most of its words are known", () => {
   assert.ok(quiet([since, ...begun.slice(1)]).has("t0"), "practised on its own, it still waits");
 });
 
-test("eight words in ten known is enough", () => {
+test("every word must be known, not eight in ten (0.818)", () => {
   const ar = ["كتاب", "قلم", "باب", "شباك", "طاولة"];
   const items = [
     text({ lines: [{ id: "t0", who: 0, ar: ar.join(" "), en: "things", lat: "", recs: [], uses: [], s: {} }] }),
     ...ar.map((w, i) => word(`w${i}`, w, `thing ${i}`, i > 0)),
   ];
   installIndexes(items, settings);
-  assert.ok(!quietUnits(items, settings).has("t0"), "four of five known: met");
-  const fewer = items.map((/** @type {any} */ c, /** @type {number} */ i) => (i === 2 ? word("w1", "قلم", "thing 1", false) : c));
-  installIndexes(fewer, settings);
-  assert.ok(quietUnits(fewer, settings).has("t0"), "three of five: it waits");
+  assert.ok(quietUnits(items, settings).has("t0"), "four of five known: it still waits");
+  const all = items.map((/** @type {any} */ c, /** @type {number} */ i) => (i === 1 ? word("w0", "كتاب", "thing 0", true) : c));
+  installIndexes(all, settings);
+  assert.ok(!quietUnits(all, settings).has("t0"), "all five: met");
+});
+
+/* ---- sentence cards and conversations wait on their words too (0.818) ---- */
+
+/** A sentence card. @param {string} id @param {string} ar @param {string} en */
+const sentence = (id, ar, en) => ({
+  id, lang: "ar-PS", kind: "sentence", tags: [], created: 3, uses: [],
+  forms: [{ id, ar, en, lat: en, lang: "ar-PS", s: {} }],
+});
+
+test("a sentence card waits until every word in it is known", () => {
+  const quiet = (/** @type {any[]} */ items) => {
+    installIndexes(items, settings);
+    return quietUnits(items, settings);
+  };
+  const s = sentence("s1", "أنا ساكن بالبيت", "I live in the house");
+  assert.ok(quiet([s, word("w2", "ساكن", "living", false), word("w3", "بيت", "house", true)]).has("s1"), "one word not known: it waits");
+  assert.ok(!quiet([s, word("w2", "ساكن", "living", true), word("w3", "بيت", "house", true)]).has("s1"), "every word known: it is met");
+  assert.ok(!quiet([sentence("s2", "مش عارف شو بدي", "I don't know what I want")]).has("s2"), "a sentence of words with no card does not wait for ever");
+  /* A word never asked on its own cannot be learnt first, so it holds nothing. */
+  const never = { ...word("w2", "ساكن", "living", false), drill: false };
+  assert.ok(!quiet([s, never, word("w3", "بيت", "house", true)]).has("s1"), "a word never practised alone does not hold it back");
+  /* Dealt: only once its words are known. */
+  const items = [s, word("w2", "ساكن", "living", false), word("w3", "بيت", "house", false)];
+  installIndexes(items, settings);
+  const got = buildSession({ items, settings, inModule: anyModule });
+  assert.ok(!got.exercises.some((/** @type {any} */ e) => e.id === "s1"), "a new learner meets the words, not the sentence");
+});
+
+test("a conversation waits, line by line and as a whole, on its words", () => {
+  const scene = {
+    id: "C", lang: "ar-PS", kind: "dialog", tags: [], created: 1,
+    forms: [{ id: "C", ar: "", en: "At home", lat: "", lang: "ar-PS", s: {} }],
+    lines: [["أنا ساكن هون", "I live here"], ["مش عارف شو بدي", "I don't know what I want"]]
+      .map(([ar, en], i) => ({ id: `c${i}`, who: i % 2, ar, en, lat: "", recs: [], uses: [], s: {} })),
+  };
+  const quiet = (/** @type {boolean} */ known) => {
+    const items = [scene, word("w2", "ساكن", "living", known)];
+    installIndexes(items, settings);
+    return quietUnits(items, settings);
+  };
+  const before = quiet(false);
+  assert.ok(before.has("c0"), "a line with an unknown word waits");
+  assert.ok(!before.has("c1"), "a line with no carded word does not");
+  assert.ok(before.has("C"), "and the conversation as a whole waits with it");
+  const after = quiet(true);
+  assert.ok(!after.has("c0") && !after.has("C"), "met once the word is known");
+});
+
+test("an example shown while learning a word waits on its other words", () => {
+  const ex = { ...sentence("s1", "أنا ساكن بالبيت", "I live in the house"), uses: ["w3"] };
+  /** @param {boolean} known */
+  const shown = (known) => {
+    const items = [ex, word("w2", "ساكن", "living", known), word("w3", "بيت", "house", false)];
+    installIndexes(items, settings);
+    return buildSession({ items, settings, inModule: anyModule }) && items;
+  };
+  const { knownContexts, contextIndexOf } = ArabicTrainer;
+  const at = (/** @type {boolean} */ known) => {
+    const items = shown(known);
+    return knownContexts(contextIndexOf(items, settings), items, settings).get("w3") || [];
+  };
+  assert.equal(at(false).length, 0, "another word not known yet: not shown as an example");
+  assert.equal(at(true).length, 1, "every other word known: shown, though the word itself is still being learnt");
 });
 
 /* ---- a sentence that reads as two answers (0.438) ---- */

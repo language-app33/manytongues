@@ -919,6 +919,9 @@ export interface CardForm {
   /** Picture hashes — what this form means, shown. At most four; see
       ImageScreen. */
   images?: string[];
+  /** On a card's own word (0.818): the teacher says no picture fits it,
+      so the Quality score does not ask for one. See ImageScreen. */
+  noPicture?: boolean;
   /**
    * Where this form sits in its card's verb table: which tense, which
    * person. Both or neither — one without the other places nothing.
