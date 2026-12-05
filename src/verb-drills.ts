@@ -18,6 +18,7 @@
 
 import type { Form, Lang, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
 import { EX, tablesOf, typeOf } from "./languages.ts";
+import { fitCase } from "./variables.ts";
 import { colOf, isCell, isCitation, ownerOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
 
 /** Whether a schedule key is one of the verb practices. */
@@ -271,13 +272,19 @@ export function meaningWithoutWho(en: unknown, persons: VerbPerson[]): string {
  * — "she ate" — and otherwise the person put in front of it, so "ate" on
  * the *she* column reads "she ate" and nothing ever reads "she she ate".
  * The person alone where there is no meaning.
+ *
+ * A form's meaning is often typed to be read on its own, "Like", and put
+ * behind the person as it stood it read "I Like" (reported, 0.821). So
+ * its first word goes small behind the person, as it would in a sentence;
+ * an abbreviation keeps its capitals — see fitCase.
  */
 export function meaningWithWho(en: unknown, person: VerbPerson, persons: VerbPerson[]): string {
   const text = String(en || "").trim();
   const who = String((person && person.label) || "").trim();
   if (!text) return who;
   if (!who || withoutWho(text, persons) !== text) return text;
-  return `${who} ${text}`;
+  const [first, ...rest] = text.split(/\s+/);
+  return [who, fitCase(first, false, false), ...rest].join(" ");
 }
 
 function withoutWho(en: unknown, persons: VerbPerson[]): string {
