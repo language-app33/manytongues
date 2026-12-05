@@ -1132,6 +1132,9 @@ fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answerabout.inline {
 .at-addrinput input { flex:1 1 auto; min-width:0; border:0; padding:0; margin:0;
   background:transparent; font:inherit; color:inherit; outline:none; }
 .at-notreach { color: var(--rose); font-weight:600; }
+/* Each one a tap into the cards it counts (0.819): a line of its own, the
+   rose kept, and tall enough for a thumb. */
+.at-notreach.at-notreachbtn, .at-notreach.at-notreachbtn:hover { display:block; color: var(--rose); text-align:start; min-height:32px; }
 @container (max-width: 400px) {
   .at-dimlong { display:none; }
   .at-dimbrief { display:inline; }

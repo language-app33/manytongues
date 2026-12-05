@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.819 — 5 December 2026
+
+**A module's warnings each say what they are, and a tap shows the cards.**
+
+- At the top of a module, "3 don't reach students yet: 1 draft, 2 waiting
+  for review" is now one line per reason, said of the cards: "1 draft
+  card", "2 cards waiting for review", "1 card needs its number words
+  written".
+- Tapping a line opens the cards it counts: the drafts, or the cards
+  waiting for review, in the module's card list (from the Courses or
+  Quality tab too). The number words line opens the number words to
+  write, as tapping that tile does.
+- The card filter's Status gains "Draft" and "Ready for review", which is
+  what those taps set, so the filter can be cleared or changed as usual.
+- The course screen's sentence is unchanged.
+
+To check by hand, on beta: open a module with a draft and a card ready for
+review. Each should have its own line under the module's name; tapping
+each should leave only those cards in the list.
+
 ## 0.817 — 5 December 2026
 
 **A card that wouldn't raise the score is no longer shown.**

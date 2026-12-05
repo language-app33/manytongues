@@ -7424,6 +7424,10 @@ export function filterCards(
     if (review === "sentences" && !needsReview(c)) return false;
     if (status === "waiting" && !waitingToPublish(c)) return false;
     if (status === "published" && waitingToPublish(c)) return false;
+    /* A draft, or a card ready for review, alone (0.819): what a deck's
+       own "2 draft cards" and "3 cards waiting for review" open on. */
+    if (status === "draft" && c.status !== "draft") return false;
+    if (status === "review" && c.status !== "review") return false;
     if (forms === "several" && cardFormCount(c) < 2) return false;
     if (kinds.length) {
       const kind = cardKindOf(c);
@@ -9328,6 +9332,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   const STATUS_OPTIONS = [
     { value: "any", label: "Any" },
     { value: "waiting", label: "Waiting to publish" },
+    { value: "draft", label: "Draft" },
+    { value: "review", label: "Ready for review" },
     { value: "published", label: "Published" },
   ];
   const filterGroups: FilterGroup[] = [
@@ -11727,7 +11733,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         waiting: waitingNow.has(r.id),
         open: openNumbers,
       }));
-    const listed: any[] = (numberEntries as any[]).concat(moduleView ? moduleView.listed : []);
+    /* A deck's number parts are never drafts nor ready for review, so a
+       list narrowed to those leaves them out (0.819). */
+    const cardsOnly = cardFilter.status === "draft" || cardFilter.status === "review";
+    const listed: any[] = (cardsOnly ? [] : (numberEntries as any[])).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
     const matchEntry = (it: any, q: string) =>
@@ -11966,10 +11975,29 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 <div className="at-facts" data-el="facts">
                   <div className="at-formrole">
                     <span className="at-formline at-factlead">{`${isPathUnit(d) ? "Unit" : KindW} · ${(langOfModule(d) || {}).name}`}</span>
-                    {(() => {
-                      const off = notReaching(d, held);
-                      return off ? <span className="at-formline at-notreach">{off.long}</span> : null;
-                    })()}
+                    {/* Each reason a card doesn't reach students, on its
+                        own line and said of the cards (0.819, the owner's
+                        ask): a tap shows the cards it counts — the drafts,
+                        or the cards waiting for review, in the list below;
+                        the number words, where they are written. */}
+                    {(notReaching(d, held) || { lines: [] }).lines.map((l) => (
+                      <button
+                        type="button"
+                        key={l.kind}
+                        className="at-formline at-linkbtn at-notreach at-notreachbtn"
+                        data-el={`notreach-${l.kind}`}
+                        onClick={() => {
+                          if (l.kind === "numbers") {
+                            openNumbers();
+                            return;
+                          }
+                          setCardFilter({ ...NO_CARD_FILTER, status: l.kind });
+                          setModuleTab("cards");
+                        }}
+                      >
+                        {l.text}
+                      </button>
+                    ))}
                     {madeLine(d, account.handle, shortDate) ? (
                       <span className="at-formline at-madeline">{madeLine(d, account.handle, shortDate)}</span>
                     ) : null}

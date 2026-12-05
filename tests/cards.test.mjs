@@ -3079,6 +3079,22 @@ test("a deck says which of its cards don't reach students yet", () => {
   assert.equal(notReaching({ parts: ["numbers:0-9"], partsWaiting: ["numbers:10-19"] }, []), null);
 });
 
+/* And each reason on its own line, said of the cards (0.819): "3 cards
+   waiting for review", not "3 don't reach students yet: 3 waiting…". */
+test("a deck's reasons are each said of the cards", () => {
+  const five = ["numbers:0-9", "numbers:10-19", "numbers:20-99"];
+  const off = notReaching(
+    { parts: five, partsWaiting: ["numbers:20-99"] },
+    [{ status: "draft" }, { status: "draft" }, { status: "review" }, { status: "review" }, { status: "review" }],
+  );
+  assert.deepEqual(off.lines.map((/** @type {{ kind: string, text: string }} */ l) => [l.kind, l.text]), [
+    ["draft", "2 draft cards"],
+    ["review", "3 cards waiting for review"],
+    ["numbers", "1 card needs its number words written"],
+  ]);
+  assert.deepEqual(notReaching({ parts: [], partsWaiting: [] }, [{ status: "review" }]).lines.map((/** @type {{ text: string }} */ l) => l.text), ["1 card waiting for review"]);
+});
+
 test("filtering by kind of card, and by the subtypes of each kind", () => {
   /* A teacher asks for nouns and every sentence in one go: each kind's
      subtypes narrow only that kind. */
