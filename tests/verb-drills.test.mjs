@@ -37,7 +37,7 @@ const built = await buildOnce(["ArabicTrainer.tsx"]);
 const { FOLLOW_GAP, afterItsUse, behindItsTable, buildSession, installIndexes, laddered, marksForAnswer, oneNewTable, withRows } = await import(path.join(built, "ArabicTrainer.js"));
 const { LANGUAGES, EX, TYPES, verbOf, keysFor } = await import("../src/languages.ts");
 const drills = await import("../src/verb-drills.ts");
-const { drillFits, whoChoices, whoIsRight, whoAllRight, meaningWithoutWho, rowMarks, shiftCue, tenseOf, drillTable } = drills;
+const { drillFits, whoChoices, whoIsRight, whoAllRight, meaningWithoutWho, meaningWithWho, rowMarks, shiftCue, tenseOf, drillTable } = drills;
 
 const AR = LANGUAGES["ar-PS"];
 const HE = LANGUAGES["he-IL"];
@@ -145,6 +145,17 @@ test("who a form is about: every right person is to be ticked, and only they (0.
   assert.equal(whoAllRight(tense, she, ["she"], AR), false, "one of the two left out");
   assert.equal(whoAllRight(tense, she, ["she", "you-m", "you-f"], AR), false, "a wrong one ticked too");
   assert.equal(whoAllRight(tense, she, [], AR), false, "nothing ticked");
+});
+
+test("the verb behind its person in the table goes small: 'I like', not 'I Like' (0.821)", () => {
+  const persons = [{ id: "i", label: "I" }, { id: "you-m", label: "You (m)" }, { id: "he", label: "He" }];
+  assert.equal(meaningWithWho("Like", persons[0], persons), "I like");
+  assert.equal(meaningWithWho("Like", persons[1], persons), "You (m) like");
+  assert.equal(meaningWithWho("Likes", persons[2], persons), "He likes");
+  assert.equal(meaningWithWho("Watch TV", persons[0], persons), "I watch TV", "only the first word");
+  assert.equal(meaningWithWho("TV", persons[0], persons), "I TV", "an abbreviation keeps its capitals");
+  assert.equal(meaningWithWho("He likes", persons[2], persons), "He likes", "already has its person: as written");
+  assert.equal(meaningWithWho("", persons[0], persons), "I");
 });
 
 test("the meaning on 'who is it?' says nothing about who", () => {

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.821 — 5 December 2026
+## 0.822 — 5 December 2026
 
 **"I get it" is one tap.**
 
@@ -24,6 +24,14 @@ For students:
 - The trade-off: a mis-tap can't be taken back. Tapping "I get it" by
   mistake only means the questions about that tense start a little
   sooner.
+
+## 0.821 — 5 December 2026
+
+**"See how this verb changes" writes the verb in small letters.**
+
+- The English beside each row read "I Like", "He Likes", with a capital
+  on the verb. It now reads "I like", "He likes", as English is written.
+  Abbreviations keep their capitals.
 
 ## 0.820 — 5 December 2026
 

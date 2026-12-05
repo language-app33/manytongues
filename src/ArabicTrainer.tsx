@@ -12219,7 +12219,7 @@ export default function ArabicTrainer() {
   const [checked, setChecked] = useState<any | null>(null);
   /* An answer that is the learner's own word on themselves — "I get it",
      "Yes, all of it" — tapped: checked and moved past in that one tap,
-     with no verdict in between (0.821). See the effect by applyGrade. */
+     with no verdict in between (0.822). See the effect by applyGrade. */
   const [selfGo, setSelfGo] = useState(false);
   const [pairs, setPairs] = useState<any[]>([]); // minimal pairs for the answered card
   /* The grid as it was paired: each word's id against the meaning put to
@@ -16497,7 +16497,7 @@ export default function ArabicTrainer() {
   }
 
   /*
-   * One tap for an answer nobody marks (0.821).
+   * One tap for an answer nobody marks (0.822).
    *
    * "I get it" / "I don't get it" under a verb's table, and "Yes, all of
    * it" / "Not all of it" under a conversation read through, are the
@@ -18504,7 +18504,7 @@ export default function ArabicTrainer() {
                           </Button>
                         )}
                         {/* An answer of the learner's own word on
-                            themselves is its own Check (0.821). */}
+                            themselves is its own Check (0.822). */}
                         {spec.answerMode !== "self" && (
                           <Button
                             variant="primary"

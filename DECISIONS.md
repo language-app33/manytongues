@@ -11259,7 +11259,7 @@ unit opens. Cost: a module's sentences start a few days later than
 before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.819) and
 `tests/module-quality.test.mjs`.
 
-## An answer the learner gives about themselves is one tap (0.821)
+## An answer the learner gives about themselves is one tap (0.822)
 
 "I get it" / "I don't get it" under a verb's table, and "Yes, all of it" /
 "Not all of it" under a conversation, are the learner's own word: nothing

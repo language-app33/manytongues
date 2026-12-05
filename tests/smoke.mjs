@@ -4258,7 +4258,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
         answers.join(" | ") || "(nothing to answer with)");
       check("with no Check button to press after it",
         !checkBtn(), (checkBtn() || {}).textContent || "");
-      /* One tap (0.821): "Yes, all of it" is the answer, the check and
+      /* One tap (0.822): "Yes, all of it" is the answer, the check and
          Continue at once, and no verdict comes up to say it was right. */
       const before = instruction() + "|" + ((document.querySelector('[data-el="progress"]') || {}).textContent || "");
       click(self.querySelector("button"));
@@ -12219,7 +12219,7 @@ const openPronounTables = async () => {
         met.patternRows = table.querySelectorAll("li").length;
         met.patternCheck = !!host.querySelector('[data-el="check-button"]');
         click(btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/));
-        /* One tap (0.821): no verdict, no Continue — the next question. */
+        /* One tap (0.822): no verdict, no Continue — the next question. */
         await sleep(200);
         if (opts.lost && met.pattern === 1) {
           met.lostSaid = [...document.querySelectorAll(".at-snack")].map((e) => (e.textContent || "").trim()).join(" | ");
