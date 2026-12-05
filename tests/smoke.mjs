@@ -15652,8 +15652,6 @@ const openPronounTables = async () => {
     word("kqbook", ["كتاب", "كتب"], "noun", ["d1"]),
     sentence("kqs1", "بدي كتاب", "I want a book", ["kqbook"], ["d1"]),
     sentence("kqs2", "كتاب زمرد", "an emerald book", ["kqbook"], ["d1"]),
-    /* The third a word wants since 0.820. */
-    sentence("kqs3", "في كتاب", "in a book", ["kqbook"], ["d1"]),
     /* A published card with a change waiting: adding it to a module must
        not publish the change. */
     word("kqwant", ["بدي"], "verb", ["dx"], { pending: { forms: [{ ar: "بدي", en: "I want (new)", lat: "x" }] } }),
@@ -15761,11 +15759,13 @@ const openPronounTables = async () => {
     (readyAdded.card || {}).id === "kqready" && ((readyAdded.card || {}).uses || []).includes("kqbook") && (readyAdded.decks || []).includes("d1") &&
       /never used/.test(bookBefore) && !/never used/.test(bookLine()),
     `${JSON.stringify(readyAdded.touched)} · ${bookBefore} → ${bookLine()}`);
-  /* The book has all it needs now, so its row is gone; the word just
-     added has none, and is offered the button. */
-  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")].find((x) => !!btn(x, /^Write a sentence$/)) : null;
+  /* The book's plural is met now, and it still wants a third sentence for
+     its word (0.820); the word just added has none, and is offered the
+     button. */
+  const writeRow = words() ? [...must(words(), "words").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")]
+    .find((x) => !!btn(x, /^Write a sentence$/) && x !== bookRow()) : null;
   const writeFor = ((writeRow && writeRow.querySelector(".at-qrowmain b")) || {}).textContent || "";
-  check("and the book, with all it needs, is no longer listed", !bookRow(), bookLine());
+  check("and the book lacks only its third sentence now", /^In 2 sentences, needs 3$/.test(bookLine().trim()), bookLine());
   click(btn(writeRow || null, /^Write a sentence$/));
   await sleep(700);
   click([...must(editor(), "editor").querySelectorAll('[role="tab"]')].find((t) => /^Content/.test(t.textContent || "")) || null);
