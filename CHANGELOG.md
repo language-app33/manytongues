@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.821 — 5 December 2026
+
+**"I get it" is one tap.**
+
+For students:
+
+- Under a verb's table, tapping "I get it" or "I don't get it" moves
+  straight on to the next question. There is no Check button to press
+  after it, no "Correct!", and no Continue.
+- "I don't get it" still says, for a moment over the next question, that
+  the table will come back later in the session — and it does.
+- The same for a conversation read through: "Yes, all of it" and "Not all
+  of it" are one tap each.
+- The trade-off: a mis-tap can't be taken back. Tapping "I get it" by
+  mistake only means the questions about that tense start a little
+  sooner.
+
 ## 0.820 — 5 December 2026
 
 **Sentences wait until you know their words, and the quality score

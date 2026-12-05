@@ -11258,3 +11258,19 @@ every blank filled, since nothing there is this device's progress. A word in a u
 unit opens. Cost: a module's sentences start a few days later than
 before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.819) and
 `tests/module-quality.test.mjs`.
+
+## An answer the learner gives about themselves is one tap (0.821)
+
+"I get it" / "I don't get it" under a verb's table, and "Yes, all of it" /
+"Not all of it" under a conversation, are the learner's own word: nothing
+is marked. They used to go through Check, a verdict ("Correct!") and
+Continue like any other question. The owner chose one tap that moves
+straight on (1a), with "I don't get it" saying for a moment that the table
+comes back (2a), and the same for the conversation (3a).
+
+Built by not changing the answer's path: the tap sets the answer and a
+flag, and a layout effect runs `submit` and then `applyGrade` before the
+screen paints, so scheduling, the session score and the requeue are what
+they were and no verdict is ever drawn. The Check button is gone for
+`answerMode: "self"`, and the correct/wrong sound with it (the tick of
+moving on is left). The cost: a mis-tap cannot be taken back.

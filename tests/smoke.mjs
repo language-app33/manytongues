@@ -4256,8 +4256,19 @@ check("no console errors during the session", errors.length === 0, errors.slice(
       check("then the reader marks it themselves",
         answers.length === 2 && /all of it/i.test(answers[0]),
         answers.join(" | ") || "(nothing to answer with)");
+      check("with no Check button to press after it",
+        !checkBtn(), (checkBtn() || {}).textContent || "");
+      /* One tap (0.821): "Yes, all of it" is the answer, the check and
+         Continue at once, and no verdict comes up to say it was right. */
+      const before = instruction() + "|" + ((document.querySelector('[data-el="progress"]') || {}).textContent || "");
       click(self.querySelector("button"));
-      await sleep(60);
+      await sleep(250);
+      met.add("whole-marked");
+      check("saying you followed the whole scene moves straight on, with no verdict",
+        !document.querySelector('[data-el="verdict"]') && !document.querySelector('[data-el="answer-self"]') &&
+          !/Correct|Good job|Nicely done|Great/.test(document.body.textContent || ""),
+        `${before} → ${verdict() || instruction() || "ended"}`);
+      continue;
     } else if (choices) {
       met.add("pick");
       /* The reply that actually comes next: the scene on screen ends with
@@ -4290,10 +4301,6 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     if (met.has("order") && !met.has("order-marked")) {
       met.add("order-marked");
       check("putting the lines back in the order they were said is marked right", praised(), verdict());
-    }
-    if (met.has("whole") && !met.has("whole-marked")) {
-      met.add("whole-marked");
-      check("saying you followed the whole scene is taken at your word", praised(), verdict());
     }
     if (met.has("pick") && !met.has("pick-marked")) {
       met.add("pick-marked");
@@ -12131,7 +12138,7 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items @param {{ misread?: RegExp }} [opts] the rows marked Misread on the first reading */
+  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean }} [opts] the rows marked Misread on the first reading; "I don't get it" the first time the table is up */
   const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -12149,6 +12156,7 @@ const openPronounTables = async () => {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
+      patternCheck: false, patternVerdict: false, patternStayed: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
@@ -12209,7 +12217,18 @@ const openPronounTables = async () => {
         kind = "pattern";
         met.pattern += 1;
         met.patternRows = table.querySelectorAll("li").length;
-        click(btn(/^I get it$/));
+        met.patternCheck = !!host.querySelector('[data-el="check-button"]');
+        click(btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/));
+        /* One tap (0.821): no verdict, no Continue — the next question. */
+        await sleep(200);
+        if (opts.lost && met.pattern === 1) {
+          met.lostSaid = [...document.querySelectorAll(".at-snack")].map((e) => (e.textContent || "").trim()).join(" | ");
+          met.lostNext = !host.querySelector('[data-el="answer-self"]') && !host.querySelector('[data-el="verdict"]');
+        }
+        met.patternVerdict = !!host.querySelector('[data-el="verdict"]');
+        met.patternStayed = !!host.querySelector('[data-el="answer-self"]');
+        met.order.push(kind);
+        continue;
       } else if (person) {
         kind = "shift";
         met.shift += 1;
@@ -12240,7 +12259,6 @@ const openPronounTables = async () => {
       }
       const verdict = host.querySelector('[data-el="verdict"]');
       const ok = !!verdict && verdict.classList.contains("ok");
-      if (kind === "pattern" && host.querySelector('[data-el="also-heading"]')) met.patternMore = true;
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
       const formTag = host.querySelector('[data-el="answer-form-tag"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
@@ -12275,7 +12293,8 @@ const openPronounTables = async () => {
   /* Since 0.454 the table is practised in the same session: "Who is it?"
      on the same tense, after it, and nothing more. */
   check("then the same session asks who a form is about, once", seen.join(",") === "pattern,who", JSON.stringify(seen));
-  check("and once answered it has no Learn more under it", !fresh.met.patternMore, JSON.stringify(fresh.met));
+  check("\"I get it\" is one tap: no Check, no verdict, straight to the next question",
+    !fresh.met.patternCheck && !fresh.met.patternVerdict && !fresh.met.patternStayed, JSON.stringify(fresh.met));
   check("laid out one row a person, the two spelt alike included", fresh.met.patternRows === 6, JSON.stringify(fresh.met));
   /* Since 0.457 the tense is one skill: "I get it" is an answer about the
      tense, and counts for nobody in it. */
@@ -12285,6 +12304,13 @@ const openPronounTables = async () => {
   check("and \"I get it\" counts for the tense", !!tense && !!tense.s && !!tense.s.vpattern && tense.s.vpattern.right > 0,
     JSON.stringify(tense && tense.s));
   check("and for no person in it", marked.length === 0, `${marked.length} marked`);
+  /* "I don't get it" is one tap too, and says in passing that the table
+     will be back, which is the one thing its verdict used to say. */
+  const lost = await walk([verbCard({}), ...others], { lost: true });
+  check("\"I don't get it\" moves straight on, saying the table comes back later",
+    lost.met.lostNext && /come back later in this session/.test(lost.met.lostSaid), JSON.stringify(lost.met));
+  check("and the table does come back in the same session", lost.met.pattern === 2,
+    JSON.stringify(lost.met.order));
 
   /* Pronouns the Pronouns screen wrote, for some persons and not "they",
      already learnt so they are not what the walk is asked. */

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo, useContext, useId } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useContext, useId } from "react";
 import type { OnboardingPlace } from "./spaces.tsx";
 import type {
   Course, DayMoves, Module, Doc, ExerciseSpec, ExerciseState, FlagKind, FlagVerdict, Form, Item,
@@ -12217,6 +12217,10 @@ export default function ArabicTrainer() {
   useScrollTop(session ? `q:${qi}` : null);
   const [typed, setTyped] = useState("");
   const [checked, setChecked] = useState<any | null>(null);
+  /* An answer that is the learner's own word on themselves — "I get it",
+     "Yes, all of it" — tapped: checked and moved past in that one tap,
+     with no verdict in between (0.821). See the effect by applyGrade. */
+  const [selfGo, setSelfGo] = useState(false);
   const [pairs, setPairs] = useState<any[]>([]); // minimal pairs for the answered card
   /* The grid as it was paired: each word's id against the meaning put to
      it. Every word in a grid is marked on this, not only the first. */
@@ -14685,6 +14689,7 @@ export default function ArabicTrainer() {
   function resetExercise() {
     setTyped("");
     setChecked(null);
+    setSelfGo(false);
     setPairs([]);
     setMatched({});
     setVerbAt(NO_VERB_AT);
@@ -15874,7 +15879,9 @@ export default function ArabicTrainer() {
       if (inputRef.current) inputRef.current.focus();
       return;
     }
-    sfx(result.ok ? "correct" : "wrong");
+    /* Moved straight past (selfGo), the tick of moving on is the only
+       sound: a chime would say "correct" about the learner's own word. */
+    if (!selfGo) sfx(result.ok ? "correct" : "wrong");
     setPairs(relatedWords(asking, qLang, item.ar));
     /* Pinned before the verdict, so what the mark reads is what was on the
        screen while the answer was being written. */
@@ -16488,6 +16495,32 @@ export default function ArabicTrainer() {
     if (session && correct && qi + 1 >= session.exercises.length) sfx("complete");
     else sfx("tick");
   }
+
+  /*
+   * One tap for an answer nobody marks (0.821).
+   *
+   * "I get it" / "I don't get it" under a verb's table, and "Yes, all of
+   * it" / "Not all of it" under a conversation read through, are the
+   * learner's word on themselves. There is nothing to announce, so the tap
+   * is the answer, the check and Continue at once: submit and applyGrade
+   * run as they always did, one after the other, before the screen is
+   * painted, so no verdict is ever shown. The one thing the verdict said
+   * that is worth hearing, that a table not followed comes back later, is
+   * said in passing over the next question.
+   */
+  useLayoutEffect(() => {
+    if (!selfGo) return;
+    if (!checked) {
+      if (typed) submit();
+      else setSelfGo(false);
+      return;
+    }
+    setSelfGo(false);
+    const ok = !!checked.ok;
+    applyGrade();
+    if (!ok) flash(PATTERN_VERDICT);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selfGo, checked, typed]);
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
@@ -17810,8 +17843,11 @@ export default function ArabicTrainer() {
                             /* A choice that shows it is chosen, so Enter
                                leaves it be and presses Check (0.654). */
                             aria-pressed={typed === answer}
-                            disabled={!!checked}
-                            onClick={() => setTyped(answer)}
+                            disabled={!!checked || selfGo}
+                            onClick={() => {
+                              setTyped(answer);
+                              setSelfGo(true);
+                            }}
                           >
                             {spec.verbDrill
                               ? answer === SELF_ALL
@@ -18467,14 +18503,18 @@ export default function ArabicTrainer() {
                             I don't know
                           </Button>
                         )}
-                        <Button
-                          variant="primary"
-                          data-el="check-button"
-                          disabled={!spec.intro && !typed.trim()}
-                          onClick={spec.intro ? metScene : submit}
-                        >
-                          {spec.intro ? "I've read it" : "Check"}
-                        </Button>
+                        {/* An answer of the learner's own word on
+                            themselves is its own Check (0.821). */}
+                        {spec.answerMode !== "self" && (
+                          <Button
+                            variant="primary"
+                            data-el="check-button"
+                            disabled={!spec.intro && !typed.trim()}
+                            onClick={spec.intro ? metScene : submit}
+                          >
+                            {spec.intro ? "I've read it" : "Check"}
+                          </Button>
+                        )}
                       </StickyFoot>
                     </>
                   )}
