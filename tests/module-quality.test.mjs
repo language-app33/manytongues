@@ -265,6 +265,14 @@ test("every sentence with untaught words is listed for the warning, with its wor
   assert.deepEqual(q.untaught, [{ id: "o", text: "افتح الباب", words: ["افتح"] }]);
 });
 
+test("a conversation's line with untaught words says which line it is, so an Add can link it there (0.816)", () => {
+  const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
+  const scene = { id: "sc", lang: "ar-PS", speakers: ["A", "B"],
+    lines: [{ ar: "باب", en: "door", who: 0, uses: ["door"] }, { ar: "افتح الباب", en: "open the door", who: 1, uses: ["door"] }] };
+  const q = moduleQuality([door, scene], { lang: ar, pool: [door], known: [door] });
+  assert.deepEqual(q.untaught, [{ id: "sc", text: "افتح الباب", words: ["افتح"], line: 1 }]);
+});
+
 test("small words that hold a sentence together are never unknown", () => {
   const find = unknownFinder([{ id: "b", category: "noun", forms: [{ ar: "بيت", en: "house" }] }], ar);
   assert.deepEqual(find("في البيت"), [], "في is a preposition, البيت is the house");

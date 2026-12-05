@@ -129,8 +129,9 @@ export interface Quality {
       0.812 shown under the suggestion that claims it (Fix's `untaught`):
       one entry per sentence, so a conversation can have several with the
       same `id`. With `own` (0.813), `have`: each untaught word that a card
-      of the teacher's own, outside the module, teaches, with those cards. */
-  untaught: { id: string; text: string; words: string[]; have?: Record<string, string[]> }[];
+      of the teacher's own, outside the module, teaches, with those cards.
+      `line`, for a conversation's line, which one (0.816). */
+  untaught: { id: string; text: string; words: string[]; line?: number; have?: Record<string, string[]> }[];
   /** Each word card that repeats an earlier one, with the earlier card it
       repeats (the first in the module to have the same word and meaning):
       the Quality tab shows the pair. */
@@ -748,7 +749,12 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     "It practises the module's words together, the way they're really used.");
   fixes.sort((a, b) => b.gain - a.gain);
 
-  const untaught = strange.map((x) => ({ id: String(x.card.id), text: x.texts[0] || "", words: unknownOf(x) }));
+  /* A conversation's line says which (0.816), so an Add under it can link
+     the card to that line, where the session builder reads it. */
+  const untaught = strange.map((x) => ({
+    id: String(x.card.id), text: x.texts[0] || "", words: unknownOf(x),
+    ...(x.key !== String(x.card.id) ? { line: Number(x.key.slice(x.key.lastIndexOf("#") + 1)) } : {}),
+  }));
   /* Which suggestion says each of them (0.812): the one whose sentences
      it is among. */
   const claims: [string, Said[]][] = [["unknown", onlyStrange], ["both", both], ["starved-unknown", starvedStrange]];

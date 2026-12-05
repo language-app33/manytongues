@@ -6725,7 +6725,7 @@ const LACKS: Record<string, string> = {
   starved: "Nothing fills its blank",
 };
 
-function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCard, onWriteSentence, onConfirm }: {
+function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, onMakeCard, onWriteSentence, onConfirm }: {
   quality: Quality;
   /** Every card of the teacher's, so a card outside the module can be
       named and opened (0.813). */
@@ -6738,7 +6738,10 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
   /** Put a card of the teacher's own into this module. With `forWord`, a
       sentence offered under that word, it is linked to the word too, so it
       counts for it as soon as it is added. */
-  onAdd: (id: string, forWord?: string) => void;
+  onAdd: (id: string, forWord?: string, into?: { id: string; line?: number }) => void;
+  /** Whether that Add would raise the score (0.816). An Add that would
+      not is left out: following a suggestion must never lower it. */
+  rises?: (id: string, forWord?: string, into?: { id: string; line?: number }) => boolean;
   /** A new word card in this module, the word already written. */
   onMakeCard: (text: string) => void;
   /** A new sentence card in this module, already linked to the word. */
@@ -6756,6 +6759,15 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
   const [refused, setRefused] = useState<Set<string>>(() => new Set());
   /* The words whose ready-made sentences are all shown. */
   const [allReady, setAllReady] = useState<Set<string>>(() => new Set());
+  /* Each Add's answer, worked out once for this score: each is the whole
+     module scored again. */
+  const risen = useMemo(() => new Map<string, boolean>(), [quality]); // eslint-disable-line react-hooks/exhaustive-deps
+  const helps = (id: string, forWord?: string, into?: { id: string; line?: number }) => {
+    if (!rises) return true;
+    const key = JSON.stringify([id, forWord || "", into || null]);
+    if (!risen.has(key)) risen.set(key, rises(id, forWord, into));
+    return risen.get(key) as boolean;
+  };
   if (quality.score === null) return null;
   const { gainOf, reach, tone } = qualityPlan(quality);
   const byId = new Map(cards.map((c) => [String(c.id), c]));
@@ -6772,7 +6784,21 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
     const lead = leadOf(card);
     const word = wordOf(card);
     const shown = word === lead ? card : { ...card, forms: [word, ...formsOf(card).filter((f) => f !== word)] };
-    return cardWords(shown, lang as Lang);
+    const words = cardWords(shown, lang as Lang);
+    /* A card with no word written at all (0.816): its meaning, or failing
+       that a plain "A card with no word written", never an empty row.
+       `dir` is the language's only when the row shows its words. */
+    const first: any = isDialog(card as never) ? linesOf(card as never)[0] : leadOf(shown);
+    const blank = !String((first && first.ar) || (card as any).numeral || "").trim();
+    if (!blank) return { ...words, blank: false, dir: lang.direction };
+    return { ...words, blank: true, dir: undefined, word: words.meaning ? <i>{words.meaning}</i> : "A card with no word written" };
+  };
+  /* What a row says under it, with "No word written" first when its
+     meaning stands in for the word. */
+  const subOf = (id: string, sub: Node): Node => {
+    const w = wordsOf(id);
+    if (!w.blank || !w.meaning) return sub;
+    return sub ? <>No word written · {sub}</> : "No word written";
   };
   const { top, always, rest } = fixesShown(quality.fixes);
   const shown = [...top, ...always, ...(more ? rest : [])];
@@ -6792,7 +6818,23 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
         <QRow key={u.at} text={say(u.text)} dir={lang.direction} onOpen={() => onOpenCard(u.id)}>
           <ul className="at-qrows at-qsub">
             {u.words.flatMap((w) => {
-              const have = ((u.have || {})[w] || []).filter((id) => byId.has(id));
+              const into = { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
+              const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
+              /* Add only where it would raise the score (0.816). A card
+                 whose Add would not is still named, and opens, but has no
+                 Add: the score counts it as a word that wants sentences
+                 of its own, more than the one sentence it fixes. */
+              const have = had.filter((id) => helps(id, undefined, into));
+              if (had.length && !have.length) {
+                return had.map((id) => {
+                  const meaning = wordsOf(id).meaning;
+                  return (
+                    <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>}
+                      sub="You already have this card. Adding it now would not raise the score."
+                      onOpen={() => onOpenCard(id)} />
+                  );
+                });
+              }
               if (!have.length) {
                 return [
                   <QRow key={w} text={say(w)} sub="No card yet"
@@ -6804,7 +6846,7 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
                 return (
                   <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>} sub="You already have this card"
                     onOpen={() => onOpenCard(id)}
-                    action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onAdd(id)}>Add to module</Button>} />
+                    action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onAdd(id, undefined, into)}>Add to module</Button>} />
                 );
               });
             })}
@@ -6833,7 +6875,7 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
         <li className="at-qpair" key={r.id}>
           <ul className="at-qrows">
             {[r.of, r.id].filter((id) => byId.has(id)).map((id) => (
-              <QRow key={id} text={wordsOf(id).word} dir={lang.direction} sub={wordsOf(id).meaning} onOpen={() => onOpenCard(id)} />
+              <QRow key={id} text={wordsOf(id).word} dir={wordsOf(id).dir} sub={wordsOf(id).blank ? subOf(id, null) : wordsOf(id).meaning} onOpen={() => onOpenCard(id)} />
             ))}
           </ul>
         </li>
@@ -6845,29 +6887,38 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, onMakeCa
       const sub = row ? wordLacks(row, say)
         : long ? `${plural(long.words, "word")} · aim for ${long.limit} or fewer`
         : LACKS[f.key] || null;
-      if (!row) return <QRow key={id} text={wordsOf(id).word} dir={lang.direction} sub={sub} onOpen={() => onOpenCard(id)} />;
+      if (!row) return <QRow key={id} text={wordsOf(id).word} dir={wordsOf(id).dir} sub={subOf(id, sub)} onOpen={() => onOpenCard(id)} />;
       /* A word short of sentences (decisions 2, 3 and 10): one Write a
          sentence, and the teacher's own sentences that would count. */
-      const ready = ((quality.ready || {})[id] || []).filter((x) => byId.has(x));
+      /* Only those whose Add would raise the score (0.816), each checked
+         as it comes to be shown, so a long list costs no more than the
+         three it shows. "Show N more" counts the rest unchecked. */
+      const offered = ((quality.ready || {})[id] || []).filter((x) => byId.has(x));
       const all = allReady.has(id);
-      const listed = all ? ready : ready.slice(0, READY_SHOWN);
+      const listed: string[] = [];
+      let at = 0;
+      for (; at < offered.length && (all || listed.length < READY_SHOWN); at++) {
+        if (helps(offered[at], id)) listed.push(offered[at]);
+      }
+      const left = offered.length - at;
+      const count = listed.length + left;
       return (
-        <QRow key={id} text={wordsOf(id).word} dir={lang.direction} sub={sub} onOpen={() => onOpenCard(id)}
+        <QRow key={id} text={wordsOf(id).word} dir={wordsOf(id).dir} sub={subOf(id, sub)} onOpen={() => onOpenCard(id)}
           action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onWriteSentence(id)}>Write a sentence</Button>}>
-          {ready.length ? (
+          {count ? (
             <div className="at-qready">
               <p className="at-qreadyhead">
-                {ready.length === 1 ? "You already have 1 that uses it:" : `You already have ${ready.length} that use it:`}
+                {count === 1 ? "You already have 1 that uses it:" : `You already have ${count} that use it:`}
               </p>
               <ul className="at-qrows at-qsub">
                 {listed.map((x) => (
-                  <QRow key={x} bare text={wordsOf(x).word} dir={lang.direction} sub={wordsOf(x).en} onOpen={() => onOpenCard(x)}
+                  <QRow key={x} bare text={wordsOf(x).word} dir={wordsOf(x).dir} sub={wordsOf(x).blank ? subOf(x, null) : wordsOf(x).en} onOpen={() => onOpenCard(x)}
                     action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onAdd(x, id)}>Add</Button>} />
                 ))}
               </ul>
-              {ready.length > READY_SHOWN && !all ? (
+              {left > 0 ? (
                 <button type="button" className="at-qreadymore" onClick={() => setAllReady((was) => new Set(was).add(id))}>
-                  {`Show ${ready.length - READY_SHOWN} more`}
+                  {`Show ${left} more`}
                 </button>
               ) : null}
             </div>
@@ -8725,8 +8776,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     [courses, unitCourse],
   );
   const qualityOf = useCallback(
-    (module: Module, pending = false): Quality => {
-      const held = cards.filter((c) => (c.decks || []).includes(module.id));
+    (module: Module, pending = false, swap: Card[] = []): Quality => {
+      /* `swap`: cards as they would be after a change, for the score a
+         suggestion would leave (0.816). */
+      const swapped = new Map(swap.map((c) => [String(c.id), c]));
+      const now = swap.length
+        ? cards.map((c) => swapped.get(String(c.id)) || c)
+        : cards;
+      const held = now.filter((c) => (c.decks || []).includes(module.id));
       const owned = new Set(cards.map((c) => c.id));
       const linked = new Set(
         (module.courses || []).flatMap((l) => (courses.find((c) => c.id === l.courseId) || { decks: [] as string[] }).decks),
@@ -9677,35 +9734,41 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   };
   /* Confirm that a sentence practises a word (0.814: one function for the
      In context tab and the Quality tab's Yes). */
+  /* A link belongs where the words are. On a phrase card that is the
+     card; on a conversation it is the turn that says them, because a
+     scene has no text of its own and the session builder reads a line's
+     own `uses` to know what it teaches. */
+  const withUse = (card: Card, wordId: string, line: number | null | undefined): Card => {
+    const add = (had: string[] | undefined) => [...new Set((had || []).concat([wordId]))];
+    return line === null || line === undefined
+      ? { ...card, uses: add(card.uses) }
+      : { ...card, lines: linesOf(card).map((l: any, at: number) => (at === line ? { ...l, uses: add(l.uses) } : l)) } as Card;
+  };
   const linkWord = (card: Card, word: { id: string, ar: string, en: string }, line: number | null) =>
     run(
       async () => {
-        /* A link belongs where the words are. On a phrase card
-           that is the card; on a conversation it is the turn
-           that says them, because a scene has no text of its
-           own and the session builder reads a line's own
-           `uses` to know what it teaches. */
-        const add = (had: string[] | undefined) => [
-          ...new Set((had || []).concat([word.id])),
-        ];
-        absorbSaved(
-          await saveNamed(
-            line === null
-              ? { ...card, uses: add(card.uses) }
-              : {
-                  ...card,
-                  lines: linesOf(card).map((l: any, at: number) =>
-                    at === line ? { ...l, uses: add(l.uses) } : l
-                  ),
-                },
-            card.decks || []
-          )
-        );
+        absorbSaved(await saveNamed(withUse(card, word.id, line), card.decks || []));
         return { word, line };
       },
       (r: any) =>
         `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
     );
+  /* What an Add on the Quality tab changes (0.816): the card, into the
+     module; under a word, a sentence linked to that word; under a
+     sentence that uses a word the course doesn't teach, the sentence
+     linked to the card, since the teacher has just said that is the word
+     in it. Unlinked, the card was a word of the module no sentence
+     practised yet, and the score fell. */
+  const addPlan = (d: Module, id: string, forWord?: string, into?: { id: string; line?: number }) => {
+    const card = cards.find((c) => String(c.id) === id);
+    if (!card) return null;
+    const sentence = into ? cards.find((c) => String(c.id) === into.id) : undefined;
+    return {
+      card: forWord ? { ...card, uses: [...new Set((card.uses || []).concat([forWord]))] } : card,
+      decks: [...new Set((card.decks || []).concat([d.id]))],
+      sentence: sentence ? withUse(sentence, String(card.id), into && into.line) : null,
+    };
+  };
   const sendOrKeep = useCallback(async (given0: Partial<Card>, modules: string[], given: API.SaveExtra = {}) => {
     /* Its offline pictures and recordings first; if they cannot go, the
        card is kept with them (0.659). */
@@ -12176,14 +12239,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                      count for it. saveNamed names only what changed (the
                      decks, and the links), so a card with changes waiting
                      does not publish them. */
-                  onAdd={(id, forWord) => {
-                    const card = cards.find((c) => String(c.id) === id);
-                    if (!card) return;
-                    const linked = forWord ? { ...card, uses: [...new Set((card.uses || []).concat([forWord]))] } : card;
+                  onAdd={(id, forWord, into) => {
+                    const plan = addPlan(d, id, forWord, into);
+                    if (!plan) return;
                     void run(
-                      async () => absorbSaved(await saveNamed(linked, [...new Set((card.decks || []).concat([d.id]))])),
-                      () => `Added to ${d.title}`,
+                      async () => {
+                        absorbSaved(await saveNamed(plan.card, plan.decks));
+                        if (plan.sentence) absorbSaved(await saveNamed(plan.sentence, plan.sentence.decks || []));
+                      },
+                      () => (plan.sentence ? `Added to ${d.title}, linked to this sentence` : `Added to ${d.title}`),
                     );
+                  }}
+                  rises={(id, forWord, into) => {
+                    const plan = addPlan(d, id, forWord, into);
+                    if (!plan) return false;
+                    const after = qualityOf(d, false, [{ ...plan.card, decks: plan.decks }, ...(plan.sentence ? [plan.sentence] : [])]).score;
+                    return after !== null && !!openQuality && openQuality.score !== null && after > openQuality.score;
                   }}
                   onMakeCard={(text) => setEditing({
                     card: null, decks: [d.id], lang: (langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]).id,
