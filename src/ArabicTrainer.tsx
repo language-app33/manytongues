@@ -366,6 +366,7 @@ import {
   packAnswers,
   shownAlternatives,
   splitAlternatives,
+  stackedAlternatives,
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
@@ -10178,6 +10179,21 @@ function Field({ value, field, kind, lang, name, finds }: {
   finds?: boolean;
 }) {
   if (!value) return null;
+  /* Several answers with a phrase among them, one to a line: the first as
+     it always is, the others smaller and lighter under it — every one of
+     them right, the first the one written first (0.825, the owner's
+     choice). On the question and on the answer alike. */
+  const stacked = field === "numeral" ? null : stackedAlternatives(value);
+  if (stacked)
+    return (
+      <div className={`at-answerset ${field === "ar" ? "script" : "latin"}`} data-el={name}>
+        {stacked.map((one, i) => (
+          <div key={i} className={i ? "at-answersetmore" : "at-answersetfirst"}>
+            <Field value={one} field={field} kind={kind} lang={lang} finds={finds} />
+          </div>
+        ))}
+      </div>
+    );
   if (field === "ar")
     return <Arabic text={value} kind={kind} lang={lang || activeLang()} name={name} finds={finds} />;
   if (field === "lat")

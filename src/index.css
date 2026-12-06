@@ -2231,6 +2231,16 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
    does it needs the script's own scale, not this one. */
 .at-hintvalue .at-latin,
 .at-hintvalue .at-en { font-size:calc(19px * var(--lscale, 1)); font-weight:600; letter-spacing:0; color: var(--muted); }
+/* Several answers with a phrase among them, one to a line (0.825): the
+   first at the size its place gives it, the rest smaller and lighter under
+   it. Zoom rather than a font size, because the first line's size is set by
+   where it stands (the question, the answer, a hint) and the others keep
+   the same proportion to it wherever that is. */
+.at-answerset { display:flex; flex-direction:column; margin:8px 0; }
+.at-answerset .at-en, .at-answerset .at-latin, .at-answerset .at-arabic { margin:0; }
+.at-answersetmore { zoom:.72; color: var(--text-soft); margin-top:2px; }
+.at-answersetmore .at-en { font-weight:700; }
+.at-answersetmore .at-arabic { font-weight:500; }
 .at-en { font-family: var(--ui); font-size:calc(25px * var(--lscale, 1)); font-weight:800; letter-spacing:-.01em; margin:8px 0; word-break:break-word; }
 .at-note { font-size:14px; font-weight:500; color: var(--muted); margin:12px 0 0; }
 /* Touch browsers leave :hover stuck on the last thing tapped, which left a
