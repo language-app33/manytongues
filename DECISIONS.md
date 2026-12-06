@@ -11275,6 +11275,13 @@ they were and no verdict is ever drawn. The Check button is gone for
 `answerMode: "self"`, and the correct/wrong sound with it (the tick of
 moving on is left). The cost: a mis-tap cannot be taken back.
 
+The buttons moved to the pinned foot in 0.824, as the owner asked, so
+they sit where Continue does; and a tap now shows for 450ms
+(`SELF_BEAT_MS`: the tapped one filled with a tick, the other faded)
+before the question moves on, since the move itself was too sudden to
+read as the tap having landed. "I don't know" is not offered beside them:
+three answers in a bar meant for two, and "Not all of it" is the same.
+
 ## Untaught words are scored, not held back; another module's words are looked up (0.823)
 
 The owner's aim is that a learner never meets a word nobody taught them. Since
@@ -11303,7 +11310,7 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## A verb box's English is also right with its subject (0.824)
+## A verb box's English is also right with its subject (0.825)
 
 A learner was marked wrong for "She likes" and "You like" on بتحب, whose
 boxes said "Likes". The Arabic says who it is, so writing the subject is

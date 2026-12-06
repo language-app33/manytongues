@@ -1,5 +1,5 @@
 /*
- * A verb's English with its subject put back (0.824).
+ * A verb's English with its subject put back (0.825).
  *
  * بتحب, asked for its meaning, is *she likes* and *you (m) like*. Its
  * boxes said "Likes", and "She likes" and "You like" were marked wrong.

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.824 — 6 December 2026
+## 0.825 — 6 December 2026
 
 **A verb turned into English is right with its subject written.**
 
@@ -21,6 +21,21 @@ and moves once per batch of work you would notice, not once per commit.
 - "He" for "she", and any other person swapped for another in an English
   answer, is no longer let through as a one-letter slip. It is a different
   person, and is marked wrong.
+
+## 0.824 — 6 December 2026
+
+**"I get it" sits where Continue does, and shows it was tapped.**
+
+For students:
+
+- "I get it" and "I don't get it" are now pinned to the foot of the
+  screen, in the same bar, size and place as Continue, with "I get it"
+  on the right as the way on. The same for "Yes, all of it" and "Not all
+  of it" after reading a conversation.
+- Tapped, the chosen button fills green and takes a tick, and the other
+  one fades, for a moment before the next question comes up.
+- After reading a conversation, "I don't know" is gone from beside them:
+  "Not all of it" says the same thing.
 
 ## 0.823 — 6 December 2026
 
