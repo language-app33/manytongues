@@ -11275,6 +11275,13 @@ they were and no verdict is ever drawn. The Check button is gone for
 `answerMode: "self"`, and the correct/wrong sound with it (the tick of
 moving on is left). The cost: a mis-tap cannot be taken back.
 
+The buttons moved to the pinned foot in 0.824, as the owner asked, so
+they sit where Continue does; and a tap now shows for 450ms
+(`SELF_BEAT_MS`: the tapped one filled with a tick, the other faded)
+before the question moves on, since the move itself was too sudden to
+read as the tap having landed. "I don't know" is not offered beside them:
+three answers in a bar meant for two, and "Not all of it" is the same.
+
 ## Untaught words are scored, not held back; another module's words are looked up (0.823)
 
 The owner's aim is that a learner never meets a word nobody taught them. Since
