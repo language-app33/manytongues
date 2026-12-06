@@ -10181,7 +10181,7 @@ function Field({ value, field, kind, lang, name, finds }: {
   if (!value) return null;
   /* Several answers with a phrase among them, one to a line: the first as
      it always is, the others smaller and lighter under it — every one of
-     them right, the first the one written first (0.825, the owner's
+     them right, the first the one written first (0.826, the owner's
      choice). On the question and on the answer alike. */
   const stacked = field === "numeral" ? null : stackedAlternatives(value);
   if (stacked)
@@ -17995,9 +17995,14 @@ export default function ArabicTrainer() {
                         a gap all but names the word. Once answered, the
                         phrase's English is said with the answer below
                         instead — see answeredMeaning. */}
+                    {/* One meaning, the first written (0.825). Every
+                        English a teacher accepts for the phrase, run
+                        together with dots, read as three sentences over a
+                        gap that has one; the others are what an answer is
+                        marked against, not what the question says. */}
                     {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
                       <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning((spec.promptField === "context" && context.en) || item.en)}
+                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
                       </p>
                     )}
                     {/* How to get the marks back, while there is a word up
