@@ -50,6 +50,7 @@ import type { Value } from "./variables.ts";
  * word of any language.**
  */
 import { composerFor, timeComposerFor } from "./numbers/index.ts";
+import { withSubject } from "./subject-english.ts";
 import type { AnswerField, WithAnswers } from "./answers.ts";
 
 
@@ -4703,10 +4704,35 @@ export function checkEn(given: string, expected: string) {
      for "she lives" is the wrong person. A learner reported being marked
      right for exactly that. */
   if (forms.some((e) => onlyEnding(g, e))) return { ok: false, reason: "ending" };
+  /* *he* for *she* is one letter and another person, never a slip. A
+     form it is only a person away from is left out of the kinder
+     verdicts below. */
+  return slipOrNear(g, forms.filter((e) => !otherPerson(g, e)));
+}
+
+/* The last two verdicts of checkEn, over the forms still in the running. */
+function slipOrNear(g: string, forms: string[]) {
   if (forms.some((e) => tight(e).length >= EN_SLIP_MIN && editDistance(g, e) === 1))
     return { ok: true, reason: "typo" };
   const near = forms.some((e) => editDistance(g, e) <= Math.max(1, Math.round(e.length * 0.25)) && sameWords(g, e));
   return { ok: false, reason: near ? "near" : "wrong" };
+}
+
+/* The words that say who: swapping one of them for another is answering
+   about somebody else, however few letters apart they are. */
+const PERSON_WORDS = new Set([
+  "i", "you", "he", "she", "it", "we", "they",
+  "me", "him", "her", "us", "them",
+  "my", "your", "his", "its", "our", "their",
+]);
+
+/** Whether two English answers line up word for word and one of the words
+    that differ is a person put in place of another. */
+export function otherPerson(given: string, expected: string): boolean {
+  const mine = given.split(" ");
+  const theirs = expected.split(" ");
+  if (mine.length !== theirs.length) return false;
+  return mine.some((w, i) => w !== theirs[i] && PERSON_WORDS.has(w) && PERSON_WORDS.has(theirs[i]));
 }
 
 /*
@@ -5443,7 +5469,24 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
     const own = langOf(settings).checkTranslit;
     return own ? own(typed, also("lat"), inAtOf(item, spec)) : checkTr(typed, also("lat"));
   }
-  return checkEn(typed, expected);
+  return checkEn(typed, withSubjects(expected, item, settings));
+}
+
+/*
+ * A verb's box, whose English the teacher wrote without its subject —
+ * "likes" under *she* — is also right with the subject in front: "she
+ * likes". The Arabic says who it is, so a learner writes it. See
+ * subject-english.ts. Only on a box of the language's own verb table: a
+ * sentence or a pronoun ending says its own English.
+ */
+function withSubjects(expected: unknown, item: Record<string, any>, settings: Settings): string {
+  const text = String(expected == null ? "" : expected);
+  if (!item || !isCell(item) || ownerOf(item)) return text;
+  if (!rowIdsOf(verbOf(langOf(settings))).has(rowOf(item))) return text;
+  const added = splitAlternatives(text)
+    .map((m) => withSubject(m, colOf(item)))
+    .filter(Boolean);
+  return added.length ? [text, ...added].join(ALT_SEP) : text;
 }
 
 /* The tiers are the same everywhere; each language supplies its own words for

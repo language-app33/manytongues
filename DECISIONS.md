@@ -11310,7 +11310,78 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## Put away with a verdict up: settled, sent, and still on screen (0.826)
+## A verb box's English is also right with its subject (0.826)
+
+A learner was marked wrong for "She likes" and "You like" on بتحب, whose
+boxes said "Likes". The Arabic says who it is, so writing the subject is
+the right answer, not extra. `checkAnswer` now adds, for a box of the
+language's verb table whose English names no subject, the same English
+with that box's person in front and the verb agreeing (`withSubject`, in
+subject-english.ts: *she likes*, *you like*, *I am*, *they were*). The
+other person a word can be comes through the twins the trainer already
+marks against; a twin with no English of its own borrows the asked box's.
+Only the owner's chosen fix 1 of three: the card's own meaning and the
+"must / should" card (report 3) were left as content for the teacher.
+
+Doing so made "he likes" one letter from "she likes", which the typo rule
+would have passed. `checkEn` now never calls a swap of one person word
+for another (I, you, he, she, his, her …) a slip or a near miss.
+
+## The verdict is scrolled into view after every Check (0.827)
+
+The owner asked for the verdict to be brought into view after Check, on
+"Read the forms" and every similar screen (3a, 4a). Every exercise, not the
+verb tables alone: any of them can run past a phone's screen. Just far
+enough to show the verdict and what follows, never past its top, rather than
+to the very bottom, which on a word with its related words would scroll the
+verdict and the answer away. Only ever down, and nothing when all of it is
+already showing. The page scrolls, not a panel, so it is `window.scrollTo`,
+tried once on the next frame and again after the keyboard has had time to
+leave. Measured on an emulated iPhone SE: the verdict went from 983px down,
+behind Continue at 464, to 381 to 411.
+
+The sound for a table read with some misread is a new one, `noted`, two
+level notes, rather than "wrong" (1a), and the same when every form was
+misread (2a): the marking is the learner's own and nothing in it is a wrong
+answer.
+
+## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.828)
+
+The owner saw a module's untaught suggestion list 33 sentences, most of
+them with nothing under them. Each did hold an untaught word, but one the
+teacher had a card for elsewhere, and 0.816–0.817 hid an Add that would not
+raise the score at once, and the word with it. Adding a card first lowers
+the score (a word with one sentence of the three it wants), so nearly every
+such word was hidden. The rises check also judged a card added to a deck of
+a course as still untaught, since `known` was read without the change.
+
+The owner chose (on a decision page, December 2026):
+
+1. Every untaught word is offered, with making the card (or adding the
+   teacher's own) and writing its sentences in the same suggestion. The
+   score may dip for a moment; that is accepted.
+2. For a unit, taught means by it or an earlier unit (already so since R15,
+   only said badly); a deck in a course counts the whole course; each says
+   so in its own words (2a): "words not taught yet" for a unit, "the course
+   doesn't teach" for a deck in a course.
+3. Three steps, each its own: Make a card (or Add your card), "Write a
+   sentence using this word", "Write another sentence using this word" (3a),
+   with one line under each word saying why (6a).
+4. The list goes by word, the sentences using it named under it (4a).
+5. A deck in no course counts only its own cards, "words the deck doesn't
+   teach" (5a); it used to count every card the teacher had, so it almost
+   never found one.
+
+How it is built: a word whose step 1 was tapped is remembered on the device
+by module (`following.ts`), with the sentences it was found in. Once a card
+of the module teaches it, `moduleQuality` keeps it under the suggestion until
+two sentences linked to that card, other than those, exist; then it is let
+go. Losing the record only takes the word out early. A card made or added
+here is linked to every sentence (and conversation line) it was found in, a
+made one once it is saved. The module's own cards now always count as known,
+as they are after a change, which is what the rises check reads.
+
+## Put away with a verdict up: settled, sent, and still on screen (0.829)
 
 The owner's 1c and 2a, from their report that coming back to the app moved
 them on and looked as if the answer had been lost. Measured first on the

@@ -8218,11 +8218,21 @@ export const HEARD_NUMBERS_VERDICT = "Not all of them — the right numbers are 
 /* A verb's tense, marked form by form: what came back says what happens
    next rather than "incorrect", since nothing here was one answer. */
 export const ROW_VERDICT = "Not all of them — the right forms are shown.";
+/* Room left above the verdict when it is scrolled to the top. */
+export const VERDICT_ROOM = 16;
 export const READ_VERDICT = "The ones you misread will come back.";
 /* How long a tapped "I get it" shows it took before the next question. */
 export const SELF_BEAT_MS = 450;
 export const PATTERN_VERDICT = "No problem — it will come back later in this session.";
 export const SKIPPED_VERDICT = "The answer is:";
+/* The sound a checked answer makes. "Read the forms" is marked by the
+   learner, form by form: some or all misread is not a wrong answer, so it
+   is noted rather than sounded as one (0.827). */
+export function verdictSound(spec: { answerMode?: string } | null | undefined, ok: boolean, skipped: boolean) {
+  if (ok) return "correct";
+  if (spec && spec.answerMode === "vread" && !skipped) return "noted";
+  return "wrong";
+}
 export function praiseFor(n: number) {
   return PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length];
 }
@@ -8811,6 +8821,14 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
     note(c, { freq: 320, to: 240, dur: 0.2, type: "triangle", peak: 0.066 });
     note(c, { freq: 240, to: 180, at: 0.18, dur: 0.22, type: "triangle", peak: 0.062 });
     note(c, { freq: 180, to: 140, at: 0.38, dur: 0.3, type: "triangle", peak: 0.056 });
+  },
+  /* A table read and marked by the learner, with some of it misread: two
+     soft notes on one pitch, the second held. Neither up, which is praise,
+     nor down, which is "wrong": the learner's own honest marking is not a
+     mistake, and the forms misread simply come back (0.827). */
+  noted: (c) => {
+    note(c, { freq: 587, dur: 0.14, type: "triangle", peak: 0.06 });
+    note(c, { freq: 587, at: 0.16, dur: 0.3, type: "triangle", peak: 0.055 });
   },
   /* The page turning. Two notes rather than one, because a single 45ms
      blip at the top of the register was inaudible over anything at all —
@@ -12380,6 +12398,38 @@ export default function ArabicTrainer() {
   useScrollTop(session ? `q:${qi}` : null);
   const [typed, setTyped] = useState("");
   const [checked, setChecked] = useState<any | null>(null);
+  /*
+   * The verdict brought into view once an answer is checked (0.827).
+   *
+   * A long table, a grid or a word with its relatives under it could leave
+   * the verdict below the bottom of the screen, behind Continue, and the
+   * learner moving on without having seen it. Just far enough to show the
+   * verdict and what is under it: if that is more than the screen holds,
+   * the verdict stops at the top rather than going past it, and if it is
+   * all on screen already nothing moves. Only ever down.
+   *
+   * Again a moment later, because the phone's keyboard is put away at the
+   * same moment, and the window it leaves is taller than the one measured.
+   */
+  useEffect(() => {
+    if (!checked) return;
+    const bring = (smooth: boolean) => {
+      const verdict = document.querySelector('[data-el="verdict"]');
+      const page = document.scrollingElement || document.documentElement;
+      if (!verdict || !page) return;
+      const top = verdict.getBoundingClientRect().top + page.scrollTop - VERDICT_ROOM;
+      const target = Math.min(page.scrollHeight - window.innerHeight, top);
+      if (target <= page.scrollTop + 2) return;
+      const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: target, behavior: smooth && !still ? "smooth" : "auto" });
+    };
+    const frame = requestAnimationFrame(() => bring(true));
+    const later = setTimeout(() => bring(true), 450);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(later);
+    };
+  }, [checked]);
   /* An answer that is the learner's own word on themselves — "I get it",
      "Yes, all of it" — tapped: checked and moved past in that one tap,
      with no verdict in between (0.822). See the effect by applyGrade. */
@@ -12940,7 +12990,7 @@ export default function ArabicTrainer() {
    * goes with the next launch instead.
    *
    * Called by the one listener for the app being put away, further down,
-   * and only after the answer on screen has been settled there (0.826).
+   * and only after the answer on screen has been settled there (0.829).
    * It had a listener of its own, set before that one and so heard first:
    * it sent the account everything but the answer just given, or nothing
    * at all when that answer was the only thing owed, and the answer went
@@ -15999,7 +16049,11 @@ export default function ArabicTrainer() {
        instead: right, because nothing on the screen said which. */
     if (!result.ok && !verbOwn && !(spec && spec.picks === "pair")) {
       for (const twin of twins) {
-        const also = checkAnswer(typed, twin, exercise.type, qSettings);
+        /* A twin with no meaning of its own written means what this one
+           does — the two read alike — so a box of a verb's table left
+           blank under *she* is still read as *she* (see withSubjects). */
+        const meant = spec && spec.answerField === "en" && !String(twin.en || "").trim() ? { ...twin, en: item.en } : twin;
+        const also = checkAnswer(typed, meant, exercise.type, qSettings);
         if (also.ok) {
           result = also;
           break;
@@ -16085,7 +16139,7 @@ export default function ArabicTrainer() {
     }
     /* Moved straight past (selfGo), the tick of moving on is the only
        sound: a chime would say "correct" about the learner's own word. */
-    if (!selfGo) sfx(result.ok ? "correct" : "wrong");
+    if (!selfGo) sfx(verdictSound(spec, !!result.ok, skipped));
     setPairs(relatedWords(asking, qLang, item.ar));
     /* Pinned before the verdict, so what the mark reads is what was on the
        screen while the answer was being written. */
@@ -16740,9 +16794,9 @@ export default function ArabicTrainer() {
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
-   * brings the page back (0.771), and then sent to the account (0.826).
+   * brings the page back (0.771), and then sent to the account (0.829).
    * Brought back, the answer is still on screen, as it was left, with
-   * Continue to move on (0.826, the owner's 1c). It used to be the next
+   * Continue to move on (0.829, the owner's 1c). It used to be the next
    * question, which took away the right answer the learner may have been
    * reading and looked as if the answer had been dropped. The latest
    * settle and write, through a ref: the listener is set once.
@@ -18416,7 +18470,10 @@ export default function ArabicTrainer() {
                           person the form could be, and the name of the one
                           form asked, under the praise, read as if it were
                           the only right one (a learner's report, 0.805). */}
-                      {tagsAt.answer && spec.picks !== "person" && (
+                      {/* Nor under a drill asked of a whole tense: the form
+                          named would be the one it is filed under, which
+                          means nothing beside a table of them all (0.827). */}
+                      {tagsAt.answer && spec.picks !== "person" && spec.verbDrill !== "row" && (
                         <p className="at-asktag" data-el="answer-form-tag">
                           {formLabelText}
                         </p>
