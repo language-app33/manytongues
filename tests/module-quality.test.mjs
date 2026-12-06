@@ -222,6 +222,42 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   assert.ok(q.fixes.some((f) => f.key === "unlinked"));
 });
 
+test("the untaught suggestion says what counts as taught: a unit, a deck in a course, a deck in no course (0.824)", () => {
+  const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
+  const odd = { id: "o", lang: "ar-PS", uses: ["door"], forms: [{ ar: "افتح الباب", en: "open the door" }] };
+  const fix = (/** @type {any} */ taughtBy) =>
+    must(moduleQuality([door, odd], { lang: ar, pool: [door], known: [door], taughtBy }).fixes.find((f) => f.key === "unknown"), taughtBy);
+  assert.equal(fix("unit").title, "1 sentence uses words not taught yet");
+  assert.match(fix("unit").text, /^Not taught in this unit or an earlier one: افتح\./);
+  assert.equal(fix("deck").title, "1 sentence uses words the deck doesn't teach");
+  assert.match(fix("deck").text, /^This deck has no card for: افتح\./);
+  assert.equal(fix(undefined).title, "1 sentence uses words the course doesn't teach");
+  assert.match(fix("course").text, /^No module in the course has a card for: افتح\./);
+});
+
+test("a word begun from the untaught suggestion stays in it until two new sentences use its card (0.824)", () => {
+  const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
+  const open = { id: "open", lang: "ar-PS", category: "verb", forms: [{ ar: "افتح", en: "open" }] };
+  const first = { id: "s1", lang: "ar-PS", uses: ["door", "open"], forms: [{ ar: "افتح الباب", en: "open the door" }] };
+  const again = { id: "s2", lang: "ar-PS", uses: ["open"], forms: [{ ar: "افتح باب", en: "open a door" }] };
+  const third = { id: "s3", lang: "ar-PS", uses: ["open"], forms: [{ ar: "باب افتح", en: "a door, open it" }] };
+  const following = [{ word: "افتح", from: ["s1"] }];
+  const score = (/** @type {any[]} */ cards) => {
+    const known = cards.filter((c) => c.category);
+    return moduleQuality(cards, { lang: ar, pool: known, known, pending: true, following });
+  };
+  const begun = score([door, open, first]);
+  assert.deepEqual(begun.following, [{ word: "افتح", id: "open", written: 0 }], "the sentence it was found in does not count");
+  const unknown = must(begun.fixes.find((f) => f.key === "unknown"), "unknown");
+  assert.equal(unknown.title, "Write sentences for 1 new word");
+  assert.deepEqual(must(score([door, open, first, again]).following, "one written")[0].written, 1);
+  const done = score([door, open, first, again, third]);
+  assert.equal(done.following, undefined, "two written: done");
+  assert.ok(!done.fixes.some((f) => f.key === "unknown"));
+  assert.equal(moduleQuality([door, open, first], { lang: ar, pool: [door, open], known: [door, open], following }).following, undefined,
+    "only for the open module");
+});
+
 test("a sentence whose blank nothing fills is no well-made sentence (0.600)", () => {
   const sarah = { id: "sarah", lang: "ar-PS", category: "person", fills: ["name"], drill: false, created: 1,
     forms: [{ id: "sarah", ar: "سارة", en: "Sarah", lat: "saara" }] };

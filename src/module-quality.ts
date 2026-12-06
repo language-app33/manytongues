@@ -191,7 +191,23 @@ export interface Quality {
       One per sentence and word, as many as the "Confirm" suggestion
       counts. */
   spotted: { cardId: string; line: number | null; text: string; wordId: string; form: string }[];
+  /** With `pending` and `following` (0.824): each word the teacher began
+      teaching from the untaught suggestion whose card is in the module now
+      and which still lacks its two new sentences — the card, and how many
+      sentences linked to it were written since (those it was offered
+      under not counted). */
+  following?: { word: string; id: string; written: number }[];
 }
+
+/** What counts as taught, by the kind of module (0.824, the owner's 2a
+    and 5a): a unit, its own words and the earlier units' on the path; a
+    deck in a course, every module of the course; a deck in no course, its
+    own cards. Says which words the untaught suggestion talks about. */
+export type TaughtBy = "unit" | "course" | "deck";
+
+/** The new sentences each word started from the untaught suggestion asks
+    for (0.824, the owner's 3a): with the one it was found in, three. */
+export const WRITE_STEPS = SENTENCES_FOR_WORD - 1;
 
 export interface QualityOptions {
   lang: Lang | null | undefined;
@@ -216,6 +232,13 @@ export interface QualityOptions {
   /** The cards the teacher could add to this module: their own, in its
       language, not in it. Read only with `pending`. */
   own?: Held[];
+  /** Which modules `known` was drawn from, for the words the suggestion
+      uses (0.824). Defaults to "course". */
+  taughtBy?: TaughtBy;
+  /** The words the teacher began teaching from the untaught suggestion,
+      each with the sentences it was found in then (0.824). Read only with
+      `pending`. */
+  following?: { word: string; from: string[] }[];
 }
 
 /* ---- what is in a deck ---- */
@@ -764,7 +787,21 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
         "The app spotted words of this module inside a sentence. Say whether each is right.");
     }
   }
-  if (read) {
+  /* The words begun from the untaught suggestion (0.824): found by the
+     module's own word cards that teach them now, and kept until two
+     sentences linked to the card have been written since. */
+  const taughtBy: TaughtBy = options.taughtBy || "course";
+  const following: NonNullable<Quality["following"]> = [];
+  if (options.pending && (options.following || []).length && supportsContext(lang) && words.length) {
+    const teach = wordIndex(words, lang);
+    for (const f of options.following || []) {
+      const id = teach.teachers(f.word)[0];
+      if (!id || following.some((x) => x.id === id)) continue;
+      const written = said.filter((s) => s.uses.includes(id) && !f.from.includes(String(s.card.id))).length;
+      if (written < WRITE_STEPS) following.push({ word: f.word, id, written });
+    }
+  }
+  if (read || following.length) {
     const wordsOf = (list: Said[]) => [...new Set(list.flatMap(unknownOf))];
     /* What mending `n` of the sentences with untaught words would add —
        more for the last one mended, which takes back the first 10
@@ -777,18 +814,23 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
         `Open ${n === 1 ? "the sentence" : "each sentence"} and choose which of this module's words it practises.`,
         idsOf(onlyUnlinked));
     }
-    if (onlyStrange.length) {
+    if (onlyStrange.length || following.length) {
       const n = onlyStrange.length;
-      add("unknown", untaughtGain(n),
-        `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
-        untaughtText("unknown", n, wordsOf(onlyStrange)),
+      /* The words begun add nothing here: what their sentences are worth
+         is the words check's, said under "Use … words in more sentences".
+         Alone, they keep the suggestion with the least gain. */
+      add("unknown", n ? untaughtGain(n) : 0.01,
+        n ? untaughtTitle(n, taughtBy)
+          : `Write sentences for ${count(following.length, "new word")}`,
+        n ? untaughtText("unknown", n, wordsOf(onlyStrange), taughtBy)
+          : `Each word below needs ${WRITE_STEPS} more ${WRITE_STEPS === 1 ? "sentence" : "sentences"} using it.`,
         idsOf(onlyStrange));
     }
     if (both.length) {
       const n = both.length;
       add("both", worth("sentences") * (n / said.length) + untaughtGain(n),
         `Link ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
-        untaughtText("both", n, wordsOf(both)),
+        untaughtText("both", n, wordsOf(both), taughtBy),
         idsOf(both));
     }
     if (onlyStarved.length) {
@@ -802,7 +844,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       const n = starvedStrange.length;
       add("starved-unknown", worth("sentences") * (n / said.length) + untaughtGain(n),
         `Fill the blank in ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
-        untaughtText("starved-unknown", n, wordsOf(starvedStrange)),
+        untaughtText("starved-unknown", n, wordsOf(starvedStrange), taughtBy),
         idsOf(starvedStrange));
     }
   }
@@ -926,20 +968,28 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       }
     }
   }
-  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted, ...(Object.keys(readyForm).length ? { readyForm } : {}) };
+  return { score: Math.round(earned), checks, fixes, words: wordRows, untaught, repeats: repeatPairs, long: longRows, ready, spotted, ...(Object.keys(readyForm).length ? { readyForm } : {}), ...(following.length ? { following } : {}) };
 }
 
 /** Suggestions about words the course doesn't teach: always shown. */
 export const UNTAUGHT_FIXES = ["unknown", "both", "starved-unknown"];
 
+/** The title of the suggestion about untaught words, in the terms of what
+    counts as taught (0.824, the owner's 2a and 5a). */
+export function untaughtTitle(n: number, taughtBy: TaughtBy = "course"): string {
+  const what = taughtBy === "unit" ? "words not taught yet"
+    : taughtBy === "deck" ? "words the deck doesn't teach"
+    : "words the course doesn't teach";
+  return `${count(n, "sentence")} ${verb(n, "uses", "use")} ${what}`;
+}
+
 /**
  * The line under a suggestion about words the course doesn't teach, for
- * `n` sentences naming up to three of `words`. The Quality tab writes it
- * again without the words whose card it does not offer (0.817), so the
- * line never names a word the list below leaves out; with none left, it
- * says what else to do.
+ * `n` sentences naming up to three of `words`, in the terms of what counts
+ * as taught (0.824): a unit's own words and the earlier units', a course's
+ * modules, or a deck in no course's own cards.
  */
-export function untaughtText(key: string, n: number, words: string[]): string {
+export function untaughtText(key: string, n: number, words: string[], taughtBy: TaughtBy = "course"): string {
   const sample = words.slice(0, 3).join(", ");
   const these = n === 1 ? "this sentence" : "these sentences";
   if (key === "both") {
@@ -948,8 +998,11 @@ export function untaughtText(key: string, n: number, words: string[]): string {
   if (key === "starved-unknown") {
     return `Students never see ${these}: nothing fills the blank. Add cards that fill it or approve its sentences${sample ? `, and add cards for: ${sample}` : ""}.`;
   }
+  const none = taughtBy === "unit" ? "Not taught in this unit or an earlier one"
+    : taughtBy === "deck" ? "This deck has no card for"
+    : "No module in the course has a card for";
   return sample
-    ? `No module in the course has a card for: ${sample}. Add ${words.length === 1 ? "a card for it" : "cards for them"} and write ${SENTENCES_FOR_WORD - 1} more sentences with ${words.length === 1 ? "it" : "each"}, or reword the ${n === 1 ? "sentence" : "sentences"}.`
+    ? `${none}: ${sample}. Add ${words.length === 1 ? "a card for it" : "cards for them"} and write ${SENTENCES_FOR_WORD - 1} more sentences with ${words.length === 1 ? "it" : "each"}, or reword the ${n === 1 ? "sentence" : "sentences"}.`
     : `Reword ${these}, or write more sentences with this module's words first.`;
 }
 

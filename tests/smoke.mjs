@@ -15732,43 +15732,61 @@ const openPronounTables = async () => {
     !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
   await openFix("unknown");
   const unknown = () => fixOf("unknown");
-  const subRows = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qsub .at-qrow")].map((x) => (x.textContent || "").trim()) : [];
-  check("under each sentence, its untaught words: the card the teacher has, and Make a card for the one with none",
-    subRows().some((t) => /^بدي · kqwant.*You already have this card\. Add it, then write 2 more sentences with it.*Add and write$/i.test(t)) &&
-      subRows().some((t) => /^زمرد.*No card yet.*Make a card$/.test(t)) &&
-      !subRows().some((t) => /Spare/.test(t)),
-    subRows().join(" | "));
+  /* By word, not by sentence (0.824, the owner's 4a): each untaught word
+     once, the sentences using it under it, why, and its three steps. */
+  const items = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")] : [];
+  const itemOf = (/** @type {RegExp} */ re) => items().find((x) => re.test(((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim())) || null;
+  const itemSays = (/** @type {Element | null} */ x) => ((x && x.textContent) || "").replace(/\s+/g, " ").trim();
+  const stepsOf = (/** @type {Element | null} */ x) => x ? [...x.querySelectorAll(".at-qstep")].map((st) => ({
+    text: ((st.querySelector(".at-qsteptext") || {}).textContent || "").trim(),
+    done: st.classList.contains("done"),
+    button: /** @type {HTMLButtonElement | null} */ (st.querySelector("button")),
+  })) : [];
+  const want = () => itemOf(/^بدي$/);
+  const gem = () => itemOf(/^زمرد$/);
+  check("each untaught word is one item: the sentences using it, why, and its three steps",
+    /In 1 sentence · you have a card for it/.test(itemSays(want())) && /بدي كتاب/.test(itemSays(want())) &&
+      /practise a word on its own first/.test(itemSays(want())) &&
+      JSON.stringify(stepsOf(want()).map((x) => x.text.toLowerCase())) === JSON.stringify(["add your card · kqwant", "write a sentence using this word", "write another sentence using this word"]) &&
+      /In 1 sentence · no card yet/.test(itemSays(gem())) && stepsOf(gem())[0].text === "Make a card" &&
+      stepsOf(want()).slice(1).every((x) => !!x.button && x.button.disabled) &&
+      !items().some((x) => /Spare/.test(itemSays(x))),
+    items().map(itemSays).join(" | "));
   const adds = qualitySaves.length;
-  click(btn(unknown(), /^Add and write$/));
+  click(must(stepsOf(want())[0].button, "Add"));
   await sleep(900);
   const added = qualitySaves[adds] || {};
-  /* One step (0.823, the owner's 3): a new sentence with the word opens
-     to be written, in this module. Left unwritten here. */
+  check("Add your card puts the card in this module and changes nothing else",
+    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
+    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
+  /* And links the sentences it was found in (0.816, 0.824): unlinked, the
+     card was a word of the module no sentence practised. */
+  const linkedTo = qualitySaves[adds + 1] || {};
+  check("and links the sentence it was found in to it, and nothing else",
+    (linkedTo.card || {}).id === "kqs1" && ((linkedTo.card || {}).uses || []).join() === "kqbook,kqwant" && JSON.stringify(linkedTo.touched) === '["uses"]',
+    JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
+  await openFix("unknown");
+  /* Taught now, it stays with its first step ticked until its two new
+     sentences are written (0.824). */
+  check("and the word stays, its first step ticked and its sentences to write",
+    !!want() && stepsOf(want())[0].done && stepsOf(want()).slice(1).every((x) => !x.done && !!x.button && !x.button.disabled) &&
+      /2 sentences still to write/.test(itemSays(want())),
+    items().map(itemSays).join(" | "));
+  click(must(stepsOf(want())[1].button, "Write"));
+  await sleep(900);
   const writing = [...document.querySelectorAll(".at-screen")].pop();
-  check("Add and write opens a new sentence with the word, in this module",
+  check("Write opens a new sentence with the word, in this module",
     /Create card/.test(((writing && writing.querySelector(".at-screenhead h2")) || {}).textContent || "") && /Quality lesson/.test(cardSays(writing)),
     cardSays(writing).replace(/\s+/g, " ").slice(0, 160));
   click(must(writing, "sentence editor").querySelector(".at-back"));
   await sleep(400);
   clickNamed(/^Discard/);
   await sleep(400);
-  check("Add and write puts the card in this module and changes nothing else",
-    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
-    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
-  /* And links it to the sentence it was offered under (0.816): unlinked,
-     the card was a word of the module no sentence practised, and the
-     score fell. */
-  const linkedTo = qualitySaves[adds + 1] || {};
-  check("and links the sentence it was offered under to it, and nothing else",
-    (linkedTo.card || {}).id === "kqs1" && ((linkedTo.card || {}).uses || []).join() === "kqbook,kqwant" && JSON.stringify(linkedTo.touched) === '["uses"]',
-    JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
-  check("and its row goes, the word being taught now",
-    !subRows().some((t) => /بدي/.test(t)), subRows().join(" | "));
-  click(btn(unknown(), /^Make a card$/));
+  click(must(stepsOf(gem())[0].button, "Make"));
   await sleep(700);
   const editor = () => [...document.querySelectorAll(".at-screen")].pop();
-  check("Make a card opens a new card with the word written in, in this module",
+  check("Make opens a new card with the word written in, in this module",
     /Create card/.test(((must(editor(), "editor").querySelector(".at-screenhead h2")) || {}).textContent || "") &&
       cardSays(editor()).includes("زمرد") && /Quality lesson/.test(cardSays(editor())),
     cardSays(editor()).replace(/\s+/g, " ").slice(0, 160));
@@ -15868,6 +15886,8 @@ const openPronounTables = async () => {
   r.unmount();
   host.remove();
   qualityTeacher = false;
+  /* The words begun here, kept on the device by module (0.824). */
+  localStorage.removeItem("mt-following:d1");
   check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 

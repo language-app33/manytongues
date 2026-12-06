@@ -101,7 +101,9 @@ import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
-import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, SENTENCES_FOR_WORD, UNTAUGHT_FIXES, untaughtText } from "./module-quality.ts";
+import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, SENTENCES_FOR_WORD, UNTAUGHT_FIXES, WRITE_STEPS } from "./module-quality.ts";
+import type { TaughtBy } from "./module-quality.ts";
+import { follow, followingOf, keepFollowing } from "./following.ts";
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
@@ -6726,7 +6728,7 @@ const LACKS: Record<string, string> = {
   earlier: "No word from an earlier unit",
 };
 
-function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, onMakeCard, onWriteSentence, onConfirm }: {
+function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, onMakeCard, onTeach, onWriteSentence, onConfirm }: {
   quality: Quality;
   /** Every card of the teacher's, so a card outside the module can be
       named and opened (0.813). */
@@ -6743,8 +6745,12 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
   /** Whether that Add would raise the score (0.816). An Add that would
       not is left out: following a suggestion must never lower it. */
   rises?: (id: string, forWord?: string, into?: { id: string; line?: number }) => boolean;
-  /** A new word card in this module, the word already written. */
-  onMakeCard: (text: string) => void;
+  /** A new word card in this module, the word already written, linked
+      to the sentences it was found in once saved (0.824). */
+  onMakeCard: (text: string, into: { id: string; line?: number }[]) => void;
+  /** The teacher's own card for an untaught word, into this module, with
+      the sentences it was found in linked to it (0.824). */
+  onTeach: (id: string, word: string, into: { id: string; line?: number }[]) => void;
   /** A new sentence card in this module, already linked to the word. */
   onWriteSentence: (wordId: string) => void;
   /** Yes to a word the app spotted in a sentence (0.814): what confirming
@@ -6811,70 +6817,85 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
     else next.add(key);
     return next;
   });
-  /* Where an untaught word in a sentence is offered: Make a card when the
-     teacher has none, else Add for a card of theirs that would raise the
-     score. */
-  /* One of a verb's own examples (0.820) is linked to nothing: the card
-     is only added to the module. */
+  /* Where a card for an untaught word is linked once it is in the module:
+     the sentence, or a conversation's line. One of a verb's own examples
+     (0.820) is linked to nothing. */
   const intoOf = (u: Quality["untaught"][number]) =>
-    u.example !== undefined ? undefined : { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
-  const offered = (u: Quality["untaught"][number], w: string) => {
-    const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
-    return !had.length || had.some((id) => helps(id, undefined, intoOf(u)));
-  };
-  /* A suggestion's line, naming only the words its list offers (0.817). */
-  const textOf = (f: Quality["fixes"][number]) => {
-    if (!UNTAUGHT_FIXES.includes(f.key) || !f.untaught) return f.text;
-    const claimed = f.untaught.map((at) => quality.untaught[at]).filter(Boolean);
-    const words = [...new Set(claimed.flatMap((u) => u.words))];
-    const kept = words.filter((w) => claimed.some((u) => u.words.includes(w) && offered(u, w)));
-    return kept.length === words.length ? f.text : untaughtText(f.key, claimed.length, kept);
-  };
+    u.example !== undefined ? null : { id: u.id, ...(u.line !== undefined ? { line: u.line } : {}) };
   const rowsOf = (f: Quality["fixes"][number]) => {
     const ids = (f.cards || []).filter((id) => byId.has(id));
     if (UNTAUGHT_FIXES.includes(f.key)) {
-      /* Each sentence, and under it each word no card of the course
-         teaches (decision 1): the teacher's own card for it, with Add to
-         module — never which module it is in — or Make a card. */
-      return (f.untaught || []).map((at) => ({ ...quality.untaught[at], at })).filter((u) => byId.has(u.id)).map((u) => (
-        <QRow key={u.at} text={say(u.text)} dir={lang.direction} onOpen={() => onOpenCard(u.id)}>
-          <ul className="at-qrows at-qsub">
-            {u.words.flatMap((w) => {
-              const into = intoOf(u);
-              const had = ((u.have || {})[w] || []).filter((id) => byId.has(id));
-              /* Add only where it would raise the score (0.816); a word
-                 whose every card would not is left out altogether, and
-                 from the line above too (0.817, the owner's 1a). */
-              const have = had.filter((id) => helps(id, undefined, into));
-              if (had.length && !have.length) return [];
-              if (!have.length) {
-                return [
-                  <QRow key={w} text={say(w)} sub="No card yet"
-                    action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => onMakeCard(w)}>Make a card</Button>} />,
-                ];
-              }
-              return have.map((id) => {
-                const meaning = wordsOf(id).meaning;
-                return (
-                  /* One step (0.823, the owner's 3): the card goes into the
-                     module, linked to this sentence, and a new sentence
-                     with it opens to be written. The rest it needs is
-                     asked under "Use … words in more sentences". */
-                  <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>}
-                    sub={`You already have this card. Add it, then write ${SENTENCES_FOR_WORD - 1} more sentences with it`}
-                    onOpen={() => onOpenCard(id)}
-                    action={
-                      <Button size="sm" variant="primary" disabled={busy} onClick={() => {
-                        onAdd(id, undefined, into);
-                        onWriteSentence(id);
-                      }}>Add and write</Button>
-                    } />
-                );
-              });
-            })}
-          </ul>
-        </QRow>
-      ));
+      /* By word, not by sentence (0.824, the owner's 4a): each word no
+         card teaches once, the sentences using it named under it, and its
+         three steps — make the card or add the teacher's own, then two
+         sentences with it (the owner's 3a), with why under the word (6a).
+         Then the words begun here whose sentences are not all written. */
+      const claimed = (f.untaught || []).map((at) => ({ ...quality.untaught[at], at })).filter((u) => byId.has(u.id));
+      const byWord = new Map<string, { sentences: typeof claimed; have: string[] }>();
+      for (const u of claimed) {
+        for (const w of u.words) {
+          const entry = byWord.get(w) || { sentences: [], have: [] };
+          entry.sentences.push(u);
+          for (const id of (u.have || {})[w] || []) if (byId.has(id) && !entry.have.includes(id)) entry.have.push(id);
+          byWord.set(w, entry);
+        }
+      }
+      const begun = f.key === "unknown" ? (quality.following || []).filter((x) => byId.has(x.id) && !byWord.has(x.word)) : [];
+      const why = <p className="at-qwhy">{`Learners practise a word on its own first, then in sentences. Each word needs ${SENTENCES_FOR_WORD} sentences in the module so they meet it often enough to remember it.`}</p>;
+      const step = (n: number, text: Node, done: boolean, action: Node) => (
+        <li className={`at-qstep${done ? " done" : ""}`} key={n}>
+          <span className="at-qstepno" aria-hidden="true">{done ? <Icon name="check" size={14} /> : n}</span>
+          <span className="at-qsteptext">{text}{done ? <span className="at-sr"> (done)</span> : null}</span>
+          {done ? null : action}
+        </li>
+      );
+      const writes = (cardId: string | null, written: number) => Array.from({ length: WRITE_STEPS }, (_, i) => step(i + 2,
+        i ? "Write another sentence using this word" : "Write a sentence using this word",
+        written > i,
+        <Button size="sm" variant={cardId && written === i ? "primary" : "ghost"} disabled={busy || !cardId} onClick={() => cardId && onWriteSentence(cardId)}>Write</Button>));
+      const sentencesOf = (list: typeof claimed) => (
+        <ul className="at-qrows at-qsub">
+          {list.map((u) => <QRow key={u.at} text={say(u.text)} dir={lang.direction} onOpen={() => onOpenCard(u.id)} />)}
+        </ul>
+      );
+      return [
+        ...[...byWord].map(([w, { sentences, have }]) => {
+          const into = sentences.map(intoOf).filter((x): x is { id: string; line?: number } => !!x);
+          const n = new Set(sentences.map((u) => `${u.id}|${u.line}|${u.example}`)).size;
+          return (
+            <QRow key={`w|${w}`} text={say(w)} dir={lang.direction}
+              sub={`In ${plural(n, "sentence")} · ${have.length ? "you have a card for it" : "no card yet"}`}>
+              {sentencesOf(sentences)}
+              {why}
+              <ol className="at-qsteps">
+                {have.length
+                  ? have.map((id, k) => {
+                    const meaning = wordsOf(id).meaning;
+                    return (
+                      <Fragment key={id}>
+                        {step(1, <>{k ? "Or add" : "Add"} your card{meaning ? <> · {meaning}</> : null}</>, false,
+                          <Button size="sm" variant="primary" disabled={busy} onClick={() => onTeach(id, w, into)}>Add</Button>)}
+                      </Fragment>
+                    );
+                  })
+                  : step(1, "Make a card", false,
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => onMakeCard(w, into)}>Make</Button>)}
+                {writes(null, 0)}
+              </ol>
+            </QRow>
+          );
+        }),
+        ...begun.map((x) => (
+          <QRow key={`f|${x.id}`} text={wordsOf(x.id).word} dir={wordsOf(x.id).dir}
+            sub={`${plural(WRITE_STEPS - x.written, "sentence")} still to write`} onOpen={() => onOpenCard(x.id)}>
+            {why}
+            <ol className="at-qsteps">
+              {step(1, "Card in this module", true, null)}
+              {writes(x.id, x.written)}
+            </ol>
+          </QRow>
+        )),
+      ];
     }
     if (f.key === "confirm") {
       /* Each sentence and the word spotted in it, with Yes and No
@@ -6985,7 +7006,7 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
                       </button>
                       {isOpen ? (
                       <div className="at-qfixbody">
-                        <p className="at-qfixtext">{textOf(f)}</p>
+                        <p className="at-qfixtext">{f.text}</p>
                         {rows.length ? <ul className="at-qrows">{rows}</ul> : null}
                       </div>
                       ) : null}
@@ -8300,6 +8321,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        CardEditor's `locked`. How a card opens from a list, a deck, a
        report or a trial; Edit unlocks it in place. */
     locked?: boolean;
+    /* A word card made from the untaught suggestion (0.824): the sentences
+       it was found in, linked to it once it is saved, so they count for
+       it as an added card's do. */
+    linkInto?: { id: string; line?: number }[];
   } | null>(() => {
     /* On the way back from a trial, the card the trial was asked about,
        found in the copy this space had in hand when it left — nothing to
@@ -8828,11 +8853,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       /* A unit's words may come only from what the path has taught by
          then, so a word a later unit teaches reads as not taught (R15). */
       const onPath = isPathUnit(module) ? courseOfUnit(module.id) : null;
-      const known = onPath
+      /* A deck in no course teaches only its own cards (0.824, the
+         owner's 5a), where it once counted every card of the teacher's.
+         And the module's own cards always teach, as they are after a
+         change too: a card being added counts for the sentences it is
+         offered under (0.824). */
+      const taughtBy: TaughtBy = onPath ? "unit" : linked.size ? "course" : "deck";
+      const known = (onPath
         ? countingFor(module.id, onPath)
         : linked.size
         ? lendable.filter((c) => !owned.has(c.id) || (c.decks || []).some((id) => linked.has(id)))
-        : lendable;
+        : []).filter((c) => !(c.decks || []).includes(module.id)).concat(held);
       /* The units before it on that path, for whether their words come
          back (0.820): none for a deck, or for the first unit. */
       const before = onPath ? drawsFrom(onPath, allModules, module.id) : new Set<string>();
@@ -8846,6 +8877,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         partsOf: (c) => sentenceParts.get(String(c.id)) || [],
         cardById: (id) => lentById.get(id),
         pending,
+        taughtBy,
+        ...(pending ? { following: followingOf(module.id) } : null),
         /* What the teacher could add (0.813): their own cards in the
            module's language, not in it. Only for the open module. */
         own: pending
@@ -8861,10 +8894,21 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   );
   /* And the open deck's, with the links nobody has confirmed, which is
      slower and wanted on that page alone. */
+  /* Moved on whenever a word is begun from the untaught suggestion, or
+     one is let go, so the open module is scored again (0.824). */
+  const [followTick, setFollowTick] = useState(0);
   const openQuality: Quality | null = useMemo(() => {
     const d = openModule ? modules.find((x) => x.id === openModule) : null;
     return d ? qualityOf(d, true) : null;
-  }, [openModule, modules, qualityOf]);
+  }, [openModule, modules, qualityOf, followTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A word begun is let go once it is neither untaught nor short of its
+     new sentences: done, or reworded away. */
+  useEffect(() => {
+    if (!openModule || !openQuality) return;
+    const untaught = new Set(openQuality.untaught.flatMap((u) => u.words));
+    const going = new Set((openQuality.following || []).map((f) => f.word));
+    if (keepFollowing(openModule, (w) => untaught.has(w) || going.has(w))) setFollowTick((t) => t + 1);
+  }, [openModule, openQuality]);
   /* Narrowed then ordered. ItemList's own search runs after this, over what
      is left, so a search inside a filter behaves the way it reads. */
   const shownCards = useMemo(
@@ -10384,6 +10428,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 const keys = Object.keys(next1).filter((k) => JSON.stringify((next1 as any)[k]) !== JSON.stringify((other as any)[k]));
                 absorbSaved(await sendOrKeep({ ...next1, id, lang: next1.lang || "" }, next1.decks || [], { touched: keys, into: "changes" }));
                 moved.add(id);
+              }
+              /* And the sentences a word made from the untaught
+                 suggestion was found in, linked to it (0.824). */
+              if (saved0 && saved0.id && !(editing.card && editing.card.id)) {
+                const into = editing.linkInto || [];
+                for (const sid of new Set(into.map((x) => x.id))) {
+                  const one = pool.get(sid);
+                  if (!one) continue;
+                  const linked = into.filter((x) => x.id === sid).reduce((c, x) => withUse(c, String(saved0.id), x.line), one);
+                  absorbSaved(await saveNamed(linked, one.decks || []));
+                }
               }
               /*
                * And straight on to the next card, where the teacher asked
@@ -12323,10 +12378,40 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     const after = qualityOf(d, false, [{ ...plan.card, decks: plan.decks }, ...(plan.sentence ? [plan.sentence] : [])]).score;
                     return after !== null && !!openQuality && openQuality.score !== null && after > openQuality.score;
                   }}
-                  onMakeCard={(text) => setEditing({
-                    card: null, decks: [d.id], lang: (langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]).id,
-                    making: "word", draft: { ar: text }, opened: Date.now(),
-                  })}
+                  /* Step 1 under an untaught word (0.824): the word is
+                     followed from then on, until its two sentences are
+                     written; the card made is linked to the sentences
+                     it was found in once it is saved. */
+                  onMakeCard={(text, into) => {
+                    follow(d.id, text, into.map((x) => x.id));
+                    setFollowTick((t) => t + 1);
+                    setEditing({
+                      card: null, decks: [d.id], lang: (langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]).id,
+                      making: "word", draft: { ar: text }, opened: Date.now(), linkInto: into,
+                    });
+                  }}
+                  /* Or the teacher's own card for it: into the module, and
+                     every sentence it was found in linked to it. */
+                  onTeach={(id, word, into) => {
+                    const card = cards.find((c) => String(c.id) === id);
+                    if (!card) return;
+                    follow(d.id, word, into.map((x) => x.id));
+                    setFollowTick((t) => t + 1);
+                    void run(
+                      async () => {
+                        absorbSaved(await saveNamed(card, [...new Set((card.decks || []).concat([d.id]))]));
+                        /* One save a sentence, every line of a conversation
+                           that holds the word linked in it. */
+                        for (const sid of new Set(into.map((x) => x.id))) {
+                          const sentence = cards.find((c) => String(c.id) === sid);
+                          if (!sentence) continue;
+                          const linked = into.filter((x) => x.id === sid).reduce((c, x) => withUse(c, id, x.line), sentence);
+                          absorbSaved(await saveNamed(linked, sentence.decks || []));
+                        }
+                      },
+                      () => (into.length ? `Added to ${d.title}, linked to ${into.length === 1 ? "its sentence" : "its sentences"}` : `Added to ${d.title}`),
+                    );
+                  }}
                   onWriteSentence={(wordId) => setEditing({
                     card: null, decks: [d.id], lang: (langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]).id,
                     making: "sentence", draft: { uses: [wordId] }, opened: Date.now(),
