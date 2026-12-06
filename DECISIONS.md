@@ -11381,7 +11381,30 @@ here is linked to every sentence (and conversation line) it was found in, a
 made one once it is saved. The module's own cards now always count as known,
 as they are after a change, which is what the rises check reads.
 
-## Put away with a verdict up: settled, sent, and still on screen (0.829)
+## A verb's form says its person out of its table (0.829)
+
+بتقدري was offered in "Choose the meaning" as "Can", beside "Have to",
+"Likes" and "Like": a form's meaning is typed bare because its table says
+who, and out of the table nothing did. The owner chose (on the decision
+page, answers 1a, 2b, 3b, 4a, 5a):
+
+- The app puts the person in front, from the form's column, rather than
+  asking teachers to retype every form (1a). `meaningOfCell` in
+  `verb-drills.ts`, read in `castMeaning` for the asked form and in
+  `wordPool` for the wrong answers; the card is never rewritten.
+- The bracket stays on the tile, "You (f) can" (2b), for every person the
+  table brackets (5a): the label is the card's own table's, via `personAt`,
+  so a Hebrew *I* is bracketed only where the card keeps two.
+- Wrong answers are drawn as before (3b). One effect: another person of the
+  same verb ("You (m) can") is now a different meaning to `meansOtherThan`
+  and may be offered, which 2b's picture showed.
+- Everywhere `castMeaning` reaches (4a): choosing, the grid, and prompts in
+  English. "Write in English" is untouched, so its marking is unchanged.
+
+A verb said for *he* under another person is made plain ("likes" under *I*
+is "I like"), as the tense table already did.
+
+## Put away with a verdict up: settled, sent, and still on screen (0.830)
 
 The owner's 1c and 2a, from their report that coming back to the app moved
 them on and looked as if the answer had been lost. Measured first on the

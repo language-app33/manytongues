@@ -4506,7 +4506,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     !document.querySelector('[data-el="verdict"]') && !!document.querySelector('[data-el="leave-session"]'),
     `${shown} → ${count()}`);
 
-  /* ---- put away with a verdict up (0.829) ----
+  /* ---- put away with a verdict up (0.830) ----
      The answer is recorded and sent to the account as the app goes, and
      coming back finds it still on screen. The trip to the account used to
      be made a moment before the answer was recorded, so it carried
