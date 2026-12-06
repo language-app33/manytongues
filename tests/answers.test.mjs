@@ -671,7 +671,7 @@ test("a filled sentence takes every answer its filler accepts (0.586)", async ()
   assert.deepEqual(fillerVariants("أنا تعبان", [{ first: "تعبان", others: [] }]), [], "nothing else accepted");
 });
 
-test("answers with a phrase among them are shown one to a line (0.828)", async () => {
+test("answers with a phrase among them are shown one to a line (0.829)", async () => {
   const { stackedAlternatives } = await import("../src/answers.ts");
   const sep = "\u001F\n";
   assert.deepEqual(

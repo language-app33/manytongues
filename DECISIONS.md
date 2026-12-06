@@ -11345,3 +11345,39 @@ level notes, rather than "wrong" (1a), and the same when every form was
 misread (2a): the marking is the learner's own and nothing in it is a wrong
 answer.
 
+## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.828)
+
+The owner saw a module's untaught suggestion list 33 sentences, most of
+them with nothing under them. Each did hold an untaught word, but one the
+teacher had a card for elsewhere, and 0.816–0.817 hid an Add that would not
+raise the score at once, and the word with it. Adding a card first lowers
+the score (a word with one sentence of the three it wants), so nearly every
+such word was hidden. The rises check also judged a card added to a deck of
+a course as still untaught, since `known` was read without the change.
+
+The owner chose (on a decision page, December 2026):
+
+1. Every untaught word is offered, with making the card (or adding the
+   teacher's own) and writing its sentences in the same suggestion. The
+   score may dip for a moment; that is accepted.
+2. For a unit, taught means by it or an earlier unit (already so since R15,
+   only said badly); a deck in a course counts the whole course; each says
+   so in its own words (2a): "words not taught yet" for a unit, "the course
+   doesn't teach" for a deck in a course.
+3. Three steps, each its own: Make a card (or Add your card), "Write a
+   sentence using this word", "Write another sentence using this word" (3a),
+   with one line under each word saying why (6a).
+4. The list goes by word, the sentences using it named under it (4a).
+5. A deck in no course counts only its own cards, "words the deck doesn't
+   teach" (5a); it used to count every card the teacher had, so it almost
+   never found one.
+
+How it is built: a word whose step 1 was tapped is remembered on the device
+by module (`following.ts`), with the sentences it was found in. Once a card
+of the module teaches it, `moduleQuality` keeps it under the suggestion until
+two sentences linked to that card, other than those, exist; then it is let
+go. Losing the record only takes the word out early. A card made or added
+here is linked to every sentence (and conversation line) it was found in, a
+made one once it is saved. The module's own cards now always count as known,
+as they are after a change, which is what the rises check reads.
+=======

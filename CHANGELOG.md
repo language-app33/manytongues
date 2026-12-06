@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.828 — 6 December 2026
+## 0.829 — 6 December 2026
 
 **Several right answers with a phrase among them are shown one under the
 other.**
@@ -26,6 +26,32 @@ For students:
   answer after checking, and the question itself where it shows several.
   Every answer is shown, however many there are.
 - Lists of single words stay as they were: "Book · Volume".
+
+## 0.828 — 6 December 2026
+
+**Every untaught word in a module is now listed, with what to do about it.**
+
+For teachers, on a module's Quality tab:
+
+- The suggestion about words a module can't rely on now lists **words**,
+  not sentences. Each word shows once, with the sentences that use it under
+  it. Before, a sentence whose word you already had a card for elsewhere
+  showed nothing under it at all, because adding that card would lower the
+  score for a moment.
+- Each word has three steps: **Make a card** (or **Add your card**, where
+  you have one), **Write a sentence using this word** and **Write another
+  sentence using this word**, with a line saying why: learners practise a
+  word on its own first, then meet it in three sentences. A card made or
+  added here is linked to the sentences it was found in. The word stays,
+  its steps ticked off, until both new sentences are written.
+- The score can dip a little after the first step, and rises again as the
+  sentences are written.
+- What counts as taught is said for each kind of module: a unit says
+  "words not taught yet" (it counts itself and the units before it, as it
+  already did); a deck in a course says "words the course doesn't teach";
+  a deck in no course now counts only its own cards and says "words the
+  deck doesn't teach". Such a deck's score may drop, since it now finds
+  words it used to miss.
 
 ## 0.827 — 6 December 2026
 
