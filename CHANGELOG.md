@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.826 — 6 December 2026
+## 0.827 — 6 December 2026
 
 **Reading a verb's forms: a gentler sound when some were misread, and the
 verdict always comes into view.**
@@ -32,6 +32,20 @@ For students:
 
 To check on a real phone: that the glide lands well once the keyboard has
 gone away, on an iPhone and on an Android.
+
+## 0.826 — 6 December 2026
+
+**A verb turned into English is right with its subject written.**
+
+- A verb whose English in its table was typed without the person — "likes"
+  rather than "she likes" — now also accepts the answer with the person in
+  front and the verb agreeing: بتحب is right as "she likes" and as "you
+  like", since it is both. Before, only "likes" counted, and a learner
+  reported being marked wrong for each of the two. The wrong person —
+  "he likes", "I like" — is still wrong, and so is "you likes".
+- "He" for "she", and any other person swapped for another in an English
+  answer, is no longer let through as a one-letter slip. It is a different
+  person, and is marked wrong.
 
 ## 0.825 — 6 December 2026
 

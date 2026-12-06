@@ -3824,7 +3824,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
       `${len.toFixed(2)}s, wanted ${least}s`);
   }
   /* "Read the forms" is marked by the learner: a table with some, or all,
-     misread is noted, not sounded as a wrong answer (0.826). */
+     misread is noted, not sounded as a wrong answer (0.827). */
   {
     const read = { answerMode: "vread" };
     check("a table read with some misread is noted, not sounded wrong",
@@ -11744,23 +11744,15 @@ const openPronounTables = async () => {
   await sleep(500);
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
-    const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
-    /* A conversation read through has no "I don't know" since 0.824:
-       "Not all of it" says the same, and is one tap, Continue included. */
-    const notAll = dunno ? null : here(/^Not all of it$/);
-    if (notAll) {
-      click(notAll);
-      await sleep(900);
-      order = host7.querySelector('[data-el="answer-order"]');
-      continue;
-    }
+    /* The reading of a whole conversation has no "I don't know" since
+       0.824: "Not all of it" says the same, and moves on by itself. */
+    const dunno = here(/^I don't know$/) || here(/^I don’t know$/) || here(/^Not all of it$/);
     if (!dunno) break;
     click(dunno);
     await sleep(200);
     const onward = here(/^(Continue|Next)$/);
-    if (!onward) break;
-    click(onward);
-    await sleep(350);
+    if (onward) click(onward);
+    await sleep(onward ? 350 : 1200);
     order = host7.querySelector('[data-el="answer-order"]');
   }
 
@@ -12365,7 +12357,7 @@ const openPronounTables = async () => {
   }));
   const reading = await walk([verbCard(settled(1, ["vread", "vwho"])), ...others]);
   /* A whole table answered names no one form under its verdict: the one
-     it was filed under meant nothing there (0.826). */
+     it was filed under meant nothing there (0.827). */
   /* A form is named under an answer where its English is shared with
      another of the card's: the case the label showed in. */
   const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
