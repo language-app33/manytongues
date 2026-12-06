@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.830 — 6 December 2026
+## 0.831 — 6 December 2026
 
 **Putting the app away mid-practice no longer skips the answer you were
 reading, and that answer reaches your account straight away.**
@@ -30,6 +30,25 @@ For learners:
   your progress at that moment, but a split second before recording the
   answer on screen, so that one answer waited for the next send: a few
   minutes into practising, the end of the session, or the next launch.
+
+## 0.830 — 6 December 2026
+
+**Several right answers with a phrase among them are shown one under the
+other.**
+
+For students:
+
+- When a question accepts several answers and any of them is more than one
+  word, they are no longer run together on one line with dots between
+  them. The first is shown as before, and the others under it, one to a
+  line, a little smaller and lighter. All of them are right; the first is
+  simply the one written first.
+- The same in Arabic: several Arabic phrases accepted for one English
+  sentence are set one under the other.
+- It applies wherever such a list is shown on the practice screen: the
+  answer after checking, and the question itself where it shows several.
+  Every answer is shown, however many there are.
+- Lists of single words stay as they were: "Book · Volume".
 
 ## 0.829 — 6 December 2026
 

@@ -11404,7 +11404,7 @@ page, answers 1a, 2b, 3b, 4a, 5a):
 A verb said for *he* under another person is made plain ("likes" under *I*
 is "I like"), as the tense table already did.
 
-## Put away with a verdict up: settled, sent, and still on screen (0.830)
+## Put away with a verdict up: settled, sent, and still on screen (0.831)
 
 The owner's 1c and 2a, from their report that coming back to the app moved
 them on and looked as if the answer had been lost. Measured first on the

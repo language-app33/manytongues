@@ -366,6 +366,7 @@ import {
   packAnswers,
   shownAlternatives,
   splitAlternatives,
+  stackedAlternatives,
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
@@ -10204,6 +10205,21 @@ function Field({ value, field, kind, lang, name, finds }: {
   finds?: boolean;
 }) {
   if (!value) return null;
+  /* Several answers with a phrase among them, one to a line: the first as
+     it always is, the others smaller and lighter under it — every one of
+     them right, the first the one written first (0.831, the owner's
+     choice). On the question and on the answer alike. */
+  const stacked = field === "numeral" ? null : stackedAlternatives(value);
+  if (stacked)
+    return (
+      <div className={`at-answerset ${field === "ar" ? "script" : "latin"}`} data-el={name}>
+        {stacked.map((one, i) => (
+          <div key={i} className={i ? "at-answersetmore" : "at-answersetfirst"}>
+            <Field value={one} field={field} kind={kind} lang={lang} finds={finds} />
+          </div>
+        ))}
+      </div>
+    );
   if (field === "ar")
     return <Arabic text={value} kind={kind} lang={lang || activeLang()} name={name} finds={finds} />;
   if (field === "lat")
@@ -12998,7 +13014,7 @@ export default function ArabicTrainer() {
    * goes with the next launch instead.
    *
    * Called by the one listener for the app being put away, further down,
-   * and only after the answer on screen has been settled there (0.830).
+   * and only after the answer on screen has been settled there (0.831).
    * It had a listener of its own, set before that one and so heard first:
    * it sent the account everything but the answer just given, or nothing
    * at all when that answer was the only thing owed, and the answer went
@@ -16802,9 +16818,9 @@ export default function ArabicTrainer() {
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
-   * brings the page back (0.771), and then sent to the account (0.830).
+   * brings the page back (0.771), and then sent to the account (0.831).
    * Brought back, the answer is still on screen, as it was left, with
-   * Continue to move on (0.830, the owner's 1c). It used to be the next
+   * Continue to move on (0.831, the owner's 1c). It used to be the next
    * question, which took away the right answer the learner may have been
    * reading and looked as if the answer had been dropped. The latest
    * settle and write, through a ref: the listener is set once.
