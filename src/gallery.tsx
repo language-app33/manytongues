@@ -144,6 +144,7 @@ const PLACES: Record<string, [string, string]> = {
   AlsoBox: [LEARN, "A practice session · what else is worth knowing"],
   AudioPrompt: [LEARN, "A practice session · playing a recording"],
   Scene: [LEARN, "A practice session · a conversation"],
+  NewWordSheet: [LEARN, "A practice session · a word from another module, tapped in a sentence"],
   SceneOrder: [LEARN, "A practice session · putting a scene in order"],
   ScenePart: [LEARN, "A practice session · playing a part"],
   TextChoices: [LEARN, "A practice session · choosing an answer from a few"],

@@ -8,6 +8,80 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.823 — 6 December 2026
+
+**Words a module doesn't teach weigh much more in the quality score, and a
+word from another module can be looked up in a sentence.**
+
+For teachers, the module quality score:
+
+- "No word the course doesn't teach" is now worth 25 points of 100 (it was
+  10), and it costs from the first sentence: one sentence with such a word
+  loses 10 points, however many sentences the module has, and the other 15
+  go in proportion as more sentences hold one, all 25 only when every
+  sentence does. Before, one such sentence among ten cost 1 point. Mending
+  any one of them always raises the score. A reader needs to know
+  about 95 to 98 words in 100 to follow a text; in a short sentence one
+  unknown word is already far below that. The other parts shrink to make
+  room, and keep their shares of each other.
+- Under that suggestion, a card you already have now says "Add it, then
+  write 2 more sentences with it", and its button is **Add and write**: the
+  card goes into the module, linked to the sentence, and a new sentence
+  with it opens to be written. Adding the word raises the score at once;
+  the rest it still wants is asked under "Use … words in more sentences".
+- Most scores move. A module with no such words goes up a little; one with
+  even a single sentence holding one goes down, by up to 25 points.
+
+For students:
+
+- A sentence now waits only for the words of its own module. A word in it
+  that another module teaches, and that you haven't learnt, no longer holds
+  it back. It is underlined with dots, and tapping it shows what its card
+  says: the word, how it is said, its English, its description and its
+  picture, whichever it has.
+- Looking it up before answering counts as taking a hint: a right answer
+  is a near miss and the question comes back sooner, and the answer
+  screen says so. Looking it up after answering costs nothing.
+- A word no card anywhere teaches is not underlined; the teacher's score
+  counts it instead. Names are not underlined either.
+- A different form of a learnt word is treated as before.
+- The trade-off: a sentence can now come before a word another module
+  teaches is learnt, where since 0.820 it waited for it. Your own cards,
+  which are in no module, still hold a sentence back as before.
+
+To check by hand, on beta: as a teacher, open a module's Quality tab with a
+sentence holding a word the module doesn't teach. The score should have
+dropped, and "Add and write" should add the card and open a new sentence.
+As a student in a course with two modules, practise a sentence of one that
+uses a word only the other teaches: the word should be underlined, a tap
+should show its card, and a right answer after the tap should say it
+counts as a near miss.
+
+## 0.822 — 5 December 2026
+
+**"I get it" is one tap.**
+
+For students:
+
+- Under a verb's table, tapping "I get it" or "I don't get it" moves
+  straight on to the next question. There is no Check button to press
+  after it, no "Correct!", and no Continue.
+- "I don't get it" still says, for a moment over the next question, that
+  the table will come back later in the session — and it does.
+- The same for a conversation read through: "Yes, all of it" and "Not all
+  of it" are one tap each.
+- The trade-off: a mis-tap can't be taken back. Tapping "I get it" by
+  mistake only means the questions about that tense start a little
+  sooner.
+
+## 0.821 — 5 December 2026
+
+**"See how this verb changes" writes the verb in small letters.**
+
+- The English beside each row read "I Like", "He Likes", with a capital
+  on the verb. It now reads "I like", "He likes", as English is written.
+  Abbreviations keep their capitals.
+
 ## 0.820 — 5 December 2026
 
 **Sentences wait until you know their words, and the quality score

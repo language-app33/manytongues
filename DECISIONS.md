@@ -11258,3 +11258,47 @@ every blank filled, since nothing there is this device's progress. A word in a u
 unit opens. Cost: a module's sentences start a few days later than
 before. Tests: `tests/text-sentences.test.mjs` (they fail on 0.819) and
 `tests/module-quality.test.mjs`.
+
+## An answer the learner gives about themselves is one tap (0.822)
+
+"I get it" / "I don't get it" under a verb's table, and "Yes, all of it" /
+"Not all of it" under a conversation, are the learner's own word: nothing
+is marked. They used to go through Check, a verdict ("Correct!") and
+Continue like any other question. The owner chose one tap that moves
+straight on (1a), with "I don't get it" saying for a moment that the table
+comes back (2a), and the same for the conversation (3a).
+
+Built by not changing the answer's path: the tap sets the answer and a
+flag, and a layout effect runs `submit` and then `applyGrade` before the
+screen paints, so scheduling, the session score and the requeue are what
+they were and no verdict is ever drawn. The Check button is gone for
+`answerMode: "self"`, and the correct/wrong sound with it (the tick of
+moving on is left). The cost: a mis-tap cannot be taken back.
+
+## Untaught words are scored, not held back; another module's words are looked up (0.823)
+
+The owner's aim is that a learner never meets a word nobody taught them. Since
+0.820 every sentence waited for every word in it that had a card, which left
+two leaks: a word with no card anywhere was not counted, and the score made
+fixing it a loss, since a newly added word needs three sentences for its
+points.
+
+The owner chose not to hold back a sentence for a word no card teaches (1),
+but to weigh it heavily in the score: 25 points, the first sentence costing
+10 however large the module (6a, after a check against the coverage
+research: 95–98 known words in 100 to follow a text). The other 15 go in
+proportion to the share of sentences holding one. The page put to the owner
+said "5 more for each after"; built that way, four such sentences took all
+25, and in a module with more, mending one raised nothing, so its
+suggestion and every Add under it disappeared. Proportion keeps the steep
+first step and makes every mend count. That part is worth its
+25 whatever else applies, so the other parts share 70; and it is worth
+nothing to a module with no sentence, as before. Fixing it is one step, Add
+and write (3).
+
+For learners, a sentence now waits only on words of its own module, read off
+the module titles a card carries as tags (`holdsBack`). A word another module
+teaches and the learner has not learnt is underlined in the sentence instead,
+and a tap shows its card (7); before answering that tap leans the way putting
+back the harakat does, a near miss (8b). The cost: such a sentence can come
+before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
