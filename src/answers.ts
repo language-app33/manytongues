@@ -170,6 +170,19 @@ export function shownAlternatives(value: string | null | undefined): string {
 }
 
 /*
+ * Several answers put on the screen one under the other, or null where
+ * they stay on one line. A phrase among them is what makes the line hard
+ * to read — "I must learn Arabic · I have to learn Arabic · I need to learn
+ * Arabic" ran together — so a list goes to one answer a line as soon as any
+ * of its answers is more than one word, and "book · volume" stays as it
+ * was. The owner's choice, 0.830, in both languages and every answer shown.
+ */
+export function stackedAlternatives(value: string | null | undefined): string[] | null {
+  const list = splitAlternatives(value).filter(Boolean);
+  return list.length > 1 && list.some((one) => /\s/.test(one)) ? list : null;
+}
+
+/*
  * One answer of each, for a card shown in a list.
  *
  * A tile names a card; it does not teach it. Every accepted answer on it —

@@ -366,6 +366,7 @@ import {
   packAnswers,
   shownAlternatives,
   splitAlternatives,
+  stackedAlternatives,
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
@@ -386,7 +387,7 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
-import { drillFits, drillTable, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { drillFits, drillTable, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -3764,8 +3765,13 @@ function wordPool(items: Item[], settings: Settings, langId: LangId, answer: For
        card the teacher marked as not practised on its own has no business
        being one of the words a learner is asked to tell apart. */
     if (hasSlots(card) || card.drill === false) continue;
+    /* A verb's forms with their persons, as the asked one is — see
+       castMeaning. Only a copy: the card's own form is left as written. */
+    const lang = LANGUAGES[String(card.lang || "")] || LANGUAGES[langId] || null;
     for (const { unit } of unitsOf(card)) {
-      if (unit.ar && unit.id !== answer.id) out.push(unit);
+      if (!unit.ar || unit.id === answer.id) continue;
+      const en = meaningOfCell(unit, card, lang);
+      out.push(en === unit.en ? unit : { ...unit, en });
     }
   }
   return out;
@@ -4533,7 +4539,10 @@ function castMeaning(
     return resolved;
   }
   const seen = turnOf(resolved.unit.s && resolved.unit.s[type]);
-  const one = sentenceMeaning(resolved.unit, exercise) || meaningForTurn(resolved.unit, seen);
+  /* A verb's form said with its person, "you (f) can" for "can" — see
+     meaningOfCell. Before the narrowing, so every meaning carries it. */
+  const said = { ...resolved.unit, en: meaningOfCell(resolved.unit, resolved.parent, LANGUAGES[String((resolved.parent && resolved.parent.lang) || "")] || activeLang()) };
+  const one = sentenceMeaning(said, exercise) || meaningForTurn(said, seen);
   /* Nothing to narrow: one meaning, or none written at all — in which case
      this exercise was never offered, and the card is left exactly as it is
      rather than having its one empty field rewritten. */
@@ -8218,9 +8227,21 @@ export const HEARD_NUMBERS_VERDICT = "Not all of them — the right numbers are 
 /* A verb's tense, marked form by form: what came back says what happens
    next rather than "incorrect", since nothing here was one answer. */
 export const ROW_VERDICT = "Not all of them — the right forms are shown.";
+/* Room left above the verdict when it is scrolled to the top. */
+export const VERDICT_ROOM = 16;
 export const READ_VERDICT = "The ones you misread will come back.";
+/* How long a tapped "I get it" shows it took before the next question. */
+export const SELF_BEAT_MS = 450;
 export const PATTERN_VERDICT = "No problem — it will come back later in this session.";
 export const SKIPPED_VERDICT = "The answer is:";
+/* The sound a checked answer makes. "Read the forms" is marked by the
+   learner, form by form: some or all misread is not a wrong answer, so it
+   is noted rather than sounded as one (0.827). */
+export function verdictSound(spec: { answerMode?: string } | null | undefined, ok: boolean, skipped: boolean) {
+  if (ok) return "correct";
+  if (spec && spec.answerMode === "vread" && !skipped) return "noted";
+  return "wrong";
+}
 export function praiseFor(n: number) {
   return PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length];
 }
@@ -8809,6 +8830,14 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
     note(c, { freq: 320, to: 240, dur: 0.2, type: "triangle", peak: 0.066 });
     note(c, { freq: 240, to: 180, at: 0.18, dur: 0.22, type: "triangle", peak: 0.062 });
     note(c, { freq: 180, to: 140, at: 0.38, dur: 0.3, type: "triangle", peak: 0.056 });
+  },
+  /* A table read and marked by the learner, with some of it misread: two
+     soft notes on one pitch, the second held. Neither up, which is praise,
+     nor down, which is "wrong": the learner's own honest marking is not a
+     mistake, and the forms misread simply come back (0.827). */
+  noted: (c) => {
+    note(c, { freq: 587, dur: 0.14, type: "triangle", peak: 0.06 });
+    note(c, { freq: 587, at: 0.16, dur: 0.3, type: "triangle", peak: 0.055 });
   },
   /* The page turning. Two notes rather than one, because a single 45ms
      blip at the top of the register was inaudible over anything at all —
@@ -10176,6 +10205,21 @@ function Field({ value, field, kind, lang, name, finds }: {
   finds?: boolean;
 }) {
   if (!value) return null;
+  /* Several answers with a phrase among them, one to a line: the first as
+     it always is, the others smaller and lighter under it — every one of
+     them right, the first the one written first (0.830, the owner's
+     choice). On the question and on the answer alike. */
+  const stacked = field === "numeral" ? null : stackedAlternatives(value);
+  if (stacked)
+    return (
+      <div className={`at-answerset ${field === "ar" ? "script" : "latin"}`} data-el={name}>
+        {stacked.map((one, i) => (
+          <div key={i} className={i ? "at-answersetmore" : "at-answersetfirst"}>
+            <Field value={one} field={field} kind={kind} lang={lang} finds={finds} />
+          </div>
+        ))}
+      </div>
+    );
   if (field === "ar")
     return <Arabic text={value} kind={kind} lang={lang || activeLang()} name={name} finds={finds} />;
   if (field === "lat")
@@ -11258,8 +11302,10 @@ export function noCardsYet(courseCount: number) {
  * and the interval follows from that. All that's left is a quiet way to
  * say the check got it wrong, or that something about the item is off.
  */
-function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue }: {
+function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, kept }: {
   ok?: boolean;
+  /* Already saved while the app was away: nothing here may change it. */
+  kept?: boolean;
   overridden?: boolean;
   onOverride: () => void;
   onFlag: (kind: FlagKind, note?: string) => void;
@@ -11334,7 +11380,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue }
         <ReportScreen
           title="Flag a problem"
           backLabel="Back to the question"
-          options={FLAG_KINDS.map((k) => ({
+          options={(kept ? FLAG_KINDS.filter((k) => !k.fixes && !k.lifts) : FLAG_KINDS).map((k) => ({
             ...k,
             /* Said only where it is true: on a right answer, or one
                already overturned, there is nothing to count. */
@@ -12376,10 +12422,45 @@ export default function ArabicTrainer() {
   useScrollTop(session ? `q:${qi}` : null);
   const [typed, setTyped] = useState("");
   const [checked, setChecked] = useState<any | null>(null);
+  /*
+   * The verdict brought into view once an answer is checked (0.827).
+   *
+   * A long table, a grid or a word with its relatives under it could leave
+   * the verdict below the bottom of the screen, behind Continue, and the
+   * learner moving on without having seen it. Just far enough to show the
+   * verdict and what is under it: if that is more than the screen holds,
+   * the verdict stops at the top rather than going past it, and if it is
+   * all on screen already nothing moves. Only ever down.
+   *
+   * Again a moment later, because the phone's keyboard is put away at the
+   * same moment, and the window it leaves is taller than the one measured.
+   */
+  useEffect(() => {
+    if (!checked) return;
+    const bring = (smooth: boolean) => {
+      const verdict = document.querySelector('[data-el="verdict"]');
+      const page = document.scrollingElement || document.documentElement;
+      if (!verdict || !page) return;
+      const top = verdict.getBoundingClientRect().top + page.scrollTop - VERDICT_ROOM;
+      const target = Math.min(page.scrollHeight - window.innerHeight, top);
+      if (target <= page.scrollTop + 2) return;
+      const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: target, behavior: smooth && !still ? "smooth" : "auto" });
+    };
+    const frame = requestAnimationFrame(() => bring(true));
+    const later = setTimeout(() => bring(true), 450);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(later);
+    };
+  }, [checked]);
   /* An answer that is the learner's own word on themselves — "I get it",
      "Yes, all of it" — tapped: checked and moved past in that one tap,
      with no verdict in between (0.822). See the effect by applyGrade. */
   const [selfGo, setSelfGo] = useState(false);
+  /* The beat between that tap and the next question: long enough to see
+     the button take the tap, short enough not to wait on (0.824). */
+  const selfTimer = useRef<number | null>(null);
   const [pairs, setPairs] = useState<any[]>([]); // minimal pairs for the answered card
   /* The grid as it was paired: each word's id against the meaning put to
      it. Every word in a grid is marked on this, not only the first. */
@@ -12931,19 +13012,22 @@ export default function ArabicTrainer() {
    * for a few minutes from now may never fire. Nothing is lost if this
    * trip is cut short, because everything is on this device already; it
    * goes with the next launch instead.
+   *
+   * Called by the one listener for the app being put away, further down,
+   * and only after the answer on screen has been settled there (0.831).
+   * It had a listener of its own, set before that one and so heard first:
+   * it sent the account everything but the answer just given, or nothing
+   * at all when that answer was the only thing owed, and the answer went
+   * minutes later with the next trip.
    */
-  useEffect(() => {
-    const away = () => {
-      if (document.visibilityState !== "hidden" || !owed.current) return;
-      if (syncTimer.current) {
-        clearTimeout(syncTimer.current);
-        syncTimer.current = null;
-      }
-      runSyncRef.current();
-    };
-    document.addEventListener("visibilitychange", away);
-    return () => document.removeEventListener("visibilitychange", away);
-  }, []);
+  const sendAway = useRef(() => {
+    if (document.visibilityState !== "hidden" || !owed.current) return;
+    if (syncTimer.current) {
+      clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+    }
+    runSyncRef.current();
+  });
 
   /* A trip still waiting when the app goes is not this app's to make. */
   useEffect(
@@ -14854,6 +14938,10 @@ export default function ArabicTrainer() {
     setTyped("");
     setChecked(null);
     setSelfGo(false);
+    if (selfTimer.current) {
+      window.clearTimeout(selfTimer.current);
+      selfTimer.current = null;
+    }
     setPairs([]);
     setMatched({});
     setVerbAt(NO_VERB_AT);
@@ -15985,7 +16073,11 @@ export default function ArabicTrainer() {
        instead: right, because nothing on the screen said which. */
     if (!result.ok && !verbOwn && !(spec && spec.picks === "pair")) {
       for (const twin of twins) {
-        const also = checkAnswer(typed, twin, exercise.type, qSettings);
+        /* A twin with no meaning of its own written means what this one
+           does — the two read alike — so a box of a verb's table left
+           blank under *she* is still read as *she* (see withSubjects). */
+        const meant = spec && spec.answerField === "en" && !String(twin.en || "").trim() ? { ...twin, en: item.en } : twin;
+        const also = checkAnswer(typed, meant, exercise.type, qSettings);
         if (also.ok) {
           result = also;
           break;
@@ -16071,7 +16163,7 @@ export default function ArabicTrainer() {
     }
     /* Moved straight past (selfGo), the tick of moving on is the only
        sound: a chime would say "correct" about the learner's own word. */
-    if (!selfGo) sfx(result.ok ? "correct" : "wrong");
+    if (!selfGo) sfx(verdictSound(spec, !!result.ok, skipped));
     setPairs(relatedWords(asking, qLang, item.ar));
     /* Pinned before the verdict, so what the mark reads is what was on the
        screen while the answer was being written. */
@@ -16698,6 +16790,18 @@ export default function ArabicTrainer() {
    * that is worth hearing, that a table not followed comes back later, is
    * said in passing over the next question.
    */
+  function tapSelf(answer: string) {
+    if (typed || checked || selfGo) return;
+    setTyped(answer);
+    selfTimer.current = window.setTimeout(() => {
+      selfTimer.current = null;
+      setSelfGo(true);
+    }, SELF_BEAT_MS);
+  }
+  useEffect(() => () => {
+    if (selfTimer.current) window.clearTimeout(selfTimer.current);
+  }, []);
+
   useLayoutEffect(() => {
     if (!selfGo) return;
     if (!checked) {
@@ -16714,9 +16818,12 @@ export default function ArabicTrainer() {
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
-   * brings the page back (0.771). Brought back, the question is behind
-   * the learner and the next one is up, as Continue would have left it.
-   * The latest settle and write, through a ref: the listener is set once.
+   * brings the page back (0.771), and then sent to the account (0.831).
+   * Brought back, the answer is still on screen, as it was left, with
+   * Continue to move on (0.831, the owner's 1c). It used to be the next
+   * question, which took away the right answer the learner may have been
+   * reading and looked as if the answer had been dropped. The latest
+   * settle and write, through a ref: the listener is set once.
    */
   /* Both marks are for the question on screen and nothing after it. A new
      session can deal the very same question object at the same place, so
@@ -16728,17 +16835,25 @@ export default function ArabicTrainer() {
     continuedAt.current = null;
   }, [qi, exercise, sessionStart]);
   const awayGrade = useRef<() => void>(() => {});
+  /* The answer on screen was settled while the app was away: the verdict
+     stays up, but nothing on it can change what was saved, so the two
+     kinds of flag that would ("My answer should have been accepted",
+     "This was too easy") are left off it. Named by question and place,
+     as the marks above are, so it is true of this screen only. */
+  const [keptFor, setKeptFor] = useState<{ q: Question; at: number } | null>(null);
+  const keptAway = !!keptFor && keptFor.q === exercise && keptFor.at === qi;
   awayGrade.current = () => {
-    if (document.visibilityState === "hidden") {
-      if (settle()) void writeNow();
-    } else if (exercise && settledHere() && !continuedHere()) {
-      continuedAt.current = { q: exercise, at: qi };
-      setQi((i) => i + 1);
-      resetExercise();
+    if (document.visibilityState !== "hidden") return;
+    if (settle()) {
+      if (exercise) setKeptFor({ q: exercise, at: qi });
+      void writeNow();
     }
   };
   useEffect(() => {
-    const on = () => awayGrade.current();
+    const on = () => {
+      awayGrade.current();
+      sendAway.current();
+    };
     document.addEventListener("visibilitychange", on);
     window.addEventListener("pagehide", on);
     return () => {
@@ -17958,9 +18073,14 @@ export default function ArabicTrainer() {
                         a gap all but names the word. Once answered, the
                         phrase's English is said with the answer below
                         instead — see answeredMeaning. */}
+                    {/* One meaning, the first written (0.825). Every
+                        English a teacher accepts for the phrase, run
+                        together with dots, read as three sentences over a
+                        gap that has one; the others are what an answer is
+                        marked against, not what the question says. */}
                     {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
                       <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning((spec.promptField === "context" && context.en) || item.en)}
+                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
                       </p>
                     )}
                     {/* How to get the marks back, while there is a word up
@@ -18027,32 +18147,9 @@ export default function ArabicTrainer() {
                       />
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
-                         the only honest marking is theirs. Two answers,
-                         both of them true things a person might say. */
-                      <div className="at-selfmark" data-el="answer-self">
-                        {[SELF_ALL, SELF_SOME].map((answer) => (
-                          <Button
-                            key={answer}
-                            variant={typed === answer ? "primary" : undefined}
-                            /* A choice that shows it is chosen, so Enter
-                               leaves it be and presses Check (0.654). */
-                            aria-pressed={typed === answer}
-                            disabled={!!checked || selfGo}
-                            onClick={() => {
-                              setTyped(answer);
-                              setSelfGo(true);
-                            }}
-                          >
-                            {spec.verbDrill
-                              ? answer === SELF_ALL
-                                ? "I get it"
-                                : "I don't get it"
-                              : answer === SELF_ALL
-                              ? "Yes, all of it"
-                              : "Not all of it"}
-                          </Button>
-                        ))}
-                      </div>
+                         the only honest marking is theirs. The two answers
+                         are in the foot, where Continue is (0.824). */
+                      null
                     ) : spec.picks === "pair" ? (
                       <>
                         <MatchGrid
@@ -18397,7 +18494,10 @@ export default function ArabicTrainer() {
                           person the form could be, and the name of the one
                           form asked, under the praise, read as if it were
                           the only right one (a learner's report, 0.805). */}
-                      {tagsAt.answer && spec.picks !== "person" && (
+                      {/* Nor under a drill asked of a whole tense: the form
+                          named would be the one it is filed under, which
+                          means nothing beside a table of them all (0.827). */}
+                      {tagsAt.answer && spec.picks !== "person" && spec.verbDrill !== "row" && (
                         <p className="at-asktag" data-el="answer-form-tag">
                           {formLabelText}
                         </p>
@@ -18616,6 +18716,7 @@ export default function ArabicTrainer() {
                         onOverride={() => setOverridden(true)}
                         onFlag={flagCurrent}
                         onContinue={applyGrade}
+                        kept={keptAway}
                       />
                     </>
                   ) : (
@@ -18698,13 +18799,40 @@ export default function ArabicTrainer() {
                             }}
                           />
                         )}
-                        {!spec.intro && !(spec.verbDrill && (spec.answerMode === "self" || spec.answerMode === "vread")) && (
+                        {!spec.intro && spec.answerMode !== "self" && !(spec.verbDrill && spec.answerMode === "vread") && (
                           <Button variant="ghost" data-el="dont-know-button" onClick={giveUp}>
                             I don't know
                           </Button>
                         )}
                         {/* An answer of the learner's own word on
-                            themselves is its own Check (0.822). */}
+                            themselves is its own Check (0.822), and sits
+                            where Check and Continue sit, pinned to the
+                            foot (0.824): the way on, at the right, filled.
+                            Tapped, it shows it took — filled, a tick, the
+                            other answer stepping back — for a beat before
+                            the next question (see tapSelf). */}
+                        {spec.answerMode === "self" &&
+                          [SELF_SOME, SELF_ALL].map((answer) => (
+                            <Button
+                              key={answer}
+                              variant={answer === SELF_ALL ? "primary" : undefined}
+                              data-el="answer-self"
+                              data-answer={answer}
+                              className={typed === answer ? "at-selfpicked" : typed ? "at-selfpassed" : ""}
+                              icon={typed === answer ? "check" : undefined}
+                              aria-pressed={typed === answer}
+                              disabled={!!checked}
+                              onClick={() => tapSelf(answer)}
+                            >
+                              {spec.verbDrill
+                                ? answer === SELF_ALL
+                                  ? "I get it"
+                                  : "I don't get it"
+                                : answer === SELF_ALL
+                                ? "Yes, all of it"
+                                : "Not all of it"}
+                            </Button>
+                          ))}
                         {spec.answerMode !== "self" && (
                           <Button
                             variant="primary"

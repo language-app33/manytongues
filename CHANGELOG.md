@@ -8,6 +8,170 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.831 — 6 December 2026
+
+**Putting the app away mid-practice no longer skips the answer you were
+reading, and that answer reaches your account straight away.**
+
+For learners:
+
+- Answer a question, put the app away (or switch to another app), come
+  back: the answer and its verdict are still on screen, as you left them,
+  and Continue takes you on. Before, you came back to the next question,
+  so the right answer you were reading was gone and it looked as if the
+  answer had not been kept. It always was kept on the phone, and still is,
+  the moment the app goes away.
+- On that screen, Flag a problem offers "The card's data is incorrect" and
+  "Something else" only: the answer is already saved, so "My answer
+  should have been accepted" and "This was too easy" can no longer change
+  it. (They could not before either: the answer was saved as it stood.)
+- The answer is also sent to your account as the app goes away, so your
+  other devices and your teacher see it at once. The app has always sent
+  your progress at that moment, but a split second before recording the
+  answer on screen, so that one answer waited for the next send: a few
+  minutes into practising, the end of the session, or the next launch.
+
+## 0.830 — 6 December 2026
+
+**Several right answers with a phrase among them are shown one under the
+other.**
+
+For students:
+
+- When a question accepts several answers and any of them is more than one
+  word, they are no longer run together on one line with dots between
+  them. The first is shown as before, and the others under it, one to a
+  line, a little smaller and lighter. All of them are right; the first is
+  simply the one written first.
+- The same in Arabic: several Arabic phrases accepted for one English
+  sentence are set one under the other.
+- It applies wherever such a list is shown on the practice screen: the
+  answer after checking, and the question itself where it shows several.
+  Every answer is shown, however many there are.
+- Lists of single words stay as they were: "Book · Volume".
+
+## 0.829 — 6 December 2026
+
+**A verb's form says who it is about, wherever its meaning is shown on its
+own.**
+
+For students:
+
+- "Choose the meaning" used to offer بتقدري as "Can", beside "Have to",
+  "Likes" and "Like", which left out who each one meant. Each form of a
+  verb now carries its person: "You (f) can", "You (m) have to",
+  "He likes", "I like".
+- Where English has one word for several people, a short bracket tells
+  them apart: "You (f)", "You (m)", "You (pl)", and "They (f)" in
+  languages that have it. "I", "we", "he" and "she" stay as they are.
+- The same in every exercise that puts a verb form's meaning on the
+  screen: "Choose the word", the matching grid and their answer screens.
+  The extra "you (feminine)" line under the answer is gone, since the
+  answer now says it.
+
+For teachers:
+
+- Nothing to retype. The person comes from the column the form sits in,
+  and a meaning already written as "you can" gets its bracket added
+  rather than a second "you". The card itself is not changed.
+
+Still to check by hand: "Write in English" is marked as before, so typing
+"can" or "you can" is accepted or not exactly as it was.
+
+## 0.828 — 6 December 2026
+
+**Every untaught word in a module is now listed, with what to do about it.**
+
+For teachers, on a module's Quality tab:
+
+- The suggestion about words a module can't rely on now lists **words**,
+  not sentences. Each word shows once, with the sentences that use it under
+  it. Before, a sentence whose word you already had a card for elsewhere
+  showed nothing under it at all, because adding that card would lower the
+  score for a moment.
+- Each word has three steps: **Make a card** (or **Add your card**, where
+  you have one), **Write a sentence using this word** and **Write another
+  sentence using this word**, with a line saying why: learners practise a
+  word on its own first, then meet it in three sentences. A card made or
+  added here is linked to the sentences it was found in. The word stays,
+  its steps ticked off, until both new sentences are written.
+- The score can dip a little after the first step, and rises again as the
+  sentences are written.
+- What counts as taught is said for each kind of module: a unit says
+  "words not taught yet" (it counts itself and the units before it, as it
+  already did); a deck in a course says "words the course doesn't teach";
+  a deck in no course now counts only its own cards and says "words the
+  deck doesn't teach". Such a deck's score may drop, since it now finds
+  words it used to miss.
+
+## 0.827 — 6 December 2026
+
+**Reading a verb's forms: a gentler sound when some were misread, and the
+verdict always comes into view.**
+
+For students:
+
+- In "Read each form, then check how it is said", a table where some forms,
+  or all of them, were marked Misread now plays a soft, level two-note sound
+  instead of the falling "wrong" one. Marking yourself honestly is not a
+  wrong answer; the forms misread simply come back. Every form read right
+  still plays the happy sound.
+- After Check, in every exercise, the screen glides down just far enough
+  to show the verdict and what is under it, so on a long table or a long
+  answer it is no longer hidden below the bottom of the screen, behind
+  Continue. If everything is already on screen, nothing moves; if what is
+  under the verdict is longer than the screen, the verdict stops at the
+  top.
+- Under the verdict of an exercise that asks a whole verb table (See, Read
+  or Fill in the forms), the name of one form, such as "you (masculine)",
+  no longer appears. It named only the form the exercise is filed under.
+
+To check on a real phone: that the glide lands well once the keyboard has
+gone away, on an iPhone and on an Android.
+
+## 0.826 — 6 December 2026
+
+**A verb turned into English is right with its subject written.**
+
+- A verb whose English in its table was typed without the person — "likes"
+  rather than "she likes" — now also accepts the answer with the person in
+  front and the verb agreeing: بتحب is right as "she likes" and as "you
+  like", since it is both. Before, only "likes" counted, and a learner
+  reported being marked wrong for each of the two. The wrong person —
+  "he likes", "I like" — is still wrong, and so is "you likes".
+- "He" for "she", and any other person swapped for another in an English
+  answer, is no longer let through as a one-letter slip. It is a different
+  person, and is marked wrong.
+
+## 0.825 — 6 December 2026
+
+**"Which word is missing?" shows one meaning of the phrase, not all of
+them.**
+
+For learners:
+
+- Above the gap, the phrase's English is now just the first meaning the
+  teacher wrote. Before, every English the teacher accepts for the phrase
+  was listed, dots between them ("Could I have a glass of water, please? ·
+  Can I have … · May I have …"), which read as three sentences over a gap
+  that has one. The same goes for "Fill the gap", where you type the word.
+- Once answered, the phrase's English given with the answer is unchanged.
+
+## 0.824 — 6 December 2026
+
+**"I get it" sits where Continue does, and shows it was tapped.**
+
+For students:
+
+- "I get it" and "I don't get it" are now pinned to the foot of the
+  screen, in the same bar, size and place as Continue, with "I get it"
+  on the right as the way on. The same for "Yes, all of it" and "Not all
+  of it" after reading a conversation.
+- Tapped, the chosen button fills green and takes a tick, and the other
+  one fades, for a moment before the next question comes up.
+- After reading a conversation, "I don't know" is gone from beside them:
+  "Not all of it" says the same thing.
+
 ## 0.823 — 6 December 2026
 
 **Words a module doesn't teach weigh much more in the quality score, and a

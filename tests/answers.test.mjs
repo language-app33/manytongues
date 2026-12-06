@@ -670,3 +670,17 @@ test("a filled sentence takes every answer its filler accepts (0.586)", async ()
   assert.deepEqual(fillerVariants("أنا تعبان", [{ first: "مبسوط", others: ["فرحان"] }]), [], "a filler not found is left alone");
   assert.deepEqual(fillerVariants("أنا تعبان", [{ first: "تعبان", others: [] }]), [], "nothing else accepted");
 });
+
+test("answers with a phrase among them are shown one to a line (0.830)", async () => {
+  const { stackedAlternatives } = await import("../src/answers.ts");
+  const sep = "\u001F\n";
+  assert.deepEqual(
+    stackedAlternatives(["I must learn Arabic", "I have to learn Arabic"].join(sep)),
+    ["I must learn Arabic", "I have to learn Arabic"],
+  );
+  assert.deepEqual(stackedAlternatives(["to study", "learn"].join(sep)), ["to study", "learn"], "one phrase is enough");
+  assert.equal(stackedAlternatives(["book", "volume"].join(sep)), null, "single words stay on one line");
+  assert.equal(stackedAlternatives("I must learn Arabic"), null, "one answer is not a list");
+  assert.equal(stackedAlternatives(["I must learn Arabic", ""].join(sep)), null, "a blank box is not an answer");
+  assert.deepEqual(stackedAlternatives(["لازم أتعلم", "بدي أتعلم"].join(sep)), ["لازم أتعلم", "بدي أتعلم"], "the script too");
+});

@@ -1012,6 +1012,8 @@ root.render(React.createElement(App));
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* An "I get it" tapped waits a beat before moving on (SELF_BEAT_MS, 450ms in the app). */
+const SELF_WAIT = 700;
 await sleep(1500);   // load, whoami, my-material, first sync
 // a second refresh should hit the version and come back unchanged
 w.dispatchEvent(new w.Event("focus"));
@@ -3701,7 +3703,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
    index, the cards and the settings, which is the whole reason it is one. */
 {
   const { requeueUnaskable, setOfflineNow, setAudibleClips, soundLevelOf, noCardsYet,
-          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor } =
+          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor, verdictSound } =
     await import(path.join(out, "ArabicTrainer.js"));
 
   /* The verdict. A miss says the same thing every time and hands over to
@@ -3820,6 +3822,18 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const len = runs(played(kind));
     check(`${kind} lasts long enough to be noticed`, len >= least,
       `${len.toFixed(2)}s, wanted ${least}s`);
+  }
+  /* "Read the forms" is marked by the learner: a table with some, or all,
+     misread is noted, not sounded as a wrong answer (0.827). */
+  {
+    const read = { answerMode: "vread" };
+    check("a table read with some misread is noted, not sounded wrong",
+      verdictSound(read, false, false) === "noted" && verdictSound(read, true, false) === "correct",
+      `${verdictSound(read, false, false)} / ${verdictSound(read, true, false)}`);
+    check("and a typed answer that is wrong still sounds wrong", verdictSound({ answerMode: "ar" }, false, false) === "wrong",
+      verdictSound({ answerMode: "ar" }, false, false));
+    const len = runs(played("noted"));
+    check("noted lasts long enough to be noticed", len >= 0.4, `${len.toFixed(2)}s`);
   }
   /* A tap on a matching tile is heard ten times in a grid of five, so it
      has to be over before the next tap. */
@@ -4187,6 +4201,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const asked = instruction();
     const order = document.querySelector('[data-el="answer-order"]');
     const self = document.querySelector('[data-el="answer-self"]');
+    const selves = [...document.querySelectorAll('[data-el="answer-self"]')];
     const choices = document.querySelector('[data-el="answer-choices"]');
     if (/Read the scene/.test(asked)) {
       met.add("read-again");
@@ -4252,17 +4267,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings shown`);
       /* And the reader says whether they followed it, because nobody else
          was in the room. */
-      const answers = [...self.querySelectorAll("button")].map((b) => (b.textContent || "").trim());
+      const answers = selves.map((b) => (b.textContent || "").trim());
       check("then the reader marks it themselves",
-        answers.length === 2 && /all of it/i.test(answers[0]),
+        answers.length === 2 && /^Not all of it$/.test(answers[0]) && /^Yes, all of it$/.test(answers[1]),
         answers.join(" | ") || "(nothing to answer with)");
+      /* In the foot, where Continue is (0.824), and the only way on: no
+         "I don't know" beside them. */
+      check("the two answers are pinned in the foot, as Continue is",
+        selves.every((b) => !!b.closest(".at-foot .at-answerbar")) && !document.querySelector('[data-el="dont-know-button"]'),
+        selves.map((b) => (b.parentElement || {}).className).join(" | "));
       check("with no Check button to press after it",
         !checkBtn(), (checkBtn() || {}).textContent || "");
       /* One tap (0.822): "Yes, all of it" is the answer, the check and
          Continue at once, and no verdict comes up to say it was right. */
       const before = instruction() + "|" + ((document.querySelector('[data-el="progress"]') || {}).textContent || "");
-      click(self.querySelector("button"));
-      await sleep(250);
+      const yes = selves[1];
+      click(yes);
+      await sleep(60);
+      /* The tap is seen to land before the next question (0.824). */
+      check("the tapped answer shows it took, for a moment, before moving on",
+        yes.classList.contains("at-selfpicked") && !!yes.querySelector("svg") &&
+          selves[0].classList.contains("at-selfpassed") && !!document.querySelector('[data-el="answer-self"]'),
+        `${yes.className} · ${selves[0].className}`);
+      await sleep(SELF_WAIT);
       met.add("whole-marked");
       check("saying you followed the whole scene moves straight on, with no verdict",
         !document.querySelector('[data-el="verdict"]') && !document.querySelector('[data-el="answer-self"]') &&
@@ -4478,6 +4505,53 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   check("and the next question is up, unanswered",
     !document.querySelector('[data-el="verdict"]') && !!document.querySelector('[data-el="leave-session"]'),
     `${shown} → ${count()}`);
+
+  /* ---- put away with a verdict up (0.831) ----
+     The answer is recorded and sent to the account as the app goes, and
+     coming back finds it still on screen. The trip to the account used to
+     be made a moment before the answer was recorded, so it carried
+     everything but that answer, or was not made at all. */
+  const sentLogs = /** @type {number[]} */ ([]);
+  const fetchBefore = anyGlobal.fetch;
+  anyWindow.fetch = anyGlobal.fetch = (/** @type {any} */ input, /** @type {any} */ opts = {}) => {
+    if (String(input).includes("/api/sync") && (opts.method || "GET") === "POST") {
+      const data = (JSON.parse(opts.body || "{}").data) || {};
+      sentLogs.push(Object.values(data.log || {}).reduce((/** @type {number} */ n, v) => n + (typeof v === "number" ? v : 0), 0));
+    }
+    return fetchBefore(input, opts);
+  };
+  /** @param {boolean} hidden */
+  const setHidden = (hidden) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    document.dispatchEvent(new w.Event("visibilitychange"));
+  };
+  const away = answered();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  setHidden(true);
+  await sleep(300);
+  check("putting the app away with a verdict up records that answer", answered() === away + 1, `${away} → ${answered()}`);
+  check("and sends it to the account then, with the answer in it",
+    sentLogs.length > 0 && sentLogs[sentLogs.length - 1] === away + 1, `sent ${JSON.stringify(sentLogs)}, on the device ${answered()}`);
+  setHidden(false);
+  await sleep(300);
+  check("coming back finds the answer still on screen", !!document.querySelector('[data-el="verdict"]'));
+  click(document.querySelector('[data-el="flag-button"]'));
+  await sleep(150);
+  const flagText = document.body.textContent || "";
+  check("where nothing may change what was saved: not \"should have been accepted\" or \"too easy\"",
+    !/My answer should have been accepted|This was too easy/.test(flagText) && /Something else/.test(flagText));
+  click(buttonNamed(/Back to the question/));
+  await sleep(150);
+  click(document.querySelector('[data-el="continue-button"]'));
+  await sleep(1200);
+  check("and Continue then moves on without marking it twice",
+    answered() === away + 1 && !document.querySelector('[data-el="verdict"]'), `${away} → ${answered()}`);
+  delete (/** @type {any} */ (document)).visibilityState;
+  delete (/** @type {any} */ (document)).hidden;
+  anyWindow.fetch = anyGlobal.fetch = fetchBefore;
+
   click(document.querySelector('[data-el="leave-session"]'));
   await sleep(150);
   click(buttonNamed(/^Leave$/));
@@ -11717,14 +11791,15 @@ const openPronounTables = async () => {
   await sleep(500);
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
-    const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
+    /* The reading of a whole conversation has no "I don't know" since
+       0.824: "Not all of it" says the same, and moves on by itself. */
+    const dunno = here(/^I don't know$/) || here(/^I don’t know$/) || here(/^Not all of it$/);
     if (!dunno) break;
     click(dunno);
     await sleep(200);
     const onward = here(/^(Continue|Next)$/);
-    if (!onward) break;
-    click(onward);
-    await sleep(350);
+    if (onward) click(onward);
+    await sleep(onward ? 350 : 1200);
     order = host7.querySelector('[data-el="answer-order"]');
   }
 
@@ -12156,8 +12231,10 @@ const openPronounTables = async () => {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
-      patternCheck: false, patternVerdict: false, patternStayed: false, lostSaid: "", lostNext: false,
+      patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
+      /* A single form's name under the verdict of a whole-table drill. */
+      tableTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
@@ -12218,9 +12295,13 @@ const openPronounTables = async () => {
         met.pattern += 1;
         met.patternRows = table.querySelectorAll("li").length;
         met.patternCheck = !!host.querySelector('[data-el="check-button"]');
-        click(btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/));
+        const tapped = btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/);
+        met.patternInFoot = !!tapped && !!tapped.closest(".at-foot .at-answerbar");
+        click(tapped);
+        await sleep(60);
+        met.patternTook = !!tapped && tapped.classList.contains("at-selfpicked") && !!tapped.querySelector("svg");
         /* One tap (0.822): no verdict, no Continue — the next question. */
-        await sleep(200);
+        await sleep(SELF_WAIT);
         if (opts.lost && met.pattern === 1) {
           met.lostSaid = [...document.querySelectorAll(".at-snack")].map((e) => (e.textContent || "").trim()).join(" | ");
           met.lostNext = !host.querySelector('[data-el="answer-self"]') && !host.querySelector('[data-el="verdict"]');
@@ -12262,6 +12343,7 @@ const openPronounTables = async () => {
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
       const formTag = host.querySelector('[data-el="answer-form-tag"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
+      if ((kind === "read" || kind === "row") && formTag) met.tableTag.push(`${kind}:${(formTag.textContent || "").trim()}`);
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
@@ -12293,6 +12375,8 @@ const openPronounTables = async () => {
   /* Since 0.454 the table is practised in the same session: "Who is it?"
      on the same tense, after it, and nothing more. */
   check("then the same session asks who a form is about, once", seen.join(",") === "pattern,who", JSON.stringify(seen));
+  check("\"I get it\" sits pinned in the foot, as Continue does", fresh.met.patternInFoot, JSON.stringify(fresh.met));
+  check("and tapped, it shows it took before moving on", fresh.met.patternTook, JSON.stringify(fresh.met));
   check("\"I get it\" is one tap: no Check, no verdict, straight to the next question",
     !fresh.met.patternCheck && !fresh.met.patternVerdict && !fresh.met.patternStayed, JSON.stringify(fresh.met));
   check("laid out one row a person, the two spelt alike included", fresh.met.patternRows === 6, JSON.stringify(fresh.met));
@@ -12319,6 +12403,14 @@ const openPronounTables = async () => {
     category: "pronoun", person, forms: [{ id: `vpron-${person}`, ar, en: person === "i" ? "I" : person, lat, s: pastDone }],
   }));
   const reading = await walk([verbCard(settled(1, ["vread", "vwho"])), ...others]);
+  /* A whole table answered names no one form under its verdict: the one
+     it was filed under meant nothing there (0.827). */
+  /* A form is named under an answer where its English is shared with
+     another of the card's: the case the label showed in. */
+  const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
+  const named = await walk([verbCard(settled(1, ["vread", "vwho"]), sameEn), ...others]);
+  check("a whole table read names no single form under its verdict", named.met.read > 0 && named.met.tableTag.length === 0,
+    JSON.stringify(named.met.tableTag));
   const paired = await walk([verbCard(settled(1, ["vread"])), ...others, ...pronouns]);
   check("then the forms are read with their pronunciation hidden", reading.met.read > 0 && reading.met.hidden === 6,
     JSON.stringify(reading.met));
@@ -12737,13 +12829,15 @@ const openPronounTables = async () => {
         continue;
       }
       const dunno = button(/^I don.t know$/);
-      const self = host.querySelector('[data-el="answer-self"] button');
-      if (dunno) click(dunno);
-      else if (self) {
+      /* Read through: one tap on an answer moves on by itself (0.822). */
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (self) {
         click(self);
-        await sleep(60);
-        click(host.querySelector('[data-el="check-button"]'));
-      } else return false;
+        await sleep(SELF_WAIT);
+        continue;
+      }
+      if (dunno) click(dunno);
+      else return false;
       await sleep(200);
       const onward = button(/^(Continue|Next)$/);
       if (!onward) return false;
@@ -15732,43 +15826,61 @@ const openPronounTables = async () => {
     !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
   await openFix("unknown");
   const unknown = () => fixOf("unknown");
-  const subRows = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qsub .at-qrow")].map((x) => (x.textContent || "").trim()) : [];
-  check("under each sentence, its untaught words: the card the teacher has, and Make a card for the one with none",
-    subRows().some((t) => /^بدي · kqwant.*You already have this card\. Add it, then write 2 more sentences with it.*Add and write$/i.test(t)) &&
-      subRows().some((t) => /^زمرد.*No card yet.*Make a card$/.test(t)) &&
-      !subRows().some((t) => /Spare/.test(t)),
-    subRows().join(" | "));
+  /* By word, not by sentence (0.828, the owner's 4a): each untaught word
+     once, the sentences using it under it, why, and its three steps. */
+  const items = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")] : [];
+  const itemOf = (/** @type {RegExp} */ re) => items().find((x) => re.test(((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim())) || null;
+  const itemSays = (/** @type {Element | null} */ x) => ((x && x.textContent) || "").replace(/\s+/g, " ").trim();
+  const stepsOf = (/** @type {Element | null} */ x) => x ? [...x.querySelectorAll(".at-qstep")].map((st) => ({
+    text: ((st.querySelector(".at-qsteptext") || {}).textContent || "").trim(),
+    done: st.classList.contains("done"),
+    button: /** @type {HTMLButtonElement | null} */ (st.querySelector("button")),
+  })) : [];
+  const want = () => itemOf(/^بدي$/);
+  const gem = () => itemOf(/^زمرد$/);
+  check("each untaught word is one item: the sentences using it, why, and its three steps",
+    /In 1 sentence · you have a card for it/.test(itemSays(want())) && /بدي كتاب/.test(itemSays(want())) &&
+      /practise a word on its own first/.test(itemSays(want())) &&
+      JSON.stringify(stepsOf(want()).map((x) => x.text.toLowerCase())) === JSON.stringify(["add your card · kqwant", "write a sentence using this word", "write another sentence using this word"]) &&
+      /In 1 sentence · no card yet/.test(itemSays(gem())) && stepsOf(gem())[0].text === "Make a card" &&
+      stepsOf(want()).slice(1).every((x) => !!x.button && x.button.disabled) &&
+      !items().some((x) => /Spare/.test(itemSays(x))),
+    items().map(itemSays).join(" | "));
   const adds = qualitySaves.length;
-  click(btn(unknown(), /^Add and write$/));
+  click(must(stepsOf(want())[0].button, "Add"));
   await sleep(900);
   const added = qualitySaves[adds] || {};
-  /* One step (0.823, the owner's 3): a new sentence with the word opens
-     to be written, in this module. Left unwritten here. */
+  check("Add your card puts the card in this module and changes nothing else",
+    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
+    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
+  /* And links the sentences it was found in (0.816, 0.828): unlinked, the
+     card was a word of the module no sentence practised. */
+  const linkedTo = qualitySaves[adds + 1] || {};
+  check("and links the sentence it was found in to it, and nothing else",
+    (linkedTo.card || {}).id === "kqs1" && ((linkedTo.card || {}).uses || []).join() === "kqbook,kqwant" && JSON.stringify(linkedTo.touched) === '["uses"]',
+    JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
+  await openFix("unknown");
+  /* Taught now, it stays with its first step ticked until its two new
+     sentences are written (0.828). */
+  check("and the word stays, its first step ticked and its sentences to write",
+    !!want() && stepsOf(want())[0].done && stepsOf(want()).slice(1).every((x) => !x.done && !!x.button && !x.button.disabled) &&
+      /2 sentences still to write/.test(itemSays(want())),
+    items().map(itemSays).join(" | "));
+  click(must(stepsOf(want())[1].button, "Write"));
+  await sleep(900);
   const writing = [...document.querySelectorAll(".at-screen")].pop();
-  check("Add and write opens a new sentence with the word, in this module",
+  check("Write opens a new sentence with the word, in this module",
     /Create card/.test(((writing && writing.querySelector(".at-screenhead h2")) || {}).textContent || "") && /Quality lesson/.test(cardSays(writing)),
     cardSays(writing).replace(/\s+/g, " ").slice(0, 160));
   click(must(writing, "sentence editor").querySelector(".at-back"));
   await sleep(400);
   clickNamed(/^Discard/);
   await sleep(400);
-  check("Add and write puts the card in this module and changes nothing else",
-    (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
-    JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
-  /* And links it to the sentence it was offered under (0.816): unlinked,
-     the card was a word of the module no sentence practised, and the
-     score fell. */
-  const linkedTo = qualitySaves[adds + 1] || {};
-  check("and links the sentence it was offered under to it, and nothing else",
-    (linkedTo.card || {}).id === "kqs1" && ((linkedTo.card || {}).uses || []).join() === "kqbook,kqwant" && JSON.stringify(linkedTo.touched) === '["uses"]',
-    JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
-  check("and its row goes, the word being taught now",
-    !subRows().some((t) => /بدي/.test(t)), subRows().join(" | "));
-  click(btn(unknown(), /^Make a card$/));
+  click(must(stepsOf(gem())[0].button, "Make"));
   await sleep(700);
   const editor = () => [...document.querySelectorAll(".at-screen")].pop();
-  check("Make a card opens a new card with the word written in, in this module",
+  check("Make opens a new card with the word written in, in this module",
     /Create card/.test(((must(editor(), "editor").querySelector(".at-screenhead h2")) || {}).textContent || "") &&
       cardSays(editor()).includes("زمرد") && /Quality lesson/.test(cardSays(editor())),
     cardSays(editor()).replace(/\s+/g, " ").slice(0, 160));
@@ -15868,6 +15980,8 @@ const openPronounTables = async () => {
   r.unmount();
   host.remove();
   qualityTeacher = false;
+  /* The words begun here, kept on the device by module (0.828). */
+  localStorage.removeItem("mt-following:d1");
   check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
