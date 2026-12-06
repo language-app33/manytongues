@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.825 — 6 December 2026
+## 0.826 — 6 December 2026
 
 **Every untaught word in a module is now listed, with what to do about it.**
 
@@ -33,6 +33,20 @@ For teachers, on a module's Quality tab:
   a deck in no course now counts only its own cards and says "words the
   deck doesn't teach". Such a deck's score may drop, since it now finds
   words it used to miss.
+
+## 0.825 — 6 December 2026
+
+**"Which word is missing?" shows one meaning of the phrase, not all of
+them.**
+
+For learners:
+
+- Above the gap, the phrase's English is now just the first meaning the
+  teacher wrote. Before, every English the teacher accepts for the phrase
+  was listed, dots between them ("Could I have a glass of water, please? ·
+  Can I have … · May I have …"), which read as three sentences over a gap
+  that has one. The same goes for "Fill the gap", where you type the word.
+- Once answered, the phrase's English given with the answer is unchanged.
 
 ## 0.824 — 6 December 2026
 

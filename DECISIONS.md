@@ -11310,7 +11310,7 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.825)
+## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.826)
 
 The owner saw a module's untaught suggestion list 33 sentences, most of
 them with nothing under them. Each did hold an untaught word, but one the

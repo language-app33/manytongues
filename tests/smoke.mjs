@@ -15765,7 +15765,7 @@ const openPronounTables = async () => {
     !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
   await openFix("unknown");
   const unknown = () => fixOf("unknown");
-  /* By word, not by sentence (0.825, the owner's 4a): each untaught word
+  /* By word, not by sentence (0.826, the owner's 4a): each untaught word
      once, the sentences using it under it, why, and its three steps. */
   const items = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")] : [];
   const itemOf = (/** @type {RegExp} */ re) => items().find((x) => re.test(((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim())) || null;
@@ -15792,7 +15792,7 @@ const openPronounTables = async () => {
   check("Add your card puts the card in this module and changes nothing else",
     (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
     JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
-  /* And links the sentences it was found in (0.816, 0.825): unlinked, the
+  /* And links the sentences it was found in (0.816, 0.826): unlinked, the
      card was a word of the module no sentence practised. */
   const linkedTo = qualitySaves[adds + 1] || {};
   check("and links the sentence it was found in to it, and nothing else",
@@ -15800,7 +15800,7 @@ const openPronounTables = async () => {
     JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
   /* Taught now, it stays with its first step ticked until its two new
-     sentences are written (0.825). */
+     sentences are written (0.826). */
   check("and the word stays, its first step ticked and its sentences to write",
     !!want() && stepsOf(want())[0].done && stepsOf(want()).slice(1).every((x) => !x.done && !!x.button && !x.button.disabled) &&
       /2 sentences still to write/.test(itemSays(want())),
@@ -15919,7 +15919,7 @@ const openPronounTables = async () => {
   r.unmount();
   host.remove();
   qualityTeacher = false;
-  /* The words begun here, kept on the device by module (0.825). */
+  /* The words begun here, kept on the device by module (0.826). */
   localStorage.removeItem("mt-following:d1");
   check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
