@@ -11302,3 +11302,20 @@ teaches and the learner has not learnt is underlined in the sentence instead,
 and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
+
+## A verb box's English is also right with its subject (0.824)
+
+A learner was marked wrong for "She likes" and "You like" on بتحب, whose
+boxes said "Likes". The Arabic says who it is, so writing the subject is
+the right answer, not extra. `checkAnswer` now adds, for a box of the
+language's verb table whose English names no subject, the same English
+with that box's person in front and the verb agreeing (`withSubject`, in
+subject-english.ts: *she likes*, *you like*, *I am*, *they were*). The
+other person a word can be comes through the twins the trainer already
+marks against; a twin with no English of its own borrows the asked box's.
+Only the owner's chosen fix 1 of three: the card's own meaning and the
+"must / should" card (report 3) were left as content for the teacher.
+
+Doing so made "he likes" one letter from "she likes", which the typo rule
+would have passed. `checkEn` now never calls a swap of one person word
+for another (I, you, he, she, his, her …) a slip or a near miss.
