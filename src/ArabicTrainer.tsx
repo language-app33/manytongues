@@ -10181,7 +10181,7 @@ function Field({ value, field, kind, lang, name, finds }: {
   if (!value) return null;
   /* Several answers with a phrase among them, one to a line: the first as
      it always is, the others smaller and lighter under it — every one of
-     them right, the first the one written first (0.826, the owner's
+     them right, the first the one written first (0.827, the owner's
      choice). On the question and on the answer alike. */
   const stacked = field === "numeral" ? null : stackedAlternatives(value);
   if (stacked)
@@ -16010,7 +16010,11 @@ export default function ArabicTrainer() {
        instead: right, because nothing on the screen said which. */
     if (!result.ok && !verbOwn && !(spec && spec.picks === "pair")) {
       for (const twin of twins) {
-        const also = checkAnswer(typed, twin, exercise.type, qSettings);
+        /* A twin with no meaning of its own written means what this one
+           does — the two read alike — so a box of a verb's table left
+           blank under *she* is still read as *she* (see withSubjects). */
+        const meant = spec && spec.answerField === "en" && !String(twin.en || "").trim() ? { ...twin, en: item.en } : twin;
+        const also = checkAnswer(typed, meant, exercise.type, qSettings);
         if (also.ok) {
           result = also;
           break;
