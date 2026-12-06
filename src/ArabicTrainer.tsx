@@ -10207,7 +10207,7 @@ function Field({ value, field, kind, lang, name, finds }: {
   if (!value) return null;
   /* Several answers with a phrase among them, one to a line: the first as
      it always is, the others smaller and lighter under it — every one of
-     them right, the first the one written first (0.831, the owner's
+     them right, the first the one written first (0.830, the owner's
      choice). On the question and on the answer alike. */
   const stacked = field === "numeral" ? null : stackedAlternatives(value);
   if (stacked)
