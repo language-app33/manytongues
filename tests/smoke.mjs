@@ -12359,8 +12359,8 @@ const openPronounTables = async () => {
      it was filed under meant nothing there (0.825). */
   /* A form is named under an answer where its English is shared with
      another of the card's: the case the label showed in. */
-  const alike = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
-  const named = await walk([verbCard(settled(1, ["vread", "vwho"]), alike), ...others]);
+  const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
+  const named = await walk([verbCard(settled(1, ["vread", "vwho"]), sameEn), ...others]);
   check("a whole table read names no single form under its verdict", named.met.read > 0 && named.met.tableTag.length === 0,
     JSON.stringify(named.met.tableTag));
   const paired = await walk([verbCard(settled(1, ["vread"])), ...others, ...pronouns]);
