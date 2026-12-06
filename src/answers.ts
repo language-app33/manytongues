@@ -175,7 +175,7 @@ export function shownAlternatives(value: string | null | undefined): string {
  * to read — "I must learn Arabic · I have to learn Arabic · I need to learn
  * Arabic" ran together — so a list goes to one answer a line as soon as any
  * of its answers is more than one word, and "book · volume" stays as it
- * was. The owner's choice, 0.829, in both languages and every answer shown.
+ * was. The owner's choice, 0.830, in both languages and every answer shown.
  */
 export function stackedAlternatives(value: string | null | undefined): string[] | null {
   const list = splitAlternatives(value).filter(Boolean);

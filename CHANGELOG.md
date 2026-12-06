@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.829 — 6 December 2026
+## 0.830 — 6 December 2026
 
 **Several right answers with a phrase among them are shown one under the
 other.**
@@ -26,6 +26,34 @@ For students:
   answer after checking, and the question itself where it shows several.
   Every answer is shown, however many there are.
 - Lists of single words stay as they were: "Book · Volume".
+
+## 0.829 — 6 December 2026
+
+**A verb's form says who it is about, wherever its meaning is shown on its
+own.**
+
+For students:
+
+- "Choose the meaning" used to offer بتقدري as "Can", beside "Have to",
+  "Likes" and "Like", which left out who each one meant. Each form of a
+  verb now carries its person: "You (f) can", "You (m) have to",
+  "He likes", "I like".
+- Where English has one word for several people, a short bracket tells
+  them apart: "You (f)", "You (m)", "You (pl)", and "They (f)" in
+  languages that have it. "I", "we", "he" and "she" stay as they are.
+- The same in every exercise that puts a verb form's meaning on the
+  screen: "Choose the word", the matching grid and their answer screens.
+  The extra "you (feminine)" line under the answer is gone, since the
+  answer now says it.
+
+For teachers:
+
+- Nothing to retype. The person comes from the column the form sits in,
+  and a meaning already written as "you can" gets its bracket added
+  rather than a second "you". The card itself is not changed.
+
+Still to check by hand: "Write in English" is marked as before, so typing
+"can" or "you can" is accepted or not exactly as it was.
 
 ## 0.828 — 6 December 2026
 

@@ -2231,7 +2231,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
    does it needs the script's own scale, not this one. */
 .at-hintvalue .at-latin,
 .at-hintvalue .at-en { font-size:calc(19px * var(--lscale, 1)); font-weight:600; letter-spacing:0; color: var(--muted); }
-/* Several answers with a phrase among them, one to a line (0.829): the
+/* Several answers with a phrase among them, one to a line (0.830): the
    first at the size its place gives it, the rest smaller and lighter under
    it. Zoom rather than a font size, because the first line's size is set by
    where it stands (the question, the answer, a hint) and the others keep
