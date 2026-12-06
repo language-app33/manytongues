@@ -11732,6 +11732,16 @@ const openPronounTables = async () => {
   await sleep(500);
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
+    /* A question the learner marks themselves offers no "I don't know"
+       since 0.824: "Not all of it" or "I don't get it" moves it on, after
+       the tap is shown. */
+    const self = here(/Not all of it$/) || here(/I don['’]t get it$/);
+    if (self) {
+      click(self);
+      await sleep(900);
+      order = host7.querySelector('[data-el="answer-order"]');
+      continue;
+    }
     const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
     if (!dunno) break;
     click(dunno);
