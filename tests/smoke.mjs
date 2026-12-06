@@ -3824,7 +3824,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
       `${len.toFixed(2)}s, wanted ${least}s`);
   }
   /* "Read the forms" is marked by the learner: a table with some, or all,
-     misread is noted, not sounded as a wrong answer (0.825). */
+     misread is noted, not sounded as a wrong answer (0.826). */
   {
     const read = { answerMode: "vread" };
     check("a table read with some misread is noted, not sounded wrong",
@@ -12365,7 +12365,7 @@ const openPronounTables = async () => {
   }));
   const reading = await walk([verbCard(settled(1, ["vread", "vwho"])), ...others]);
   /* A whole table answered names no one form under its verdict: the one
-     it was filed under meant nothing there (0.825). */
+     it was filed under meant nothing there (0.826). */
   /* A form is named under an answer where its English is shared with
      another of the card's: the case the label showed in. */
   const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));

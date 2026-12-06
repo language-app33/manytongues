@@ -8227,7 +8227,7 @@ export const PATTERN_VERDICT = "No problem — it will come back later in this s
 export const SKIPPED_VERDICT = "The answer is:";
 /* The sound a checked answer makes. "Read the forms" is marked by the
    learner, form by form: some or all misread is not a wrong answer, so it
-   is noted rather than sounded as one (0.825). */
+   is noted rather than sounded as one (0.826). */
 export function verdictSound(spec: { answerMode?: string } | null | undefined, ok: boolean, skipped: boolean) {
   if (ok) return "correct";
   if (spec && spec.answerMode === "vread" && !skipped) return "noted";
@@ -8825,7 +8825,7 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
   /* A table read and marked by the learner, with some of it misread: two
      soft notes on one pitch, the second held. Neither up, which is praise,
      nor down, which is "wrong": the learner's own honest marking is not a
-     mistake, and the forms misread simply come back (0.825). */
+     mistake, and the forms misread simply come back (0.826). */
   noted: (c) => {
     note(c, { freq: 587, dur: 0.14, type: "triangle", peak: 0.06 });
     note(c, { freq: 587, at: 0.16, dur: 0.3, type: "triangle", peak: 0.055 });
@@ -12397,7 +12397,7 @@ export default function ArabicTrainer() {
   const [typed, setTyped] = useState("");
   const [checked, setChecked] = useState<any | null>(null);
   /*
-   * The verdict brought into view once an answer is checked (0.825).
+   * The verdict brought into view once an answer is checked (0.826).
    *
    * A long table, a grid or a word with its relatives under it could leave
    * the verdict below the bottom of the screen, behind Continue, and the
@@ -18029,9 +18029,14 @@ export default function ArabicTrainer() {
                         a gap all but names the word. Once answered, the
                         phrase's English is said with the answer below
                         instead — see answeredMeaning. */}
+                    {/* One meaning, the first written (0.825). Every
+                        English a teacher accepts for the phrase, run
+                        together with dots, read as three sentences over a
+                        gap that has one; the others are what an answer is
+                        marked against, not what the question says. */}
                     {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
                       <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning((spec.promptField === "context" && context.en) || item.en)}
+                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
                       </p>
                     )}
                     {/* How to get the marks back, while there is a word up
@@ -18447,7 +18452,7 @@ export default function ArabicTrainer() {
                           the only right one (a learner's report, 0.805). */}
                       {/* Nor under a drill asked of a whole tense: the form
                           named would be the one it is filed under, which
-                          means nothing beside a table of them all (0.825). */}
+                          means nothing beside a table of them all (0.826). */}
                       {tagsAt.answer && spec.picks !== "person" && spec.verbDrill !== "row" && (
                         <p className="at-asktag" data-el="answer-form-tag">
                           {formLabelText}

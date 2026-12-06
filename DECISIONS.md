@@ -11310,7 +11310,7 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## The verdict is scrolled into view after every Check (0.825)
+## The verdict is scrolled into view after every Check (0.826)
 
 The owner asked for the verdict to be brought into view after Check, on
 "Read the forms" and every similar screen (3a, 4a). Every exercise, not the
