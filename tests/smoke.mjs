@@ -11745,6 +11745,15 @@ const openPronounTables = async () => {
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
     const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
+    /* A conversation read through has no "I don't know" since 0.824:
+       "Not all of it" says the same, and is one tap, Continue included. */
+    const notAll = dunno ? null : here(/^Not all of it$/);
+    if (notAll) {
+      click(notAll);
+      await sleep(900);
+      order = host7.querySelector('[data-el="answer-order"]');
+      continue;
+    }
     if (!dunno) break;
     click(dunno);
     await sleep(200);
