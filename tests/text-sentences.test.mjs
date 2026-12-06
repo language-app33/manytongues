@@ -218,6 +218,43 @@ test("a sentence card waits until every word in it is known", () => {
   assert.ok(!got.exercises.some((/** @type {any} */ e) => e.id === "s1"), "a new learner meets the words, not the sentence");
 });
 
+test("a sentence waits on its own module's words, not on a word another module teaches (0.823)", () => {
+  const quiet = (/** @type {any[]} */ items) => {
+    installIndexes(items, settings);
+    return quietUnits(items, settings);
+  };
+  /** @param {any} card @param {string} module */
+  const inModule = (card, module) => ({ ...card, tags: [module], source: { courseId: "c", deckId: module, cardId: card.id, rev: 1 } });
+  const s = inModule(sentence("s1", "أنا ساكن بالبيت", "I live in the house"), "Lesson 2");
+  const house = inModule(word("w3", "بيت", "house", true), "Lesson 2");
+  assert.ok(quiet([s, inModule(word("w2", "ساكن", "living", false), "Lesson 2"), house]).has("s1"),
+    "a word of the same module not known: it waits");
+  assert.ok(!quiet([s, inModule(word("w2", "ساكن", "living", false), "Lesson 5"), house]).has("s1"),
+    "a word only another module teaches: it is met, the word underlined");
+  const both = { ...inModule(word("w2", "ساكن", "living", false), "Lesson 5"), tags: ["Lesson 5", "Lesson 2"] };
+  assert.ok(quiet([s, both, house]).has("s1"), "a word in both modules is the sentence's own: it waits");
+  assert.ok(quiet([sentence("s1", "أنا ساكن بالبيت", "I live in the house"), word("w2", "ساكن", "living", false), word("w3", "بيت", "house", true)]).has("s1"),
+    "the learner's own cards, in no module: every word holds it, as before");
+});
+
+test("the words a sentence holds that the learner has a card for and has not learnt are found to be underlined (0.823)", () => {
+  const { newWordFinder } = ArabicTrainer;
+  const lang = LANGUAGES["ar-PS"];
+  const living = word("w2", "ساكن", "living", false);
+  const house = word("w3", "بيت", "house", true);
+  const sara = { ...word("n1", "سارة", "Sara", false), category: "name" };
+  const never = { ...word("w4", "كبير", "big", false), drill: false };
+  const items = [living, house, sara, never];
+  installIndexes(items, settings);
+  const find = newWordFinder(items, settings, lang, new Set());
+  assert.equal(find("ساكن")?.id, "w2", "a word not learnt yet");
+  assert.equal(find("بالبيت"), null, "a learnt word, with a piece joined to it");
+  assert.equal(find("هون"), null, "a word no card teaches is not underlined");
+  assert.equal(find("سارة"), null, "nor a name");
+  assert.equal(find("كبير،")?.id, "w4", "a card never practised is never learnt; punctuation is not part of the word");
+  assert.equal(newWordFinder(items, settings, lang, new Set(["w2"]))("ساكن"), null, "the word a question is about is never new in it");
+});
+
 test("a conversation waits, line by line and as a whole, on its words", () => {
   const scene = {
     id: "C", lang: "ar-PS", kind: "dialog", tags: [], created: 1,

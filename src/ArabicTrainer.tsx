@@ -173,6 +173,7 @@ import {
   derivedValue,
   dimValues,
   contextTokens,
+  splitForms,
   EASY_TYPES,
   exOf,
   findWordSpan,
@@ -2838,10 +2839,32 @@ function heldIn(text: string, held: WordsHeld, lang: Lang): { card: Item; form: 
   return out;
 }
 
-function sentenceWaits(line: Form, held: WordsHeld, lang: Lang, except = ""): boolean {
+/*
+ * Whether a word found in a sentence holds the sentence back (0.823, the
+ * owner's decision): a word of the sentence's own module does, and a word
+ * another module teaches does not. That one is underlined in the sentence
+ * instead, and a tap on it shows what its card says — see NewWords. So a
+ * module's sentences wait on the module's own words and no longer on a
+ * module the learner has not started.
+ *
+ * A module reaches this side of the app as a tag on a card, the module's
+ * title — see foldCourses. Anything that is not plainly two course cards
+ * in different modules holds the sentence back, as every word did from
+ * 0.820: a learner's own cards, a card with no module, or a sentence the
+ * caller could not place.
+ */
+const fromCourse = (it: Item): boolean => !!it.source && "courseId" in it.source;
+function holdsBack(word: Item, home: Item | null | undefined): boolean {
+  if (!home || !fromCourse(home) || !fromCourse(word)) return true;
+  if (!home.tags.length || !word.tags.length) return true;
+  return word.tags.some((t) => home.tags.includes(t));
+}
+
+function sentenceWaits(line: Form, held: WordsHeld, lang: Lang, except = "", home: Item | null = null): boolean {
   /* `except`: the card a sentence is shown to teach, as an example of it
-     (see knownContexts), which is not yet known and is not waited on. */
-  const hits = heldIn(String(line.ar || ""), held, lang).filter(({ card }) => card.id !== except);
+     (see knownContexts), which is not yet known and is not waited on.
+     `home`: the card the sentence is on, whose modules it waits on. */
+  const hits = heldIn(String(line.ar || ""), held, lang).filter(({ card }) => card.id !== except && holdsBack(card, home));
   if (!hits.length) return false;
   const known = hits.filter(({ card: word, form }) => {
     const unit = isAsked(form) ? form : leadOf(word);
@@ -2959,7 +2982,7 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
     if (isText(card)) {
       let waiting = false;
       for (const line of linesOf(card)) {
-        if (!sentenceWaits(line, wordsIn(lang), lang)) continue;
+        if (!sentenceWaits(line, wordsIn(lang), lang, "", card)) continue;
         out.add(line.id);
         waiting = true;
       }
@@ -2990,14 +3013,14 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
     } else if (isDialog(card)) {
       let waiting = false;
       for (const line of linesOf(card)) {
-        if (!sentenceWaits(line, wordsIn(lang), lang)) continue;
+        if (!sentenceWaits(line, wordsIn(lang), lang, "", card)) continue;
         out.add(line.id);
         waiting = true;
       }
       if (waiting) out.add(leadOf(card).id);
     } else if (kindOf(card, lang) !== "word") {
       for (const { unit } of unitsOf(card)) {
-        if (sentenceWaits(unit, wordsIn(lang), lang)) out.add(unit.id);
+        if (sentenceWaits(unit, wordsIn(lang), lang, "", card)) out.add(unit.id);
       }
     }
     /*
@@ -3213,6 +3236,7 @@ export function contextIndexOf(items: Item[], settings: Settings): Map<string, a
 export function knownContexts(index: Map<string, any[]>, items: Item[], settings: Settings): Map<string, any[]> {
   const owner: Map<string, Item> = new Map();
   for (const card of items) for (const { unit } of unitsOf(card)) owner.set(unit.id, card);
+  const cardById: Map<string, Item> = byIdOf(items);
   const words: Map<string, WordsHeld> = new Map();
   const out: Map<string, any[]> = new Map();
   for (const [unitId, list] of index) {
@@ -3224,7 +3248,10 @@ export function knownContexts(index: Map<string, any[]>, items: Item[], settings
     const lang = langOf(settingsFor(settings, card));
     if (!words.has(lang.id)) words.set(lang.id, wordsHeldIn(items, settings, lang));
     const held = words.get(lang.id) as WordsHeld;
-    const kept = list.filter((c) => !sentenceWaits({ ar: c.ar } as Form, held, lang, card.id));
+    /* The card the example is on, where it is one of the learner's: a
+       sentence card, or the word whose own example it is (`id~exN`). */
+    const homeOf = (c: { id: string }) => cardById.get(String(c.id)) || cardById.get(String(c.id).split("~")[0]) || owner.get(String(c.id)) || null;
+    const kept = list.filter((c) => !sentenceWaits({ ar: c.ar } as Form, held, lang, card.id, homeOf(c)));
     if (kept.length) out.set(unitId, kept);
   }
   return out;
@@ -9781,13 +9808,100 @@ const MarksShown = React.createContext<MarksView>(NO_MARKS);
  * button, where a word cannot be tapped on its own: there "Show the
  * harakat" puts every option back at once.
  */
-function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: boolean): Node {
+/*
+ * The words of a sentence on the question that another module teaches and
+ * the learner has not learnt (0.823, the owner's decision).
+ *
+ * A sentence waits only on its own module's words — see holdsBack — so it
+ * can hold a word whose card is elsewhere in the learner's courses. That
+ * word is underlined, and a tap opens what its card says: its English, its
+ * description, its picture. A tap before answering counts as a hint does:
+ * a right answer is a near miss and the sentence comes back sooner — see
+ * wordLeaned. A word no card anywhere teaches is not underlined; the
+ * teacher's Quality tab counts it instead.
+ *
+ * `find` reads one word as written in the sentence and answers with the
+ * card, or null: a word some card the learner knows matches is not new,
+ * whatever else it could be read as.
+ */
+interface NewWordsView {
+  lang: Lang | null;
+  find: (token: string) => Item | null;
+  open: ((card: Item) => void) | null;
+}
+const NO_NEW_WORDS: NewWordsView = { lang: null, find: () => null, open: null };
+const NewWords = React.createContext<NewWordsView>(NO_NEW_WORDS);
+
+/* The learner's word cards in this language, each form with whether it is
+   known by the rule a sentence waits on — see sentenceWaits. The cards in
+   `except`, those the question is about, count as known: the word being
+   asked is never the new word in its own sentence. */
+export function newWordFinder(items: Item[], settings: Settings, lang: Lang, except: Set<string>): (token: string) => Item | null {
+  if (!supportsContext(lang)) return () => null;
+  const entries: { card: Item; words: string[]; known: boolean }[] = [];
+  for (const card of items) {
+    if (isDialog(card) || langIdOf(card, settings) !== lang.id) continue;
+    if (kindOf(card, lang) !== "word" || card.category === "name") continue;
+    const mine = except.has(card.id);
+    for (const { unit } of unitsOf(card)) {
+      const words = splitForms(String(unit.ar || "")).filter((w) => contextTokens(w, lang).length === 1);
+      if (!words.length) continue;
+      const known = mine || (card.drill !== false && levelGate(isAsked(unit) ? unit : leadOf(card), lang, 2));
+      entries.push({ card, words, known });
+    }
+  }
+  if (!entries.some((e) => !e.known)) return () => null;
+  const seen: Map<string, Item | null> = new Map();
+  return (token: string) => {
+    const bare = token.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "");
+    if (!bare || !/\p{L}/u.test(bare)) return null;
+    if (seen.has(bare)) return seen.get(bare) as Item | null;
+    let found: Item | null = null;
+    for (const e of entries) {
+      if (!e.words.some((w) => lang.context.matches(bare, w))) continue;
+      if (e.known) {
+        found = null;
+        break;
+      }
+      if (!found) found = e.card;
+    }
+    seen.set(bare, found);
+    return found;
+  };
+}
+
+function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: boolean, finds = false): Node {
   const view = useContext(MarksShown);
+  const fresh = useContext(NewWords);
   const taking = !!view.lang && view.lang.id === L.id && (run === "sentence" || view.words) && hasMarks(text, L);
-  if (!taking) return text;
+  const finding = finds && !inChoice && !!fresh.lang && fresh.lang.id === L.id && !!fresh.open;
+  if (!taking && !finding) return text;
   if (inChoice) return view.lent.has(CHOICES_LENT) ? text : withoutMarks(text, L);
   return piecesOf(text, L).map((p, i) => {
-    if (!p.key) return <React.Fragment key={i}>{p.text}</React.Fragment>;
+    const card = finding && /\S/.test(p.text) ? fresh.find(p.text) : null;
+    if (card) {
+      const open = fresh.open as (c: Item) => void;
+      const shown = taking && p.key && !view.lent.has(p.key) ? p.bare : p.text;
+      return (
+        <span
+          key={i}
+          className="at-newword"
+          data-el="word-new"
+          role="button"
+          tabIndex={0}
+          aria-label={`${shown} — a word from another module: see what it means`}
+          onClick={() => open(card)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            open(card);
+          }}
+        >
+          {shown}
+        </span>
+      );
+    }
+    if (!taking || !p.key) return <React.Fragment key={i}>{p.text}</React.Fragment>;
     if (view.lent.has(p.key)) {
       return (
         <span key={i} className="at-lentword" data-el="word-marks-lent">
@@ -9830,18 +9944,23 @@ function Marked({ text, lang, run = "word", inChoice = false }: {
 }
 
 /* The target language's own script, however it is written. */
-function Arabic({ text, kind, lang, name, run = "word", inChoice = false }: {
+function Arabic({ text, kind, lang, name, run = "word", inChoice = false, finds }: {
   text?: string;
   kind?: string;
   lang?: Lang;
   name?: string;
+  /** Whether its words from another module are underlined — see NewWords.
+      By default a sentence's are; a prompt whose card is a sentence of no
+      stated kind says so itself. */
+  finds?: boolean;
   /** A sentence is shown without its vowel marks from the start; a word once it is known. */
   run?: "word" | "sentence";
   /** Inside a button: no word of it can be tapped on its own. */
   inChoice?: boolean;
 }) {
   const L = lang || LANGUAGES[DEFAULT_LANGUAGE];
-  const shown = useMarked(shownAlternatives(text), L, run, inChoice);
+  /* A sentence's words from another module are underlined — see NewWords. */
+  const shown = useMarked(shownAlternatives(text), L, run, inChoice, finds ?? (run === "sentence" || (!!kind && kind !== "word")));
   return (
     <p
       className={`at-arabic ${kind || "word"}`}
@@ -9852,6 +9971,45 @@ function Arabic({ text, kind, lang, name, run = "word", inChoice = false }: {
     >
       {shown}
     </p>
+  );
+}
+
+/*
+ * What a word from another module means, opened by a tap on it in a
+ * sentence (0.823) — see NewWords. Whatever its card holds: the word, how
+ * it is said, its English where the course shows English, the teacher's
+ * description, and its picture. Says first that the word is taught in
+ * another module, so the learner does not take it for one they forgot,
+ * and, before the answer, what the tap costs.
+ */
+function NewWordSheet({ card, lang, english, costs, onClose }: {
+  card: Item;
+  lang: Lang;
+  english: boolean;
+  costs: boolean;
+  onClose: () => void;
+}) {
+  const lead = leadOf(card);
+  const word = (splitForms(String(lead.ar || ""))[0] || "").trim();
+  const en = english ? String(lead.en || "").trim() : "";
+  const note = String(card.note || lead.note || "").trim();
+  const picture = (unitsOf(card).map(({ unit }) => unit.images || []).find((list) => list.length) || [])[0] || "";
+  const where = (card.tags || []).filter(Boolean);
+  return (
+    <PickSheet
+      title="A word from another module"
+      lede={`${where.length ? `Taught in ${where.join(", ")}. ` : ""}${costs ? "Looking it up counts as a hint: a right answer here is a near miss." : ""}`.trim()}
+      className="at-newwordsheet"
+      onClose={onClose}
+    >
+      <div className="at-newwordbody" data-el="word-new-sheet">
+        <Arabic text={word} kind="word" lang={lang} name="word-new-ar" />
+        {lead.lat ? <p className="at-latin" data-el="word-new-lat">{String(lead.lat)}</p> : null}
+        {en ? <p className="at-newworden" data-el="word-new-en">{asMeaning(en)}</p> : null}
+        {note ? <p className="at-hint" data-el="word-new-note">{note}</p> : null}
+        {picture ? <CardPicture hash={picture} alt={en || word} className="at-newwordpic" /> : null}
+      </div>
+    </PickSheet>
   );
 }
 
@@ -9918,8 +10076,8 @@ function Filled({ parts, lang, name }: {
   const L = lang || LANGUAGES[DEFAULT_LANGUAGE];
   /* The sentence round it bare, as it was asked; the word that went in is
      the answer, and the answer keeps its marks (0.608). */
-  const before = useMarked(parts.before, L, "sentence", false);
-  const after = useMarked(parts.after, L, "sentence", false);
+  const before = useMarked(parts.before, L, "sentence", false, true);
+  const after = useMarked(parts.after, L, "sentence", false, true);
   return (
     <p
       className="at-arabic phrase"
@@ -10011,16 +10169,17 @@ function AudioPrompt(props: Omit<React.ComponentProps<typeof SharedAudioPrompt>,
   return <SharedAudioPrompt load={clipUrl} {...props} recs={props.recs ? recsHere(props.recs) : props.recs} />;
 }
 
-function Field({ value, field, kind, lang, name }: {
+function Field({ value, field, kind, lang, name, finds }: {
   value?: string;
   field?: string;
   kind?: string;
   lang?: Lang;
   name?: string;
+  finds?: boolean;
 }) {
   if (!value) return null;
   if (field === "ar")
-    return <Arabic text={value} kind={kind} lang={lang || activeLang()} name={name} />;
+    return <Arabic text={value} kind={kind} lang={lang || activeLang()} name={name} finds={finds} />;
   if (field === "lat")
     return (
       <p className="at-latin" data-el={name}>
@@ -12282,6 +12441,11 @@ export default function ArabicTrainer() {
      they were asked on rather than cleared by resetExercise, so no way onto
      the next question can carry them over. */
   const [lentFor, setLentFor] = useState<{ ex: unknown; keys: string[] }>({ ex: null, keys: [] });
+  /* A word from another module tapped in a sentence on this question
+     (0.823): the card whose sheet is open, if one is, and whether any was
+     tapped before the answer went in, which is what costs the mark — see
+     wordLeaned. Kept against the question, as the marks are. */
+  const [newWordFor, setNewWordFor] = useState<{ ex: unknown; card: Item | null; before: boolean }>({ ex: null, card: null, before: false });
   /* The options' harakat, put back from the hint button and then put
      away again (0.653), on this question. Putting them away does not undo
      the near miss: they were on the screen. */
@@ -15378,7 +15542,13 @@ export default function ArabicTrainer() {
   })();
   const meaningOpened = englishMode !== "tap" || meaningFor === exercise;
   const meaningLeaned = englishMode === "tap" && meaningFor === exercise && answerStands && !toldAnswer && !marksLeaned;
-  const leaned = toldAnswer || marksLeaned || meaningLeaned;
+  /* And a word from another module looked up in the sentence before
+     answering (0.823, the owner's 8b): counted the way a hint is, a right
+     answer a near miss. Not on a scene read through, whose own taps are
+     free for the reason given above. */
+  const newWordTapped = newWordFor.ex === exercise && newWordFor.before;
+  const wordLeaned = newWordTapped && answerStands && !toldAnswer && !marksLeaned && !meaningLeaned && !selfReadScene;
+  const leaned = toldAnswer || marksLeaned || meaningLeaned || wordLeaned;
   /*
    * And the one exception, which is the language's rather than the
    * learner's: the marks stay, words and sentences alike, where they are
@@ -15418,6 +15588,26 @@ export default function ArabicTrainer() {
         : NO_MARKS,
     [qLang, marksTell, wordsBare, lentKeys, marksAway, checked, exercise],
   );
+  /* The words a sentence here holds from another module — see NewWords.
+     The question's own card and form are never new in it. */
+  const newWordFind = useMemo(() => {
+    const except = new Set<string>([item && item.id, parentItem && parentItem.id].filter(Boolean) as string[]);
+    return newWordFinder(items, settings, qLang, except);
+  }, [items, settings, qLang, item, parentItem]);
+  const newWordsView: NewWordsView = useMemo(
+    () => ({
+      lang: qLang,
+      find: newWordFind,
+      open: (card: Item) =>
+        setNewWordFor((was) => ({
+          ex: exercise,
+          card,
+          before: (was.ex === exercise && was.before) || !checked,
+        })),
+    }),
+    [qLang, newWordFind, exercise, checked],
+  );
+  const newWordOpen = newWordFor.ex === exercise ? newWordFor.card : null;
   /* Whether the answer is chosen from options in the script that are bare
      now — which is when "Show the harakat" is offered. A grid of
      recordings against figures has no script in it, and nor do the
@@ -17475,6 +17665,7 @@ export default function ArabicTrainer() {
                     two of the three. */}
                 <div className="at-exercise" data-el="card" data-card={parentItem ? parentItem.id : undefined}>
                 <MarksShown.Provider value={marksView}>
+                <NewWords.Provider value={newWordsView}>
                   <p className="at-instruction" data-el="question-instruction">
                     {/* A text is read, not listened in on: its two
                         questions say so in their own words. */}
@@ -17716,6 +17907,9 @@ export default function ArabicTrainer() {
                         field={spec.promptField}
                         kind={item.kind}
                         name="question-prompt-text"
+                        /* A phrase or sentence card asked whole: its words
+                           from another module are underlined (0.823). */
+                        finds={!!parentItem && kindOf(parentItem, qLang) !== "word"}
                       />
                     )}
                     {/* Which form of the card is being asked, only where
@@ -18117,6 +18311,12 @@ export default function ArabicTrainer() {
                         <Help data-el="verdict-meaning-lent">
                           Right — but the meaning was shown, so this one counts as a near miss and
                           comes round again.
+                        </Help>
+                      )}
+                      {wordLeaned && (
+                        <Help data-el="verdict-word-lent">
+                          Right — but you looked up a word from another module, so this one counts
+                          as a near miss and comes round again.
                         </Help>
                       )}
                       {marksLeaned && qLang.marks && (
@@ -18543,7 +18743,17 @@ export default function ArabicTrainer() {
                       </StickyFoot>
                     </>
                   )}
+                </NewWords.Provider>
                 </MarksShown.Provider>
+                {newWordOpen && (
+                  <NewWordSheet
+                    card={newWordOpen}
+                    lang={qLang}
+                    english={englishMode !== "hidden"}
+                    costs={!checked && !selfReadScene}
+                    onClose={() => setNewWordFor((was) => ({ ...was, card: null }))}
+                  />
+                )}
                 </div>
 
 

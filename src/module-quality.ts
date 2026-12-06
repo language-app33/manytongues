@@ -12,10 +12,14 @@
  *     card is scored first, the word itself half of it and its other forms
  *     the other half between them, and every card counts the same, so a
  *     verb of thirty forms does not outweigh thirty words.
- *   * **No word the course doesn't teach: 10 points** (0.820, its own
- *     part; before, one flaw among three sharing 10). A reader follows a
- *     text only once about 95 to 98 words in 100 are known, so this is the
- *     best-founded check of all. A verb's own examples are read for it too.
+ *   * **No word the course doesn't teach: 25 points** (0.823, the owner's
+ *     6a; 10 from 0.820, and one flaw among three sharing 10 before). A
+ *     reader follows a text only once about 95 to 98 words in 100 are
+ *     known, so this is the best-founded check of all: in a sentence of
+ *     five words one unknown word leaves 80. So it costs from the first
+ *     sentence — 10 points however many there are, and the other 15 in
+ *     proportion as more sentences hold one — and is worth its 25
+ *     whatever else applies, the other parts shrinking to make room. A verb's own examples are read for it too.
  *   * **Sentences that are well made: 5 points** — linked to at least one
  *     word card, and, where it has a blank, making at least one sentence a
  *     student meets (0.600): a blank no card fills, or whose sentences are
@@ -49,7 +53,8 @@
  * owner's rule). A check with nothing to measure — pronunciation in a
  * language written in Latin letters, review on a deck with no blanks — is
  * left out and its points shared among the other checks that apply, which
- * together are always worth 95. A deck with words and no sentences is not
+ * together are always worth 95 — 70 of them, and the untaught part's 25,
+ * wherever there is a word or a sentence (0.823). A deck with words and no sentences is not
  * spared that way: it cannot earn the first two parts, and says so.
  *
  * Pure and read-only, like context-links.ts: it is handed the teacher's
@@ -76,7 +81,19 @@ type Held = Record<string, any>;
 /* ---- the weights ---- */
 
 export const WORDS_POINTS = 45;
-export const UNTAUGHT_POINTS = 10;
+export const UNTAUGHT_POINTS = 25;
+/* What the first sentence with an untaught word costs of them (0.823, the
+   owner's 6a): ten, however many sentences the module has. The other 15
+   go in proportion as more of its sentences hold one, all of them only
+   when every sentence does. Not a fixed five for each further sentence,
+   which the first version of this had: four such sentences took all 25,
+   so in a module with more, mending one raised nothing, and its
+   suggestion — and every "Add" under it — went away. */
+export const UNTAUGHT_FIRST = 10;
+/** The share of the untaught part a module keeps with `n` of its `read`
+    sentences holding a word the course doesn't teach. */
+export const untaughtShare = (n: number, read: number): number =>
+  n <= 0 ? 1 : 1 - (UNTAUGHT_FIRST + ((UNTAUGHT_POINTS - UNTAUGHT_FIRST) * (n - 1)) / Math.max(1, read - 1)) / UNTAUGHT_POINTS;
 export const SENTENCES_POINTS = 5;
 export const EARLIER_POINTS = 5;
 export const CHECK_POINTS = 5;
@@ -659,7 +676,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   const share = (bad: number, all: number) => (all ? 1 - bad / all : 0);
   const checks: Check[] = [
     { key: "words", weight: WORDS_POINTS, share: mean(wordRows), applies: words.length > 0 },
-    { key: "untaught", weight: UNTAUGHT_POINTS, share: share(strange.length, read), applies: words.length > 0 || read > 0 },
+    { key: "untaught", weight: UNTAUGHT_POINTS, share: read ? untaughtShare(strange.length, read) : 0, applies: words.length > 0 || read > 0 },
     { key: "sentences", weight: SENTENCES_POINTS, share: share(flawed.length, said.length), applies: words.length > 0 || said.length > 0 },
     { key: "earlier", weight: EARLIER_POINTS, share: earlierShare, applies: !!earlierIn && said.length > 0 },
     { key: "recordings", weight: CHECK_POINTS, share: share(unrecorded.length, units.length), applies: units.length > 0 },
@@ -679,11 +696,17 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
 
   /* The conversation is worth its 5 whatever else applies; the points of a
      check with nothing to measure go to the other checks that apply. */
-  const rest = checks.filter((c) => c.applies && c.key !== "scene");
+  /* And untaught words are worth their 25 whatever else applies (0.823,
+     the owner's 6a): the other parts shrink to make room, rather than the
+     untaught part shrinking with them. */
+  const fixedPart = (key: CheckKey) => key === "scene" || key === "untaught";
+  const untaughtOn = checks.some((c) => c.key === "untaught" && c.applies);
+  const rest = checks.filter((c) => c.applies && !fixedPart(c.key));
   const total = rest.reduce((t, c) => t + c.weight, 0);
-  const scale = total ? (100 - SCENE_POINTS) / total : 0;
+  const scale = total ? (100 - SCENE_POINTS - (untaughtOn ? UNTAUGHT_POINTS : 0)) / total : 0;
   const worth = (key: CheckKey) => {
     if (key === "scene") return SCENE_POINTS;
+    if (key === "untaught") return untaughtOn ? UNTAUGHT_POINTS : 0;
     const c = checks.find((x) => x.key === key);
     return c && c.applies ? c.weight * scale : 0;
   };
@@ -743,6 +766,10 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   }
   if (read) {
     const wordsOf = (list: Said[]) => [...new Set(list.flatMap(unknownOf))];
+    /* What mending `n` of the sentences with untaught words would add —
+       more for the last one mended, which takes back the first 10
+       (untaughtShare). */
+    const untaughtGain = (n: number) => worth("untaught") * (untaughtShare(strange.length - n, read) - untaughtShare(strange.length, read));
     if (onlyUnlinked.length) {
       const n = onlyUnlinked.length;
       add("unlinked", worth("sentences") * (n / said.length),
@@ -752,14 +779,14 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     }
     if (onlyStrange.length) {
       const n = onlyStrange.length;
-      add("unknown", worth("untaught") * (n / read),
+      add("unknown", untaughtGain(n),
         `${count(n, "sentence")} ${verb(n, "uses", "use")} words the course doesn't teach`,
         untaughtText("unknown", n, wordsOf(onlyStrange)),
         idsOf(onlyStrange));
     }
     if (both.length) {
       const n = both.length;
-      add("both", worth("sentences") * (n / said.length) + worth("untaught") * (n / read),
+      add("both", worth("sentences") * (n / said.length) + untaughtGain(n),
         `Link ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
         untaughtText("both", n, wordsOf(both)),
         idsOf(both));
@@ -773,7 +800,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
     }
     if (starvedStrange.length) {
       const n = starvedStrange.length;
-      add("starved-unknown", worth("sentences") * (n / said.length) + worth("untaught") * (n / read),
+      add("starved-unknown", worth("sentences") * (n / said.length) + untaughtGain(n),
         `Fill the blank in ${count(n, "sentence")} and teach ${n === 1 ? "its" : "their"} new words`,
         untaughtText("starved-unknown", n, wordsOf(starvedStrange)),
         idsOf(starvedStrange));
@@ -922,7 +949,7 @@ export function untaughtText(key: string, n: number, words: string[]): string {
     return `Students never see ${these}: nothing fills the blank. Add cards that fill it or approve its sentences${sample ? `, and add cards for: ${sample}` : ""}.`;
   }
   return sample
-    ? `No module in the course has a card for: ${sample}. Add cards for them, or reword the ${n === 1 ? "sentence" : "sentences"}.`
+    ? `No module in the course has a card for: ${sample}. Add ${words.length === 1 ? "a card for it" : "cards for them"} and write ${SENTENCES_FOR_WORD - 1} more sentences with ${words.length === 1 ? "it" : "each"}, or reword the ${n === 1 ? "sentence" : "sentences"}.`
     : `Reword ${these}, or write more sentences with this module's words first.`;
 }
 

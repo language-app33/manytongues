@@ -11281,3 +11281,31 @@ they sit where Continue does; and a tap now shows for 450ms
 before the question moves on, since the move itself was too sudden to
 read as the tap having landed. "I don't know" is not offered beside them:
 three answers in a bar meant for two, and "Not all of it" is the same.
+
+## Untaught words are scored, not held back; another module's words are looked up (0.823)
+
+The owner's aim is that a learner never meets a word nobody taught them. Since
+0.820 every sentence waited for every word in it that had a card, which left
+two leaks: a word with no card anywhere was not counted, and the score made
+fixing it a loss, since a newly added word needs three sentences for its
+points.
+
+The owner chose not to hold back a sentence for a word no card teaches (1),
+but to weigh it heavily in the score: 25 points, the first sentence costing
+10 however large the module (6a, after a check against the coverage
+research: 95–98 known words in 100 to follow a text). The other 15 go in
+proportion to the share of sentences holding one. The page put to the owner
+said "5 more for each after"; built that way, four such sentences took all
+25, and in a module with more, mending one raised nothing, so its
+suggestion and every Add under it disappeared. Proportion keeps the steep
+first step and makes every mend count. That part is worth its
+25 whatever else applies, so the other parts share 70; and it is worth
+nothing to a module with no sentence, as before. Fixing it is one step, Add
+and write (3).
+
+For learners, a sentence now waits only on words of its own module, read off
+the module titles a card carries as tags (`holdsBack`). A word another module
+teaches and the learner has not learnt is underlined in the sentence instead,
+and a tap shows its card (7); before answering that tap leans the way putting
+back the harakat does, a near miss (8b). The cost: such a sentence can come
+before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).

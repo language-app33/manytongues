@@ -2205,6 +2205,21 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 .at-bareword:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 /* And put back: the colour says it was asked for. */
 .at-lentword { color: var(--brass-shade); }
+/* A word another module teaches, in a sentence (0.823): one tap from what
+   its card says. Dotted, and set well below the line so it clears the
+   dots under the letters that the plain underline above would run
+   through. */
+.at-newword { cursor:pointer; border-radius:6px; -webkit-tap-highlight-color:transparent;
+  text-decoration-line:underline; text-decoration-style:dotted; text-decoration-color: var(--brass-shade);
+  text-decoration-thickness:2px; text-underline-offset:0.55em; text-decoration-skip-ink:none; }
+.at-newword:hover { background: var(--wash); }
+.at-newword:active { background: var(--press); }
+.at-newword:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.at-newwordbody { display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; padding:4px 0 8px; }
+.at-newwordbody .at-arabic { margin:0; }
+.at-newworden { margin:0; font-size:19px; font-weight:700; color: var(--text); }
+.at-newwordbody .at-hint { margin:6px 0 0; }
+.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-md, 12px); margin-top:8px; object-fit:contain; }
 .at-latin { font-family: var(--ui); font-size:calc(19px * var(--lscale, 1)); font-weight:600; color: var(--muted); margin:8px 0; word-break:break-word; }
 /* A hint is the same kind of thing whichever field it comes from — a look
    at part of the answer before committing — so it is set at one size. Left
