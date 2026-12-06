@@ -11310,7 +11310,7 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## A verb box's English is also right with its subject (0.825)
+## A verb box's English is also right with its subject (0.826)
 
 A learner was marked wrong for "She likes" and "You like" on بتحب, whose
 boxes said "Likes". The Arabic says who it is, so writing the subject is

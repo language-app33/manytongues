@@ -6,7 +6,7 @@
  * Arabic carries who it is in its own letters — بتحب is *she likes* and
  * *you (m) like* — so a learner turning it into English writes the
  * subject, and was marked wrong for it: "She likes" against "Likes". A
- * learner reported exactly that (0.825).
+ * learner reported exactly that (0.826).
  *
  * So where a box's English starts with no subject, it is also accepted
  * with the subject of that box in front of it and the verb agreeing:
