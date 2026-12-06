@@ -1012,6 +1012,8 @@ root.render(React.createElement(App));
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* An "I get it" tapped waits a beat before moving on (SELF_BEAT_MS, 450ms in the app). */
+const SELF_WAIT = 700;
 await sleep(1500);   // load, whoami, my-material, first sync
 // a second refresh should hit the version and come back unchanged
 w.dispatchEvent(new w.Event("focus"));
@@ -4187,6 +4189,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const asked = instruction();
     const order = document.querySelector('[data-el="answer-order"]');
     const self = document.querySelector('[data-el="answer-self"]');
+    const selves = [...document.querySelectorAll('[data-el="answer-self"]')];
     const choices = document.querySelector('[data-el="answer-choices"]');
     if (/Read the scene/.test(asked)) {
       met.add("read-again");
@@ -4252,17 +4255,29 @@ check("no console errors during the session", errors.length === 0, errors.slice(
         `${document.querySelectorAll('[data-el="scene-line-meaning"]').length} meanings shown`);
       /* And the reader says whether they followed it, because nobody else
          was in the room. */
-      const answers = [...self.querySelectorAll("button")].map((b) => (b.textContent || "").trim());
+      const answers = selves.map((b) => (b.textContent || "").trim());
       check("then the reader marks it themselves",
-        answers.length === 2 && /all of it/i.test(answers[0]),
+        answers.length === 2 && /^Not all of it$/.test(answers[0]) && /^Yes, all of it$/.test(answers[1]),
         answers.join(" | ") || "(nothing to answer with)");
+      /* In the foot, where Continue is (0.824), and the only way on: no
+         "I don't know" beside them. */
+      check("the two answers are pinned in the foot, as Continue is",
+        selves.every((b) => !!b.closest(".at-foot .at-answerbar")) && !document.querySelector('[data-el="dont-know-button"]'),
+        selves.map((b) => (b.parentElement || {}).className).join(" | "));
       check("with no Check button to press after it",
         !checkBtn(), (checkBtn() || {}).textContent || "");
       /* One tap (0.822): "Yes, all of it" is the answer, the check and
          Continue at once, and no verdict comes up to say it was right. */
       const before = instruction() + "|" + ((document.querySelector('[data-el="progress"]') || {}).textContent || "");
-      click(self.querySelector("button"));
-      await sleep(250);
+      const yes = selves[1];
+      click(yes);
+      await sleep(60);
+      /* The tap is seen to land before the next question (0.824). */
+      check("the tapped answer shows it took, for a moment, before moving on",
+        yes.classList.contains("at-selfpicked") && !!yes.querySelector("svg") &&
+          selves[0].classList.contains("at-selfpassed") && !!document.querySelector('[data-el="answer-self"]'),
+        `${yes.className} · ${selves[0].className}`);
+      await sleep(SELF_WAIT);
       met.add("whole-marked");
       check("saying you followed the whole scene moves straight on, with no verdict",
         !document.querySelector('[data-el="verdict"]') && !document.querySelector('[data-el="answer-self"]') &&
@@ -12156,7 +12171,7 @@ const openPronounTables = async () => {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
-      patternCheck: false, patternVerdict: false, patternStayed: false, lostSaid: "", lostNext: false,
+      patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
@@ -12218,9 +12233,13 @@ const openPronounTables = async () => {
         met.pattern += 1;
         met.patternRows = table.querySelectorAll("li").length;
         met.patternCheck = !!host.querySelector('[data-el="check-button"]');
-        click(btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/));
+        const tapped = btn(opts.lost && met.pattern === 1 ? /^I don.t get it$/ : /^I get it$/);
+        met.patternInFoot = !!tapped && !!tapped.closest(".at-foot .at-answerbar");
+        click(tapped);
+        await sleep(60);
+        met.patternTook = !!tapped && tapped.classList.contains("at-selfpicked") && !!tapped.querySelector("svg");
         /* One tap (0.822): no verdict, no Continue — the next question. */
-        await sleep(200);
+        await sleep(SELF_WAIT);
         if (opts.lost && met.pattern === 1) {
           met.lostSaid = [...document.querySelectorAll(".at-snack")].map((e) => (e.textContent || "").trim()).join(" | ");
           met.lostNext = !host.querySelector('[data-el="answer-self"]') && !host.querySelector('[data-el="verdict"]');
@@ -12293,6 +12312,8 @@ const openPronounTables = async () => {
   /* Since 0.454 the table is practised in the same session: "Who is it?"
      on the same tense, after it, and nothing more. */
   check("then the same session asks who a form is about, once", seen.join(",") === "pattern,who", JSON.stringify(seen));
+  check("\"I get it\" sits pinned in the foot, as Continue does", fresh.met.patternInFoot, JSON.stringify(fresh.met));
+  check("and tapped, it shows it took before moving on", fresh.met.patternTook, JSON.stringify(fresh.met));
   check("\"I get it\" is one tap: no Check, no verdict, straight to the next question",
     !fresh.met.patternCheck && !fresh.met.patternVerdict && !fresh.met.patternStayed, JSON.stringify(fresh.met));
   check("laid out one row a person, the two spelt alike included", fresh.met.patternRows === 6, JSON.stringify(fresh.met));
@@ -12737,13 +12758,15 @@ const openPronounTables = async () => {
         continue;
       }
       const dunno = button(/^I don.t know$/);
-      const self = host.querySelector('[data-el="answer-self"] button');
-      if (dunno) click(dunno);
-      else if (self) {
+      /* Read through: one tap on an answer moves on by itself (0.822). */
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (self) {
         click(self);
-        await sleep(60);
-        click(host.querySelector('[data-el="check-button"]'));
-      } else return false;
+        await sleep(SELF_WAIT);
+        continue;
+      }
+      if (dunno) click(dunno);
+      else return false;
       await sleep(200);
       const onward = button(/^(Continue|Next)$/);
       if (!onward) return false;

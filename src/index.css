@@ -3552,8 +3552,15 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    transliteration" says nothing. */
 .at-reveals { gap:8px; margin-top:14px; }
 .at-reveals > .at-btn { flex:0 1 auto; }
-.at-selfmark { display:flex; gap:8px; flex-wrap:wrap; }
-.at-selfmark > .at-btn { flex:1 1 auto; min-width:0; }
+/* "I get it" and "I don't get it", in the foot (0.824): tapped, the one
+   chosen fills and takes a tick with a small press, and the other steps
+   back, for the beat before the next question — so the tap is seen to
+   have landed. */
+.at-answerbar.at-row > .at-btn.at-selfpicked { background: var(--jade); border-color: var(--jade); color: var(--onjade);
+  box-shadow: 0 0 0 3px var(--jade-soft); animation: at-selfpop 240ms ease-out; }
+.at-answerbar.at-row > .at-btn.at-selfpassed { opacity: .4; }
+@keyframes at-selfpop { 0% { transform: scale(1); } 45% { transform: scale(.95); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .at-answerbar.at-row > .at-btn.at-selfpicked { animation: none; } }
 
 /* A verb's tense, laid out by person: the person, the form, and under the
    form how it is said and what it means. One row a person, two forms
