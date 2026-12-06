@@ -8219,6 +8219,8 @@ export const HEARD_NUMBERS_VERDICT = "Not all of them — the right numbers are 
    next rather than "incorrect", since nothing here was one answer. */
 export const ROW_VERDICT = "Not all of them — the right forms are shown.";
 export const READ_VERDICT = "The ones you misread will come back.";
+/* How long a tapped "I get it" shows it took before the next question. */
+export const SELF_BEAT_MS = 450;
 export const PATTERN_VERDICT = "No problem — it will come back later in this session.";
 export const SKIPPED_VERDICT = "The answer is:";
 export function praiseFor(n: number) {
@@ -12380,6 +12382,9 @@ export default function ArabicTrainer() {
      "Yes, all of it" — tapped: checked and moved past in that one tap,
      with no verdict in between (0.822). See the effect by applyGrade. */
   const [selfGo, setSelfGo] = useState(false);
+  /* The beat between that tap and the next question: long enough to see
+     the button take the tap, short enough not to wait on (0.824). */
+  const selfTimer = useRef<number | null>(null);
   const [pairs, setPairs] = useState<any[]>([]); // minimal pairs for the answered card
   /* The grid as it was paired: each word's id against the meaning put to
      it. Every word in a grid is marked on this, not only the first. */
@@ -14854,6 +14859,10 @@ export default function ArabicTrainer() {
     setTyped("");
     setChecked(null);
     setSelfGo(false);
+    if (selfTimer.current) {
+      window.clearTimeout(selfTimer.current);
+      selfTimer.current = null;
+    }
     setPairs([]);
     setMatched({});
     setVerbAt(NO_VERB_AT);
@@ -16698,6 +16707,18 @@ export default function ArabicTrainer() {
    * that is worth hearing, that a table not followed comes back later, is
    * said in passing over the next question.
    */
+  function tapSelf(answer: string) {
+    if (typed || checked || selfGo) return;
+    setTyped(answer);
+    selfTimer.current = window.setTimeout(() => {
+      selfTimer.current = null;
+      setSelfGo(true);
+    }, SELF_BEAT_MS);
+  }
+  useEffect(() => () => {
+    if (selfTimer.current) window.clearTimeout(selfTimer.current);
+  }, []);
+
   useLayoutEffect(() => {
     if (!selfGo) return;
     if (!checked) {
@@ -18027,32 +18048,9 @@ export default function ArabicTrainer() {
                       />
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
-                         the only honest marking is theirs. Two answers,
-                         both of them true things a person might say. */
-                      <div className="at-selfmark" data-el="answer-self">
-                        {[SELF_ALL, SELF_SOME].map((answer) => (
-                          <Button
-                            key={answer}
-                            variant={typed === answer ? "primary" : undefined}
-                            /* A choice that shows it is chosen, so Enter
-                               leaves it be and presses Check (0.654). */
-                            aria-pressed={typed === answer}
-                            disabled={!!checked || selfGo}
-                            onClick={() => {
-                              setTyped(answer);
-                              setSelfGo(true);
-                            }}
-                          >
-                            {spec.verbDrill
-                              ? answer === SELF_ALL
-                                ? "I get it"
-                                : "I don't get it"
-                              : answer === SELF_ALL
-                              ? "Yes, all of it"
-                              : "Not all of it"}
-                          </Button>
-                        ))}
-                      </div>
+                         the only honest marking is theirs. The two answers
+                         are in the foot, where Continue is (0.824). */
+                      null
                     ) : spec.picks === "pair" ? (
                       <>
                         <MatchGrid
@@ -18698,13 +18696,40 @@ export default function ArabicTrainer() {
                             }}
                           />
                         )}
-                        {!spec.intro && !(spec.verbDrill && (spec.answerMode === "self" || spec.answerMode === "vread")) && (
+                        {!spec.intro && spec.answerMode !== "self" && !(spec.verbDrill && spec.answerMode === "vread") && (
                           <Button variant="ghost" data-el="dont-know-button" onClick={giveUp}>
                             I don't know
                           </Button>
                         )}
                         {/* An answer of the learner's own word on
-                            themselves is its own Check (0.822). */}
+                            themselves is its own Check (0.822), and sits
+                            where Check and Continue sit, pinned to the
+                            foot (0.824): the way on, at the right, filled.
+                            Tapped, it shows it took — filled, a tick, the
+                            other answer stepping back — for a beat before
+                            the next question (see tapSelf). */}
+                        {spec.answerMode === "self" &&
+                          [SELF_SOME, SELF_ALL].map((answer) => (
+                            <Button
+                              key={answer}
+                              variant={answer === SELF_ALL ? "primary" : undefined}
+                              data-el="answer-self"
+                              data-answer={answer}
+                              className={typed === answer ? "at-selfpicked" : typed ? "at-selfpassed" : ""}
+                              icon={typed === answer ? "check" : undefined}
+                              aria-pressed={typed === answer}
+                              disabled={!!checked}
+                              onClick={() => tapSelf(answer)}
+                            >
+                              {spec.verbDrill
+                                ? answer === SELF_ALL
+                                  ? "I get it"
+                                  : "I don't get it"
+                                : answer === SELF_ALL
+                                ? "Yes, all of it"
+                                : "Not all of it"}
+                            </Button>
+                          ))}
                         {spec.answerMode !== "self" && (
                           <Button
                             variant="primary"

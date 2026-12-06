@@ -222,7 +222,7 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   assert.ok(q.fixes.some((f) => f.key === "unlinked"));
 });
 
-test("the untaught suggestion says what counts as taught: a unit, a deck in a course, a deck in no course (0.824)", () => {
+test("the untaught suggestion says what counts as taught: a unit, a deck in a course, a deck in no course (0.825)", () => {
   const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
   const odd = { id: "o", lang: "ar-PS", uses: ["door"], forms: [{ ar: "افتح الباب", en: "open the door" }] };
   const fix = (/** @type {any} */ taughtBy) =>
@@ -235,7 +235,7 @@ test("the untaught suggestion says what counts as taught: a unit, a deck in a co
   assert.match(fix("course").text, /^No module in the course has a card for: افتح\./);
 });
 
-test("a word begun from the untaught suggestion stays in it until two new sentences use its card (0.824)", () => {
+test("a word begun from the untaught suggestion stays in it until two new sentences use its card (0.825)", () => {
   const door = { id: "door", lang: "ar-PS", category: "noun", forms: [{ ar: "باب", en: "door" }] };
   const open = { id: "open", lang: "ar-PS", category: "verb", forms: [{ ar: "افتح", en: "open" }] };
   const first = { id: "s1", lang: "ar-PS", uses: ["door", "open"], forms: [{ ar: "افتح الباب", en: "open the door" }] };

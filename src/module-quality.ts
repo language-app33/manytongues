@@ -191,7 +191,7 @@ export interface Quality {
       One per sentence and word, as many as the "Confirm" suggestion
       counts. */
   spotted: { cardId: string; line: number | null; text: string; wordId: string; form: string }[];
-  /** With `pending` and `following` (0.824): each word the teacher began
+  /** With `pending` and `following` (0.825): each word the teacher began
       teaching from the untaught suggestion whose card is in the module now
       and which still lacks its two new sentences — the card, and how many
       sentences linked to it were written since (those it was offered
@@ -199,14 +199,14 @@ export interface Quality {
   following?: { word: string; id: string; written: number }[];
 }
 
-/** What counts as taught, by the kind of module (0.824, the owner's 2a
+/** What counts as taught, by the kind of module (0.825, the owner's 2a
     and 5a): a unit, its own words and the earlier units' on the path; a
     deck in a course, every module of the course; a deck in no course, its
     own cards. Says which words the untaught suggestion talks about. */
 export type TaughtBy = "unit" | "course" | "deck";
 
 /** The new sentences each word started from the untaught suggestion asks
-    for (0.824, the owner's 3a): with the one it was found in, three. */
+    for (0.825, the owner's 3a): with the one it was found in, three. */
 export const WRITE_STEPS = SENTENCES_FOR_WORD - 1;
 
 export interface QualityOptions {
@@ -233,10 +233,10 @@ export interface QualityOptions {
       language, not in it. Read only with `pending`. */
   own?: Held[];
   /** Which modules `known` was drawn from, for the words the suggestion
-      uses (0.824). Defaults to "course". */
+      uses (0.825). Defaults to "course". */
   taughtBy?: TaughtBy;
   /** The words the teacher began teaching from the untaught suggestion,
-      each with the sentences it was found in then (0.824). Read only with
+      each with the sentences it was found in then (0.825). Read only with
       `pending`. */
   following?: { word: string; from: string[] }[];
 }
@@ -787,7 +787,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
         "The app spotted words of this module inside a sentence. Say whether each is right.");
     }
   }
-  /* The words begun from the untaught suggestion (0.824): found by the
+  /* The words begun from the untaught suggestion (0.825): found by the
      module's own word cards that teach them now, and kept until two
      sentences linked to the card have been written since. */
   const taughtBy: TaughtBy = options.taughtBy || "course";
@@ -975,7 +975,7 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
 export const UNTAUGHT_FIXES = ["unknown", "both", "starved-unknown"];
 
 /** The title of the suggestion about untaught words, in the terms of what
-    counts as taught (0.824, the owner's 2a and 5a). */
+    counts as taught (0.825, the owner's 2a and 5a). */
 export function untaughtTitle(n: number, taughtBy: TaughtBy = "course"): string {
   const what = taughtBy === "unit" ? "words not taught yet"
     : taughtBy === "deck" ? "words the deck doesn't teach"
@@ -986,7 +986,7 @@ export function untaughtTitle(n: number, taughtBy: TaughtBy = "course"): string 
 /**
  * The line under a suggestion about words the course doesn't teach, for
  * `n` sentences naming up to three of `words`, in the terms of what counts
- * as taught (0.824): a unit's own words and the earlier units', a course's
+ * as taught (0.825): a unit's own words and the earlier units', a course's
  * modules, or a deck in no course's own cards.
  */
 export function untaughtText(key: string, n: number, words: string[], taughtBy: TaughtBy = "course"): string {

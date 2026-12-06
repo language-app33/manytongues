@@ -1,7 +1,7 @@
 {
   "name": "manytongues",
   "private": true,
-  "version": "0.824.0",
+  "version": "0.825.0",
   "type": "module",
   "license": "MIT",
   "scripts": {
