@@ -3703,7 +3703,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
    index, the cards and the settings, which is the whole reason it is one. */
 {
   const { requeueUnaskable, setOfflineNow, setAudibleClips, soundLevelOf, noCardsYet,
-          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor } =
+          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor, verdictSound } =
     await import(path.join(out, "ArabicTrainer.js"));
 
   /* The verdict. A miss says the same thing every time and hands over to
@@ -3822,6 +3822,18 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const len = runs(played(kind));
     check(`${kind} lasts long enough to be noticed`, len >= least,
       `${len.toFixed(2)}s, wanted ${least}s`);
+  }
+  /* "Read the forms" is marked by the learner: a table with some, or all,
+     misread is noted, not sounded as a wrong answer (0.827). */
+  {
+    const read = { answerMode: "vread" };
+    check("a table read with some misread is noted, not sounded wrong",
+      verdictSound(read, false, false) === "noted" && verdictSound(read, true, false) === "correct",
+      `${verdictSound(read, false, false)} / ${verdictSound(read, true, false)}`);
+    check("and a typed answer that is wrong still sounds wrong", verdictSound({ answerMode: "ar" }, false, false) === "wrong",
+      verdictSound({ answerMode: "ar" }, false, false));
+    const len = runs(played("noted"));
+    check("noted lasts long enough to be noticed", len >= 0.4, `${len.toFixed(2)}s`);
   }
   /* A tap on a matching tile is heard ten times in a grid of five, so it
      has to be over before the next tap. */
@@ -12174,6 +12186,8 @@ const openPronounTables = async () => {
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
       patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
+      /* A single form's name under the verdict of a whole-table drill. */
+      tableTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
@@ -12282,6 +12296,7 @@ const openPronounTables = async () => {
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
       const formTag = host.querySelector('[data-el="answer-form-tag"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
+      if ((kind === "read" || kind === "row") && formTag) met.tableTag.push(`${kind}:${(formTag.textContent || "").trim()}`);
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
@@ -12341,6 +12356,14 @@ const openPronounTables = async () => {
     category: "pronoun", person, forms: [{ id: `vpron-${person}`, ar, en: person === "i" ? "I" : person, lat, s: pastDone }],
   }));
   const reading = await walk([verbCard(settled(1, ["vread", "vwho"])), ...others]);
+  /* A whole table answered names no one form under its verdict: the one
+     it was filed under meant nothing there (0.827). */
+  /* A form is named under an answer where its English is shared with
+     another of the card's: the case the label showed in. */
+  const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
+  const named = await walk([verbCard(settled(1, ["vread", "vwho"]), sameEn), ...others]);
+  check("a whole table read names no single form under its verdict", named.met.read > 0 && named.met.tableTag.length === 0,
+    JSON.stringify(named.met.tableTag));
   const paired = await walk([verbCard(settled(1, ["vread"])), ...others, ...pronouns]);
   check("then the forms are read with their pronunciation hidden", reading.met.read > 0 && reading.met.hidden === 6,
     JSON.stringify(reading.met));
@@ -15756,7 +15779,7 @@ const openPronounTables = async () => {
     !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
   await openFix("unknown");
   const unknown = () => fixOf("unknown");
-  /* By word, not by sentence (0.827, the owner's 4a): each untaught word
+  /* By word, not by sentence (0.828, the owner's 4a): each untaught word
      once, the sentences using it under it, why, and its three steps. */
   const items = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")] : [];
   const itemOf = (/** @type {RegExp} */ re) => items().find((x) => re.test(((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim())) || null;
@@ -15783,7 +15806,7 @@ const openPronounTables = async () => {
   check("Add your card puts the card in this module and changes nothing else",
     (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
     JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
-  /* And links the sentences it was found in (0.816, 0.827): unlinked, the
+  /* And links the sentences it was found in (0.816, 0.828): unlinked, the
      card was a word of the module no sentence practised. */
   const linkedTo = qualitySaves[adds + 1] || {};
   check("and links the sentence it was found in to it, and nothing else",
@@ -15791,7 +15814,7 @@ const openPronounTables = async () => {
     JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
   /* Taught now, it stays with its first step ticked until its two new
-     sentences are written (0.827). */
+     sentences are written (0.828). */
   check("and the word stays, its first step ticked and its sentences to write",
     !!want() && stepsOf(want())[0].done && stepsOf(want()).slice(1).every((x) => !x.done && !!x.button && !x.button.disabled) &&
       /2 sentences still to write/.test(itemSays(want())),
@@ -15910,7 +15933,7 @@ const openPronounTables = async () => {
   r.unmount();
   host.remove();
   qualityTeacher = false;
-  /* The words begun here, kept on the device by module (0.827). */
+  /* The words begun here, kept on the device by module (0.828). */
   localStorage.removeItem("mt-following:d1");
   check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }

@@ -11310,7 +11310,6 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-<<<<<<< HEAD
 ## A verb box's English is also right with its subject (0.826)
 
 A learner was marked wrong for "She likes" and "You like" on بتحب, whose
@@ -11327,9 +11326,26 @@ Only the owner's chosen fix 1 of three: the card's own meaning and the
 Doing so made "he likes" one letter from "she likes", which the typo rule
 would have passed. `checkEn` now never calls a swap of one person word
 for another (I, you, he, she, his, her …) a slip or a near miss.
->>>>>>> origin/beta
 
-## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.827)
+## The verdict is scrolled into view after every Check (0.827)
+
+The owner asked for the verdict to be brought into view after Check, on
+"Read the forms" and every similar screen (3a, 4a). Every exercise, not the
+verb tables alone: any of them can run past a phone's screen. Just far
+enough to show the verdict and what follows, never past its top, rather than
+to the very bottom, which on a word with its related words would scroll the
+verdict and the answer away. Only ever down, and nothing when all of it is
+already showing. The page scrolls, not a panel, so it is `window.scrollTo`,
+tried once on the next frame and again after the keyboard has had time to
+leave. Measured on an emulated iPhone SE: the verdict went from 983px down,
+behind Continue at 464, to 381 to 411.
+
+The sound for a table read with some misread is a new one, `noted`, two
+level notes, rather than "wrong" (1a), and the same when every form was
+misread (2a): the marking is the learner's own and nothing in it is a wrong
+answer.
+
+## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.828)
 
 The owner saw a module's untaught suggestion list 33 sentences, most of
 them with nothing under them. Each did hold an untaught word, but one the
