@@ -12,7 +12,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moduleQuality, fixesShown, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, untaughtText, wantsSentences } from "../src/module-quality.ts";
+import { moduleQuality, fixesShown, formIn, formsToMeet, qualityShown, qualityTone, unknownFinder, untaughtShare, untaughtText, wantsSentences } from "../src/module-quality.ts";
 import { LANGUAGES } from "../src/languages.ts";
 import { ALT_SEP } from "../src/answers.ts";
 import { must } from "./helpers.mjs";
@@ -65,11 +65,12 @@ test("a small deck, scored by hand", () => {
     { id: "k2", lang: "vi", category: "verb", forms: [{ ar: "uống", en: "to drink" }] }];
   const q = moduleQuality([coffee, drink], { lang: vi, pool: known, known });
   /* The word is in one sentence of the three it wants: a third of 45.
-     No untaught word: 10. The one sentence is linked: 5. Recordings,
-     pictures, no repeats, nothing long: 5 each. No conversation: 0.
-     Pronunciation, review and earlier words have nothing to measure in a
-     Vietnamese deck with no blanks, so the 80 points left share the 95
-     beside the conversation. (15 + 10 + 5 + 20) × 95 / 80. */
+     The one sentence is linked: 5. Recordings, pictures, no repeats,
+     nothing long: 5 each. No conversation: 0. Pronunciation, review and
+     earlier words have nothing to measure in a Vietnamese deck with no
+     blanks, so the 70 points left share the 70 beside the conversation and
+     the untaught words. No untaught word: all of their 25 (0.823).
+     25 + (15 + 5 + 20) × 70 / 70. */
   near(checkOf(q, "words").share, 1 / 3);
   assert.equal(checkOf(q, "untaught").share, 1);
   assert.equal(checkOf(q, "sentences").share, 1);
@@ -77,7 +78,7 @@ test("a small deck, scored by hand", () => {
   assert.equal(checkOf(q, "pronunciation").applies, false, "Vietnamese is written in Latin letters");
   assert.equal(checkOf(q, "reviewed").applies, false, "nothing has a blank");
   assert.equal(checkOf(q, "scene").share, 0);
-  assert.equal(q.score, Math.round((50 * 95) / 80));
+  assert.equal(q.score, Math.round(25 + (40 * 70) / 70));
   assert.equal(q.fixes[0].key, "words", "the change worth most comes first");
   assert.match(q.fixes[0].title, /^Use 1 word in more sentences/);
   assert.ok(q.fixes.some((f) => f.key === "scene"));
@@ -92,9 +93,11 @@ test("a deck with nothing to learn from is not scored, and a deck of words alone
   const q = moduleQuality([door], { lang: ar, pool: [door] });
   assert.equal(checkOf(q, "words").applies, true);
   assert.equal(checkOf(q, "sentences").applies, true, "no sentences is not spared, it is nothing earned");
-  /* Recordings, pictures, pronunciation, no repeats: 20 of 80 — review,
-     length and earlier words have nothing to measure. */
-  assert.equal(q.score, Math.round((20 * 95) / 80));
+  /* Recordings, pictures, pronunciation, no repeats: 20 of 70 — review,
+     length and earlier words have nothing to measure. With no sentence,
+     nothing is earned for untaught words either. */
+  assert.equal(checkOf(q, "untaught").share, 0);
+  assert.equal(q.score, Math.round((20 * 70) / 70));
   assert.ok(q.fixes.some((f) => f.key === "sentences"));
 });
 
@@ -115,10 +118,10 @@ test("a confirmed link counts, for the form the sentence holds; an unconfirmed o
   assert.ok(confirm, "the link nobody has confirmed is offered");
   assert.match(confirm.title, /^Confirm 1 word found in a sentence/);
   /* Confirming it takes the word itself from one sentence to two: a sixth
-     of the card, of 45, scaled to the 95 points the checks besides the
-     conversation share. */
-  const total = q.checks.filter((c) => c.applies && c.key !== "scene").reduce((t, c) => t + c.weight, 0);
-  near(confirm.gain, (45 * (1 / 6) * 95) / total);
+     of the card, of 45, scaled to the 70 points the checks besides the
+     conversation and the untaught words share (0.823). */
+  const total = q.checks.filter((c) => c.applies && c.key !== "scene" && c.key !== "untaught").reduce((t, c) => t + c.weight, 0);
+  near(confirm.gain, (45 * (1 / 6) * 70) / total);
 
   const elsewhere = moduleQuality([book], { lang: ar, pool });
   assert.equal(rowOf(elsewhere, "book").share, 0, "a sentence in another deck does not count");
@@ -211,7 +214,7 @@ test("a sentence loses its points for a word no deck of the course teaches, or f
   const known = [door, shut];
   const q = moduleQuality([door, good, odd, bare], { lang: ar, pool: known, known });
   near(checkOf(q, "sentences").share, 2 / 3, "one is linked to no word");
-  near(checkOf(q, "untaught").share, 2 / 3, "and one uses a word the course doesn't teach (0.820: a part of its own)");
+  near(checkOf(q, "untaught").share, 0.6, "and one uses a word the course doesn't teach: 10 of its 25 (0.823)");
   const unknown = q.fixes.find((f) => f.key === "unknown");
   assert.ok(unknown);
   assert.match(unknown.title, /^1 sentence uses words the course doesn.t teach/);
@@ -238,7 +241,7 @@ test("a sentence whose blank nothing fills is no well-made sentence (0.600)", ()
   const fix = must(fixOf(empty), "the fix for a blank nothing fills");
   assert.match(fix.title, /^Fill the blank in 1 sentence$/);
   assert.deepEqual(fix.cards, ["f"]);
-  near(fix.gain, 5 * (95 / must(empty.checks.filter((/** @type {any} */ c) => c.applies && c.key !== "scene")
+  near(fix.gain, 5 * (70 / must(empty.checks.filter((/** @type {any} */ c) => c.applies && c.key !== "scene" && c.key !== "untaught")
     .reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight, 0), "weights")), "all of the sentences part");
 
   /* A card fits, and review has let none of its sentences through. */
@@ -458,7 +461,7 @@ test("a card is flawed, unrecorded or unspelt when any of its versions is", () =
   ] };
   const known = [want, book, card];
   const q = moduleQuality([want, book, card], { lang: ar, pool: known, known });
-  assert.equal(checkOf(q, "untaught").share, 0, "جديد is in the second version, and nothing teaches it");
+  near(checkOf(q, "untaught").share, 0.6, "جديد is in the second version, and nothing teaches it: the first such sentence");
   assert.match(must(q.fixes.find((f) => f.key === "unknown"), "the unknown fix").text, /جديد/);
   /* Units: the two word forms and the one sentence. */
   near(checkOf(q, "recordings").share, 0, "the words have none, and the sentence's second version none");
@@ -501,9 +504,11 @@ test("sentences with two flaws are a fix of their own, and neither single fix cl
   assert.ok(must(score(module, words).score, "score") > must(q.score, "score"), "and so does teaching their words alone");
   const mended = score(linked, words);
   assert.equal(mended.score, 100);
-  /* The raw gain: 2 of 5 sentences' share of the 5 and of the 10, scaled
-     to 95 of 80. */
-  near(both.gain, ((5 + 10) * 2 / 5) * 95 / 80);
+  /* The raw gain: 2 of 5 sentences' share of the 5, scaled to 70 of 70,
+     and what two such sentences of five cost of the untaught part's 25
+     (0.823: 10 for the first, and a quarter of the other 15 for the
+     second, one of the four sentences after the first). */
+  near(both.gain, (5 * 2 / 5) * 70 / 70 + 10 + 15 / 4);
 });
 
 /* ---- a line picked from a sentence of the deck ---- */
@@ -558,7 +563,7 @@ test("a line or card with no letters in it is not a sentence", () => {
 
 /* ---- the conversation's own 5 points ---- */
 
-test("where every check applies, the score is the points earned, as it always was", () => {
+test("where every check applies, the score is the points earned: 25 for untaught words, 5 for a conversation, the rest scaled to 70", () => {
   const frame = speaking(null, null);
   const book = { id: "book", lang: "ar-PS", category: "noun",
     forms: [{ id: "book", ar: "كتاب", en: "book", lat: "ktaab", clips: ["c"], images: ["i"] }] };
@@ -570,7 +575,12 @@ test("where every check applies, the score is the points earned, as it always wa
   const pool = [...pronouns, ...module];
   const q = moduleQuality(module, { lang: ar, pool, earlier: [book] });
   assert.ok(q.checks.every((/** @type {any} */ c) => c.applies), JSON.stringify(q.checks));
-  const earned = q.checks.reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight * c.share, 0);
+  const fixed = (/** @type {any} */ c) => c.key === "scene" || c.key === "untaught";
+  const rest = q.checks.filter((/** @type {any} */ c) => !fixed(c));
+  const total = rest.reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight, 0);
+  assert.equal(total, 85, "45, 5, 5 and six checks of 5");
+  const earned = rest.reduce((/** @type {number} */ t, /** @type {any} */ c) => t + c.weight * c.share, 0) * 70 / total
+    + 25 * checkOf(q, "untaught").share + 5 * checkOf(q, "scene").share;
   assert.equal(q.score, Math.round(earned));
 });
 
@@ -680,16 +690,26 @@ test("a module of words and no sentences names every word in its suggestion", ()
   assert.deepEqual(fix.cards, ["a", "b"]);
 });
 
+test("untaught words cost 10 from the first sentence, and the rest in proportion, so mending one always raises the score (0.823)", () => {
+  near(untaughtShare(0, 10), 1);
+  near(untaughtShare(1, 10), 0.6, "the first costs 10 of 25, whatever the module's size");
+  near(untaughtShare(1, 300), 0.6);
+  near(untaughtShare(10, 10), 0, "every sentence: all 25");
+  for (let n = 1; n <= 20; n++) assert.ok(untaughtShare(n - 1, 20) > untaughtShare(n, 20), `mending the ${n}th still gains`);
+});
+
 test("a sentence with untaught words is always a suggestion, however many sentences the module has", () => {
   const door = wordCard("door", ["باب"], "noun");
-  /* 250 well-made sentences and one with a word nobody teaches: worth
-     10 × 1/251 ≈ 0.04 points, under the 0.05 other suggestions need. */
+  /* 250 well-made sentences and one with a word nobody teaches. Until
+     0.823 that was worth 10 × 1/251 ≈ 0.04 points, under the 0.05 other
+     suggestions need; now the first such sentence costs 10 of the 25
+     however many good ones there are. */
   const good = Array.from({ length: 250 }, (_, i) => sentenceCard(`g${i}`, "باب باب", ["door"]));
   const odd = sentenceCard("odd", "باب زمرد", ["door"]);
   const module = [door, ...good, odd];
   const q = moduleQuality(module, { lang: ar, pool: module });
   const fix = must(q.fixes.find((f) => f.key === "unknown"), "the untaught fix");
-  assert.ok(fix.gain < 0.05);
+  near(fix.gain, 10);
   assert.deepEqual(fix.cards, ["odd"]);
   assert.deepEqual(q.untaught.map((u) => u.id), ["odd"]);
   assert.deepEqual(fix.untaught, [0]);
@@ -816,7 +836,7 @@ test("each word spotted in a sentence is listed once, as many as the suggestion 
 });
 
 test("the line under an untaught suggestion names only the words it is given, and says what else to do with none (0.817)", async () => {
-  assert.equal(untaughtText("unknown", 2, ["a", "b", "c", "d"]), "No module in the course has a card for: a, b, c. Add cards for them, or reword the sentences.");
+  assert.equal(untaughtText("unknown", 2, ["a", "b", "c", "d"]), "No module in the course has a card for: a, b, c. Add cards for them and write 2 more sentences with each, or reword the sentences.");
   assert.equal(untaughtText("unknown", 1, []), "Reword this sentence, or write more sentences with this module's words first.");
   assert.equal(untaughtText("both", 1, []), "Choose which words it practises.");
   assert.match(untaughtText("starved-unknown", 2, ["x"]), /approve its sentences, and add cards for: x\.$/);
@@ -871,7 +891,7 @@ test("a verb's own examples are read for untaught words, and a card never practi
   const must_ = wordCard("must", ["لازم"]);
   const q = moduleQuality([eat], { lang: ar, pool: [eat, must_], known: [eat, must_] });
   assert.deepEqual(q.untaught, [{ id: "eat", text: "لازم {{verb}} هلأ", words: ["هلأ"], example: 0 }]);
-  assert.equal(checkOf(q, "untaught").share, 0);
+  near(checkOf(q, "untaught").share, 0.6);
   const now = wordCard("now", ["هلأ"]);
   const taught = moduleQuality([eat], { lang: ar, pool: [eat, must_, now], known: [eat, must_, now] });
   assert.deepEqual(taught.untaught, []);

@@ -101,7 +101,7 @@ import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
-import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, UNTAUGHT_FIXES, untaughtText } from "./module-quality.ts";
+import { moduleQuality, FIXES_SHOWN, fixesShown, qualityTone, qualityShown, SENTENCES_FOR_WORD, UNTAUGHT_FIXES, untaughtText } from "./module-quality.ts";
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
@@ -6856,9 +6856,19 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
               return have.map((id) => {
                 const meaning = wordsOf(id).meaning;
                 return (
-                  <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>} sub="You already have this card"
+                  /* One step (0.823, the owner's 3): the card goes into the
+                     module, linked to this sentence, and a new sentence
+                     with it opens to be written. The rest it needs is
+                     asked under "Use … words in more sentences". */
+                  <QRow key={`${w}|${id}`} text={<>{say(w)}{meaning ? <> · {meaning}</> : null}</>}
+                    sub={`You already have this card. Add it, then write ${SENTENCES_FOR_WORD - 1} more sentences with it`}
                     onOpen={() => onOpenCard(id)}
-                    action={<Button size="sm" variant="primary" disabled={busy} onClick={() => onAdd(id, undefined, into)}>Add to module</Button>} />
+                    action={
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => {
+                        onAdd(id, undefined, into);
+                        onWriteSentence(id);
+                      }}>Add and write</Button>
+                    } />
                 );
               });
             })}

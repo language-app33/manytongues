@@ -15734,15 +15734,25 @@ const openPronounTables = async () => {
   const unknown = () => fixOf("unknown");
   const subRows = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qsub .at-qrow")].map((x) => (x.textContent || "").trim()) : [];
   check("under each sentence, its untaught words: the card the teacher has, and Make a card for the one with none",
-    subRows().some((t) => /^بدي · kqwant.*You already have this card.*Add to module$/i.test(t)) &&
+    subRows().some((t) => /^بدي · kqwant.*You already have this card\. Add it, then write 2 more sentences with it.*Add and write$/i.test(t)) &&
       subRows().some((t) => /^زمرد.*No card yet.*Make a card$/.test(t)) &&
       !subRows().some((t) => /Spare/.test(t)),
     subRows().join(" | "));
   const adds = qualitySaves.length;
-  click(btn(unknown(), /^Add to module$/));
+  click(btn(unknown(), /^Add and write$/));
   await sleep(900);
   const added = qualitySaves[adds] || {};
-  check("Add to module puts the card in this module and changes nothing else",
+  /* One step (0.823, the owner's 3): a new sentence with the word opens
+     to be written, in this module. Left unwritten here. */
+  const writing = [...document.querySelectorAll(".at-screen")].pop();
+  check("Add and write opens a new sentence with the word, in this module",
+    /Create card/.test(((writing && writing.querySelector(".at-screenhead h2")) || {}).textContent || "") && /Quality lesson/.test(cardSays(writing)),
+    cardSays(writing).replace(/\s+/g, " ").slice(0, 160));
+  click(must(writing, "sentence editor").querySelector(".at-back"));
+  await sleep(400);
+  clickNamed(/^Discard/);
+  await sleep(400);
+  check("Add and write puts the card in this module and changes nothing else",
     (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
     JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
   /* And links it to the sentence it was offered under (0.816): unlinked,
