@@ -386,7 +386,7 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
-import { drillFits, drillTable, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { drillFits, drillTable, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -3764,8 +3764,13 @@ function wordPool(items: Item[], settings: Settings, langId: LangId, answer: For
        card the teacher marked as not practised on its own has no business
        being one of the words a learner is asked to tell apart. */
     if (hasSlots(card) || card.drill === false) continue;
+    /* A verb's forms with their persons, as the asked one is — see
+       castMeaning. Only a copy: the card's own form is left as written. */
+    const lang = LANGUAGES[String(card.lang || "")] || LANGUAGES[langId] || null;
     for (const { unit } of unitsOf(card)) {
-      if (unit.ar && unit.id !== answer.id) out.push(unit);
+      if (!unit.ar || unit.id === answer.id) continue;
+      const en = meaningOfCell(unit, card, lang);
+      out.push(en === unit.en ? unit : { ...unit, en });
     }
   }
   return out;
@@ -4533,7 +4538,10 @@ function castMeaning(
     return resolved;
   }
   const seen = turnOf(resolved.unit.s && resolved.unit.s[type]);
-  const one = sentenceMeaning(resolved.unit, exercise) || meaningForTurn(resolved.unit, seen);
+  /* A verb's form said with its person, "you (f) can" for "can" — see
+     meaningOfCell. Before the narrowing, so every meaning carries it. */
+  const said = { ...resolved.unit, en: meaningOfCell(resolved.unit, resolved.parent, LANGUAGES[String((resolved.parent && resolved.parent.lang) || "")] || activeLang()) };
+  const one = sentenceMeaning(said, exercise) || meaningForTurn(said, seen);
   /* Nothing to narrow: one meaning, or none written at all — in which case
      this exercise was never offered, and the card is left exactly as it is
      rather than having its one empty field rewritten. */

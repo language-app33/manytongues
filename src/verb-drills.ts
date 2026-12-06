@@ -17,9 +17,10 @@
  */
 
 import type { Form, Lang, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
-import { EX, tablesOf, typeOf } from "./languages.ts";
+import { EX, tablesOf, typeOf, verbOf } from "./languages.ts";
+import { ALT_SEP, splitAlternatives } from "./answers.ts";
 import { fitCase } from "./variables.ts";
-import { colOf, isCell, isCitation, ownerOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
+import { colOf, isCell, isCitation, ownerOf, personAt, personsOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
 
 /** Whether a schedule key is one of the verb practices. */
 export const isVerbDrill = (key: string | null | undefined): boolean => {
@@ -285,6 +286,55 @@ export function meaningWithWho(en: unknown, person: VerbPerson, persons: VerbPer
   if (!who || withoutWho(text, persons) !== text) return text;
   const [first, ...rest] = text.split(/\s+/);
   return [who, fitCase(first, false, false), ...rest].join(" ");
+}
+
+/**
+ * What one form of a verb means, said with its person: "can" in the
+ * *you (f)* column is "you (f) can", "like" under *I* is "I like".
+ *
+ * A form's meaning is mostly typed bare, "Can", because the table it sits
+ * in already says who. Out of the table — four meanings to choose from —
+ * that was lost: بتقدري was offered as "Can" beside "Likes" and "Like",
+ * which quietly disagreed about who they meant (reported, 0.825). So the
+ * person goes in front, under the name the card's own table gives it, and
+ * keeps its brackets wherever the table has them: English has one *you*
+ * for the man, the woman and several people, and a bracket is what tells
+ * them apart on a tile. A meaning the teacher already started with the
+ * person keeps the teacher's words, with the bracket put in where it was
+ * left out ("you can" → "you (f) can"); a verb said for *he* that sits
+ * under anyone else is said for them ("likes" under *I* is "I like").
+ *
+ * Every meaning of the form, where it has several. Anything that is not a
+ * cell of a verb table — a word, a noun's forms, the pronouns on the end
+ * of a word — comes back as it was written.
+ */
+export function meaningOfCell(unit: Form | null | undefined, card: unknown, lang: Lang | null | undefined): string {
+  const en = String((unit && unit.en) || "");
+  if (!en.trim() || !isCell(unit)) return en;
+  const spec = verbOf(lang);
+  if (!spec || !rowIdsOf(spec).has(rowOf(unit))) return en;
+  const person = personAt(card, spec, rowOf(unit), colOf(unit));
+  const who = String((person && person.label) || "").trim();
+  if (!who) return en;
+  const persons = personsOf(spec);
+  const bare = who.replace(/\(.*?\)/g, "").trim().toLowerCase();
+  const third = ["he", "she", "it"].includes(bare);
+  return splitAlternatives(en)
+    .map((one) => {
+      if (!one) return one;
+      const rest = withoutWho(one, persons);
+      if (rest !== one) {
+        /* The teacher's own person, with the table's bracket where theirs
+           left it out; a different person is left as they wrote it. */
+        const words = one.split(/\s+/);
+        const head = words.slice(0, words.length - rest.split(/\s+/).length).join(" ");
+        return head.toLowerCase().replace(/[,:]$/, "") === bare ? `${who} ${rest}` : one;
+      }
+      const [first, ...more] = one.split(/\s+/);
+      const verb = third ? first : plainVerb(first);
+      return [who, fitCase(verb, false, false), ...more].join(" ");
+    })
+    .join(ALT_SEP);
 }
 
 function withoutWho(en: unknown, persons: VerbPerson[]): string {
