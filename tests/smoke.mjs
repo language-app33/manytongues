@@ -11732,14 +11732,18 @@ const openPronounTables = async () => {
   await sleep(500);
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
-    const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
+    /* After reading the whole conversation there is no "I don't know"
+       since 0.824: "Not all of it" says the same, and moves on by itself.
+       Which comes first is drawn, so either may be in the way. */
+    const dunno = here(/^I don't know$/) || here(/^I don’t know$/) || here(/^Not all of it$/);
     if (!dunno) break;
     click(dunno);
     await sleep(200);
     const onward = here(/^(Continue|Next)$/);
-    if (!onward) break;
-    click(onward);
-    await sleep(350);
+    if (onward) {
+      click(onward);
+      await sleep(350);
+    } else await sleep(1200);
     order = host7.querySelector('[data-el="answer-order"]');
   }
 
