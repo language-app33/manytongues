@@ -23,27 +23,44 @@ export const COMPONENT_USES = {
     { file: "shared.tsx", line: 4067, where: "ReadBlanks" },
   ],
   AudioPrompt: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 10177, where: "AudioPrompt", as: "SharedAudioPrompt" },
     { file: "ArabicTrainer.tsx", line: 10342, where: "Scene" },
     { file: "ArabicTrainer.tsx", line: 10394, where: "Scene" },
     { file: "ArabicTrainer.tsx", line: 11058, where: "VerbTable" },
     { file: "ArabicTrainer.tsx", line: 17845, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 18600, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 10187, where: "AudioPrompt", as: "SharedAudioPrompt" },
+    { file: "ArabicTrainer.tsx", line: 10352, where: "Scene" },
+    { file: "ArabicTrainer.tsx", line: 10404, where: "Scene" },
+    { file: "ArabicTrainer.tsx", line: 11068, where: "VerbTable" },
+    { file: "ArabicTrainer.tsx", line: 17891, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18654, where: "ArabicTrainer" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 621, where: "ScriptAnswers" },
     { file: "card-editor.tsx", line: 7413, where: "CardHero" },
     { file: "card-editor.tsx", line: 8889, where: "ReadForms" },
     { file: "card-editor.tsx", line: 8890, where: "ReadForms" },
   ],
   BannerHost: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17238, where: "ArabicTrainer" },
   ],
   BrandMark: [
     { file: "ArabicTrainer.tsx", line: 17308, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17284, where: "ArabicTrainer" },
+  ],
+  BrandMark: [
+    { file: "ArabicTrainer.tsx", line: 17354, where: "ArabicTrainer" },
+>>>>>>> origin/beta
     { file: "shared.tsx", line: 1378, where: "TabTitle" },
     { file: "spaces.tsx", line: 384, where: "Onboarding" },
     { file: "spaces.tsx", line: 397, where: "Onboarding" },
   ],
   Button: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 10454, where: "SceneOrder" },
     { file: "ArabicTrainer.tsx", line: 11073, where: "VerbTable" },
     { file: "ArabicTrainer.tsx", line: 11094, where: "VerbTable" },
@@ -101,6 +118,65 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 24035, where: "AppPreferences" },
     { file: "ArabicTrainer.tsx", line: 24193, where: "JoinSheet" },
     { file: "ArabicTrainer.tsx", line: 24227, where: "StrandedPanel" },
+=======
+    { file: "ArabicTrainer.tsx", line: 10464, where: "SceneOrder" },
+    { file: "ArabicTrainer.tsx", line: 11083, where: "VerbTable" },
+    { file: "ArabicTrainer.tsx", line: 11104, where: "VerbTable" },
+    { file: "ArabicTrainer.tsx", line: 11113, where: "VerbTable" },
+    { file: "ArabicTrainer.tsx", line: 11343, where: "AfterAnswer" },
+    { file: "ArabicTrainer.tsx", line: 11505, where: "ReportScreen" },
+    { file: "ArabicTrainer.tsx", line: 16989, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17008, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17295, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17424, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17444, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17452, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17494, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17517, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17552, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17571, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17687, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18074, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18762, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18775, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18796, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18865, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18872, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18876, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19275, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19278, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 20114, where: "CardScreen" },
+    { file: "ArabicTrainer.tsx", line: 20671, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 21626, where: "PrepScreen" },
+    { file: "ArabicTrainer.tsx", line: 22111, where: "UnitScreen" },
+    { file: "ArabicTrainer.tsx", line: 22112, where: "UnitScreen" },
+    { file: "ArabicTrainer.tsx", line: 22735, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22738, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22744, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22768, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22771, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22777, where: "AccountPanel" },
+    { file: "ArabicTrainer.tsx", line: 22820, where: "LeaveSpace" },
+    { file: "ArabicTrainer.tsx", line: 22870, where: "CloseAccount" },
+    { file: "ArabicTrainer.tsx", line: 22892, where: "CloseAccount" },
+    { file: "ArabicTrainer.tsx", line: 22900, where: "CloseAccount" },
+    { file: "ArabicTrainer.tsx", line: 23131, where: "AppVersion" },
+    { file: "ArabicTrainer.tsx", line: 23135, where: "AppVersion" },
+    { file: "ArabicTrainer.tsx", line: 23415, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23460, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23487, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23495, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23499, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23519, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23577, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23770, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23779, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23857, where: "AccountSettings" },
+    { file: "ArabicTrainer.tsx", line: 23933, where: "AccountSettings" },
+    { file: "ArabicTrainer.tsx", line: 24089, where: "AppPreferences" },
+    { file: "ArabicTrainer.tsx", line: 24247, where: "JoinSheet" },
+    { file: "ArabicTrainer.tsx", line: 24281, where: "StrandedPanel" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 608, where: "ScriptAnswers" },
     { file: "card-editor.tsx", line: 623, where: "ScriptAnswers" },
     { file: "card-editor.tsx", line: 1765, where: "Recordings" },
@@ -278,6 +354,7 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14791, where: "EveryReport" },
   ],
   CardReadout: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 20024, where: "CardScreen" },
     { file: "spaces.tsx", line: 4040, where: "AdminSpace" },
   ],
@@ -285,17 +362,35 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 20157, where: "ItemsTab" },
     { file: "ArabicTrainer.tsx", line: 21962, where: "ModuleScreen" },
     { file: "ArabicTrainer.tsx", line: 22381, where: "ProgressTab" },
+=======
+    { file: "ArabicTrainer.tsx", line: 20078, where: "CardScreen" },
+    { file: "spaces.tsx", line: 4040, where: "AdminSpace" },
+  ],
+  CardTile: [
+    { file: "ArabicTrainer.tsx", line: 20211, where: "ItemsTab" },
+    { file: "ArabicTrainer.tsx", line: 22016, where: "ModuleScreen" },
+    { file: "ArabicTrainer.tsx", line: 22435, where: "ProgressTab" },
+>>>>>>> origin/beta
     { file: "spaces.tsx", line: 9047, where: "TeachSpace" },
     { file: "spaces.tsx", line: 9078, where: "TeachSpace" },
     { file: "spaces.tsx", line: 11857, where: "TeachSpace" },
   ],
   ChatArt: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17388, where: "ArabicTrainer" },
   ],
   CheckList: [
     { file: "ArabicTrainer.tsx", line: 20654, where: "ManualSessionSheet" },
     { file: "ArabicTrainer.tsx", line: 20809, where: "ManualSessionSheet" },
     { file: "ArabicTrainer.tsx", line: 22929, where: "PlacePicker" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17434, where: "ArabicTrainer" },
+  ],
+  CheckList: [
+    { file: "ArabicTrainer.tsx", line: 20708, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 20863, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 22983, where: "PlacePicker" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 2336, where: "WordsUsed" },
     { file: "card-editor.tsx", line: 3786, where: "RangeTicks" },
     { file: "card-editor.tsx", line: 7638, where: "BasicBlock" },
@@ -337,6 +432,7 @@ export const COMPONENT_USES = {
     { file: "shared.tsx", line: 4297, where: "CardReadout" },
   ],
   ConfirmModal: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 19065, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 19087, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 19106, where: "ArabicTrainer" },
@@ -347,6 +443,18 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 23732, where: "DeviceMedia" },
     { file: "ArabicTrainer.tsx", line: 23807, where: "AccountSettings" },
     { file: "ArabicTrainer.tsx", line: 23885, where: "AccountSettings" },
+=======
+    { file: "ArabicTrainer.tsx", line: 19119, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19141, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19160, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19856, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 22120, where: "UnitScreen" },
+    { file: "ArabicTrainer.tsx", line: 22822, where: "LeaveSpace" },
+    { file: "ArabicTrainer.tsx", line: 23540, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23786, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23861, where: "AccountSettings" },
+    { file: "ArabicTrainer.tsx", line: 23939, where: "AccountSettings" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 9856, where: "RenameAsk" },
     { file: "card-editor.tsx", line: 9898, where: "StripAsk" },
     { file: "card-editor.tsx", line: 11829, where: "CarryAsk" },
@@ -379,6 +487,7 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14880, where: "EveryReport" },
   ],
   Empty: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17387, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 20133, where: "ItemsTab" },
     { file: "ArabicTrainer.tsx", line: 22484, where: "ProgressTab" },
@@ -427,6 +536,56 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 23987, where: "AppPreferences", as: "FormField" },
     { file: "ArabicTrainer.tsx", line: 24007, where: "AppPreferences", as: "FormField" },
     { file: "ArabicTrainer.tsx", line: 24017, where: "AppPreferences", as: "FormField" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17433, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 20187, where: "ItemsTab" },
+    { file: "ArabicTrainer.tsx", line: 22538, where: "ProgressTab" },
+    { file: "spaces.tsx", line: 1879, where: "TodoSection" },
+  ],
+  Field: [
+    { file: "ArabicTrainer.tsx", line: 17804, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17815, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17910, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17927, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17929, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17937, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17939, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17950, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18057, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18433, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18533, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18540, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18568, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18576, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18591, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18608, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18636, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 20718, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20733, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20774, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20789, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20805, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20848, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 20873, where: "ManualSessionSheet", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 21640, where: "PrepScreen", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 21651, where: "PrepScreen", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 21671, where: "PrepScreen", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 21685, where: "PrepScreen", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 22696, where: "AccountPanel", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 22704, where: "AccountPanel", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 22711, where: "AccountPanel", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 22751, where: "AccountPanel", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23856, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23912, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23929, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23964, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23978, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23988, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 23997, where: "AccountSettings", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 24041, where: "AppPreferences", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 24061, where: "AppPreferences", as: "FormField" },
+    { file: "ArabicTrainer.tsx", line: 24071, where: "AppPreferences", as: "FormField" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 384, where: "GrammarToggles" },
     { file: "card-editor.tsx", line: 1746, where: "Recordings" },
     { file: "card-editor.tsx", line: 1752, where: "Recordings" },
@@ -511,6 +670,7 @@ export const COMPONENT_USES = {
   ],
   Help: [
     { file: "ArabicTrainer.tsx", line: 155, where: "ChunkFallback" },
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17321, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 17567, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 18281, where: "ArabicTrainer" },
@@ -543,6 +703,40 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 23709, where: "DeviceMedia" },
     { file: "ArabicTrainer.tsx", line: 23711, where: "DeviceMedia" },
     { file: "ArabicTrainer.tsx", line: 24217, where: "StrandedPanel" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17367, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17613, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18332, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18337, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18353, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18362, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18370, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18376, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18382, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18479, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18488, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18838, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19985, where: "CardLadder" },
+    { file: "ArabicTrainer.tsx", line: 20049, where: "TenseLadder" },
+    { file: "ArabicTrainer.tsx", line: 20053, where: "TenseLadder" },
+    { file: "ArabicTrainer.tsx", line: 20056, where: "TenseLadder" },
+    { file: "ArabicTrainer.tsx", line: 20112, where: "CardScreen" },
+    { file: "ArabicTrainer.tsx", line: 20182, where: "ItemsTab" },
+    { file: "ArabicTrainer.tsx", line: 20764, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 20819, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 20829, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 21766, where: "PrepLine" },
+    { file: "ArabicTrainer.tsx", line: 22108, where: "UnitScreen" },
+    { file: "ArabicTrainer.tsx", line: 22623, where: "Guide" },
+    { file: "ArabicTrainer.tsx", line: 22877, where: "CloseAccount" },
+    { file: "ArabicTrainer.tsx", line: 22978, where: "PlacePicker" },
+    { file: "ArabicTrainer.tsx", line: 23536, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23573, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23754, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23763, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23765, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 24271, where: "StrandedPanel" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 1747, where: "Recordings" },
     { file: "card-editor.tsx", line: 1759, where: "Recordings" },
     { file: "card-editor.tsx", line: 1933, where: "RecordingScreen" },
@@ -725,6 +919,7 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14774, where: "EveryReport" },
   ],
   Icon: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 8294, where: "AlsoBox" },
     { file: "ArabicTrainer.tsx", line: 10784, where: "MatchGrid" },
     { file: "ArabicTrainer.tsx", line: 11327, where: "AfterAnswer" },
@@ -748,6 +943,31 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 24284, where: "PlaceButton" },
     { file: "ArabicTrainer.tsx", line: 24337, where: "WhereSheet" },
     { file: "ArabicTrainer.tsx", line: 24350, where: "WhereSheet" },
+=======
+    { file: "ArabicTrainer.tsx", line: 8296, where: "AlsoBox" },
+    { file: "ArabicTrainer.tsx", line: 10794, where: "MatchGrid" },
+    { file: "ArabicTrainer.tsx", line: 11337, where: "AfterAnswer" },
+    { file: "ArabicTrainer.tsx", line: 17631, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17674, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18699, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19612, where: "SavedRing" },
+    { file: "ArabicTrainer.tsx", line: 19723, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19776, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19789, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 20221, where: "ItemsTab" },
+    { file: "ArabicTrainer.tsx", line: 20429, where: "TrainingChoice" },
+    { file: "ArabicTrainer.tsx", line: 22377, where: "ProgressTab" },
+    { file: "ArabicTrainer.tsx", line: 23207, where: "CornerMenu" },
+    { file: "ArabicTrainer.tsx", line: 23220, where: "CornerMenu" },
+    { file: "ArabicTrainer.tsx", line: 23232, where: "CornerMenu" },
+    { file: "ArabicTrainer.tsx", line: 23246, where: "CornerMenu" },
+    { file: "ArabicTrainer.tsx", line: 23260, where: "CornerMenu" },
+    { file: "ArabicTrainer.tsx", line: 23901, where: "AccountSettings" },
+    { file: "ArabicTrainer.tsx", line: 24156, where: "SpaceBadge" },
+    { file: "ArabicTrainer.tsx", line: 24338, where: "PlaceButton" },
+    { file: "ArabicTrainer.tsx", line: 24391, where: "WhereSheet" },
+    { file: "ArabicTrainer.tsx", line: 24404, where: "WhereSheet" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 273, where: "Alternatives" },
     { file: "card-editor.tsx", line: 617, where: "ScriptAnswers" },
     { file: "card-editor.tsx", line: 668, where: "ScriptAnswers" },
@@ -850,9 +1070,15 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 12233, where: "TeachSpace" },
   ],
   IconButton: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 18661, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 18690, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 21570, where: "PrepScreen" },
+=======
+    { file: "ArabicTrainer.tsx", line: 18715, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18744, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 21624, where: "PrepScreen" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 235, where: "Alternatives" },
     { file: "card-editor.tsx", line: 246, where: "Alternatives" },
     { file: "card-editor.tsx", line: 253, where: "Alternatives" },
@@ -900,7 +1126,11 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14834, where: "EveryReport" },
   ],
   KeysButton: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 18227, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 18278, where: "ArabicTrainer" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 1461, where: "ScriptInput" },
   ],
   LanguageRadio: [
@@ -911,10 +1141,17 @@ export const COMPONENT_USES = {
   ],
   LanguageTag: [],
   Lede: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 16938, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 21582, where: "PrepScreen" },
     { file: "ArabicTrainer.tsx", line: 21919, where: "ModuleScreen" },
     { file: "ArabicTrainer.tsx", line: 22353, where: "ProgressTab" },
+=======
+    { file: "ArabicTrainer.tsx", line: 16984, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 21636, where: "PrepScreen" },
+    { file: "ArabicTrainer.tsx", line: 21973, where: "ModuleScreen" },
+    { file: "ArabicTrainer.tsx", line: 22407, where: "ProgressTab" },
+>>>>>>> origin/beta
     { file: "spaces.tsx", line: 386, where: "Onboarding" },
     { file: "spaces.tsx", line: 422, where: "Onboarding" },
     { file: "spaces.tsx", line: 463, where: "Onboarding" },
@@ -944,9 +1181,15 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 10951, where: "TeachSpace" },
   ],
   ModuleSwitch: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 20665, where: "ManualSessionSheet" },
     { file: "ArabicTrainer.tsx", line: 20680, where: "ManualSessionSheet" },
     { file: "ArabicTrainer.tsx", line: 21618, where: "PrepScreen" },
+=======
+    { file: "ArabicTrainer.tsx", line: 20719, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 20734, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 21672, where: "PrepScreen" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 7724, where: "BasicBlock" },
     { file: "number-system-editor.tsx", line: 1570, where: "PartModules" },
     { file: "pronouns-editor.tsx", line: 269, where: "PronounsEditor" },
@@ -968,6 +1211,7 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 13481, where: "TeachSpace" },
   ],
   Notice: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 16942, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 17338, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 17351, where: "ArabicTrainer" },
@@ -978,6 +1222,18 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 23705, where: "DeviceMedia" },
     { file: "ArabicTrainer.tsx", line: 24192, where: "JoinSheet" },
     { file: "ArabicTrainer.tsx", line: 24218, where: "StrandedPanel" },
+=======
+    { file: "ArabicTrainer.tsx", line: 16988, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17384, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17397, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 20683, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 22819, where: "LeaveSpace" },
+    { file: "ArabicTrainer.tsx", line: 22890, where: "CloseAccount" },
+    { file: "ArabicTrainer.tsx", line: 23748, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 23759, where: "DeviceMedia" },
+    { file: "ArabicTrainer.tsx", line: 24246, where: "JoinSheet" },
+    { file: "ArabicTrainer.tsx", line: 24272, where: "StrandedPanel" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 1941, where: "RecordingScreen" },
     { file: "card-editor.tsx", line: 9331, where: "NothingAsked" },
     { file: "card-editor.tsx", line: 9724, where: "TagSheet" },
@@ -1041,8 +1297,13 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14722, where: "EveryReport" },
   ],
   Nudge: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17378, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 17471, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17424, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17517, where: "ArabicTrainer" },
+>>>>>>> origin/beta
     { file: "spaces.tsx", line: 1995, where: "CoursesPage" },
     { file: "spaces.tsx", line: 12763, where: "TeachSpace" },
     { file: "spaces.tsx", line: 13161, where: "TeachSpace" },
@@ -1054,10 +1315,17 @@ export const COMPONENT_USES = {
     { file: "shared.tsx", line: 7410, where: "PickSheet" },
   ],
   PickSheet: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 10007, where: "NewWordSheet" },
     { file: "ArabicTrainer.tsx", line: 19744, where: "SavedTiles" },
     { file: "ArabicTrainer.tsx", line: 24170, where: "JoinSheet" },
     { file: "ArabicTrainer.tsx", line: 24324, where: "WhereSheet" },
+=======
+    { file: "ArabicTrainer.tsx", line: 10017, where: "NewWordSheet" },
+    { file: "ArabicTrainer.tsx", line: 19798, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 24224, where: "JoinSheet" },
+    { file: "ArabicTrainer.tsx", line: 24378, where: "WhereSheet" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 7145, where: "SceneKindField" },
     { file: "pronouns-editor.tsx", line: 253, where: "PronounsEditor" },
     { file: "shared.tsx", line: 2775, where: "FilterMenu" },
@@ -1077,7 +1345,11 @@ export const COMPONENT_USES = {
     { file: "card-editor.tsx", line: 2159, where: "QuickRecord" },
   ],
   Popover: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 23128, where: "CornerMenu" },
+=======
+    { file: "ArabicTrainer.tsx", line: 23182, where: "CornerMenu" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 9421, where: "BlankChip" },
     { file: "shared.tsx", line: 6291, where: "ModeSelector" },
   ],
@@ -1107,6 +1379,7 @@ export const COMPONENT_USES = {
     { file: "main.tsx", line: 111, where: "host" },
   ],
   Screen: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 11489, where: "ReportScreen" },
     { file: "ArabicTrainer.tsx", line: 18973, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 20023, where: "CardScreen" },
@@ -1121,6 +1394,22 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 23459, where: "SetQuestions" },
     { file: "ArabicTrainer.tsx", line: 23514, where: "SetQuestions" },
     { file: "ArabicTrainer.tsx", line: 23538, where: "SettingsScreen" },
+=======
+    { file: "ArabicTrainer.tsx", line: 11499, where: "ReportScreen" },
+    { file: "ArabicTrainer.tsx", line: 19027, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 20077, where: "CardScreen" },
+    { file: "ArabicTrainer.tsx", line: 20326, where: "FocusedTrainingSheet" },
+    { file: "ArabicTrainer.tsx", line: 20664, where: "ManualSessionSheet" },
+    { file: "ArabicTrainer.tsx", line: 21614, where: "PrepScreen" },
+    { file: "ArabicTrainer.tsx", line: 21962, where: "ModuleScreen" },
+    { file: "ArabicTrainer.tsx", line: 22398, where: "ProgressTab" },
+    { file: "ArabicTrainer.tsx", line: 23400, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23454, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23510, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23513, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23568, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23592, where: "SettingsScreen" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 1926, where: "RecordingScreen" },
     { file: "card-editor.tsx", line: 3619, where: "BlankScreen" },
     { file: "card-editor.tsx", line: 3659, where: "BlankScreen" },
@@ -1168,7 +1457,11 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 13948, where: "SpaceScreen" },
   ],
   SearchBox: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 23423, where: "SetQuestions" },
+=======
+    { file: "ArabicTrainer.tsx", line: 23477, where: "SetQuestions" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 3050, where: "BlankNameBox" },
     { file: "card-editor.tsx", line: 3664, where: "BlankScreen" },
     { file: "card-editor.tsx", line: 11468, where: "SentencePicker" },
@@ -1178,6 +1471,7 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14577, where: "EveryonePeople" },
   ],
   Section: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 19922, where: "CardLadder" },
     { file: "ArabicTrainer.tsx", line: 19977, where: "TenseLadder" },
     { file: "ArabicTrainer.tsx", line: 20325, where: "FocusedTrainingSheet" },
@@ -1185,6 +1479,15 @@ export const COMPONENT_USES = {
     { file: "ArabicTrainer.tsx", line: 22276, where: "ProgressTab" },
     { file: "ArabicTrainer.tsx", line: 22431, where: "ProgressTab" },
     { file: "ArabicTrainer.tsx", line: 22448, where: "ProgressTab" },
+=======
+    { file: "ArabicTrainer.tsx", line: 19976, where: "CardLadder" },
+    { file: "ArabicTrainer.tsx", line: 20031, where: "TenseLadder" },
+    { file: "ArabicTrainer.tsx", line: 20379, where: "FocusedTrainingSheet" },
+    { file: "ArabicTrainer.tsx", line: 21450, where: "Lately" },
+    { file: "ArabicTrainer.tsx", line: 22330, where: "ProgressTab" },
+    { file: "ArabicTrainer.tsx", line: 22485, where: "ProgressTab" },
+    { file: "ArabicTrainer.tsx", line: 22502, where: "ProgressTab" },
+>>>>>>> origin/beta
     { file: "number-system-editor.tsx", line: 923, where: "NumbersTab" },
     { file: "number-system-editor.tsx", line: 973, where: "FixScreen" },
     { file: "number-system-editor.tsx", line: 992, where: "FixScreen" },
@@ -1226,11 +1529,19 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14731, where: "EveryReport" },
   ],
   SheetAction: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 19746, where: "SavedTiles" },
     { file: "ArabicTrainer.tsx", line: 19756, where: "SavedTiles" },
     { file: "ArabicTrainer.tsx", line: 19765, where: "SavedTiles" },
     { file: "ArabicTrainer.tsx", line: 19777, where: "SavedTiles" },
     { file: "ArabicTrainer.tsx", line: 19788, where: "SavedTiles" },
+=======
+    { file: "ArabicTrainer.tsx", line: 19800, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19810, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19819, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19831, where: "SavedTiles" },
+    { file: "ArabicTrainer.tsx", line: 19842, where: "SavedTiles" },
+>>>>>>> origin/beta
     { file: "shared.tsx", line: 2778, where: "FilterMenu" },
     { file: "shared.tsx", line: 2846, where: "MoreMenu" },
     { file: "shared.tsx", line: 3672, where: "ItemList" },
@@ -1244,19 +1555,32 @@ export const COMPONENT_USES = {
     { file: "shared.tsx", line: 4782, where: "useSnackbarState" },
   ],
   SnackbarProvider: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 16982, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 17233, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17028, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 17279, where: "ArabicTrainer" },
+>>>>>>> origin/beta
   ],
   SpaceFrame: [
     { file: "spaces.tsx", line: 3393, where: "AdminSpace" },
     { file: "spaces.tsx", line: 12800, where: "TeachSpace" },
   ],
   Stat: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 18783, where: "ArabicTrainer" },
   ],
   StickyFoot: [
     { file: "ArabicTrainer.tsx", line: 11318, where: "AfterAnswer" },
     { file: "ArabicTrainer.tsx", line: 18629, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 18837, where: "ArabicTrainer" },
+  ],
+  StickyFoot: [
+    { file: "ArabicTrainer.tsx", line: 11328, where: "AfterAnswer" },
+    { file: "ArabicTrainer.tsx", line: 18683, where: "ArabicTrainer" },
+>>>>>>> origin/beta
   ],
   Switch: [
     { file: "spaces.tsx", line: 2500, where: "PracticeSection" },
@@ -1272,12 +1596,21 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 14723, where: "EveryReport" },
   ],
   TabTitle: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 18833, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 18849, where: "ArabicTrainer" },
     { file: "shared.tsx", line: 1432, where: "SpaceFrame" },
   ],
   Tabs: [
     { file: "ArabicTrainer.tsx", line: 17285, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 18887, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 18903, where: "ArabicTrainer" },
+    { file: "shared.tsx", line: 1432, where: "SpaceFrame" },
+  ],
+  Tabs: [
+    { file: "ArabicTrainer.tsx", line: 17331, where: "ArabicTrainer" },
+>>>>>>> origin/beta
     { file: "card-editor.tsx", line: 12733, where: "CardEditor" },
     { file: "review-sheet.tsx", line: 265, where: "ReviewScreen" },
     { file: "review-sheet.tsx", line: 506, where: "NarrowBlank" },
@@ -1293,10 +1626,17 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 1879, where: "TodoSection" },
   ],
   Tile: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 23463, where: "SetQuestions" },
     { file: "ArabicTrainer.tsx", line: 23471, where: "SetQuestions" },
     { file: "ArabicTrainer.tsx", line: 23517, where: "SetQuestions" },
     { file: "ArabicTrainer.tsx", line: 23564, where: "SettingsScreen" },
+=======
+    { file: "ArabicTrainer.tsx", line: 23517, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23525, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23571, where: "SetQuestions" },
+    { file: "ArabicTrainer.tsx", line: 23618, where: "SettingsScreen" },
+>>>>>>> origin/beta
     { file: "number-system-editor.tsx", line: 856, where: "NumbersTab" },
     { file: "number-system-editor.tsx", line: 900, where: "NumbersTab" },
     { file: "number-system-editor.tsx", line: 911, where: "NumbersTab" },
@@ -1323,11 +1663,20 @@ export const COMPONENT_USES = {
     { file: "spaces.tsx", line: 13881, where: "SpacesTab" },
   ],
   TopBanner: [
+<<<<<<< HEAD
     { file: "ArabicTrainer.tsx", line: 17246, where: "ArabicTrainer" },
     { file: "ArabicTrainer.tsx", line: 19218, where: "ArabicTrainer" },
     { file: "spaces.tsx", line: 12838, where: "TeachSpace" },
   ],
   WorkingNote: [
     { file: "ArabicTrainer.tsx", line: 19340, where: "ArabicTrainer" },
+=======
+    { file: "ArabicTrainer.tsx", line: 17292, where: "ArabicTrainer" },
+    { file: "ArabicTrainer.tsx", line: 19272, where: "ArabicTrainer" },
+    { file: "spaces.tsx", line: 12838, where: "TeachSpace" },
+  ],
+  WorkingNote: [
+    { file: "ArabicTrainer.tsx", line: 19394, where: "ArabicTrainer" },
+>>>>>>> origin/beta
   ],
 };

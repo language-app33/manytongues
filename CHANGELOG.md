@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.825 — 6 December 2026
+## 0.828 — 6 December 2026
 
 **A verb's form says who it is about, wherever its meaning is shown on its
 own.**
@@ -35,6 +35,58 @@ For teachers:
 
 Still to check by hand: "Write in English" is marked as before, so typing
 "can" or "you can" is accepted or not exactly as it was.
+## 0.827 — 6 December 2026
+
+**Reading a verb's forms: a gentler sound when some were misread, and the
+verdict always comes into view.**
+
+For students:
+
+- In "Read each form, then check how it is said", a table where some forms,
+  or all of them, were marked Misread now plays a soft, level two-note sound
+  instead of the falling "wrong" one. Marking yourself honestly is not a
+  wrong answer; the forms misread simply come back. Every form read right
+  still plays the happy sound.
+- After Check, in every exercise, the screen glides down just far enough
+  to show the verdict and what is under it, so on a long table or a long
+  answer it is no longer hidden below the bottom of the screen, behind
+  Continue. If everything is already on screen, nothing moves; if what is
+  under the verdict is longer than the screen, the verdict stops at the
+  top.
+- Under the verdict of an exercise that asks a whole verb table (See, Read
+  or Fill in the forms), the name of one form, such as "you (masculine)",
+  no longer appears. It named only the form the exercise is filed under.
+
+To check on a real phone: that the glide lands well once the keyboard has
+gone away, on an iPhone and on an Android.
+
+## 0.826 — 6 December 2026
+
+**A verb turned into English is right with its subject written.**
+
+- A verb whose English in its table was typed without the person — "likes"
+  rather than "she likes" — now also accepts the answer with the person in
+  front and the verb agreeing: بتحب is right as "she likes" and as "you
+  like", since it is both. Before, only "likes" counted, and a learner
+  reported being marked wrong for each of the two. The wrong person —
+  "he likes", "I like" — is still wrong, and so is "you likes".
+- "He" for "she", and any other person swapped for another in an English
+  answer, is no longer let through as a one-letter slip. It is a different
+  person, and is marked wrong.
+
+## 0.825 — 6 December 2026
+
+**"Which word is missing?" shows one meaning of the phrase, not all of
+them.**
+
+For learners:
+
+- Above the gap, the phrase's English is now just the first meaning the
+  teacher wrote. Before, every English the teacher accepts for the phrase
+  was listed, dots between them ("Could I have a glass of water, please? ·
+  Can I have … · May I have …"), which read as three sentences over a gap
+  that has one. The same goes for "Fill the gap", where you type the word.
+- Once answered, the phrase's English given with the answer is unchanged.
 
 ## 0.824 — 6 December 2026
 

@@ -4,7 +4,7 @@
  *
  * بتقدري was offered as "Can" beside "Have to", "Likes" and "Like": the
  * table it sits in says *you (f)*, and a tile on its own said nobody
- * (reported, 0.825). So wherever a question puts a verb form's meaning up,
+ * (reported, 0.828). So wherever a question puts a verb form's meaning up,
  * the person goes in front of it, with the table's bracket where English
  * has one word for several persons.
  */
