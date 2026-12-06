@@ -295,7 +295,7 @@ export function meaningWithWho(en: unknown, person: VerbPerson, persons: VerbPer
  * A form's meaning is mostly typed bare, "Can", because the table it sits
  * in already says who. Out of the table — four meanings to choose from —
  * that was lost: بتقدري was offered as "Can" beside "Likes" and "Like",
- * which quietly disagreed about who they meant (reported, 0.828). So the
+ * which quietly disagreed about who they meant (reported, 0.829). So the
  * person goes in front, under the name the card's own table gives it, and
  * keeps its brackets wherever the table has them: English has one *you*
  * for the man, the woman and several people, and a bracket is what tells
