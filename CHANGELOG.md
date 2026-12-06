@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.827 — 6 December 2026
+## 0.828 — 6 December 2026
 
 **Several right answers with a phrase among them are shown one under the
 other.**
@@ -26,6 +26,31 @@ For students:
   answer after checking, and the question itself where it shows several.
   Every answer is shown, however many there are.
 - Lists of single words stay as they were: "Book · Volume".
+
+## 0.827 — 6 December 2026
+
+**Reading a verb's forms: a gentler sound when some were misread, and the
+verdict always comes into view.**
+
+For students:
+
+- In "Read each form, then check how it is said", a table where some forms,
+  or all of them, were marked Misread now plays a soft, level two-note sound
+  instead of the falling "wrong" one. Marking yourself honestly is not a
+  wrong answer; the forms misread simply come back. Every form read right
+  still plays the happy sound.
+- After Check, in every exercise, the screen glides down just far enough
+  to show the verdict and what is under it, so on a long table or a long
+  answer it is no longer hidden below the bottom of the screen, behind
+  Continue. If everything is already on screen, nothing moves; if what is
+  under the verdict is longer than the screen, the verdict stops at the
+  top.
+- Under the verdict of an exercise that asks a whole verb table (See, Read
+  or Fill in the forms), the name of one form, such as "you (masculine)",
+  no longer appears. It named only the form the exercise is filed under.
+
+To check on a real phone: that the glide lands well once the keyboard has
+gone away, on an iPhone and on an Android.
 
 ## 0.826 — 6 December 2026
 

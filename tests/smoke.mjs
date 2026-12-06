@@ -3703,7 +3703,7 @@ check("no console errors during the session", errors.length === 0, errors.slice(
    index, the cards and the settings, which is the whole reason it is one. */
 {
   const { requeueUnaskable, setOfflineNow, setAudibleClips, soundLevelOf, noCardsYet,
-          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor } =
+          SOUNDS, SOUND_LEVELS, setSounds, PRAISE, WRONG_VERDICT, praiseFor, verdictSound } =
     await import(path.join(out, "ArabicTrainer.js"));
 
   /* The verdict. A miss says the same thing every time and hands over to
@@ -3822,6 +3822,18 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const len = runs(played(kind));
     check(`${kind} lasts long enough to be noticed`, len >= least,
       `${len.toFixed(2)}s, wanted ${least}s`);
+  }
+  /* "Read the forms" is marked by the learner: a table with some, or all,
+     misread is noted, not sounded as a wrong answer (0.827). */
+  {
+    const read = { answerMode: "vread" };
+    check("a table read with some misread is noted, not sounded wrong",
+      verdictSound(read, false, false) === "noted" && verdictSound(read, true, false) === "correct",
+      `${verdictSound(read, false, false)} / ${verdictSound(read, true, false)}`);
+    check("and a typed answer that is wrong still sounds wrong", verdictSound({ answerMode: "ar" }, false, false) === "wrong",
+      verdictSound({ answerMode: "ar" }, false, false));
+    const len = runs(played("noted"));
+    check("noted lasts long enough to be noticed", len >= 0.4, `${len.toFixed(2)}s`);
   }
   /* A tap on a matching tile is heard ten times in a grid of five, so it
      has to be over before the next tap. */
@@ -12174,6 +12186,8 @@ const openPronounTables = async () => {
       shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
       patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
+      /* A single form's name under the verdict of a whole-table drill. */
+      tableTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
       readHeard: 0, readMarks: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
@@ -12282,6 +12296,7 @@ const openPronounTables = async () => {
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
       const formTag = host.querySelector('[data-el="answer-form-tag"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
+      if ((kind === "read" || kind === "row") && formTag) met.tableTag.push(`${kind}:${(formTag.textContent || "").trim()}`);
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
@@ -12341,6 +12356,14 @@ const openPronounTables = async () => {
     category: "pronoun", person, forms: [{ id: `vpron-${person}`, ar, en: person === "i" ? "I" : person, lat, s: pastDone }],
   }));
   const reading = await walk([verbCard(settled(1, ["vread", "vwho"])), ...others]);
+  /* A whole table answered names no one form under its verdict: the one
+     it was filed under meant nothing there (0.827). */
+  /* A form is named under an answer where its English is shared with
+     another of the card's: the case the label showed in. */
+  const sameEn = Object.fromEntries(present.map(([col]) => [col, { en: "to write" }]));
+  const named = await walk([verbCard(settled(1, ["vread", "vwho"]), sameEn), ...others]);
+  check("a whole table read names no single form under its verdict", named.met.read > 0 && named.met.tableTag.length === 0,
+    JSON.stringify(named.met.tableTag));
   const paired = await walk([verbCard(settled(1, ["vread"])), ...others, ...pronouns]);
   check("then the forms are read with their pronunciation hidden", reading.met.read > 0 && reading.met.hidden === 6,
     JSON.stringify(reading.met));
