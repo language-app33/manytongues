@@ -11732,24 +11732,15 @@ const openPronounTables = async () => {
   await sleep(500);
   let order = host7.querySelector('[data-el="answer-order"]');
   for (let asked = 0; asked < 10 && !order; asked += 1) {
-    /* A question the learner marks themselves offers no "I don't know"
-       since 0.824: "Not all of it" or "I don't get it" moves it on, after
-       the tap is shown. */
-    const self = here(/Not all of it$/) || here(/I don['’]t get it$/);
-    if (self) {
-      click(self);
-      await sleep(900);
-      order = host7.querySelector('[data-el="answer-order"]');
-      continue;
-    }
-    const dunno = here(/^I don't know$/) || here(/^I don’t know$/);
+    /* The reading of a whole conversation has no "I don't know" since
+       0.824: "Not all of it" says the same, and moves on by itself. */
+    const dunno = here(/^I don't know$/) || here(/^I don’t know$/) || here(/^Not all of it$/);
     if (!dunno) break;
     click(dunno);
     await sleep(200);
     const onward = here(/^(Continue|Next)$/);
-    if (!onward) break;
-    click(onward);
-    await sleep(350);
+    if (onward) click(onward);
+    await sleep(onward ? 350 : 1200);
     order = host7.querySelector('[data-el="answer-order"]');
   }
 
@@ -15765,7 +15756,7 @@ const openPronounTables = async () => {
     !!q() && !!fixOf("unknown"), q() ? [...must(q(), "quality").querySelectorAll(".at-qfix")].map((x) => x.getAttribute("data-fix")).join(", ") : "(no Quality tab)");
   await openFix("unknown");
   const unknown = () => fixOf("unknown");
-  /* By word, not by sentence (0.826, the owner's 4a): each untaught word
+  /* By word, not by sentence (0.827, the owner's 4a): each untaught word
      once, the sentences using it under it, why, and its three steps. */
   const items = () => unknown() ? [...must(unknown(), "unknown").querySelectorAll(".at-qfixbody > .at-qrows > .at-qrow")] : [];
   const itemOf = (/** @type {RegExp} */ re) => items().find((x) => re.test(((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim())) || null;
@@ -15792,7 +15783,7 @@ const openPronounTables = async () => {
   check("Add your card puts the card in this module and changes nothing else",
     (added.card || {}).id === "kqwant" && JSON.stringify(added.touched) === '["decks"]' && (added.decks || []).join() === "dx,d1" && added.publish !== true,
     JSON.stringify({ id: (added.card || {}).id, touched: added.touched, decks: added.decks, publish: added.publish }));
-  /* And links the sentences it was found in (0.816, 0.826): unlinked, the
+  /* And links the sentences it was found in (0.816, 0.827): unlinked, the
      card was a word of the module no sentence practised. */
   const linkedTo = qualitySaves[adds + 1] || {};
   check("and links the sentence it was found in to it, and nothing else",
@@ -15800,7 +15791,7 @@ const openPronounTables = async () => {
     JSON.stringify({ id: (linkedTo.card || {}).id, touched: linkedTo.touched, uses: (linkedTo.card || {}).uses }));
   await openFix("unknown");
   /* Taught now, it stays with its first step ticked until its two new
-     sentences are written (0.826). */
+     sentences are written (0.827). */
   check("and the word stays, its first step ticked and its sentences to write",
     !!want() && stepsOf(want())[0].done && stepsOf(want()).slice(1).every((x) => !x.done && !!x.button && !x.button.disabled) &&
       /2 sentences still to write/.test(itemSays(want())),
@@ -15919,7 +15910,7 @@ const openPronounTables = async () => {
   r.unmount();
   host.remove();
   qualityTeacher = false;
-  /* The words begun here, kept on the device by module (0.826). */
+  /* The words begun here, kept on the device by module (0.827). */
   localStorage.removeItem("mt-following:d1");
   check("and nothing threw on the Quality tab's buttons", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }

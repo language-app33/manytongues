@@ -11310,7 +11310,8 @@ and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
 
-## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.826)
+<<<<<<< HEAD
+## Untaught words listed by word, with three steps; what counts as taught, said by kind (0.827)
 
 The owner saw a module's untaught suggestion list 33 sentences, most of
 them with nothing under them. Each did hold an untaught word, but one the
@@ -11345,3 +11346,21 @@ go. Losing the record only takes the word out early. A card made or added
 here is linked to every sentence (and conversation line) it was found in, a
 made one once it is saved. The module's own cards now always count as known,
 as they are after a change, which is what the rises check reads.
+=======
+## A verb box's English is also right with its subject (0.826)
+
+A learner was marked wrong for "She likes" and "You like" on بتحب, whose
+boxes said "Likes". The Arabic says who it is, so writing the subject is
+the right answer, not extra. `checkAnswer` now adds, for a box of the
+language's verb table whose English names no subject, the same English
+with that box's person in front and the verb agreeing (`withSubject`, in
+subject-english.ts: *she likes*, *you like*, *I am*, *they were*). The
+other person a word can be comes through the twins the trainer already
+marks against; a twin with no English of its own borrows the asked box's.
+Only the owner's chosen fix 1 of three: the card's own meaning and the
+"must / should" card (report 3) were left as content for the teacher.
+
+Doing so made "he likes" one letter from "she likes", which the typo rule
+would have passed. `checkEn` now never calls a swap of one person word
+for another (I, you, he, she, his, her …) a slip or a near miss.
+>>>>>>> origin/beta

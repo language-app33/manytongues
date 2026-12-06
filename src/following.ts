@@ -1,6 +1,6 @@
 /*
  * The words a teacher began teaching from a module's untaught suggestion
- * (0.826, the owner's 3a and 4a): Make a card or Add your card was tapped,
+ * (0.827, the owner's 3a and 4a): Make a card or Add your card was tapped,
  * and the word's two new sentences are not all written yet. Kept on this
  * device, by module, so the word stays in the suggestion with its steps
  * ticked once its card is in the module, until those sentences are

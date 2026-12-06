@@ -6746,10 +6746,10 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
       not is left out: following a suggestion must never lower it. */
   rises?: (id: string, forWord?: string, into?: { id: string; line?: number }) => boolean;
   /** A new word card in this module, the word already written, linked
-      to the sentences it was found in once saved (0.826). */
+      to the sentences it was found in once saved (0.827). */
   onMakeCard: (text: string, into: { id: string; line?: number }[]) => void;
   /** The teacher's own card for an untaught word, into this module, with
-      the sentences it was found in linked to it (0.826). */
+      the sentences it was found in linked to it (0.827). */
   onTeach: (id: string, word: string, into: { id: string; line?: number }[]) => void;
   /** A new sentence card in this module, already linked to the word. */
   onWriteSentence: (wordId: string) => void;
@@ -6825,7 +6825,7 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
   const rowsOf = (f: Quality["fixes"][number]) => {
     const ids = (f.cards || []).filter((id) => byId.has(id));
     if (UNTAUGHT_FIXES.includes(f.key)) {
-      /* By word, not by sentence (0.826, the owner's 4a): each word no
+      /* By word, not by sentence (0.827, the owner's 4a): each word no
          card teaches once, the sentences using it named under it, and its
          three steps — make the card or add the teacher's own, then two
          sentences with it (the owner's 3a), with why under the word (6a).
@@ -8321,7 +8321,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
        CardEditor's `locked`. How a card opens from a list, a deck, a
        report or a trial; Edit unlocks it in place. */
     locked?: boolean;
-    /* A word card made from the untaught suggestion (0.826): the sentences
+    /* A word card made from the untaught suggestion (0.827): the sentences
        it was found in, linked to it once it is saved, so they count for
        it as an added card's do. */
     linkInto?: { id: string; line?: number }[];
@@ -8853,11 +8853,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       /* A unit's words may come only from what the path has taught by
          then, so a word a later unit teaches reads as not taught (R15). */
       const onPath = isPathUnit(module) ? courseOfUnit(module.id) : null;
-      /* A deck in no course teaches only its own cards (0.826, the
+      /* A deck in no course teaches only its own cards (0.827, the
          owner's 5a), where it once counted every card of the teacher's.
          And the module's own cards always teach, as they are after a
          change too: a card being added counts for the sentences it is
-         offered under (0.826). */
+         offered under (0.827). */
       const taughtBy: TaughtBy = onPath ? "unit" : linked.size ? "course" : "deck";
       const known = (onPath
         ? countingFor(module.id, onPath)
@@ -8895,7 +8895,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   /* And the open deck's, with the links nobody has confirmed, which is
      slower and wanted on that page alone. */
   /* Moved on whenever a word is begun from the untaught suggestion, or
-     one is let go, so the open module is scored again (0.826). */
+     one is let go, so the open module is scored again (0.827). */
   const [followTick, setFollowTick] = useState(0);
   const openQuality: Quality | null = useMemo(() => {
     const d = openModule ? modules.find((x) => x.id === openModule) : null;
@@ -10430,7 +10430,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 moved.add(id);
               }
               /* And the sentences a word made from the untaught
-                 suggestion was found in, linked to it (0.826). */
+                 suggestion was found in, linked to it (0.827). */
               if (saved0 && saved0.id && !(editing.card && editing.card.id)) {
                 const into = editing.linkInto || [];
                 for (const sid of new Set(into.map((x) => x.id))) {
@@ -12378,7 +12378,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                     const after = qualityOf(d, false, [{ ...plan.card, decks: plan.decks }, ...(plan.sentence ? [plan.sentence] : [])]).score;
                     return after !== null && !!openQuality && openQuality.score !== null && after > openQuality.score;
                   }}
-                  /* Step 1 under an untaught word (0.826): the word is
+                  /* Step 1 under an untaught word (0.827): the word is
                      followed from then on, until its two sentences are
                      written; the card made is linked to the sentences
                      it was found in once it is saved. */
