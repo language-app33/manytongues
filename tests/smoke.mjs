@@ -4493,6 +4493,53 @@ check("no console errors during the session", errors.length === 0, errors.slice(
   check("and the next question is up, unanswered",
     !document.querySelector('[data-el="verdict"]') && !!document.querySelector('[data-el="leave-session"]'),
     `${shown} → ${count()}`);
+
+  /* ---- put away with a verdict up (0.826) ----
+     The answer is recorded and sent to the account as the app goes, and
+     coming back finds it still on screen. The trip to the account used to
+     be made a moment before the answer was recorded, so it carried
+     everything but that answer, or was not made at all. */
+  const sentLogs = /** @type {number[]} */ ([]);
+  const fetchBefore = anyGlobal.fetch;
+  anyWindow.fetch = anyGlobal.fetch = (/** @type {any} */ input, /** @type {any} */ opts = {}) => {
+    if (String(input).includes("/api/sync") && (opts.method || "GET") === "POST") {
+      const data = (JSON.parse(opts.body || "{}").data) || {};
+      sentLogs.push(Object.values(data.log || {}).reduce((/** @type {number} */ n, v) => n + (typeof v === "number" ? v : 0), 0));
+    }
+    return fetchBefore(input, opts);
+  };
+  /** @param {boolean} hidden */
+  const setHidden = (hidden) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    document.dispatchEvent(new w.Event("visibilitychange"));
+  };
+  const away = answered();
+  click(buttonNamed(/^I don't know$/));
+  await sleep(200);
+  setHidden(true);
+  await sleep(300);
+  check("putting the app away with a verdict up records that answer", answered() === away + 1, `${away} → ${answered()}`);
+  check("and sends it to the account then, with the answer in it",
+    sentLogs.length > 0 && sentLogs[sentLogs.length - 1] === away + 1, `sent ${JSON.stringify(sentLogs)}, on the device ${answered()}`);
+  setHidden(false);
+  await sleep(300);
+  check("coming back finds the answer still on screen", !!document.querySelector('[data-el="verdict"]'));
+  click(document.querySelector('[data-el="flag-button"]'));
+  await sleep(150);
+  const flagText = document.body.textContent || "";
+  check("where nothing may change what was saved: not \"should have been accepted\" or \"too easy\"",
+    !/My answer should have been accepted|This was too easy/.test(flagText) && /Something else/.test(flagText));
+  click(buttonNamed(/Back to the question/));
+  await sleep(150);
+  click(document.querySelector('[data-el="continue-button"]'));
+  await sleep(1200);
+  check("and Continue then moves on without marking it twice",
+    answered() === away + 1 && !document.querySelector('[data-el="verdict"]'), `${away} → ${answered()}`);
+  delete (/** @type {any} */ (document)).visibilityState;
+  delete (/** @type {any} */ (document)).hidden;
+  anyWindow.fetch = anyGlobal.fetch = fetchBefore;
+
   click(document.querySelector('[data-el="leave-session"]'));
   await sleep(150);
   click(buttonNamed(/^Leave$/));

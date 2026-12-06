@@ -11309,3 +11309,22 @@ teaches and the learner has not learnt is underlined in the sentence instead,
 and a tap shows its card (7); before answering that tap leans the way putting
 back the harakat does, a near miss (8b). The cost: such a sentence can come
 before that word is learnt, which 0.820 prevented. Forms are unchanged (2c).
+
+## Put away with a verdict up: settled, sent, and still on screen (0.826)
+
+The owner's 1c and 2a, from their report that coming back to the app moved
+them on and looked as if the answer had been lost. Measured first on the
+built app (emulated iPhone, `visibilitychange` simulated): the answer was
+written to the device at once in every case, but the sync's own
+`visibilitychange` listener was registered before `awayGrade`'s and so ran
+first, sending the document without that answer (or nothing, when it was
+the only thing owed). The sync's handler is now `sendAway`, a ref called by
+the one put-away listener after `awayGrade` has settled and written.
+
+Brought back, the screen no longer advances: the verdict stays up and
+Continue moves on (`settle` returns null for a question already settled, so
+it is not marked twice). `keptFor` names the question and place settled
+while away, and on it the flag kinds with `fixes` or `lifts` are left out,
+since they could change only the screen and not what was saved. 0.771's
+alternative, marking on return, is still not taken, for the reason given
+there: a page killed in the background never returns.

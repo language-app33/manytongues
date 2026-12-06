@@ -11260,8 +11260,10 @@ export function noCardsYet(courseCount: number) {
  * and the interval follows from that. All that's left is a quiet way to
  * say the check got it wrong, or that something about the item is off.
  */
-function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue }: {
+function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, kept }: {
   ok?: boolean;
+  /* Already saved while the app was away: nothing here may change it. */
+  kept?: boolean;
   overridden?: boolean;
   onOverride: () => void;
   onFlag: (kind: FlagKind, note?: string) => void;
@@ -11336,7 +11338,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue }
         <ReportScreen
           title="Flag a problem"
           backLabel="Back to the question"
-          options={FLAG_KINDS.map((k) => ({
+          options={(kept ? FLAG_KINDS.filter((k) => !k.fixes && !k.lifts) : FLAG_KINDS).map((k) => ({
             ...k,
             /* Said only where it is true: on a right answer, or one
                already overturned, there is nothing to count. */
@@ -12936,19 +12938,22 @@ export default function ArabicTrainer() {
    * for a few minutes from now may never fire. Nothing is lost if this
    * trip is cut short, because everything is on this device already; it
    * goes with the next launch instead.
+   *
+   * Called by the one listener for the app being put away, further down,
+   * and only after the answer on screen has been settled there (0.826).
+   * It had a listener of its own, set before that one and so heard first:
+   * it sent the account everything but the answer just given, or nothing
+   * at all when that answer was the only thing owed, and the answer went
+   * minutes later with the next trip.
    */
-  useEffect(() => {
-    const away = () => {
-      if (document.visibilityState !== "hidden" || !owed.current) return;
-      if (syncTimer.current) {
-        clearTimeout(syncTimer.current);
-        syncTimer.current = null;
-      }
-      runSyncRef.current();
-    };
-    document.addEventListener("visibilitychange", away);
-    return () => document.removeEventListener("visibilitychange", away);
-  }, []);
+  const sendAway = useRef(() => {
+    if (document.visibilityState !== "hidden" || !owed.current) return;
+    if (syncTimer.current) {
+      clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+    }
+    runSyncRef.current();
+  });
 
   /* A trip still waiting when the app goes is not this app's to make. */
   useEffect(
@@ -16735,9 +16740,12 @@ export default function ArabicTrainer() {
 
   /*
    * Put away with a verdict up: settled at once, since a phone often never
-   * brings the page back (0.771). Brought back, the question is behind
-   * the learner and the next one is up, as Continue would have left it.
-   * The latest settle and write, through a ref: the listener is set once.
+   * brings the page back (0.771), and then sent to the account (0.826).
+   * Brought back, the answer is still on screen, as it was left, with
+   * Continue to move on (0.826, the owner's 1c). It used to be the next
+   * question, which took away the right answer the learner may have been
+   * reading and looked as if the answer had been dropped. The latest
+   * settle and write, through a ref: the listener is set once.
    */
   /* Both marks are for the question on screen and nothing after it. A new
      session can deal the very same question object at the same place, so
@@ -16749,17 +16757,25 @@ export default function ArabicTrainer() {
     continuedAt.current = null;
   }, [qi, exercise, sessionStart]);
   const awayGrade = useRef<() => void>(() => {});
+  /* The answer on screen was settled while the app was away: the verdict
+     stays up, but nothing on it can change what was saved, so the two
+     kinds of flag that would ("My answer should have been accepted",
+     "This was too easy") are left off it. Named by question and place,
+     as the marks above are, so it is true of this screen only. */
+  const [keptFor, setKeptFor] = useState<{ q: Question; at: number } | null>(null);
+  const keptAway = !!keptFor && keptFor.q === exercise && keptFor.at === qi;
   awayGrade.current = () => {
-    if (document.visibilityState === "hidden") {
-      if (settle()) void writeNow();
-    } else if (exercise && settledHere() && !continuedHere()) {
-      continuedAt.current = { q: exercise, at: qi };
-      setQi((i) => i + 1);
-      resetExercise();
+    if (document.visibilityState !== "hidden") return;
+    if (settle()) {
+      if (exercise) setKeptFor({ q: exercise, at: qi });
+      void writeNow();
     }
   };
   useEffect(() => {
-    const on = () => awayGrade.current();
+    const on = () => {
+      awayGrade.current();
+      sendAway.current();
+    };
     document.addEventListener("visibilitychange", on);
     window.addEventListener("pagehide", on);
     return () => {
@@ -18619,6 +18635,7 @@ export default function ArabicTrainer() {
                         onOverride={() => setOverridden(true)}
                         onFlag={flagCurrent}
                         onContinue={applyGrade}
+                        kept={keptAway}
                       />
                     </>
                   ) : (

@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.826 — 6 December 2026
+
+**Putting the app away mid-practice no longer skips the answer you were
+reading, and that answer reaches your account straight away.**
+
+For learners:
+
+- Answer a question, put the app away (or switch to another app), come
+  back: the answer and its verdict are still on screen, as you left them,
+  and Continue takes you on. Before, you came back to the next question,
+  so the right answer you were reading was gone and it looked as if the
+  answer had not been kept. It always was kept on the phone, and still is,
+  the moment the app goes away.
+- On that screen, Flag a problem offers "The card's data is incorrect" and
+  "Something else" only: the answer is already saved, so "My answer
+  should have been accepted" and "This was too easy" can no longer change
+  it. (They could not before either: the answer was saved as it stood.)
+- The answer is also sent to your account as the app goes away, so your
+  other devices and your teacher see it at once. The app has always sent
+  your progress at that moment, but a split second before recording the
+  answer on screen, so that one answer waited for the next send: a few
+  minutes into practising, the end of the session, or the next launch.
+
 ## 0.825 — 6 December 2026
 
 **"Which word is missing?" shows one meaning of the phrase, not all of
