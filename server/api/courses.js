@@ -66,6 +66,12 @@ const MODULE_LOCKS = false;
 
 const STORE = "arabic-courses";
 const MAX_CLIP_BYTES = 1024 * 1024;
+/* A text's song (0.843), stored as a recording is but asked for by name:
+   an MP3 or M4A of up to 8 MiB is 11,184,811 characters of base64, and the
+   whole request must stay under the 12 MiB the server reads. Recordings
+   keep their own, smaller limit; this one applies only when the request
+   says it is a song. */
+const MAX_SONG_CHARS = 11_300_000;
 /* An image, as the data URL the editor sends. The editor shrinks a photo
    to a long side of 1024 pixels before it leaves the device, which puts an
    ordinary one at a few hundred kilobytes; this leaves room for a detailed
@@ -187,6 +193,9 @@ function makeHandle(displayName, taken) {
  * left its lines' recordings on the disk with nothing pointing at them.
  * One answer, read by both.
  */
+/** A text's song, as the list of its one hash (0.843). @param {Record<string, any>} card */
+const songsOfOne = (card) =>
+  card && card.song && Array.isArray(card.song.clips) ? card.song.clips.filter((/** @type {unknown} */ h) => typeof h === "string") : [];
 /** @param {Record<string, any>} card */
 const clipsOfOne = (card) => [
   ...formsOf(card).flatMap((/** @type {Record<string, any>} */ f) => [
@@ -207,6 +216,9 @@ const clipsOfOne = (card) => [
     ...(ln.clips || []),
     ...(ln.slowClips || []),
   ]),
+  /* And a text's song (0.843), which is stored as a recording is: backups,
+     exports, "what is missing" and clearing then carry it as one. */
+  ...songsOfOne(card),
 ];
 /* And the ones its unpublished changes hold, which are as much the card's
    as the published version's: a recording made while editing a published
@@ -217,6 +229,28 @@ const clipsOfCard = (card) => [
   ...clipsOfOne(card),
   ...(card && card.pending ? clipsOfOne(withVersion(card, card.pending.card)) : []),
 ];
+/* The songs among them (0.843), published or waiting to be: a backup or an
+   export takes each in a chunk of its own, since one is megabytes. */
+/** @param {Record<string, any>} card */
+const songsOfCard = (card) => [
+  ...songsOfOne(card),
+  ...(card && card.pending ? songsOfOne(withVersion(card, card.pending.card)) : []),
+];
+/*
+ * A text's song as stored (0.843): one hash, a name on one line of at most
+ * eighty characters, and its length in seconds, a tenth at a time, from one
+ * to an hour. Anything else is no song at all.
+ */
+/** @param {unknown} song */
+const songKept = (song) => {
+  if (!song || typeof song !== "object") return undefined;
+  const s = /** @type {Record<string, any>} */ (song);
+  const [hash] = clipList(s.clips);
+  const secs = typeof s.secs === "number" && Number.isFinite(s.secs) ? s.secs : NaN;
+  if (!hash || !(secs > 0)) return undefined;
+  const name = (typeof s.name === "string" ? s.name : "").replace(/\s+/g, " ").trim().slice(0, 80).trim() || "Song";
+  return { clips: [hash], name, secs: Math.min(3600, Math.max(1, Math.round(secs * 10) / 10)) };
+};
 
 /*
  * Which of these recordings the server does not hold.
@@ -352,6 +386,8 @@ const VERSIONED_KEYS = [
   "name", "category", "person", "enIs", "enAsk", "clue", "examples", "capitals",
   "splitFrom", "together", "note", "sentence", "drill", "forms", "uses",
   "speakers", "you", "sceneKind", "lines",
+  /* A text's song (0.843): a version's, so students get it on Publish. */
+  "song",
 ];
 /** The header: shared by both versions, applied at once. Decks are the
     third, and live in the decks rather than on the card. */
@@ -2074,7 +2110,9 @@ async function restoreOne(store, key, value, ctx) {
   const isText = kind === "clip" || kind === "image" || kind === "progress" || kind === "paudio";
   const payload = isText ? String(value == null ? "" : value) : JSON.stringify(value);
   if (!payload || payload === "null" || payload === "undefined") return { outcome: "skipped", why: "empty" };
-  const cap = kind === "progress" || kind === "paudio" ? SYNC_MAX_BYTES : 4 * 1024 * 1024;
+  /* A recording may be a text's song (0.843), which can be bigger than
+     anything else restored; every other kind keeps its cap. */
+  const cap = kind === "progress" || kind === "paudio" ? SYNC_MAX_BYTES : kind === "clip" ? MAX_SONG_CHARS : 4 * 1024 * 1024;
   if (Buffer.byteLength(payload, "utf8") > cap) return { outcome: "skipped", why: "too-large" };
   const obj = !isText && value && typeof value === "object" && !Array.isArray(value) ? value : null;
 
@@ -3939,6 +3977,10 @@ async function handle(req) {
              because this object is spread over the card as it stood and a
              text turned back into a conversation must stop being a text. */
           sceneKind: isDialog(card) && isText(card) ? TEXT : undefined,
+          /* A text's song (0.843), and only a text's. Undefined rather than
+             left out, for the reason just above: a text saved without its
+             song, or one that stops being a text, loses it. */
+          song: isDialog(card) && isText(card) ? songKept(card.song) : undefined,
           lines: Array.isArray(card.lines)
             ? card.lines.slice(0, 12).map((/** @type {Record<string, any>} */ ln) => ({
                 /* What this turn is called, for as long as anything points
@@ -4258,10 +4300,12 @@ async function handle(req) {
                 speakers: [],
                 you: null,
                 lines: lines.map((/** @type {Record<string, any>} */ l) => ({ ...l, who: 0 })),
+                /* A text's song is what was sent: a song is a text's alone (0.843). */
+                song: songKept(sent.song),
               }
-            : { sentence: false, sceneKind: undefined, lines };
+            : { sentence: false, sceneKind: undefined, song: undefined, lines };
         }
-        return { sentence: isSentence(was), speakers: [], you: null, lines: [], sceneKind: undefined };
+        return { sentence: isSentence(was), speakers: [], you: null, lines: [], sceneKind: undefined, song: undefined };
       }
 
       /* A turn's cast, each entry narrowed to a blank's name and a
@@ -6476,7 +6520,10 @@ async function handle(req) {
       };
       batch("deck", moduleIds.map(K.deck), 40);
       batch("card", cards.map((c) => K.card(c.id)), 25);
-      batch("clip", clips.map(K.clip), 3);
+      /* A song in a chunk of its own (0.843), as in a backup. */
+      const songs = new Set(cards.flatMap(songsOfCard));
+      batch("clip", clips.filter((h) => !songs.has(h)).map(K.clip), 3);
+      batch("clip", clips.filter((h) => songs.has(h)).map(K.clip), 1);
       batch("image", images.map(K.image), 2);
 
       return json({
@@ -6538,7 +6585,11 @@ async function handle(req) {
       const hash = String(body.hash || "");
       const data = String(body.data || "");
       if (!/^[a-f0-9]{64}$/.test(hash)) return json({ error: "bad-hash" }, 400);
-      if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
+      /* A text's song (0.843) is asked for by name and may be bigger; it
+         must be audio, since it is played as it is stored. */
+      if (body.song === true) {
+        if (!data || data.length > MAX_SONG_CHARS || !data.startsWith("data:audio/")) return json({ error: "bad-song" }, 400);
+      } else if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
       const existing = await store.get(K.clip(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
       await store.set(K.clip(hash), data);
@@ -7047,7 +7098,11 @@ async function handle(req) {
           });
         }
         batch("slug", slugNames.map(K.slug), 100);
-        batch("clip", clipHashes.map(K.clip), 3);
+        /* A song is megabytes (0.843), so each goes in a chunk of its own;
+           every other recording three to a chunk, as before. */
+        const songHashes = new Set(cards.filter(Boolean).flatMap(songsOfCard));
+        batch("clip", clipHashes.filter((h) => !songHashes.has(h)).map(K.clip), 3);
+        batch("clip", clipHashes.filter((h) => songHashes.has(h)).map(K.clip), 1);
         batch("image", imageHashes.map(K.image), 2);
 
         /* How many bytes each kind takes as stored (0.584), so the backup
