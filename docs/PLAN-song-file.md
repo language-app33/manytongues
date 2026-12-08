@@ -843,7 +843,7 @@ and `README.md` only if it lists card fields or server actions that you changed.
 Keep this section current. Tick a release only when it is on `origin/beta` (or, if
 your session cannot push there, say which branch holds it).
 
-- [ ] Release 1: a text can carry its song. Release number: 0.843. Commit: (being checked)
+- [x] Release 1: a text can carry its song. Release number: 0.843. Commit: f0a081e2 (on origin/beta)
 - [ ] Release 2: the words follow the music. Release number: … Commit: …
 
 **Not built, and why** (anything dropped under rule 5 of section 2):
