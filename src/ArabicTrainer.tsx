@@ -7075,6 +7075,13 @@ function withReadThroughs(list: any[], items: Item[], settings: Settings) {
        is shown with its meaning and pronunciation before its first
        question, and the whole text is what is read at the end. */
     if (card && isText(card)) {
+      /* And a text nobody has met is first read whole, with its meaning,
+         before its first sentence (0.836, the owner's 9b, stage one): the
+         sentences are easier to learn knowing what they belong to. */
+      if (!seen.has(card.id)) {
+        seen.add(card.id);
+        if (sceneUnmet(card, settings)) out.push({ id: card.id, subId: null, type: "dlgread" });
+      }
       const line = ex.subId ? linesOf(card).find((l) => l.id === ex.subId) : null;
       if (line && !seen.has(line.id)) {
         seen.add(line.id);
@@ -15295,6 +15302,10 @@ export default function ArabicTrainer() {
   const whole = !!dialog && !!spec && (!!spec.intro || spec.answerMode === "self");
   /* One sentence of a text, shown before its first question. */
   const sentenceMet = !!dialog && isText(dialog) && !!spec && !!spec.intro && at !== null;
+  /* A whole text, met before its first sentence (0.836): shown with its
+     meaning, nothing waiting behind a tap — this is the one look at what
+     the sentences belong to. */
+  const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
   /*
    * The few answers on offer, for whichever question offers a few.
    *
@@ -15687,7 +15698,7 @@ export default function ArabicTrainer() {
      shows (0.794). Nothing when there is nothing behind one: a course with
      no translation, or a scene written without its English. */
   const sceneTapHint = (() => {
-    if (!dialog || !whole) return "";
+    if (!dialog || !whole || wholeFirst) return "";
     const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
     const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
     const lat = shown.some((l) => l && l.lat);
@@ -17967,8 +17978,13 @@ export default function ArabicTrainer() {
                                taps on it (0.794, 0.797): taken when they
                                are needed rather than given, which is a
                                thing worth doing rather than a failure. */
-                            stages={whole ? lineStages : null}
-                            onStage={whole ? stageSome : null}
+                            stages={whole && !wholeFirst ? lineStages : null}
+                            onStage={whole && !wholeFirst ? stageSome : null}
+                            /* The whole text met first shows what it means
+                               at once; how it sounds stays where the
+                               sentence's own read-through puts it. */
+                            meanings={wholeFirst}
+                            said={false}
                           />
                         </>
                       )

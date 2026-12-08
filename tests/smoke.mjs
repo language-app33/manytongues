@@ -15381,6 +15381,58 @@ const openPronounTables = async () => {
         word(last) ? word(last).value : "(no box)");
       click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
       await sleep(300);
+      /* A text into cards (0.836): pasted, cut into lines, checked, published. */
+      await reopen();
+      click(adding() ? [...(/** @type {any} */ (adding())).querySelectorAll('[role="tab"]')].find((t) => /^A text$/.test((t.textContent || "").trim())) || null : null);
+      await sleep(200);
+      const putArea = (/** @type {any} */ el, /** @type {string} */ v) => {
+        const setter = must(Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value"), "the textarea value descriptor").set;
+        must(setter, "the textarea value setter").call(el, v);
+        el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      };
+      put(/** @type {any} */ ((adding() || document).querySelector('input[aria-label="Name"]')), "Coffee song");
+      putArea(/** @type {any} */ ((adding() || document).querySelector('[data-el="text-paste"]')), "قهوة حلوة\nشاي سخن\nمي باردة");
+      await sleep(150);
+      const checkBtn = () => [...((adding() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Check$/.test((b.textContent || "").trim()));
+      check("the A text tab asks for a name and the text, and its Check is ready once both are written",
+        !!checkBtn() && !(/** @type {any} */ (checkBtn())).disabled, checkBtn() ? "disabled" : "(no Check)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const textScr = () => [...document.querySelectorAll(".at-screen")].find((sc) =>
+        /^Check your text$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
+      const publishBtn = () => /** @type {any} */ ([...((textScr() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Publish$/.test((b.textContent || "").trim())));
+      const textSum = () => (((textScr() || document).querySelector('[data-el="text-sum"]') || {}).textContent || "");
+      check("Check cuts it into three lines, says 1 text · 3 lines, and Publish waits for the meanings",
+        !!textScr() && (textScr() || document).querySelectorAll('[data-el="text-line"]').length === 3 &&
+          /^1 text · 3 lines · \d+ new words?$/.test(textSum()) && !!publishBtn() && publishBtn().disabled &&
+          !!(textScr() || document).querySelector('[data-el="text-needs"]'),
+        `${textScr() ? (textScr() || document).querySelectorAll('[data-el="text-line"]').length : "(no screen)"} · ${textSum()}`);
+      for (const box of [...((textScr() || document).querySelectorAll('input[placeholder="What it means"]'))]) put(box, "meaning");
+      await sleep(200);
+      check("with every meaning written, Publish is ready",
+        !!publishBtn() && !publishBtn().disabled && !(textScr() || document).querySelector('[data-el="text-needs"]'), textSum());
+      click(textScr() ? /** @type {any} */ (textScr()).querySelector('[aria-label="Back to the text"]') : null);
+      await sleep(200);
+      check("and going back keeps the text on this device",
+        [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
+          /Coffee song/.test(localStorage.getItem(localStorage.key(i) || "") || "") && /meaning/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
+        "(nothing kept)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const savesBefore = savedCards.length;
+      takeSaves = true;
+      click(publishBtn() || null);
+      await sleep(1200);
+      takeSaves = false;
+      const made = savedCards.slice(savesBefore);
+      const kinds = made.map((c) => (c.sceneKind === "text" ? "text" : c.sentence ? "line" : "word"));
+      const firstLine = made.find((c) => c.sentence);
+      const theText = made.find((c) => c.sceneKind === "text");
+      check("Publish saves the new words, then the three lines, then one text whose lines are picked from them",
+        kinds.length >= 5 && kinds.slice(-4).join(",") === "line,line,line,text" &&
+          kinds.slice(0, -4).every((k) => k === "word") &&
+          !!theText && !!firstLine && theText.lines.length === 3 && theText.lines[0].from === firstLine.id && !textScr(),
+        kinds.join(","));
     }
     click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);

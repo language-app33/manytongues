@@ -1356,3 +1356,15 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-plainoffer b { color: var(--brass); font-size:14px; }
 .at-plainoffer p { margin:0; font-size:14px; color: var(--muted); }
 .at-plainofferacts { display:flex; flex-wrap:wrap; gap: var(--s2); justify-content:flex-end; }
+/* A text into cards (0.836): the pasted text, then each of its lines and
+   each new word as a box like a row of the list, a struck-out word dimmed
+   in its place, and the times a repeated line is sung beside it. */
+.at-textpaste { width:100%; min-height:180px; resize:vertical; font-size:18px; line-height:1.6; }
+.at-textlines, .at-textwords { display:flex; flex-direction:column; gap: var(--s3); }
+.at-textline, .at-textword { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised);
+  padding:10px; display:flex; flex-direction:column; gap: var(--s2); min-width:0; }
+.at-textword.off { opacity:.55; }
+.at-textword.off .at-addword { text-decoration:line-through; }
+.at-texttimes { flex-shrink:0; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
+.at-textseen { display:flex; align-items:center; justify-content:space-between; gap: var(--s2); flex-wrap:wrap; }
+.at-textseen > p { margin:0; }

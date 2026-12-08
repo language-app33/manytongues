@@ -254,6 +254,7 @@ const PLACES: Record<string, [string, string]> = {
   ClipDrop: [TEACH, "Editing a card · making a recording · dropping files"],
   ImageScreen: [TEACH, "Editing a card · adding a picture"],
   AddCardsScreen: [TEACH, "Add cards · a list of new cards, checked and published"],
+  TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],
   QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],
   InviteClass: [TEACH, "A course's People · Invite your class"],
   FirstStepsBlock: [TEACH, "Teaching's Home · first steps for a new teacher"],
