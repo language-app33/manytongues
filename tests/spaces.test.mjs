@@ -312,6 +312,8 @@ const PLACED = {
     "admin-remove-member", "admin-suspend-app", "admin-lift-app",
     /* 0.696: word sets shared with a space, tried in word-sets.test.mjs. */
     "space-word-sets", "share-word-set",
+    /* 0.835: a screenshot of a report, for whoever may read the report. */
+    "report-shot",
   ],
   own: [
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",
@@ -1071,4 +1073,44 @@ test("My space is deleted: every personal deck and card, and nothing of a space'
   assert.ok(await store.get(`card:${main.card.id}`, { type: "text" }), "the space's card went too");
   /* And a second run finds nothing left. */
   assert.equal(await retireMySpace(), 0);
+});
+
+/*
+ * Screenshots on a report (0.835): kept beside it, read by the same people
+ * who read the report and nobody else, and gone when it goes.
+ */
+test("a report's screenshots reach whoever reads it, and go with it (0.835)", async () => {
+  const c = await another("report-shots");
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const base = { kind: "data", cardId: "no-such-card", exercise: "ar2en", language: "ar-PS", prompt: "x" };
+  assert.equal((await api("report-flag", { key: c.student.key, body: { ...base, shots: ["data:text/html;base64,PGI+"] } })).status, 400, "only pictures");
+  assert.equal((await api("report-flag", { key: c.student.key, body: { ...base, shots: [png, png, png, png] } })).status, 400, "at most three");
+  const sent = await api("report-flag", {
+    key: c.student.key,
+    body: { ...base, shots: [png, png], details: { steps: "23:40 Learning", nonsense: "dropped" } },
+  });
+  assert.equal(sent.status, 200);
+  const id = sent.json.id;
+  const shot = (/** @type {string} */ key, /** @type {number} */ n, of = "flag", rid = id) =>
+    api("report-shot", { key, params: { of, id: rid, n: String(n) } });
+
+  const listed = (await api("admin-all-reports", { key: admin.key })).json.flags.find((/** @type {any} */ f) => f.id === id);
+  assert.equal(listed.shots, 2, "the report says how many, not the pictures themselves");
+  assert.deepEqual(listed.details, { steps: "23:40 Learning" }, "only the details the app sends");
+  assert.ok(listed.device !== undefined, "and the device, as feedback has it");
+
+  assert.equal((await shot(c.lead.key, 1)).json.data, png, "the space admin reads it");
+  assert.equal((await shot(admin.key, 0)).json.data, png, "and the App admin");
+  assert.equal((await shot(c.student.key, 0)).status, 404, "not the learner who sent it");
+  assert.equal((await shot(c.lead.key, 2)).status, 404, "nothing past what was sent");
+
+  const fb = await api("send-feedback", { key: c.student.key, body: { kind: "broken", note: "It froze", shots: [png] } });
+  assert.equal(fb.status, 200);
+  assert.equal((await shot(c.lead.key, 0, "feedback", fb.json.id)).status, 404, "feedback is the App admin's alone");
+  assert.equal((await shot(admin.key, 0, "feedback", fb.json.id)).json.data, png);
+
+  await api("admin-delete-flags", { key: c.lead.key, body: { flagIds: [id] } });
+  assert.equal((await shot(admin.key, 0)).status, 404, "dismissed, the report takes its pictures with it");
+  await api("admin-delete-feedback", { key: admin.key, body: { ids: [fb.json.id] } });
+  assert.equal((await shot(admin.key, 0, "feedback", fb.json.id)).status, 404);
 });

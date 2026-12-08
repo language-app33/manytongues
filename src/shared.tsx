@@ -8,6 +8,7 @@
 import { descriptionAsked, storedDescription } from "./description.ts";
 import { modulesForSystem } from "./number-modules.ts";
 import { installHow } from "./install-steps.ts";
+import { noteError, noteStep } from "./report-trail.ts";
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Card, Course, Module, ExerciseState, FlagKind, Form, Item, Lang, LangId, Millis, Parked } from "./types.ts";
 import { formsOf, leadOf, wordOf } from "./cards.ts";
@@ -382,6 +383,7 @@ function ClipRow({ hash, label, index, onRemove, load }: {
     } catch (e) {
       setState("idle");
       setError("Couldn't play that");
+      noteError("recording would not play");
     }
   }
 
@@ -2081,7 +2083,10 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
       };
       /* A clip that cannot be decoded used to leave the button on "playing"
          for good; now it reads as missing, which is what it is. */
-      el.onerror = () => setState("missing");
+      el.onerror = () => {
+        noteError("recording would not play (missing)");
+        setState("missing");
+      };
       try {
         await el.play();
         setState("playing");
@@ -5415,6 +5420,12 @@ export function Screen({ title, onBack, action, actionBelow, children, footer, b
   const elRef: React.MutableRefObject<HTMLDivElement | null> = useRef(null);
   const self: React.MutableRefObject<{ ref: React.MutableRefObject<HTMLDivElement | null> }> = useRef({ ref: elRef });
   const host = useAppHost();
+  /* Each screen opened is a step a report can tell (0.835): its name only,
+     and "a screen" where the title is the card's own words. */
+  const stepName = typeof title === "string" ? title : "a screen";
+  useEffect(() => {
+    noteStep(stepName);
+  }, [stepName]);
   /* What had the focus when the screen was asked for — the button that
      opened it, usually. Read while drawing, before anything inside the
      screen can take the focus, and given it back when the screen closes

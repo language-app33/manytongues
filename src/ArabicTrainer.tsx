@@ -328,6 +328,9 @@ import { holdReach, isUnreachable, releaseReach, showReach, updateReach } from "
 import { knownMissing as knownMissingAt, MISSING_CLIPS, MISSING_FOR_MS, pictureData } from "./pictures.ts";
 import { CARD_OUTBOX, drainOutbox, isTransient, keep as keepPending, waiting as waitingToSend, watchOutbox } from "./outbox.ts";
 import { sendWaitingCards } from "./send-waiting.ts";
+import { heldShots, holdShots, releaseShots } from "./report-shots.ts";
+import { ShotPicker } from "./report-shots-ui.tsx";
+import { errorsNow, localText, marksText, noteStep, stepsNow } from "./report-trail.ts";
 import { heldCounts, watchHeld } from "./held-media.ts";
 import {
   ORDER_SEP,
@@ -11336,11 +11339,13 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
   kept?: boolean;
   overridden?: boolean;
   onOverride: () => void;
-  onFlag: (kind: FlagKind, note?: string) => void;
+  onFlag: (kind: FlagKind, note?: string, shots?: string[]) => void;
   flagged?: boolean;
   onContinue: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  /* Screenshots picked from the phone's photos (0.835), shrunk. */
+  const [shots, setShots] = useState<string[]>([]);
   /* Which of the four is being reported, and what the learner said about
      it. Picking does not send: Send does. */
   const [picked, setPicked] = useState<FlagKind | null>(null);
@@ -11350,6 +11355,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
     setOpen(false);
     setPicked(null);
     setNote("");
+    setShots([]);
   }
 
   const chosen = FLAG_KINDS.find((k) => k.key === picked);
@@ -11362,7 +11368,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
   function send() {
     if (!chosen || !ready) return;
     if (chosen.fixes && !ok && !overridden) onOverride();
-    onFlag(chosen.key, note.trim());
+    onFlag(chosen.key, note.trim(), shots);
     close();
   }
 
@@ -11421,6 +11427,8 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
           needsNote={needsNote}
           ready={ready}
           placeholder="The recording plays the wrong word…"
+          shots={shots}
+          onShots={setShots}
           onClose={close}
           onSend={send}
         />
@@ -11436,7 +11444,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
  * with the four kinds of problem with a card; Share feedback in the You
  * menu (0.552) uses it with its two, so the two read and work the same.
  */
-function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote, needsNote, ready, placeholder, onClose, onSend }: {
+function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote, needsNote, ready, placeholder, shots, onShots, onClose, onSend }: {
   title: string;
   backLabel: string;
   options: { key: string; title: string; what: string; does?: string }[];
@@ -11447,6 +11455,9 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
   needsNote: boolean;
   ready: boolean;
   placeholder: string;
+  /* Screenshots from the phone's photos (0.835), for either kind of report. */
+  shots: string[];
+  onShots: (next: string[]) => void;
   onClose: () => void;
   onSend: () => void;
 }) {
@@ -11606,6 +11617,7 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
             onChange={(e) => onNote(e.target.value)}
           />
         </div>
+        <ShotPicker shots={shots} onChange={onShots} />
       </div>
     </Screen>
   );
@@ -11618,10 +11630,11 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
  */
 function FeedbackScreen({ onClose, onSend }: {
   onClose: () => void;
-  onSend: (kind: FeedbackKind, note: string) => void;
+  onSend: (kind: FeedbackKind, note: string, shots: string[]) => void;
 }) {
   const [picked, setPicked] = useState<FeedbackKind | null>(null);
   const [note, setNote] = useState("");
+  const [shots, setShots] = useState<string[]>([]);
   const ready = !!picked && !!note.trim();
   return (
     <ReportScreen
@@ -11635,10 +11648,12 @@ function FeedbackScreen({ onClose, onSend }: {
       needsNote
       ready={ready}
       placeholder={picked === "idea" ? "It would help if…" : "When I tap…, nothing happens"}
+      shots={shots}
+      onShots={setShots}
       onClose={onClose}
       onSend={() => {
         if (!picked || !ready) return;
-        onSend(picked, note.trim());
+        onSend(picked, note.trim(), shots);
         onClose();
       }}
     />
@@ -13095,13 +13110,21 @@ export default function ArabicTrainer() {
     if (!account || isOffline()) return;
     API.setKey(account.key);
     const { sent, left } = await drainOutbox(FLAG_OUTBOX, async (body) => {
+      /* Its screenshots wait in a store of their own, named here (0.835):
+         put back on the report as it goes, and let go once it has gone or
+         been refused. */
+      const { shotsHeld = "", ...report } = body as API.FlagReport & { shotsHeld?: string };
       try {
-        await API.reportFlag(body as API.FlagReport);
+        const shots = await heldShots(shotsHeld);
+        await API.reportFlag(shots.length ? { ...report, shots } : report);
+        void releaseShots(shotsHeld);
         return "sent";
       } catch (e) {
         /* A server error or a gateway's page is the server not having
            answered yet: wait for it (0.580). */
-        return isTransient(String((e && (e as Error).message) || e)) ? "keep" : "drop";
+        const keep = isTransient(String((e && (e as Error).message) || e));
+        if (!keep) void releaseShots(shotsHeld);
+        return keep ? "keep" : "drop";
       }
     });
     setToSend(left);
@@ -15030,6 +15053,17 @@ export default function ArabicTrainer() {
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
+  /* Where they are, as a step a report can tell (0.835): the space and
+     tab, or which question of a session and whether its answer is up.
+     Screens opened over these note themselves (Screen). */
+  const stepHere = session
+    ? exercise
+      ? `Practice: question ${qi + 1} of ${session.exercises.length}${checked ? ", answered" : ""}`
+      : "Practice: end of session"
+    : `${SPACE_LABEL[space] || space}${tab ? ` · ${tab}` : ""}`;
+  useEffect(() => {
+    noteStep(stepHere);
+  }, [stepHere]);
   /* The card on Home turns once per finished session (0.664): the end
      screen is the moment a session is finished, whether it ran its course,
      ran out of time or was all answered. A trial is a teacher's look at one
@@ -16428,7 +16462,7 @@ export default function ArabicTrainer() {
     return out;
   }
 
-  function flagCurrent(kind: FlagKind, note?: string) {
+  function flagCurrent(kind: FlagKind, note?: string, shots: string[] = []) {
     if (!parentItem || !exercise) return;
     const said = String(note || "").slice(0, FLAG_NOTE_MAX);
     setFlaggedNow(true);
@@ -16524,7 +16558,11 @@ export default function ArabicTrainer() {
          report said only أربع أخوات, and "sisters every time" turns on
          whether sisters was the only noun to hand. */
       ...reportExtras(),
+      /* What tells where it came from (0.835), and how this card had gone
+         for them. */
+      details: reportDetails(true),
     };
+    const withShots: API.FlagReport = shots.length ? { ...report, shots } : report;
 
     /*
      * Offline, it waits rather than being dropped.
@@ -16538,19 +16576,26 @@ export default function ArabicTrainer() {
      */
     /* Kept to send later, or said plainly that it could not be: a device
        whose storage is full keeps nothing (0.580). */
-    const keepReport = () => {
-      if (!keepPending(FLAG_OUTBOX, report)) {
+    const keepReport = async () => {
+      /* The pictures wait in their own store, never in the queue (0.835):
+         the queue shares its small space with the learner's progress. */
+      const shotsHeld = shots.length ? await holdShots(shots) : "";
+      if (!keepPending(FLAG_OUTBOX, shotsHeld ? { ...report, shotsHeld } : report)) {
+        void releaseShots(shotsHeld);
         flash("This device's storage is full, so the report could not be kept. Free some space and send it again.", "warn");
         return;
       }
       setToSend(waitingToSend(FLAG_OUTBOX));
-      flash(SAVED_FOR_LATER, "good");
+      flash(
+        shots.length && !shotsHeld ? "Kept to send when you're back online, without its screenshots: this device couldn't keep them." : SAVED_FOR_LATER,
+        shots.length && !shotsHeld ? "warn" : "good",
+      );
     };
     if (isOffline()) {
-      keepReport();
+      void keepReport();
       return;
     }
-    API.reportFlag(report)
+    API.reportFlag(withShots)
       .then(() => flash("Thank you for the feedback 🫶", "good"))
       .catch((e) => {
         /* A refusal is the server having decided, and asking again would
@@ -16561,7 +16606,7 @@ export default function ArabicTrainer() {
           flash("This report couldn't be sent. It's noted on this device only.", "warn");
           return;
         }
-        keepReport();
+        void keepReport();
       });
   }
 
@@ -16973,12 +17018,69 @@ export default function ArabicTrainer() {
   }
 
   /*
+   * What a report says about where it came from (0.835; the owner's answers
+   * 9a to 14a), worked out at the moment Send is tapped and never before:
+   * the phone, the time there, the settings that change what is shown,
+   * whether their work had reached the server, the screens just before and
+   * the app's own hidden errors, and for a card report how that card had
+   * gone for them. Plain lines, read in the copied text.
+   */
+  function reportDetails(card: boolean): API.FlagReport["details"] {
+    const at = Date.now();
+    const win = typeof window !== "undefined" ? window : null;
+    const installed = !!(win && win.matchMedia && win.matchMedia("(display-mode: standalone)").matches);
+    const phone = card
+      ? [
+          win ? `screen ${win.innerWidth}×${win.innerHeight}` : "",
+          installed ? "installed app" : "in the browser",
+          isOffline() ? "offline" : "online",
+          typeof navigator !== "undefined" && navigator.language ? `language ${navigator.language}` : "",
+        ].filter(Boolean).join(", ")
+      : "";
+    const settingsSaid = [
+      `theme ${settings.theme || "auto"}`,
+      `sounds ${settings.sounds === false ? "off" : "on"}`,
+      settings.keyboard ? `keyboard ${String(settings.keyboard)}` : "",
+      langsOff.length ? `languages off: ${langsOff.join(", ")}` : "",
+      settings.language ? `studying ${String(settings.language)}` : "",
+    ].filter(Boolean).join(" · ");
+    const last = syncCfg.lastSync || 0;
+    const saved = [
+      last ? `last reached the server ${localText(last)}` : "never reached the server from this device",
+      syncNote(),
+    ].filter(Boolean).join("\n");
+    let history = "";
+    if (card && parentItem && exercise) {
+      const stored = resolveUnit(asking, exercise);
+      if (stored) {
+        const st = stateOf(stored.unit, exercise.type);
+        const lvl = levelOf(exercise.type);
+        const hist = (st.hist || []).map((h) => (h ? "✓" : "✗")).join(" ");
+        history = [
+          `level ${lvl}${LEVEL_NAME[lvl] ? ` (${LEVEL_NAME[lvl]})` : ""} · ${st.phase || "new"}`,
+          `asked ${st.reps || 0} times: ${st.right || 0} right, ${st.wrong || 0} wrong, ${st.near || 0} nearly`,
+          hist ? `last ${(st.hist || []).length}, oldest first: ${hist}` : "",
+        ].filter(Boolean).join("\n");
+      }
+    }
+    return {
+      phone,
+      local: localText(at),
+      settings: settingsSaid,
+      saved,
+      history,
+      steps: marksText(stepsNow()),
+      errors: marksText(errorsNow(at)),
+    };
+  }
+
+  /*
    * Feedback about the app (0.552). It says where it was sent from in
    * words — the space and the section — because "it doesn't work" is
    * answerable only once you know where. Not kept for later when offline:
    * it is about the app, not a card, and there is no card to note it on.
    */
-  function sendFeedback(kind: FeedbackKind, note: string) {
+  function sendFeedback(kind: FeedbackKind, note: string, shots: string[] = []) {
     const where = [SPACE_LABEL[space] || space, session ? "practice session" : tab].filter(Boolean).join(" · ");
     /* And what tells where a problem came from (0.646): the question on
        screen and the course and deck it came from, the languages switched
@@ -17001,13 +17103,21 @@ export default function ArabicTrainer() {
       online: !isOffline(),
       locale: typeof navigator !== "undefined" ? navigator.language || "" : "",
     };
-    return API.sendFeedback({ kind, note: note.slice(0, FLAG_NOTE_MAX), screen: where, release: APP_BUILD, context })
+    return API.sendFeedback({
+      kind,
+      note: note.slice(0, FLAG_NOTE_MAX),
+      screen: where,
+      release: APP_BUILD,
+      context,
+      details: reportDetails(false),
+      ...(shots.length ? { shots } : {}),
+    })
       .then(() => {
         feedbackReach.ok();
         flash("Thank you for the feedback 🫶", "good");
       })
       .catch((e) => {
-        if (!feedbackReach.caught(e, () => sendFeedback(kind, note))) flash(API.explain(e), "warn");
+        if (!feedbackReach.caught(e, () => sendFeedback(kind, note, shots))) flash(API.explain(e), "warn");
       });
   }
 
