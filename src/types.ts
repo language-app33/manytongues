@@ -1422,6 +1422,25 @@ export interface AdminOverview {
  * How one exercise type on one card is going. States that have never been
  * answered are not stored, so every field here is present once it exists.
  */
+/**
+ * One level's record of right answers, shared by its exercises (0.833).
+ * See `stepTally` in the scheduler for how an answer moves it.
+ */
+export interface LevelTally {
+  /** The level this is the tally of. */
+  l: number;
+  /** Right answers since the count last started. */
+  n: number;
+  /** The exercises answered right at least once since then. */
+  seen: string[];
+  /** The last answer on the level was wrong: one more starts the count again. */
+  miss: number;
+  /** The level is done: `n` has reached what it needs and every exercise is in `seen`. */
+  ok: boolean;
+  /** When it was written, which decides between two copies. */
+  at: Millis;
+}
+
 export interface ExerciseState {
   /** "new" | "learning" | "review" | "relearning". */
   phase: string;
@@ -1469,6 +1488,18 @@ export interface ExerciseState {
    * always going to be.
    */
   passes?: number;
+  /**
+   * Where this question's level stands, as one tally over every exercise on
+   * it (0.833). Copied onto each exercise of the level whenever one of them
+   * is answered, so any one record can say whether the level is done; read
+   * by `solid` in the scheduler, and kept by the freshest `at` when two
+   * devices disagree (see `levelTallyOf` and the merge in sync.ts).
+   *
+   * Absent on a document written before it existed: the level is then read
+   * by the old rule, two right running on every exercise, until one of its
+   * exercises is next answered, when the tally is seeded from `hist`.
+   */
+  lv?: LevelTally;
   /**
    * On a text's own question about its sentences: that its progress has
    * been handed down to each sentence, which is asked in its own right

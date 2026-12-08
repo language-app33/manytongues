@@ -31,7 +31,7 @@
  */
 
 import type { Clock, ExerciseState, Form, Item } from "./types.ts";
-import { PASSES_TO_LEARN, cameRound, cleared, freshState, missedTwice, reschedule, topLevelOf } from "./scheduler.ts";
+import { PASSES_TO_LEARN, cameRound, cleared, freshState, missedTwice, reschedule, topLevelOf, withTally } from "./scheduler.ts";
 import { levelOf, typeOf } from "./languages.ts";
 import { WORD_SKILL_MAP } from "./word-skills.ts";
 import { formsOf, leadOf } from "./cards.ts";
@@ -404,6 +404,8 @@ export function withMark(
   state: ExerciseState,
   asking: Asking,
   filled?: Record<string, string> | null,
+  /* The other records of the level, carrying its new tally (0.833). */
+  others: Record<string, ExerciseState> = {},
 ): Item {
   const at = now(asking.clock);
   const target = targetOf(item, subId);
@@ -416,7 +418,7 @@ export function withMark(
   );
   const grown = <T extends Form>(x: T): T => ({
     ...x,
-    s: { ...x.s, [asking.type]: state },
+    s: { ...x.s, ...others, [asking.type]: state },
     ...(met ? { met } : null),
     updated: at,
   });
@@ -472,19 +474,17 @@ export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] 
       keys.length > 0 &&
       levelOf(key) === topLevelOf(keys) &&
       cleared(keys, (k) => target.s && target.s[k]);
-    out[idx] = withMark(
-      item,
-      mark.subId,
-      markedState(
-        before,
-        mark,
-        { ...asking.how, keepsRun: keepsRun(typeOf(key), asking.how && asking.how.checked) },
-        asking.clock,
-        counting,
-      ),
-      { ...asking, type: key },
-      mark.filled,
-    );
+    const runKept = keepsRun(typeOf(key), asking.how && asking.how.checked);
+    const after = markedState(before, mark, { ...asking.how, keepsRun: runKept }, asking.clock, counting);
+    /* And the level's tally, moved by this answer and copied onto every
+       exercise of the level (0.833) — wherever the answer joined the
+       record at all, which a first try at a typo does not. */
+    const tallied =
+      keys.length && !runKept
+        ? withTally(keys, key, !!mark.correct, (k) => (k === key ? before : target.s && target.s[k]), after, now(asking.clock))
+        : { [key]: after };
+    const { [key]: state, ...others } = tallied;
+    out[idx] = withMark(item, mark.subId, state, { ...asking, type: key }, mark.filled, others);
     any = true;
   }
   return any ? out : null;

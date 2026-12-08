@@ -11422,3 +11422,57 @@ while away, and on it the flag kinds with `fixes` or `lifts` are left out,
 since they could change only the screen and not what was saved. 0.771's
 alternative, marking on return, is still not taken, for the reason given
 there: a page killed in the background never returns.
+
+## A level is a count of right answers, and a card is asked its working level (0.833)
+
+The owner reported getting the same cards, and the same exercises, over and
+over on a 36-card module. The cause was two rules together: a level opened
+only on two right running on *every* exercise of it, and a card is asked two
+questions a session, so a level of three exercises took three sessions at
+the least; and a card was asked any open exercise, so passed levels, due
+again a day later, took about one place in five. Decided on a decision page
+(1c, 2b, 3b, 4a, 5b, 6b) after a simulation on the pace harness, with the
+rule patched into a scratch copy of the app:
+
+- **1c, 2b, 5b — the count.** Four right on the level, any exercises, every
+  exercise right at least once; two per exercise where the level has fewer
+  than two (`rightsFor`), so no level asks more than the old rule did.
+  Without 5b, words without recordings (whose levels hold one or two
+  exercises, and the top level always one) climbed no faster than before
+  and fewer were learnt in a month (10 against 16 for a typical learner).
+  With it, recorded words cleared in about 8 days instead of 14, and a
+  struggling learner cleared one and a half to three times as many.
+- **3b — misses.** One forgiven, two running on the level start the count,
+  the line `missedTwice` draws elsewhere.
+- **4a — the working level only.** Narrowed in the app's `openTypes`, the
+  door `atItsTop` already narrowed for the top level, so dealing, due dates,
+  counts of what is waiting and spare grid tiles narrow together. A level
+  passed therefore only comes back where an answer on it is marked anyway —
+  as another card's grid tile — and two misses there start its count again.
+  Get started, which asks recognition only, has nothing to ask a card past
+  its first two levels. The working level is the highest one with a
+  question that can be put now (`fillableAt`): a sentence whose blanks have
+  no words ready at its new level is asked the level under it rather than
+  nothing, which the first build got wrong and the smoke walks caught. And a
+  word whose meaning is known is no longer put on the prompt by itself,
+  since only its first level does that; its bare spelling is still met in
+  the choices and the grids, and the smoke walk of reading without harakat
+  checks that instead where no prompt comes up.
+- **6b — all caught up.** At ten sessions a day the module was learnt by
+  day five under either rule, and every session after was the same 36
+  cards, nearly all "write it from its English", moving nothing. A session
+  whose pool is all Cleared or Learnt and none due now asks first, offering
+  the next path unit (or every card) where that would count, and "Practise
+  anyway".
+
+**Where the tally lives.** On every exercise record of the level (`lv`),
+not on the form, because `solid(state)` is what every reader of the ladder
+calls with one record in hand, and the merge is per record. The copies are
+kept in step by `withTally` on each answer and by the merge, which hands
+the freshest copy (by `at`) to every record of its level. A record without
+one is read by the old rule, and the tally is seeded from `hist` on the
+level's next answer, so nothing climbed is taken away.
+
+**Not covered.** Forms on the skill rules (tense skills) deal their own
+levels and are unchanged; the simulation did not model pictures, phrases or
+verbs.

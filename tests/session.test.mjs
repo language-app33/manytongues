@@ -1930,9 +1930,11 @@ test("a form lent to sentences and not asked on its own is introduced by the sen
     ],
   };
   noun.forms[0].s = upOn(noun.forms[0], () => true);
-  /* The sentence turns on a right answer, so it is asked a turn on. */
+  /* The sentence turns on a right answer, so it is asked a turn on. Right
+     once rather than twice, so it is still on its first level and asked
+     that question (0.833: a level of one exercise is done on two). */
   const shown = [0, 1].flatMap((right) =>
-    framesShown([{ ...frame, forms: [{ ...frame.forms[0], s: { ar2en: { ...upTwice(), right } } }] }, noun]));
+    framesShown([{ ...frame, forms: [{ ...frame.forms[0], s: { ar2en: { ...upTwice(), hist: [1], right } } }] }, noun]));
   assert.ok(shown.includes("كُتُب كبار"), `the plural stands in it: ${shown.join(" | ")}`);
 });
 

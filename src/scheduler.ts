@@ -21,7 +21,7 @@
  * Every function is a function of its arguments.
  */
 
-import type { Clock, ExerciseState, Form, Item } from "./types.ts";
+import type { Clock, ExerciseState, Form, Item, LevelTally } from "./types.ts";
 import { TYPES, levelOf } from "./languages.ts";
 import { leadOf, subFormsOf } from "./cards.ts";
 
@@ -481,6 +481,11 @@ export function missedTwice(s: ExerciseState): boolean {
  * this rule, run up the whole ladder. See `throughDoor`.
  */
 export function solid(s: ExerciseState): boolean {
+  /* Since 0.833 a level is judged as a whole: see `stepTally` below. A
+     record that carries its level's tally answers for the level; one
+     written before that is read by the rule above until its level is next
+     answered. */
+  if (s.lv) return !!s.lv.ok;
   const h = s.hist || [];
   for (let i = h.length - 1; i > 0; i--) {
     if (h[i] && h[i - 1]) return true;
@@ -512,6 +517,126 @@ export function solid(s: ExerciseState): boolean {
    */
   return h.length === 0 && s.phase === "review";
 }
+
+/*
+ * A level is done on a count of right answers across it (0.833, the
+ * owner's rule).
+ *
+ * It used to be two right running on *every* exercise of the level, and a
+ * card is asked two questions a session, so a level of three exercises
+ * took three sessions at the least and the same card came back day after
+ * day. Now the level keeps one tally:
+ *
+ * - **How many.** Four right answers, on any of its exercises — or two for
+ *   each exercise where the level has fewer than two (`LEVEL_RIGHTS`,
+ *   `rightsFor`), so no level asks more than the old rule did.
+ * - **Every way once.** Each exercise on the level answered right at least
+ *   once, so a word cannot climb without ever being heard, say, where the
+ *   level asks for it.
+ * - **One miss forgiven.** A wrong answer leaves the count where it is;
+ *   two running on the level start it again, the same line `missedTwice`
+ *   draws everywhere else.
+ *
+ * The tally lives on every exercise record of the level (`lv`), so that
+ * `solid`, which every reader of the ladder goes through, can answer from
+ * any one of them. The simulation behind the numbers: DECISIONS.md, "A
+ * level is a count of right answers".
+ */
+export const LEVEL_RIGHTS = 4;
+
+/** Right answers a level of `exercises` exercises needs. */
+export const rightsFor = (exercises: number): number => Math.max(1, Math.min(LEVEL_RIGHTS, 2 * exercises));
+
+/** One answer on a level, applied to its tally. */
+export function stepTally(t: LevelTally, key: string, right: boolean, keys: string[], at: number): LevelTally {
+  let { n, seen, miss } = t;
+  if (right) {
+    n += 1;
+    if (!seen.includes(key)) seen = seen.concat([key]);
+    miss = 0;
+  } else if (miss) {
+    n = 0;
+    seen = [];
+  } else {
+    miss = 1;
+  }
+  const ok = n >= rightsFor(keys.length) && keys.every((k) => seen.includes(k));
+  return { l: t.l, n, seen, miss, ok, at };
+}
+
+/*
+ * The tally a level had before it kept one: read off each exercise's own
+ * last answers. The right answers since each last missed twice running are
+ * counted, as the tally would have counted them; the order between
+ * exercises is not recorded, so the level is taken to have ended on a
+ * right answer. A level the old rule had done is done here too, since two
+ * right on every exercise is at least what the count asks.
+ */
+function seedTally(level: number, keys: string[], stateOf: (key: string) => ExerciseState | null | undefined): LevelTally {
+  let n = 0;
+  const seen: string[] = [];
+  for (const k of keys) {
+    const h = (stateOf(k) || { hist: [] as number[] }).hist || [];
+    let from = 0;
+    for (let i = 1; i < h.length; i += 1) if (!h[i] && !h[i - 1]) from = i + 1;
+    const run = h.slice(from).filter(Boolean).length;
+    n += run;
+    if (run) seen.push(k);
+  }
+  return { l: level, n, seen, miss: 0, ok: false, at: 0 };
+}
+
+/**
+ * The tally of the level `key` is on, as the records hold it: the freshest
+ * copy among the level's exercises, or one seeded from their answers where
+ * none has a copy yet.
+ */
+export function levelTallyOf(
+  keys: string[],
+  key: string,
+  stateOf: (key: string) => ExerciseState | null | undefined,
+): LevelTally {
+  const level = levelOf(key);
+  const here = keys.filter((k) => levelOf(k) === level);
+  let best: LevelTally | null = null;
+  for (const k of here) {
+    const lv = stateOf(k)?.lv;
+    if (lv && lv.l === level && (!best || (lv.at || 0) > (best.at || 0))) best = lv;
+  }
+  return best ? { ...best, seen: best.seen.filter((k) => here.includes(k)) } : seedTally(level, here, stateOf);
+}
+
+/**
+ * The records to write on a level once `key` on it has been answered:
+ * the answered one as given, and every other exercise of the level that
+ * has a record, each carrying the new tally. `before` is how the records
+ * stood before the answer, `after` the answered record as marked.
+ */
+export function withTally(
+  keys: string[],
+  key: string,
+  right: boolean,
+  before: (key: string) => ExerciseState | null | undefined,
+  after: ExerciseState,
+  at: number,
+): Record<string, ExerciseState> {
+  const level = levelOf(key);
+  const here = keys.filter((k) => levelOf(k) === level);
+  if (!here.includes(key)) return { [key]: after };
+  const tally = stepTally(levelTallyOf(keys, key, before), key, right, here, at);
+  const out: Record<string, ExerciseState> = { [key]: { ...after, lv: tally } };
+  for (const k of here) {
+    if (k === key) continue;
+    const s = before(k);
+    if (s) out[k] = { ...s, lv: tally };
+  }
+  return out;
+}
+
+/** A level's tally written as done, for a lift: see `liftLevel`. */
+const doneTally = (level: number, here: string[], at: number): LevelTally => ({
+  l: level, n: rightsFor(here.length), seen: here.slice(), miss: 0, ok: true, at,
+});
 
 /**
  * The states to write so that a form climbs one level of its ladder, and
@@ -560,13 +685,19 @@ export function liftLevel(
   const out: Record<string, ExerciseState> = {};
   for (const k of under) {
     const s = stateOf(k) || freshState();
+    /* Left alone where already done, as before: callers read an empty
+       result as nothing to lift. Each record written carries its level's
+       tally written done (0.833) — the freshest copy, so the next answer
+       on the level counts on from it. */
     if (solid(s)) continue;
+    const here = keys.filter((x) => levelOf(x) === levelOf(k));
+    const lv = doneTally(levelOf(k), here, at);
     const hist = (s.hist || []).concat([1, 1]).slice(-6);
     const grown =
       s.phase === "review"
         ? {}
         : { phase: "review", step: 0, interval: Math.max(s.interval || 0, GRADUATE_DAYS), due: at + Math.max(s.interval || 0, GRADUATE_DAYS) * DAY };
-    out[k] = { ...s, ...grown, hist, updated: at };
+    out[k] = { ...s, ...grown, hist, lv, updated: at };
   }
   return out;
 }

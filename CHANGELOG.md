@@ -8,6 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.833 — 8 December 2026
+
+**Cards move up a level sooner, are asked what they are learning rather
+than what they already know, and a finished module says so.**
+
+For learners:
+
+- A card now moves up a level after four right answers on that level, on
+  any of its exercises, as long as each way of asking has been answered
+  right at least once. A level with only one way of asking needs two. One
+  wrong answer is forgiven; two in a row start the count again. Before,
+  every single exercise had to be right twice in a row, which kept a card
+  on the same level for many sessions.
+- Once a card moves up, it is no longer asked the levels it has passed.
+  Both of its questions in a session go to the level it is working on. So a
+  word whose meaning you know is no longer shown on its own to ask what it
+  means; you meet it among the choices and in the matching grids instead.
+- When everything in what you are about to practise is cleared or learnt
+  and nothing is due, the app says "All caught up", tells you when the
+  next review is, and offers the next unit (or all your cards) where that
+  would count, or to practise anyway. Practising early doesn't move any
+  card on.
+- Progress you already have is kept: a level you had finished stays
+  finished.
+- A card you mark "Practise this first" is always the first question of
+  your next session. With cards working the same level it could be moved
+  further in to keep two questions of the same kind apart.
+- A card's Progress note now gives the new rule for moving up a level.
+
+To check by hand: on a phone, the "All caught up" message and its
+buttons, and that a card on level 2 or above no longer gets level 1
+questions.
+
 ## 0.832 — 7 December 2026
 
 **The end-of-session list names each card by one answer, not all of them.**
