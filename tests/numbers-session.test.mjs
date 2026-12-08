@@ -560,7 +560,7 @@ test("a stretch's counting question counts a thing from the stretch, and nothing
   /* Counting stands on the top of a stretch's ladder, beside writing the
      number out, so it is dealt once the stretch can be read and chosen. */
   const skills = climbed(["num2fig", "rec2fig", "fig2pick"]).filter((/** @type {any} */ it) => it.range.kind === "numbers");
-  /* Counted only with a noun the learner has and has learnt (0.835, "I
+  /* Counted only with a noun the learner has and has learnt (0.836, "I
      never learnt fish"): with none, nothing is counted. */
   assert.ok(
     !over(skills, 4).some((/** @type {any} */ e) => e.type === "count2phrase"),
