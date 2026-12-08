@@ -11456,13 +11456,13 @@ function SongTiming({ player, lines, lang, onDone, onCancel }: {
         })}
       </ol>
       <div className="at-row at-songtimingdo">
-        <Button variant="ghost" size="sm" onClick={undo} disabled={!taps.length}>Undo last tap</Button>
-        <Button variant="ghost" size="sm" onClick={() => {
+        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={undo} disabled={!taps.length}>Undo last tap</Button>
+        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={() => {
           setMarks(Object.fromEntries(lines.map((l) => [l.id, []])));
           setTaps([]);
         }}>Clear all</Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" onClick={() => onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])))}>Done</Button>
+        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" className="at-songtimingbtn" onClick={() => onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])))}>Done</Button>
       </div>
     </div>
   );

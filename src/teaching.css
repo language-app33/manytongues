@@ -1396,4 +1396,4 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-timeline.next { border-color: var(--jade); background: var(--jade-bg); }
 .at-timelinetext { font-size:20px; line-height:1.6; overflow-wrap:anywhere; }
 .at-timelinemarks { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.at-songtimingdo .at-btn { min-height:44px; }
+.at-songtimingdo .at-songtimingbtn { min-height:44px; }
