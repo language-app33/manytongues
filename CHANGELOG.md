@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.835 — 8 December 2026
+
+**A number is only practised with a noun the learner has actually
+learnt.**
+
+For learners:
+
+- Some numbers are practised as a small phrase with a noun, such as
+  "three fish". The app is meant to pick only nouns you have already
+  learnt, in the shape that number needs, but a noun you had never been
+  given at all counted as learnt. So you could be asked to count fish
+  without ever having met the word. Now only nouns you have and have
+  learnt are used, both for these phrases and for the "count these
+  things" questions. If you have not learnt any noun yet, those questions
+  wait until you have. Telling the time is not affected. (Reported by a
+  learner: "I never learnt fish".)
+
 ## 0.834 — 8 December 2026
 
 **A letter left out of an answer is now shown as that letter, faintly, in

@@ -559,12 +559,30 @@ test("a stretch the learner was never handed holds nothing back", () => {
 test("a stretch's counting question counts a thing from the stretch, and nothing else on it does", () => {
   /* Counting stands on the top of a stretch's ladder, beside writing the
      number out, so it is dealt once the stretch can be read and chosen. */
-  const items = climbed(["num2fig", "rec2fig", "fig2pick"]).filter((/** @type {any} */ it) => it.range.kind === "numbers");
-  const asked = over(items, 12);
+  const skills = climbed(["num2fig", "rec2fig", "fig2pick"]).filter((/** @type {any} */ it) => it.range.kind === "numbers");
+  /* Counted only with a noun the learner has and has learnt (0.835, "I
+     never learnt fish"): with none, nothing is counted. */
+  assert.ok(
+    !over(skills, 4).some((/** @type {any} */ e) => e.type === "count2phrase"),
+    "counted a thing with no noun card learnt",
+  );
+  const learnt = () => Object.fromEntries(TYPES.map((/** @type {string} */ t) => [t, solid()]));
+  const nounCards = SYS.nouns
+    .filter((/** @type {any} */ n) => n.id !== "minute")
+    .map((/** @type {any} */ n) => ({
+      id: n.id, lang: "ar-PS", category: "noun", tags: [],
+      forms: [
+        { id: `${n.id}-sg`, ar: n.sg, en: n.en, lat: "", number: "singular", s: learnt() },
+        { id: `${n.id}-pl`, ar: n.pl, en: `${n.en}s`, lat: "", number: "plural", s: learnt() },
+        { id: `${n.id}-du`, ar: n.dual, en: `two ${n.en}s`, lat: "", number: "dual", s: learnt() },
+      ],
+    }));
+  const items = [...skills, ...nounCards];
+  const asked = over(items, 12).filter((/** @type {any} */ e) => skills.some((/** @type {any} */ s) => s.id === e.id));
   const counting = asked.filter((/** @type {any} */ e) => e.type === "count2phrase");
   assert.ok(counting.length > 0, "no counting question was dealt");
   for (const ex of counting) {
-    const skill = must(items.find((/** @type {any} */ s) => s.id === ex.id), ex.id);
+    const skill = must(skills.find((/** @type {any} */ s) => s.id === ex.id), ex.id);
     const ask = must(ex.ask, `${ex.id} counted nothing`);
     assert.ok(SYS.nouns.some((/** @type {any} */ n) => n.id === ask.nounId), `${ex.id} counted ${ask.nounId}`);
     assert.ok(ask.value >= Math.max(1, skill.range.from) && ask.value <= skill.range.to, `${ask.value} in ${skill.range.id}`);

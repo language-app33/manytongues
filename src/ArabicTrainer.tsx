@@ -6193,8 +6193,20 @@ function knownNumbers(items: Item[], settings: Settings, sets: SystemSet[]): Kno
     done.set(at, ok);
     return ok;
   };
+  /* The nouns the number systems count, each read off a teacher's noun
+     card — not the clock's minute, which is the clock's own word and no
+     card anybody holds. */
+  const minutes = new Set(sets.map((s) => (s.times && s.times.minuteNoun ? s.times.minuteNoun.id : "")));
+  const counted = new Set(
+    sets.flatMap((s) => (s.numbers.nouns || []).map((n) => n.id)).filter((id) => id && !minutes.has(id)),
+  );
   const knows = (id: string, token?: Token): boolean => {
     const card = byId.get(id);
+    /* A noun is the thing counted, not a building block of the number: one
+       the learner has no card for, or one never practised on its own, is
+       not one they have learnt, so nothing is counted with it. "I never
+       learnt fish" (report, 0.833): three fish, with no fish card. */
+    if (token && token.noun && counted.has(id) && (!card || !isDrillable(card, settings))) return false;
     if (!card || !isDrillable(card, settings)) return true;
     return formDone(card, token ? formOfToken(card, token) : leadOf(card));
   };
