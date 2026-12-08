@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.834 — 8 December 2026
+
+**A letter left out of an answer is now shown as that letter, faintly, in
+its place.**
+
+For learners:
+
+- When an answer is nearly right but a letter is missing, the screen used
+  to draw a solid rose block where the letter belonged. It looked like a
+  stuck cursor, hid the join in the word, and did not say which letter was
+  missing. Now the missing letter itself appears there, in faint rose and
+  underlined, so the word reads as it should have been written and you can
+  see at once what you left out. Several letters missing together show
+  together. The vowel marks are left off, since only the letter was missed.
+  (Reported by a learner on تاكل written as تكل.)
+
 ## 0.833 — 8 December 2026
 
 **Cards move up a level sooner, are asked what they are learning rather

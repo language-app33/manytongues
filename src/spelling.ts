@@ -43,10 +43,11 @@ export interface Run {
   wrong?: boolean;
   /**
    * Where letters of the answer were left out, on what the learner wrote:
-   * a run with no text, standing in the place the missing letters belong.
-   * Only ever on `yours` — the answer underneath is shown clean (0.811),
-   * so a letter left out has to be pointed at in the learner's own word or
-   * it is pointed at nowhere.
+   * a run standing in the place the missing letters belong, whose text is
+   * those letters, bare of harakat, for the screen to draw faintly in
+   * place (0.834). Only ever on `yours` — the answer underneath is shown
+   * clean (0.811), so a letter left out has to be pointed at in the
+   * learner's own word or it is pointed at nowhere.
    */
   gap?: boolean;
 }
@@ -100,7 +101,7 @@ function lettersOf(s: string, letter: Letter): { keys: string[]; at: number[] } 
 function misses(
   a: string[],
   b: string[],
-): { aBad: boolean[]; bBad: boolean[]; gaps: Map<number, number>; cost: number } {
+): { aBad: boolean[]; bBad: boolean[]; gaps: Map<number, number[]>; cost: number } {
   const n = a.length;
   const m = b.length;
   const d: number[][] = [];
@@ -121,8 +122,9 @@ function misses(
   const aBad = new Array(n).fill(false);
   const bBad = new Array(m).fill(false);
   /* Before which of their letters something of the answer is missing (n
-     for after the last), and the first missing letter of the answer there. */
-  const gaps = new Map<number, number>();
+     for after the last), and the letters of the answer missing there, in
+     the answer's order. */
+  const gaps = new Map<number, number[]>();
   let i = n;
   let j = m;
   while (i > 0 || j > 0) {
@@ -140,9 +142,9 @@ function misses(
       i -= 1;
     } else {
       /* A letter of the answer they did not write. Walked backwards, so
-         the last one met at a place is the first of them in the answer. */
+         each one met at a place goes in front of those already there. */
       bBad[j - 1] = true;
-      gaps.set(i, j - 1);
+      gaps.set(i, [j - 1, ...(gaps.get(i) || [])]);
       j -= 1;
     }
   }
@@ -245,14 +247,19 @@ export function typoed(
  * highlight rather than in a gap of its own; a space takes no mark,
  * because the run either side of it is a different word.
  */
-function runsOf(s: string, at: number[], bad: boolean[], gapAt: Set<number> = new Set()): Run[] {
+function runsOf(
+  s: string,
+  at: number[],
+  bad: boolean[],
+  gapAt: Map<number, string> = new Map(),
+): Run[] {
   const mark = new Map<number, boolean>();
   at.forEach((where, k) => mark.set(where, !!bad[k]));
   const out: Run[] = [];
   let last = false;
   for (let i = 0; i <= s.length; i++) {
     if (gapAt.has(i)) {
-      out.push({ text: "", gap: true });
+      out.push({ text: gapAt.get(i) || "", gap: true });
       last = false;
     }
     if (i === s.length) break;
@@ -275,7 +282,8 @@ function runsOf(s: string, at: number[], bad: boolean[], gapAt: Set<number> = ne
 }
 
 /*
- * Where, in the string they wrote, each gap is drawn.
+ * Where, in the string they wrote, each gap is drawn, and the letters of
+ * the answer that go in it.
  *
  * A gap falls between two of their letters, and the place between them is
  * not one character: the harakat on the first belong to it, and there may
@@ -287,26 +295,30 @@ function runsOf(s: string, at: number[], bad: boolean[], gapAt: Set<number> = ne
 function gapPlaces(
   wrote: string,
   at: number[],
-  gaps: Map<number, number>,
+  gaps: Map<number, number[]>,
   form: string,
   wantAt: number[],
   letter: Letter,
-): Set<number> {
-  const places = new Set<number>();
+): Map<number, string> {
+  const places = new Map<number, string>();
+  /* Only the letters: the learner is being shown what they left out, and a
+     harakat they were not asked for would be one more thing in the slot. */
+  const lettersFor = (js: number[]) => js.map((j) => form[wantAt[j]]).join("");
   const startsWord = (j: number) => {
     let p = wantAt[j] - 1;
     while (p >= 0 && !/\s/.test(form[p]) && !letter(form[p])) p -= 1;
     return p < 0 || /\s/.test(form[p]);
   };
-  for (const [i, j] of gaps) {
+  for (const [i, js] of gaps) {
+    const j = js[0];
     if (i === 0) {
-      places.add(0);
+      places.set(0, lettersFor(js));
       continue;
     }
     const next = i < at.length ? at[i] : wrote.length;
     let p = at[i - 1] + 1;
     while (p < next && !/\s/.test(wrote[p])) p += 1;
-    places.add(p < next && startsWord(j) ? next : p);
+    places.set(p < next && startsWord(j) ? next : p, lettersFor(js));
   }
   return places;
 }

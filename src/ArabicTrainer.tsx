@@ -10097,12 +10097,15 @@ function Spelt({ runs, lang, name, className }: {
     >
       {runs.map((run, i) =>
         run.gap ? (
-          /* Where letters of the answer were left out: a slot the width of
-             a narrow letter, marked as a wrong letter is. Joiners either
-             side keep the letters round it in their joined shapes, so the
-             word still reads as one word with something missing from it. */
-          <mark className="at-spellwrong at-spellgap" key={i} aria-label="missing letter" title="Missing letter">
-            {"\u200d\u2002\u200d"}
+          /* Where letters of the answer were left out: the letters
+             themselves, faint and underlined, in the place they belong
+             (0.834). They used to be an empty slot, a solid block the
+             height of the line that learners took for a stuck cursor and
+             that said where but not what. Drawn in the same paragraph as
+             the rest, so the browser shapes them with the letters either
+             side and the word reads as the word it should have been. */
+          <mark className="at-spellgap" key={i} title="Missing letter">
+            {run.text || "\u2002"}
           </mark>
         ) : run.wrong ? (
           <mark className="at-spellwrong" key={i}>
