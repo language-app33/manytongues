@@ -104,7 +104,7 @@ class Recovery extends React.Component<RecoveryProps, RecoveryState> {
 const host = document.getElementById("root");
 if (!host) throw new Error("No #root element: index.html is not the one this build expects.");
 
-/* Errors nobody caught, kept for a report to tell (0.835). */
+/* Errors nobody caught, kept for a report to tell (0.836). */
 listenForErrors();
 
 createRoot(host).render(

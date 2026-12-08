@@ -312,7 +312,7 @@ const PLACED = {
     "admin-remove-member", "admin-suspend-app", "admin-lift-app",
     /* 0.696: word sets shared with a space, tried in word-sets.test.mjs. */
     "space-word-sets", "share-word-set",
-    /* 0.835: a screenshot of a report, for whoever may read the report. */
+    /* 0.836: a screenshot of a report, for whoever may read the report. */
     "report-shot",
   ],
   own: [
@@ -1076,10 +1076,10 @@ test("My space is deleted: every personal deck and card, and nothing of a space'
 });
 
 /*
- * Screenshots on a report (0.835): kept beside it, read by the same people
+ * Screenshots on a report (0.836): kept beside it, read by the same people
  * who read the report and nobody else, and gone when it goes.
  */
-test("a report's screenshots reach whoever reads it, and go with it (0.835)", async () => {
+test("a report's screenshots reach whoever reads it, and go with it (0.836)", async () => {
   const c = await another("report-shots");
   const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   const base = { kind: "data", cardId: "no-such-card", exercise: "ar2en", language: "ar-PS", prompt: "x" };

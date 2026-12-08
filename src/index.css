@@ -385,7 +385,7 @@ button {
 .at-flagnote-need { font-size:11px; font-weight:700; letter-spacing:.05em;
   text-transform:uppercase; color: var(--faint); }
 .at-flagtext { font-size:15px; font-weight:500; resize:vertical; min-height:96px; }
-/* Screenshots on a report (0.835): small, in a row, a cross to take one
+/* Screenshots on a report (0.836): small, in a row, a cross to take one
    off while writing it; a tap to see one full size while reading it. */
 .at-shotpick { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
 .at-shotrow { display:flex; flex-wrap:wrap; gap:10px; }

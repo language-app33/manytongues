@@ -69,7 +69,7 @@ export interface FlagExportOptions {
   shots?: ShotNumbers;
 }
 
-/* ---- screenshots and details (0.835) ---- */
+/* ---- screenshots and details (0.836) ---- */
 
 /*
  * The screenshots of the copied reports go onto the clipboard with the text
@@ -497,7 +497,7 @@ export function feedbackToText(items: Feedback[], opts: { at: Millis; release?: 
       c.locale ? `language ${c.locale}` : "",
     ].filter(Boolean).join(", ");
     if (device || f.device) out.push(`Device:   ${[device, f.device].filter(Boolean).join(" — ")}`);
-    /* What the app said about where it came from (0.835), under the same
+    /* What the app said about where it came from (0.836), under the same
        column of labels as a card report's. */
     out.push(...detailRows(f.details), ...row("Screenshots", shotsLine(f, opts.shots)));
     const said = String(f.note || "").trim();
