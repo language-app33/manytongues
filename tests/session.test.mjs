@@ -1428,7 +1428,7 @@ test("a card that moves twice in one sitting is one piece of news, and the large
 
 test("a card that climbs twice keeps where it started and says the latest step", () => {
   /* The bar lights every step gained tonight; the words name the level
-     it last stepped off (0.835). */
+     it last stepped off (0.837). */
   const once = mergeMoves([], [{ id: "c1", move: "up", from: 1, start: 1 }]);
   const twice = mergeMoves(once, [{ id: "c1", move: "up", from: 2, start: 2 }]);
   assert.deepEqual(twice, [{ id: "c1", move: "up", from: 2, start: 1 }]);

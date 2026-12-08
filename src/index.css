@@ -2179,7 +2179,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 .at-moved li > span:last-child { flex:1; min-width:0; }
 .at-moved li b { color: var(--text); font-weight:800; }
 /* The card's little level bar, as on its own Progress, with tonight's
-   steps in the accent (0.835). */
+   steps in the accent (0.837). */
 .at-movedbar { display:inline-flex; gap:2px; flex:none; align-self:flex-start; margin-top:.62em; }
 .at-movedbar i { width:10px; height:5px; border-radius:999px; background: var(--well); }
 .at-movedbar i.on { background: var(--jade); }

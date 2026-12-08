@@ -281,3 +281,39 @@ test("English counts in the plural from two up, though Arabic counts eleven and 
   assert.equal(englishOf("book", "books", 11), "11 books");
   assert.equal(englishOf("book", "books", 25), "25 books");
 });
+
+/* ---- a noun the learner does not have (report, 0.833) ---- */
+
+/* "I never learnt fish": a learner asked *three fish* who had no fish card
+   at all. A noun card nobody gave them is not one they have learnt, so it
+   is never the thing a counting face is asked with, nor counted in a
+   counting question. */
+test("a noun the learner does not have is never the one a counting face is asked with", () => {
+  const nouns = AR.nouns.filter((/** @type {any} */ n) => n.id !== "minute");
+  const [missing, ...held] = nouns;
+  const items = [...numberCards(), ...held.map((/** @type {any} */ n) => nounCard(n, true))];
+  const found = faceQuestions(items, 6);
+  assert.ok(found.length, "some counting face was dealt");
+  for (const { ex } of found) assert.notEqual(ex.ask.nounId, missing.id, `${missing.id} was never learnt`);
+});
+
+test("nor one the learner has but has not learnt in the shape the number needs", () => {
+  const nouns = AR.nouns.filter((/** @type {any} */ n) => n.id !== "minute");
+  const [half, ...held] = nouns;
+  const card = nounCard(half, true);
+  /* Its singular learnt, nothing else. */
+  card.forms = card.forms.map((/** @type {any} */ f, /** @type {number} */ i) => (i === 0 ? f : { ...f, s: {} }));
+  const items = [...numberCards(), card, ...held.map((/** @type {any} */ n) => nounCard(n, true))];
+  const found = faceQuestions(items, 6);
+  assert.ok(found.length, "some counting face was dealt");
+  for (const { ex } of found) {
+    if (ex.ask.nounId !== half.id) continue;
+    const shown = must(resolveQuestion(items, ex, false, SETS), "resolved");
+    const said = shown.unit.tokens.find((/** @type {any} */ t) => t.noun === half.id);
+    assert.equal(said && said.text.trim(), half.sg, `${half.id} asked at ${ex.ask.value} in a shape not learnt`);
+  }
+});
+
+test("with no noun cards at all, a counting face is not dealt", () => {
+  assert.equal(faceQuestions(numberCards(), 6).length, 0);
+});

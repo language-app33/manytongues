@@ -822,7 +822,7 @@ export function partsOf(
  * One card's news from a sitting. `from` is the level the card stood on
  * before its latest step, which is what the summary says was just done;
  * `start` is where it stood before its first, which is where the step lit
- * on its little bar begins (0.835). A card can climb twice in one sitting,
+ * on its little bar begins (0.837). A card can climb twice in one sitting,
  * and can step past a level it has nothing to be asked on, so the two are
  * not always one apart.
  */
@@ -1015,7 +1015,7 @@ const now = () => Date.now();
    card screen's list of exercises can head its groups with them too. */
 
 /* The same four said inside a sentence, once a card has moved, are by
-   the end-of-session list (LEVEL_DONE and LEVEL_NEXT, 0.835). */
+   the end-of-session list (LEVEL_DONE and LEVEL_NEXT, 0.837). */
 
 /*
  * The tiles at the top of Progress, in the order a card climbs them.
@@ -6187,8 +6187,20 @@ function knownNumbers(items: Item[], settings: Settings, sets: SystemSet[]): Kno
     done.set(at, ok);
     return ok;
   };
+  /* The nouns the number systems count, each read off a teacher's noun
+     card — not the clock's minute, which is the clock's own word and no
+     card anybody holds. */
+  const minutes = new Set(sets.map((s) => (s.times && s.times.minuteNoun ? s.times.minuteNoun.id : "")));
+  const counted = new Set(
+    sets.flatMap((s) => (s.numbers.nouns || []).map((n) => n.id)).filter((id) => id && !minutes.has(id)),
+  );
   const knows = (id: string, token?: Token): boolean => {
     const card = byId.get(id);
+    /* A noun is the thing counted, not a building block of the number: one
+       the learner has no card for, or one never practised on its own, is
+       not one they have learnt, so nothing is counted with it. "I never
+       learnt fish" (report, 0.833): three fish, with no fish card. */
+    if (token && token.noun && counted.has(id) && (!card || !isDrillable(card, settings))) return false;
     if (!card || !isDrillable(card, settings)) return true;
     return formDone(card, token ? formOfToken(card, token) : leadOf(card));
   };
@@ -16018,20 +16030,17 @@ export default function ArabicTrainer() {
     !(spec && spec.picks === "pair");
   /* What the whole sentence means, on a "which word is missing?" question
      once answered: the word chosen is only learnt in the sentence if what
-     the sentence says is known. Said with the answer, under the verdict,
-     rather than up by the prompt where the nudge puts it — a learner looks
-     for what came back below. Only where the teacher wrote the English. */
-  const answeredMeaning = !checked || !spec
+     the sentence says is known (0.447). Said under the sentence, where it
+     was while answering, and not again under the verdict: it used to move
+     down there once answered, and the owner found the line jumping from
+     top to bottom unnecessary (0.835). Only where the teacher wrote the
+     English. */
+  const gapMeaning = !spec || spec.promptField !== "gap"
     ? ""
-    : spec.promptField === "gap"
-    ? String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "")
-    : spec.promptField === "context"
-    ? String((context && context.en) || "")
-    : "";
+    : String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "");
   /* A right answer written off the hint has a line under it saying so, so
-     the praise is not the whole of what came back. Nor is it where the
-     sentence's meaning follows it. */
-  const verdictAlone = answerRight && !answerRepeated && !leaned && !answeredMeaning;
+     the praise is not the whole of what came back. */
+  const verdictAlone = answerRight && !answerRepeated && !leaned;
   /* Typed in figures and nothing else, on the phone's number pad. Its box
      is drawn for a few digits rather than a sentence. */
   const figures = !!exercise && answersInFigures(item, exercise.type);
@@ -18025,12 +18034,18 @@ export default function ArabicTrainer() {
                           />
                         )}
                         {/* Once answered the sentence is whole again, and
-                            what it means is said with the answer below —
-                            see answeredMeaning — not left up here. */}
-                        {spec.answerMode === "ar" && !checked && englishMode !== "hidden" && dialog && item.gap && (linesOf(dialog)[item.gap.line] || {}).en ? (
-                          <p className="at-ctxmeaning" data-el="question-prompt-meaning">
-                            {asMeaning(String(linesOf(dialog)[item.gap.line].en))}
-                          </p>
+                            what it means stays under it — see gapMeaning.
+                            Choosing the word, it was not up while asking;
+                            in a course that keeps the English behind a
+                            tap, it then waits behind one here. */}
+                        {gapMeaning && englishMode !== "hidden" && (spec.answerMode === "ar" || checked) ? (
+                          spec.answerMode === "ar" || meaningOpened ? (
+                            <p className="at-ctxmeaning" data-el="question-prompt-meaning">
+                              {asMeaning(gapMeaning)}
+                            </p>
+                          ) : (
+                            <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                          )
                         ) : null}
                       </>
                     ) : spec.promptField === "sentence" || spec.promptField === "example" ? (
@@ -18141,17 +18156,21 @@ export default function ArabicTrainer() {
                         behind the nudge, when it is there only once asked
                         for: "I want to understand the news in Arabic" over
                         a gap all but names the word. Once answered, the
-                        phrase's English is said with the answer below
-                        instead — see answeredMeaning. */}
+                        phrase's English is up here then too, where it
+                        stays (0.835) — see gapMeaning. */}
                     {/* One meaning, the first written (0.825). Every
                         English a teacher accepts for the phrase, run
                         together with dots, read as three sentences over a
                         gap that has one; the others are what an answer is
                         marked against, not what the question says. */}
-                    {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
-                      <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
-                      </p>
+                    {context && (!phraseHint || hintShown || checked) && englishMode !== "hidden" && (
+                      !phraseHint || hintShown || meaningOpened ? (
+                        <p className="at-ctxmeaning" data-el="question-context-meaning">
+                          {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
+                        </p>
+                      ) : (
+                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                      )
                     )}
                     {/* How to get the marks back, while there is a word up
                         there without them (0.608). */}
@@ -18597,13 +18616,6 @@ export default function ArabicTrainer() {
                       {checked.reason === "bare" && !markedAnswer && (
                         <Help data-el="bare-note">{verdictWord(qLang, "bare")}</Help>
                       )}
-                      {answeredMeaning && englishMode !== "hidden" && (meaningOpened ? (
-                        <p className="at-ctxmeaning" data-el="answer-meaning">
-                          {asMeaning(answeredMeaning)}
-                        </p>
-                      ) : (
-                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
-                      ))}
 
                       {/* Everything after the answer is a second thing worth
                           noticing, so each says what it is, they are set
@@ -18959,7 +18971,7 @@ export default function ArabicTrainer() {
                    *
                    * Each said twice: in full when nothing moved, and cut
                    * to a few words after the news of what did, so the two
-                   * together stay within two lines (the owner's 7a, 0.835).
+                   * together stay within two lines (the owner's 7a, 0.837).
                    */}
                 <SessionResult
                   moved={moved}
@@ -20018,7 +20030,7 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
  * than the Progress tab, is where the news belongs.
  *
  * **The count first, in the line under the score** (the owner's 5a and
- * 7a, 0.835): "6 moved forward, 1 learnt.", then the rest of what that
+ * 7a, 0.837): "6 moved forward, 1 learnt.", then the rest of what that
  * line says, cut short, so the result is read in one place and in two
  * lines at most. The list under it has no heading of its own.
  *
