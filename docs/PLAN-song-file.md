@@ -844,7 +844,7 @@ Keep this section current. Tick a release only when it is on `origin/beta` (or, 
 your session cannot push there, say which branch holds it).
 
 - [x] Release 1: a text can carry its song. Release number: 0.843. Commit: f0a081e2 (on origin/beta)
-- [ ] Release 2: the words follow the music. Release number: 0.844. Commit: (being checked)
+- [x] Release 2: the words follow the music. Release number: 0.844. Commit: 2bf96485 (on origin/beta)
 
 **Not built, and why** (anything dropped under rule 5 of section 2):
 
