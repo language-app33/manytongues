@@ -9826,8 +9826,8 @@ const openPronounTables = async () => {
   check("the nudge offers the pronunciation, not the meaning",
     !!nudge && !/phrase means/.test(nudge.getAttribute("aria-label") || ""),
     nudge ? nudge.getAttribute("aria-label") || "" : "(no hint button)");
-  /* Answered: what the phrase means is then given with the answer, and
-     the phrase is whole again. */
+  /* Answered: the phrase is whole again, and what it means stays where it
+     was, under it — not moved down under the verdict (0.834). */
   click(buttonNamed(/^I don't know$/));
   await sleep(200);
   if (!document.querySelector('[data-el="verdict"]')) {
@@ -9837,8 +9837,8 @@ const openPronounTables = async () => {
   const after = ((document.querySelector('[data-el="answer-meaning"]') || {}).textContent || "").trim();
   const above = ((document.querySelector('[data-el="question-context-meaning"]') || {}).textContent || "").trim();
   const whole = ((document.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
-  check("once answered, the phrase is whole again and its English is with the answer, not up by the hint",
-    after === "The book is big" && !above && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
+  check("once answered, the phrase is whole again and its English stays under it, not under the verdict",
+    !after && above === "The book is big" && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
   click(buttonNamed(/^Continue$/));
   await sleep(700);
   click(buttonNamed(/^Continue$/));
@@ -13100,10 +13100,13 @@ const openPronounTables = async () => {
     /Fill the gap/.test(clued.instruction) && /____/.test(clued.prompt) &&
       clued.clue !== "" && meanings.some((m) => clued.clue.includes(m)),
     JSON.stringify(clued));
-  check("choosing a missing word keeps the sentence's meaning back, then shows it with the answer",
+  /* Under the sentence once answered, and not again under the verdict
+     (0.834): the line used to move down there, which the owner found
+     unnecessary. */
+  check("choosing a missing word keeps the sentence's meaning back, then shows it under the sentence, not under the verdict",
     /Which word is missing/.test(chosenMeant.instruction) && chosenMeant.before === "" &&
-      sentences.includes(chosenMeant.after) && chosenMeant.meaning.includes(meaningOf(chosenMeant.after)) &&
-      chosenMeant.meaning !== "" && chosenMeant.above === "",
+      sentences.includes(chosenMeant.after) && chosenMeant.above.includes(meaningOf(chosenMeant.after)) &&
+      chosenMeant.above !== "" && chosenMeant.meaning === "",
     JSON.stringify(chosenMeant));
   check("a wrong pick turns red, the right word green, and the right word is in the sentence, highlighted, and not written out again",
     chosenMeant.wrongPick && chosenMeant.pickRed && chosenMeant.rightGreen === 1 &&

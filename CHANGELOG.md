@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.834 — 8 December 2026
+
+**"Which word is missing?" keeps the English where it was once answered.**
+
+For learners:
+
+- Once answered, the sentence's English stays under the sentence at the
+  top, where it was while you chose. Before, it disappeared from there and
+  turned up again under "Correct!", so the line jumped from top to bottom.
+  Nothing is written under the verdict now but what it says about your
+  answer, so a right answer gets the big "Correct!" the other questions
+  get.
+- The same for "Fill the gap", where you type the word, and for a word
+  missing from a sentence of a text or conversation. Where the English was
+  not up while answering (behind the hint, or choosing a word from a
+  text), it appears under the sentence once answered.
+- In a course that keeps the English behind a tap, "Show the meaning" is
+  now under the sentence rather than under the verdict.
+
+Left as it is, as decided: the person or form under the sentence
+("feminine", "you · feminine"), shown when the card's other form is among
+the choices.
+
+To check by hand, on beta: answer a "Which word is missing?" question in a
+phrase and in a text. The English should stay under the sentence, and
+nothing should appear under "Correct!" but Learn more.
+
 ## 0.833 — 8 December 2026
 
 **Cards move up a level sooner, are asked what they are learning rather

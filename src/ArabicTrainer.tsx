@@ -16021,20 +16021,17 @@ export default function ArabicTrainer() {
     !(spec && spec.picks === "pair");
   /* What the whole sentence means, on a "which word is missing?" question
      once answered: the word chosen is only learnt in the sentence if what
-     the sentence says is known. Said with the answer, under the verdict,
-     rather than up by the prompt where the nudge puts it — a learner looks
-     for what came back below. Only where the teacher wrote the English. */
-  const answeredMeaning = !checked || !spec
+     the sentence says is known (0.447). Said under the sentence, where it
+     was while answering, and not again under the verdict: it used to move
+     down there once answered, and the owner found the line jumping from
+     top to bottom unnecessary (0.834). Only where the teacher wrote the
+     English. */
+  const gapMeaning = !spec || spec.promptField !== "gap"
     ? ""
-    : spec.promptField === "gap"
-    ? String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "")
-    : spec.promptField === "context"
-    ? String((context && context.en) || "")
-    : "";
+    : String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "");
   /* A right answer written off the hint has a line under it saying so, so
-     the praise is not the whole of what came back. Nor is it where the
-     sentence's meaning follows it. */
-  const verdictAlone = answerRight && !answerRepeated && !leaned && !answeredMeaning;
+     the praise is not the whole of what came back. */
+  const verdictAlone = answerRight && !answerRepeated && !leaned;
   /* Typed in figures and nothing else, on the phone's number pad. Its box
      is drawn for a few digits rather than a sentence. */
   const figures = !!exercise && answersInFigures(item, exercise.type);
@@ -18028,12 +18025,18 @@ export default function ArabicTrainer() {
                           />
                         )}
                         {/* Once answered the sentence is whole again, and
-                            what it means is said with the answer below —
-                            see answeredMeaning — not left up here. */}
-                        {spec.answerMode === "ar" && !checked && englishMode !== "hidden" && dialog && item.gap && (linesOf(dialog)[item.gap.line] || {}).en ? (
-                          <p className="at-ctxmeaning" data-el="question-prompt-meaning">
-                            {asMeaning(String(linesOf(dialog)[item.gap.line].en))}
-                          </p>
+                            what it means stays under it — see gapMeaning.
+                            Choosing the word, it was not up while asking;
+                            in a course that keeps the English behind a
+                            tap, it then waits behind one here. */}
+                        {gapMeaning && englishMode !== "hidden" && (spec.answerMode === "ar" || checked) ? (
+                          spec.answerMode === "ar" || meaningOpened ? (
+                            <p className="at-ctxmeaning" data-el="question-prompt-meaning">
+                              {asMeaning(gapMeaning)}
+                            </p>
+                          ) : (
+                            <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                          )
                         ) : null}
                       </>
                     ) : spec.promptField === "sentence" || spec.promptField === "example" ? (
@@ -18144,17 +18147,21 @@ export default function ArabicTrainer() {
                         behind the nudge, when it is there only once asked
                         for: "I want to understand the news in Arabic" over
                         a gap all but names the word. Once answered, the
-                        phrase's English is said with the answer below
-                        instead — see answeredMeaning. */}
+                        phrase's English is up here then too, where it
+                        stays (0.834) — see gapMeaning. */}
                     {/* One meaning, the first written (0.825). Every
                         English a teacher accepts for the phrase, run
                         together with dots, read as three sentences over a
                         gap that has one; the others are what an answer is
                         marked against, not what the question says. */}
-                    {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
-                      <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
-                      </p>
+                    {context && (!phraseHint || hintShown || checked) && englishMode !== "hidden" && (
+                      !phraseHint || hintShown || meaningOpened ? (
+                        <p className="at-ctxmeaning" data-el="question-context-meaning">
+                          {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
+                        </p>
+                      ) : (
+                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                      )
                     )}
                     {/* How to get the marks back, while there is a word up
                         there without them (0.608). */}
@@ -18600,13 +18607,6 @@ export default function ArabicTrainer() {
                       {checked.reason === "bare" && !markedAnswer && (
                         <Help data-el="bare-note">{verdictWord(qLang, "bare")}</Help>
                       )}
-                      {answeredMeaning && englishMode !== "hidden" && (meaningOpened ? (
-                        <p className="at-ctxmeaning" data-el="answer-meaning">
-                          {asMeaning(answeredMeaning)}
-                        </p>
-                      ) : (
-                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
-                      ))}
 
                       {/* Everything after the answer is a second thing worth
                           noticing, so each says what it is, they are set
