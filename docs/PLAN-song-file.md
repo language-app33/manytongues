@@ -844,7 +844,7 @@ Keep this section current. Tick a release only when it is on `origin/beta` (or, 
 your session cannot push there, say which branch holds it).
 
 - [x] Release 1: a text can carry its song. Release number: 0.843. Commit: f0a081e2 (on origin/beta)
-- [ ] Release 2: the words follow the music. Release number: … Commit: …
+- [ ] Release 2: the words follow the music. Release number: 0.844. Commit: (being checked)
 
 **Not built, and why** (anything dropped under rule 5 of section 2):
 
@@ -867,3 +867,13 @@ your session cannot push there, say which branch holds it).
 - 0.843: checked on an emulated iPhone 13: play, pause, ±10, dragging, the teacher's
   Remove, adding an MP3 through the picker, and a text file refused. Real devices,
   a real 5 MB song and flight mode are left to the hand checks.
+- 0.844: a line's `at` is optional and absent when empty (not `at: []`), so drafts and
+  test data from before read unchanged.
+- 0.844: the lit line is handed to the text through a context from the song's player,
+  not props on every Scene; the holes answer gets none.
+- 0.844: replacing or removing the song clears the timing in the screen holding the
+  song, in the same change, not in the song field.
+- 0.844: the smoke checks the line rows wherever a whole timed text is met (same reason
+  as 0.843's note above). Checked on an emulated iPhone 13: rows, the lit line, a tap
+  jumping while playing, a paused tap opening the help, and the timing panel (taps,
+  "Press play first", Undo, Done) at 44px targets.

@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.844 — 8 December 2026
+
+**The words can follow the music.**
+
+For teachers:
+
+- After adding a song you can press "Time the lines", play it and tap
+  each line as it begins. A chorus can be tapped each time it comes round,
+  and "Undo last tap" takes back a tap that came too early or too late. It
+  is optional; a song you do not time plays as before.
+- Fixing a line's words keeps its timing. Replacing or removing the song
+  clears it.
+
+For learners:
+
+- Where a song is timed, the text is shown a line to a row, the line
+  being sung is lit, and tapping a line while the song plays jumps to it.
+- A tap while the song is paused does what it always did: shows how the
+  line sounds and what it means.
+
+To check by hand, on beta:
+
+- Time a whole real song with one thumb on a phone, publish, and watch it
+  as a student.
+- Tap a line while the song is paused: it should open the line's help as
+  before, not move the song.
+
 ## 0.843 — 8 December 2026
 
 **A text can carry its song.**

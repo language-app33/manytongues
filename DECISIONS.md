@@ -11764,3 +11764,42 @@ Builder's choices:
   fetching the server's copy.
 - The tests of a kept text with a song sit beside the existing kept-text
   test, in the text-cards tests, rather than in the add-cards tests.
+
+## The words follow the music (0.844)
+
+A text's lines can be timed to its song; a learner sees the line being
+sung lit. Plan: `docs/PLAN-song-file.md`, section 8.
+
+- **Start times, a list per line.** `at` on a line is the seconds at which
+  it begins, as many as the times it is sung: a text keeps its chorus
+  once, and a song sings it several times. The line lit is the one whose
+  latest start is behind the song; a line ends where the next begins.
+- **The teacher taps the line itself**, not a "next" button: a chorus is
+  tapped each time it comes round, a line missed is tapped late rather
+  than throwing every later line out by one, and Undo takes back the last
+  tap. Marks stay in the panel until Done; Cancel changes nothing.
+- **A tap jumps only while the song plays.** The same tap on a paused
+  text opens a line's help as it always has, so one tap serves both and
+  neither changes what a learner already knows.
+- **Editing a line keeps its marks; replacing the song clears them.** A
+  typo fixed is sung at the same moment; another song is another timing.
+  A line's holes, which are places in its words, are still cleared.
+- **An untimed song keeps the paragraph.** A text is prose; the rows are
+  only worth breaking it into when there is something to follow.
+- **Kept only with a song.** The server keeps a line's `at` on a text
+  with a song, cleaned as `cleanMarks` cleans it; the learner's copy
+  carries it the same way.
+
+Builder's choices:
+
+- A line's timing is optional on a draft's line and absent when there is
+  none, so drafts and cards from before read unchanged.
+- The lit line reaches the text through a context given by the song's
+  player around the whole text, rather than props on every Scene; the
+  holes answer gets none, so nothing lights there.
+- Replacing or removing the song clears the timing in the screen that
+  holds the song, in the same change, rather than in the song field: two
+  changes made one after the other on the Add cards draft would undo each
+  other.
+- The teacher's player starts at the beginning; the learner's starts at
+  the first timed line.
