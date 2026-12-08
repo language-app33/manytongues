@@ -291,7 +291,7 @@ import {
   readsBare,
 } from "./scheduler.ts";
 import type { Move, Standing, Unit } from "./scheduler.ts";
-import { dueAt, isBehind, mixSession, roomForNew as roomForNewIn } from "./session-mix.ts";
+import { caughtUp, dueAt, isBehind, mixSession, nextDueOf, roomForNew as roomForNewIn, untilWords } from "./session-mix.ts";
 import type { MixCard } from "./session-mix.ts";
 import {
   SESSION_SIZE,
@@ -304,6 +304,7 @@ import {
   requeueMissed,
   mayFollow,
   fillSession,
+  cardsIn,
 } from "./session-layout.ts";
 export { varyTypes, requeueMissed, mayFollow } from "./session-layout.ts";
 import { PAIR_WORDS, PICK_OPTIONS, lookAlikes, matchGroups, matchSet, optionsFor, shuffledBy } from "./chance.ts";
@@ -5651,8 +5652,19 @@ function openPastPattern(it: Form, settings: Settings): string[] {
     return skillDeal(it, langOf(settingsFor(settings, it))).filter((k) => typeAllowedNow(k, it));
   }
   const cap = SKILL_CAPS.get(it && it.id);
-  const open = reachedTypes(it, settings).filter((k) => typeAllowedNow(k, it) && (cap == null || levelOf(k) <= cap));
-  return atItsTop(it, settings) ? open.filter((k) => levelOf(k) === topLevelOf(laddered(it, settings))) : open;
+  const reached = reachedTypes(it, settings);
+  const open = reached.filter((k) => typeAllowedNow(k, it) && (cap == null || levelOf(k) <= cap));
+  /* Asked the level it is working on, and nothing under it (0.833; it was
+     the top level alone, from 0.453 — see atItsTop). A number part held
+     under its top by a weaker member is asked as before. The working level
+     is the highest one with a question that can be put now: where the
+     quiet window, or a sentence whose blanks have no words ready for that
+     level, leaves the top one reached nothing to ask, the level under it
+     stands in rather than the card going unasked. */
+  if (cap != null) return open;
+  const levels = [...new Set(open.map(levelOf))].sort((a, b) => b - a);
+  const working = levels.find((l) => open.some((k) => levelOf(k) === l && fillableAt(it, k, settings)));
+  return working === undefined ? open : open.filter((k) => levelOf(k) === working);
 }
 
 /*
@@ -6043,6 +6055,10 @@ interface Session {
   /* New cards are waiting while the learner catches up on overdue reviews
      — see isBehind in session-mix.ts — and the screen says so. */
   catchingUp?: boolean;
+  /** Every card in the pool is Cleared or Learnt and none is due (0.833). */
+  caughtUp?: boolean;
+  /** And when the first of them falls due. */
+  nextDue?: number;
   /* Questions held back to stand in for one that can no longer be asked —
      no sound, no connection — where its card has no other way to be asked,
      so the session keeps its length. Never listening, so the reasons that
@@ -6664,19 +6680,27 @@ export function buildSession({
      put: see varyTypes. A word whose grid could not be filled is asked
      its next exercise instead. */
   const byId = byIdOf(items);
-  const finish = (dealt: Question[]) =>
-    varyTypes(
-      withRows(
-        withGrids(dealt, gridCompany(dealt, pool), settings, (unit, queued) =>
-          pickableTypes(unit, settings).find(
-            (t) => !isGrid(t) && !queued.has(t) && typesOf(unit).includes(t) && (!onlyNumbers || !borrowsPhrase(t))
-          ) || null
-        ),
-        items,
+  /* A card the learner asked for opens the session (0.833): its question
+     is put first and the rest ordered after it. Left to the search alone it
+     could be moved aside to keep two questions of one exercise apart,
+     which happens more once the cards in a session are all working the
+     same level. */
+  const asked = new Set(cards.filter((c) => c.askedFor).map((c) => c.id));
+  const kindOfQ = (q: Question) => orderKindOf(byId.get(q.id), settings);
+  const finish = (dealt: Question[]) => {
+    const rows = withRows(
+      withGrids(dealt, gridCompany(dealt, pool), settings, (unit, queued) =>
+        pickableTypes(unit, settings).find(
+          (t) => !isGrid(t) && !queued.has(t) && typesOf(unit).includes(t) && (!onlyNumbers || !borrowsPhrase(t))
+        ) || null
       ),
-      null,
-      (q) => orderKindOf(byId.get(q.id), settings)
+      items,
     );
+    const lead = asked.size ? rows.findIndex((q) => cardsIn(q).some((id) => asked.has(id))) : -1;
+    if (lead < 0) return varyTypes(rows, null, kindOfQ);
+    const first = rows[lead];
+    return [first, ...varyTypes(rows.filter((_, i) => i !== lead), first, kindOfQ)];
+  };
 
   /* --- the layout: card by card to the length, easiest first --- */
   const askedFor = cards.filter((c) => c.askedFor).length;
@@ -6746,6 +6770,10 @@ export function buildSession({
     due,
     ...(mix && mix.behind ? { catchingUp: true } : null),
     ...(from.length < items.length ? { from } : null),
+    /* Every card here is Cleared or Learnt and none is due, so nothing
+       this session asks will move a card on (0.833): the start says so and
+       lets the learner choose. Only for the sessions the mix deals. */
+    ...(mix && mode === "regular" && caughtUp(rows, now()) ? { caughtUp: true, nextDue: nextDueOf(rows) } : null),
   };
 }
 
@@ -14025,6 +14053,10 @@ export default function ArabicTrainer() {
     [langsOff, settings, spaceNow, spaceOfItem, setIndex]
   );
   const [setAsk, setSetAsk] = useState<null | { steps?: SetStep[]; openSet?: string; start?: SetStart }>(null);
+  /* "All caught up", asked before a session that could move nothing
+     (0.833): when the next review falls, something else worth starting
+     where there is one, and the session anyway. */
+  const [caught, setCaught] = useState<null | { nextDue: number; anyway: () => void; other: null | { label: string; start: () => void } }>(null);
   const [setStartNow, setSetStartNow] = useState<SetStart | null>(null);
   const passSets = useRef(false);
   const setWaiting = useMemo(() => {
@@ -14422,10 +14454,14 @@ export default function ArabicTrainer() {
     mode: string;
     count?: number;
     minutes?: number;
-  }, again?: Again) {
+  }, again?: Again, anyway = false) {
     const recipe: Again = again || { kind: "manual", ids: [...ids], mode, count, minutes };
     const built = buildAgain(recipe);
     setBuilding(false);
+    if (!anyway && built.exercises.length && built.caughtUp) {
+      askCaughtUp(built.nextDue || 0, () => beginManual({ ids, mode, count, minutes }, again, true), { only: (it) => new Set(ids).has(it.id) });
+      return;
+    }
     if (!built.exercises.length) {
       flash(
         built.reason === "nothing-weak"
@@ -14853,7 +14889,40 @@ export default function ArabicTrainer() {
     if (built.catchingUp) flash("Catching up first — new cards wait until your reviews are back in hand");
   }
 
-  function begin(practice?: boolean, only?: (it: Item) => boolean, pathUnit?: string) {
+  /*
+   * Ask before a session that could move nothing (0.833, the owner's
+   * choice): every card in it Cleared or Learnt and none due. Offered
+   * beside "Practise anyway", where there is one, is something that would
+   * count: the next unit of the path after the one asked for, or else, for
+   * a session narrower than everything, the regular session over all the
+   * learner's cards.
+   */
+  function askCaughtUp(nextDue: number, anyway: () => void, from: { only?: (it: Item) => boolean; pathUnit?: string }) {
+    const counts = (a: Again) => {
+      const b = buildAgain(a);
+      return b.exercises.length > 0 && !b.caughtUp;
+    };
+    let other: { label: string; start: () => void } | null = null;
+    const line = from.pathUnit ? pathLines.find((p) => p.rows.some((r) => r.id === from.pathUnit)) : null;
+    if (line) {
+      const at = line.rows.findIndex((r) => r.id === from.pathUnit);
+      for (const row of line.rows.slice(at + 1)) {
+        if (row.state === "locked" && !row.openedEarly) break;
+        const ids = new Set(unitItems(row.id, shown).map((it) => it.id));
+        const only = (it: Item) => ids.has(it.id);
+        if (ids.size && counts({ kind: "begin", only, pathUnit: row.id })) {
+          other = { label: `Start unit ${row.number}`, start: () => begin(false, only, row.id) };
+          break;
+        }
+      }
+    }
+    if (!other && from.only && counts({ kind: "begin" })) {
+      other = { label: "Practise all your cards", start: () => begin() };
+    }
+    setCaught({ nextDue, anyway, other });
+  }
+
+  function begin(practice?: boolean, only?: (it: Item) => boolean, pathUnit?: string, anyway = false) {
     /* `only` narrows the session to some cards — a prep's decks — in place
        of the deck chosen on the home screen. `pathUnit` lets that unit's
        new cards in although the path has not reached it: "Practise this
@@ -14861,6 +14930,10 @@ export default function ArabicTrainer() {
     if (askFirst({ kind: "begin", practice, only, pathUnit })) return;
     const again: Again = { kind: "begin", practice, only, pathUnit };
     const built = buildAgain(again);
+    if (!anyway && built.exercises.length && built.caughtUp) {
+      askCaughtUp(built.nextDue || 0, () => begin(practice, only, pathUnit, true), { only, pathUnit });
+      return;
+    }
     if (!built.exercises.length) {
       /* This used to return in silence, which reads as a broken button. It
          mattered little when the only way to get here was a card list that
@@ -19156,6 +19229,28 @@ export default function ArabicTrainer() {
           </React.Suspense>
         )}
 
+        {caught ? (
+          <ConfirmModal
+            title="All caught up"
+            danger={false}
+            body={
+              <p>
+                Every card here is cleared or learnt, and none is due yet.
+                {caught.nextDue ? ` The next review is ${untilWords(caught.nextDue, now())}.` : ""} Practising now won't move any of them on.
+              </p>
+            }
+            confirmLabel={caught.other ? caught.other.label : "Practise anyway"}
+            altLabel={caught.other ? "Practise anyway" : undefined}
+            onAlt={caught.other ? () => { const go = caught.anyway; setCaught(null); go(); } : undefined}
+            onCancel={() => setCaught(null)}
+            onConfirm={() => {
+              const go = caught.other ? caught.other.start : caught.anyway;
+              setCaught(null);
+              go();
+            }}
+          />
+        ) : null}
+
         {linkAsk && account ? (
           <ConfirmModal
             title={`Switch to ${linkAsk.name}?`}
@@ -20031,7 +20126,7 @@ function CardLadder({ card, items, settings }: { card: Item; items?: Item[]; set
           ? "Missing the same question twice running closes the levels above it. Nothing is lost — this opens again as soon as the level under it is back."
           : at.status === "done"
           ? "Every level is done. The card still comes back, just further and further apart."
-          : "Answer right twice in a row to move up a level."}
+          : "Four right answers on a level, each way it is asked right at least once, move it up a level."}
       </Help>
     </Section>
   );

@@ -61,14 +61,15 @@ const SENTENCES = [
 const NUMBERS = generate({ composer: arComposer, sys: SYS, timeComposer: arTimeComposer, timeSys: TIME, now: 1 }).items;
 const MATERIAL = [...WORDS, ...PHRASES, ...SENTENCES, ...NUMBERS];
 
-/** Climbed through the choosing and due, so every level that chooses is
-    open and dealt. Not up every level: a card past everything under its
-    top is asked its top alone, and none of that chooses. */
+/** Half the cards on the first level and half on the second, and due, so
+    every level that chooses is dealt. A card is asked the level it is
+    working on and nothing under it (0.833), so cards past the choosing
+    levels would choose nothing. */
 const solid = () => ({ ...freshState(), phase: "review", interval: 4, due: NOW - DAY, reps: 2, right: 2, hist: [1, 1], updated: NOW - 5 * DAY });
 const climbed = (/** @type {any[]} */ items) =>
-  items.map((it) => ({
+  items.map((it, i) => ({
     ...it,
-    forms: (it.forms || []).map((/** @type {any} */ f) => ({ ...f, s: Object.fromEntries(TYPES.filter((/** @type {string} */ t) => levelOf(t) <= 2).map((/** @type {string} */ t) => [t, solid()])) })),
+    forms: (it.forms || []).map((/** @type {any} */ f) => ({ ...f, s: Object.fromEntries(TYPES.filter((/** @type {string} */ t) => levelOf(t) <= (i % 2 ? 1 : 0)).map((/** @type {string} */ t) => [t, solid()])) })),
   }));
 
 const ITEMS = climbed(MATERIAL);

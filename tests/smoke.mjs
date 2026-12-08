@@ -853,19 +853,29 @@ const kept = () =>
     Object.entries(climbed()).map(([t, s]) => [t, { ...s, passes: 2 }])
   );
 
-/* And a card up its first two levels and on its third, which is what the
- * walks that want its choosing questions lean on. Since 0.453 a card past
- * everything under its top is asked its top alone — no picking it out of
- * four, no matching grid, no choosing it out of its phrase — so a card
- * climbed to the top would never be asked them again. Up to here, with the
- * writing open above it and nothing past it, every one of them is. */
-const CHOOSING = ["ar2pick", "ar2en", "rec2en", "match", "en2pick", "ctx2pick"];
+/* And a card up its first level and on its second, which is what the
+ * walks that want its choosing questions lean on. Since 0.833 a card is
+ * asked the level it is working on and nothing under it — no picking it
+ * out of four once it is past that, no matching grid, no choosing it out
+ * of its phrase — so a card climbed past them would never be asked them
+ * again. On its second level, every one of the second level's is. */
+const KNOWN = ["ar2pick", "ar2en", "rec2en"];
+const CHOOSING = ["match", "en2pick", "ctx2pick"];
 const choosing = () =>
+  Object.fromEntries(Object.entries(climbed()).filter(([t]) => KNOWN.includes(t) || CHOOSING.includes(t)).map(([t, st]) =>
+    /* Its second level answered right once each — open and on its way,
+       three right of the four it needs, and like the rest not due until
+       tomorrow, so the card is not waiting. The levels over it are not
+       reached. */
+    [t, CHOOSING.includes(t) ? { ...st, hist: [1] } : st]));
+
+/* And a card on its third level, the writing open: up its first two and the
+ * writing answered right once, not yet twice. What the walk that wants a
+ * question asking for the script leans on, now that the choosing cards
+ * above stand a level lower (0.833). */
+const writing = () =>
   Object.fromEntries(Object.entries(climbed()).map(([t, st]) =>
-    /* The writing above them answered right once, not twice — open and on
-       its way, and like the rest not due until tomorrow, so the card is
-       not waiting. The level over it stays shut. */
-    [t, CHOOSING.includes(t) ? st : { ...st, hist: [1] }]));
+    [t, [...KNOWN, ...CHOOSING].includes(t) ? st : { ...st, hist: [1] }]));
 
 /** The same schedule, each question due a day later. @param {Record<string, any>} s */
 const dayLater = (s) =>
@@ -923,6 +933,8 @@ remoteDocs.set(realToken, {
         created: 1, updated: 5, s: choosing() },
       { id: "tied2", ar: "قمر", en: "moon", lat: "qamar", kind: "word", tags: ["Lesson 1"],
         created: 1, updated: 5, s: choosing() },
+      { id: "writer1", ar: "قلم", en: "pen", lat: "qalam", kind: "word", tags: ["Lesson 1"],
+        created: 1, updated: 5, s: writing() },
       /* And two in the same state as each other and due at the same moment,
          so that "six sessions are not one session six times" has something
          to be random about that no other walk can spend. It used to lean on
@@ -1112,7 +1124,7 @@ check("stored document no longer carries an account", !("account" in stored));
    and the one on the wire — as the JSON they are. */
 /** @type {Record<string, any>} */
 const byId = Object.fromEntries(stored.items.map((/** @type {any} */ i) => [i.id, i]));
-check("both course cards and every old card landed in storage", stored.items.length === 13 && byId["srv" + card.id] && byId["srv" + phrase.id] && byId.oldclient1 && byId.v2card, `items=${stored.items.map((/** @type {any} */ i) => i.id).join(",")}`);
+check("both course cards and every old card landed in storage", stored.items.length === 14 && byId["srv" + card.id] && byId["srv" + phrase.id] && byId.oldclient1 && byId.v2card, `items=${stored.items.map((/** @type {any} */ i) => i.id).join(",")}`);
 /* And the values the deck's phrases need, which are in no deck at all: they
    arrive because a phrase leaves a hole of their name, carrying what makes
    them values rather than cards to learn. */
@@ -1219,6 +1231,21 @@ const cardSays = (el) => !el ? "" : (el.textContent || "") + " " +
   [...el.querySelectorAll("input, textarea")].map((i) => /** @type {any} */ (i).value || "").join(" ");
 /** The card on screen, where one is open. */
 const cardOnScreen = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || null;
+/* "All caught up" (0.833): a session whose cards are all Cleared or Learnt
+   and none due asks before it starts. The walks that start one on cards
+   kept that way to look at a question answer "Practise anyway". */
+const pastCaughtUp = async () => {
+  const caught = () => [...document.querySelectorAll('[role="dialog"]')].find((d) => /All caught up/.test(d.textContent || ""));
+  /* Back as soon as the session or the question is up, so a walk keeps the
+     timing it had. */
+  for (let t = 0; t < 50 && !caught() && !document.querySelector(".at-instruction"); t++) await sleep(20);
+  const dlg = caught();
+  if (!dlg) return false;
+  const anyway = [...dlg.querySelectorAll("button")].find((b) => /^Practise anyway$/.test((b.textContent || "").trim()));
+  click(anyway || null);
+  await sleep(300);
+  return true;
+};
 /** @param {RegExp} re */
 const clickNamed = (re) => {
   const b = buttonNamed(re);
@@ -2861,7 +2888,7 @@ if (/Build a session/.test(document.body.textContent)) {
        from one to the other. */
     check("each counting the cards it actually holds",
       /of 1 card fully learnt$/.test(countOf(named("Review"))) &&
-        /of 7 cards fully learnt$/.test(countOf(named("Lesson 1"))),
+        /of 8 cards fully learnt$/.test(countOf(named("Lesson 1"))),
       `Review: ${countOf(named("Review"))} · Lesson 1: ${countOf(named("Lesson 1"))}`);
     /* And a value is in no deck. "Raphael" is sent with whichever deck's
        phrase leaves a hole of its name, which is not the same as being
@@ -2916,7 +2943,7 @@ if (/Build a session/.test(document.body.textContent)) {
       const moduleScreen = () => [...document.querySelectorAll(".at-screen.over")].pop();
       const text = () => ((moduleScreen() || {}).textContent || "").replace(/\s+/g, " ");
       check("on a screen named after the deck", /Lesson 1/.test(text()), text().slice(0, 80));
-      check("saying how many of its cards are learnt", /\d+ of 7 cards fully learnt/.test(text()),
+      check("saying how many of its cards are learnt", /\d+ of 8 cards fully learnt/.test(text()),
         (text().match(/\d+ of \d+ cards? fully learnt/) || ["(none)"])[0]);
       check("with the learner's pace named, or said to be missing",
         /At your pace/.test(text()) &&
@@ -4736,8 +4763,8 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   /** @type {{options: number, script: number} | null} */
   let wordTiles = null;
   /* And the on-screen keys, which need a question asking for the script.
-     Ultimate asks every exercise a card has open, and two of these cards
-     have the writing open, so one comes up here without being hunted. */
+     Ultimate asks every exercise a card has open, and one of these cards
+     has the writing open, so one comes up here without being hunted. */
   let sawKeys = false;
   /* Whether the frame came up. Not one of the things this walk waits for —
      it is one card among several and a session has a budget, so hunting it
@@ -5143,10 +5170,15 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
      first question happened to be heard rather than read. */
   const markedId = priTile ? priTile.getAttribute("data-card") || "" : "";
   const askedId = (document.querySelector(".at-exercise") || { getAttribute: () => "" }).getAttribute("data-card") || "";
+  /* Or stands in the grid that opens it, which is a question about every
+     word in it: on its second level since 0.833, the marked card is asked
+     the matching grid, and a grid is dealt on whichever of its words comes
+     first. */
+  const gridText = (document.querySelector('[data-el="answer-match"]') || {}).textContent || "";
   check("a marked card opens the very next session",
-    markedId && askedId
+    (!!markedScript && gridText.includes(markedScript)) || (markedId && askedId
       ? markedId === askedId
-      : !!markedScript && `${asked} ${answers}`.includes(markedScript),
+      : !!markedScript && `${asked} ${answers}`.includes(markedScript)),
     `marked ${markedScript || marked} (${markedId || "no id"}) · asked ${asked.slice(0, 40)} (${askedId || "no id"}) · ${answers.slice(0, 60)}`);
 
   /* Take the mark off again and the card list agrees. Marked for ever is
@@ -12072,6 +12104,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
@@ -12226,6 +12259,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
@@ -12539,6 +12573,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       chooseImage: 0, promptPicked: 0, promptWritten: 0, answerPicture: 0, tiles: 0,
@@ -12764,6 +12799,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const typeIn = (/** @type {string} */ value) => {
       const el = /** @type {any} */ (host.querySelector('[data-el="answer-input"]'));
@@ -14333,6 +14369,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, tip: false, tapped: false, tappedShows: false,
@@ -14460,8 +14497,18 @@ const openPronounTables = async () => {
     check("a bare word on the prompt says it can be tapped, and a tap puts its harakat back",
       known.tip && known.tappedShows, JSON.stringify(known));
   }
-  check("after three sessions the tip is not shown, and the tap still works",
-    later.promptsBare > 0 && !later.tip && later.tappedShows, JSON.stringify(later));
+  /* Since 0.833 a card is asked the level it is working on and nothing under
+     it, so a word whose meaning is known is not put on the prompt by itself
+     any more: the questions that do that are its first level's. Where one
+     still is (a level above with nothing it can ask yet), the tip and the
+     tap are checked as before; otherwise that it is not. */
+  if (later.promptsBare > 0) {
+    check("after three sessions the tip is not shown, and the tap still works",
+      !later.tip && later.tappedShows, JSON.stringify(later));
+  } else {
+    check("a word whose meaning is known is not asked on its own prompt again",
+      later.promptsInScript === 0 && later.choicesBare > 0, JSON.stringify(later));
+  }
   check("nothing went wrong on the way", errors.length === before, errors.slice(before).join("\n"));
 }
 
@@ -16187,6 +16234,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       started: !!host.querySelector(".at-instruction"),
@@ -16289,9 +16337,16 @@ const openPronounTables = async () => {
     fresh.promptsInScript > 0 && fresh.promptDir === "rtl" && fresh.promptLang === "he-IL", JSON.stringify(fresh));
   check("a new Hebrew word is shown with its niqqud",
     fresh.promptsInScript > 0 && fresh.promptsMarked === fresh.promptsInScript && fresh.promptsBare === 0, JSON.stringify(fresh));
-  check("once its meaning is known it is shown without them, and says the niqqud can be had",
-    known.promptsBare > 0 && known.tipNiqqud, JSON.stringify(known));
-  check("and tapping the bare word puts its niqqud back", known.tappedShows, JSON.stringify(known));
+  /* Since 0.833 a word whose meaning is known is asked its next level and
+     not put on the prompt by itself: see the Arabic walk above. */
+  if (known.promptsBare > 0) {
+    check("once its meaning is known it is shown without them, and says the niqqud can be had",
+      known.tipNiqqud, JSON.stringify(known));
+    check("and tapping the bare word puts its niqqud back", known.tappedShows, JSON.stringify(known));
+  } else {
+    check("once its meaning is known it is not asked on its own prompt again",
+      known.started && known.promptsInScript === 0, JSON.stringify(known));
+  }
   check("\"Write in Hebrew\" is asked, in a box written right to left in Hebrew",
     writing.writes > 0 && writing.inputDir === "rtl" && writing.inputLang === "he-IL", JSON.stringify(writing));
   check("a word typed there without its niqqud is right, and the box shows it with them, with no copy or note under it",

@@ -25,14 +25,20 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   | 3 | write it from a cue | change a verb's person · {translit} → script · listen → script · listen → tone · choose the reply · put a scene in order |
   | 4 | write it from its meaning | English → script · fill the gap · phrase heard → script · type a scene's missing word |
 
-  **A level opens on two right answers in a row**, and closes on two
-  wrong. One rule for all four, read off the record of outings rather than
-  off any gap: `solid` in the scheduler, which is `missedTwice` walked the
-  other way. So one miss is forgiven — wrong, seen again, wrong again is
-  what shuts the levels above until it is recovered — and a whole ladder
-  can be climbed in one sitting. A level a card has no material for is
-  passed straight through. Each exercise declares its own level in
-  `src/languages.ts`; `openTypes` in the scheduler reads them.
+  **A level is done on four right answers across it** (since 0.833),
+  answered on any of its exercises, with every exercise right at least
+  once; a level of only one exercise asks two. One miss is forgiven; two
+  wrong running on the level start the count again, and shut the levels
+  above until it is recovered. The count is one tally per level, kept on
+  every exercise record of it (`lv`): `stepTally`, `rightsFor` and
+  `LEVEL_RIGHTS` in the scheduler, moved by `withTally` on every answer
+  `gradeInto` marks, and read through `solid`, so every reader of the
+  ladder sees it. A record from before keeps the old rule — two right
+  running on every exercise — until its level is next answered, when the
+  tally is seeded from its answers. A whole ladder can still be climbed in
+  one sitting, and a level a card has no material for is passed straight
+  through. Each exercise declares its own level in `src/languages.ts`;
+  `openTypes` in the scheduler reads them.
 
   **Clearing a card is bought with effort; keeping it is bought with
   time.** They used to be one thing. Every level waited on an interval — a
@@ -102,6 +108,15 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
 
   `tests/gaps-readme.test.mjs` replays the table against the scheduler at
   both ends of the 5%, so it fails if one changes without the other.
+
+  **A card is asked the level it is working on, and nothing under it**
+  (since 0.833; the owner's rule, after a simulation showed one question
+  in five going to levels already passed). The door is the app's
+  `openTypes`, which narrows a form to the highest level it has reached;
+  where the quiet window leaves that level nothing to ask, the levels under
+  it stand in. A number part held under its top by a weaker member is the
+  one exception, asked as before. The top level was the first case of
+  this, and its rules follow.
 
   **Once a card has climbed, it is reviewed on its top level only**
   (since 0.453; the owner's rule). The whole of it:
@@ -242,7 +257,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   three hours has a gap for new cards and somebody who practises once a day
   works through what they have; nothing is counted in sessions or in days.
   A card the learner asks for always gets in, on top of the shares, and a
-  digit card comes in with its word and shares its place. The numbers were
+  digit card comes in with its word and shares its place. **When every card
+  in the pool is Cleared or Learnt and none is due**, no answer in a
+  session could move one on, so the app asks first: "All caught up", when
+  the next review falls, the next unit of the path (or every card) where
+  that would count, and "Practise anyway" (`caughtUp` in the mix, since
+  0.833). The numbers were
   measured with a learner who forgets (`tests/pace.test.mjs`); see
   DECISIONS.md, "The session mix".
 

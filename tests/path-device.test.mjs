@@ -29,7 +29,7 @@ const { buildSession, installIndexes, pathHolds, pathIndexNow, pathIndexOf, unit
 const { TYPES, LANGUAGES } = await import(path.join(here, "..", "src", "languages.ts"));
 const LEVELS = await import(path.join(here, "..", "src", "languages.ts"));
 const { freshState, topLevelOf } = await import(path.join(here, "..", "src", "scheduler.ts"));
-const { markedState } = await import(path.join(here, "..", "src", "grade.ts"));
+const { gradeInto } = await import(path.join(here, "..", "src", "grade.ts"));
 const { mergeData } = await import(path.join(here, "..", "src", "sync.ts"));
 const { mergeReached, reachesFurther } = await import(path.join(here, "..", "src", "path.ts"));
 const { generate, fileIntoModules, isRangeSkill, isNumeralCard } = await import(path.join(here, "..", "src", "numbers", "generate.ts"));
@@ -374,11 +374,16 @@ test("a marked card missed twice at its top is no longer cleared, by the existin
   const keys = laddered(f, settings);
   const top = topLevelOf(keys);
   const { levelOf } = LEVELS;
-  const missed = { ...f.s };
-  const miss = (/** @type {any} */ st) => markedState(st, { rating: "again", correct: false, advance: true });
-  for (const k of keys.filter((/** @type {string} */ k) => levelOf(k) === top)) missed[k] = miss(miss(missed[k]));
-  const slipped = { ...one, forms: [{ ...f, s: missed }] };
-  const list = after.map((/** @type {any} */ it) => (it.id === one.id ? slipped : it));
+  /* Missed as the app marks an answer, through gradeInto, which moves the
+     level's tally as well as the question's own record (0.833). */
+  let list = after;
+  const miss = (/** @type {string} */ k) => {
+    list = gradeInto(list, [{ id: one.id, subId: null, rating: "again", correct: false, advance: true }], {
+      type: k, keysOf: (/** @type {any} */ u) => laddered(u, settings),
+    }) || list;
+  };
+  for (const k of keys.filter((/** @type {string} */ k) => levelOf(k) === top)) { miss(k); miss(k); }
+  const slipped = list.find((/** @type {any} */ it) => it.id === one.id);
   assert.ok(!isCleared(statusOf(slipped, list)), `still ${statusOf(slipped, list)}`);
 });
 
