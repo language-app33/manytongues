@@ -2014,15 +2014,15 @@ export interface Feedback {
   context?: FeedbackContext;
   /** The browser's own description of itself. */
   device?: string;
-  /** How many screenshots came with it (0.836), each fetched on its own. */
+  /** How many screenshots came with it (0.837), each fetched on its own. */
   shots?: number;
-  /** What the app said about where it came from (0.836). */
+  /** What the app said about where it came from (0.837). */
   details?: ReportDetails;
   at: Millis;
 }
 
 /**
- * What the app says about where a report came from (0.836), each as plain
+ * What the app says about where a report came from (0.837), each as plain
  * lines written on the sender's device and absent where there was nothing
  * to say. Read in the copied text and by the App admin only, never on the
  * tiles a space admin works through (the owner's 15a).
@@ -2178,11 +2178,11 @@ export interface Flag {
   nouns?: string;
   /** Which build of the app they were on: release, then commit. */
   release?: string;
-  /** How many screenshots came with it (0.836), each fetched on its own. */
+  /** How many screenshots came with it (0.837), each fetched on its own. */
   shots?: number;
-  /** What the app said about where it came from (0.836). */
+  /** What the app said about where it came from (0.837). */
   details?: ReportDetails;
-  /** The browser's own description of itself (0.836). */
+  /** The browser's own description of itself (0.837). */
   device?: string;
   /** Added when the report is read, never stored. */
   cardState?: CardState;

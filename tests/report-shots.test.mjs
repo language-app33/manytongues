@@ -1,5 +1,5 @@
 /*
- * Screenshots and details on a report (0.836).
+ * Screenshots and details on a report (0.837).
  *
  * What a copied report says about its screenshots, which numbers they carry
  * in the one picture copied with the text, and the lines the app adds about

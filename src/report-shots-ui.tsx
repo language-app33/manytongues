@@ -1,5 +1,5 @@
 /*
- * Screenshots on a report, on screen (0.836).
+ * Screenshots on a report, on screen (0.837).
  *
  *   ShotPicker  on Flag a problem and Share feedback: Add a screenshot
  *               opens the phone's photos (the owner's 2a), up to three
@@ -146,7 +146,7 @@ export function ShotThumbs({ of, id, count }: { of: "flag" | "feedback"; id: str
 
 /*
  * Copy reports as text with their screenshots as one numbered picture
- * (0.836; the owner's 8a). Called straight from the tap: the clipboard is
+ * (0.837; the owner's 8a). Called straight from the tap: the clipboard is
  * handed both as promises before anything is fetched, which is what a
  * phone requires. `makeText` is given the number each report's
  * screenshots carry, for the text to say. Reports with no screenshots are

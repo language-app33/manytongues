@@ -6196,8 +6196,20 @@ function knownNumbers(items: Item[], settings: Settings, sets: SystemSet[]): Kno
     done.set(at, ok);
     return ok;
   };
+  /* The nouns the number systems count, each read off a teacher's noun
+     card — not the clock's minute, which is the clock's own word and no
+     card anybody holds. */
+  const minutes = new Set(sets.map((s) => (s.times && s.times.minuteNoun ? s.times.minuteNoun.id : "")));
+  const counted = new Set(
+    sets.flatMap((s) => (s.numbers.nouns || []).map((n) => n.id)).filter((id) => id && !minutes.has(id)),
+  );
   const knows = (id: string, token?: Token): boolean => {
     const card = byId.get(id);
+    /* A noun is the thing counted, not a building block of the number: one
+       the learner has no card for, or one never practised on its own, is
+       not one they have learnt, so nothing is counted with it. "I never
+       learnt fish" (report, 0.833): three fish, with no fish card. */
+    if (token && token.noun && counted.has(id) && (!card || !isDrillable(card, settings))) return false;
     if (!card || !isDrillable(card, settings)) return true;
     return formDone(card, token ? formOfToken(card, token) : leadOf(card));
   };
@@ -11347,7 +11359,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
   onContinue: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  /* Screenshots picked from the phone's photos (0.836), shrunk. */
+  /* Screenshots picked from the phone's photos (0.837), shrunk. */
   const [shots, setShots] = useState<string[]>([]);
   /* Which of the four is being reported, and what the learner said about
      it. Picking does not send: Send does. */
@@ -11458,7 +11470,7 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
   needsNote: boolean;
   ready: boolean;
   placeholder: string;
-  /* Screenshots from the phone's photos (0.836), for either kind of report. */
+  /* Screenshots from the phone's photos (0.837), for either kind of report. */
   shots: string[];
   onShots: (next: string[]) => void;
   onClose: () => void;
@@ -13113,7 +13125,7 @@ export default function ArabicTrainer() {
     if (!account || isOffline()) return;
     API.setKey(account.key);
     const { sent, left } = await drainOutbox(FLAG_OUTBOX, async (body) => {
-      /* Its screenshots wait in a store of their own, named here (0.836):
+      /* Its screenshots wait in a store of their own, named here (0.837):
          put back on the report as it goes, and let go once it has gone or
          been refused. */
       const { shotsHeld = "", ...report } = body as API.FlagReport & { shotsHeld?: string };
@@ -15056,7 +15068,7 @@ export default function ArabicTrainer() {
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
-  /* Where they are, as a step a report can tell (0.836): the space and
+  /* Where they are, as a step a report can tell (0.837): the space and
      tab, or which question of a session and whether its answer is up.
      Screens opened over these note themselves (Screen). */
   const stepHere = session
@@ -16558,7 +16570,7 @@ export default function ArabicTrainer() {
          report said only أربع أخوات, and "sisters every time" turns on
          whether sisters was the only noun to hand. */
       ...reportExtras(),
-      /* What tells where it came from (0.836), and how this card had gone
+      /* What tells where it came from (0.837), and how this card had gone
          for them. */
       details: reportDetails(true),
     };
@@ -16577,7 +16589,7 @@ export default function ArabicTrainer() {
     /* Kept to send later, or said plainly that it could not be: a device
        whose storage is full keeps nothing (0.580). */
     const keepReport = async () => {
-      /* The pictures wait in their own store, never in the queue (0.836):
+      /* The pictures wait in their own store, never in the queue (0.837):
          the queue shares its small space with the learner's progress. */
       const shotsHeld = shots.length ? await holdShots(shots) : "";
       if (!keepPending(FLAG_OUTBOX, shotsHeld ? { ...report, shotsHeld } : report)) {
@@ -17018,7 +17030,7 @@ export default function ArabicTrainer() {
   }
 
   /*
-   * What a report says about where it came from (0.836; the owner's answers
+   * What a report says about where it came from (0.837; the owner's answers
    * 9a to 14a), worked out at the moment Send is tapped and never before:
    * the phone, the time there, the settings that change what is shown,
    * whether their work had reached the server, the screens just before and

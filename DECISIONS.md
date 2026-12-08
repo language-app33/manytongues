@@ -11479,7 +11479,7 @@ verbs.
 
 ---
 
-## Screenshots sit beside a report, not in it; waiting ones in their own store (0.836)
+## Screenshots sit beside a report, not in it; waiting ones in their own store (0.837)
 
 The owner's answers 1a to 15a (decision page "Screenshots on reports").
 

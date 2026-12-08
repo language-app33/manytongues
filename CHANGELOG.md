@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.836 — 8 December 2026
+## 0.837 — 8 December 2026
 
 **Reports and feedback can carry screenshots, and every report now says
 much more about where it came from.**
@@ -45,6 +45,23 @@ For whoever reads reports (space admins and the App admin):
 To check by hand: on a phone, adding a screenshot from the photos, and
 pasting a copied report into the chat — whether both the text and the
 picture arrive from one paste.
+
+## 0.836 — 8 December 2026
+
+**A number is only practised with a noun the learner has actually
+learnt.**
+
+For learners:
+
+- Some numbers are practised as a small phrase with a noun, such as
+  "three fish". The app is meant to pick only nouns you have already
+  learnt, in the shape that number needs, but a noun you had never been
+  given at all counted as learnt. So you could be asked to count fish
+  without ever having met the word. Now only nouns you have and have
+  learnt are used, both for these phrases and for the "count these
+  things" questions. If you have not learnt any noun yet, those questions
+  wait until you have. Telling the time is not affected. (Reported by a
+  learner: "I never learnt fish".)
 
 ## 0.835 — 8 December 2026
 
