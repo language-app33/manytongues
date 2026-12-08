@@ -13168,6 +13168,87 @@ const openPronounTables = async () => {
   check("and putting them back in order is marked right, every hole shown right",
     /Correct|Good job|Nicely done|Great/.test(holed.verdict) && holed.shown && holed.right === 2 && holed.missed === 0,
     JSON.stringify(holed));
+  /* A text's song (0.843): a player above the whole text where it is read,
+     never over one sentence, and on the holes only once answered. jsdom
+     plays nothing, so what is checked is what is on screen. */
+  const SONG = { clips: ["5".repeat(64)], name: "School song", secs: 220 };
+  /** @param {any} card */
+  const sungOf = (card) => ({ ...card, song: SONG });
+  /** @param {HTMLElement} host */
+  const playerOf = (host) => {
+    const el = host.querySelector('[data-el="song"]');
+    if (!el) return null;
+    const bar = /** @type {any} */ (el.querySelector('input[type="range"]'));
+    return {
+      play: !!el.querySelector('button[aria-label="Play the song"]'),
+      barOff: !!bar && !!bar.disabled,
+      time: text(el.querySelector(".at-songtime")),
+      name: text(el.querySelector(".at-songname")),
+    };
+  };
+  /* Every screen of a new text, walked on as `reach` walks: how many of
+     its sentences show, and the player, if there is one. */
+  /** @param {any} card */
+  const screensOf = (card) => walk([card], async (host) => {
+    /** @type {{ instruction: string, lines: number, player: any }[]} */
+    const seen = [];
+    const button = (/** @type {RegExp} */ re) =>
+      [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+    for (let n = 0; n < 12; n++) {
+      const instruction = text(host.querySelector(".at-instruction"));
+      if (!instruction) break;
+      /* A text is one paragraph: how many of its sentences are in it. */
+      const scene = text(host.querySelector('[data-el="scene-text"]')) || prompt(host);
+      seen.push({ instruction, lines: scene ? sentences.filter((t) => scene.includes(t)).length : 0, player: playerOf(host) });
+      const read = button(/^I.ve read it$/);
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (read) click(read);
+      else if (self) {
+        click(self);
+        await sleep(SELF_WAIT);
+        continue;
+      } else {
+        const dunno = button(/^I don.t know$/);
+        if (!dunno) break;
+        click(dunno);
+        await sleep(200);
+        const onward = button(/^(Continue|Next)$/);
+        if (!onward) break;
+        click(onward);
+      }
+      await sleep(300);
+    }
+    return seen;
+  });
+  const sungScreens = await screensOf(sungOf(meantCard({})));
+  const wholeSung = sungScreens.filter((x) => x.lines === sentences.length);
+  const oneSung = sungScreens.filter((x) => x.lines === 1);
+  check("a text with a song has its player above the whole text: play, the bar waiting, and how long it is",
+    wholeSung.length > 0 && wholeSung.every((x) => x.player && x.player.play && x.player.barOff &&
+      x.player.time === "0:00 / 3:40" && x.player.name === "School song"),
+    JSON.stringify(sungScreens));
+  check("and none over a sentence of it, met or asked",
+    oneSung.length > 0 && oneSung.every((x) => !x.player), JSON.stringify(sungScreens));
+  const plainScreens = await screensOf(meantCard({}));
+  check("a text without a song shows no player anywhere",
+    plainScreens.length > 0 && plainScreens.every((x) => !x.player), JSON.stringify(plainScreens));
+  const holedSung = await walk([sungOf(holedCard(solidAll))], async (host) => {
+    await reach(host, /Put the missing words back/);
+    const out = { instruction: text(host.querySelector(".at-instruction")), before: /** @type {any} */ (null), after: /** @type {any} */ (null) };
+    out.before = playerOf(host);
+    const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
+    for (let n = 0; n < 6 && tiles().some((b) => !(/** @type {any} */ (b)).disabled); n++) {
+      click(tiles().find((b) => !(/** @type {any} */ (b)).disabled) || null);
+      await sleep(60);
+    }
+    click(host.querySelector('[data-el="check-button"]'));
+    await sleep(250);
+    out.after = playerOf(host);
+    return out;
+  });
+  check("on the text with holes, no song while the words are put back, and the song once it is answered",
+    /Put the missing words back/.test(holedSung.instruction) && !holedSung.before && !!holedSung.after && holedSung.after.play,
+    JSON.stringify(holedSung));
   check("and nothing threw while the missing words were practised",
     errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
