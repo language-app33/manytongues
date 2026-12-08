@@ -8,6 +8,17 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.832 — 7 December 2026
+
+**The end-of-session list names each card by one answer, not all of them.**
+
+For learners:
+
+- Under "What moved" at the end of a practice session, a card that accepts
+  several answers ("We should drink coffee", "We must drink coffee", …) is
+  now named by the first of them only. Before, every accepted answer was
+  run together into one long line.
+
 ## 0.831 — 6 December 2026
 
 **Putting the app away mid-practice no longer skips the answer you were

@@ -19953,7 +19953,10 @@ function WhatMoved({
       .map(({ id, move }) => {
         const card = byId.get(id);
         if (!card) return null;
-        const name = leadOf(card).en || leadOf(card).ar || "";
+        /* One answer to name it by: the first of the accepted ones, never
+           all of them run together (0.832). */
+        const lead = firstOfEach(leadOf(card));
+        const name = lead.en || lead.ar;
         if (!name) return null;
         if (move === "learnt") return { id, name, said: "learnt" };
         if (move === "cleared") return { id, name, said: "cleared" };
