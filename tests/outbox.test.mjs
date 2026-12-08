@@ -179,7 +179,7 @@ test("what goes up is taken out of the queue", async () => {
   assert.equal(waiting("flag"), 0, "and nothing is sent twice on the next drain");
 });
 
-test("drains started together send each report once (0.837)", async () => {
+test("drains started together send each report once (0.838)", async () => {
   /* Coming back online sets off several drains at the same moment; each
      used to read the queue before any had sent. */
   store.clear();

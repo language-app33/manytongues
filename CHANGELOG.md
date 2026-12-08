@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.837 — 8 December 2026
+## 0.838 — 8 December 2026
 
 **Reports and feedback can carry screenshots, and every report now says
 much more about where it came from.**
@@ -46,6 +46,33 @@ To check by hand: on a phone, adding a screenshot from the photos, and
 pasting a copied report into the chat — whether both the text and the
 picture arrive from one paste.
 
+## 0.837 — 8 December 2026
+
+**The end of a session now says what you just achieved, not only where
+your cards have got to.**
+
+For learners:
+
+- The line under your score now starts with the good news, for example
+  "6 moved forward, 1 learnt.", then a short version of what it used to
+  say ("2 to try again soon."). It is never more than two lines. The
+  separate "What moved" heading is gone. When no card moved, the line
+  under the score is the same as before.
+- A card that moved up a level says what you just did and what comes
+  next: "key — got the meaning ✓ · next: spotting it". Before, it said
+  only the level it had reached ("up to telling it apart from other
+  words"), which reads like a to-do rather than a win.
+- A learnt card says "learnt. It will only come back now and then.", and
+  a card that has passed every level says "every level passed. A few
+  reviews and it is learnt." instead of the bare word "cleared".
+- Every card in the list has its little level bar beside it, as on its
+  own Progress, with the steps it gained in this session lit in gold.
+
+Trade-off: "spotted it every time" is the wording chosen, though one
+wrong answer on a level is forgiven, so it can be generous by one.
+
+To check by hand: on a phone, that the line under the score stays within
+two lines and that the bars line up with the card names.
 ## 0.836 — 8 December 2026
 
 **A number is only practised with a noun the learner has actually

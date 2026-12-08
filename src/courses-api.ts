@@ -267,7 +267,7 @@ async function call(
   /* With the whole answer attached: some errors say more than their code —
      "other-space" names the space the key belongs to (0.543). */
   if (!res.ok) {
-    /* Kept for a report to tell (0.837): the action and the app's own
+    /* Kept for a report to tell (0.838): the action and the app's own
        code for what went wrong. */
     noteError(`${action}: ${data.error || `http-${res.status}`}`);
     throw Object.assign(new Error(data.error || `http-${res.status}`), { data });
@@ -358,7 +358,7 @@ export type FlagReport = Pick<
   | "nouns"
 > & {
   language: LangId;
-  /* Screenshots as the data URLs the phone shrank them to (0.837). */
+  /* Screenshots as the data URLs the phone shrank them to (0.838). */
   shots?: string[];
   details?: ReportDetails;
 };
@@ -645,7 +645,7 @@ export interface FeedbackSent {
 }
 export const sendFeedback = (f: FeedbackSent): Promise<{ ok: true; id: string }> =>
   call("send-feedback", { body: f });
-/* One screenshot of a report or of feedback (0.837), for whoever may read it. */
+/* One screenshot of a report or of feedback (0.838), for whoever may read it. */
 export const reportShot = (of: "flag" | "feedback", id: string, n: number): Promise<{ ok: true; data: string }> =>
   call("report-shot", { params: { of, id, n: String(n) } });
 export const deleteFeedback = (ids: string[]) => call("admin-delete-feedback", { body: { ids } });

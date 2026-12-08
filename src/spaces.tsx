@@ -935,7 +935,7 @@ export function ReportList({ flags, languages, busy, copying = false, copyingSay
                   </p>
                 )}
                 {f.meaning && <p className="at-flagreport-en">{f.meaning}</p>}
-                {/* The screenshots sent with it (0.837): small, a tap
+                {/* The screenshots sent with it (0.838): small, a tap
                     for one full size. */}
                 <ShotThumbs of="flag" id={f.id} count={f.shots} />
                 <div className="at-flagfoot">
@@ -3224,7 +3224,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
     const ids = [...new Set(chosen.map((f) => f.cardId).filter(Boolean))];
     setExporting({ done: 0, total: ids.length, text: "" });
     /* Asked of the clipboard now, in the tap, with the text and the
-       screenshots to follow (0.837): a phone allows the clipboard only in
+       screenshots to follow (0.838): a phone allows the clipboard only in
        the moment of a tap, and the cards take a while to fetch. */
     const cardsP = fetchCards(ids);
     const { copied, text } = await copyReports(

@@ -513,7 +513,7 @@ const K = {
   /** Feedback about the app (0.552), read by the App admin alone. */
   /** @param {string} id */
   feedback: (id) => `feedback:${id}`,
-  /** A screenshot sent with a report or feedback (0.837): its record's id, then which. */
+  /** A screenshot sent with a report or feedback (0.838): its record's id, then which. */
   /** @param {string} id @param {number} n */
   shot: (id, n) => `shot:${id}-${n}`,
   /** @param {string} what */
@@ -568,7 +568,7 @@ const FLAG_VERDICTS = ["right", "near", "wrong", "shown", "skipped", "unanswered
 const MAX_FLAGS = 500;
 
 /*
- * Screenshots on a report or on feedback (0.837; the owner's answers 1a to
+ * Screenshots on a report or on feedback (0.838; the owner's answers 1a to
  * 7a). Up to three, each its own record beside the report rather than in
  * it, so the list of reports stays as quick to read as it was and the
  * pictures are fetched one at a time by whoever opens them. They are kept
@@ -608,7 +608,7 @@ async function forgetShots(store, id) {
 }
 
 /*
- * What the app says about where a report came from (0.837; the owner's
+ * What the app says about where a report came from (0.838; the owner's
  * answers 9a to 14a): the phone and the time there, the screens just
  * before, the app's own hidden errors, whether their work was saved, the
  * settings that change what is shown, and how the card had gone for them.
@@ -6600,7 +6600,7 @@ async function handle(req) {
     }
 
     /*
-     * One screenshot from a report (0.837), for whoever may read the report:
+     * One screenshot from a report (0.838), for whoever may read the report:
      * feedback is the App admin's alone; a card report is the App admin's,
      * or a space admin's in the space it belongs to — the same people who
      * see it listed.

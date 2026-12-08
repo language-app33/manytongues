@@ -222,7 +222,7 @@ export function waiting(kind: string): number {
  * than fifty.
  */
 /*
- * One drain of a kind at a time (0.837). Coming back online sets off more
+ * One drain of a kind at a time (0.838). Coming back online sets off more
  * than one of them at once — the browser's own "online", the first answer
  * from the server, the app returning to the front — and each read the same
  * queue before any had sent, so a report kept offline reached its reader

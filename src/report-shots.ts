@@ -1,5 +1,5 @@
 /*
- * Screenshots on a report or on feedback (0.837; the owner's answers 1a to
+ * Screenshots on a report or on feedback (0.838; the owner's answers 1a to
  * 8a): shrinking one as it is picked, keeping them while a report waits for
  * a connection, and joining the copied reports' screenshots into the one
  * numbered picture that goes onto the clipboard with their text.

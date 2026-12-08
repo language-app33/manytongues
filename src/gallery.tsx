@@ -164,6 +164,7 @@ const PLACES: Record<string, [string, string]> = {
   ItemSheet: [LEARN, "The Cards tab · one card's details"],
   CardScreen: [LEARN, "Opening a card from a tile"],
   CardLadder: [LEARN, "Opening a card from a tile · where it is on the ladder"],
+  SessionResult: [LEARN, "The end of a practice session · what moved, under the score"],
   TenseLadder: [LEARN, "Opening a verb from a tile · where each of its tenses is"],
   ProgressTab: [LEARN, "The Progress tab"],
   Lately: [LEARN, "The Progress tab · what moved today and this week"],
