@@ -1376,3 +1376,8 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
   background:none; color: var(--text); font-size:17px; }
 .at-holeword.on { border-color: var(--jade); background: var(--jade-bg); color: var(--jade); font-weight:700; }
 .at-holeword:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+
+/* A text's song, on Add cards and in the text's editor (0.843): the name
+   and length, the player, and Replace and Remove under it. */
+.at-songfield { display:flex; flex-direction:column; gap: var(--s2); }
+.at-songfieldname { margin:0; color: var(--text); overflow-wrap:anywhere; }

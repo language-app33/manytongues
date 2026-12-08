@@ -5,7 +5,7 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
@@ -7764,6 +7764,12 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
           );
         })}
       </div>
+      <h3 className="at-eyebrow at-mt5">The song (optional)</h3>
+      <SongField song={draft.song || null} onSong={(song) => {
+        const { song: _old, ...rest } = draft;
+        onDraft(song ? { ...rest, song } : rest);
+      }} />
+      {parts > 1 && <Help>{`This text is saved as ${parts} texts. Each one plays the same song.`}</Help>}
       <h3 className="at-eyebrow at-mt5">{`New words · ${kept.length}`}</h3>
       {draft.words.length ? (
         <>
@@ -10637,6 +10643,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                            server reads saying nothing as "unchanged", which
                            is what a build from before texts means by it. */
                         sceneKind: written.sceneKind,
+                        /* A text's song (0.843): saying nothing takes it
+                           off, which is what Remove means. */
+                        song: written.song || undefined,
                       }
                     : {
                         /* The card's own word first, then every other form
@@ -12140,7 +12149,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           }
           if (!texts[k]) {
             const partLines = draft.lines.filter((l) => ids.has(l.id));
-            const card = textCard(partTitle(draft.name, k + 1, parts.length), partLines, partLines.map((l) => l.saved), lang);
+            const card = textCard(partTitle(draft.name, k + 1, parts.length), partLines, partLines.map((l) => l.saved), lang, draft.song);
             const r = await send(card, partLines.every((l) => said(l.en)));
             if (r.stop) return { draft, error: r.stop };
             texts[k] = r.id as string;

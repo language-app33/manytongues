@@ -111,7 +111,13 @@ import {
   AskedScript,
   Tabs,
   MoreMenu,
+  SongBar,
+  base64ToBlob,
+  useSong,
 } from "./shared.tsx";
+import { MAX_SONG_BYTES, clock as songClock, megabytes, songField, songMime, songName, songOf } from "./song.ts";
+import type { Song } from "./song.ts";
+import { noConnection } from "./net.ts";
 
 /* A blank form carries every grammatical value any language might use, so a
    card written in one language is not quietly stripped when opened in
@@ -6727,6 +6733,11 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      opinion about which; a scene that exists answers for itself, and every
      scene written before texts is a conversation. */
   const [sceneKind, setSceneKind] = useState<SceneKind | null>(card ? sceneKindOf(card) : null);
+  /* A text's song (0.843), as the card stores it, or none. */
+  const [song, setSong] = useState<Song | null>(() => {
+    const s = card ? songOf(card) : null;
+    return s ? songField(s.clip, s.name, s.secs) : null;
+  });
   /* ---- a conversation, where the card is one ----
      Two people and two empty turns to begin with: an empty scene with an
      "add a line" button is a form that has to be assembled before it can
@@ -6843,6 +6854,8 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
   return {
     sceneKind,
     setSceneKind,
+    song,
+    setSong,
     text,
     pickSentence,
     unpick,
@@ -10752,6 +10765,8 @@ export function writtenCard({ word, talk, shape, chosen }: {
       ? {
           title: talk.title.trim(),
           sceneKind: talk.sceneKind || CONVERSATION,
+          /* A text's song; a conversation never has one. */
+          song: talk.text ? talk.song : null,
           speakers: talk.text ? [] : talk.speakers,
           you: talk.text ? null : talk.you,
           lines: talk.written.map(({ lost: _lost, ...l }) => (talk.text ? { ...l, who: 0 } : l)),
@@ -11319,6 +11334,149 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
 }
 
 /** A scene: what it is, then its lines in order, then who is who. */
+/* ------------------------------------------------------------------
+   A text's song (0.843)
+
+   One music file a text is sung to, added by the teacher, heard above the
+   whole text by the learner. Sent the moment it is chosen, as a picture is,
+   but never kept on this device to send later: it is megabytes, and the
+   hold is sized for recordings. So adding one needs a connection.
+   ------------------------------------------------------------------ */
+
+/* The files chosen in this tab, by hash, so a teacher hears a song the
+   moment it is added rather than fetching back what they just sent. */
+const SONG_FILES = new Map<string, Blob>();
+
+/** How long a music file plays, in seconds; 0 where it can't be played. */
+export function songLength(blob: Blob): Promise<number> {
+  return new Promise((res) => {
+    let url = "";
+    let done = false;
+    const end = (n: number) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+      res(n);
+    };
+    const timer = setTimeout(() => end(0), 10000);
+    try {
+      url = URL.createObjectURL(blob);
+      const el = new Audio();
+      el.preload = "metadata";
+      el.addEventListener("loadedmetadata", () => end(Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0));
+      el.addEventListener("error", () => end(0));
+      el.src = url;
+    } catch (e) {
+      end(0);
+    }
+  });
+}
+
+/* Where a teacher's screen hears a song: the file chosen here, or the
+   server's copy, fetched on the first press of play. */
+async function teacherSongUrl(hash: string) {
+  const here = SONG_FILES.get(hash);
+  if (here) return URL.createObjectURL(here);
+  const r = await API.getClip(hash, true);
+  const blob = r && r.data ? base64ToBlob(r.data) : null;
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+/** A text's song, to add, hear, replace or remove. */
+export function SongField({ song, onSong }: {
+  song: Song | null;
+  onSong: (song: Song | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const locked = useContext(Locked);
+  const now = songOf({ song });
+  const player = useSong(now, teacherSongUrl);
+
+  async function add(file: File | undefined | null) {
+    if (!file) return;
+    setError("");
+    const mime = songMime(file.name, file.type);
+    if (!mime) {
+      setError("That isn't a kind of file every phone can play. Use an MP3 or M4A file.");
+      return;
+    }
+    if (file.size > MAX_SONG_BYTES) {
+      setError(`That file is ${megabytes(file.size)}. A song can be up to 8 MB.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const length = await songLength(file);
+      if (!(length > 0)) {
+        setError("That file couldn't be played. Use an MP3 or M4A file.");
+        return;
+      }
+      const hash = await hashOf(file);
+      /* The type every phone knows it by, not the file's own: some phones
+         report none, and a recording with none is taken for another kind. */
+      const read = await blobToDataUrl(file);
+      const data = `data:${mime};base64,${read.slice(read.indexOf(",") + 1)}`;
+      try {
+        await API.putSong(hash, data);
+      } catch (e) {
+        setError(noConnection(e) ? "Adding a song needs a connection. Try again when you're online." : API.explain(e));
+        return;
+      }
+      SONG_FILES.set(hash, file);
+      onSong(songField(hash, songName(file.name), length));
+    } catch (e) {
+      setError(API.explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const picker = (label: string) => (
+    <label className={`at-btn sm ghost${busy ? " off" : ""}`} data-el="song-pick">
+      <Icon name="add" />
+      {busy ? "Sending the song…" : label}
+      <input
+        type="file"
+        accept="audio/mpeg,audio/mp4,audio/aac,audio/x-m4a,.mp3,.m4a,.aac"
+        className="at-hidden"
+        disabled={busy}
+        onChange={(e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = "";
+          void add(f);
+        }}
+      />
+    </label>
+  );
+
+  return (
+    <div className="at-songfield" data-el="song-field">
+      {now ? (
+        <>
+          <p className="at-songfieldname">{`${now.name} · ${songClock(now.secs)}`}</p>
+          <SongBar player={player} />
+          {!locked && (
+            <div className="at-row">
+              {picker("Replace")}
+              <Button variant="ghost" size="sm" icon="delete" onClick={() => onSong(null)}>
+                Remove
+              </Button>
+            </div>
+          )}
+        </>
+      ) : locked ? null : (
+        <>
+          <div className="at-row">{picker("Add the song")}</div>
+          <Help>An MP3 or M4A file, up to 8 MB. Only add music you may share with your students.</Help>
+        </>
+      )}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
 function SceneEditor({ talk, lang, allCards, selfId }: {
   talk: SceneDraft;
   lang: Lang;
@@ -11353,6 +11511,15 @@ function SceneEditor({ talk, lang, allCards, selfId }: {
           Pick a sentence card
         </Button>
       </div>
+
+      {talk.text && (
+        <div className="at-formblock">
+          <div className="at-formhead">
+            <span className="at-formnum">The song (optional)</span>
+          </div>
+          <SongField song={talk.song} onSong={talk.setSong} />
+        </div>
+      )}
 
       <CastBlock talk={talk} lang={lang} allCards={allCards} />
 
@@ -12272,7 +12439,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       Resolves to the deck made, or nothing where it could not be. */
   onCreateModule?: (title: string) => Promise<Module | null | undefined>;
   allCards: Card[];
-  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
+  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, song?: Song | null, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
   /** Open another of the teacher's cards in place of this one — the
       cards the Meanings block names. */
   onOpenCard?: (card: Card) => void;

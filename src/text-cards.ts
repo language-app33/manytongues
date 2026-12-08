@@ -20,6 +20,7 @@ import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { plainWordOf } from "./languages.ts";
 import { looseWordKey } from "./meanings.ts";
 import { blankRow, rowToCard } from "./add-cards.ts";
+import type { Song } from "./song.ts";
 
 /** What the server keeps per text. */
 export const MAX_TEXT_LINES = 12;
@@ -30,7 +31,7 @@ export const MAX_TEXT_CHARS = 6000;
 
 export type DraftLine = { id: string; ar: string; en: string; lat: string; times: number; holes: number[]; saved?: string };
 export type DraftWord = { id: string; ar: string; seen: string; en: string; lat: string; count: number; off: boolean; saved?: string };
-export type TextDraft = { name: string; raw: string; lines: DraftLine[]; words: DraftWord[]; texts?: string[] };
+export type TextDraft = { name: string; raw: string; lines: DraftLine[]; words: DraftWord[]; texts?: string[]; song?: Song };
 
 let made = 0;
 const nextId = (kind: string): string => {
@@ -328,7 +329,7 @@ export function lineCard(line: DraftLine, lang: Lang): Record<string, any> {
  * has an id. Line ids are made here as the editor makes them, unique within
  * the card. A line hides its words only where the teacher chose some.
  */
-export function textCard(title: string, lines: DraftLine[], fromIds: (string | undefined)[], lang: Lang): Record<string, any> {
+export function textCard(title: string, lines: DraftLine[], fromIds: (string | undefined)[], lang: Lang, song?: Song): Record<string, any> {
   return {
     id: "",
     lang: lang.id,
@@ -338,6 +339,9 @@ export function textCard(title: string, lines: DraftLine[], fromIds: (string | u
     speakers: [],
     you: null,
     sceneKind: "text",
+    /* Its song (0.843), where the teacher added one: every part of a long
+       text plays the same. */
+    ...(song ? { song } : {}),
     lines: lines.map((l, i) => ({
       id: `l${i + 1}`,
       who: 0,

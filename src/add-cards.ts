@@ -14,6 +14,7 @@ import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { dimValues, inScript } from "./languages.ts";
 import { storedDescription } from "./description.ts";
 import { MAX_IMAGES } from "./images.ts";
+import { songField, songOf } from "./song.ts";
 
 /** One card being written: its word or phrase, and the five things it can have. */
 export type Row = {
@@ -179,7 +180,14 @@ function readDraft(v: unknown): TextDraft | null {
   const words: DraftWord[] = d.words.map((w: any) => ({
     id: w.id, ar: w.ar, seen: w.seen, en: w.en, lat: w.lat, count: w.count, off: w.off, ...(w.saved ? { saved: w.saved } : {}),
   }));
-  return { name: d.name, raw: d.raw, lines, words, ...(d.texts ? { texts: d.texts.map((t: unknown) => (isStr(t) ? t : "")) } : {}) };
+  /* Its song (0.843), kept only where it reads as one: a malformed one is
+     let go without the draft, and a draft from before songs has none. */
+  const song = songOf({ song: d.song });
+  return {
+    name: d.name, raw: d.raw, lines, words,
+    ...(d.texts ? { texts: d.texts.map((t: unknown) => (isStr(t) ? t : "")) } : {}),
+    ...(song ? { song: songField(song.clip, song.name, song.secs) } : {}),
+  };
 }
 
 /** A kept list read back: only the signed-in person's, and only rows of the right shape. */

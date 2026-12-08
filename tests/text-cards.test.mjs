@@ -170,3 +170,24 @@ test("a capital that only starts a sentence is not kept; one inside a sentence i
   assert.ok(words.includes("Lan") && !words.includes("lan"), "a name met inside a sentence keeps its capital");
   assert.equal(words.filter((w) => w.toLowerCase() === "hôm").length, 1, "and is one word, met twice");
 });
+
+test("a text's card carries its song where one was added, and none otherwise (0.843)", () => {
+  const song = { clips: ["c".repeat(64)], name: "The house", secs: 220 };
+  const lines = [line("البيت كبير")];
+  assert.deepEqual(textCard("At home", lines, [undefined], ar, song).song, song);
+  assert.equal("song" in textCard("At home", lines, [undefined], ar), false);
+});
+
+test("a kept text keeps its song, lets a malformed one go without the draft, and reads one from before songs (0.843)", () => {
+  const text = draftFrom("At home", "البيت كبير", [], ar);
+  const song = { clips: ["c".repeat(64)], name: "The house", secs: 220 };
+  /** @param {any} t */
+  const keep = (t) => readKept(JSON.stringify({ handle: "t-1", rows: [], mode: "text", text: t }), "t-1");
+  const sung = keep({ ...text, song });
+  assert.deepEqual(sung && sung.text && sung.text.song, song);
+  const bad = keep({ ...text, song: { clips: ["nope"], name: 3 } });
+  assert.ok(bad && bad.text, "the draft is kept");
+  assert.equal(bad.text && "song" in bad.text, false);
+  const before = keep(text);
+  assert.deepEqual(before && before.text, text);
+});
