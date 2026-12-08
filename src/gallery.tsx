@@ -141,6 +141,8 @@ const PLACES: Record<string, [string, string]> = {
   AfterAnswer: [LEARN, "A practice session · after answering"],
   ReportScreen: [LEARN, "Flag a problem, and Share feedback in the You menu"],
   FeedbackScreen: [LEARN, "You menu · Share feedback"],
+  ShotPicker: [LEARN, "Flag a problem and Share feedback · adding screenshots"],
+  ShotThumbs: [ADMIN, "A report's screenshots, small, and one full size"],
   AlsoBox: [LEARN, "A practice session · what else is worth knowing"],
   AudioPrompt: [LEARN, "A practice session · playing a recording"],
   Scene: [LEARN, "A practice session · a conversation"],
