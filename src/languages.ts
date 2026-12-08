@@ -30,7 +30,7 @@ import type {
    to: dialogs.ts knows nothing about languages, so there is no cycle. It
    holds the shape of a scene, which marking a part and an ordering both
    have to read. */
-import { DIALOG_KIND, SELF_ALL, isDialog, linesOf, orderIsRight, partAnswers, yourLines } from "./dialogs.ts";
+import { DIALOG_KIND, ORDER_SEP, SELF_ALL, isDialog, linesOf, orderIsRight, partAnswers, yourLines } from "./dialogs.ts";
 import { ALT_SEP, UNCOUNTABLE, answersOf, meaningsOf, splitAlternatives } from "./answers.ts";
 import { leadOf, subFormsOf, wordOf } from "./cards.ts";
 /* And what a row is, for the one rule below that reads one: verbs.ts
@@ -136,6 +136,10 @@ export const TYPES = [
   /* and a sentence of a scene with its meaning: the meaning chosen, then
      the sentence chosen from its meaning. Levels 1 and 2. */
   "sen2en", "en2sen",
+  /* and a whole text with the words its teacher chose to hide: put back
+     from tiles, then typed. Levels 2 and 4, once its sentences are learnt
+     (0.837). */
+  "holes2pick", "holes2ar",
   /* and a range of numbers or of times, which is a skill and climbs the
      same four levels: read one, pick one, count with one, write one. A
      range is never dealt an exercise above because it has no word of its
@@ -1290,6 +1294,41 @@ export const EX: Record<string, ExerciseSpec> = {
     picks: "sentence",
     gentle: true,
     bySentence: true,
+  },
+  /*
+   * The whole text with holes (0.837, the owner's 9b stage three, 17d and
+   * 18a): the words its teacher tapped are taken out, and put back — from
+   * tiles first, a third of them, then two thirds, then all; typed last.
+   * Asked of the text as a whole, so it waits, as the whole text does,
+   * until its sentences are cleared. A text whose teacher hid nothing is
+   * never asked either.
+   */
+  holes2pick: {
+    level: 2,
+    instruction: "Put the missing words back",
+    label: "Whole text → choose the missing words",
+    short: "Holes→C",
+    needs: ["dialog", "holes"],
+    dialog: "card",
+    question: "Put the missing words back",
+    placeholder: "",
+    promptField: "holes",
+    answerField: "ar",
+    answerMode: "holes",
+    gentle: true,
+  },
+  holes2ar: {
+    level: 4,
+    instruction: "Write the missing words",
+    label: "Whole text → write the missing words",
+    short: "Holes→{S}",
+    needs: ["dialog", "holes"],
+    dialog: "card",
+    question: "Write the missing words",
+    placeholder: "",
+    promptField: "holes",
+    answerField: "ar",
+    answerMode: "holesTyped",
   },
   /* Retired. Every turn of a scene typed out at once was the longest
      answer in the app and the least forgiving: one missed mark in the
@@ -5403,6 +5442,31 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
     let allRight = turns.length > 0;
     for (let i = 0; i < turns.length; i++) {
       const r = langOf(settings).check(said[i] || "", turns[i].ar, settings, { meaning: turns[i].en });
+      if (r.ok) continue;
+      allRight = false;
+      if (AR_RANK[r.reason] > AR_RANK[best.reason]) best = r;
+    }
+    return allRight ? { ok: true, reason: "exact" } : best;
+  }
+  /*
+   * The whole text with holes (0.837): one answer per hole, in reading
+   * order, joined as a scene's order is. From tiles, each must be the word
+   * itself; typed, each is marked as the word would be on its own, and a
+   * miss is the kindest of the misses, as a part is.
+   */
+  if (mode === "holes" || mode === "holesTyped") {
+    const holes: { word: string }[] = Array.isArray(item && item.holes) ? item.holes : [];
+    if (!holes.length) return { ok: false, reason: "wrong" };
+    const said = String(typed || "").split(ORDER_SEP);
+    if (mode === "holes") {
+      const flat = (v: unknown) => String(v || "").replace(/\s+/g, " ").trim();
+      const right = said.length === holes.length && holes.every((h, i) => flat(said[i]) === flat(h.word));
+      return right ? { ok: true, reason: "exact" } : { ok: false, reason: "wrong" };
+    }
+    let best = { ok: false, reason: "wrong" };
+    let allRight = true;
+    for (let i = 0; i < holes.length; i++) {
+      const r = langOf(settings).check(said[i] || "", String(holes[i].word || ""), settings);
       if (r.ok) continue;
       allRight = false;
       if (AR_RANK[r.reason] > AR_RANK[best.reason]) best = r;

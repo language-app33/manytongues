@@ -14,7 +14,7 @@ import { formsOf, leadOf, wordOf } from "./cards.ts";
 import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, categoryLabel, dimValues, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
-import { isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
+import { holesOf, isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
 import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, slotsOf, splitSlots } from "./variables.ts";
 import { reviewOf } from "./review.ts";
 import type { Reader, TableGroup } from "./card-facts.ts";
@@ -4296,6 +4296,12 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
                   {line.lat ? <p className="at-scenemeaning"><Written text={line.lat} /></p> : null}
                   {clipsOf(line).length ? <ClipList clips={voicedClips(line)} /> : null}
                   {teacher ? <ReadAsked form={line as Record<string, any>} /> : null}
+                  {/* The words hidden in the whole text with holes (0.837). */}
+                  {isText(card) ? (
+                    <ReadRow label="Hidden in the text with holes">
+                      {holesOf(card).filter((g) => g.line === i).map((g) => g.word).join(" · ")}
+                    </ReadRow>
+                  ) : null}
                   <ReadTaught
                     of={line as Record<string, any>}
                     cards={cards}
@@ -6476,6 +6482,9 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        over by the server because the sentence need not be on the device. */
     ...(ln.from ? { from: ln.from } : null),
     ...(ln.from && ln.review ? { review: ln.review } : null),
+    /* The words a text's teacher chose to hide in the whole text with
+       holes (0.837) — see holesOf. */
+    ...(Array.isArray(ln.holes) && ln.holes.length ? { holes: ln.holes.slice() } : null),
     lang: card.lang,
     recs: recsOf(ln),
     created: Date.now(),

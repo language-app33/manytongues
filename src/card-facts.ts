@@ -53,7 +53,7 @@ import type { Form, GrammarDim, Lang, VerbSpec } from "./types.ts";
 import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
 import { agreementOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
-import { linesOf, namedPart, speakerName } from "./dialogs.ts";
+import { holesOf, linesOf, namedPart, speakerName } from "./dialogs.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
@@ -1163,6 +1163,22 @@ export const CARD_FACTS: FieldRule[] = [
       value && typeof value === "object"
         ? Object.entries(value as Record<string, unknown>).map(([slot, m]) => `${slot} → ${String(m).replace("~", " ")}`)
         : [],
+  },
+
+  {
+    key: "holes",
+    on: "line",
+    label: "Words hidden in the text with holes",
+    what: "The words of this line of a text its teacher chose to hide in the exercise on the whole text with holes, by their place in the line. Cleared when the line's words change.",
+    reader: "both",
+    /* The hidden words themselves, read off the line that holds this very
+       list; by place, counted from one, if the card is not to hand. */
+    shown: (value, ctx) => {
+      if (!Array.isArray(value)) return [];
+      const at = ctx.card ? linesOf(ctx.card as any).findIndex((l) => (l as any).holes === value) : -1;
+      if (at < 0) return value.map((n) => `word ${Number(n) + 1}`);
+      return holesOf(ctx.card as any).filter((g) => g.line === at).map((g) => g.word);
+    },
   },
 
   /* ---- one accepted answer ---- */

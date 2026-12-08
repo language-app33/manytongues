@@ -8,6 +8,37 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.837 — 8 December 2026
+
+**The whole text, with words missing.**
+
+For teachers:
+
+- On the check screen of a pasted text, and on a text's card in the
+  editor, the words of each line can be tapped to hide them. Tap none and
+  nothing changes: the exercise is not asked of that text.
+- Changing a line's words clears the words hidden in it, since they may
+  no longer be there.
+- Two new switches on a course's Exercises tab: the whole text with the
+  missing words chosen from tiles, and the same typed.
+
+For learners:
+
+- Once a text's sentences are known, the whole text comes back with some
+  of those words missing. They are put back from tiles: a third of them
+  the first time, two thirds the next, then all of them. Later, all of
+  them are typed, one after another.
+- After the answer, the whole text is shown with every word in its place;
+  a word put back wrong is marked, with what was given struck through
+  beside it.
+
+To check by hand, on beta:
+
+- On a phone, type the missing words of an Arabic text: the box stays in
+  view above the keyboard. Checked here on an emulated phone only.
+- Hide words in a text, then edit one of its lines on the text's card: the
+  words hidden in that line are cleared, the others stay.
+
 ## 0.836 — 8 December 2026
 
 **Paste a song or a text and get its cards.**

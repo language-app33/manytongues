@@ -726,6 +726,8 @@ test("the gentle types are read off the definitions, not kept beside them", () =
     "gap2pick",
     /* And a sentence of a scene with its meaning, chosen either way. */
     "sen2en", "en2sen",
+    /* And the whole text with its hidden words chosen from tiles. */
+    "holes2pick",
     /* Reading a number or a time and saying what it is, and picking one
        out of four, are recognition in exactly the sense the six above
        are: the answer is on the screen and nothing is written out. */

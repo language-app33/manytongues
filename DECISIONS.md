@@ -11599,3 +11599,74 @@ Builder's choices:
 - Saving stops at the first card the server does not take (or a locked
   module) and keeps on the device what was not saved, with the ids of what
   was, so pressing Publish again does not make a card twice.
+
+## The whole text with holes (0.837)
+
+**8 December 2026** · `server/api/courses.js`, `src/dialogs.ts`,
+`src/languages.ts`, `src/ArabicTrainer.tsx`, `src/card-editor.tsx`,
+`src/spaces.tsx`, `src/shared.tsx`, `src/card-facts.ts`, `src/index.css`,
+`src/teaching.css`
+
+Release C of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **9b, stage three — the whole text comes back with words missing**,
+  after its sentences. Two exercises, asked of the text as a whole
+  (`dialogNeedMet("holes")`): `holes2pick` and `holes2ar`.
+- **17d — the teacher chooses the words; none chosen, no exercise.** A
+  line of a text carries `holes`, positions in `gapTokens(line.ar)`; the
+  server keeps them on a text only (integers 0–63, unique, sorted, at most
+  24) and writes no key when there are none, so a card saved without holes
+  is what it was. They are chosen with the same chips (`HoleWords`) on the
+  text check screen and on a text's card in the editor.
+- **18a — tiles first, typing last**, which here is two exercises on the
+  ladder's levels 2 and 4. From tiles, each round hides more: a third, two
+  thirds, then all (`holesShown`, by how many times this exercise has been
+  answered on this text), each round holding the one before. Typed, all of
+  them every time.
+
+A hole hides the whole written word, article included, as a sentence's own
+missing-word question does. Holes are positions in the line and are
+cleared when the line's words change, in the editor and on the check
+screen, because a position in other words names another word.
+
+Builder's choices:
+
+- A text's standing words are drawn as plain spans in the line's script,
+  not through `Arabic`, which draws a paragraph of its own and would break
+  each line into one paragraph per piece.
+- Once checked, the answer replaces the tiles (`HolesAnswer` in place of
+  `TextHoles`), so the text is on the screen once.
+- A typed hole is right when it is the word, or when the language's own
+  check accepts it, so a typed answer is forgiven what a typed word is
+  forgiven elsewhere; tiles carry the exact word.
+- The card's read-out lists the hidden words under each line ("Hidden in
+  the text with holes"); the fact names them by the line it is read from,
+  and by place only when the card is not to hand.
+- The text check screen's elements and `plain-offer` are not on the
+  practice screen's element list: that list covers the learner's practice
+  screen only. The four learner elements are listed.
+- A text with no holes still lists the two exercises as waiting for words
+  to hide on the card's practice list, as any exercise lists what it waits
+  for; it is never dealt them. The test reads `ready`.
+- Lists in existing tests that name every exercise of a level, every
+  gentle one and every scene one gained the two new ids, and nothing else
+  was changed in them.
+
+Found on the emulated phone (iPhone 13 size, both keyboard simulations of
+`docs/DEBUGGING-on-a-phone.md`, light and dark) and fixed:
+
+- The box for typing a missing word comes after the whole text, so with
+  the keyboard up it sat under the bar pinned above it (box bottom 374,
+  bar top 304, on a window 364 high). An ordinary typed question escapes
+  this only because its box is high on the screen. The box now places
+  itself, with its "Next word" button, just above the bar whenever it has
+  the focus and the window or the visual viewport changes (box bottom 248
+  and 247 after, Android and iPhone style).
+- "Incorrect. The correct answer is:" pointed at nothing, because the
+  answer is shown in place in the text. The two exercises say "Not all of
+  them — the right words are in the text." and, skipped, "The missing
+  words are in the text."
+- The tiles lined up from the left under a right-to-left text; they now
+  follow the script's direction. A hole's number is drawn in the app's own
+  font rather than the script's, whose figures fell back to a serif face.
+

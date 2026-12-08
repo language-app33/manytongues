@@ -3574,6 +3574,27 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-orderline.on .at-ordernum { color: var(--jade); }
 .at-orderwords { display:flex; flex-direction:column; gap:2px; min-width:0; }
 
+/* The whole text with holes (0.837): the text running as it is written,
+   each hole a box at least a thumb wide with its number until it is
+   filled, the next one to fill ringed; under it the words as tiles that
+   wrap rather than run off the side. Answered, each hole holds the right
+   word, jade, or rose where another was given, which follows struck. */
+.at-holes { display:flex; flex-direction:column; gap: var(--s3); }
+.at-holesline { margin:0; font-size:22px; line-height:2.1; overflow-wrap:anywhere; }
+.at-hole { display:inline-block; min-width:44px; padding:0 8px; text-align:center; line-height:1.5;
+  border-bottom:3px solid var(--muted); border-radius:6px; background: var(--raised); color: var(--text);
+  font-variant-numeric: tabular-nums; }
+.at-holenum { font-family: var(--ui); font-size:.8em; font-weight:700; color: var(--muted); }
+.at-hole.now { border-bottom-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.at-hole.right { border-bottom-color: var(--jade); background: var(--jade-bg); color: var(--jade); }
+.at-hole.missed { border-bottom-color: var(--rose); color: var(--rose); }
+.at-holegiven { display:inline-block; padding:0 6px; color: var(--muted); text-decoration:line-through; font-size:.8em; }
+.at-holetiles { display:flex; flex-wrap:wrap; gap: var(--s2); }
+.at-holetile { min-height:44px; padding:4px 14px; border:2px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font-size:20px; cursor:pointer; max-width:100%; overflow-wrap:anywhere; }
+.at-holetile:hover:not(:disabled) { border-color: var(--muted); }
+.at-holetile:disabled { opacity:.4; cursor:default; }
+
 /* Reading a scene through: what the reader may ask to see, and how they
    say whether they followed it. Both are rows of buttons that wrap rather
    than shrink — these are sentences, not labels, and a squashed "Hide the

@@ -1368,3 +1368,11 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-texttimes { flex-shrink:0; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
 .at-textseen { display:flex; align-items:center; justify-content:space-between; gap: var(--s2); flex-wrap:wrap; }
 .at-textseen > p { margin:0; }
+/* The words of a text's sentence to hide in the whole text with holes
+   (0.837): a chip per word, pressed in jade. */
+.at-holewords { display:flex; flex-direction:column; gap: var(--s1); }
+.at-holewordlist { display:flex; flex-wrap:wrap; gap: var(--s2); }
+.at-holeword { min-height:38px; padding:0 12px; border-radius:999px; border:1.5px solid var(--line);
+  background:none; color: var(--text); font-size:17px; }
+.at-holeword.on { border-color: var(--jade); background: var(--jade-bg); color: var(--jade); font-weight:700; }
+.at-holeword:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }

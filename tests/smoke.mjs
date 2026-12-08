@@ -13116,6 +13116,55 @@ const openPronounTables = async () => {
     /Correct|Good job|Nicely done|Great/.test(typed.verdict), typed.verdict);
   check("and the typed word is highlighted in the sentence put back too",
     typed.filled !== "" && typed.filled === typed.want, JSON.stringify({ filled: typed.filled, want: typed.want }));
+  /* The whole text with words missing (0.837): the teacher hid the first
+     two words of each sentence; met for the first time, two of the six
+     are taken out, and the words are put back from tiles in order. */
+  /** @param {Record<string, any>} st */
+  const holedCard = (st) => {
+    const card = textCard(st);
+    card.lines = card.lines.map((/** @type {any} */ l) => ({ ...l, holes: [0, 1] }));
+    return card;
+  };
+  const solidAll = Object.fromEntries(["dlgwhole", "gap2pick", "gap2ar", "sen2en", "en2sen"].map((t) => [t, { ...solid }]));
+  const holed = await walk([holedCard(solidAll)], async (host) => {
+    await reach(host, /Put the missing words back/);
+    const out = { instruction: text(host.querySelector(".at-instruction")), holes: 0, tiles: /** @type {string[]} */ ([]),
+      want: /** @type {string[]} */ ([]), checkOff: false, verdict: "", right: 0, missed: 0, shown: false };
+    const box = host.querySelector('[data-el="answer-holes"]');
+    if (!box) return out;
+    out.holes = box.querySelectorAll(".at-hole").length;
+    /* The word each hole stands for: the line read with its holes as
+       wildcards, matched against the sentences. */
+    for (const line of box.querySelectorAll(".at-holesline")) {
+      const parts = [...line.children].map((c) => (c.classList.contains("at-hole") ? null : c.textContent || ""));
+      const re = new RegExp(`^${parts.map((p) => (p === null ? "(\\S+)" : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`);
+      const m = sentences.map((t) => t.match(re)).find(Boolean);
+      if (m) out.want.push(...m.slice(1));
+    }
+    const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
+    out.tiles = tiles().map((b) => text(b));
+    out.checkOff = !!(/** @type {any} */ (host.querySelector('[data-el="check-button"]')) || {}).disabled;
+    for (const word of out.want) {
+      click(tiles().find((b) => text(b) === word && !(/** @type {any} */ (b)).disabled) || null);
+      await sleep(60);
+    }
+    click(host.querySelector('[data-el="check-button"]'));
+    await sleep(250);
+    out.verdict = verdictOf(host);
+    const shown = host.querySelector('[data-el="answer-holes-shown"]');
+    out.shown = !!shown;
+    out.right = shown ? shown.querySelectorAll(".at-hole.right").length : 0;
+    out.missed = shown ? shown.querySelectorAll(".at-hole.missed").length : 0;
+    return out;
+  });
+  check("a text with words to hide asks for the whole text with two of them missing, the first time",
+    /Put the missing words back/.test(holed.instruction) && holed.holes === 2 && holed.want.length === 2, JSON.stringify(holed));
+  check("with a tile for each missing word, and Check waiting until every hole is filled",
+    holed.tiles.length === 2 && holed.want.every((/** @type {string} */ w) => holed.tiles.includes(w)) && holed.checkOff,
+    JSON.stringify(holed));
+  check("and putting them back in order is marked right, every hole shown right",
+    /Correct|Good job|Nicely done|Great/.test(holed.verdict) && holed.shown && holed.right === 2 && holed.missed === 0,
+    JSON.stringify(holed));
   check("and nothing threw while the missing words were practised",
     errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
@@ -15411,6 +15460,15 @@ const openPronounTables = async () => {
       await sleep(200);
       check("with every meaning written, Publish is ready",
         !!publishBtn() && !publishBtn().disabled && !(textScr() || document).querySelector('[data-el="text-needs"]'), textSum());
+      /* Words to hide in the whole text with holes (0.837): two tapped. */
+      const holeChips = () => [...((textScr() || document).querySelectorAll('[data-el="text-hole-word"]'))];
+      click(holeChips()[0] || null);
+      await sleep(80);
+      click(holeChips()[1] || null);
+      await sleep(150);
+      check("tapping two words of the text marks them hidden, and the summary says 2 words to hide",
+        holeChips().filter((b) => b.getAttribute("aria-pressed") === "true").length === 2 && /· 2 words to hide$/.test(textSum()),
+        textSum());
       click(textScr() ? /** @type {any} */ (textScr()).querySelector('[aria-label="Back to the text"]') : null);
       await sleep(200);
       check("and going back keeps the text on this device",
@@ -15433,6 +15491,9 @@ const openPronounTables = async () => {
           kinds.slice(0, -4).every((k) => k === "word") &&
           !!theText && !!firstLine && theText.lines.length === 3 && theText.lines[0].from === firstLine.id && !textScr(),
         kinds.join(","));
+      check("and the text carries the hidden words with it",
+        !!theText && theText.lines.flatMap((/** @type {any} */ l) => l.holes || []).length === 2,
+        JSON.stringify(theText && theText.lines.map((/** @type {any} */ l) => l.holes)));
     }
     click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);

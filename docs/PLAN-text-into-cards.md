@@ -998,7 +998,7 @@ Update this as you go. One line per item: `done`, `left out: why`, or `not start
 
 - Release A (number: 0.835): A1 done · A2 done · A3 done · A4 done · A5 done · pushed to beta: no — the owner asked for this work to stay on its own branch (`claude/text-into-cards-plan-danxgw`), so each release is pushed there only
 - Release B (number: 0.836): B1 done · B2 done · B3 done · B4 done · B5 done · phone check: done (15-line Arabic text → two texts of 8 and 7 lines with their line and word cards; a Vietnamese paragraph → one text of 6 lines; no sideways scroll on any step; Try as a student opens on the whole text) · pushed to beta: no — kept on the feature branch, as for A
-- Release C (number: …): C1 … · C2 … · C3 … · C4 … · C5 … · C6 … · pushed to beta: …
+- Release C (number: 0.837): C1 done · C2 done · C3 done · C4 done · C5 done · C6 done (smoke: the teacher's chips and summary, and a learner putting two words back from tiles; phone: done — three fixes, below) · pushed to beta: no — kept on the feature branch, as for A and B
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
 
@@ -1020,3 +1020,12 @@ Update this as you go. One line per item: `done`, `left out: why`, or `not start
 - B3: saving stops at the first card not taken (or a locked module) and keeps the rest on the device with the ids already saved, so Publish again makes no card twice.
 - B4: the first whole read-through says nothing aloud by itself; a text has no recording of its own.
 - B4: `tests/text-sentences.test.mjs` asserted no whole-text introduction, which is the rule 9b changes; it now asserts exactly one, first, and keeps the every-later-question-is-a-sentence check.
+- C4: a text's standing words are plain spans in the line's script, not `Arabic`, which draws a paragraph of its own.
+- C4: once checked, `HolesAnswer` replaces `TextHoles`, so the text is on screen once.
+- C4: a typed hole is also right when the language's own check accepts it; tiles carry the exact word.
+- C4: a text with no holes lists the two exercises as waiting for words to hide, as any exercise lists what it waits for, and is never dealt them; the test reads `ready`.
+- C1: the read-out lists a line's hidden words ("Hidden in the text with holes"), because the read-out test demands every stored value be on screen; the fact names them by place only when the card is not to hand.
+- C4: the four learner elements are on the practice screen's element list; the teacher's chips are not, as that list is the practice screen's only.
+- Existing tests that list every exercise of a level, every gentle one and every scene one gained the two new ids only.
+- C6 phone: the typed box sat under the pinned bar with either keyboard (it comes after the whole text); it now places itself and its Next word button above the bar. Measured before and after with both keyboard simulations.
+- C6 phone: the wrong and skipped verdicts no longer end in "The correct answer is:", since the answer is in the text; tiles follow the script's direction; a hole's number uses the app's font.

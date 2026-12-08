@@ -5,7 +5,7 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
@@ -7659,6 +7659,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
   const missing = need.noMeaningLines + need.noMeaningWords;
   const parts = partsOf(draft.lines).length;
   const kept = draft.words.filter((w) => !w.off);
+  const hidden = draft.lines.reduce((n, l) => n + l.holes.length, 0);
   const long = longSentenceOf(lang);
   const setLine = (i: number, patch: Partial<DraftLine>) =>
     onDraft({ ...draft, lines: draft.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
@@ -7702,6 +7703,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
         <Help data-el="text-parts">{`This text is long, so it will be saved as ${parts} texts of up to ${MAX_TEXT_LINES} lines each, in order.`}</Help>
       )}
       <h3 className="at-eyebrow at-mt5">{`The text · ${lineWord(draft.lines.length)}`}</h3>
+      <Help>Tap words to hide them in the last exercise. Learners put them back, first from tiles, later by typing. Tap none and that exercise is not asked.</Help>
       <div className="at-textlines">
         {draft.lines.map((l, i) => {
           const many = l.ar.split(/\s+/).filter(Boolean).length;
@@ -7737,6 +7739,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                 value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} />
               <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of line ${i + 1}`}
                 value={l.lat} onChange={(e) => setLine(i, { lat: e.target.value })} />
+              <HoleWords text={l.ar} holes={l.holes} lang={lang} onChange={(holes) => setLine(i, { holes })} />
               {wordCount(l.ar, lang) > long && <Help>Long to practise. Split it if you can.</Help>}
             </div>
           );
@@ -7784,7 +7787,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
         <Help>Every word in this text already has a card.</Help>
       )}
       <p className="at-addsum" data-el="text-sum">
-        {`${parts === 1 ? "1 text" : `${parts} texts`} · ${lineWord(draft.lines.length)} · ${kept.length === 1 ? "1 new word" : `${kept.length} new words`}`}
+        {`${parts === 1 ? "1 text" : `${parts} texts`} · ${lineWord(draft.lines.length)} · ${kept.length === 1 ? "1 new word" : `${kept.length} new words`}${hidden > 0 ? ` · ${hidden === 1 ? "1 word" : `${hidden} words`} to hide` : ""}`}
       </p>
       {splitAt && splitting !== null && (
         <PickSheet title="Split in two" lede="Where the first line ends." onClose={() => setSplitting(null)}>

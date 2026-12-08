@@ -49,7 +49,7 @@ import {
   hasArticle,
   plainWordOf,
 } from "./languages.ts";
-import { CONVERSATION, MAX_SPEAKERS, TEXT, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
+import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
@@ -6774,7 +6774,16 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      save, which clears one an older card still holds. */
   const [title, setTitle] = useState(String((card && leadOf(card).en) || ""));
   const [recordingLine, setRecordingLine] = useState<number | null>(null);
-  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => (j === i ? next : l)));
+  /* A line whose words change loses the words it hid (0.837): they were
+     places in the old words. */
+  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => {
+    if (j !== i) return l;
+    if (next && Array.isArray(next.holes) && String(next.ar || "") !== String(l.ar || "")) {
+      const { holes: _gone, ...rest } = next;
+      return rest;
+    }
+    return next;
+  }));
   const written = writtenLines(lines);
   /* Which side of the page a turn is written on, as the class that puts it
      there — empty for a scene of three or four, which stays a list. Asked
@@ -8330,10 +8339,53 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
       )}
 
       {text && <SentenceCheck lang={lang} text={l.ar} cards={allCards} selfId={selfId} />}
+      {/* The words this sentence hides in the whole text with holes
+          (0.837). They belong to the line, picked or typed. */}
+      {text && String(l.ar || "").trim() && (
+        <HoleWords text={String(l.ar || "")} holes={Array.isArray(l.holes) ? l.holes : []} lang={lang}
+          onChange={(holes) => setLine(i, { ...l, holes })} />
+      )}
 
       <CastChoice talk={talk} index={i} line={l} />
     </div>
     </>
+  );
+}
+
+/*
+ * The words of a text's sentence a teacher taps to hide in the whole text
+ * with holes (0.837, the owner's 17d): one chip per word with a letter in
+ * it, pressed or not. None pressed and the text is not asked that way.
+ * Shown on a text's sentence in the editor and on Add cards' text check.
+ */
+export function HoleWords({ text, holes, lang, onChange }: {
+  text: string;
+  holes: number[];
+  lang: Lang;
+  onChange: (holes: number[]) => void;
+}) {
+  const locked = useContext(Locked);
+  const words = gapTokens(text);
+  if (!words.some((t) => /\p{L}/u.test(t.word))) return null;
+  const on = new Set(holes);
+  const flip = (k: number) =>
+    onChange(on.has(k) ? holes.filter((x) => x !== k) : holes.concat([k]).sort((a, b) => a - b));
+  return (
+    <div className="at-holewords">
+      <p className="at-label">Words to hide in the last exercise</p>
+      <div className="at-holewordlist" lang={lang.id} dir={lang.direction}>
+        {words.map((t, k) =>
+          /\p{L}/u.test(t.word) ? (
+            <button type="button" key={k} className={`at-holeword${on.has(k) ? " on" : ""}`} data-el="text-hole-word"
+              aria-pressed={on.has(k)} disabled={locked}
+              style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
+              onClick={() => flip(k)}>
+              {t.word}
+            </button>
+          ) : null,
+        )}
+      </div>
+    </div>
   );
 }
 

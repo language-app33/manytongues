@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useContext, useId } from "react";
 import type { OnboardingPlace } from "./spaces.tsx";
+import type { Gap } from "./dialogs.ts";
 import type {
   Course, DayMoves, Module, Doc, ExerciseSpec, ExerciseState, FlagKind, FlagVerdict, Form, Item,
   Lang, LangId, Millis, Question, SavedSession, Settings, User,
@@ -337,6 +338,10 @@ import {
   WHOLE_SCENE,
   buildDialogIndex,
   gapAt,
+  holesOf,
+  holesShown,
+  holedLines,
+  holesAnswer,
   gapOptions,
   setTaughtShort,
   taughtShortGaps,
@@ -4323,6 +4328,33 @@ function castGap(resolved: { unit: Form; parent: Item; isSub: boolean } | null, 
 }
 
 /*
+ * A text, cast as its whole with holes (0.837).
+ *
+ * As a gap is: the text's own word keeps its id and so its schedule, and is
+ * given the hidden words, joined, to be marked against, with `holes` riding
+ * along for the screen. From tiles, the count of times this was asked
+ * decides how many are hidden — a third, two thirds, then all — fixed for
+ * the question the first time it is cast; typed, it is always all of them.
+ */
+const HOLE_TYPES = new Set(["holes2pick", "holes2ar"]);
+const HOLE_TURNS = new WeakMap<Question, number>();
+function castHoles(resolved: { unit: Form; parent: Item; isSub: boolean } | null, ex: Question) {
+  const type = typeOf(ex.type);
+  if (!resolved || !HOLE_TYPES.has(type) || !isText(resolved.parent)) return resolved;
+  let turn = HOLE_TURNS.get(ex);
+  if (turn === undefined) {
+    const st = statesOf(resolved.unit)[ex.type];
+    turn = st ? (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) : 0;
+    HOLE_TURNS.set(ex, turn);
+  }
+  const holes = type === "holes2ar" ? holesOf(resolved.parent) : holesShown(resolved.parent, turn);
+  if (!holes.length) return resolved;
+  const { answers: _answers, ...rest } = resolved.unit as Form & { answers?: unknown };
+  const unit = { ...rest, ar: holesAnswer(holes), en: "", lat: "", recs: [], holes } as Form;
+  return { ...resolved, unit };
+}
+
+/*
  * A face that counts things, cast as the small sentence it was dealt as:
  * *three books* for the word three takes before a noun.
  *
@@ -7795,7 +7827,7 @@ function castContext(resolved: { unit: Form; parent: Item; isSub: boolean } | nu
 }
 
 export function resolveQuestion(asking: Item[], exercise: Question, trial: boolean, systems: SystemSet[]) {
-  return castExample(castGap(
+  return castExample(castHoles(castGap(
     castRange(
       castMeaning(
         castTaught(castAnswer(castContext(castFill(castTense(resolveUnit(asking, exercise), exercise), exercise.type, trial), exercise), exercise.type), exercise.type),
@@ -7806,7 +7838,7 @@ export function resolveQuestion(asking: Item[], exercise: Question, trial: boole
       systems,
     ),
     exercise,
-  ), exercise);
+  ), exercise), exercise);
 }
 
 /**
@@ -8270,6 +8302,10 @@ export const READ_VERDICT = "The ones you misread will come back.";
 export const SELF_BEAT_MS = 450;
 export const PATTERN_VERDICT = "No problem — it will come back later in this session.";
 export const SKIPPED_VERDICT = "The answer is:";
+/* The whole text with holes shows its answer in place, every word where it
+   belongs, so the verdict points at it rather than at something below. */
+export const HOLES_VERDICT = "Not all of them — the right words are in the text.";
+export const HOLES_SKIPPED_VERDICT = "The missing words are in the text.";
 /* The sound a checked answer makes. "Read the forms" is marked by the
    learner, form by form: some or all misread is not a wrong answer, so it
    is noted rather than sounded as one (0.827). */
@@ -10528,6 +10564,183 @@ function SceneOrder({ card, lang, value, onChange, disabled }: {
           Start again
         </Button>
       )}
+    </div>
+  );
+}
+
+/*
+ * The whole text with holes (0.837): the text, its hidden words numbered
+ * where they stood, and under it the words to put back — as tiles, tapped
+ * in reading order, or typed one at a time. Each answer fills the next
+ * hole, so the text reads back as it is answered; "Start again" empties
+ * it, which is every correction anyone needs, as in SceneOrder.
+ *
+ * Drawn as running text rather than through Arabic, which is a paragraph
+ * of its own: a hole sits inside the line. Two holes with the same word
+ * are two tiles, so a tile is known used by its place, not its word.
+ */
+function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
+  card: any;
+  lang: Lang;
+  holes: Gap[];
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  typing?: boolean;
+}) {
+  const filled = value ? value.split(ORDER_SEP) : [];
+  const pieces = useMemo(() => holedLines(card, holes), [card, holes]);
+  const tiles = useMemo(
+    () => shuffledBy(holes.map((g, i) => ({ ...g, i })), `${card && card.id} tiles ${holes.length}`, (g) => `${g.line} ${g.at}`),
+    [card, holes],
+  );
+  const [used, setUsed] = useState<number[]>([]);
+  const [now, setNow] = useState("");
+  /* Emptied from outside — Start again, or a new question — the tiles come back. */
+  useEffect(() => {
+    if (!value) setUsed([]);
+  }, [value]);
+  const next = filled.length;
+  const put = (word: string) => onChange(filled.concat([word]).join(ORDER_SEP));
+  /* The box to type in comes after the whole text, so on a phone the
+     keyboard and the bar pinned above it can cover it. It places itself
+     just above the bar whenever it has the focus and the window changes,
+     rather than trusting the phone to scroll it into view (see
+     docs/DEBUGGING-on-a-phone.md). */
+  const box = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!typing || disabled) return;
+    const place = () => {
+      const el = box.current;
+      if (!el || document.activeElement !== el) return;
+      const vv = window.visualViewport;
+      const seen = vv ? vv.height + vv.offsetTop : window.innerHeight;
+      const check = document.querySelector('[data-el="check-button"]');
+      const bar = check && check.parentElement ? check.parentElement.getBoundingClientRect().top : seen;
+      const over = (el.parentElement || el).getBoundingClientRect().bottom - (Math.min(seen, bar) - 8);
+      if (over <= 0) return;
+      let up = el.parentElement;
+      while (up && !(up.scrollHeight > up.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(up).overflowY))) {
+        up = up.parentElement;
+      }
+      if (up) up.scrollTop += over;
+      else window.scrollBy(0, over);
+    };
+    const later = () => window.setTimeout(place, 60);
+    const vv = window.visualViewport;
+    const el = box.current;
+    if (vv) vv.addEventListener("resize", later);
+    window.addEventListener("resize", later);
+    if (el) el.addEventListener("focus", later);
+    later();
+    return () => {
+      if (vv) vv.removeEventListener("resize", later);
+      window.removeEventListener("resize", later);
+      if (el) el.removeEventListener("focus", later);
+    };
+  }, [typing, disabled, next]);
+  const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
+  return (
+    <div className="at-holes" data-el="answer-holes">
+      {pieces.map((line, li) => (
+        <p className="at-holesline" key={li} {...script}>
+          {line.map((p, k) =>
+            p.hole ? (
+              <span key={k} className={`at-hole${!disabled && p.hole === next + 1 ? " now" : ""}`}>
+                {filled[p.hole - 1] || <span className="at-holenum">{p.hole}</span>}
+              </span>
+            ) : (
+              <span key={k}>{p.text}</span>
+            ),
+          )}
+        </p>
+      ))}
+      {!typing && (
+        <div className="at-holetiles" dir={lang.direction}>
+          {tiles.map((t, k) => (
+            <button
+              type="button"
+              key={k}
+              className="at-holetile"
+              data-el="answer-hole-tile"
+              {...script}
+              disabled={disabled || used.includes(k) || next >= holes.length}
+              onClick={() => {
+                setUsed((u) => u.concat([k]));
+                put(t.word);
+              }}
+            >
+              {t.word}
+            </button>
+          ))}
+        </div>
+      )}
+      {typing && !disabled && next < holes.length && (
+        <div className={`at-inputwrap${lang.direction === "rtl" ? " rtl" : ""}`}>
+          <input
+            className="at-input ar"
+            ref={box}
+            data-el="answer-hole-input"
+            lang={lang.id}
+            dir={lang.direction}
+            aria-label={`Missing word ${next + 1}`}
+            autoComplete="off"
+            enterKeyHint="next"
+            value={now}
+            onChange={(e) => setNow(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !now.trim() || (e.nativeEvent as KeyboardEvent).isComposing) return;
+              e.preventDefault();
+              put(now.trim());
+              setNow("");
+            }}
+          />
+          <Button variant="ghost" size="sm" disabled={!now.trim()} onClick={() => { put(now.trim()); setNow(""); }}>
+            Next word
+          </Button>
+        </div>
+      )}
+      {filled.length > 0 && !disabled && (
+        <Button variant="ghost" size="sm" onClick={() => { setNow(""); onChange(""); }}>
+          Start again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/*
+ * A text with holes, answered (0.837): every hole filled with the right
+ * word; where the learner gave another, the hole is marked missed and what
+ * they gave follows it, struck through. Compared hole by hole as the
+ * marking compares them.
+ */
+function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
+  const said = String(given || "").split(ORDER_SEP);
+  const settings = { language: lang.id } as Settings;
+  const typedRight = (i: number) => {
+    const want = String((holes[i] || {}).word || "");
+    const got = String(said[i] || "").replace(/\s+/g, " ").trim();
+    return got === want || (typing && !!got && !!lang.check(got, want, settings).ok);
+  };
+  const pieces = holedLines(card, holes);
+  const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
+  return (
+    <div className="at-holes" data-el="answer-holes-shown">
+      {pieces.map((line, li) => (
+        <p className="at-holesline" key={li} {...script}>
+          {line.map((p, k) => {
+            if (!p.hole) return <span key={k}>{p.text}</span>;
+            const ok = typedRight(p.hole - 1);
+            return (
+              <React.Fragment key={k}>
+                <span className={`at-hole ${ok ? "right" : "missed"}`}>{p.word}</span>
+                {!ok && said[p.hole - 1] ? <span className="at-holegiven">{said[p.hole - 1]}</span> : null}
+              </React.Fragment>
+            );
+          })}
+        </p>
+      ))}
     </div>
   );
 }
@@ -15784,6 +15997,7 @@ export default function ArabicTrainer() {
   const choicesInScript =
     !!spec &&
     (spec.answerMode === "order" ||
+      spec.answerMode === "holes" ||
       spec.answerMode === "vrow" ||
       spec.picks === "word" ||
       spec.picks === "reply" ||
@@ -15798,7 +16012,7 @@ export default function ArabicTrainer() {
     ? ""
     : spec.promptField === "context"
     ? String((context && context.ar) || "")
-    : spec.promptField === "scene" || spec.promptField === "gap"
+    : spec.promptField === "scene" || spec.promptField === "gap" || spec.promptField === "holes"
     ? (dialog ? linesOf(dialog).map((l) => String(l.ar || "")).join(" ") : "")
     : spec.promptField === "shift"
     ? String((verbCue && verbCue.form.ar) || "")
@@ -16023,11 +16237,18 @@ export default function ArabicTrainer() {
      under the verdict would be the third time it is on the screen. */
   const marksChoices = !!checked && !!spec && spec.picks === "word" &&
     (spec.promptField === "gap" || spec.promptField === "context");
+  /* A text with holes is checked once every hole has a word (0.837). */
+  const holesReady = !spec || (spec.answerMode !== "holes" && spec.answerMode !== "holesTyped") ||
+    (!!item && Array.isArray(item.holes) && typed.split(ORDER_SEP).length === item.holes.length &&
+      typed.split(ORDER_SEP).every((w) => !!w.trim()));
   const answerRepeated =
     !!checked &&
     !marksChoices &&
     (!answerRight || (checked.reason === "bare" && !markedAnswer) || checked.reason === "typo") &&
     !(spec && spec.answerMode === "part") &&
+    /* Nor under a text with holes, which shows every right word where it
+       stands (0.837). */
+    !(spec && (spec.answerMode === "holes" || spec.answerMode === "holesTyped")) &&
     /* Nor under a verb's tense, which shows each person's form where it
        stands. */
     !(spec && spec.verbDrill === "row") &&
@@ -18038,6 +18259,10 @@ export default function ArabicTrainer() {
                         {/* Who is speaking, where the teacher said (0.631). */}
                         {!context && voiceLineOf(item) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item)}</p> : null}
                       </>
+                    ) : spec.promptField === "holes" ? (
+                      /* The text is in the answer box, holes and all, as a
+                         scene being put in order is (0.837). */
+                      null
                     ) : spec.promptField === "gap" ? (
                       /* One sentence of the scene, the word taken out of
                          it; put back once the question is answered. When
@@ -18246,6 +18471,23 @@ export default function ArabicTrainer() {
                         disabled={!!checked}
                         onChange={setTyped}
                       />
+                    ) : spec.answerMode === "holes" || spec.answerMode === "holesTyped" ? (
+                      /* The whole text with holes (0.837): answered in the
+                         text, then shown again with every right word where
+                         it stands, a missed one beside what was given. */
+                      checked ? (
+                        <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
+                      ) : (
+                        <TextHoles
+                          card={dialog}
+                          lang={qLang}
+                          holes={item.holes || []}
+                          value={typed}
+                          onChange={setTyped}
+                          disabled={!!checked}
+                          typing={spec.answerMode === "holesTyped"}
+                        />
+                      )
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
                          the only honest marking is theirs. The two answers
@@ -18453,6 +18695,10 @@ export default function ArabicTrainer() {
                       >
                         {checked.ok || overridden
                           ? praiseFor(tally.ok)
+                          : spec.answerMode === "holes" || spec.answerMode === "holesTyped"
+                          ? skipped
+                            ? HOLES_SKIPPED_VERDICT
+                            : HOLES_VERDICT
                           : skipped
                           ? SKIPPED_VERDICT
                           : spec.verbDrill === "row"
@@ -18949,7 +19195,7 @@ export default function ArabicTrainer() {
                           <Button
                             variant="primary"
                             data-el="check-button"
-                            disabled={!spec.intro && !typed.trim()}
+                            disabled={!spec.intro && (!typed.trim() || !holesReady)}
                             onClick={spec.intro ? metScene : submit}
                           >
                             {spec.intro ? "I've read it" : "Check"}

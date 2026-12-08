@@ -1266,7 +1266,7 @@ export type Card = {
    */
   together?: boolean;
   uses?: string[];
-  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review })[];
+  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review; /** A text's words hidden in its exercise with holes (0.837). */ holes?: number[] })[];
   speakers?: string[];
   you?: number | null;
   /** A text, where the scene is one; absent (or, on its way to the server,
@@ -1700,6 +1700,8 @@ export type Line = Form & {
   /** Which member of the scene's cast each of its blanks plays, where one
       plays somebody other than the member named after it — see cast.ts. */
   roles?: Record<string, string>;
+  /** A text's words its teacher chose to hide, as positions in the line (0.837) — see holesOf. */
+  holes?: number[];
 };
 
 /**

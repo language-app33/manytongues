@@ -3895,6 +3895,20 @@ async function handle(req) {
                       .filter(Boolean)
                       .slice(0, 24)
                   : [],
+                /* The words of a text's line its teacher chose to hide in
+                   the whole text with holes (0.837): positions in the line,
+                   whole numbers under 64, once each, in order, at most 24.
+                   Anything else is dropped, and a line with none, or a
+                   conversation's line, carries no key at all — so a card
+                   saved without holes is stored as it always was. */
+                ...(() => {
+                  if (!isText(card) || !Array.isArray(ln.holes)) return {};
+                  const holes = [...new Set(ln.holes.filter((/** @type {unknown} */ n) =>
+                    typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 64))]
+                    .sort((a, b) => /** @type {number} */ (a) - /** @type {number} */ (b))
+                    .slice(0, 24);
+                  return holes.length ? { holes } : {};
+                })(),
               }))
             : [],
         };
