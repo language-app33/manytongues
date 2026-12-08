@@ -1348,7 +1348,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-fsrow.done { cursor:default; }
 .at-fssub { display:block; font-weight:600; font-size:13px; color: var(--muted); margin-top:2px; }
 .at-fsdoneline { display:flex; align-items:center; gap:8px; margin:0; font-family: var(--ui); font-size:15px; font-weight:700; color: var(--jade); }
-/* A new word typed with its article (0.835): the offer to save it plain,
+/* A new word typed with its article (0.839): the offer to save it plain,
    drawn as the looks-like note is, since it sits in the same place and is
    the same kind of thing — a word to the wise, never a stop. */
 .at-plainoffer { margin-top: var(--s3); display:flex; flex-direction:column; gap: var(--s2); padding:10px 12px;
@@ -1356,7 +1356,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-plainoffer b { color: var(--brass); font-size:14px; }
 .at-plainoffer p { margin:0; font-size:14px; color: var(--muted); }
 .at-plainofferacts { display:flex; flex-wrap:wrap; gap: var(--s2); justify-content:flex-end; }
-/* A text into cards (0.836): the pasted text, then each of its lines and
+/* A text into cards (0.840): the pasted text, then each of its lines and
    each new word as a box like a row of the list, a struck-out word dimmed
    in its place, and the times a repeated line is sung beside it. */
 .at-textpaste { width:100%; min-height:180px; resize:vertical; font-size:18px; line-height:1.6; }
@@ -1369,7 +1369,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-textseen { display:flex; align-items:center; justify-content:space-between; gap: var(--s2); flex-wrap:wrap; }
 .at-textseen > p { margin:0; }
 /* The words of a text's sentence to hide in the whole text with holes
-   (0.837): a chip per word, pressed in jade. */
+   (0.841): a chip per word, pressed in jade. */
 .at-holewords { display:flex; flex-direction:column; gap: var(--s1); }
 .at-holewordlist { display:flex; flex-wrap:wrap; gap: var(--s2); }
 .at-holeword { min-height:38px; padding:0 12px; border-radius:999px; border:1.5px solid var(--line);

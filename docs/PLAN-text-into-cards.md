@@ -996,14 +996,14 @@ overflow, in both themes. Fix what you find. Deliver per section 4.
 
 Update this as you go. One line per item: `done`, `left out: why`, or `not started`.
 
-- Release A (number: 0.835): A1 done · A2 done · A3 done · A4 done · A5 done · pushed to beta: no — the owner asked for this work to stay on its own branch (`claude/text-into-cards-plan-danxgw`), so each release is pushed there only
-- Release B (number: 0.836): B1 done · B2 done · B3 done · B4 done · B5 done · phone check: done (15-line Arabic text → two texts of 8 and 7 lines with their line and word cards; a Vietnamese paragraph → one text of 6 lines; no sideways scroll on any step; Try as a student opens on the whole text) · pushed to beta: no — kept on the feature branch, as for A
-- Release C (number: 0.837): C1 done · C2 done · C3 done · C4 done · C5 done · C6 done (smoke: the teacher's chips and summary, and a learner putting two words back from tiles; phone: done — three fixes, below) · pushed to beta: no — kept on the feature branch, as for A and B
+- Release A (number: 0.839): A1 done · A2 done · A3 done · A4 done · A5 done · pushed to beta: yes, with B and C, once the owner asked (each was first kept on its own branch, `claude/text-into-cards-plan-danxgw`)
+- Release B (number: 0.840): B1 done · B2 done · B3 done · B4 done · B5 done · phone check: done (15-line Arabic text → two texts of 8 and 7 lines with their line and word cards; a Vietnamese paragraph → one text of 6 lines; no sideways scroll on any step; Try as a student opens on the whole text) · pushed to beta: yes, once the owner asked
+- Release C (number: 0.841): C1 done · C2 done · C3 done · C4 done · C5 done · C6 done (smoke: the teacher's chips and summary, and a learner putting two words back from tiles; phone: done — three fixes, below) · pushed to beta: yes, once the owner asked
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
 
 - Delivery (all releases): the owner's instruction for this run overrides section 4's push to `beta`: every release is finished, checked and pushed to the feature branch only, and the beta→main pull request is not touched (it does not carry this work).
-- Numbering: the code was at 0.834, not 0.832, so the releases are 0.835 (A), 0.836 (B) and 0.837 (C).
+- Numbering: the code was at 0.834 when this was built, so the releases were first 0.835–0.837; beta had reached 0.838 by the time the owner asked for this to go there, so they became 0.839 (A), 0.840 (B) and 0.841 (C).
 - A2: the editor's offer is shown on a card whose shape is a word and whose lead word has an article; `hasArticle` already refuses a word with a space, which is what tells a word from a phrase, so `kindOf` on a card still being written was not needed.
 - A2/A4: `plain-offer` is not added to the practice screens' element list (`SCREEN_ELEMENTS`, read by `tests/screen-elements.test.mjs`): that list covers only the learner's practice screen, and listing a name it does not carry fails the test as stale. `verdict-article` is listed.
 - A2: `PlainOffer` is listed in the gallery's places, beside `LooksLike`.

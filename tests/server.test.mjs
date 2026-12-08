@@ -865,7 +865,7 @@ test("a card can hold a conversation, and keeps its turns in order", async () =>
  * And what a student is handed: the sentence as it is now, its review,
  * and the words the scene's blanks are filled from.
  */
-test("a text's line keeps the words its teacher hid, cleaned; a conversation's does not (0.837)", async () => {
+test("a text's line keeps the words its teacher hid, cleaned; a conversation's does not (0.841)", async () => {
   const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rana" } });
   const key = made.json.key;
   await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });

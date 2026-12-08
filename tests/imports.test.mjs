@@ -45,7 +45,7 @@ test("each card is new, the same card, or the same word", () => {
   assert.deepEqual(cards.filter(tickedAtFirst).map((m) => m.card.id), ["k3"], "only the new is ticked");
 });
 
-test("a word that differs only by its article is the same word (0.835)", () => {
+test("a word that differs only by its article is the same word (0.839)", () => {
   const file = /** @type {any} */ (readImportFile(fileOf([card("k2", "الكتاب", "the book"), card("k3", "كتاب", "book")])));
   const { cards } = matchImport(file, /** @type {any[]} */ ([card("k9", "كتاب", "book"), card("k8", "الكتاب", "the book")]), []);
   const kinds = Object.fromEntries(cards.map((m) => [m.card.id, m.kind]));

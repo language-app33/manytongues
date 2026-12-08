@@ -155,7 +155,7 @@ export const keptKey = (org: string, target: string, trial = ""): string => `${K
 export type KeptList = { handle: string; rows: Row[]; title?: string; text?: TextDraft; mode?: "list" | "text" };
 
 /*
- * A text being checked, read back (0.836): every field of the shape it was
+ * A text being checked, read back (0.840): every field of the shape it was
  * written in, or nothing. A draft half the right shape would put a line
  * with no words, or a word with no count, on the check screen, so anything
  * wrong in it drops the whole draft and the teacher pastes again.

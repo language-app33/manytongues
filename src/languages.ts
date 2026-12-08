@@ -138,7 +138,7 @@ export const TYPES = [
   "sen2en", "en2sen",
   /* and a whole text with the words its teacher chose to hide: put back
      from tiles, then typed. Levels 2 and 4, once its sentences are learnt
-     (0.837). */
+     (0.841). */
   "holes2pick", "holes2ar",
   /* and a range of numbers or of times, which is a skill and climbs the
      same four levels: read one, pick one, count with one, write one. A
@@ -1296,7 +1296,7 @@ export const EX: Record<string, ExerciseSpec> = {
     bySentence: true,
   },
   /*
-   * The whole text with holes (0.837, the owner's 9b stage three, 17d and
+   * The whole text with holes (0.841, the owner's 9b stage three, 17d and
    * 18a): the words its teacher tapped are taken out, and put back — from
    * tiles first, a third of them, then two thirds, then all; typed last.
    * Asked of the text as a whole, so it waits, as the whole text does,
@@ -2446,7 +2446,7 @@ export function arWordStems(token: string, depth = 2) {
   return out;
 }
 
-/* A word with and without its article (Release A, 0.835).
+/* A word with and without its article (Release A, 0.839).
 
    A card holds the plain word: كتاب, not الكتاب. When a teacher types a new
    word with the article in front, the app offers to save it without, and on
@@ -2490,7 +2490,7 @@ export function arPlainWord(word: string): string | null {
 }
 
 /* A word found in a text, with the article or a piece ending in it peeled
-   off its front (Release B, 0.836): بالمستشفى is مستشفى, والبيت is بيت.
+   off its front (Release B, 0.840): بالمستشفى is مستشفى, والبيت is بيت.
    Only the pieces of AR_PROCLITICS that end in the article, and the article
    itself: a single letter is never peeled, because بكتاب may be ب on كتاب
    but برد is not ب on رد, and guessing wrong here puts a word that does not
@@ -3888,7 +3888,7 @@ export function checkHe(given: string, expected: string, settings: Settings) {
    one-letter prepositions, singly or "and" plus one of the others. */
 const HE_PREFIXES = ["וה", "וב", "ול", "ומ", "וכ", "וש", "שה", "כש", "ה", "ו", "ב", "ל", "מ", "כ", "ש"];
 
-/* The Hebrew article, for a word with and without it (Release A, 0.835).
+/* The Hebrew article, for a word with and without it (Release A, 0.839).
    A leading ה and whatever niqqud it carries; the rest is left exactly as
    written. Fewer than three letters left means the ה belongs to the word:
    הוא and היא are pronouns, not an article on וא. */
@@ -5449,7 +5449,7 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
     return allRight ? { ok: true, reason: "exact" } : best;
   }
   /*
-   * The whole text with holes (0.837): one answer per hole, in reading
+   * The whole text with holes (0.841): one answer per hole, in reading
    * order, joined as a scene's order is. From tiles, each must be the word
    * itself; typed, each is marked as the word would be on its own, and a
    * miss is the kindest of the misses, as a part is.
@@ -5632,7 +5632,7 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
   return checkEn(typed, withSubjects(expected, item, settings));
 }
 
-/* ---- A word with and without its article (Release A, 0.835) ----
+/* ---- A word with and without its article (Release A, 0.839) ----
    Language-neutral: everything a language knows about its article is in
    its pack's `plainWord`. A language without one (Vietnamese) gets the
    word back as it was given. */
@@ -5647,7 +5647,7 @@ export const hasArticle = (word: string, lang: Lang): boolean =>
 
 /**
  * A typed answer that is the card's word with the article where the card has none,
- * or without it where the card has it (0.835). Null when it is not that.
+ * or without it where the card has it (0.839). Null when it is not that.
  *
  * Kept out of checkAnswer on purpose: it is asked only of a word card (the
  * trainer knows the card's kind, checkAnswer does not), and a sentence

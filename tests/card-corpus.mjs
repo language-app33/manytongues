@@ -251,7 +251,7 @@ const scene = {
 };
 
 /* A text whose teacher chose words to hide in the whole text with holes
-   (0.837): positions in each line, on the lines that have any. */
+   (0.841): positions in each line, on the lines that have any. */
 const holed = {
   id: "srv-text",
   lang: AR,

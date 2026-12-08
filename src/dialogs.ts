@@ -603,7 +603,7 @@ export interface Gap {
   word: string;
 }
 
-/* ---- The whole text with holes (0.837) ----
+/* ---- The whole text with holes (0.841) ----
    A text's teacher taps the words of each line to hide; once the text's
    sentences are learnt, the learner puts them back into the whole text,
    first from tiles, a third of them and more each time, later typed. A
@@ -879,7 +879,7 @@ export function dialogNeedMet(need: string, scene: Placed | null, unit: Record<s
   /* A sentence with its meaning, which a text has as much as a
      conversation. */
   if (need === "meant") return isDialog(card) && meantLines(card).some((at) => one === null || at === one);
-  /* Words its teacher chose to hide, asked of a text as a whole (0.837). */
+  /* Words its teacher chose to hide, asked of a text as a whole (0.841). */
   if (need === "holes") return isText(card) && one === null && holesOf(card).length > 0;
   /* A text is asked as a whole and nothing else: a line of prose has no
      reply to choose, nobody to play, and a paragraph's order is too often

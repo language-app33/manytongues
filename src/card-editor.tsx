@@ -6774,7 +6774,7 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      save, which clears one an older card still holds. */
   const [title, setTitle] = useState(String((card && leadOf(card).en) || ""));
   const [recordingLine, setRecordingLine] = useState<number | null>(null);
-  /* A line whose words change loses the words it hid (0.837): they were
+  /* A line whose words change loses the words it hid (0.841): they were
      places in the old words. */
   const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => {
     if (j !== i) return l;
@@ -8340,7 +8340,7 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
 
       {text && <SentenceCheck lang={lang} text={l.ar} cards={allCards} selfId={selfId} />}
       {/* The words this sentence hides in the whole text with holes
-          (0.837). They belong to the line, picked or typed. */}
+          (0.841). They belong to the line, picked or typed. */}
       {text && String(l.ar || "").trim() && (
         <HoleWords text={String(l.ar || "")} holes={Array.isArray(l.holes) ? l.holes : []} lang={lang}
           onChange={(holes) => setLine(i, { ...l, holes })} />
@@ -8354,7 +8354,7 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
 
 /*
  * The words of a text's sentence a teacher taps to hide in the whole text
- * with holes (0.837, the owner's 17d): one chip per word with a letter in
+ * with holes (0.841, the owner's 17d): one chip per word with a letter in
  * it, pressed or not. None pressed and the text is not asked that way.
  * Shown on a text's sentence in the editor and on Add cards' text check.
  */
@@ -11970,7 +11970,7 @@ export function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
 }
 
 /*
- * A new word typed with its article in front (0.835, the owner's 11a and
+ * A new word typed with its article in front (0.839, the owner's 11a and
  * 12a): offered without it, never changed without a press. Cards hold the
  * plain word, and the app still finds it with the article in a sentence and
  * marks it right with the article in an answer. A name such as Jerusalem
@@ -12427,7 +12427,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       onDismiss={() => setWaved((x) => x.concat(alike.map((c) => c.id)))}
     />
   ) : null;
-  /* A new word typed with its article (0.835): offered without it, under
+  /* A new word typed with its article (0.839): offered without it, under
      the same conditions as the note above, and only on a word. Keep puts
      it away for this editing. */
   const [keepWhole, setKeepWhole] = useState(false);

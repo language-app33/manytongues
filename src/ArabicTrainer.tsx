@@ -330,6 +330,9 @@ import { holdReach, isUnreachable, releaseReach, showReach, updateReach } from "
 import { knownMissing as knownMissingAt, MISSING_CLIPS, MISSING_FOR_MS, pictureData } from "./pictures.ts";
 import { CARD_OUTBOX, drainOutbox, isTransient, keep as keepPending, waiting as waitingToSend, watchOutbox } from "./outbox.ts";
 import { sendWaitingCards } from "./send-waiting.ts";
+import { heldShots, holdShots, releaseShots } from "./report-shots.ts";
+import { ShotPicker } from "./report-shots-ui.tsx";
+import { errorsNow, localText, marksText, noteStep, stepsNow } from "./report-trail.ts";
 import { heldCounts, watchHeld } from "./held-media.ts";
 import {
   ORDER_SEP,
@@ -824,24 +827,32 @@ export function partsOf(
  * stood in it — and every one of those is a card that may have moved; the
  * rest of the collection cannot have.
  */
+/**
+ * One card's news from a sitting. `from` is the level the card stood on
+ * before its latest step, which is what the summary says was just done;
+ * `start` is where it stood before its first, which is where the step lit
+ * on its little bar begins (0.837). A card can climb twice in one sitting,
+ * and can step past a level it has nothing to be asked on, so the two are
+ * not always one apart.
+ */
+export type MoveNews = { id: string; move: Move; from?: number; start?: number };
+
 export function movesAmong(
   before: Item[],
   after: Item[],
   marks: { id: string }[],
   settings: Settings,
-): { id: string; move: Move }[] {
-  const out: { id: string; move: Move }[] = [];
+): MoveNews[] {
+  const out: MoveNews[] = [];
   const was = new Map(before.map((it) => [it.id, it]));
   const now = new Map(after.map((it) => [it.id, it]));
   for (const id of new Set(marks.map((m) => m.id))) {
     const had = was.get(id);
     const has = now.get(id);
     if (!had || !has) continue;
-    const move = movedTo(
-      standing(cardStandings(had, settings, before)),
-      standing(cardStandings(has, settings, after)),
-    );
-    if (move) out.push({ id, move });
+    const prior = standing(cardStandings(had, settings, before));
+    const move = movedTo(prior, standing(cardStandings(has, settings, after)));
+    if (move && prior) out.push({ id, move, from: prior.level, start: prior.level });
   }
   return out;
 }
@@ -853,18 +864,21 @@ export function movesAmong(
  * a card that rises a rung early in a sitting and clears before the end
  * is one piece of news rather than two, and the one worth telling is the
  * later one. Order is kept, so what moved first is still listed first.
+ * Where it started is kept from its first step, and what it last stepped
+ * off from the latest one.
  */
 const MOVE_RANK: Record<string, number> = { up: 1, cleared: 2, learnt: 3 };
 
-export function mergeMoves(
-  had: { id: string; move: Move }[],
-  fresh: { id: string; move: Move }[],
-): { id: string; move: Move }[] {
+export function mergeMoves(had: MoveNews[], fresh: MoveNews[]): MoveNews[] {
   const out = had.slice();
   for (const one of fresh) {
     const at = out.findIndex((x) => x.id === one.id);
     if (at < 0) out.push(one);
-    else if (MOVE_RANK[one.move] > MOVE_RANK[out[at].move]) out[at] = { ...out[at], move: one.move };
+    else {
+      const was = out[at];
+      const move = MOVE_RANK[one.move] > MOVE_RANK[was.move] ? one.move : was.move;
+      out[at] = { ...was, move, ...(one.from !== undefined ? { from: one.from } : null) };
+    }
   }
   return out;
 }
@@ -1009,25 +1023,8 @@ const now = () => Date.now();
 /* LEVEL_NAME, the four names, lives beside levelOf in languages.ts, so the
    card screen's list of exercises can head its groups with them too. */
 
-/*
- * The same four, written to be read inside a sentence.
- *
- * The names above are headings, and two of them are questions while two
- * are instructions — which is right over a tile and falls apart the
- * moment one is put in a line of prose. "airport — up to which word it
- * is" was what the screen at the end of a session actually said, having
- * borrowed the heading and hoped.
- *
- * So the same four levels said as things a card can be up to, which is
- * what a sentence about a card moving needs. Level one is here for
- * completeness and is never reached *up to* — it is where a card starts.
- */
-const LEVEL_REACHED: Record<number, string> = {
-  1: "what it means",
-  2: "telling it apart from other words",
-  3: "writing it from a cue",
-  4: "writing it from its meaning",
-};
+/* The same four said inside a sentence, once a card has moved, are by
+   the end-of-session list (LEVEL_DONE and LEVEL_NEXT, 0.837). */
 
 /*
  * The tiles at the top of Progress, in the order a card climbs them.
@@ -4328,7 +4325,7 @@ function castGap(resolved: { unit: Form; parent: Item; isSub: boolean } | null, 
 }
 
 /*
- * A text, cast as its whole with holes (0.837).
+ * A text, cast as its whole with holes (0.841).
  *
  * As a gap is: the text's own word keeps its id and so its schedule, and is
  * given the hidden words, joined, to be marked against, with `holes` riding
@@ -6226,8 +6223,20 @@ function knownNumbers(items: Item[], settings: Settings, sets: SystemSet[]): Kno
     done.set(at, ok);
     return ok;
   };
+  /* The nouns the number systems count, each read off a teacher's noun
+     card — not the clock's minute, which is the clock's own word and no
+     card anybody holds. */
+  const minutes = new Set(sets.map((s) => (s.times && s.times.minuteNoun ? s.times.minuteNoun.id : "")));
+  const counted = new Set(
+    sets.flatMap((s) => (s.numbers.nouns || []).map((n) => n.id)).filter((id) => id && !minutes.has(id)),
+  );
   const knows = (id: string, token?: Token): boolean => {
     const card = byId.get(id);
+    /* A noun is the thing counted, not a building block of the number: one
+       the learner has no card for, or one never practised on its own, is
+       not one they have learnt, so nothing is counted with it. "I never
+       learnt fish" (report, 0.833): three fish, with no fish card. */
+    if (token && token.noun && counted.has(id) && (!card || !isDrillable(card, settings))) return false;
     if (!card || !isDrillable(card, settings)) return true;
     return formDone(card, token ? formOfToken(card, token) : leadOf(card));
   };
@@ -7108,7 +7117,7 @@ function withReadThroughs(list: any[], items: Item[], settings: Settings) {
        question, and the whole text is what is read at the end. */
     if (card && isText(card)) {
       /* And a text nobody has met is first read whole, with its meaning,
-         before its first sentence (0.836, the owner's 9b, stage one): the
+         before its first sentence (0.840, the owner's 9b, stage one): the
          sentences are easier to learn knowing what they belong to. */
       if (!seen.has(card.id)) {
         seen.add(card.id);
@@ -10569,7 +10578,7 @@ function SceneOrder({ card, lang, value, onChange, disabled }: {
 }
 
 /*
- * The whole text with holes (0.837): the text, its hidden words numbered
+ * The whole text with holes (0.841): the text, its hidden words numbered
  * where they stood, and under it the words to put back — as tiles, tapped
  * in reading order, or typed one at a time. Each answer fills the next
  * hole, so the text reads back as it is answered; "Start again" empties
@@ -10710,7 +10719,7 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
 }
 
 /*
- * A text with holes, answered (0.837): every hole filled with the right
+ * A text with holes, answered (0.841): every hole filled with the right
  * word; where the learner gave another, the hole is marked missed and what
  * they gave follows it, struck through. Compared hole by hole as the
  * marking compares them.
@@ -11560,11 +11569,13 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
   kept?: boolean;
   overridden?: boolean;
   onOverride: () => void;
-  onFlag: (kind: FlagKind, note?: string) => void;
+  onFlag: (kind: FlagKind, note?: string, shots?: string[]) => void;
   flagged?: boolean;
   onContinue: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  /* Screenshots picked from the phone's photos (0.838), shrunk. */
+  const [shots, setShots] = useState<string[]>([]);
   /* Which of the four is being reported, and what the learner said about
      it. Picking does not send: Send does. */
   const [picked, setPicked] = useState<FlagKind | null>(null);
@@ -11574,6 +11585,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
     setOpen(false);
     setPicked(null);
     setNote("");
+    setShots([]);
   }
 
   const chosen = FLAG_KINDS.find((k) => k.key === picked);
@@ -11586,7 +11598,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
   function send() {
     if (!chosen || !ready) return;
     if (chosen.fixes && !ok && !overridden) onOverride();
-    onFlag(chosen.key, note.trim());
+    onFlag(chosen.key, note.trim(), shots);
     close();
   }
 
@@ -11645,6 +11657,8 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
           needsNote={needsNote}
           ready={ready}
           placeholder="The recording plays the wrong word…"
+          shots={shots}
+          onShots={setShots}
           onClose={close}
           onSend={send}
         />
@@ -11660,7 +11674,7 @@ function AfterAnswer({ ok, overridden, onOverride, onFlag, flagged, onContinue, 
  * with the four kinds of problem with a card; Share feedback in the You
  * menu (0.552) uses it with its two, so the two read and work the same.
  */
-function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote, needsNote, ready, placeholder, onClose, onSend }: {
+function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote, needsNote, ready, placeholder, shots, onShots, onClose, onSend }: {
   title: string;
   backLabel: string;
   options: { key: string; title: string; what: string; does?: string }[];
@@ -11671,6 +11685,9 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
   needsNote: boolean;
   ready: boolean;
   placeholder: string;
+  /* Screenshots from the phone's photos (0.838), for either kind of report. */
+  shots: string[];
+  onShots: (next: string[]) => void;
   onClose: () => void;
   onSend: () => void;
 }) {
@@ -11830,6 +11847,7 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
             onChange={(e) => onNote(e.target.value)}
           />
         </div>
+        <ShotPicker shots={shots} onChange={onShots} />
       </div>
     </Screen>
   );
@@ -11842,10 +11860,11 @@ function ReportScreen({ title, backLabel, options, picked, onPick, note, onNote,
  */
 function FeedbackScreen({ onClose, onSend }: {
   onClose: () => void;
-  onSend: (kind: FeedbackKind, note: string) => void;
+  onSend: (kind: FeedbackKind, note: string, shots: string[]) => void;
 }) {
   const [picked, setPicked] = useState<FeedbackKind | null>(null);
   const [note, setNote] = useState("");
+  const [shots, setShots] = useState<string[]>([]);
   const ready = !!picked && !!note.trim();
   return (
     <ReportScreen
@@ -11859,10 +11878,12 @@ function FeedbackScreen({ onClose, onSend }: {
       needsNote
       ready={ready}
       placeholder={picked === "idea" ? "It would help if…" : "When I tap…, nothing happens"}
+      shots={shots}
+      onShots={setShots}
       onClose={onClose}
       onSend={() => {
         if (!picked || !ready) return;
-        onSend(picked, note.trim());
+        onSend(picked, note.trim(), shots);
         onClose();
       }}
     />
@@ -12813,7 +12834,7 @@ export default function ArabicTrainer() {
    * card that rises a level early on and clears before the end is one
    * piece of news, not two.
    */
-  const [moved, setMoved] = useState<{ id: string; move: Move }[]>([]);
+  const [moved, setMoved] = useState<MoveNews[]>([]);
 
   const timer: React.MutableRefObject<ReturnType<typeof setTimeout> | null> = useRef(null);
   /* How many changes are in memory and not yet on the disk. Zero means the
@@ -13319,13 +13340,21 @@ export default function ArabicTrainer() {
     if (!account || isOffline()) return;
     API.setKey(account.key);
     const { sent, left } = await drainOutbox(FLAG_OUTBOX, async (body) => {
+      /* Its screenshots wait in a store of their own, named here (0.838):
+         put back on the report as it goes, and let go once it has gone or
+         been refused. */
+      const { shotsHeld = "", ...report } = body as API.FlagReport & { shotsHeld?: string };
       try {
-        await API.reportFlag(body as API.FlagReport);
+        const shots = await heldShots(shotsHeld);
+        await API.reportFlag(shots.length ? { ...report, shots } : report);
+        void releaseShots(shotsHeld);
         return "sent";
       } catch (e) {
         /* A server error or a gateway's page is the server not having
            answered yet: wait for it (0.580). */
-        return isTransient(String((e && (e as Error).message) || e)) ? "keep" : "drop";
+        const keep = isTransient(String((e && (e as Error).message) || e));
+        if (!keep) void releaseShots(shotsHeld);
+        return keep ? "keep" : "drop";
       }
     });
     setToSend(left);
@@ -15254,6 +15283,17 @@ export default function ArabicTrainer() {
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
+  /* Where they are, as a step a report can tell (0.838): the space and
+     tab, or which question of a session and whether its answer is up.
+     Screens opened over these note themselves (Screen). */
+  const stepHere = session
+    ? exercise
+      ? `Practice: question ${qi + 1} of ${session.exercises.length}${checked ? ", answered" : ""}`
+      : "Practice: end of session"
+    : `${SPACE_LABEL[space] || space}${tab ? ` · ${tab}` : ""}`;
+  useEffect(() => {
+    noteStep(stepHere);
+  }, [stepHere]);
   /* The card on Home turns once per finished session (0.664): the end
      screen is the moment a session is finished, whether it ran its course,
      ran out of time or was all answered. A trial is a teacher's look at one
@@ -15515,7 +15555,7 @@ export default function ArabicTrainer() {
   const whole = !!dialog && !!spec && (!!spec.intro || spec.answerMode === "self");
   /* One sentence of a text, shown before its first question. */
   const sentenceMet = !!dialog && isText(dialog) && !!spec && !!spec.intro && at !== null;
-  /* A whole text, met before its first sentence (0.836): shown with its
+  /* A whole text, met before its first sentence (0.840): shown with its
      meaning, nothing waiting behind a tap — this is the one look at what
      the sentences belong to. */
   const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
@@ -16237,7 +16277,7 @@ export default function ArabicTrainer() {
      under the verdict would be the third time it is on the screen. */
   const marksChoices = !!checked && !!spec && spec.picks === "word" &&
     (spec.promptField === "gap" || spec.promptField === "context");
-  /* A text with holes is checked once every hole has a word (0.837). */
+  /* A text with holes is checked once every hole has a word (0.841). */
   const holesReady = !spec || (spec.answerMode !== "holes" && spec.answerMode !== "holesTyped") ||
     (!!item && Array.isArray(item.holes) && typed.split(ORDER_SEP).length === item.holes.length &&
       typed.split(ORDER_SEP).every((w) => !!w.trim()));
@@ -16247,7 +16287,7 @@ export default function ArabicTrainer() {
     (!answerRight || (checked.reason === "bare" && !markedAnswer) || checked.reason === "typo") &&
     !(spec && spec.answerMode === "part") &&
     /* Nor under a text with holes, which shows every right word where it
-       stands (0.837). */
+       stands (0.841). */
     !(spec && (spec.answerMode === "holes" || spec.answerMode === "holesTyped")) &&
     /* Nor under a verb's tense, which shows each person's form where it
        stands. */
@@ -16257,20 +16297,17 @@ export default function ArabicTrainer() {
     !(spec && spec.picks === "pair");
   /* What the whole sentence means, on a "which word is missing?" question
      once answered: the word chosen is only learnt in the sentence if what
-     the sentence says is known. Said with the answer, under the verdict,
-     rather than up by the prompt where the nudge puts it — a learner looks
-     for what came back below. Only where the teacher wrote the English. */
-  const answeredMeaning = !checked || !spec
+     the sentence says is known (0.447). Said under the sentence, where it
+     was while answering, and not again under the verdict: it used to move
+     down there once answered, and the owner found the line jumping from
+     top to bottom unnecessary (0.835). Only where the teacher wrote the
+     English. */
+  const gapMeaning = !spec || spec.promptField !== "gap"
     ? ""
-    : spec.promptField === "gap"
-    ? String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "")
-    : spec.promptField === "context"
-    ? String((context && context.en) || "")
-    : "";
+    : String((dialog && item && item.gap && (linesOf(dialog)[item.gap.line] || {}).en) || "");
   /* A right answer written off the hint has a line under it saying so, so
-     the praise is not the whole of what came back. Nor is it where the
-     sentence's meaning follows it. */
-  const verdictAlone = answerRight && !answerRepeated && !leaned && !answeredMeaning;
+     the praise is not the whole of what came back. */
+  const verdictAlone = answerRight && !answerRepeated && !leaned;
   /* Typed in figures and nothing else, on the phone's number pad. Its box
      is drawn for a few digits rather than a sentence. */
   const figures = !!exercise && answersInFigures(item, exercise.type);
@@ -16379,7 +16416,7 @@ export default function ArabicTrainer() {
           : { ok: false, reason: "wrong" }
         : checkAnswer(typed, item, exercise.type, qSettings);
     /* A word card written with its article where the card has none, or
-       without it where the card has it (0.835, the owner's 13a): right,
+       without it where the card has it (0.839, the owner's 13a): right,
        with a line saying how the card has it. Only on a word: a sentence
        without the article it needs is written wrong. */
     if (!result.ok && !verbOwn && parentItem && kindOf(parentItem, qLang) === "word") {
@@ -16672,7 +16709,7 @@ export default function ArabicTrainer() {
     return out;
   }
 
-  function flagCurrent(kind: FlagKind, note?: string) {
+  function flagCurrent(kind: FlagKind, note?: string, shots: string[] = []) {
     if (!parentItem || !exercise) return;
     const said = String(note || "").slice(0, FLAG_NOTE_MAX);
     setFlaggedNow(true);
@@ -16768,7 +16805,11 @@ export default function ArabicTrainer() {
          report said only أربع أخوات, and "sisters every time" turns on
          whether sisters was the only noun to hand. */
       ...reportExtras(),
+      /* What tells where it came from (0.838), and how this card had gone
+         for them. */
+      details: reportDetails(true),
     };
+    const withShots: API.FlagReport = shots.length ? { ...report, shots } : report;
 
     /*
      * Offline, it waits rather than being dropped.
@@ -16782,19 +16823,26 @@ export default function ArabicTrainer() {
      */
     /* Kept to send later, or said plainly that it could not be: a device
        whose storage is full keeps nothing (0.580). */
-    const keepReport = () => {
-      if (!keepPending(FLAG_OUTBOX, report)) {
+    const keepReport = async () => {
+      /* The pictures wait in their own store, never in the queue (0.838):
+         the queue shares its small space with the learner's progress. */
+      const shotsHeld = shots.length ? await holdShots(shots) : "";
+      if (!keepPending(FLAG_OUTBOX, shotsHeld ? { ...report, shotsHeld } : report)) {
+        void releaseShots(shotsHeld);
         flash("This device's storage is full, so the report could not be kept. Free some space and send it again.", "warn");
         return;
       }
       setToSend(waitingToSend(FLAG_OUTBOX));
-      flash(SAVED_FOR_LATER, "good");
+      flash(
+        shots.length && !shotsHeld ? "Kept to send when you're back online, without its screenshots: this device couldn't keep them." : SAVED_FOR_LATER,
+        shots.length && !shotsHeld ? "warn" : "good",
+      );
     };
     if (isOffline()) {
-      keepReport();
+      void keepReport();
       return;
     }
-    API.reportFlag(report)
+    API.reportFlag(withShots)
       .then(() => flash("Thank you for the feedback 🫶", "good"))
       .catch((e) => {
         /* A refusal is the server having decided, and asking again would
@@ -16805,7 +16853,7 @@ export default function ArabicTrainer() {
           flash("This report couldn't be sent. It's noted on this device only.", "warn");
           return;
         }
-        keepReport();
+        void keepReport();
       });
   }
 
@@ -16974,7 +17022,7 @@ export default function ArabicTrainer() {
     /* Filled in by the write below and read after it. `persist` calls its
        function there and then rather than queuing it, so by the time this
        is read it holds what this answer actually moved. */
-    let moving: { id: string; move: Move }[] = [];
+    let moving: MoveNews[] = [];
     const prep = prepOf(settings);
     const forPrep = !!prep && prepModuleOf(prep.decks)(parentItem);
     persist((cur) => {
@@ -17217,12 +17265,75 @@ export default function ArabicTrainer() {
   }
 
   /*
+   * What a report says about where it came from (0.838; the owner's answers
+   * 9a to 14a), worked out at the moment Send is tapped and never before:
+   * the phone, the time there, the settings that change what is shown,
+   * whether their work had reached the server, the screens just before and
+   * the app's own hidden errors, and for a card report how that card had
+   * gone for them. Plain lines, read in the copied text.
+   */
+  function reportDetails(card: boolean): API.FlagReport["details"] {
+    const at = Date.now();
+    const win = typeof window !== "undefined" ? window : null;
+    const installed = !!(win && win.matchMedia && win.matchMedia("(display-mode: standalone)").matches);
+    const phone = card
+      ? [
+          win ? `screen ${win.innerWidth}×${win.innerHeight}` : "",
+          installed ? "installed app" : "in the browser",
+          isOffline() ? "offline" : "online",
+          typeof navigator !== "undefined" && navigator.language ? `language ${navigator.language}` : "",
+        ].filter(Boolean).join(", ")
+      : "";
+    const settingsSaid = [
+      `theme ${settings.theme || "auto"}`,
+      `sounds ${settings.sounds === false ? "off" : "on"}`,
+      settings.keyboard ? `keyboard ${String(settings.keyboard)}` : "",
+      langsOff.length ? `languages off: ${langsOff.join(", ")}` : "",
+      settings.language ? `studying ${String(settings.language)}` : "",
+    ].filter(Boolean).join(" · ");
+    const last = syncCfg.lastSync || 0;
+    const saved = [
+      last ? `last reached the server ${localText(last)}` : "never reached the server from this device",
+      (() => {
+        const n = syncNote();
+        return n ? `${n.main}${n.sub ? ` — ${n.sub}` : ""}` : "";
+      })(),
+    ].filter(Boolean).join("\n");
+    let history = "";
+    if (card && parentItem && exercise) {
+      const stored = resolveUnit(asking, exercise);
+      if (stored) {
+        const st = stateOf(stored.unit, exercise.type);
+        const lvl = levelOf(exercise.type);
+        const hist = (st.hist || []).map((h) => (h ? "✓" : "✗")).join(" ");
+        history = [
+          `level ${lvl}${LEVEL_NAME[lvl] ? ` (${LEVEL_NAME[lvl]})` : ""} · ${st.phase || "new"}`,
+          /* As stored when Send was tapped: the question being reported
+             is counted only once its answer has been saved, which may be
+             on Continue rather than before. */
+          `asked ${st.reps || 0} times as recorded when sent: ${st.right || 0} right, ${st.wrong || 0} wrong, ${st.near || 0} nearly`,
+          hist ? `last ${(st.hist || []).length}, oldest first: ${hist}` : "",
+        ].filter(Boolean).join("\n");
+      }
+    }
+    return {
+      phone,
+      local: localText(at),
+      settings: settingsSaid,
+      saved,
+      history,
+      steps: marksText(stepsNow()),
+      errors: marksText(errorsNow(at)),
+    };
+  }
+
+  /*
    * Feedback about the app (0.552). It says where it was sent from in
    * words — the space and the section — because "it doesn't work" is
    * answerable only once you know where. Not kept for later when offline:
    * it is about the app, not a card, and there is no card to note it on.
    */
-  function sendFeedback(kind: FeedbackKind, note: string) {
+  function sendFeedback(kind: FeedbackKind, note: string, shots: string[] = []) {
     const where = [SPACE_LABEL[space] || space, session ? "practice session" : tab].filter(Boolean).join(" · ");
     /* And what tells where a problem came from (0.646): the question on
        screen and the course and deck it came from, the languages switched
@@ -17245,13 +17356,21 @@ export default function ArabicTrainer() {
       online: !isOffline(),
       locale: typeof navigator !== "undefined" ? navigator.language || "" : "",
     };
-    return API.sendFeedback({ kind, note: note.slice(0, FLAG_NOTE_MAX), screen: where, release: APP_BUILD, context })
+    return API.sendFeedback({
+      kind,
+      note: note.slice(0, FLAG_NOTE_MAX),
+      screen: where,
+      release: APP_BUILD,
+      context,
+      details: reportDetails(false),
+      ...(shots.length ? { shots } : {}),
+    })
       .then(() => {
         feedbackReach.ok();
         flash("Thank you for the feedback 🫶", "good");
       })
       .catch((e) => {
-        if (!feedbackReach.caught(e, () => sendFeedback(kind, note))) flash(API.explain(e), "warn");
+        if (!feedbackReach.caught(e, () => sendFeedback(kind, note, shots))) flash(API.explain(e), "warn");
       });
   }
 
@@ -18261,7 +18380,7 @@ export default function ArabicTrainer() {
                       </>
                     ) : spec.promptField === "holes" ? (
                       /* The text is in the answer box, holes and all, as a
-                         scene being put in order is (0.837). */
+                         scene being put in order is (0.841). */
                       null
                     ) : spec.promptField === "gap" ? (
                       /* One sentence of the scene, the word taken out of
@@ -18281,12 +18400,18 @@ export default function ArabicTrainer() {
                           />
                         )}
                         {/* Once answered the sentence is whole again, and
-                            what it means is said with the answer below —
-                            see answeredMeaning — not left up here. */}
-                        {spec.answerMode === "ar" && !checked && englishMode !== "hidden" && dialog && item.gap && (linesOf(dialog)[item.gap.line] || {}).en ? (
-                          <p className="at-ctxmeaning" data-el="question-prompt-meaning">
-                            {asMeaning(String(linesOf(dialog)[item.gap.line].en))}
-                          </p>
+                            what it means stays under it — see gapMeaning.
+                            Choosing the word, it was not up while asking;
+                            in a course that keeps the English behind a
+                            tap, it then waits behind one here. */}
+                        {gapMeaning && englishMode !== "hidden" && (spec.answerMode === "ar" || checked) ? (
+                          spec.answerMode === "ar" || meaningOpened ? (
+                            <p className="at-ctxmeaning" data-el="question-prompt-meaning">
+                              {asMeaning(gapMeaning)}
+                            </p>
+                          ) : (
+                            <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                          )
                         ) : null}
                       </>
                     ) : spec.promptField === "sentence" || spec.promptField === "example" ? (
@@ -18397,17 +18522,21 @@ export default function ArabicTrainer() {
                         behind the nudge, when it is there only once asked
                         for: "I want to understand the news in Arabic" over
                         a gap all but names the word. Once answered, the
-                        phrase's English is said with the answer below
-                        instead — see answeredMeaning. */}
+                        phrase's English is up here then too, where it
+                        stays (0.835) — see gapMeaning. */}
                     {/* One meaning, the first written (0.825). Every
                         English a teacher accepts for the phrase, run
                         together with dots, read as three sentences over a
                         gap that has one; the others are what an answer is
                         marked against, not what the question says. */}
-                    {context && (!phraseHint || hintShown) && !(checked && answeredMeaning) && englishMode !== "hidden" && (
-                      <p className="at-ctxmeaning" data-el="question-context-meaning">
-                        {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
-                      </p>
+                    {context && (!phraseHint || hintShown || checked) && englishMode !== "hidden" && (
+                      !phraseHint || hintShown || meaningOpened ? (
+                        <p className="at-ctxmeaning" data-el="question-context-meaning">
+                          {asMeaning(splitAlternatives((spec.promptField === "context" && context.en) || item.en).find(Boolean) || "")}
+                        </p>
+                      ) : (
+                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                      )
                     )}
                     {/* How to get the marks back, while there is a word up
                         there without them (0.608). */}
@@ -18472,7 +18601,7 @@ export default function ArabicTrainer() {
                         onChange={setTyped}
                       />
                     ) : spec.answerMode === "holes" || spec.answerMode === "holesTyped" ? (
-                      /* The whole text with holes (0.837): answered in the
+                      /* The whole text with holes (0.841): answered in the
                          text, then shown again with every right word where
                          it stands, a missed one beside what was given. */
                       checked ? (
@@ -18721,7 +18850,7 @@ export default function ArabicTrainer() {
                       {/* Right, and written the textbook's way: the
                           everyday form beside it — see checkArPS. */}
                       {/* Right, with or without the article the card does
-                          not have (0.835): how the card has it. */}
+                          not have (0.839): how the card has it. */}
                       {checked.ok && checked.reason === "article" && (
                         <Help data-el="verdict-article">
                           Right. The card has it as{" "}
@@ -18885,13 +19014,6 @@ export default function ArabicTrainer() {
                       {checked.reason === "bare" && !markedAnswer && (
                         <Help data-el="bare-note">{verdictWord(qLang, "bare")}</Help>
                       )}
-                      {answeredMeaning && englishMode !== "hidden" && (meaningOpened ? (
-                        <p className="at-ctxmeaning" data-el="answer-meaning">
-                          {asMeaning(answeredMeaning)}
-                        </p>
-                      ) : (
-                        <MeaningTap onOpen={() => setMeaningFor(exercise)} />
-                      ))}
 
                       {/* Everything after the answer is a second thing worth
                           noticing, so each says what it is, they are set
@@ -19234,29 +19356,37 @@ export default function ArabicTrainer() {
                     count at the top already says twenty; this says how
                     many of them were right first time. */}
                 <Stat value={`${tally.first} / ${tally.asked}`} big />
-                <Help>
-                  {practice
-                    ? "Extra practice. Your schedule hasn't changed, apart from anything you marked Again."
-                    : /*
-                       * Which kind of session this was.
-                       *
-                       * A session may now be dealt from cards that were not
-                       * yet due, so "every gap just got longer" is not true
-                       * of all of them — a card answered soon after the
-                       * last time barely moves, by design. Saying so is
-                       * what keeps the offer honest: practising ahead is
-                       * welcome, and it is not the same as getting through
-                       * your schedule.
-                       */
-                    session.due === 0
-                    ? "None of these were due yet, so they will come back when planned. The practice still counts."
-                    : session.items && session.due && session.due < session.items
-                    ? `${session.items - session.due} of these weren't due yet, so they will come back when planned.`
-                    : tally.first === tally.asked
-                    ? "All correct. These words will come back less often now."
-                    : `${tally.asked - tally.first} to try again. They will come back soon.`}
-                </Help>
-                <WhatMoved moved={moved} items={items} settings={settings} />
+                {/*
+                   * Which kind of session this was.
+                   *
+                   * A session may now be dealt from cards that were not
+                   * yet due, so "every gap just got longer" is not true
+                   * of all of them — a card answered soon after the
+                   * last time barely moves, by design. Saying so is
+                   * what keeps the offer honest: practising ahead is
+                   * welcome, and it is not the same as getting through
+                   * your schedule.
+                   *
+                   * Each said twice: in full when nothing moved, and cut
+                   * to a few words after the news of what did, so the two
+                   * together stay within two lines (the owner's 7a, 0.837).
+                   */}
+                <SessionResult
+                  moved={moved}
+                  items={items}
+                  settings={settings}
+                  said={
+                    practice
+                      ? ["Extra practice. Your schedule hasn't changed, apart from anything you marked Again.", "Your schedule hasn't changed."]
+                      : session.due === 0
+                      ? ["None of these were due yet, so they will come back when planned. The practice still counts.", "None were due yet."]
+                      : session.items && session.due && session.due < session.items
+                      ? [`${session.items - session.due} of these weren't due yet, so they will come back when planned.`, `${session.items - session.due} weren't due yet.`]
+                      : tally.first === tally.asked
+                      ? ["All correct. These words will come back less often now.", "All correct."]
+                      : [`${tally.asked - tally.first} to try again. They will come back soon.`, `${tally.asked - tally.first} to try again soon.`]
+                  }
+                />
                 {/* Another session started exactly as this one was, on top
                     and full width, with the way out under it (0.656). */}
                 {session.trial ? (
@@ -20297,16 +20427,21 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
  * at the moment they have just done the work — which is why it, rather
  * than the Progress tab, is where the news belongs.
  *
- * **Each line says what they can now do, not a level number.** The levels
- * already have names, and "you can now write it from a cue" is a better
- * sentence than "level 3" for somebody who has just earned it. Learnt and
- * cleared say themselves.
+ * **The count first, in the line under the score** (the owner's 5a and
+ * 7a, 0.837): "6 moved forward, 1 learnt.", then the rest of what that
+ * line says, cut short, so the result is read in one place and in two
+ * lines at most. The list under it has no heading of its own.
+ *
+ * **Each line says what was just done, then what is next** (6d): "key —
+ * got the meaning ✓ · next: spotting it". A card moves up only once the
+ * level it was on has been answered right enough times, so the first half
+ * is true; it is said of the level the card last stepped off, not of the
+ * one it reached, which it has not been asked yet. Learnt and cleared get
+ * a short sentence saying what they mean (2b), and every line its card's
+ * little level bar with the steps gained tonight lit (3b).
  *
  * **Nothing at all when nothing moved**, which for an established learner
- * is most sittings. A heading with nothing under it would land as a
- * reminder that nothing happened, and the line above this already says
- * the true thing — the gaps grew, and that is progress the ladder does
- * not show.
+ * is most sittings: the line under the score says what it always did.
  *
  * **And nothing about going backwards.** A card missed twice running
  * loses the levels above it, and that is on the card's own screen, said
@@ -20316,60 +20451,96 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
 const MOVE_ORDER: Move[] = ["learnt", "cleared", "up"];
 const MOVES_SHOWN = 4;
 
-function WhatMoved({
+/* What a level was, once it is behind a card, and what the next one is. */
+const LEVEL_DONE: Record<number, string> = {
+  1: "got the meaning",
+  2: "spotted it every time",
+  3: "wrote it from a cue",
+};
+const LEVEL_NEXT: Record<number, string> = {
+  2: "spotting it",
+  3: "writing it",
+  4: "writing it from memory",
+};
+
+type MovedLine = { id: string; name: string; said: string; move: Move; had: number; now: number };
+
+export function movedLines(moved: MoveNews[], items: Item[], settings: Settings): MovedLine[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  /* Biggest news first, and the order they moved in within each kind. */
+  const sorted = MOVE_ORDER.flatMap((kind) => moved.filter((m) => m.move === kind));
+  return sorted
+    .map(({ id, move, from, start }): MovedLine | null => {
+      const card = byId.get(id);
+      if (!card) return null;
+      /* One answer to name it by: the first of the accepted ones, never
+         all of them run together (0.832). */
+      const lead = firstOfEach(leadOf(card));
+      const name = lead.en || lead.ar;
+      if (!name) return null;
+      const at = standing(cardStandings(card, settings, items));
+      if (move === "learnt") return { id, name, move, said: "learnt. It will only come back now and then.", had: start ?? 4, now: 4 };
+      if (move === "cleared") return { id, name, move, said: "every level passed. A few reviews and it is learnt.", had: start ?? 3, now: 4 };
+      /* A card with no standing has nothing to report and is dropped
+         rather than given a number. */
+      if (!at || !LEVEL_NEXT[at.level]) return null;
+      const last = from ?? at.level - 1;
+      const done = LEVEL_DONE[last];
+      const said = done ? `${done} ✓ · next: ${LEVEL_NEXT[at.level]}` : `next: ${LEVEL_NEXT[at.level]}`;
+      return { id, name, move, said, had: Math.min(start ?? last, at.level - 1), now: at.level };
+    })
+    .filter(Boolean) as MovedLine[];
+}
+
+/* "6 moved forward, 1 learnt." — learnt counted on its own, everything
+   else that moved as forward. Empty when nothing did. */
+export function movedNews(lines: { move: Move }[]): string {
+  const learnt = lines.filter((l) => l.move === "learnt").length;
+  const forward = lines.length - learnt;
+  const parts = [forward ? `${forward} moved forward` : "", learnt ? `${learnt} learnt` : ""].filter(Boolean);
+  return parts.length ? `${parts.join(", ")}.` : "";
+}
+
+function SessionResult({
   moved,
   items,
   settings,
+  said,
 }: {
-  moved: { id: string; move: Move }[];
+  moved: MoveNews[];
   items: Item[];
   settings: Settings;
+  /* The line under the score in full, and cut short to follow the news. */
+  said: [string, string];
 }) {
-  const lines = useMemo(() => {
-    const byId = new Map(items.map((it) => [it.id, it]));
-    /* Biggest news first, and the order they moved in within each kind. */
-    const sorted = MOVE_ORDER.flatMap((kind) => moved.filter((m) => m.move === kind));
-    return sorted
-      .map(({ id, move }) => {
-        const card = byId.get(id);
-        if (!card) return null;
-        /* One answer to name it by: the first of the accepted ones, never
-           all of them run together (0.832). */
-        const lead = firstOfEach(leadOf(card));
-        const name = lead.en || lead.ar;
-        if (!name) return null;
-        if (move === "learnt") return { id, name, said: "learnt" };
-        if (move === "cleared") return { id, name, said: "cleared" };
-        /* Where it got to, in the words the rest of the app uses for it —
-           and said as something a card is *up to* rather than as
-           something the learner can now do. Reaching a level means the
-           app has started asking it, not that it has been answered, and
-           "you can now write it from its meaning" would be telling
-           somebody they had done the very thing they are about to be
-           asked. A card with no standing has nothing to report and is
-           dropped rather than given a number. */
-        const at = standing(cardStandings(card, settings, items));
-        const level = at && LEVEL_REACHED[at.level];
-        return level ? { id, name, said: `up to ${level}` } : null;
-      })
-      .filter(Boolean) as { id: string; name: string; said: string }[];
-  }, [moved, items, settings]);
-
-  if (!lines.length) return null;
+  const lines = useMemo(() => movedLines(moved, items, settings), [moved, items, settings]);
+  const news = movedNews(lines);
+  if (!news) return <Help>{said[0]}</Help>;
   const shown = lines.slice(0, MOVES_SHOWN);
   const rest = lines.length - shown.length;
   return (
-    <div className="at-moved" data-el="what-moved">
-      <p className="at-eyebrow">What moved</p>
-      <ul>
-        {shown.map(({ id, name, said }) => (
-          <li key={id}>
-            <b>{name}</b> — {said}
-          </li>
-        ))}
-      </ul>
-      {rest > 0 && <p className="at-movedrest">and {plural(rest, "more card")} moved up</p>}
-    </div>
+    <>
+      <Help>
+        <b className="at-movednews">{news}</b> {said[1]}
+      </Help>
+      <div className="at-moved" data-el="what-moved">
+        <ul>
+          {shown.map(({ id, name, said: line, had, now }) => (
+            <li key={id}>
+              <span className="at-movedbar" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => (
+                  <i key={n} className={n <= had ? "on" : n <= now ? "new" : undefined} />
+                ))}
+              </span>
+              <span>
+                <b>{name}</b> — {line}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {rest > 0 && <p className="at-movedrest">and {plural(rest, "more card")} moved up</p>}
+      </div>
+    </>
   );
 }
 

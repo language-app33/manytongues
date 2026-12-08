@@ -1,5 +1,5 @@
 /*
- * A text into cards (Release B, 0.836).
+ * A text into cards (Release B, 0.840).
  *
  * A teacher pastes a song or a paragraph on Add cards. The app cuts it into
  * lines, finds the words that have no card yet, and puts all of it on one

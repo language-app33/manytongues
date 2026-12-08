@@ -9826,8 +9826,8 @@ const openPronounTables = async () => {
   check("the nudge offers the pronunciation, not the meaning",
     !!nudge && !/phrase means/.test(nudge.getAttribute("aria-label") || ""),
     nudge ? nudge.getAttribute("aria-label") || "" : "(no hint button)");
-  /* Answered: what the phrase means is then given with the answer, and
-     the phrase is whole again. */
+  /* Answered: the phrase is whole again, and what it means stays where it
+     was, under it — not moved down under the verdict (0.835). */
   click(buttonNamed(/^I don't know$/));
   await sleep(200);
   if (!document.querySelector('[data-el="verdict"]')) {
@@ -9837,8 +9837,8 @@ const openPronounTables = async () => {
   const after = ((document.querySelector('[data-el="answer-meaning"]') || {}).textContent || "").trim();
   const above = ((document.querySelector('[data-el="question-context-meaning"]') || {}).textContent || "").trim();
   const whole = ((document.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
-  check("once answered, the phrase is whole again and its English is with the answer, not up by the hint",
-    after === "The book is big" && !above && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
+  check("once answered, the phrase is whole again and its English stays under it, not under the verdict",
+    !after && above === "The book is big" && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
   click(buttonNamed(/^Continue$/));
   await sleep(700);
   click(buttonNamed(/^Continue$/));
@@ -13100,10 +13100,13 @@ const openPronounTables = async () => {
     /Fill the gap/.test(clued.instruction) && /____/.test(clued.prompt) &&
       clued.clue !== "" && meanings.some((m) => clued.clue.includes(m)),
     JSON.stringify(clued));
-  check("choosing a missing word keeps the sentence's meaning back, then shows it with the answer",
+  /* Under the sentence once answered, and not again under the verdict
+     (0.835): the line used to move down there, which the owner found
+     unnecessary. */
+  check("choosing a missing word keeps the sentence's meaning back, then shows it under the sentence, not under the verdict",
     /Which word is missing/.test(chosenMeant.instruction) && chosenMeant.before === "" &&
-      sentences.includes(chosenMeant.after) && chosenMeant.meaning.includes(meaningOf(chosenMeant.after)) &&
-      chosenMeant.meaning !== "" && chosenMeant.above === "",
+      sentences.includes(chosenMeant.after) && chosenMeant.above.includes(meaningOf(chosenMeant.after)) &&
+      chosenMeant.above !== "" && chosenMeant.meaning === "",
     JSON.stringify(chosenMeant));
   check("a wrong pick turns red, the right word green, and the right word is in the sentence, highlighted, and not written out again",
     chosenMeant.wrongPick && chosenMeant.pickRed && chosenMeant.rightGreen === 1 &&
@@ -13116,7 +13119,7 @@ const openPronounTables = async () => {
     /Correct|Good job|Nicely done|Great/.test(typed.verdict), typed.verdict);
   check("and the typed word is highlighted in the sentence put back too",
     typed.filled !== "" && typed.filled === typed.want, JSON.stringify({ filled: typed.filled, want: typed.want }));
-  /* The whole text with words missing (0.837): the teacher hid the first
+  /* The whole text with words missing (0.841): the teacher hid the first
      two words of each sentence; met for the first time, two of the six
      are taken out, and the words are put back from tiles in order. */
   /** @param {Record<string, any>} st */
@@ -15404,7 +15407,7 @@ const openPronounTables = async () => {
         [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
           /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
         "(nothing kept)");
-      /* A word typed with its article is offered without it (0.835). */
+      /* A word typed with its article is offered without it (0.839). */
       const reopen = async () => {
         /* The module's screen is drawn afresh once Add cards closes, so it
            is looked up again rather than kept from above. */
@@ -15430,7 +15433,7 @@ const openPronounTables = async () => {
         word(last) ? word(last).value : "(no box)");
       click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
       await sleep(300);
-      /* A text into cards (0.836): pasted, cut into lines, checked, published. */
+      /* A text into cards (0.840): pasted, cut into lines, checked, published. */
       await reopen();
       click(adding() ? [...(/** @type {any} */ (adding())).querySelectorAll('[role="tab"]')].find((t) => /^A text$/.test((t.textContent || "").trim())) || null : null);
       await sleep(200);
@@ -15460,7 +15463,7 @@ const openPronounTables = async () => {
       await sleep(200);
       check("with every meaning written, Publish is ready",
         !!publishBtn() && !publishBtn().disabled && !(textScr() || document).querySelector('[data-el="text-needs"]'), textSum());
-      /* Words to hide in the whole text with holes (0.837): two tapped. */
+      /* Words to hide in the whole text with holes (0.841): two tapped. */
       const holeChips = () => [...((textScr() || document).querySelectorAll('[data-el="text-hole-word"]'))];
       click(holeChips()[0] || null);
       await sleep(80);

@@ -6,11 +6,12 @@
  * throws with the server's own error string, which the screens turn into
  * something a person can read.
  */
-import type { Card, Feedback, Flag, LangId, User } from "./types.ts";
+import type { Card, Feedback, Flag, LangId, ReportDetails, User } from "./types.ts";
 import type { SetConfig } from "./sets.ts";
 import { renameLangIds } from "./lang-ids.ts";
 import { heldData, holdMedia, type HeldKind } from "./held-media.ts";
 import { noConnection, noteReached } from "./net.ts";
+import { noteError } from "./report-trail.ts";
 
 const ENDPOINT = "/api/courses";
 const KEY_STORE = "arabic-account";
@@ -233,6 +234,7 @@ async function call(
       signal: abort.signal,
     });
   } catch (e) {
+    noteError(`${action}: no connection`);
     throw new Error("offline");
   } finally {
     clearTimeout(deadline);
@@ -255,14 +257,21 @@ async function call(
     data = null;
   }
   if (data === null || typeof data !== "object") {
-    throw new Error(res.ok ? "bad-response" : `http-${res.status}`);
+    const code = res.ok ? "bad-response" : `http-${res.status}`;
+    noteError(`${action}: ${code}`);
+    throw new Error(code);
   }
   /* An answer in the app's own words, refusal or not: the connection is
      there, and anything waiting for it can go (0.669). */
   noteReached();
   /* With the whole answer attached: some errors say more than their code —
      "other-space" names the space the key belongs to (0.543). */
-  if (!res.ok) throw Object.assign(new Error(data.error || `http-${res.status}`), { data });
+  if (!res.ok) {
+    /* Kept for a report to tell (0.838): the action and the app's own
+       code for what went wrong. */
+    noteError(`${action}: ${data.error || `http-${res.status}`}`);
+    throw Object.assign(new Error(data.error || `http-${res.status}`), { data });
+  }
   const etag = tagAt && res.headers && res.headers.get ? res.headers.get("etag") : null;
   if (tagAt) {
     if (etag) ETAGS.set(tagAt, etag);
@@ -349,6 +358,9 @@ export type FlagReport = Pick<
   | "nouns"
 > & {
   language: LangId;
+  /* Screenshots as the data URLs the phone shrank them to (0.838). */
+  shots?: string[];
+  details?: ReportDetails;
 };
 
 export const reportFlag = (flag: FlagReport): Promise<{ ok: true; id: string }> =>
@@ -628,9 +640,14 @@ export interface FeedbackSent {
     online?: boolean;
     locale?: string;
   };
+  shots?: string[];
+  details?: ReportDetails;
 }
 export const sendFeedback = (f: FeedbackSent): Promise<{ ok: true; id: string }> =>
   call("send-feedback", { body: f });
+/* One screenshot of a report or of feedback (0.838), for whoever may read it. */
+export const reportShot = (of: "flag" | "feedback", id: string, n: number): Promise<{ ok: true; data: string }> =>
+  call("report-shot", { params: { of, id, n: String(n) } });
 export const deleteFeedback = (ids: string[]) => call("admin-delete-feedback", { body: { ids } });
 /* Deleting a former member for good (0.552): their account if it is still
    there, their decks and cards, and their entry on Former members. */

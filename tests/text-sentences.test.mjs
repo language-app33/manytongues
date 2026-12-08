@@ -64,14 +64,14 @@ test("a new text is asked about its sentences, each met before its first questio
     const before = asked[i - 1];
     assert.ok(before && before.type === "dlgread" && before.subId === e.subId, `${e.subId} is met before it is asked`);
   });
-  /* Since 0.836 the whole text is read once, with its meaning, before its
+  /* Since 0.840 the whole text is read once, with its meaning, before its
      first sentence (the owner's 9b, stage one). */
   const whole = asked.filter((/** @type {any} */ e) => e.type === "dlgread" && !e.subId);
   assert.equal(whole.length, 1, "one whole-text introduction");
   assert.equal(asked[0], whole[0], "and it comes first");
 });
 
-test("a text nobody has met is read whole first, then its sentence; one with progress is not (0.836)", () => {
+test("a text nobody has met is read whole first, then its sentence; one with progress is not (0.840)", () => {
   const items = [text()];
   installIndexes(items, settings);
   const got = buildSession({ items, settings, inModule: anyModule });

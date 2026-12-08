@@ -481,7 +481,7 @@ export function looseWordKey(text: string | null | undefined): string {
  * different meaning is a second meaning, never a copy, and is left to the
  * Meanings block. Nothing until both the word and its meaning are written.
  */
-/* `plain` takes a word's article off before the two are compared (0.835),
+/* `plain` takes a word's article off before the two are compared (0.839),
    so a new الكتاب is noticed beside a كتاب the teacher already has. It is
    passed in rather than imported because this file knows no language; the
    caller hands it the language's plainWordOf. */

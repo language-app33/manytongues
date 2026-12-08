@@ -62,7 +62,7 @@ export function readImportFile(parsed: any): ImportFile | string {
  */
 export function wordKey(card: Card): string {
   const w = wordOf(card);
-  /* Without its article (0.835), so a word that differs from one the
+  /* Without its article (0.839), so a word that differs from one the
      teacher has only by its article is the same word here too. */
   const lang = LANGUAGES[card.lang as keyof typeof LANGUAGES];
   const written = String(w.ar || "").trim();

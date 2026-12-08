@@ -19,7 +19,7 @@ export const IMAGE_SIDE = 1024;
 /* A picture as the server will keep it: at most IMAGE_SIDE on its long
    side, as a JPEG on white — transparency has nothing to show through to
    in a JPEG, and white is what the card behind it is in the light theme. */
-export async function shrinkImage(file: Blob): Promise<Blob> {
+export async function shrinkImage(file: Blob, side = IMAGE_SIDE, quality = 0.85): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -31,7 +31,7 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
     if (!w || !h) throw new Error("bad-image");
-    const scale = Math.min(1, IMAGE_SIDE / Math.max(w, h));
+    const scale = Math.min(1, side / Math.max(w, h));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
@@ -41,7 +41,7 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((res, rej) =>
-      canvas.toBlob((b) => (b ? res(b) : rej(new Error("bad-image"))), "image/jpeg", 0.85),
+      canvas.toBlob((b) => (b ? res(b) : rej(new Error("bad-image"))), "image/jpeg", quality),
     );
   } finally {
     URL.revokeObjectURL(url);

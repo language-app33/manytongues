@@ -513,6 +513,9 @@ const K = {
   /** Feedback about the app (0.552), read by the App admin alone. */
   /** @param {string} id */
   feedback: (id) => `feedback:${id}`,
+  /** A screenshot sent with a report or feedback (0.838): its record's id, then which. */
+  /** @param {string} id @param {number} n */
+  shot: (id, n) => `shot:${id}-${n}`,
   /** @param {string} what */
   index: (what) => `index:${what}`,
   /** A space (on screen) — an org (in code). See docs/PLAN-spaces.md. */
@@ -563,6 +566,69 @@ const FLAG_VERDICTS = ["right", "near", "wrong", "shown", "skipped", "unanswered
    oldest go first, which is also the order they stop being worth reading
    in. */
 const MAX_FLAGS = 500;
+
+/*
+ * Screenshots on a report or on feedback (0.838; the owner's answers 1a to
+ * 7a). Up to three, each its own record beside the report rather than in
+ * it, so the list of reports stays as quick to read as it was and the
+ * pictures are fetched one at a time by whoever opens them. They are kept
+ * exactly as long as the report: every path that removes a report removes
+ * them (forgetShots), because a screenshot can show private things.
+ *
+ * Not in a backup: RESTORABLE does not list them, and a restored report
+ * simply shows no pictures.
+ */
+const MAX_SHOTS = 3;
+
+/**
+ * The screenshots a request carries, checked: a picture's data URL each,
+ * no larger than a card's picture may be. Null when any of them is not.
+ * @param {unknown} raw @returns {string[] | null}
+ */
+function shotsFrom(raw) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_SHOTS) return null;
+  const out = [];
+  for (const x of raw) {
+    const data = String(x || "");
+    if (!IMAGE_DATA.test(data) || data.length > MAX_IMAGE_BYTES * 1.4) return null;
+    out.push(data);
+  }
+  return out;
+}
+
+/** @param {Store} store @param {string} id @param {string[]} shots */
+async function keepShots(store, id, shots) {
+  for (let n = 0; n < shots.length; n++) await store.set(K.shot(id, n), shots[n]);
+}
+
+/** Every screenshot a report may have had, gone with it. @param {Store} store @param {string} id */
+async function forgetShots(store, id) {
+  for (let n = 0; n < MAX_SHOTS; n++) await store.delete(K.shot(id, n)).catch(() => {});
+}
+
+/*
+ * What the app says about where a report came from (0.838; the owner's
+ * answers 9a to 14a): the phone and the time there, the screens just
+ * before, the app's own hidden errors, whether their work was saved, the
+ * settings that change what is shown, and how the card had gone for them.
+ * Written by the app as plain lines, so each is kept as text under a fixed
+ * name and read only in the copied text and by the App admin (15a).
+ */
+const DETAIL_KEYS = ["phone", "local", "steps", "errors", "saved", "settings", "history"];
+
+/** @param {unknown} raw @returns {Record<string, string> | null} */
+function detailsFrom(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const k of DETAIL_KEYS) {
+    const v = /** @type {Record<string, unknown>} */ (raw)[k];
+    const said = String(v == null ? "" : v).slice(0, 2000).trim();
+    if (said) out[k] = said;
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 /* The most fingerprints a card keeps on either list. Past the most any
    frame may be approved at, with room for the ones it has stopped making;
@@ -2633,6 +2699,9 @@ async function handle(req) {
          as missing, and a missing card is otherwise reportable. */
       const raw = cardId && !flagged ? await readJson(store, K.card(cardId)) : flagged;
       if (raw && raw.personal) return json({ error: "not-reportable" }, 400);
+      const shots = shotsFrom(body.shots);
+      if (!shots) return json({ error: "bad-shot" }, 400);
+      const details = detailsFrom(body.details);
 
       const flag = {
         id: randomBytes(8).toString("hex"),
@@ -2680,8 +2749,12 @@ async function handle(req) {
             .map((k) => [k, String(body[k] || "").slice(0, 400)])
             .filter(([, v]) => v),
         ),
+        ...(shots.length ? { shots: shots.length } : {}),
+        ...(details ? { details } : {}),
+        device: String(req.headers.get("user-agent") || "").slice(0, 300),
         at: Date.now(),
       };
+      await keepShots(store, flag.id, shots);
       await writeJson(store, K.flag(flag.id), flag);
 
       /* Newest last, the way every other index here grows. Trimmed on the
@@ -2694,7 +2767,10 @@ async function handle(req) {
         dropped = ids.slice(0, Math.max(0, ids.length - MAX_FLAGS));
         return ids.slice(dropped.length);
       });
-      for (const id of dropped) await store.delete(K.flag(id)).catch(() => {});
+      for (const id of dropped) {
+        await store.delete(K.flag(id)).catch(() => {});
+        await forgetShots(store, id);
+      }
       return json({ ok: true, id: flag.id });
     }
 
@@ -2769,6 +2845,9 @@ async function handle(req) {
       if (!FEEDBACK_KINDS.includes(kind)) return json({ error: "bad-feedback" }, 400);
       const note = String(body.note || "").trim().slice(0, FLAG_NOTE_MAX);
       if (!note) return json({ error: "note-required" }, 400);
+      const shots = shotsFrom(body.shots);
+      if (!shots) return json({ error: "bad-shot" }, 400);
+      const details = detailsFrom(body.details);
       const item = {
         id: randomBytes(8).toString("hex"),
         org: acting,
@@ -2779,8 +2858,11 @@ async function handle(req) {
         screen: String(body.screen || "").slice(0, 80),
         release: String(body.release || "").slice(0, 40),
         ...(await feedbackContext()),
+        ...(shots.length ? { shots: shots.length } : {}),
+        ...(details ? { details } : {}),
         at: Date.now(),
       };
+      await keepShots(store, item.id, shots);
       await writeJson(store, K.feedback(item.id), item);
       /** @type {string[]} */
       let dropped = [];
@@ -2789,7 +2871,10 @@ async function handle(req) {
         dropped = ids.slice(0, Math.max(0, ids.length - MAX_FLAGS));
         return ids.slice(dropped.length);
       });
-      for (const id of dropped) await store.delete(K.feedback(id)).catch(() => {});
+      for (const id of dropped) {
+        await store.delete(K.feedback(id)).catch(() => {});
+        await forgetShots(store, id);
+      }
       return json({ ok: true, id: item.id });
     }
 
@@ -3896,7 +3981,7 @@ async function handle(req) {
                       .slice(0, 24)
                   : [],
                 /* The words of a text's line its teacher chose to hide in
-                   the whole text with holes (0.837): positions in the line,
+                   the whole text with holes (0.841): positions in the line,
                    whole numbers under 64, once each, in order, at most 24.
                    Anything else is dropped, and a line with none, or a
                    conversation's line, carries no key at all — so a card
@@ -4892,6 +4977,7 @@ async function handle(req) {
           : !!f.deckId && (await canEditModule(store, await readModule(store, String(f.deckId)), mine, iManage));
         if (!may) continue;
         await store.delete(K.flag(fid)).catch(() => {});
+        await forgetShots(store, fid);
         gone.push(fid);
       }
       if (gone.length) {
@@ -6527,6 +6613,25 @@ async function handle(req) {
       return json({ ok: true, hash, data }, 200, FOREVER);
     }
 
+    /*
+     * One screenshot from a report (0.838), for whoever may read the report:
+     * feedback is the App admin's alone; a card report is the App admin's,
+     * or a space admin's in the space it belongs to — the same people who
+     * see it listed.
+     */
+    if (action === "report-shot") {
+      const of = url.searchParams.get("of") === "feedback" ? "feedback" : "flag";
+      const id = String(url.searchParams.get("id") || "");
+      const n = Number(url.searchParams.get("n"));
+      if (!/^[a-f0-9]{16}$/.test(id) || !Number.isInteger(n) || n < 0 || n >= MAX_SHOTS) return json({ error: "bad-shot" }, 400);
+      const rec = await readJson(store, of === "feedback" ? K.feedback(id) : K.flag(id));
+      const may = !!rec && (iAmAdmin || (of === "flag" && iManage && inScope(rec)));
+      if (!may) return json({ error: "not-found" }, 404);
+      const data = await store.get(K.shot(id, n), { type: "text" });
+      if (!data) return json({ error: "not-found" }, 404);
+      return json({ ok: true, data });
+    }
+
     /* ================= one's own account in a space (0.544) ================= */
 
     /* "I've saved my key somewhere safe" (19b). */
@@ -7238,6 +7343,7 @@ async function handle(req) {
         if (want.has("flags")) {
           for (const id of await readIndex(store, "flags")) {
             await store.delete(K.flag(id));
+            await forgetShots(store, id);
             removed.flags += 1;
           }
           await writeJson(store, K.index("flags"), []);
@@ -7491,7 +7597,11 @@ async function handle(req) {
         const wanted = new Set((Array.isArray(body.ids) ? body.ids : []).map(String));
         if (!wanted.size) return json({ ok: true, deleted: 0 });
         const ids = await readIndex(store, "feedback");
-        for (const id of ids) if (wanted.has(id)) await store.delete(K.feedback(id)).catch(() => {});
+        for (const id of ids) {
+          if (!wanted.has(id)) continue;
+          await store.delete(K.feedback(id)).catch(() => {});
+          await forgetShots(store, id);
+        }
         await updateJson(store, K.index("feedback"), (/** @type {string[] | null} */ cur) =>
           (cur || []).filter((id) => !wanted.has(id)));
         return json({ ok: true, deleted: ids.filter((id) => wanted.has(id)).length });
@@ -7774,7 +7884,10 @@ async function handle(req) {
         const flagIds = await readIndex(store, "flags");
         const flags = await readManyJson(store, flagIds.map((x) => K.flag(x)));
         const goneFlags = flagIds.filter((_, i) => flags[i] && orgOf(flags[i]) === id);
-        for (const f of goneFlags) await store.delete(K.flag(f)).catch(() => {});
+        for (const f of goneFlags) {
+          await store.delete(K.flag(f)).catch(() => {});
+          await forgetShots(store, f);
+        }
         await updateJson(store, K.index("flags"), (/** @type {any} */ cur) => (cur || []).filter((/** @type {string} */ x) => !goneFlags.includes(x)));
 
         await store.delete(K.former(id)).catch(() => {});
@@ -8068,7 +8181,11 @@ async function handle(req) {
         const ids = await readIndex(store, "flags");
         /* Only this org's reports, whatever was asked for. */
         for (const id of [...wanted]) if (!inScope(await readJson(store, K.flag(id)))) wanted.delete(id);
-        for (const id of ids) if (wanted.has(id)) await store.delete(K.flag(id)).catch(() => {});
+        for (const id of ids) {
+          if (!wanted.has(id)) continue;
+          await store.delete(K.flag(id)).catch(() => {});
+          await forgetShots(store, id);
+        }
         await updateJson(store, K.index("flags"), (/** @type {string[] | null} */ cur) =>
           (cur || []).filter((id) => !wanted.has(id)));
         return json({ ok: true, deleted: ids.filter((id) => wanted.has(id)).length });
