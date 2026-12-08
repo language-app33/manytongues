@@ -8,6 +8,41 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.835 — 8 December 2026
+
+**Reports and feedback can carry screenshots, and every report now says
+much more about where it came from.**
+
+For learners:
+
+- Flag a problem and Share feedback have an "Add a screenshot" button. It
+  opens your phone's photos: take the screenshot first with your phone's
+  own buttons, then add it. Up to three on one report, each with a cross
+  to take it off again.
+- A report sent with no connection keeps its screenshots and sends them
+  with it when the connection returns.
+
+For whoever reads reports (space admins and the App admin):
+
+- A report's screenshots show as small pictures on it; tap one to see it
+  full size. Dismissing a report deletes its screenshots too.
+- Copying reports now copies their screenshots at the same time, as one
+  picture with each screenshot numbered, and the text says which numbers
+  belong to which report. The picture holds up to 12; any more are left
+  in the app, and the text says so. Where a browser won't copy a picture
+  along with the text, the text alone is copied and the app says so.
+- Each copied report now also says, in plain lines: the phone, the time
+  and time zone on it, the last screens the person went through, any
+  errors the app hit behind the scenes in the quarter of an hour before,
+  when their work last reached the server and what was waiting to send,
+  the settings in force, and for a card report how that card had gone for
+  them (its level, how many times asked, the last few answers). These are
+  in the copied text only; the report tiles look as they did.
+
+To check by hand: on a phone, adding a screenshot from the photos, and
+pasting a copied report into the chat — whether both the text and the
+picture arrive from one paste.
+
 ## 0.834 — 8 December 2026
 
 **A letter left out of an answer is now shown as that letter, faintly, in

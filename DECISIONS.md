@@ -11476,3 +11476,40 @@ level's next answer, so nothing climbed is taken away.
 **Not covered.** Forms on the skill rules (tense skills) deal their own
 levels and are unchanged; the simulation did not model pictures, phrases or
 verbs.
+
+---
+
+## Screenshots sit beside a report, not in it; waiting ones in their own store (0.835)
+
+The owner's answers 1a to 15a (decision page "Screenshots on reports").
+
+**Beside the report on the server.** Each screenshot is its own record,
+`shot:<report id>-<n>`, and the report carries only how many (`shots`).
+Reports are read as whole lists — `my-reports`, `admin-all-reports`, the
+overview — and three pictures each would have made every one of those
+lists megabytes. `report-shot` serves one picture to the people who see
+the report listed: the App admin, or a space admin in the report's own
+space; feedback, the App admin alone. Every path that deletes a report
+calls `forgetShots`. They are not in a backup (`RESTORABLE` does not list
+them); a restored report shows no pictures.
+
+**Waiting pictures are not in the outbox.** The outbox is in
+localStorage, with the learner's progress; three screenshots would fill
+it. A report kept for later holds the name of its pictures in a small
+IndexedDB store of their own (`report-shots.ts`), separate from
+held-media, whose sender uploads everything it holds as card pictures.
+
+**One picture on the clipboard.** A clipboard item holds one image, so the
+copied reports' screenshots are joined into one PNG, three to a row and
+numbered, at most 12 (about 1500×4300 pixels, inside what a phone will draw
+on one canvas). The clipboard is asked in the tap itself with promises for
+the text and the picture, which is what Safari requires; where it refuses,
+the text is copied alone, worded to say the pictures are in the app.
+
+**Details are plain lines written on the phone.** `details` holds seven
+strings under fixed names, made at the moment Send is tapped; the server
+keeps only those names, each cut to 2,000 characters. The steps and errors
+(`report-trail.ts`) are short lists in memory and sessionStorage, so
+keeping them costs nothing a learner could notice and a crash and reload
+does not lose them. Only screen names are noted, never anything typed.
+

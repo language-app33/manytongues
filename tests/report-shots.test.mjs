@@ -24,7 +24,7 @@ const names = {
   when: (/** @type {number} */ at) => `at ${at}`,
 };
 
-/** @param {Record<string, any>} [over] */
+/** @param {Record<string, any>} [over] @returns {any} */
 const flag = (over = {}) => ({
   id: "a1",
   kind: "data",
@@ -92,6 +92,7 @@ test("a copied card report carries its screenshots line and the app's details", 
 });
 
 test("copied feedback carries them too", () => {
+  /** @type {any} */
   const fb = { id: "b1", kind: "broken", note: "Continue does nothing", handle: "sara", handleName: "Sara", org: "o", screen: "Learning", at: 3, shots: 1, details: { steps: "23:40 Learning" } };
   const text = feedbackToText([fb], { names: { kind: (k) => k, space: () => "Main", when: (n) => `at ${n}` }, at: 4, shots: shotPlan([fb]).numbers });
   assert.match(text, /Screenshots: 1 screenshot: 1 in the picture copied with this text/);
