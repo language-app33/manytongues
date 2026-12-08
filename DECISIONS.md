@@ -11531,3 +11531,71 @@ Builder's choices:
 - The looks-like note on Add cards has no "Open it": leaving the list to
   open a card is not offered there.
 
+
+## A text into cards (0.836)
+
+**8 December 2026** · `src/text-cards.ts` (new), `src/add-cards.ts`,
+`src/spaces.tsx`, `src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release B of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **1a and 7a — a second way in on Add cards; paste, check, publish on one
+  screen.** Add cards has two tabs, "A list" and "A text". The text tab
+  asks for a name and the pasted text; Check opens "Check your text"
+  (`TextCheck`), which is where everything is written and Publish is.
+- **2a — the app cuts, the teacher adjusts.** `cutText` makes a line of
+  every line break and every sentence end (`\p{Sentence_Terminal}` or an
+  ellipsis), so no script's full stop is written into the source. The
+  teacher joins, splits (at a word, from a sheet) or removes lines, and
+  edits a line's words in place; the new words are worked out again
+  (`rewords`) after each change.
+- **3b — the text, its words, and a card for every line; the text's lines
+  are picked from those cards.** Publish saves word cards, then a sentence
+  card per line, then the text, whose every line carries `from` naming its
+  sentence card, as a line picked in the editor does.
+- **4a — the teacher types the meanings; no AI.** Publish waits until every
+  line and every kept word has a meaning; what is missing is listed above
+  the lines.
+- **5a — one list, one Publish.** **6a — cards go where Add cards was
+  opened from**, through the same module-making code the list uses, lifted
+  into one function (`deckFor`) so both ways save alike.
+- **8a — most repeated words first**, then in reading order.
+- **9b, stage one — the whole text first, with its meaning.** A text not
+  yet met is introduced as a whole read-through (`dlgread` with no line)
+  before its first sentence, with the meanings shown and the tap-to-open
+  stages turned off.
+- **15a — the plain word, showing the form found in the text.** A text's
+  word is peeled of the pieces that end in the article only
+  (`lang.textWord`), never of a single letter, and shown with the form it
+  had in the text.
+
+Four choices made when the plan was written: a repeated line is kept once
+(the server keeps 12 lines a text and a chorus would use them up); a text
+over 12 lines is saved as several texts, split evenly, each named "… (k of
+n)"; only pieces that end in the article are peeled from a text's words;
+the looks-like note on Add cards has no "Open it".
+
+Builder's choices:
+
+- A line's sentence card is saved with `sentence: true`: the editor's
+  picker of sentences for a scene's line lists only cards that say so.
+- The text's line ids are `l1`, `l2` …, in order, per part.
+- A transliteration box is offered on every line and word of the check
+  screen, as the list's transliteration chip always is.
+- The whole-text read-through says nothing aloud by itself (`said` off):
+  a text has no recording of its own, only its lines.
+- A word met only at the start of a sentence is written in small letters
+  ("Hôm nay trời đẹp" gives hôm); a word met with its capital inside a
+  sentence is taken for a name and keeps it. Found on the emulated phone
+  with a Vietnamese paragraph, whose first words came out as Hôm, Tôi.
+- A word is saved in the part where its form first appears, so each part
+  of a long text is followed by its own words.
+- A text being written and a list being written are kept side by side on
+  the device; publishing one leaves the other.
+- `tests/text-sentences.test.mjs` asserted that a text had no whole-text
+  introduction. That was the rule this release changes (9b), so the
+  assertion now says exactly one, and that it comes first; the check that
+  every question after it is about a sentence is kept as it was.
+- Saving stops at the first card the server does not take (or a locked
+  module) and keeps on the device what was not saved, with the ids of what
+  was, so pressing Publish again does not make a card twice.

@@ -997,7 +997,7 @@ overflow, in both themes. Fix what you find. Deliver per section 4.
 Update this as you go. One line per item: `done`, `left out: why`, or `not started`.
 
 - Release A (number: 0.835): A1 done · A2 done · A3 done · A4 done · A5 done · pushed to beta: no — the owner asked for this work to stay on its own branch (`claude/text-into-cards-plan-danxgw`), so each release is pushed there only
-- Release B (number: …): B1 … · B2 … · B3 … · B4 … · B5 … · phone check: … · pushed to beta: …
+- Release B (number: 0.836): B1 done · B2 done · B3 done · B4 done · B5 done · phone check: done (15-line Arabic text → two texts of 8 and 7 lines with their line and word cards; a Vietnamese paragraph → one text of 6 lines; no sideways scroll on any step; Try as a student opens on the whole text) · pushed to beta: no — kept on the feature branch, as for A
 - Release C (number: …): C1 … · C2 … · C3 … · C4 … · C5 … · C6 … · pushed to beta: …
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
@@ -1010,3 +1010,13 @@ Update this as you go. One line per item: `done`, `left out: why`, or `not start
 - A3: `imports.ts` may import `languages.ts` (it already did), so its `wordKey` keys on the plain word.
 - A3: the looks-like note on Add cards is worked out once a row has a word and a meaning (the note needs the same meaning anyway), and `LooksLike` already had an optional "Open it".
 - A1: the Arabic sun-letter shadda is removed wherever it falls in the marks after the first letter, not only as the second character, because the order of a shadda and a vowel on one letter varies with the keyboard.
+- B1: a line's sentence card is saved with `sentence: true`, because the editor's sentence picker for a scene's line lists only cards that say so.
+- B1: a text's line ids are `l1`, `l2` … in order, per part.
+- B1: line ends are found with `\p{Sentence_Terminal}` and the ellipsis, so no script's full stop is written into `src/` outside `languages.ts`.
+- B2: a transliteration box is offered on every line and word of the check screen, as the list's chip always is.
+- B2: a text being written and a list being written are kept side by side on the device; publishing one leaves the other.
+- B1: a word met only at the start of a sentence is written in small letters; one met with a capital inside a sentence is a name and keeps it (found on the emulated phone, where a Vietnamese paragraph gave Hôm, Tôi).
+- B3: each new word is saved in the part where its form first appears in the text.
+- B3: saving stops at the first card not taken (or a locked module) and keeps the rest on the device with the ids already saved, so Publish again makes no card twice.
+- B4: the first whole read-through says nothing aloud by itself; a text has no recording of its own.
+- B4: `tests/text-sentences.test.mjs` asserted no whole-text introduction, which is the rule 9b changes; it now asserts exactly one, first, and keeps the every-later-question-is-a-sentence check.

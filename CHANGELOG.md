@@ -8,6 +8,45 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.836 — 8 December 2026
+
+**Paste a song or a text and get its cards.**
+
+For teachers:
+
+- Add cards has a second tab, A text. Give the text a name, paste it (a
+  song, a story, a dialogue written as prose) and press Check.
+- The app cuts it into lines, one sentence or one line of the song each,
+  and lists the words in it that you do not have a card for yet, the most
+  repeated first, each without its article and showing the form found in
+  the text.
+- On the check screen you write what each line and each new word means,
+  and can join two lines, split one, remove one, strike out a word you do
+  not want a card for, or keep a word as it is written. A word that looks
+  like a card you already have is pointed out.
+- Publish makes, in the module you opened Add cards from: a card for each
+  new word, a sentence card for each line, and the text itself, whose
+  lines are those sentence cards. Nothing is visible to students until
+  you press Publish, and what you have written is kept on this device if
+  you go back or close the page.
+- A text longer than 12 lines is saved as several texts ("… (1 of 2)", "… (2 of 2)"),
+  split evenly. A line repeated in a song (a chorus) is kept once, with
+  how many times it comes.
+
+For learners:
+
+- A new text is first shown whole, with what it means, before its first
+  sentence is asked.
+
+To check by hand, on beta:
+
+- Paste a text from a real phone, with its own keyboard and paste menu:
+  the emulated phone used here did not cover that.
+- Paste a long song (15 lines or more): it becomes two texts, and the
+  chorus is there once.
+- As a student, open a new text: the whole text comes first, with its
+  meaning, then its sentences.
+
 ## 0.835 — 8 December 2026
 
 **A word is the same word with or without its article.**
