@@ -21,6 +21,9 @@ For learners:
   to take it off again.
 - A report sent with no connection keeps its screenshots and sends them
   with it when the connection returns.
+- Fixed: a problem reported with no connection used to reach whoever reads
+  reports two or three times over once the connection came back. It now
+  arrives once.
 
 For whoever reads reports (space admins and the App admin):
 

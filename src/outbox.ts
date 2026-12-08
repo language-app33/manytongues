@@ -221,7 +221,28 @@ export function waiting(kind: string): number {
  * been waiting for a connection should test it with one request rather
  * than fifty.
  */
-export async function drainOutbox(
+/*
+ * One drain of a kind at a time (0.835). Coming back online sets off more
+ * than one of them at once — the browser's own "online", the first answer
+ * from the server, the app returning to the front — and each read the same
+ * queue before any had sent, so a report kept offline reached its reader
+ * two or three times over. A drain asked for while one is running gets
+ * that one's answer.
+ */
+const draining = new Map<string, Promise<{ sent: number; left: number }>>();
+
+export function drainOutbox(
+  kind: string,
+  send: (body: unknown) => Promise<Verdict>,
+): Promise<{ sent: number; left: number }> {
+  const running = draining.get(kind);
+  if (running) return running.then((r) => ({ sent: 0, left: r.left }));
+  const run = drainOnce(kind, send).finally(() => draining.delete(kind));
+  draining.set(kind, run);
+  return run;
+}
+
+async function drainOnce(
   kind: string,
   send: (body: unknown) => Promise<Verdict>,
 ): Promise<{ sent: number; left: number }> {

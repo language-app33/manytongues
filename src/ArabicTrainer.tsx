@@ -17050,7 +17050,10 @@ export default function ArabicTrainer() {
     const last = syncCfg.lastSync || 0;
     const saved = [
       last ? `last reached the server ${localText(last)}` : "never reached the server from this device",
-      syncNote(),
+      (() => {
+        const n = syncNote();
+        return n ? `${n.main}${n.sub ? ` — ${n.sub}` : ""}` : "";
+      })(),
     ].filter(Boolean).join("\n");
     let history = "";
     if (card && parentItem && exercise) {
@@ -17061,7 +17064,10 @@ export default function ArabicTrainer() {
         const hist = (st.hist || []).map((h) => (h ? "✓" : "✗")).join(" ");
         history = [
           `level ${lvl}${LEVEL_NAME[lvl] ? ` (${LEVEL_NAME[lvl]})` : ""} · ${st.phase || "new"}`,
-          `asked ${st.reps || 0} times: ${st.right || 0} right, ${st.wrong || 0} wrong, ${st.near || 0} nearly`,
+          /* As stored when Send was tapped: the question being reported
+             is counted only once its answer has been saved, which may be
+             on Continue rather than before. */
+          `asked ${st.reps || 0} times as recorded when sent: ${st.right || 0} right, ${st.wrong || 0} wrong, ${st.near || 0} nearly`,
           hist ? `last ${(st.hist || []).length}, oldest first: ${hist}` : "",
         ].filter(Boolean).join("\n");
       }

@@ -179,6 +179,24 @@ test("what goes up is taken out of the queue", async () => {
   assert.equal(waiting("flag"), 0, "and nothing is sent twice on the next drain");
 });
 
+test("drains started together send each report once (0.835)", async () => {
+  /* Coming back online sets off several drains at the same moment; each
+     used to read the queue before any had sent. */
+  store.clear();
+  keep("flag", { n: 1 });
+  /** @type {unknown[]} */
+  const sent = [];
+  const slow = async (/** @type {unknown} */ body) => {
+    await new Promise((r) => setTimeout(r, 20));
+    sent.push(body);
+    return /** @type {const} */ ("sent");
+  };
+  const outs = await Promise.all([drainOutbox("flag", slow), drainOutbox("flag", slow), drainOutbox("flag", slow)]);
+  assert.deepEqual(sent, [{ n: 1 }], "sent once");
+  assert.equal(outs.reduce((n, o) => n + o.sent, 0), 1, "and counted once");
+  assert.equal(waiting("flag"), 0);
+});
+
 test("a refusal is dropped rather than asked again for ever", async () => {
   /* The card it was about has gone, or the account has. Asking again would
      be told the same thing, and the queue would never empty. */
