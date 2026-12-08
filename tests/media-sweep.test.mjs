@@ -67,3 +67,22 @@ test("what the cards name stays; what nothing names goes", async () => {
   assert.deepEqual([...stores.clips.keys()], ["rec-kept"]);
   assert.deepEqual([...stores.images.keys()], ["img-kept"]);
 });
+
+test("a text's song an item names stays; one nothing names goes (0.843)", async () => {
+  stores.clips.clear();
+  stores.images.clear();
+  const kept = "a".repeat(64);
+  const gone = "b".repeat(64);
+  stores.clips.set(kept, "song");
+  stores.clips.set(gone, "old song");
+  const items = [{
+    id: "t1", kind: "dialog", sceneKind: "text", tags: [], created: 0, updated: 0,
+    forms: [{ id: "t1-f", ar: "", en: "A song", lat: "" }],
+    lines: [{ id: "l1", who: 0, ar: "x", en: "x", lat: "x" }],
+    song: { clips: [kept], name: "Song", secs: 200 },
+  }];
+  const named = mediaOf(items);
+  assert.ok(named.clips.has(kept));
+  assert.equal(await sweepMedia(named), 1);
+  assert.deepEqual([...stores.clips.keys()], [kept]);
+});

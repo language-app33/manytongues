@@ -132,6 +132,7 @@ import { buildDialogIndex } from "./dialogs.ts";
 import { feedbackToText, flagsToText } from "./flag-export.ts";
 import { ShotThumbs, useCopyReports } from "./report-shots-ui.tsx";
 import { IMPORTED_STATUS, matchImport, mediaOf, mentions, readImportFile, remapIds, tickedAtFirst, toSave } from "./imports.ts";
+import { songOf } from "./song.ts";
 import type { CardMatch, ModuleMatch, ImportFile } from "./imports.ts";
 import { freshStates, unitsOf } from "./scheduler.ts";
 import {
@@ -9323,7 +9324,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     }
     const going = matches.filter((m) => ticked.has(m.card.id));
     const media = mediaOf(going.map((m) => m.card), file);
-    for (const h of media.clips) await API.putClip(h, file.clips[h]);
+    /* A text's song goes up as a song (0.843), past a recording's size and
+       with a song's longer deadline; the rest as they always have. */
+    const songs = new Set(going.map((m) => songOf(m.card)).filter(Boolean).map((x) => (x as { clip: string }).clip));
+    for (const h of media.clips) {
+      if (songs.has(h)) await API.putSong(h, file.clips[h]);
+      else await API.putClip(h, file.clips[h]);
+    }
     for (const h of media.images) await API.putImage(h, file.images[h]);
 
     /* Where each card of the file now is. A card left out because you

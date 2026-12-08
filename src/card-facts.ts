@@ -928,6 +928,19 @@ export const CARD_FACTS: FieldRule[] = [
     shown: (value) => [value === "text" ? "A text" : "A conversation"],
   },
   {
+    key: "song",
+    on: "card",
+    label: "Song",
+    what: "The music file a text is sung to, played above the whole text.",
+    reader: "both",
+    shown: (value) => {
+      const v = value && typeof value === "object" ? (value as { name?: unknown; secs?: unknown }) : {};
+      const secs = Math.max(0, Math.floor(Number(v.secs) || 0));
+      const name = typeof v.name === "string" && v.name.trim() ? v.name.trim() : "Song";
+      return [`${name} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
+    },
+  },
+  {
     key: "you",
     on: "card",
     label: "Who the student plays",

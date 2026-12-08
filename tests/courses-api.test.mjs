@@ -104,3 +104,28 @@ test("a list asked again sends its ETag back, and a 304 reads as unchanged", asy
   assert.equal(sent[2]["if-none-match"], undefined);
   API.forgetEtags();
 });
+
+/* ---- a song's slow deadline (0.843) ---- */
+
+test("a song is sent with song: true, and is not given up on at twenty seconds as other calls are", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  /** @type {{ signal: AbortSignal, body: string, finish: (v: any) => void }[]} */
+  const calls = [];
+  anyGlobal.fetch = (/** @type {string} */ _url, /** @type {any} */ init) =>
+    new Promise((resolve, reject) => {
+      calls.push({ signal: init.signal, body: init.body, finish: resolve });
+      init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    });
+  const ok = { ok: true, status: 200, headers: { get: () => "application/json" }, text: async () => '{"ok":true}' };
+  const song = API.putSong("a".repeat(64), "data:audio/mpeg;base64,AAAA");
+  const plain = API.whoAmI("k").catch((e) => e);
+  for (let i = 0; i < 20 && calls.length < 2; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(calls.length, 2, "both calls were sent");
+  assert.deepEqual(JSON.parse(calls[0].body), { hash: "a".repeat(64), data: "data:audio/mpeg;base64,AAAA", song: true });
+  t.mock.timers.tick(20001);
+  assert.equal(calls[0].signal.aborted, false, "the song is still being sent after twenty seconds");
+  assert.equal(calls[1].signal.aborted, true, "where an ordinary call has been given up on");
+  calls[0].finish(ok);
+  assert.deepEqual(await song, { ok: true });
+  await plain;
+});

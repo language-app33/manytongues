@@ -80,7 +80,12 @@ import {
   RadioGroup,
   SearchBox,
   Tile,
+  /* A text's song (0.843). */
+  base64ToBlob,
+  SongBar,
+  useSong,
 } from "./shared.tsx";
+import { songOf, songStart } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -9116,14 +9121,6 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-function base64ToBlob(dataUrl: unknown) {
-  const [head, body] = String(dataUrl).split(",");
-  const mime = (head.match(/data:([^;]+)/) || [])[1] || "audio/webm";
-  const bin = atob(body || "");
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
 
 /* A size, said the way a person reads one. */
 function formatBytes(n: number) {
@@ -9267,13 +9264,15 @@ async function localClipIds(): Promise<Set<string>> {
    the same as IMAGES_READY. */
 const CLIPS_READY: Set<string> = new Set();
 
-async function clipBlob(id: string) {
-  const blob = await clipBlobFrom(id);
+/* `slow` for a song (0.843): megabytes, which a slow line takes longer
+   than a recording's deadline to bring. */
+async function clipBlob(id: string, slow = false) {
+  const blob = await clipBlobFrom(id, slow);
   if (blob) CLIPS_READY.add(id);
   return blob;
 }
 
-async function clipBlobFrom(id: string) {
+async function clipBlobFrom(id: string, slow = false) {
   const here = await localClipBlob(id);
   if (here) return here;
 
@@ -9283,7 +9282,7 @@ async function clipBlobFrom(id: string) {
      once and keep it, so it plays offline from then on. */
   if (knownMissing(id)) return null;
   try {
-    const r = await API.getClip(id);
+    const r = await API.getClip(id, slow);
     if (r && r.data) {
       const blob = base64ToBlob(r.data);
       if (blob) {
@@ -9315,6 +9314,13 @@ async function clipBlobFrom(id: string) {
    the app kept every recording in memory once it had been touched. */
 async function clipUrl(id: string) {
   const blob = await clipBlob(id);
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+/* A text's song, the same way (0.843): fetched on the first press of play,
+   then kept on this device like any recording. */
+async function songUrl(id: string) {
+  const blob = await clipBlob(id, true);
   return blob ? URL.createObjectURL(blob) : null;
 }
 
@@ -9370,6 +9376,10 @@ export function mediaOf(items: Item[]) {
       for (const r of unit.recs || []) if (r && r.id) clips.add(String(r.id));
       for (const h of Array.isArray(unit.images) ? unit.images : []) if (typeof h === "string") images.add(h);
     }
+    /* A text's song is kept like a recording, so it is named here too, or
+       the daily sweep would throw away what a learner fetched (0.843). */
+    const song = songOf(it);
+    if (song) clips.add(song.clip);
   }
   return { clips, images };
 }
@@ -9408,9 +9418,11 @@ async function clipStats() {
    bring it: see serverLacks. */
 async function warmClips(
   ids: Iterable<string>,
-  { concurrency = 3, onProgress }: {
+  { concurrency = 3, onProgress, slow = false }: {
     concurrency?: number;
     onProgress?: (done: number, fetched: number, id: string) => void;
+    /* The longer deadline, for "Download all", which fetches songs too. */
+    slow?: boolean;
   } = {},
 ) {
   const queue = [...new Set(ids)];
@@ -9424,7 +9436,7 @@ async function warmClips(
       if (id === undefined) return;
       try {
         if (!(await hasClipLocal(id))) {
-          if (await clipBlob(id)) fetched += 1;
+          if (await clipBlob(id, slow)) fetched += 1;
           else if (serverLacks().has(id)) lacking += 1;
           else failed += 1;
         }
@@ -10727,6 +10739,27 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
  * they gave follows it, struck through. Compared hole by hole as the
  * marking compares them.
  */
+/* A text's song above the text (0.843), where the whole text is read:
+   nothing where the text has none. Starts where the first timed line does,
+   so a long introduction is not waited through. */
+function TextSong({ card, children }: { card: any; children: React.ReactNode }) {
+  const song = songOf(card);
+  const player = useSong(song, songUrl, { from: songStart(linesOf(card)) });
+  if (!song) return <>{children}</>;
+  return (
+    <div className="at-songtext">
+      <SongBar player={player} name={song.name} data-el="song" />
+      {children}
+    </div>
+  );
+}
+
+/* The song where `on` says, keyed to the question so the next one starts
+   clean; otherwise the children as they are. */
+function MaybeSong({ card, on, keyed, children }: { card: any; on: boolean; keyed: string; children: React.ReactNode }) {
+  return on && songOf(card) ? <TextSong key={keyed} card={card}>{children}</TextSong> : <>{children}</>;
+}
+
 function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
   const said = String(given || "").split(ORDER_SEP);
   const settings = { language: lang.id } as Settings;
@@ -13987,6 +14020,17 @@ export default function ArabicTrainer() {
     const ids = [];
     for (const it of items) {
       for (const { unit } of unitsOf(it)) for (const r of unit.recs || []) if (!lacks.has(r.id)) ids.push(r.id);
+    }
+    return ids;
+  }, [items, lacks]);
+  /* Every text's song, for "Download all" only (0.843): a song is never a
+     question's sound, so it is not in allClipIds, which decides what an
+     offline session can ask. */
+  const allSongIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const it of items) {
+      const song = songOf(it);
+      if (song && !lacks.has(song.clip)) ids.push(song.clip);
     }
     return ids;
   }, [items, lacks]);
@@ -18334,27 +18378,31 @@ export default function ArabicTrainer() {
                               {sceneTapHint}
                             </p>
                           )}
-                          <Scene
-                            card={dialog}
-                            lang={qLang}
-                            /* A text's sentence, met before it is first
-                               asked, is that sentence alone. */
-                            lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
-                            blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
-                            /* Where the whole scene is read — meeting it,
-                               or reading it through for yourself — how a
-                               line sounds and what it means wait behind
-                               taps on it (0.794, 0.797): taken when they
-                               are needed rather than given, which is a
-                               thing worth doing rather than a failure. */
-                            stages={whole && !wholeFirst ? lineStages : null}
-                            onStage={whole && !wholeFirst ? stageSome : null}
-                            /* The whole text met first shows what it means
-                               at once; how it sounds stays where the
-                               sentence's own read-through puts it. */
-                            meanings={wholeFirst}
-                            said={false}
-                          />
+                          {/* A text's song above it, where the whole text
+                              is read (0.843); never over one sentence. */}
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`}>
+                            <Scene
+                              card={dialog}
+                              lang={qLang}
+                              /* A text's sentence, met before it is first
+                                 asked, is that sentence alone. */
+                              lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
+                              blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
+                              /* Where the whole scene is read — meeting it,
+                                 or reading it through for yourself — how a
+                                 line sounds and what it means wait behind
+                                 taps on it (0.794, 0.797): taken when they
+                                 are needed rather than given, which is a
+                                 thing worth doing rather than a failure. */
+                              stages={whole && !wholeFirst ? lineStages : null}
+                              onStage={whole && !wholeFirst ? stageSome : null}
+                              /* The whole text met first shows what it means
+                                 at once; how it sounds stays where the
+                                 sentence's own read-through puts it. */
+                              meanings={wholeFirst}
+                              said={false}
+                            />
+                          </MaybeSong>
                         </>
                       )
                     ) : spec.promptField === "clock" ? (
@@ -18634,7 +18682,11 @@ export default function ArabicTrainer() {
                          text, then shown again with every right word where
                          it stands, a missed one beside what was given. */
                       checked ? (
-                        <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
+                        /* The song once it is answered (0.843), not before:
+                           the words are sung. */
+                        <MaybeSong card={dialog} on keyed={`${item.id}-${qi}`}>
+                          <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
+                        </MaybeSong>
                       ) : (
                         <TextHoles
                           card={dialog}
@@ -19780,7 +19832,7 @@ export default function ArabicTrainer() {
             onReset={resetScheduling}
             sets={heldSets.filter((v) => v.lists.length > 0 && v.pictures.length > 0)}
             onOpenSet={(id) => setSetAsk({ openSet: id })}
-            allClipIds={allClipIds}
+            allClipIds={allSongIds.length ? [...allClipIds, ...allSongIds] : allClipIds}
             onDevice={audible}
             allImageIds={allImageIds}
             imagesOnDevice={visible}
@@ -24348,6 +24400,7 @@ function DeviceMedia({ allClipIds, onDevice, allImageIds, imagesOnDevice, onDown
     let done = 0;
     setWarming({ total, done: 0 });
     const c = await warmClips(clips, {
+      slow: true,
       onProgress: (_n, _got, id) => {
         done += weight(id, "clips");
         setWarming({ total, done });

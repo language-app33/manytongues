@@ -41,6 +41,12 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
 import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
+import { clock, songOf } from "./song.ts";
+import type { Song } from "./song.ts";
+
+/* A card's song as the card stores it (0.843). */
+const songStored = (s: { clip: string; name: string; secs: number } | null): Song | undefined =>
+  s ? { clips: [s.clip], name: s.name, secs: s.secs } : undefined;
 
 /*
  * Anything React will render: an element, a string, a list of them, or
@@ -1796,9 +1802,25 @@ export function clipHashes(card: {
   clips?: string[];
   slowClips?: string[];
   subs?: { clips?: string[], slowClips?: string[] }[];
+  song?: unknown;
 }) {
   const on = (form: { clips?: string[]; slowClips?: string[] }) => CLIP_KINDS.flatMap((k) => form[k.key] || []);
-  return formsOf(card).flatMap(on);
+  /* And a text's song, which a backup holds as it holds a recording (0.843).
+     Both callers check a backup; neither downloads anything. */
+  const song = songOf(card);
+  return formsOf(card).flatMap(on).concat(song ? [song.clip] : []);
+}
+
+/* A stored recording or song, as the bytes it is (moved here in 0.843, so a
+   teacher's screen can play a song it fetched back). Some phones report no
+   type for a recording, which is why one is guessed. */
+export function base64ToBlob(dataUrl: unknown) {
+  const [head, body] = String(dataUrl).split(",");
+  const mime = (head.match(/data:([^;]+)/) || [])[1] || "audio/webm";
+  const bin = atob(body || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 /* --- shortDate ----------------------------------------------------
@@ -1946,6 +1968,203 @@ export function useClipPlayer(load?: (hash: string) => Promise<string | null>) {
   };
 
   return { state, play, playing: state === "playing", reset: () => setState("idle") };
+}
+
+/*
+ * A text's song (0.843): one long music file, played with a bar to drag
+ * and ten seconds back or forward. New rather than a change to AudioPrompt,
+ * which plays a word's few seconds at two speeds and has no use for a bar;
+ * the two would only have grown each other's conditions.
+ *
+ * Nothing is fetched until the person presses play: a song is megabytes,
+ * and a learner's phone gets it only when they ask for it. The loader is
+ * passed in, as AudioPrompt's is, because a learner's device plays its own
+ * copy and a teacher's screen the server's.
+ */
+export type SongPlayer = {
+  state: "idle" | "loading" | "paused" | "playing" | "missing";
+  /** Seconds, as it plays. */
+  time: number;
+  /** The song's length: the file's once loaded, the card's before. */
+  secs: number;
+  loaded: boolean;
+  /** Play or pause; the first call fetches. */
+  toggle: () => void;
+  /** Clamped to the song; ignored until it is loaded. */
+  seek: (t: number) => void;
+  skip: (d: number) => void;
+};
+
+export function useSong(
+  song: { clip: string; secs: number } | null,
+  load: (clip: string) => Promise<string | null>,
+  opts?: { from?: number },
+): SongPlayer {
+  const [state, setState] = useState<SongPlayer["state"]>("idle");
+  const [time, setTime] = useState(0);
+  const [length, setLength] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const url = useRef("");
+  const clip = song ? song.clip : "";
+  const from = opts && opts.from && opts.from > 0 ? opts.from : 0;
+  const secs = length > 0 ? length : song ? song.secs : 0;
+
+  const drop = () => {
+    const el = audio.current;
+    if (el) {
+      el.pause();
+      el.removeAttribute("src");
+    }
+    audio.current = null;
+    if (url.current.startsWith("blob:")) URL.revokeObjectURL(url.current);
+    url.current = "";
+  };
+  /* Another song, or leaving: stop, and start clean. */
+  useEffect(() => {
+    setState("idle");
+    setTime(0);
+    setLength(0);
+    setLoaded(false);
+    return drop;
+  }, [clip]);
+
+  const start = async () => {
+    if (!clip) return;
+    drop();
+    setLoaded(false);
+    setState("loading");
+    let src: string | null = null;
+    try {
+      src = await load(clip);
+    } catch (e) {
+      src = null;
+    }
+    if (!src) {
+      setState("missing");
+      return;
+    }
+    const el = new Audio();
+    audio.current = el;
+    url.current = src;
+    el.preload = "auto";
+    el.addEventListener("timeupdate", () => setTime(el.currentTime || 0));
+    el.addEventListener("playing", () => setState("playing"));
+    el.addEventListener("pause", () => setState((v) => (v === "missing" ? v : "paused")));
+    el.addEventListener("ended", () => {
+      setTime(el.currentTime || 0);
+      setState("paused");
+    });
+    el.addEventListener("error", () => setState("missing"));
+    const measure = () => {
+      if (Number.isFinite(el.duration) && el.duration > 0) setLength(el.duration);
+    };
+    el.addEventListener("durationchange", measure);
+    el.addEventListener("loadedmetadata", () => {
+      measure();
+      if (from > 0) el.currentTime = from;
+    });
+    el.src = src;
+    setLoaded(true);
+    try {
+      await el.play();
+    } catch (e) {
+      /* An iPhone refuses to start audio when the tap was long ago, and a
+         big song takes a while to arrive. It is here now: the next tap
+         plays at once, so nothing needs saying. */
+      if (audio.current === el) setState("paused");
+    }
+  };
+
+  const toggle = () => {
+    const el = audio.current;
+    if (state === "loading") return;
+    if (!el || state === "missing" || state === "idle") {
+      void start();
+      return;
+    }
+    if (el.paused) {
+      el.play().catch(() => setState("paused"));
+    } else el.pause();
+  };
+  const seek = (t: number) => {
+    const el = audio.current;
+    if (!el || !loaded) return;
+    const to = Math.max(0, Math.min(secs || 0, t));
+    el.currentTime = to;
+    setTime(to);
+  };
+  return { state, time, secs, loaded, toggle, seek, skip: (d: number) => seek(time + d) };
+}
+
+/* The player a text's song is heard through (0.843). Always left to right:
+   it is a timeline, whatever language the text is in. */
+export function SongBar({ player, name, "data-el": el }: { player: SongPlayer; name?: string; "data-el"?: string }) {
+  const { state, time, secs, loaded } = player;
+  const playing = state === "playing";
+  return (
+    <div className="at-song" data-el={el} dir="ltr">
+      <div className="at-songrow">
+        <IconButton
+          icon={playing ? "pause" : "play"}
+          label={playing ? "Pause the song" : "Play the song"}
+          className="at-songplay"
+          onClick={player.toggle}
+          disabled={state === "loading"}
+        />
+        <Button variant="ghost" size="sm" className="at-songskip" aria-label="Back 10 seconds" disabled={!loaded}
+          onClick={() => player.skip(-10)}>
+          −10
+        </Button>
+        <input
+          type="range"
+          className="at-songbar"
+          min={0}
+          max={Math.max(1, Math.round(secs))}
+          step={1}
+          value={Math.min(Math.round(time), Math.max(1, Math.round(secs)))}
+          aria-label="Where the song is"
+          aria-valuetext={`${clock(time)} of ${clock(secs)}`}
+          disabled={!loaded}
+          onChange={(e) => player.seek(Number(e.target.value))}
+        />
+        <Button variant="ghost" size="sm" className="at-songskip" aria-label="Forward 10 seconds" disabled={!loaded}
+          onClick={() => player.skip(10)}>
+          +10
+        </Button>
+      </div>
+      <div className="at-songfoot">
+        {name ? <span className="at-songname">{name}</span> : null}
+        <span className="at-songtime">{`${clock(time)} / ${clock(secs)}`}</span>
+      </div>
+      {state === "loading" ? (
+        <p className="at-songnote" role="status">Getting the song…</p>
+      ) : state === "missing" ? (
+        <p className="at-songnote" role="status">The song couldn't be fetched. Try again when you're online.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/* A song as a card's page reads it: its name and length, and the server's
+   copy to hear, fetched on the first press of play. */
+const serverSong = async (hash: string) => {
+  const r = await API.getClip(hash, true);
+  const blob = r && r.data ? base64ToBlob(r.data) : null;
+  return blob ? URL.createObjectURL(blob) : null;
+};
+
+export function ReadSong({ song, load = serverSong }: {
+  song: { clip: string; name: string; secs: number };
+  load?: (hash: string) => Promise<string | null>;
+}) {
+  const player = useSong(song, load);
+  return (
+    <>
+      <ReadRow label="Song">{`${song.name} · ${clock(song.secs)}`}</ReadRow>
+      <SongBar player={player} />
+    </>
+  );
 }
 
 const NO_PROMPT_RECS: any[] = [];
@@ -4279,6 +4498,8 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
               card keeps in its own script: the card is the scene, and the
               scene is what it is called. */}
           <ReadRow label="Called">{asMeaning(leadOf(card).en)}</ReadRow>
+          {/* A text's song (0.843): what it is, and a player to hear it by. */}
+          {isText(card) && songOf(card) ? <ReadSong song={songOf(card) as { clip: string; name: string; secs: number }} /> : null}
           {/* Two people, one down each side — which is how a conversation
               is read everywhere else, and the difference between scanning
               a scene and parsing it. Three or four stay a list: there is
@@ -6523,6 +6744,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
           speakers: (card.speakers || []).filter(Boolean),
           /* A text or a conversation — see sceneKindOf. */
           ...(card.sceneKind === "text" ? { sceneKind: "text" as const } : null),
+          /* A text's song (0.843), as the card stores it. */
+          ...(card.sceneKind === "text" && songOf(card) ? { song: songStored(songOf(card)) } : null),
           /* Which part the student takes, or null where the teacher left it
              open — in which case the question picks one, and picks the
              other next time. */

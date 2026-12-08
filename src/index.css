@@ -4493,3 +4493,18 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-looksalikehead b { color: var(--brass); font-size:14px; }
 .at-looksalikecard { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;
   background: var(--surface); border:2px solid var(--line); border-radius: var(--r-sm); padding:8px 10px; }
+
+/* The song a text is sung to (0.843): a bar above the whole text with play
+   or pause, back and forward ten seconds, and a bar to drag. Every target is
+   at least 44px; the bar is left to right even on a right-to-left text. */
+.at-song { display:flex; flex-direction:column; gap: var(--s2); padding: var(--s3);
+  border:1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.at-songrow { display:flex; align-items:center; gap: var(--s2); }
+.at-songplay { min-width:44px; min-height:44px; flex:none; }
+.at-songskip { min-width:44px; min-height:44px; flex:none; font-variant-numeric: tabular-nums; }
+.at-songbar { flex:1; min-width:0; height:44px; accent-color: var(--jade); }
+.at-songfoot { display:flex; justify-content:space-between; gap: var(--s3); color: var(--muted);
+  font-size: var(--fs-sm); }
+.at-songname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.at-songtime { flex:none; font-variant-numeric: tabular-nums; }
+.at-songnote { margin:0; color: var(--muted); font-size: var(--fs-sm); }

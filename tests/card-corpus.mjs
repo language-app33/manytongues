@@ -267,6 +267,23 @@ const holed = {
   ],
 };
 
+/* A text with its song (0.843): one music file, by its hash, its name and
+   its length in seconds. */
+const sung = {
+  id: "srv-sung",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "A song", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir" },
+  ],
+  song: { clips: ["a".repeat(64)], name: "The house", secs: 220 },
+};
+
 /*
  * A card in the shape the app stored before 0.138: the card is its own
  * first form, with the rest in `subs` beside it. Carries the value of a
@@ -310,6 +327,7 @@ export const CORPUS = [
   { what: "a word out of a number system, written in its language's own figures", card: figure },
   { what: "a conversation with its speakers, its setting and a turn kept unasked", card: scene },
   { what: "a text with words hidden in its whole text with holes", card: holed },
+  { what: "a text with its song", card: sung },
   { what: "a card in the shape stored before forms were one list, with a retired axis and a lexical one", card: legacy },
 ];
 

@@ -1272,6 +1272,8 @@ export type Card = {
   /** A text, where the scene is one; absent (or, on its way to the server,
       "conversation") on a conversation. See sceneKindOf in dialogs.ts. */
   sceneKind?: "text" | "conversation";
+  /** The music file a text is sung to (0.843): see song.ts. */
+  song?: import("./song.ts").Song;
   /**
    * Whether students get it: a draft, ready for review, or published.
    * Absent on the server is published — every card saved before there
@@ -1817,6 +1819,8 @@ export type Item = {
   you?: number | null;
   /** A text, where the scene is one. See Card. */
   sceneKind?: "text";
+  /** A text's song (0.843). See Card. */
+  song?: import("./song.ts").Song;
   /**
    * Where a card the learner did not write came from.
    *

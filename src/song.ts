@@ -93,8 +93,8 @@ export function jumpFor(at: number[] | undefined, t: number): number | null {
 }
 
 /** The earliest mark among these lines, or 0. */
-export function songStart(lines: { at?: number[] }[]): number {
-  const all = (lines || []).flatMap((l) => cleanMarks(l.at));
+export function songStart(lines: readonly object[]): number {
+  const all = (lines || []).flatMap((l) => cleanMarks(l && (l as { at?: unknown }).at));
   return all.length ? Math.min(...all) : 0;
 }
 
