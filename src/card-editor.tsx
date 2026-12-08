@@ -115,8 +115,9 @@ import {
   base64ToBlob,
   useSong,
 } from "./shared.tsx";
-import { MAX_SONG_BYTES, clock as songClock, megabytes, songField, songMime, songName, songOf } from "./song.ts";
+import { MAX_SONG_BYTES, cleanMarks, clock as songClock, megabytes, songField, songMime, songName, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
+import type { SongPlayer } from "./shared.tsx";
 import { noConnection } from "./net.ts";
 
 /* A blank form carries every grammatical value any language might use, so a
@@ -11383,16 +11384,106 @@ async function teacherSongUrl(hash: string) {
   return blob ? URL.createObjectURL(blob) : null;
 }
 
-/** A text's song, to add, hear, replace or remove. */
-export function SongField({ song, onSong }: {
+/** The lines of a text as the timing panel needs them (0.844). */
+export type SongTimingLines = { id: string; text: string; at: number[] }[];
+
+/*
+ * Timing the lines (0.844): the song plays, and the teacher taps each line
+ * as it begins — the line itself, not a "next" button, so a chorus is
+ * tapped each time it comes round and a missed line is just tapped late.
+ * Kept here until Done; Cancel changes nothing.
+ */
+function SongTiming({ player, lines, lang, onDone, onCancel }: {
+  player: SongPlayer;
+  lines: SongTimingLines;
+  lang?: Lang;
+  onDone: (marks: Record<string, number[]>) => void;
+  onCancel: () => void;
+}) {
+  const [marks, setMarks] = useState<Record<string, number[]>>(() =>
+    Object.fromEntries(lines.map((l) => [l.id, cleanMarks(l.at)])),
+  );
+  /* What was tapped, newest last, for Undo. */
+  const [taps, setTaps] = useState<{ id: string; t: number }[]>([]);
+  const [hint, setHint] = useState(false);
+  const playing = player.state === "playing";
+  const last = taps.length ? taps[taps.length - 1].id : null;
+  const nextId = last ? (lines[lines.findIndex((l) => l.id === last) + 1] || { id: "" }).id : "";
+  const script = lang
+    ? { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } }
+    : { dir: "auto" as const };
+  const tap = (id: string) => {
+    if (!playing) {
+      setHint(true);
+      return;
+    }
+    setHint(false);
+    const t = Math.round(player.time * 10) / 10;
+    setMarks((m) => ({ ...m, [id]: cleanMarks([...(m[id] || []), t]) }));
+    setTaps((x) => x.concat([{ id, t }]));
+  };
+  const undo = () => {
+    const was = taps[taps.length - 1];
+    if (!was) return;
+    setTaps((x) => x.slice(0, -1));
+    setMarks((m) => {
+      const list = (m[was.id] || []).slice();
+      const at = list.lastIndexOf(was.t);
+      if (at >= 0) list.splice(at, 1);
+      return { ...m, [was.id]: list };
+    });
+  };
+  return (
+    <div className="at-songtiming" data-el="song-timing">
+      <Help>Play the song and tap each line as it begins. A line that is sung again can be tapped again.</Help>
+      <div className="at-songtimingbar">
+        <SongBar player={player} />
+      </div>
+      {hint && <Help>Press play first.</Help>}
+      <ol className="at-timelines">
+        {lines.map((l) => {
+          const at = marks[l.id] || [];
+          return (
+            <li key={l.id}>
+              <button type="button" className={`at-timeline${l.id === nextId ? " next" : ""}`} onClick={() => tap(l.id)}>
+                <span className="at-timelinetext" {...script}>{l.text}</span>
+                <span className="at-timelinemarks">
+                  {at.length ? at.map((n) => songClock(n)).join(" · ") : "tap when it starts"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="at-row at-songtimingdo">
+        <Button variant="ghost" size="sm" onClick={undo} disabled={!taps.length}>Undo last tap</Button>
+        <Button variant="ghost" size="sm" onClick={() => {
+          setMarks(Object.fromEntries(lines.map((l) => [l.id, []])));
+          setTaps([]);
+        }}>Clear all</Button>
+        <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" onClick={() => onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])))}>Done</Button>
+      </div>
+    </div>
+  );
+}
+
+/** A text's song, to add, hear, replace or remove — and, given `timing`,
+    its lines to time (0.844). Replacing or removing the song is the
+    caller's to clear the timing on, in the same change. */
+export function SongField({ song, onSong, timing, lang }: {
   song: Song | null;
   onSong: (song: Song | null) => void;
+  timing?: { lines: SongTimingLines; onMarks: (marks: Record<string, number[]>) => void };
+  lang?: Lang;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [timingOpen, setTimingOpen] = useState(false);
   const locked = useContext(Locked);
   const now = songOf({ song });
   const player = useSong(now, teacherSongUrl);
+  const timedCount = timing ? timing.lines.filter((l) => cleanMarks(l.at).length > 0).length : 0;
 
   async function add(file: File | undefined | null) {
     if (!file) return;
@@ -11451,20 +11542,48 @@ export function SongField({ song, onSong }: {
     </label>
   );
 
+  if (now && timing && timingOpen && !locked) {
+    return (
+      <div className="at-songfield" data-el="song-field">
+        <SongTiming
+          player={player}
+          lines={timing.lines}
+          lang={lang}
+          onCancel={() => setTimingOpen(false)}
+          onDone={(marks) => {
+            timing.onMarks(marks);
+            setTimingOpen(false);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="at-songfield" data-el="song-field">
       {now ? (
         <>
           <p className="at-songfieldname">{`${now.name} · ${songClock(now.secs)}`}</p>
           <SongBar player={player} />
+          {timing && (
+            <p className="at-songfieldtimed" data-el="song-timed">
+              {timedCount ? `${timedCount} of ${timing.lines.length} lines timed` : "Not timed"}
+            </p>
+          )}
           {!locked && (
             <div className="at-row">
+              {timing && (
+                <Button variant="ghost" size="sm" onClick={() => setTimingOpen(true)}>
+                  {timedCount ? "Time the lines again" : "Time the lines"}
+                </Button>
+              )}
               {picker("Replace")}
               <Button variant="ghost" size="sm" icon="delete" onClick={() => onSong(null)}>
                 Remove
               </Button>
             </div>
           )}
+          {timing && !locked && <Help>Replacing or removing the song clears the timing.</Help>}
         </>
       ) : locked ? null : (
         <>
@@ -11517,7 +11636,26 @@ function SceneEditor({ talk, lang, allCards, selfId }: {
           <div className="at-formhead">
             <span className="at-formnum">The song (optional)</span>
           </div>
-          <SongField song={talk.song} onSong={talk.setSong} />
+          <SongField
+            song={talk.song}
+            lang={lang}
+            /* Another song, or none: the old one's timing means nothing. */
+            onSong={(s) => {
+              talk.setSong(s);
+              talk.setLines((x) => x.map(({ at: _gone, ...l }) => l));
+            }}
+            timing={{
+              lines: talk.lines
+                .filter((l) => String(l.ar || "").trim())
+                .map((l) => ({ id: String(l.id), text: String(l.ar || ""), at: Array.isArray(l.at) ? l.at : [] })),
+              onMarks: (marks) =>
+                talk.setLines((x) => x.map((l) => {
+                  const { at: _old, ...rest } = l;
+                  const at = cleanMarks(marks[String(l.id)]);
+                  return at.length ? { ...rest, at } : rest;
+                })),
+            }}
+          />
         </div>
       )}
 

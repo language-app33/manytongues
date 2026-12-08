@@ -7765,10 +7765,23 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
         })}
       </div>
       <h3 className="at-eyebrow at-mt5">The song (optional)</h3>
-      <SongField song={draft.song || null} onSong={(song) => {
-        const { song: _old, ...rest } = draft;
-        onDraft(song ? { ...rest, song } : rest);
-      }} />
+      <SongField
+        song={draft.song || null}
+        lang={lang}
+        /* Another song, or none: the old one's timing goes with it (0.844). */
+        onSong={(song) => {
+          const { song: _old, ...rest } = draft;
+          const lines = draft.lines.map(({ at: _gone, ...l }) => l);
+          onDraft(song ? { ...rest, lines, song } : { ...rest, lines });
+        }}
+        timing={{
+          lines: draft.lines.map((l) => ({ id: l.id, text: l.ar, at: l.at || [] })),
+          onMarks: (marks) => onDraft({
+            ...draft,
+            lines: draft.lines.map(({ at: _old, ...l }) => (marks[l.id] && marks[l.id].length ? { ...l, at: marks[l.id] } : l)),
+          }),
+        }}
+      />
       {parts > 1 && <Help>{`This text is saved as ${parts} texts. Each one plays the same song.`}</Help>}
       <h3 className="at-eyebrow at-mt5">{`New words · ${kept.length}`}</h3>
       {draft.words.length ? (

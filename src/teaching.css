@@ -1381,3 +1381,19 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
    and length, the player, and Replace and Remove under it. */
 .at-songfield { display:flex; flex-direction:column; gap: var(--s2); }
 .at-songfieldname { margin:0; color: var(--text); overflow-wrap:anywhere; }
+.at-songfieldtimed { margin:0; color: var(--muted); font-size: var(--fs-sm); }
+
+/* Timing the lines (0.844): the player held at the top while the lines
+   scroll under it, each line one big button to tap as it begins, and the
+   line after the last one tapped marked as a cue. One thumb: every target
+   at least 44px. */
+.at-songtiming { display:flex; flex-direction:column; gap: var(--s3); }
+.at-songtimingbar { position:sticky; top:0; z-index:1; background: var(--surface); padding-block: var(--s1); }
+.at-timelines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap: var(--s2); }
+.at-timeline { display:flex; flex-direction:column; align-items:stretch; gap: var(--s1); width:100%; min-height:44px;
+  padding: var(--s3); border:1px solid var(--line); border-radius: var(--r); background: var(--raised);
+  color: var(--text); text-align:start; cursor:pointer; font: inherit; }
+.at-timeline.next { border-color: var(--jade); background: var(--jade-bg); }
+.at-timelinetext { font-size:20px; line-height:1.6; overflow-wrap:anywhere; }
+.at-timelinemarks { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.at-songtimingdo .at-btn { min-height:44px; }
