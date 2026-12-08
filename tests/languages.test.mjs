@@ -1593,3 +1593,46 @@ test("every attached pronoun has a possessive name for nouns", () => {
     });
   }
 });
+
+/* ---- A word with and without its article (Release A) ---- */
+import { LANGUAGES as LANGS_A, plainWordOf, hasArticle } from "../src/languages.ts";
+
+test("an Arabic word gives up its article, and only its article", () => {
+  const plain = must(LANGS_A["ar-PS"].plainWord, "the Arabic plain word");
+  assert.equal(plain("الكتاب"), "كتاب");
+  assert.equal(plain("كتاب"), null);
+  assert.equal(plain("اَلْكِتاب"), "كِتاب");
+  assert.equal(plain("الشَّمس"), "شَمس");
+  assert.equal(plain("الله"), null);
+  assert.equal(plain("ال"), null);
+  assert.equal(plain("في البيت"), null);
+  assert.equal(plain(""), null);
+});
+
+test("a Hebrew word gives up its article, and a pronoun keeps its first letter", () => {
+  const plain = must(LANGS_A["he-IL"].plainWord, "the Hebrew plain word");
+  assert.equal(plain("הספר"), "ספר");
+  assert.equal(plain("ספר"), null);
+  assert.equal(plain("הוא"), null);
+  const vowelled = plain("הַסֵּפֶר");
+  assert.ok(vowelled && vowelled.startsWith("ס") && !vowelled.startsWith("ה"));
+});
+
+test("a language without an article keeps every word as it is", () => {
+  assert.equal(LANGS_A.vi.plainWord, undefined);
+  assert.equal(plainWordOf("sách", LANGS_A.vi), "sách");
+  assert.equal(hasArticle("sách", LANGS_A.vi), false);
+  assert.equal(plainWordOf("الكتاب", LANGS_A["ar-PS"]), "كتاب");
+  assert.equal(plainWordOf("كتاب", LANGS_A["ar-PS"]), "كتاب");
+  assert.equal(hasArticle("الكتاب", LANGS_A["ar-PS"]), true);
+  assert.equal(hasArticle("كتاب", LANGS_A["ar-PS"]), false);
+});
+
+test("a word found in a text loses the article or a piece ending in it, never a single letter", () => {
+  const peel = must(LANGS_A["ar-PS"].textWord, "the Arabic text word");
+  assert.equal(peel("بالمستشفى"), "مستشفى");
+  assert.equal(peel("والبيت"), "بيت");
+  assert.equal(peel("للبيت"), "بيت");
+  assert.equal(peel("بكتاب"), null);
+  assert.equal(peel("كتاب"), null);
+});

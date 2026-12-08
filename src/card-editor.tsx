@@ -46,6 +46,8 @@ import {
   saysAboutPersons,
   untoldMeanings,
   hasMarks,
+  hasArticle,
+  plainWordOf,
 } from "./languages.ts";
 import { CONVERSATION, MAX_SPEAKERS, TEXT, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
@@ -11889,7 +11891,7 @@ function CarryAsk({ cards, changes, lang, modules, onAnswer, onCancel }: {
  * it stays away for that card; a word or meaning that comes to match a
  * different card brings it back for that one.
  */
-function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
+export function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
   cards: Card[];
   lang: Lang;
   modules: Module[];
@@ -11911,6 +11913,40 @@ function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
           ) : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+/*
+ * A new word typed with its article in front (0.835, the owner's 11a and
+ * 12a): offered without it, never changed without a press. Cards hold the
+ * plain word, and the app still finds it with the article in a sentence and
+ * marks it right with the article in an answer. A name such as Jerusalem
+ * keeps its article, so Keep is always there. Shown in the card editor and
+ * under a row of Add cards.
+ */
+export function PlainOffer({ word, lang, onPlain, onKeep }: {
+  word: string;
+  lang: Lang;
+  onPlain: (plain: string) => void;
+  onKeep: () => void;
+}) {
+  if (!hasArticle(word, lang)) return null;
+  const plain = plainWordOf(word, lang);
+  const typed = String(word || "").trim();
+  const script = (text: string) => (
+    <span dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{text}</span>
+  );
+  return (
+    <div className="at-plainoffer" data-el="plain-offer" role="status">
+      <b>Save it as {script(plain)}?</b>
+      <p>
+        Cards hold the plain word. The app still knows it with {script(lang.article || "")} in front.
+      </p>
+      <div className="at-plainofferacts">
+        <Button size="sm" variant="ghost" onClick={onKeep}>Keep {script(typed)}</Button>
+        <Button size="sm" onClick={() => onPlain(plain)}>Save as {script(plain)}</Button>
+      </div>
     </div>
   );
 }
@@ -12326,7 +12362,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   const [peek, setPeek] = useState<Card | null>(null);
   const leadNow = (word.forms[0] || {}) as Record<string, any>;
   const alike = useMemo(
-    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any)),
+    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any, (w) => plainWordOf(w, lang))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allCards, stored, locked, shape, selfId, lang.id, leadNow.ar, leadNow.en],
   ).filter((c) => !waved.includes(c.id));
@@ -12337,6 +12373,18 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       modules={modules || []}
       onOpen={setPeek}
       onDismiss={() => setWaved((x) => x.concat(alike.map((c) => c.id)))}
+    />
+  ) : null;
+  /* A new word typed with its article (0.835): offered without it, under
+     the same conditions as the note above, and only on a word. Keep puts
+     it away for this editing. */
+  const [keepWhole, setKeepWhole] = useState(false);
+  const plainOffer = !stored && !locked && shape === "word" && !keepWhole && hasArticle(String(leadNow.ar || ""), lang) ? (
+    <PlainOffer
+      word={String(leadNow.ar || "")}
+      lang={lang}
+      onPlain={(plain) => word.setForm(0, { ...(word.forms[0] || {}), ar: plain } as any)}
+      onKeep={() => setKeepWhole(true)}
     />
   ) : null;
   /* The card as a save would write it — a basic card cut down to its word. */
@@ -12573,6 +12621,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onPick={(next) => reshape(next, true)}
               dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
             />
+            {advanced ? plainOffer : null}
             {advanced ? looksLike : null}
             <div className="at-mt5">
             {layout === "scene" ? (
@@ -12761,7 +12810,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
-              afterWord={advanced ? null : looksLike}
+              afterWord={advanced ? null : <>{plainOffer}{looksLike}</>}
               onMarksNotNeeded={locked && shape === "word" && onMarksNotNeeded ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}

@@ -481,8 +481,18 @@ export function looseWordKey(text: string | null | undefined): string {
  * different meaning is a second meaning, never a copy, and is left to the
  * Meanings block. Nothing until both the word and its meaning are written.
  */
-export function cardsLike(cards: Card[], self: { id: string; lang: string }, lead: Form): Card[] {
-  const words = splitAlternatives(lead && lead.ar).map(looseWordKey).filter(Boolean);
+/* `plain` takes a word's article off before the two are compared (0.835),
+   so a new الكتاب is noticed beside a كتاب the teacher already has. It is
+   passed in rather than imported because this file knows no language; the
+   caller hands it the language's plainWordOf. */
+export function cardsLike(
+  cards: Card[],
+  self: { id: string; lang: string },
+  lead: Form,
+  plain: (word: string) => string = (w) => w,
+): Card[] {
+  const key = (w: string) => looseWordKey(plain(w));
+  const words = splitAlternatives(lead && lead.ar).map(key).filter(Boolean);
   if (!words.length || !meaningKeysOf(lead).length) return [];
   return (cards || []).filter((c) => {
     if (!c || !c.id || String(c.id) === self.id || madeByApp(c)) return false;
@@ -490,7 +500,7 @@ export function cardsLike(cards: Card[], self: { id: string; lang: string }, lea
     if (Array.isArray(c.lines) && c.lines.length) return false;
     const theirs = formsOf(c)[0];
     if (!theirs) return false;
-    if (!splitAlternatives(theirs.ar).map(looseWordKey).some((k) => words.includes(k))) return false;
+    if (!splitAlternatives(theirs.ar).map(key).some((k) => words.includes(k))) return false;
     return sameMeaning(lead, theirs);
   });
 }

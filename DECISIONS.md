@@ -11476,3 +11476,58 @@ level's next answer, so nothing climbed is taken away.
 **Not covered.** Forms on the skill rules (tense skills) deal their own
 levels and are unchanged; the simulation did not model pictures, phrases or
 verbs.
+
+## A word with and without its article (0.835)
+
+**8 December 2026** · `src/languages.ts`, `src/types.ts`, `src/meanings.ts`,
+`src/imports.ts`, `src/card-editor.tsx`, `src/spaces.tsx`,
+`src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release A of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **11a — cards hold the plain word; the app offers, never rewrites.** A
+  new word typed with its article (Arabic ال, Hebrew ה) is offered without
+  it, under the word box of Add cards and of a new card in the editor
+  (`PlainOffer`). The word changes only on "Save as"; "Keep" puts the offer
+  away for that row or that editing. A saved card that is merely opened is
+  never offered anything. **Existing cards are left alone**: no migration,
+  because a teacher may have kept an article on purpose and the app cannot
+  tell which.
+- **12a — a warning, the teacher decides.** The looks-like note
+  (`cardsLike`) now compares words through the language's `plainWordOf`, so
+  الكتاب is noticed beside كتاب; it is shown on Add cards too now, and the
+  import screen's "Same word as a card you have" keys on the plain word.
+  `cardsLike` takes the plain function as a parameter because meanings.ts
+  knows no language.
+- **13a — right with a note, word cards only.** `articleAnswer` is asked
+  by the trainer after `checkAnswer` fails, and only when the card is a
+  word (`kindOf`). checkAnswer is unchanged: a sentence written without
+  the article it needs is a sentence written wrong. Exactly one of the two
+  sides must have the article, and the rest is marked by the language's own
+  check, so a slip in the word itself is still a slip. A right answer of
+  this kind counts as any right answer does; nothing in grading reads the
+  reason. The verdict says "Right. The card has it as …".
+- **14b — no cards for the glued-on pieces.** Too many exceptions; the
+  app's sentence matching already sees through them.
+
+**Three letters must remain.** The same floor as everywhere the app peels
+a piece off an Arabic word (`AR_STEM_FLOOR`): Arabic words are built on
+three consonants, so a two-letter remainder means the article was part of
+the word (الله) or there was no word (ال). For Hebrew the same floor keeps
+the pronouns הוא and היא whole. The Arabic article may carry its own marks
+and a hamza or wasla on its alef; before a sun letter the doubling shadda
+on the next letter goes with it, because the plain word does not double.
+
+Builder's choices:
+
+- The editor's offer is shown on a card whose shape is a word and whose
+  lead word has an article. `hasArticle` already refuses anything with a
+  space, which is what tells a word from a phrase, so `kindOf` on a card
+  still being written was not needed.
+- `plain-offer` is not added to the practice screens' element list
+  (`SCREEN_ELEMENTS`): that list and its test read only the learner's
+  practice screen, and a name listed there that the screen does not carry
+  fails the test as stale. `verdict-article` is listed.
+- The looks-like note on Add cards has no "Open it": leaving the list to
+  open a card is not offered there.
+

@@ -996,10 +996,17 @@ overflow, in both themes. Fix what you find. Deliver per section 4.
 
 Update this as you go. One line per item: `done`, `left out: why`, or `not started`.
 
-- Release A (number: …): A1 … · A2 … · A3 … · A4 … · A5 … · pushed to beta: …
+- Release A (number: 0.835): A1 done · A2 done · A3 done · A4 done · A5 done · pushed to beta: no — the owner asked for this work to stay on its own branch (`claude/text-into-cards-plan-danxgw`), so each release is pushed there only
 - Release B (number: …): B1 … · B2 … · B3 … · B4 … · B5 … · phone check: … · pushed to beta: …
 - Release C (number: …): C1 … · C2 … · C3 … · C4 … · C5 … · C6 … · pushed to beta: …
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
 
-- …
+- Delivery (all releases): the owner's instruction for this run overrides section 4's push to `beta`: every release is finished, checked and pushed to the feature branch only, and the beta→main pull request is not touched (it does not carry this work).
+- Numbering: the code was at 0.834, not 0.832, so the releases are 0.835 (A), 0.836 (B) and 0.837 (C).
+- A2: the editor's offer is shown on a card whose shape is a word and whose lead word has an article; `hasArticle` already refuses a word with a space, which is what tells a word from a phrase, so `kindOf` on a card still being written was not needed.
+- A2/A4: `plain-offer` is not added to the practice screens' element list (`SCREEN_ELEMENTS`, read by `tests/screen-elements.test.mjs`): that list covers only the learner's practice screen, and listing a name it does not carry fails the test as stale. `verdict-article` is listed.
+- A2: `PlainOffer` is listed in the gallery's places, beside `LooksLike`.
+- A3: `imports.ts` may import `languages.ts` (it already did), so its `wordKey` keys on the plain word.
+- A3: the looks-like note on Add cards is worked out once a row has a word and a meaning (the note needs the same meaning anyway), and `LooksLike` already had an optional "Open it".
+- A1: the Arabic sun-letter shadda is removed wherever it falls in the marks after the first letter, not only as the second character, because the order of a shadda and a vowel on one letter varies with the keyboard.

@@ -26,7 +26,7 @@
 
 import type { Card, Module } from "./types.ts";
 import { leadOf, wordOf } from "./cards.ts";
-import { GRAMMAR, grammarFields, inScript, LANGUAGES, normDimValue } from "./languages.ts";
+import { GRAMMAR, grammarFields, inScript, LANGUAGES, normDimValue, plainWordOf } from "./languages.ts";
 import { joinAlternatives } from "./answers.ts";
 
 export type ImportFile = {
@@ -62,7 +62,11 @@ export function readImportFile(parsed: any): ImportFile | string {
  */
 export function wordKey(card: Card): string {
   const w = wordOf(card);
-  const said = String(w.ar || "").trim();
+  /* Without its article (0.835), so a word that differs from one the
+     teacher has only by its article is the same word here too. */
+  const lang = LANGUAGES[card.lang as keyof typeof LANGUAGES];
+  const written = String(w.ar || "").trim();
+  const said = lang ? plainWordOf(written, lang) : written;
   if (said) return `${card.lang}|${said}`;
   const named = String(card.name || leadOf(card).en || "").trim().toLowerCase();
   return named ? `${card.lang}|en:${named}` : "";

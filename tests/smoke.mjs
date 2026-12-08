@@ -15355,6 +15355,32 @@ const openPronounTables = async () => {
         [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
           /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
         "(nothing kept)");
+      /* A word typed with its article is offered without it (0.835). */
+      const reopen = async () => {
+        /* The module's screen is drawn afresh once Add cards closes, so it
+           is looked up again rather than kept from above. */
+        const now = [...document.querySelectorAll(".at-screen.cardform")].pop();
+        const box3 = now ? now.querySelector('[data-el="module-empty"]') : null;
+        click(box3 ? [...box3.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
+        await sleep(400);
+      };
+      await reopen();
+      click([...((adding() || document).querySelectorAll("button"))].find((b) => /Another card/.test(b.textContent || "")) || null);
+      await sleep(200);
+      const last = rowsNow().length - 1;
+      put(word(last), "الكتاب");
+      await sleep(150);
+      const offer = (rowsNow()[last] || document).querySelector('[data-el="plain-offer"]');
+      check("a word typed with its article is offered without it, with Keep beside it",
+        !!offer && /Save it as كتاب\?/.test(offer.textContent || "") && /Keep الكتاب/.test(offer.textContent || ""),
+        offer ? (offer.textContent || "").trim() : `(no offer) ${rowsNow().length} rows`);
+      click(offer ? [...offer.querySelectorAll("button")].find((b) => /^Save as/.test((b.textContent || "").trim())) || null : null);
+      await sleep(150);
+      check("and Save as puts the plain word in the box, and the offer goes",
+        !!word(last) && word(last).value === "كتاب" && !(rowsNow()[last] || document).querySelector('[data-el="plain-offer"]'),
+        word(last) ? word(last).value : "(no box)");
+      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
+      await sleep(300);
     }
     click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);

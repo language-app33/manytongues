@@ -2407,6 +2407,79 @@ export function arWordStems(token: string, depth = 2) {
   return out;
 }
 
+/* A word with and without its article (Release A, 0.835).
+
+   A card holds the plain word: كتاب, not الكتاب. When a teacher types a new
+   word with the article in front, the app offers to save it without, and on
+   a word card a learner who writes it the other way is marked right. Both
+   ask this one question of a word: what is it with the article taken off?
+
+   The article may carry its own vowel marks (اَلْ), and its alef may be
+   written with a hamza or a wasla, so those are allowed inside it. Before a
+   sun letter the article is not heard and the letter is doubled instead,
+   which is written with a shadda on that letter: الشَّمس is شَمس with the
+   article. The plain word does not double its first letter, so that one
+   shadda goes too.
+
+   The remainder must keep three letters, as everywhere the app peels a
+   piece off an Arabic word (AR_STEM_FLOOR): الله is not ال on له, and ال on
+   its own is no word at all. */
+const AR_MARK_RUN = "[\u064B-\u0652]*";
+const AR_ARTICLE_AT_START = new RegExp(`^[\u0627\u0623\u0625\u0622\u0671]${AR_MARK_RUN}\u0644${AR_MARK_RUN}`);
+const AR_MARK = /[\u064B-\u0652]/;
+const letterCount = (s: string): number => (s.match(/\p{L}/gu) || []).length;
+
+/* The doubling shadda of a sun letter, taken from the marks that follow the
+   first letter of what is left once the article is gone. */
+function withoutSunShadda(rest: string): string {
+  let i = 1;
+  while (i < rest.length && AR_MARK.test(rest[i])) {
+    if (rest[i] === "\u0651") return rest.slice(0, i) + rest.slice(i + 1);
+    i++;
+  }
+  return rest;
+}
+
+export function arPlainWord(word: string): string | null {
+  const w = String(word || "").trim();
+  if (!w || /\s/.test(w)) return null;
+  const m = AR_ARTICLE_AT_START.exec(w);
+  if (!m) return null;
+  const rest = withoutSunShadda(w.slice(m[0].length));
+  if (letterCount(rest) < AR_STEM_FLOOR) return null;
+  return rest;
+}
+
+/* A word found in a text, with the article or a piece ending in it peeled
+   off its front (Release B, 0.836): بالمستشفى is مستشفى, والبيت is بيت.
+   Only the pieces of AR_PROCLITICS that end in the article, and the article
+   itself: a single letter is never peeled, because بكتاب may be ب on كتاب
+   but برد is not ب on رد, and guessing wrong here puts a word that does not
+   exist in front of the teacher. Marks are skipped while matching and kept
+   in what is returned. */
+const AR_TEXT_PIECES = AR_PROCLITICS.slice(0, 6).sort((a, b) => b.length - a.length);
+
+export function arTextWord(token: string): string | null {
+  const w = String(token || "").trim();
+  if (!w || /\s/.test(w)) return null;
+  for (const piece of AR_TEXT_PIECES) {
+    let i = 0;
+    let k = 0;
+    while (k < piece.length && i < w.length) {
+      if (AR_MARK.test(w[i])) { i++; continue; }
+      if (w[i] !== piece[k]) break;
+      i++;
+      k++;
+    }
+    if (k < piece.length) continue;
+    while (i < w.length && AR_MARK.test(w[i])) i++;
+    const rest = withoutSunShadda(w.slice(i));
+    if (letterCount(rest) < AR_STEM_FLOOR) return null;
+    return rest;
+  }
+  return null;
+}
+
 export function arTokenIsWord(token: string, word: string) {
   const w = arWordKey(word);
   if (!w) return false;
@@ -3776,6 +3849,22 @@ export function checkHe(given: string, expected: string, settings: Settings) {
    one-letter prepositions, singly or "and" plus one of the others. */
 const HE_PREFIXES = ["וה", "וב", "ול", "ומ", "וכ", "וש", "שה", "כש", "ה", "ו", "ב", "ל", "מ", "כ", "ש"];
 
+/* The Hebrew article, for a word with and without it (Release A, 0.835).
+   A leading ה and whatever niqqud it carries; the rest is left exactly as
+   written. Fewer than three letters left means the ה belongs to the word:
+   הוא and היא are pronouns, not an article on וא. */
+const HE_ARTICLE_AT_START = /^\u05D4[\u0591-\u05C7]*/;
+
+export function hePlainWord(word: string): string | null {
+  const w = String(word || "").trim();
+  if (!w || /\s/.test(w)) return null;
+  const m = HE_ARTICLE_AT_START.exec(w);
+  if (!m) return null;
+  const rest = w.slice(m[0].length);
+  if (letterCount(rest) < 3) return null;
+  return rest;
+}
+
 /*
  * The root a word is built on, near enough to gather a family — the same
  * job arRootKey does, for a language built the same way: three consonants
@@ -4066,6 +4155,10 @@ export const LANGUAGES: Record<LangId, Lang> = {
     checkTranslit: (given, expected, ctx) => checkTrPS(given, expected, ctx),
     taught: taughtInAt,
     alsoAccepted: alsoAcceptedInAt,
+    /* A card holds the plain word; see arPlainWord. */
+    article: "\u0627\u0644",
+    plainWord: arPlainWord,
+    textWord: arTextWord,
     /* The skeleton, one character at a time — the same fold compareAr
        measures its letters on, so what is highlighted and what is marked
        are the same answer. A harakat, a tatweel and a space all fold to
@@ -4348,6 +4441,9 @@ export const LANGUAGES: Record<LangId, Lang> = {
     fontStack:
       '"Noto Serif Hebrew", "Noto Sans Hebrew", "Frank Ruehl CLM", "David CLM", "David", "Arial Hebrew", "Times New Roman", serif',
     keys: { rows: HE_KEY_ROWS, extras: HE_EXTRAS, marks: HE_MARKS, marksLabel: "◌ָ ◌ַ ◌ִ" },
+    /* A card holds the plain word; see hePlainWord. */
+    article: "\u05D4",
+    plainWord: hePlainWord,
     check: (given, expected, settings) => checkHe(given, expected, settings),
     /* The bare letters, with a final folded to its ordinary shape where
        the learner has said that is how they want to be marked — the same
@@ -5470,6 +5566,51 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
     return own ? own(typed, also("lat"), inAtOf(item, spec)) : checkTr(typed, also("lat"));
   }
   return checkEn(typed, withSubjects(expected, item, settings));
+}
+
+/* ---- A word with and without its article (Release A, 0.835) ----
+   Language-neutral: everything a language knows about its article is in
+   its pack's `plainWord`. A language without one (Vietnamese) gets the
+   word back as it was given. */
+
+/** The plain word, or the word itself where the language has no article or the word has none. */
+export const plainWordOf = (word: string, lang: Lang): string =>
+  (lang.plainWord && lang.plainWord(String(word || ""))) || String(word || "").trim();
+
+/** Whether the word, as written, carries its article. */
+export const hasArticle = (word: string, lang: Lang): boolean =>
+  !!(lang.plainWord && lang.plainWord(String(word || "")));
+
+/**
+ * A typed answer that is the card's word with the article where the card has none,
+ * or without it where the card has it (0.835). Null when it is not that.
+ *
+ * Kept out of checkAnswer on purpose: it is asked only of a word card (the
+ * trainer knows the card's kind, checkAnswer does not), and a sentence
+ * written without the article where it needs one is a sentence written
+ * wrong. Exactly one side must have the article; two answers that both have
+ * it, or both lack it, are for the ordinary marking to decide.
+ */
+export function articleAnswer(typed: string, item: Record<string, any>, key: string, settings: Settings):
+  { ok: true; reason: "article"; shown: string } | null {
+  const spec = EX[typeOf(key)];
+  if (!spec || spec.answerMode !== "ar") return null;
+  const lang = langOf(settings);
+  if (!lang.plainWord) return null;
+  const given = String(typed || "").trim();
+  if (!given || /\s/.test(given)) return null;
+  const expected = item ? item[spec.answerField] : "";
+  const from = (item && item.taughtFrom) || null;
+  const accepted = from && from.ar ? `${expected}${ALT_SEP}${from.ar}` : String(expected ?? "");
+  for (const e of splitForms(accepted)) {
+    if (/\s/.test(e)) continue;
+    const tg = lang.plainWord(given);
+    const te = lang.plainWord(e);
+    if (!tg === !te) continue;
+    const r = lang.check(tg || given, te || e, settings);
+    if (r && r.ok) return { ok: true, reason: "article", shown: e };
+  }
+  return null;
 }
 
 /*

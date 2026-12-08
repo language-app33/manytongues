@@ -8,6 +8,37 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.835 — 8 December 2026
+
+**A word is the same word with or without its article.**
+
+For teachers:
+
+- Typing a new word with the article in front (الكتاب, הספר) offers to
+  save it without, on Add cards and on a new card. Cards hold the plain
+  word; the app still knows it with the article in a sentence. "Keep" saves
+  it as typed, for a name such as Jerusalem that keeps its article. Nothing
+  is changed unless you press one of the two.
+- A word you already have is pointed out ("This looks like a card you
+  already have") even when one of the two has the article, on a new card,
+  on Add cards, and when importing a file. It never stops you saving.
+- Your existing cards are not changed.
+
+For learners:
+
+- On a word card, typing the word with the article when the card has it
+  without (or the other way round) is marked right, with one line saying
+  how the card has it. Sentences, phrases and scenes are marked as before.
+
+To check by hand, on beta:
+
+- On Add cards, type الكتاب as a word: the offer to save it as كتاب
+  appears under the box, and both buttons do what they say.
+- As a learner, answer a word card كتاب by typing الكتاب: it is right, and
+  the line under the verdict shows كتاب.
+- Type الكتاب in a sentence's answer where the sentence has كتاب: still
+  marked as before.
+
 ## 0.834 — 8 December 2026
 
 **A letter left out of an answer is now shown as that letter, faintly, in

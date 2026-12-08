@@ -5,7 +5,7 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, ImageScreen, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { CardEditor, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
@@ -72,6 +72,8 @@ import {
   LEVEL_NAME,
   scriptVars,
   TYPES,
+  plainWordOf,
+  hasArticle,
   verbOf } from "./languages.ts";
 import {
   PRACTICE_MODES,
@@ -90,7 +92,7 @@ import { asMeaning, cardRef, droppedIn, fillNames, hasSlots, isSentence, MAX_FIL
 import { fillersFor, groupPronouns, isPronounCard, isPronounGroup, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
 import { linkReport, pairsIn } from "./context-links.ts";
-import { anotherMeaningOf, anotherWordDraft, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
+import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
 import { buildContextIndex } from "./context-index.ts";
 import { offersFor } from "./offers.ts";
 /* A language's numbers and its clock, written on one screen. Reached
@@ -7635,9 +7637,13 @@ function AddedPicture({ hash }: { hash: string }) {
 
 export type AddCardsResult = { saved: string[]; error?: string };
 
-export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }: {
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave }: {
   lang: Lang;
   handle: string;
+  /** The teacher's cards, for the note that a word looks like one they have (0.835). */
+  cards?: Card[];
+  /** The modules those cards may be in, for that note's line about each card. */
+  modules?: Module[];
   /** Where the list is kept on this device while it is written. */
   keyFor: string;
   /** The deck to make, with its name to start from; absent when the cards go into a deck that exists. */
@@ -7786,6 +7792,25 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
       return now.slice(0, at).concat(fill, now.slice(at + 1));
     });
   };
+
+  /*
+   * A word typed with its article, and a word like one the teacher has
+   * (0.835): the same two notes the card editor gives a new card, under each
+   * row. Neither stops anything. Keep and the cross put a note away for that
+   * row while the screen is open; being told again after a reload is
+   * harmless, so they are not kept.
+   */
+  const [whole, setWhole] = useState<Record<string, true>>({});
+  const [waved, setWaved] = useState<Record<string, string[]>>({});
+  const alikeOf = useMemo(() => {
+    const out: Record<string, Card[]> = {};
+    for (const r of rows) {
+      if (!r.ar.trim() || !r.en.trim()) continue;
+      const like = cardsLike(cards, { id: "", lang: lang.id }, { id: "", ar: r.ar, en: r.en, lat: "" } as any, (w) => plainWordOf(w, lang));
+      if (like.length) out[r.id] = like;
+    }
+    return out;
+  }, [rows, cards, lang]);
 
   const words = rows.filter(hasWord);
   const ready = words.filter((r) => rowReady(r, lang));
@@ -7937,6 +7962,11 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
                   />
                   <IconButton icon="close" label={`Remove ${rowName(r) || `card ${i + 1}`}`} className="at-addremove" onClick={() => remove(r.id)} />
                 </div>
+                {!whole[r.id] && hasArticle(r.ar, lang) && (
+                  <PlainOffer word={r.ar} lang={lang}
+                    onPlain={(plain) => patch(r.id, { ar: plain })}
+                    onKeep={() => setWhole((now) => ({ ...now, [r.id]: true }))} />
+                )}
                 <div className="at-addchips">
                   {chip("en")}
                   {chip("desc")}
@@ -7967,6 +7997,13 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
                   <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
                     value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
                 )}
+                {(() => {
+                  const like = (alikeOf[r.id] || []).filter((c) => !(waved[r.id] || []).includes(c.id));
+                  return like.length ? (
+                    <LooksLike cards={like} lang={lang} modules={modules}
+                      onDismiss={() => setWaved((now) => ({ ...now, [r.id]: (now[r.id] || []).concat(like.map((c) => c.id)) }))} />
+                  ) : null;
+                })()}
               </div>
             );
           })}
@@ -11718,6 +11755,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         handle={account.handle}
         keyFor={keyFor}
         newDeck={newDeck}
+        cards={lendable}
+        modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
       />

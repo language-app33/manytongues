@@ -1348,3 +1348,11 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-fsrow.done { cursor:default; }
 .at-fssub { display:block; font-weight:600; font-size:13px; color: var(--muted); margin-top:2px; }
 .at-fsdoneline { display:flex; align-items:center; gap:8px; margin:0; font-family: var(--ui); font-size:15px; font-weight:700; color: var(--jade); }
+/* A new word typed with its article (0.835): the offer to save it plain,
+   drawn as the looks-like note is, since it sits in the same place and is
+   the same kind of thing — a word to the wise, never a stop. */
+.at-plainoffer { margin-top: var(--s3); display:flex; flex-direction:column; gap: var(--s2); padding:10px 12px;
+  border:2px solid var(--brass); border-radius: var(--r-sm); background: color-mix(in srgb, var(--brass) 10%, var(--surface)); }
+.at-plainoffer b { color: var(--brass); font-size:14px; }
+.at-plainoffer p { margin:0; font-size:14px; color: var(--muted); }
+.at-plainofferacts { display:flex; flex-wrap:wrap; gap: var(--s2); justify-content:flex-end; }

@@ -672,6 +672,16 @@ export interface Lang {
   /** Other ways of writing a sentence that are marked right, for the
    *  teacher's lists — see alsoAcceptedInAt. */
   alsoAccepted?: (ar: string, meaning?: string | null) => string[];
+  /** The article this language glues to a word, as it is written, for a line of help. */
+  article?: string;
+  /** The word without its article, where it is one word and begins with one; null otherwise. */
+  plainWord?: (word: string) => string | null;
+  /**
+   * The dictionary word guessed for a word found in a text, where a piece
+   * ending in the article can be peeled from its front; null otherwise.
+   * See textWordOf in src/text-cards.ts.
+   */
+  textWord?: (token: string) => string | null;
   /**
    * One character, folded the way this language's marking folds it when it
    * is deciding whether two spellings are the same word.

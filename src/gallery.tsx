@@ -218,6 +218,7 @@ const PLACES: Record<string, [string, string]> = {
   CarryAsk: [TEACH, "Editing a card · on saving, whether a spelling or recording fix also goes onto the cards with the same word and a different meaning"],
   OtherCard: [TEACH, "Editing a card · another card shown inside a question or note: its picture, word, English and modules"],
   LooksLike: [TEACH, "Creating a card · the note under the word that it looks like a card you already have"],
+  PlainOffer: [TEACH, "Creating a card, or Add cards · under a word typed with its article, the offer to save it without"],
   FormBlock: [TEACH, "Editing a card · one form"],
   PronounTable: [TEACH, "Editing a card · the pronouns on the end of a form"],
   AddFormButton: [TEACH, "Editing a card · adding a form"],

@@ -167,6 +167,7 @@ import {
   activeLang,
   answerShape,
   checkAnswer,
+  articleAnswer,
   answersInFigures,
   instructionFor,
   answerFields,
@@ -16145,6 +16146,14 @@ export default function ArabicTrainer() {
           ? { ok: true, reason: "exact" }
           : { ok: false, reason: "wrong" }
         : checkAnswer(typed, item, exercise.type, qSettings);
+    /* A word card written with its article where the card has none, or
+       without it where the card has it (0.835, the owner's 13a): right,
+       with a line saying how the card has it. Only on a word: a sentence
+       without the article it needs is written wrong. */
+    if (!result.ok && !verbOwn && parentItem && kindOf(parentItem, qLang) === "word") {
+      const plain = articleAnswer(typed, item, exercise.type, qSettings);
+      if (plain) result = plain;
+    }
     /* Another form the question could not tell from this one, written
        instead: right, because nothing on the screen said which. */
     if (!result.ok && !verbOwn && !(spec && spec.picks === "pair")) {
@@ -18449,6 +18458,17 @@ export default function ArabicTrainer() {
                       )}
                       {/* Right, and written the textbook's way: the
                           everyday form beside it — see checkArPS. */}
+                      {/* Right, with or without the article the card does
+                          not have (0.835): how the card has it. */}
+                      {checked.ok && checked.reason === "article" && (
+                        <Help data-el="verdict-article">
+                          Right. The card has it as{" "}
+                          <span lang={qLang.id} dir={qLang.direction} style={{ fontFamily: qLang.fontStack }}>
+                            {checked.shown}
+                          </span>
+                          .
+                        </Help>
+                      )}
                       {checked.ok && checked.usual && (
                         <Help data-el="verdict-usual">
                           Right. People usually say{" "}
