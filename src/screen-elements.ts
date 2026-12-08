@@ -149,7 +149,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["continue-button", "The way on, in the bar at the foot.", "Continue"],
   ]],
   [END, [
-    ["what-moved", "The cards this sitting moved up a level, cleared, or learnt — left out altogether when none did.", "airport — learnt · key — up to writing it from a cue"],
+    ["what-moved", "The cards this sitting moved up a level, cleared, or learnt, each with its little level bar and tonight’s steps lit, and what was just done and what is next; the count of them leads the line under the score (0.835). Left out altogether when none moved.", "key — got the meaning ✓ · next: spotting it"],
     ["keep-going-button", "Starts another session the way this one was started — the same deck, unit or prep, practice, weak spots or not seen lately, or the same cards, kind and length built by hand — dealt afresh. Above Done, and only when that session would have something to ask.", "Keep going"],
     ["done-button", "Back to the home screen.", "Done"],
     ["back-to-teaching", "In place of Keep going and Done at the end of Practise as a student: back to the deck or course it was started from (0.787).", "Back to teaching"],

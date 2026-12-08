@@ -23,7 +23,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
    relative to the file doing the importing. */
 const built = await buildOnce(["ArabicTrainer.tsx"]);
 const { lentTags, varyTypes, requeueMissed, isUrgent, buildSession, buildManualSession, installIndexes,
-  fillersIn, buildWeakSession, weakness, isWeak, modeOfSaved, movesAmong, mergeMoves,
+  fillersIn, buildWeakSession, weakness, isWeak, modeOfSaved, movesAmong, mergeMoves, movedNews,
   saidMoves, sumMoves, laddered, castQuestion, mixCardsOf, sessionCount, scoreAnswer, NO_SCORE } = await import(path.join(built, "ArabicTrainer.js"));
 const langs = await import(path.join(here, "..", "src", "languages.ts"));
 const { TYPES } = langs;
@@ -1381,7 +1381,7 @@ test("a card that goes up a rung is reported, and one answered on the same rung 
   /* The reading answered right a second time: the level above opens, so
      the card has moved up. */
   const after = [standingAt("c1", { ar2en: upAt() })];
-  assert.deepEqual(movesAmong(before, after, [{ id: "c1" }], settings), [{ id: "c1", move: "up" }]);
+  assert.deepEqual(movesAmong(before, after, [{ id: "c1" }], settings), [{ id: "c1", move: "up", from: 1, start: 1 }]);
   /* And answering again on the same rung moves nothing. */
   assert.deepEqual(movesAmong(after, after, [{ id: "c1" }], settings), []);
 });
@@ -1390,9 +1390,11 @@ test("clearing and learning are each reported once, and by their own name", () =
   installIndexes([standingAt("c1", {})], settings);
   const nearly = [standingAt("c1", { ar2en: upAt(), match: upAt(), tr2ar: upAt(), en2ar: onlyOnce() })];
   const up = [standingAt("c1", { ar2en: upAt(), match: upAt(), tr2ar: upAt(), en2ar: upAt() })];
-  assert.deepEqual(movesAmong(nearly, up, [{ id: "c1" }], settings), [{ id: "c1", move: "cleared" }]);
+  const cleared = movesAmong(nearly, up, [{ id: "c1" }], settings);
+  assert.deepEqual([cleared.length, cleared[0].id, cleared[0].move], [1, "c1", "cleared"]);
   const kept = [standingAt("c1", { ar2en: upAt(), match: upAt(), tr2ar: upAt(), en2ar: upAt(2) })];
-  assert.deepEqual(movesAmong(up, kept, [{ id: "c1" }], settings), [{ id: "c1", move: "learnt" }]);
+  const learnt = movesAmong(up, kept, [{ id: "c1" }], settings);
+  assert.deepEqual([learnt.length, learnt[0].id, learnt[0].move], [1, "c1", "learnt"]);
   /* Already there is not news again. */
   assert.deepEqual(movesAmong(kept, kept, [{ id: "c1" }], settings), []);
 });
@@ -1404,7 +1406,7 @@ test("only the cards the answer marked are looked at", () => {
      Nothing else in the collection can have, so nothing else is walked. */
   const before = [standingAt("c1", { ar2en: onlyOnce() }), standingAt("c2", { ar2en: onlyOnce() })];
   const after = [standingAt("c1", { ar2en: upAt() }), standingAt("c2", { ar2en: upAt() })];
-  assert.deepEqual(movesAmong(before, after, [{ id: "c1" }], settings), [{ id: "c1", move: "up" }],
+  assert.deepEqual(movesAmong(before, after, [{ id: "c1" }], settings), [{ id: "c1", move: "up", from: 1, start: 1 }],
     "the card that was not marked is not reported, however it stands");
   assert.equal(movesAmong(before, after, [{ id: "c1" }, { id: "c2" }], settings).length, 2);
   /* A card named by a mark and no longer in the collection — withdrawn
@@ -1422,6 +1424,21 @@ test("a card that moves twice in one sitting is one piece of news, and the large
      it back to a rung. */
   assert.deepEqual(mergeMoves(then, [{ id: "c1", move: "up" }])[0], { id: "c1", move: "cleared" });
   assert.deepEqual(mergeMoves(then, [{ id: "c1", move: "learnt" }])[0], { id: "c1", move: "learnt" });
+});
+
+test("a card that climbs twice keeps where it started and says the latest step", () => {
+  /* The bar lights every step gained tonight; the words name the level
+     it last stepped off (0.835). */
+  const once = mergeMoves([], [{ id: "c1", move: "up", from: 1, start: 1 }]);
+  const twice = mergeMoves(once, [{ id: "c1", move: "up", from: 2, start: 2 }]);
+  assert.deepEqual(twice, [{ id: "c1", move: "up", from: 2, start: 1 }]);
+});
+
+test("the line under the score leads with the count of what moved", () => {
+  assert.equal(movedNews([]), "");
+  assert.equal(movedNews([{ move: "up" }, { move: "cleared" }, { move: "learnt" }]), "2 moved forward, 1 learnt.");
+  assert.equal(movedNews([{ move: "learnt" }]), "1 learnt.");
+  assert.equal(movedNews([{ move: "up" }]), "1 moved forward.");
 });
 
 /* ------------------------------------------------------------------

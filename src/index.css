@@ -2171,13 +2171,20 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
  * plainly a second thing the screen is saying rather than more of the
  * line before it.
  */
-.at-moved { margin:18px 0 4px; padding-top:16px; border-top:1px solid var(--line);
+.at-moved { margin:14px 0 4px; padding-top:14px; border-top:1px solid var(--line);
   text-align:start; }
-.at-moved .at-eyebrow { margin:0 0 8px; }
 .at-moved ul { margin:0; padding:0; list-style:none; }
-.at-moved li { font-family: var(--ui); font-size: var(--fs-md); color: var(--text-soft);
-  line-height:1.5; margin-bottom:3px; }
+.at-moved li { display:flex; gap:10px; align-items:baseline; font-family: var(--ui);
+  font-size: var(--fs-md); color: var(--text-soft); line-height:1.45; margin-bottom:6px; }
+.at-moved li > span:last-child { flex:1; min-width:0; }
 .at-moved li b { color: var(--text); font-weight:800; }
+/* The card's little level bar, as on its own Progress, with tonight's
+   steps in the accent (0.835). */
+.at-movedbar { display:inline-flex; gap:2px; flex:none; align-self:flex-start; margin-top:.62em; }
+.at-movedbar i { width:10px; height:5px; border-radius:999px; background: var(--well); }
+.at-movedbar i.on { background: var(--jade); }
+.at-movedbar i.new { background: var(--brass); }
+.at-movednews { color: var(--text); font-weight:800; }
 .at-movedrest { margin:6px 0 0; font-family: var(--ui); font-size: var(--fs-sm);
   color: var(--muted); }
 /* A question is not a card. It used to sit in a bordered, shadowed panel,

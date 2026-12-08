@@ -818,24 +818,32 @@ export function partsOf(
  * stood in it — and every one of those is a card that may have moved; the
  * rest of the collection cannot have.
  */
+/**
+ * One card's news from a sitting. `from` is the level the card stood on
+ * before its latest step, which is what the summary says was just done;
+ * `start` is where it stood before its first, which is where the step lit
+ * on its little bar begins (0.835). A card can climb twice in one sitting,
+ * and can step past a level it has nothing to be asked on, so the two are
+ * not always one apart.
+ */
+export type MoveNews = { id: string; move: Move; from?: number; start?: number };
+
 export function movesAmong(
   before: Item[],
   after: Item[],
   marks: { id: string }[],
   settings: Settings,
-): { id: string; move: Move }[] {
-  const out: { id: string; move: Move }[] = [];
+): MoveNews[] {
+  const out: MoveNews[] = [];
   const was = new Map(before.map((it) => [it.id, it]));
   const now = new Map(after.map((it) => [it.id, it]));
   for (const id of new Set(marks.map((m) => m.id))) {
     const had = was.get(id);
     const has = now.get(id);
     if (!had || !has) continue;
-    const move = movedTo(
-      standing(cardStandings(had, settings, before)),
-      standing(cardStandings(has, settings, after)),
-    );
-    if (move) out.push({ id, move });
+    const prior = standing(cardStandings(had, settings, before));
+    const move = movedTo(prior, standing(cardStandings(has, settings, after)));
+    if (move && prior) out.push({ id, move, from: prior.level, start: prior.level });
   }
   return out;
 }
@@ -847,18 +855,21 @@ export function movesAmong(
  * a card that rises a rung early in a sitting and clears before the end
  * is one piece of news rather than two, and the one worth telling is the
  * later one. Order is kept, so what moved first is still listed first.
+ * Where it started is kept from its first step, and what it last stepped
+ * off from the latest one.
  */
 const MOVE_RANK: Record<string, number> = { up: 1, cleared: 2, learnt: 3 };
 
-export function mergeMoves(
-  had: { id: string; move: Move }[],
-  fresh: { id: string; move: Move }[],
-): { id: string; move: Move }[] {
+export function mergeMoves(had: MoveNews[], fresh: MoveNews[]): MoveNews[] {
   const out = had.slice();
   for (const one of fresh) {
     const at = out.findIndex((x) => x.id === one.id);
     if (at < 0) out.push(one);
-    else if (MOVE_RANK[one.move] > MOVE_RANK[out[at].move]) out[at] = { ...out[at], move: one.move };
+    else {
+      const was = out[at];
+      const move = MOVE_RANK[one.move] > MOVE_RANK[was.move] ? one.move : was.move;
+      out[at] = { ...was, move, ...(one.from !== undefined ? { from: one.from } : null) };
+    }
   }
   return out;
 }
@@ -1003,25 +1014,8 @@ const now = () => Date.now();
 /* LEVEL_NAME, the four names, lives beside levelOf in languages.ts, so the
    card screen's list of exercises can head its groups with them too. */
 
-/*
- * The same four, written to be read inside a sentence.
- *
- * The names above are headings, and two of them are questions while two
- * are instructions — which is right over a tile and falls apart the
- * moment one is put in a line of prose. "airport — up to which word it
- * is" was what the screen at the end of a session actually said, having
- * borrowed the heading and hoped.
- *
- * So the same four levels said as things a card can be up to, which is
- * what a sentence about a card moving needs. Level one is here for
- * completeness and is never reached *up to* — it is where a card starts.
- */
-const LEVEL_REACHED: Record<number, string> = {
-  1: "what it means",
-  2: "telling it apart from other words",
-  3: "writing it from a cue",
-  4: "writing it from its meaning",
-};
+/* The same four said inside a sentence, once a card has moved, are by
+   the end-of-session list (LEVEL_DONE and LEVEL_NEXT, 0.835). */
 
 /*
  * The tiles at the top of Progress, in the order a card climbs them.
@@ -12592,7 +12586,7 @@ export default function ArabicTrainer() {
    * card that rises a level early on and clears before the end is one
    * piece of news, not two.
    */
-  const [moved, setMoved] = useState<{ id: string; move: Move }[]>([]);
+  const [moved, setMoved] = useState<MoveNews[]>([]);
 
   const timer: React.MutableRefObject<ReturnType<typeof setTimeout> | null> = useRef(null);
   /* How many changes are in memory and not yet on the disk. Zero means the
@@ -16733,7 +16727,7 @@ export default function ArabicTrainer() {
     /* Filled in by the write below and read after it. `persist` calls its
        function there and then rather than queuing it, so by the time this
        is read it holds what this answer actually moved. */
-    let moving: { id: string; move: Move }[] = [];
+    let moving: MoveNews[] = [];
     const prep = prepOf(settings);
     const forPrep = !!prep && prepModuleOf(prep.decks)(parentItem);
     persist((cur) => {
@@ -18952,29 +18946,37 @@ export default function ArabicTrainer() {
                     count at the top already says twenty; this says how
                     many of them were right first time. */}
                 <Stat value={`${tally.first} / ${tally.asked}`} big />
-                <Help>
-                  {practice
-                    ? "Extra practice. Your schedule hasn't changed, apart from anything you marked Again."
-                    : /*
-                       * Which kind of session this was.
-                       *
-                       * A session may now be dealt from cards that were not
-                       * yet due, so "every gap just got longer" is not true
-                       * of all of them — a card answered soon after the
-                       * last time barely moves, by design. Saying so is
-                       * what keeps the offer honest: practising ahead is
-                       * welcome, and it is not the same as getting through
-                       * your schedule.
-                       */
-                    session.due === 0
-                    ? "None of these were due yet, so they will come back when planned. The practice still counts."
-                    : session.items && session.due && session.due < session.items
-                    ? `${session.items - session.due} of these weren't due yet, so they will come back when planned.`
-                    : tally.first === tally.asked
-                    ? "All correct. These words will come back less often now."
-                    : `${tally.asked - tally.first} to try again. They will come back soon.`}
-                </Help>
-                <WhatMoved moved={moved} items={items} settings={settings} />
+                {/*
+                   * Which kind of session this was.
+                   *
+                   * A session may now be dealt from cards that were not
+                   * yet due, so "every gap just got longer" is not true
+                   * of all of them — a card answered soon after the
+                   * last time barely moves, by design. Saying so is
+                   * what keeps the offer honest: practising ahead is
+                   * welcome, and it is not the same as getting through
+                   * your schedule.
+                   *
+                   * Each said twice: in full when nothing moved, and cut
+                   * to a few words after the news of what did, so the two
+                   * together stay within two lines (the owner's 7a, 0.835).
+                   */}
+                <SessionResult
+                  moved={moved}
+                  items={items}
+                  settings={settings}
+                  said={
+                    practice
+                      ? ["Extra practice. Your schedule hasn't changed, apart from anything you marked Again.", "Your schedule hasn't changed."]
+                      : session.due === 0
+                      ? ["None of these were due yet, so they will come back when planned. The practice still counts.", "None were due yet."]
+                      : session.items && session.due && session.due < session.items
+                      ? [`${session.items - session.due} of these weren't due yet, so they will come back when planned.`, `${session.items - session.due} weren't due yet.`]
+                      : tally.first === tally.asked
+                      ? ["All correct. These words will come back less often now.", "All correct."]
+                      : [`${tally.asked - tally.first} to try again. They will come back soon.`, `${tally.asked - tally.first} to try again soon.`]
+                  }
+                />
                 {/* Another session started exactly as this one was, on top
                     and full width, with the way out under it (0.656). */}
                 {session.trial ? (
@@ -20015,16 +20017,21 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
  * at the moment they have just done the work — which is why it, rather
  * than the Progress tab, is where the news belongs.
  *
- * **Each line says what they can now do, not a level number.** The levels
- * already have names, and "you can now write it from a cue" is a better
- * sentence than "level 3" for somebody who has just earned it. Learnt and
- * cleared say themselves.
+ * **The count first, in the line under the score** (the owner's 5a and
+ * 7a, 0.835): "6 moved forward, 1 learnt.", then the rest of what that
+ * line says, cut short, so the result is read in one place and in two
+ * lines at most. The list under it has no heading of its own.
+ *
+ * **Each line says what was just done, then what is next** (6d): "key —
+ * got the meaning ✓ · next: spotting it". A card moves up only once the
+ * level it was on has been answered right enough times, so the first half
+ * is true; it is said of the level the card last stepped off, not of the
+ * one it reached, which it has not been asked yet. Learnt and cleared get
+ * a short sentence saying what they mean (2b), and every line its card's
+ * little level bar with the steps gained tonight lit (3b).
  *
  * **Nothing at all when nothing moved**, which for an established learner
- * is most sittings. A heading with nothing under it would land as a
- * reminder that nothing happened, and the line above this already says
- * the true thing — the gaps grew, and that is progress the ladder does
- * not show.
+ * is most sittings: the line under the score says what it always did.
  *
  * **And nothing about going backwards.** A card missed twice running
  * loses the levels above it, and that is on the card's own screen, said
@@ -20034,60 +20041,96 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
 const MOVE_ORDER: Move[] = ["learnt", "cleared", "up"];
 const MOVES_SHOWN = 4;
 
-function WhatMoved({
+/* What a level was, once it is behind a card, and what the next one is. */
+const LEVEL_DONE: Record<number, string> = {
+  1: "got the meaning",
+  2: "spotted it every time",
+  3: "wrote it from a cue",
+};
+const LEVEL_NEXT: Record<number, string> = {
+  2: "spotting it",
+  3: "writing it",
+  4: "writing it from memory",
+};
+
+type MovedLine = { id: string; name: string; said: string; move: Move; had: number; now: number };
+
+export function movedLines(moved: MoveNews[], items: Item[], settings: Settings): MovedLine[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  /* Biggest news first, and the order they moved in within each kind. */
+  const sorted = MOVE_ORDER.flatMap((kind) => moved.filter((m) => m.move === kind));
+  return sorted
+    .map(({ id, move, from, start }): MovedLine | null => {
+      const card = byId.get(id);
+      if (!card) return null;
+      /* One answer to name it by: the first of the accepted ones, never
+         all of them run together (0.832). */
+      const lead = firstOfEach(leadOf(card));
+      const name = lead.en || lead.ar;
+      if (!name) return null;
+      const at = standing(cardStandings(card, settings, items));
+      if (move === "learnt") return { id, name, move, said: "learnt. It will only come back now and then.", had: start ?? 4, now: 4 };
+      if (move === "cleared") return { id, name, move, said: "every level passed. A few reviews and it is learnt.", had: start ?? 3, now: 4 };
+      /* A card with no standing has nothing to report and is dropped
+         rather than given a number. */
+      if (!at || !LEVEL_NEXT[at.level]) return null;
+      const last = from ?? at.level - 1;
+      const done = LEVEL_DONE[last];
+      const said = done ? `${done} ✓ · next: ${LEVEL_NEXT[at.level]}` : `next: ${LEVEL_NEXT[at.level]}`;
+      return { id, name, move, said, had: Math.min(start ?? last, at.level - 1), now: at.level };
+    })
+    .filter(Boolean) as MovedLine[];
+}
+
+/* "6 moved forward, 1 learnt." — learnt counted on its own, everything
+   else that moved as forward. Empty when nothing did. */
+export function movedNews(lines: { move: Move }[]): string {
+  const learnt = lines.filter((l) => l.move === "learnt").length;
+  const forward = lines.length - learnt;
+  const parts = [forward ? `${forward} moved forward` : "", learnt ? `${learnt} learnt` : ""].filter(Boolean);
+  return parts.length ? `${parts.join(", ")}.` : "";
+}
+
+function SessionResult({
   moved,
   items,
   settings,
+  said,
 }: {
-  moved: { id: string; move: Move }[];
+  moved: MoveNews[];
   items: Item[];
   settings: Settings;
+  /* The line under the score in full, and cut short to follow the news. */
+  said: [string, string];
 }) {
-  const lines = useMemo(() => {
-    const byId = new Map(items.map((it) => [it.id, it]));
-    /* Biggest news first, and the order they moved in within each kind. */
-    const sorted = MOVE_ORDER.flatMap((kind) => moved.filter((m) => m.move === kind));
-    return sorted
-      .map(({ id, move }) => {
-        const card = byId.get(id);
-        if (!card) return null;
-        /* One answer to name it by: the first of the accepted ones, never
-           all of them run together (0.832). */
-        const lead = firstOfEach(leadOf(card));
-        const name = lead.en || lead.ar;
-        if (!name) return null;
-        if (move === "learnt") return { id, name, said: "learnt" };
-        if (move === "cleared") return { id, name, said: "cleared" };
-        /* Where it got to, in the words the rest of the app uses for it —
-           and said as something a card is *up to* rather than as
-           something the learner can now do. Reaching a level means the
-           app has started asking it, not that it has been answered, and
-           "you can now write it from its meaning" would be telling
-           somebody they had done the very thing they are about to be
-           asked. A card with no standing has nothing to report and is
-           dropped rather than given a number. */
-        const at = standing(cardStandings(card, settings, items));
-        const level = at && LEVEL_REACHED[at.level];
-        return level ? { id, name, said: `up to ${level}` } : null;
-      })
-      .filter(Boolean) as { id: string; name: string; said: string }[];
-  }, [moved, items, settings]);
-
-  if (!lines.length) return null;
+  const lines = useMemo(() => movedLines(moved, items, settings), [moved, items, settings]);
+  const news = movedNews(lines);
+  if (!news) return <Help>{said[0]}</Help>;
   const shown = lines.slice(0, MOVES_SHOWN);
   const rest = lines.length - shown.length;
   return (
-    <div className="at-moved" data-el="what-moved">
-      <p className="at-eyebrow">What moved</p>
-      <ul>
-        {shown.map(({ id, name, said }) => (
-          <li key={id}>
-            <b>{name}</b> — {said}
-          </li>
-        ))}
-      </ul>
-      {rest > 0 && <p className="at-movedrest">and {plural(rest, "more card")} moved up</p>}
-    </div>
+    <>
+      <Help>
+        <b className="at-movednews">{news}</b> {said[1]}
+      </Help>
+      <div className="at-moved" data-el="what-moved">
+        <ul>
+          {shown.map(({ id, name, said: line, had, now }) => (
+            <li key={id}>
+              <span className="at-movedbar" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => (
+                  <i key={n} className={n <= had ? "on" : n <= now ? "new" : undefined} />
+                ))}
+              </span>
+              <span>
+                <b>{name}</b> — {line}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {rest > 0 && <p className="at-movedrest">and {plural(rest, "more card")} moved up</p>}
+      </div>
+    </>
   );
 }
 
