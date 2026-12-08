@@ -21,6 +21,7 @@ import { plainWordOf } from "./languages.ts";
 import { looseWordKey } from "./meanings.ts";
 import { blankRow, rowToCard } from "./add-cards.ts";
 import type { Song } from "./song.ts";
+import { cleanMarks } from "./song.ts";
 
 /** What the server keeps per text. */
 export const MAX_TEXT_LINES = 12;
@@ -29,7 +30,9 @@ export const MAX_LINE_CHARS = 400;
 /** More than this is refused with a message, rather than cut into a dozen texts. */
 export const MAX_TEXT_CHARS = 6000;
 
-export type DraftLine = { id: string; ar: string; en: string; lat: string; times: number; holes: number[]; saved?: string };
+/** `at`: when the line is sung, in seconds into the text's song, where the
+    teacher timed it (0.844); absent is not timed. */
+export type DraftLine = { id: string; ar: string; en: string; lat: string; times: number; holes: number[]; saved?: string; at?: number[] };
 export type DraftWord = { id: string; ar: string; seen: string; en: string; lat: string; count: number; off: boolean; saved?: string };
 export type TextDraft = { name: string; raw: string; lines: DraftLine[]; words: DraftWord[]; texts?: string[]; song?: Song };
 
@@ -235,13 +238,18 @@ export function joinLines(draft: TextDraft, i: number, cards: any[] = [], lang?:
   const a = draft.lines[i];
   const b = draft.lines[i + 1];
   if (!a || !b) return draft;
-  const one: DraftLine = { id: a.id, ar: join(a.ar, b.ar), en: join(a.en, b.en), lat: join(a.lat, b.lat), times: a.times, holes: [] };
+  const one: DraftLine = {
+    id: a.id, ar: join(a.ar, b.ar), en: join(a.en, b.en), lat: join(a.lat, b.lat), times: a.times, holes: [],
+    /* The first line's timing: the joined line begins where it did. */
+    ...(a.at && a.at.length ? { at: a.at.slice() } : {}),
+  };
   const lines = draft.lines.slice(0, i).concat([one], draft.lines.slice(i + 2));
   const next = { ...draft, lines };
   return lang ? rewords(next, cards, lang) : next;
 }
 
-/** Line `i` as two, after its word `afterToken`: the meaning stays on the first. */
+/** Line `i` as two, after its word `afterToken`: the meaning stays on the first,
+    and so does its timing; the second is not timed. */
 export function splitLine(draft: TextDraft, i: number, afterToken: number, cards: any[] = [], lang?: Lang): TextDraft {
   const line = draft.lines[i];
   if (!line) return draft;
@@ -262,7 +270,8 @@ export function removeLine(draft: TextDraft, i: number, cards: any[] = [], lang?
   return lang ? rewords(next, cards, lang) : next;
 }
 
-/** Line `i` with its words changed: the words it hides go, being positions in it. */
+/** Line `i` with its words changed: the words it hides go, being positions in it.
+    Its timing stays: fixing a typo does not change when it is sung. */
 export function setLineText(draft: TextDraft, i: number, ar: string, cards: any[] = [], lang?: Lang): TextDraft {
   const line = draft.lines[i];
   if (!line || line.ar === ar) return draft;
@@ -353,6 +362,8 @@ export function textCard(title: string, lines: DraftLine[], fromIds: (string | u
       uses: [],
       ...(fromIds[i] ? { from: fromIds[i] } : {}),
       ...(Array.isArray(l.holes) && l.holes.length ? { holes: l.holes.slice() } : {}),
+      /* When it is sung (0.844), on a text with a song only. */
+      ...(song && cleanMarks(l.at).length ? { at: cleanMarks(l.at) } : {}),
     })),
   };
 }

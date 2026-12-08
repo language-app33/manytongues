@@ -54,6 +54,7 @@ import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
 import { agreementOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { holesOf, linesOf, namedPart, speakerName } from "./dialogs.ts";
+import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
@@ -1192,6 +1193,14 @@ export const CARD_FACTS: FieldRule[] = [
       if (at < 0) return value.map((n) => `word ${Number(n) + 1}`);
       return holesOf(ctx.card as any).filter((g) => g.line === at).map((g) => g.word);
     },
+  },
+  {
+    key: "at",
+    on: "line",
+    label: "Sung at",
+    what: "When this line of a text is sung, in the text's song: once for each time it comes round, as its teacher tapped it. Only on a text with a song.",
+    reader: "both",
+    shown: (value) => (Array.isArray(value) && value.length ? [value.map((n) => clock(Number(n))).join(" · ")] : []),
   },
 
   /* ---- one accepted answer ---- */

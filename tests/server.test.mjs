@@ -891,6 +891,39 @@ test("a text's line keeps the words its teacher hid, cleaned; a conversation's d
 });
 
 /*
+ * When a text's line is sung (0.844): kept beside its holes, on a text that
+ * has a song only.
+ */
+test("a sung text's line keeps when it is sung, cleaned; without a song, or on a conversation, it does not (0.844)", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Lina" } });
+  const key = made.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  const song = { clips: ["e".repeat(64)], name: "Song", secs: 200 };
+  /** @param {Record<string, any>} over @param {any[]} lines */
+  const save = (over, lines) => api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { id: "", lang: "ar-PS", forms: [{ ar: "", en: "Timed", lat: "" }], speakers: [], you: null, ...over, lines }, decks: [] },
+  });
+  const timed = [
+    { who: 0, ar: "يا ليل", en: "O night", lat: "", at: [40.06, 3, 3, -1, 4000, "x", NaN] },
+    { who: 0, ar: "يا عين", en: "O eye", lat: "", at: [] },
+    { who: 0, ar: "يا قمر", en: "O moon", lat: "" },
+  ];
+  const sung = await save({ sceneKind: "text", song }, timed);
+  assert.equal(sung.status, 200, sung.text);
+  const lines = sung.json.card.lines;
+  assert.deepEqual(lines[0].at, [3, 40.1], "kept, in order, junk dropped, to a tenth");
+  assert.equal("at" in lines[1], false, "a line with none carries no key");
+  assert.equal("at" in lines[2], false);
+  const many = await save({ sceneKind: "text", song }, [{ who: 0, ar: "يا ليل", en: "", lat: "", at: Array.from({ length: 30 }, (_, i) => i) }]);
+  assert.equal(many.json.card.lines[0].at.length, 24, "at most 24");
+  const songless = await save({ sceneKind: "text" }, timed);
+  assert.equal("at" in songless.json.card.lines[0], false, "a text with no song has no timing");
+  const talk = await save({ speakers: ["A", "B"], you: 0, song }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "", at: [1] }]);
+  assert.equal("at" in talk.json.card.lines[0], false, "a conversation's line never has it");
+});
+
+/*
  * A text's song (0.843): kept on a text as one hash, a name and a length,
  * narrowed when it is junk, and never on a conversation.
  */

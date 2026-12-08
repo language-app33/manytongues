@@ -284,6 +284,23 @@ const sung = {
   song: { clips: ["a".repeat(64)], name: "The house", secs: 220 },
 };
 
+/* A text whose lines are timed to its song (0.844): the chorus sung twice. */
+const timed = {
+  id: "srv-timed",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "A timed song", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir", at: [12.5, 95] },
+    { id: "l2", who: 0, ar: "البيت صغير", en: "The house is small", lat: "il-beet zghiir", at: [20] },
+  ],
+  song: { clips: ["b".repeat(64)], name: "The house", secs: 220 },
+};
+
 /*
  * A card in the shape the app stored before 0.138: the card is its own
  * first form, with the rest in `subs` beside it. Carries the value of a
@@ -328,6 +345,7 @@ export const CORPUS = [
   { what: "a conversation with its speakers, its setting and a turn kept unasked", card: scene },
   { what: "a text with words hidden in its whole text with holes", card: holed },
   { what: "a text with its song", card: sung },
+  { what: "a text timed to its song", card: timed },
   { what: "a card in the shape stored before forms were one list, with a retired axis and a lexical one", card: legacy },
 ];
 

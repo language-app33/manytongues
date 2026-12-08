@@ -14,7 +14,7 @@ import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { dimValues, inScript } from "./languages.ts";
 import { storedDescription } from "./description.ts";
 import { MAX_IMAGES } from "./images.ts";
-import { songField, songOf } from "./song.ts";
+import { cleanMarks, songField, songOf } from "./song.ts";
 
 /** One card being written: its word or phrase, and the five things it can have. */
 export type Row = {
@@ -176,6 +176,9 @@ function readDraft(v: unknown): TextDraft | null {
   if (!d.lines.every(lineOk) || !d.words.every(wordOk)) return null;
   const lines: DraftLine[] = d.lines.map((l: any) => ({
     id: l.id, ar: l.ar, en: l.en, lat: l.lat, times: l.times, holes: l.holes.slice(), ...(l.saved ? { saved: l.saved } : {}),
+    /* When it is sung (0.844): kept clean, and absent where there is none,
+       which is how a draft from before timing reads. */
+    ...(cleanMarks(l.at).length ? { at: cleanMarks(l.at) } : {}),
   }));
   const words: DraftWord[] = d.words.map((w: any) => ({
     id: w.id, ar: w.ar, seen: w.seen, en: w.en, lat: w.lat, count: w.count, off: w.off, ...(w.saved ? { saved: w.saved } : {}),

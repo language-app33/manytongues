@@ -41,7 +41,7 @@ import { fileIntoModules, generate, handOn, handOnCounting, handOnSplit } from "
 import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
 import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
-import { clock, songOf } from "./song.ts";
+import { cleanMarks, clock, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
 
 /* A card's song as the card stores it (0.843). */
@@ -4528,6 +4528,12 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
                       {holesOf(card).filter((g) => g.line === i).map((g) => g.word).join(" · ")}
                     </ReadRow>
                   ) : null}
+                  {/* When it is sung in the text's song (0.844). */}
+                  {isText(card) && Array.isArray((line as { at?: unknown }).at) ? (
+                    <ReadRow label="Sung at">
+                      {((line as { at?: number[] }).at || []).map((n) => clock(n)).join(" · ")}
+                    </ReadRow>
+                  ) : null}
                   <ReadTaught
                     of={line as Record<string, any>}
                     cards={cards}
@@ -6717,6 +6723,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     /* The words a text's teacher chose to hide in the whole text with
        holes (0.841) — see holesOf. */
     ...(Array.isArray(ln.holes) && ln.holes.length ? { holes: ln.holes.slice() } : null),
+    /* When it is sung, on a text with a song (0.844) — see song.ts. */
+    ...(card.sceneKind === "text" && songOf(card) && cleanMarks(ln.at).length ? { at: cleanMarks(ln.at) } : null),
     lang: card.lang,
     recs: recsOf(ln),
     created: Date.now(),

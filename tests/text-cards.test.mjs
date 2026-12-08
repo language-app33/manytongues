@@ -191,3 +191,38 @@ test("a kept text keeps its song, lets a malformed one go without the draft, and
   const before = keep(text);
   assert.deepEqual(before && before.text, text);
 });
+
+test("a line's timing: joined keeps the first's, split stays on the first half, edited stays, removed goes (0.844)", () => {
+  const timed = (/** @type {string} */ a, /** @type {number[]} */ at) => ({ ...line(a), at });
+  const draft = { name: "Song", raw: "", words: [], lines: [timed("one two", [3, 40.5]), timed("three", [9]), line("four")] };
+  const joined = joinLines(draft, 0);
+  assert.deepEqual(joined.lines[0].at, [3, 40.5]);
+  assert.equal(joined.lines.length, 2);
+  const split = splitLine(draft, 0, 0);
+  assert.deepEqual(split.lines[0].at, [3, 40.5]);
+  assert.equal("at" in split.lines[1], false, "the second half is not timed");
+  const edited = setLineText(draft, 1, "three!");
+  assert.deepEqual(edited.lines[1].at, [9], "fixing the words keeps when it is sung");
+  const removed = removeLine(draft, 1);
+  assert.deepEqual(removed.lines.map((/** @type {any} */ l) => l.at), [[3, 40.5], undefined]);
+});
+
+test("a text's card carries its lines' timing only with its song (0.844)", () => {
+  const song = { clips: ["c".repeat(64)], name: "Song", secs: 200 };
+  const lines = [{ ...line("البيت كبير"), at: [12.34, 3, 3] }, line("البيت صغير")];
+  const card = textCard("Song", lines, [undefined, undefined], ar, song);
+  assert.deepEqual(card.lines[0].at, [3, 12.3]);
+  assert.equal("at" in card.lines[1], false);
+  assert.equal("at" in textCard("Song", lines, [undefined, undefined], ar).lines[0], false);
+});
+
+test("a kept text reads its lines' timing back, and one from before timing reads as untimed (0.844)", () => {
+  const text = draftFrom("Song", "البيت كبير\nالبيت صغير", [], ar);
+  const keep = (/** @type {any} */ t) => readKept(JSON.stringify({ handle: "t-1", rows: [], mode: "text", text: t }), "t-1");
+  const timed = { ...text, lines: [{ ...text.lines[0], at: [5, "x", -1, 5] }, text.lines[1]] };
+  const back = keep(timed);
+  assert.deepEqual(back && back.text && back.text.lines[0].at, [5]);
+  assert.equal(back && back.text && "at" in back.text.lines[1], false);
+  const before = keep(text);
+  assert.deepEqual(before && before.text, text);
+});

@@ -4036,6 +4036,19 @@ async function handle(req) {
                     .slice(0, 24);
                   return holes.length ? { holes } : {};
                 })(),
+                /* When the line is sung (0.844): seconds into the text's
+                   song, on a text that has one. Numbers 0 to 3600 to a
+                   tenth, once each, in order, at most 24 — a chorus is
+                   one line sung several times. None, no key. */
+                ...(() => {
+                  if (!isText(card) || songKept(card.song) === undefined || !Array.isArray(ln.at)) return {};
+                  const at = [...new Set(ln.at
+                    .filter((/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 3600)
+                    .map((/** @type {number} */ n) => Math.round(n * 10) / 10))]
+                    .sort((a, b) => a - b)
+                    .slice(0, 24);
+                  return at.length ? { at } : {};
+                })(),
               }))
             : [],
         };
