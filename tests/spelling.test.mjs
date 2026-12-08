@@ -70,6 +70,24 @@ test("a gap sits after the harakat, and on the right side of a space", () => {
   assert.equal(show(mark(ar, "مدرة", "مدرسة ").yours), "مدر[_]ة");
 });
 
+test("a gap carries the letters left out, bare, to be drawn in their place", () => {
+  /* The report from 0.833: تاكل written without its alif. The slot holds
+     the alif itself, so the screen can show what is missing, not only
+     where (0.834). */
+  const gapsOf = (/** @type {import("../src/spelling.ts").Run[]} */ runs) =>
+    runs.filter((r) => r.gap).map((r) => r.text);
+  const m = mark(ar, "مش لازم تكل كلشي", "مِش لازِم تاكُل كُلْشي");
+  assert.equal(show(m.yours), "مش لازم ت[_]كل كلشي");
+  assert.deepEqual(gapsOf(m.yours), ["ا"]);
+  /* Two letters left out together are one gap holding both, in order. */
+  assert.deepEqual(gapsOf(mark(ar, "مدة", "مدرسة").yours), ["رس"]);
+  /* Without the harakat the answer has on them. */
+  assert.deepEqual(gapsOf(mark(ar, "كتب", "كِتَاب").yours), ["ا"]);
+  /* At either end, and a last letter at the end of its own word. */
+  assert.deepEqual(gapsOf(mark(ar, "تاب", "كتاب").yours), ["ك"]);
+  assert.deepEqual(gapsOf(mark(ar, "مرحب صديقي", "مرحبا صديقي").yours), ["ا"]);
+});
+
 test("the screen the owner reported: wrong letters marked, missing ones gapped", () => {
   const m = mark(ar, "جمغية لحقوق الانسن", "جمعية لحقوق الإنسان");
   /* ا for إ is a wrong letter here, where hamza is not set aside. */

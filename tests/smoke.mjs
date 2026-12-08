@@ -9827,7 +9827,7 @@ const openPronounTables = async () => {
     !!nudge && !/phrase means/.test(nudge.getAttribute("aria-label") || ""),
     nudge ? nudge.getAttribute("aria-label") || "" : "(no hint button)");
   /* Answered: the phrase is whole again, and what it means stays where it
-     was, under it — not moved down under the verdict (0.834). */
+     was, under it — not moved down under the verdict (0.835). */
   click(buttonNamed(/^I don't know$/));
   await sleep(200);
   if (!document.querySelector('[data-el="verdict"]')) {
@@ -13101,7 +13101,7 @@ const openPronounTables = async () => {
       clued.clue !== "" && meanings.some((m) => clued.clue.includes(m)),
     JSON.stringify(clued));
   /* Under the sentence once answered, and not again under the verdict
-     (0.834): the line used to move down there, which the owner found
+     (0.835): the line used to move down there, which the owner found
      unnecessary. */
   check("choosing a missing word keeps the sentence's meaning back, then shows it under the sentence, not under the verdict",
     /Which word is missing/.test(chosenMeant.instruction) && chosenMeant.before === "" &&

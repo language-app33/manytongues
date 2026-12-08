@@ -10097,12 +10097,15 @@ function Spelt({ runs, lang, name, className }: {
     >
       {runs.map((run, i) =>
         run.gap ? (
-          /* Where letters of the answer were left out: a slot the width of
-             a narrow letter, marked as a wrong letter is. Joiners either
-             side keep the letters round it in their joined shapes, so the
-             word still reads as one word with something missing from it. */
-          <mark className="at-spellwrong at-spellgap" key={i} aria-label="missing letter" title="Missing letter">
-            {"\u200d\u2002\u200d"}
+          /* Where letters of the answer were left out: the letters
+             themselves, faint and underlined, in the place they belong
+             (0.834). They used to be an empty slot, a solid block the
+             height of the line that learners took for a stuck cursor and
+             that said where but not what. Drawn in the same paragraph as
+             the rest, so the browser shapes them with the letters either
+             side and the word reads as the word it should have been. */
+          <mark className="at-spellgap" key={i} title="Missing letter">
+            {run.text || "\u2002"}
           </mark>
         ) : run.wrong ? (
           <mark className="at-spellwrong" key={i}>
@@ -16024,7 +16027,7 @@ export default function ArabicTrainer() {
      the sentence says is known (0.447). Said under the sentence, where it
      was while answering, and not again under the verdict: it used to move
      down there once answered, and the owner found the line jumping from
-     top to bottom unnecessary (0.834). Only where the teacher wrote the
+     top to bottom unnecessary (0.835). Only where the teacher wrote the
      English. */
   const gapMeaning = !spec || spec.promptField !== "gap"
     ? ""
@@ -18148,7 +18151,7 @@ export default function ArabicTrainer() {
                         for: "I want to understand the news in Arabic" over
                         a gap all but names the word. Once answered, the
                         phrase's English is up here then too, where it
-                        stays (0.834) — see gapMeaning. */}
+                        stays (0.835) — see gapMeaning. */}
                     {/* One meaning, the first written (0.825). Every
                         English a teacher accepts for the phrase, run
                         together with dots, read as three sentences over a
