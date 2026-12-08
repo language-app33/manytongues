@@ -10,6 +10,7 @@
  * pasted list becomes rows, and what a new deck is called.
  */
 import type { Lang } from "./types.ts";
+import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { dimValues, inScript } from "./languages.ts";
 import { storedDescription } from "./description.ts";
 import { MAX_IMAGES } from "./images.ts";
@@ -151,7 +152,35 @@ export function nextDeckTitle(existingTitles: string[]): string {
 export const KEPT_PREFIX = "arabic-trainer:add-cards:";
 export const keptKey = (org: string, target: string, trial = ""): string => `${KEPT_PREFIX}${org || "main"}:${target}${trial}`;
 
-export type KeptList = { handle: string; rows: Row[]; title?: string };
+export type KeptList = { handle: string; rows: Row[]; title?: string; text?: TextDraft; mode?: "list" | "text" };
+
+/*
+ * A text being checked, read back (0.840): every field of the shape it was
+ * written in, or nothing. A draft half the right shape would put a line
+ * with no words, or a word with no count, on the check screen, so anything
+ * wrong in it drops the whole draft and the teacher pastes again.
+ */
+function readDraft(v: unknown): TextDraft | null {
+  const d = v as Record<string, any>;
+  if (!d || typeof d !== "object") return null;
+  const isStr = (x: unknown) => typeof x === "string";
+  const isNum = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  const optStr = (x: unknown) => x === undefined || isStr(x);
+  if (!isStr(d.name) || !isStr(d.raw) || !Array.isArray(d.lines) || !Array.isArray(d.words)) return null;
+  if (d.texts !== undefined && !(Array.isArray(d.texts) && d.texts.every((t: unknown) => t === null || isStr(t)))) return null;
+  const lineOk = (l: any) => l && typeof l === "object" && isStr(l.id) && isStr(l.ar) && isStr(l.en) && isStr(l.lat) &&
+    isNum(l.times) && Array.isArray(l.holes) && l.holes.every(isNum) && optStr(l.saved);
+  const wordOk = (w: any) => w && typeof w === "object" && isStr(w.id) && isStr(w.ar) && isStr(w.seen) && isStr(w.en) &&
+    isStr(w.lat) && isNum(w.count) && typeof w.off === "boolean" && optStr(w.saved);
+  if (!d.lines.every(lineOk) || !d.words.every(wordOk)) return null;
+  const lines: DraftLine[] = d.lines.map((l: any) => ({
+    id: l.id, ar: l.ar, en: l.en, lat: l.lat, times: l.times, holes: l.holes.slice(), ...(l.saved ? { saved: l.saved } : {}),
+  }));
+  const words: DraftWord[] = d.words.map((w: any) => ({
+    id: w.id, ar: w.ar, seen: w.seen, en: w.en, lat: w.lat, count: w.count, off: w.off, ...(w.saved ? { saved: w.saved } : {}),
+  }));
+  return { name: d.name, raw: d.raw, lines, words, ...(d.texts ? { texts: d.texts.map((t: unknown) => (isStr(t) ? t : "")) } : {}) };
+}
 
 /** A kept list read back: only the signed-in person's, and only rows of the right shape. */
 export function readKept(raw: string | null, handle: string): KeptList | null {
@@ -169,7 +198,14 @@ export function readKept(raw: string | null, handle: string): KeptList | null {
   const rows: Row[] = held.rows
     .filter((r: any) => r && typeof r === "object")
     .map((r: any) => ({ id: str(r.id) || blankRow().id, ar: str(r.ar), en: str(r.en), desc: str(r.desc), lat: str(r.lat), images: list(r.images), clips: list(r.clips) }));
-  return { handle, rows, ...(typeof held.title === "string" ? { title: held.title } : {}) };
+  const text = held.text !== undefined ? readDraft(held.text) : null;
+  return {
+    handle,
+    rows,
+    ...(typeof held.title === "string" ? { title: held.title } : {}),
+    ...(text ? { text } : {}),
+    ...(held.mode === "text" || held.mode === "list" ? { mode: held.mode } : {}),
+  };
 }
 
 /** Whether a list holds anything worth keeping. */

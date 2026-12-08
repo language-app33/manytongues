@@ -672,6 +672,16 @@ export interface Lang {
   /** Other ways of writing a sentence that are marked right, for the
    *  teacher's lists — see alsoAcceptedInAt. */
   alsoAccepted?: (ar: string, meaning?: string | null) => string[];
+  /** The article this language glues to a word, as it is written, for a line of help. */
+  article?: string;
+  /** The word without its article, where it is one word and begins with one; null otherwise. */
+  plainWord?: (word: string) => string | null;
+  /**
+   * The dictionary word guessed for a word found in a text, where a piece
+   * ending in the article can be peeled from its front; null otherwise.
+   * See textWordOf in src/text-cards.ts.
+   */
+  textWord?: (token: string) => string | null;
   /**
    * One character, folded the way this language's marking folds it when it
    * is deciding whether two spellings are the same word.
@@ -1256,7 +1266,7 @@ export type Card = {
    */
   together?: boolean;
   uses?: string[];
-  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review })[];
+  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review; /** A text's words hidden in its exercise with holes (0.841). */ holes?: number[] })[];
   speakers?: string[];
   you?: number | null;
   /** A text, where the scene is one; absent (or, on its way to the server,
@@ -1422,6 +1432,25 @@ export interface AdminOverview {
  * How one exercise type on one card is going. States that have never been
  * answered are not stored, so every field here is present once it exists.
  */
+/**
+ * One level's record of right answers, shared by its exercises (0.833).
+ * See `stepTally` in the scheduler for how an answer moves it.
+ */
+export interface LevelTally {
+  /** The level this is the tally of. */
+  l: number;
+  /** Right answers since the count last started. */
+  n: number;
+  /** The exercises answered right at least once since then. */
+  seen: string[];
+  /** The last answer on the level was wrong: one more starts the count again. */
+  miss: number;
+  /** The level is done: `n` has reached what it needs and every exercise is in `seen`. */
+  ok: boolean;
+  /** When it was written, which decides between two copies. */
+  at: Millis;
+}
+
 export interface ExerciseState {
   /** "new" | "learning" | "review" | "relearning". */
   phase: string;
@@ -1469,6 +1498,18 @@ export interface ExerciseState {
    * always going to be.
    */
   passes?: number;
+  /**
+   * Where this question's level stands, as one tally over every exercise on
+   * it (0.833). Copied onto each exercise of the level whenever one of them
+   * is answered, so any one record can say whether the level is done; read
+   * by `solid` in the scheduler, and kept by the freshest `at` when two
+   * devices disagree (see `levelTallyOf` and the merge in sync.ts).
+   *
+   * Absent on a document written before it existed: the level is then read
+   * by the old rule, two right running on every exercise, until one of its
+   * exercises is next answered, when the tally is seeded from `hist`.
+   */
+  lv?: LevelTally;
   /**
    * On a text's own question about its sentences: that its progress has
    * been handed down to each sentence, which is asked in its own right
@@ -1659,6 +1700,8 @@ export type Line = Form & {
   /** Which member of the scene's cast each of its blanks plays, where one
       plays somebody other than the member named after it — see cast.ts. */
   roles?: Record<string, string>;
+  /** A text's words its teacher chose to hide, as positions in the line (0.841) — see holesOf. */
+  holes?: number[];
 };
 
 /**
@@ -1983,7 +2026,36 @@ export interface Feedback {
   context?: FeedbackContext;
   /** The browser's own description of itself. */
   device?: string;
+  /** How many screenshots came with it (0.838), each fetched on its own. */
+  shots?: number;
+  /** What the app said about where it came from (0.838). */
+  details?: ReportDetails;
   at: Millis;
+}
+
+/**
+ * What the app says about where a report came from (0.838), each as plain
+ * lines written on the sender's device and absent where there was nothing
+ * to say. Read in the copied text and by the App admin only, never on the
+ * tiles a space admin works through (the owner's 15a).
+ *
+ *   phone     screen size, installed or not, online or not, the phone's
+ *             language (card reports; feedback has these in its context)
+ *   local     the time on their phone and its time zone
+ *   steps     the last screens they went through, with times
+ *   errors    the app's own hidden errors of the last quarter of an hour
+ *   saved     when their work last reached the server, and what is waiting
+ *   settings  the settings that change what is shown
+ *   history   how the reported card had gone for them (card reports)
+ */
+export interface ReportDetails {
+  phone?: string;
+  local?: string;
+  steps?: string;
+  errors?: string;
+  saved?: string;
+  settings?: string;
+  history?: string;
 }
 
 export interface FeedbackContext {
@@ -2118,6 +2190,12 @@ export interface Flag {
   nouns?: string;
   /** Which build of the app they were on: release, then commit. */
   release?: string;
+  /** How many screenshots came with it (0.838), each fetched on its own. */
+  shots?: number;
+  /** What the app said about where it came from (0.838). */
+  details?: ReportDetails;
+  /** The browser's own description of itself (0.838). */
+  device?: string;
   /** Added when the report is read, never stored. */
   cardState?: CardState;
 }

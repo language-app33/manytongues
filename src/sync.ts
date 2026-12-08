@@ -93,6 +93,20 @@ function mergeStates(
     else if (!b) s[t] = a;
     else s[t] = (a.updated || 0) >= (b.updated || 0) ? a : b;
   }
+  /* And each level's tally (0.833), which every exercise of the level
+     carries a copy of: the freshest copy either side holds goes on all of
+     them, so a level is not done on one record and undone on the next
+     because two devices answered different exercises of it. */
+  const freshest = new Map<number, NonNullable<ExerciseState["lv"]>>();
+  for (const st of [...Object.values(sa), ...Object.values(sb)]) {
+    const lv = live(st)?.lv;
+    if (lv && (lv.at || 0) > (freshest.get(lv.l)?.at || 0)) freshest.set(lv.l, lv);
+  }
+  for (const t of Object.keys(s)) {
+    const lv = s[t].lv;
+    const best = lv && freshest.get(lv.l);
+    if (best && best !== lv && (best.at || 0) > (lv.at || 0)) s[t] = { ...s[t], lv: best };
+  }
   return s;
 }
 

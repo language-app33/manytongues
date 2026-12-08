@@ -53,7 +53,7 @@ test("a new text is asked about its sentences, each met before its first questio
   const got = buildSession({ items, settings, inModule: anyModule });
   const asked = got.exercises.filter((/** @type {any} */ e) => e.id === "T");
   assert.ok(asked.length > 0, "the text is dealt");
-  assert.ok(asked.every((/** @type {any} */ e) => e.subId && e.subId !== "T"), "every question is about a sentence");
+  assert.ok(asked.slice(1).every((/** @type {any} */ e) => e.subId && e.subId !== "T"), "every question after the whole-text read-through is about a sentence");
   assert.ok(!asked.some((/** @type {any} */ e) => e.type === "dlgwhole"), "the whole text waits for its sentences");
   /* Each sentence is introduced once, just before its first question. */
   const seen = new Set();
@@ -64,7 +64,30 @@ test("a new text is asked about its sentences, each met before its first questio
     const before = asked[i - 1];
     assert.ok(before && before.type === "dlgread" && before.subId === e.subId, `${e.subId} is met before it is asked`);
   });
-  assert.equal(asked.filter((/** @type {any} */ e) => e.type === "dlgread" && !e.subId).length, 0, "no whole-text introduction");
+  /* Since 0.840 the whole text is read once, with its meaning, before its
+     first sentence (the owner's 9b, stage one). */
+  const whole = asked.filter((/** @type {any} */ e) => e.type === "dlgread" && !e.subId);
+  assert.equal(whole.length, 1, "one whole-text introduction");
+  assert.equal(asked[0], whole[0], "and it comes first");
+});
+
+test("a text nobody has met is read whole first, then its sentence; one with progress is not (0.840)", () => {
+  const items = [text()];
+  installIndexes(items, settings);
+  const got = buildSession({ items, settings, inModule: anyModule });
+  const asked = got.exercises.filter((/** @type {any} */ e) => e.id === "T");
+  assert.ok(asked.length >= 3, `${asked.length} questions`);
+  assert.equal(asked[0].type, "dlgread");
+  assert.equal(asked[0].subId, null, "the whole text first");
+  assert.equal(asked[1].type, "dlgread");
+  assert.ok(asked[1].subId, "then the sentence's own read-through");
+
+  const met = [text({}, (i) => (i === 1 ? { sen2en: solidState() } : {}))];
+  installIndexes(met, settings);
+  const again = buildSession({ items: met, settings, inModule: anyModule });
+  const asked2 = again.exercises.filter((/** @type {any} */ e) => e.id === "T");
+  assert.ok(asked2.length > 0, "still dealt");
+  assert.equal(asked2.filter((/** @type {any} */ e) => e.type === "dlgread" && !e.subId).length, 0, "no whole-text read-through once a sentence has been asked");
 });
 
 test("the whole text is read through once every sentence is cleared", () => {

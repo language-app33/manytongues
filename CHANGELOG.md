@@ -8,6 +8,290 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.842 — 8 December 2026
+
+**A verb's English says who.**
+
+For learners:
+
+- Asked to write a verb form in English and shown the answer, it now
+  reads with its person: "They like", where it read "Like" with "they" in
+  green under it. The green line stays only for what the English does not
+  already say, such as "masculine" under "You like", or a tense.
+- Where one Arabic spelling is two people (بتحب is "she likes" and "you
+  like"), both are shown, one under the other, since either is marked
+  right.
+- Asked the other way round, writing the Arabic for a verb form, the
+  English question already read "They like" (since 0.829). The green line
+  under it no longer repeats the person it names.
+- Nothing changes in what is marked right: "they like" and "like" were
+  both accepted already.
+
+To check by hand, on beta:
+
+- Miss a "Write in English" question on a verb form, and one on a form
+  spelt like another person's, and read the answer underneath. Not
+  reached here on an emulated phone: a fresh account is not dealt that
+  question on a verb, so this one needs a real session.
+
+## 0.841 — 8 December 2026
+
+**The whole text, with words missing.**
+
+For teachers:
+
+- On the check screen of a pasted text, and on a text's card in the
+  editor, the words of each line can be tapped to hide them. Tap none and
+  nothing changes: the exercise is not asked of that text.
+- Changing a line's words clears the words hidden in it, since they may
+  no longer be there.
+- Two new switches on a course's Exercises tab: the whole text with the
+  missing words chosen from tiles, and the same typed.
+
+For learners:
+
+- Once a text's sentences are known, the whole text comes back with some
+  of those words missing. They are put back from tiles: a third of them
+  the first time, two thirds the next, then all of them. Later, all of
+  them are typed, one after another.
+- After the answer, the whole text is shown with every word in its place;
+  a word put back wrong is marked, with what was given struck through
+  beside it.
+
+To check by hand, on beta:
+
+- On a phone, type the missing words of an Arabic text: the box stays in
+  view above the keyboard. Checked here on an emulated phone only.
+- Hide words in a text, then edit one of its lines on the text's card: the
+  words hidden in that line are cleared, the others stay.
+
+## 0.840 — 8 December 2026
+
+**Paste a song or a text and get its cards.**
+
+For teachers:
+
+- Add cards has a second tab, A text. Give the text a name, paste it (a
+  song, a story, a dialogue written as prose) and press Check.
+- The app cuts it into lines, one sentence or one line of the song each,
+  and lists the words in it that you do not have a card for yet, the most
+  repeated first, each without its article and showing the form found in
+  the text.
+- On the check screen you write what each line and each new word means,
+  and can join two lines, split one, remove one, strike out a word you do
+  not want a card for, or keep a word as it is written. A word that looks
+  like a card you already have is pointed out.
+- Publish makes, in the module you opened Add cards from: a card for each
+  new word, a sentence card for each line, and the text itself, whose
+  lines are those sentence cards. Nothing is visible to students until
+  you press Publish, and what you have written is kept on this device if
+  you go back or close the page.
+- A text longer than 12 lines is saved as several texts ("… (1 of 2)", "… (2 of 2)"),
+  split evenly. A line repeated in a song (a chorus) is kept once, with
+  how many times it comes.
+
+For learners:
+
+- A new text is first shown whole, with what it means, before its first
+  sentence is asked.
+
+To check by hand, on beta:
+
+- Paste a text from a real phone, with its own keyboard and paste menu:
+  the emulated phone used here did not cover that.
+- Paste a long song (15 lines or more): it becomes two texts, and the
+  chorus is there once.
+- As a student, open a new text: the whole text comes first, with its
+  meaning, then its sentences.
+
+## 0.839 — 8 December 2026
+
+**A word is the same word with or without its article.**
+
+For teachers:
+
+- Typing a new word with the article in front (الكتاب, הספר) offers to
+  save it without, on Add cards and on a new card. Cards hold the plain
+  word; the app still knows it with the article in a sentence. "Keep" saves
+  it as typed, for a name such as Jerusalem that keeps its article. Nothing
+  is changed unless you press one of the two.
+- A word you already have is pointed out ("This looks like a card you
+  already have") even when one of the two has the article, on a new card,
+  on Add cards, and when importing a file. It never stops you saving.
+- Your existing cards are not changed.
+
+For learners:
+
+- On a word card, typing the word with the article when the card has it
+  without (or the other way round) is marked right, with one line saying
+  how the card has it. Sentences, phrases and scenes are marked as before.
+
+To check by hand, on beta:
+
+- On Add cards, type الكتاب as a word: the offer to save it as كتاب
+  appears under the box, and both buttons do what they say.
+- As a learner, answer a word card كتاب by typing الكتاب: it is right, and
+  the line under the verdict shows كتاب.
+- Type الكتاب in a sentence's answer where the sentence has كتاب: still
+  marked as before.
+## 0.838 — 8 December 2026
+
+**Reports and feedback can carry screenshots, and every report now says
+much more about where it came from.**
+
+For learners:
+
+- Flag a problem and Share feedback have an "Add a screenshot" button. It
+  opens your phone's photos: take the screenshot first with your phone's
+  own buttons, then add it. Up to three on one report, each with a cross
+  to take it off again.
+- A report sent with no connection keeps its screenshots and sends them
+  with it when the connection returns.
+- Fixed: a problem reported with no connection used to reach whoever reads
+  reports two or three times over once the connection came back. It now
+  arrives once.
+
+For whoever reads reports (space admins and the App admin):
+
+- A report's screenshots show as small pictures on it; tap one to see it
+  full size. Dismissing a report deletes its screenshots too.
+- Copying reports now copies their screenshots at the same time, as one
+  picture with each screenshot numbered, and the text says which numbers
+  belong to which report. The picture holds up to 12; any more are left
+  in the app, and the text says so. Where a browser won't copy a picture
+  along with the text, the text alone is copied and the app says so.
+- Each copied report now also says, in plain lines: the phone, the time
+  and time zone on it, the last screens the person went through, any
+  errors the app hit behind the scenes in the quarter of an hour before,
+  when their work last reached the server and what was waiting to send,
+  the settings in force, and for a card report how that card had gone for
+  them (its level, how many times asked, the last few answers). These are
+  in the copied text only; the report tiles look as they did.
+
+To check by hand: on a phone, adding a screenshot from the photos, and
+pasting a copied report into the chat — whether both the text and the
+picture arrive from one paste.
+
+## 0.837 — 8 December 2026
+
+**The end of a session now says what you just achieved, not only where
+your cards have got to.**
+
+For learners:
+
+- The line under your score now starts with the good news, for example
+  "6 moved forward, 1 learnt.", then a short version of what it used to
+  say ("2 to try again soon."). It is never more than two lines. The
+  separate "What moved" heading is gone. When no card moved, the line
+  under the score is the same as before.
+- A card that moved up a level says what you just did and what comes
+  next: "key — got the meaning ✓ · next: spotting it". Before, it said
+  only the level it had reached ("up to telling it apart from other
+  words"), which reads like a to-do rather than a win.
+- A learnt card says "learnt. It will only come back now and then.", and
+  a card that has passed every level says "every level passed. A few
+  reviews and it is learnt." instead of the bare word "cleared".
+- Every card in the list has its little level bar beside it, as on its
+  own Progress, with the steps it gained in this session lit in gold.
+
+Trade-off: "spotted it every time" is the wording chosen, though one
+wrong answer on a level is forgiven, so it can be generous by one.
+
+To check by hand: on a phone, that the line under the score stays within
+two lines and that the bars line up with the card names.
+## 0.836 — 8 December 2026
+
+**A number is only practised with a noun the learner has actually
+learnt.**
+
+For learners:
+
+- Some numbers are practised as a small phrase with a noun, such as
+  "three fish". The app is meant to pick only nouns you have already
+  learnt, in the shape that number needs, but a noun you had never been
+  given at all counted as learnt. So you could be asked to count fish
+  without ever having met the word. Now only nouns you have and have
+  learnt are used, both for these phrases and for the "count these
+  things" questions. If you have not learnt any noun yet, those questions
+  wait until you have. Telling the time is not affected. (Reported by a
+  learner: "I never learnt fish".)
+
+## 0.835 — 8 December 2026
+
+**"Which word is missing?" keeps the English where it was once answered.**
+
+For learners:
+
+- Once answered, the sentence's English stays under the sentence at the
+  top, where it was while you chose. Before, it disappeared from there and
+  turned up again under "Correct!", so the line jumped from top to bottom.
+  Nothing is written under the verdict now but what it says about your
+  answer, so a right answer gets the big "Correct!" the other questions
+  get.
+- The same for "Fill the gap", where you type the word, and for a word
+  missing from a sentence of a text or conversation. Where the English was
+  not up while answering (behind the hint, or choosing a word from a
+  text), it appears under the sentence once answered.
+- In a course that keeps the English behind a tap, "Show the meaning" is
+  now under the sentence rather than under the verdict.
+
+Left as it is, as decided: the person or form under the sentence
+("feminine", "you · feminine"), shown when the card's other form is among
+the choices.
+
+To check by hand, on beta: answer a "Which word is missing?" question in a
+phrase and in a text. The English should stay under the sentence, and
+nothing should appear under "Correct!" but Learn more.
+
+## 0.834 — 8 December 2026
+
+**A letter left out of an answer is now shown as that letter, faintly, in
+its place.**
+
+For learners:
+
+- When an answer is nearly right but a letter is missing, the screen used
+  to draw a solid rose block where the letter belonged. It looked like a
+  stuck cursor, hid the join in the word, and did not say which letter was
+  missing. Now the missing letter itself appears there, in faint rose and
+  underlined, so the word reads as it should have been written and you can
+  see at once what you left out. Several letters missing together show
+  together. The vowel marks are left off, since only the letter was missed.
+  (Reported by a learner on تاكل written as تكل.)
+
+## 0.833 — 8 December 2026
+
+**Cards move up a level sooner, are asked what they are learning rather
+than what they already know, and a finished module says so.**
+
+For learners:
+
+- A card now moves up a level after four right answers on that level, on
+  any of its exercises, as long as each way of asking has been answered
+  right at least once. A level with only one way of asking needs two. One
+  wrong answer is forgiven; two in a row start the count again. Before,
+  every single exercise had to be right twice in a row, which kept a card
+  on the same level for many sessions.
+- Once a card moves up, it is no longer asked the levels it has passed.
+  Both of its questions in a session go to the level it is working on. So a
+  word whose meaning you know is no longer shown on its own to ask what it
+  means; you meet it among the choices and in the matching grids instead.
+- When everything in what you are about to practise is cleared or learnt
+  and nothing is due, the app says "All caught up", tells you when the
+  next review is, and offers the next unit (or all your cards) where that
+  would count, or to practise anyway. Practising early doesn't move any
+  card on.
+- Progress you already have is kept: a level you had finished stays
+  finished.
+- A card you mark "Practise this first" is always the first question of
+  your next session. With cards working the same level it could be moved
+  further in to keep two questions of the same kind apart.
+- A card's Progress note now gives the new rule for moving up a level.
+
+To check by hand: on a phone, the "All caught up" message and its
+buttons, and that a card on level 2 or above no longer gets level 1
+questions.
+
 ## 0.832 — 7 December 2026
 
 **The end-of-session list names each card by one answer, not all of them.**

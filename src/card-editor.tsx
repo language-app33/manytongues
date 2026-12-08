@@ -46,8 +46,10 @@ import {
   saysAboutPersons,
   untoldMeanings,
   hasMarks,
+  hasArticle,
+  plainWordOf,
 } from "./languages.ts";
-import { CONVERSATION, MAX_SPEAKERS, TEXT, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
+import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
@@ -6772,7 +6774,16 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      save, which clears one an older card still holds. */
   const [title, setTitle] = useState(String((card && leadOf(card).en) || ""));
   const [recordingLine, setRecordingLine] = useState<number | null>(null);
-  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => (j === i ? next : l)));
+  /* A line whose words change loses the words it hid (0.841): they were
+     places in the old words. */
+  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => {
+    if (j !== i) return l;
+    if (next && Array.isArray(next.holes) && String(next.ar || "") !== String(l.ar || "")) {
+      const { holes: _gone, ...rest } = next;
+      return rest;
+    }
+    return next;
+  }));
   const written = writtenLines(lines);
   /* Which side of the page a turn is written on, as the class that puts it
      there — empty for a scene of three or four, which stays a list. Asked
@@ -8328,10 +8339,53 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
       )}
 
       {text && <SentenceCheck lang={lang} text={l.ar} cards={allCards} selfId={selfId} />}
+      {/* The words this sentence hides in the whole text with holes
+          (0.841). They belong to the line, picked or typed. */}
+      {text && String(l.ar || "").trim() && (
+        <HoleWords text={String(l.ar || "")} holes={Array.isArray(l.holes) ? l.holes : []} lang={lang}
+          onChange={(holes) => setLine(i, { ...l, holes })} />
+      )}
 
       <CastChoice talk={talk} index={i} line={l} />
     </div>
     </>
+  );
+}
+
+/*
+ * The words of a text's sentence a teacher taps to hide in the whole text
+ * with holes (0.841, the owner's 17d): one chip per word with a letter in
+ * it, pressed or not. None pressed and the text is not asked that way.
+ * Shown on a text's sentence in the editor and on Add cards' text check.
+ */
+export function HoleWords({ text, holes, lang, onChange }: {
+  text: string;
+  holes: number[];
+  lang: Lang;
+  onChange: (holes: number[]) => void;
+}) {
+  const locked = useContext(Locked);
+  const words = gapTokens(text);
+  if (!words.some((t) => /\p{L}/u.test(t.word))) return null;
+  const on = new Set(holes);
+  const flip = (k: number) =>
+    onChange(on.has(k) ? holes.filter((x) => x !== k) : holes.concat([k]).sort((a, b) => a - b));
+  return (
+    <div className="at-holewords">
+      <p className="at-label">Words to hide in the last exercise</p>
+      <div className="at-holewordlist" lang={lang.id} dir={lang.direction}>
+        {words.map((t, k) =>
+          /\p{L}/u.test(t.word) ? (
+            <button type="button" key={k} className={`at-holeword${on.has(k) ? " on" : ""}`} data-el="text-hole-word"
+              aria-pressed={on.has(k)} disabled={locked}
+              style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
+              onClick={() => flip(k)}>
+              {t.word}
+            </button>
+          ) : null,
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -11889,7 +11943,7 @@ function CarryAsk({ cards, changes, lang, modules, onAnswer, onCancel }: {
  * it stays away for that card; a word or meaning that comes to match a
  * different card brings it back for that one.
  */
-function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
+export function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
   cards: Card[];
   lang: Lang;
   modules: Module[];
@@ -11911,6 +11965,40 @@ function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
           ) : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+/*
+ * A new word typed with its article in front (0.839, the owner's 11a and
+ * 12a): offered without it, never changed without a press. Cards hold the
+ * plain word, and the app still finds it with the article in a sentence and
+ * marks it right with the article in an answer. A name such as Jerusalem
+ * keeps its article, so Keep is always there. Shown in the card editor and
+ * under a row of Add cards.
+ */
+export function PlainOffer({ word, lang, onPlain, onKeep }: {
+  word: string;
+  lang: Lang;
+  onPlain: (plain: string) => void;
+  onKeep: () => void;
+}) {
+  if (!hasArticle(word, lang)) return null;
+  const plain = plainWordOf(word, lang);
+  const typed = String(word || "").trim();
+  const script = (text: string) => (
+    <span dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{text}</span>
+  );
+  return (
+    <div className="at-plainoffer" data-el="plain-offer" role="status">
+      <b>Save it as {script(plain)}?</b>
+      <p>
+        Cards hold the plain word. The app still knows it with {script(lang.article || "")} in front.
+      </p>
+      <div className="at-plainofferacts">
+        <Button size="sm" variant="ghost" onClick={onKeep}>Keep {script(typed)}</Button>
+        <Button size="sm" onClick={() => onPlain(plain)}>Save as {script(plain)}</Button>
+      </div>
     </div>
   );
 }
@@ -12326,7 +12414,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   const [peek, setPeek] = useState<Card | null>(null);
   const leadNow = (word.forms[0] || {}) as Record<string, any>;
   const alike = useMemo(
-    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any)),
+    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any, (w) => plainWordOf(w, lang))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allCards, stored, locked, shape, selfId, lang.id, leadNow.ar, leadNow.en],
   ).filter((c) => !waved.includes(c.id));
@@ -12337,6 +12425,18 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       modules={modules || []}
       onOpen={setPeek}
       onDismiss={() => setWaved((x) => x.concat(alike.map((c) => c.id)))}
+    />
+  ) : null;
+  /* A new word typed with its article (0.839): offered without it, under
+     the same conditions as the note above, and only on a word. Keep puts
+     it away for this editing. */
+  const [keepWhole, setKeepWhole] = useState(false);
+  const plainOffer = !stored && !locked && shape === "word" && !keepWhole && hasArticle(String(leadNow.ar || ""), lang) ? (
+    <PlainOffer
+      word={String(leadNow.ar || "")}
+      lang={lang}
+      onPlain={(plain) => word.setForm(0, { ...(word.forms[0] || {}), ar: plain } as any)}
+      onKeep={() => setKeepWhole(true)}
     />
   ) : null;
   /* The card as a save would write it — a basic card cut down to its word. */
@@ -12573,6 +12673,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onPick={(next) => reshape(next, true)}
               dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
             />
+            {advanced ? plainOffer : null}
             {advanced ? looksLike : null}
             <div className="at-mt5">
             {layout === "scene" ? (
@@ -12761,7 +12862,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
-              afterWord={advanced ? null : looksLike}
+              afterWord={advanced ? null : <>{plainOffer}{looksLike}</>}
               onMarksNotNeeded={locked && shape === "word" && onMarksNotNeeded ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}

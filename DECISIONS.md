@@ -11422,3 +11422,287 @@ while away, and on it the flag kinds with `fixes` or `lifts` are left out,
 since they could change only the screen and not what was saved. 0.771's
 alternative, marking on return, is still not taken, for the reason given
 there: a page killed in the background never returns.
+
+## A level is a count of right answers, and a card is asked its working level (0.833)
+
+The owner reported getting the same cards, and the same exercises, over and
+over on a 36-card module. The cause was two rules together: a level opened
+only on two right running on *every* exercise of it, and a card is asked two
+questions a session, so a level of three exercises took three sessions at
+the least; and a card was asked any open exercise, so passed levels, due
+again a day later, took about one place in five. Decided on a decision page
+(1c, 2b, 3b, 4a, 5b, 6b) after a simulation on the pace harness, with the
+rule patched into a scratch copy of the app:
+
+- **1c, 2b, 5b — the count.** Four right on the level, any exercises, every
+  exercise right at least once; two per exercise where the level has fewer
+  than two (`rightsFor`), so no level asks more than the old rule did.
+  Without 5b, words without recordings (whose levels hold one or two
+  exercises, and the top level always one) climbed no faster than before
+  and fewer were learnt in a month (10 against 16 for a typical learner).
+  With it, recorded words cleared in about 8 days instead of 14, and a
+  struggling learner cleared one and a half to three times as many.
+- **3b — misses.** One forgiven, two running on the level start the count,
+  the line `missedTwice` draws elsewhere.
+- **4a — the working level only.** Narrowed in the app's `openTypes`, the
+  door `atItsTop` already narrowed for the top level, so dealing, due dates,
+  counts of what is waiting and spare grid tiles narrow together. A level
+  passed therefore only comes back where an answer on it is marked anyway —
+  as another card's grid tile — and two misses there start its count again.
+  Get started, which asks recognition only, has nothing to ask a card past
+  its first two levels. The working level is the highest one with a
+  question that can be put now (`fillableAt`): a sentence whose blanks have
+  no words ready at its new level is asked the level under it rather than
+  nothing, which the first build got wrong and the smoke walks caught. And a
+  word whose meaning is known is no longer put on the prompt by itself,
+  since only its first level does that; its bare spelling is still met in
+  the choices and the grids, and the smoke walk of reading without harakat
+  checks that instead where no prompt comes up.
+- **6b — all caught up.** At ten sessions a day the module was learnt by
+  day five under either rule, and every session after was the same 36
+  cards, nearly all "write it from its English", moving nothing. A session
+  whose pool is all Cleared or Learnt and none due now asks first, offering
+  the next path unit (or every card) where that would count, and "Practise
+  anyway".
+
+**Where the tally lives.** On every exercise record of the level (`lv`),
+not on the form, because `solid(state)` is what every reader of the ladder
+calls with one record in hand, and the merge is per record. The copies are
+kept in step by `withTally` on each answer and by the merge, which hands
+the freshest copy (by `at`) to every record of its level. A record without
+one is read by the old rule, and the tally is seeded from `hist` on the
+level's next answer, so nothing climbed is taken away.
+
+**Not covered.** Forms on the skill rules (tense skills) deal their own
+levels and are unchanged; the simulation did not model pictures, phrases or
+verbs.
+
+---
+
+## Screenshots sit beside a report, not in it; waiting ones in their own store (0.838)
+
+The owner's answers 1a to 15a (decision page "Screenshots on reports").
+
+**Beside the report on the server.** Each screenshot is its own record,
+`shot:<report id>-<n>`, and the report carries only how many (`shots`).
+Reports are read as whole lists — `my-reports`, `admin-all-reports`, the
+overview — and three pictures each would have made every one of those
+lists megabytes. `report-shot` serves one picture to the people who see
+the report listed: the App admin, or a space admin in the report's own
+space; feedback, the App admin alone. Every path that deletes a report
+calls `forgetShots`. They are not in a backup (`RESTORABLE` does not list
+them); a restored report shows no pictures.
+
+**Waiting pictures are not in the outbox.** The outbox is in
+localStorage, with the learner's progress; three screenshots would fill
+it. A report kept for later holds the name of its pictures in a small
+IndexedDB store of their own (`report-shots.ts`), separate from
+held-media, whose sender uploads everything it holds as card pictures.
+
+**One picture on the clipboard.** A clipboard item holds one image, so the
+copied reports' screenshots are joined into one PNG, three to a row and
+numbered, at most 12 (about 1500×4300 pixels, inside what a phone will draw
+on one canvas). The clipboard is asked in the tap itself with promises for
+the text and the picture, which is what Safari requires; where it refuses,
+the text is copied alone, worded to say the pictures are in the app.
+
+**Details are plain lines written on the phone.** `details` holds seven
+strings under fixed names, made at the moment Send is tapped; the server
+keeps only those names, each cut to 2,000 characters. The steps and errors
+(`report-trail.ts`) are short lists in memory and sessionStorage, so
+keeping them costs nothing a learner could notice and a crash and reload
+does not lose them. Only screen names are noted, never anything typed.
+
+## A word with and without its article (0.839)
+
+**8 December 2026** · `src/languages.ts`, `src/types.ts`, `src/meanings.ts`,
+`src/imports.ts`, `src/card-editor.tsx`, `src/spaces.tsx`,
+`src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release A of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **11a — cards hold the plain word; the app offers, never rewrites.** A
+  new word typed with its article (Arabic ال, Hebrew ה) is offered without
+  it, under the word box of Add cards and of a new card in the editor
+  (`PlainOffer`). The word changes only on "Save as"; "Keep" puts the offer
+  away for that row or that editing. A saved card that is merely opened is
+  never offered anything. **Existing cards are left alone**: no migration,
+  because a teacher may have kept an article on purpose and the app cannot
+  tell which.
+- **12a — a warning, the teacher decides.** The looks-like note
+  (`cardsLike`) now compares words through the language's `plainWordOf`, so
+  الكتاب is noticed beside كتاب; it is shown on Add cards too now, and the
+  import screen's "Same word as a card you have" keys on the plain word.
+  `cardsLike` takes the plain function as a parameter because meanings.ts
+  knows no language.
+- **13a — right with a note, word cards only.** `articleAnswer` is asked
+  by the trainer after `checkAnswer` fails, and only when the card is a
+  word (`kindOf`). checkAnswer is unchanged: a sentence written without
+  the article it needs is a sentence written wrong. Exactly one of the two
+  sides must have the article, and the rest is marked by the language's own
+  check, so a slip in the word itself is still a slip. A right answer of
+  this kind counts as any right answer does; nothing in grading reads the
+  reason. The verdict says "Right. The card has it as …".
+- **14b — no cards for the glued-on pieces.** Too many exceptions; the
+  app's sentence matching already sees through them.
+
+**Three letters must remain.** The same floor as everywhere the app peels
+a piece off an Arabic word (`AR_STEM_FLOOR`): Arabic words are built on
+three consonants, so a two-letter remainder means the article was part of
+the word (الله) or there was no word (ال). For Hebrew the same floor keeps
+the pronouns הוא and היא whole. The Arabic article may carry its own marks
+and a hamza or wasla on its alef; before a sun letter the doubling shadda
+on the next letter goes with it, because the plain word does not double.
+
+Builder's choices:
+
+- The editor's offer is shown on a card whose shape is a word and whose
+  lead word has an article. `hasArticle` already refuses anything with a
+  space, which is what tells a word from a phrase, so `kindOf` on a card
+  still being written was not needed.
+- `plain-offer` is not added to the practice screens' element list
+  (`SCREEN_ELEMENTS`): that list and its test read only the learner's
+  practice screen, and a name listed there that the screen does not carry
+  fails the test as stale. `verdict-article` is listed.
+- The looks-like note on Add cards has no "Open it": leaving the list to
+  open a card is not offered there.
+
+
+## A text into cards (0.840)
+
+**8 December 2026** · `src/text-cards.ts` (new), `src/add-cards.ts`,
+`src/spaces.tsx`, `src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release B of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **1a and 7a — a second way in on Add cards; paste, check, publish on one
+  screen.** Add cards has two tabs, "A list" and "A text". The text tab
+  asks for a name and the pasted text; Check opens "Check your text"
+  (`TextCheck`), which is where everything is written and Publish is.
+- **2a — the app cuts, the teacher adjusts.** `cutText` makes a line of
+  every line break and every sentence end (`\p{Sentence_Terminal}` or an
+  ellipsis), so no script's full stop is written into the source. The
+  teacher joins, splits (at a word, from a sheet) or removes lines, and
+  edits a line's words in place; the new words are worked out again
+  (`rewords`) after each change.
+- **3b — the text, its words, and a card for every line; the text's lines
+  are picked from those cards.** Publish saves word cards, then a sentence
+  card per line, then the text, whose every line carries `from` naming its
+  sentence card, as a line picked in the editor does.
+- **4a — the teacher types the meanings; no AI.** Publish waits until every
+  line and every kept word has a meaning; what is missing is listed above
+  the lines.
+- **5a — one list, one Publish.** **6a — cards go where Add cards was
+  opened from**, through the same module-making code the list uses, lifted
+  into one function (`deckFor`) so both ways save alike.
+- **8a — most repeated words first**, then in reading order.
+- **9b, stage one — the whole text first, with its meaning.** A text not
+  yet met is introduced as a whole read-through (`dlgread` with no line)
+  before its first sentence, with the meanings shown and the tap-to-open
+  stages turned off.
+- **15a — the plain word, showing the form found in the text.** A text's
+  word is peeled of the pieces that end in the article only
+  (`lang.textWord`), never of a single letter, and shown with the form it
+  had in the text.
+
+Four choices made when the plan was written: a repeated line is kept once
+(the server keeps 12 lines a text and a chorus would use them up); a text
+over 12 lines is saved as several texts, split evenly, each named "… (k of
+n)"; only pieces that end in the article are peeled from a text's words;
+the looks-like note on Add cards has no "Open it".
+
+Builder's choices:
+
+- A line's sentence card is saved with `sentence: true`: the editor's
+  picker of sentences for a scene's line lists only cards that say so.
+- The text's line ids are `l1`, `l2` …, in order, per part.
+- A transliteration box is offered on every line and word of the check
+  screen, as the list's transliteration chip always is.
+- The whole-text read-through says nothing aloud by itself (`said` off):
+  a text has no recording of its own, only its lines.
+- A word met only at the start of a sentence is written in small letters
+  ("Hôm nay trời đẹp" gives hôm); a word met with its capital inside a
+  sentence is taken for a name and keeps it. Found on the emulated phone
+  with a Vietnamese paragraph, whose first words came out as Hôm, Tôi.
+- A word is saved in the part where its form first appears, so each part
+  of a long text is followed by its own words.
+- A text being written and a list being written are kept side by side on
+  the device; publishing one leaves the other.
+- `tests/text-sentences.test.mjs` asserted that a text had no whole-text
+  introduction. That was the rule this release changes (9b), so the
+  assertion now says exactly one, and that it comes first; the check that
+  every question after it is about a sentence is kept as it was.
+- Saving stops at the first card the server does not take (or a locked
+  module) and keeps on the device what was not saved, with the ids of what
+  was, so pressing Publish again does not make a card twice.
+
+## The whole text with holes (0.841)
+
+**8 December 2026** · `server/api/courses.js`, `src/dialogs.ts`,
+`src/languages.ts`, `src/ArabicTrainer.tsx`, `src/card-editor.tsx`,
+`src/spaces.tsx`, `src/shared.tsx`, `src/card-facts.ts`, `src/index.css`,
+`src/teaching.css`
+
+Release C of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **9b, stage three — the whole text comes back with words missing**,
+  after its sentences. Two exercises, asked of the text as a whole
+  (`dialogNeedMet("holes")`): `holes2pick` and `holes2ar`.
+- **17d — the teacher chooses the words; none chosen, no exercise.** A
+  line of a text carries `holes`, positions in `gapTokens(line.ar)`; the
+  server keeps them on a text only (integers 0–63, unique, sorted, at most
+  24) and writes no key when there are none, so a card saved without holes
+  is what it was. They are chosen with the same chips (`HoleWords`) on the
+  text check screen and on a text's card in the editor.
+- **18a — tiles first, typing last**, which here is two exercises on the
+  ladder's levels 2 and 4. From tiles, each round hides more: a third, two
+  thirds, then all (`holesShown`, by how many times this exercise has been
+  answered on this text), each round holding the one before. Typed, all of
+  them every time.
+
+A hole hides the whole written word, article included, as a sentence's own
+missing-word question does. Holes are positions in the line and are
+cleared when the line's words change, in the editor and on the check
+screen, because a position in other words names another word.
+
+Builder's choices:
+
+- A text's standing words are drawn as plain spans in the line's script,
+  not through `Arabic`, which draws a paragraph of its own and would break
+  each line into one paragraph per piece.
+- Once checked, the answer replaces the tiles (`HolesAnswer` in place of
+  `TextHoles`), so the text is on the screen once.
+- A typed hole is right when it is the word, or when the language's own
+  check accepts it, so a typed answer is forgiven what a typed word is
+  forgiven elsewhere; tiles carry the exact word.
+- The card's read-out lists the hidden words under each line ("Hidden in
+  the text with holes"); the fact names them by the line it is read from,
+  and by place only when the card is not to hand.
+- The text check screen's elements and `plain-offer` are not on the
+  practice screen's element list: that list covers the learner's practice
+  screen only. The four learner elements are listed.
+- A text with no holes still lists the two exercises as waiting for words
+  to hide on the card's practice list, as any exercise lists what it waits
+  for; it is never dealt them. The test reads `ready`.
+- Lists in existing tests that name every exercise of a level, every
+  gentle one and every scene one gained the two new ids, and nothing else
+  was changed in them.
+
+Found on the emulated phone (iPhone 13 size, both keyboard simulations of
+`docs/DEBUGGING-on-a-phone.md`, light and dark) and fixed:
+
+- The box for typing a missing word comes after the whole text, so with
+  the keyboard up it sat under the bar pinned above it (box bottom 374,
+  bar top 304, on a window 364 high). An ordinary typed question escapes
+  this only because its box is high on the screen. The box now places
+  itself, with its "Next word" button, just above the bar whenever it has
+  the focus and the window or the visual viewport changes (box bottom 248
+  and 247 after, Android and iPhone style).
+- "Incorrect. The correct answer is:" pointed at nothing, because the
+  answer is shown in place in the text. The two exercises say "Not all of
+  them — the right words are in the text." and, skipped, "The missing
+  words are in the text."
+- The tiles lined up from the left under a right-to-left text; they now
+  follow the script's direction. A hole's number is drawn in the app's own
+  font rather than the script's, whose figures fell back to a serif face.
+

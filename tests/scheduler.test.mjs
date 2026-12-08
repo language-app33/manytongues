@@ -763,6 +763,8 @@ test("the settings say which level each exercise stands on, and every one has a 
     /* A word taken out of a scene, chosen out of four; and a scene's
        sentence chosen from its meaning. */
     "gap2pick", "en2sen",
+    /* The whole text with its hidden words chosen from tiles. */
+    "holes2pick",
     /* Picking a number out of four, and showing a time on a dial. Both
        put the answer on the screen and ask which one it is. */
     "fig2pick", "time2dial",

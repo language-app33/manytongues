@@ -7,6 +7,7 @@ import { ReachSnackbar } from "./shared.tsx";
 import "./index.css";
 import { applyRememberedTheme } from "./theme-memory.ts";
 import { pressPrimaryOnEnter } from "./enter-key.ts";
+import { listenForErrors, noteError } from "./report-trail.ts";
 
 /* The page in the theme last used, before anything paints (0.643). */
 applyRememberedTheme();
@@ -51,6 +52,7 @@ class Recovery extends React.Component<RecoveryProps, RecoveryState> {
 
   componentDidCatch(error: unknown) {
     console.error("Unrecoverable render error:", error);
+    noteError(`screen crashed: ${(error && (error as Error).message) || String(error)}`);
   }
 
   download() {
@@ -101,6 +103,9 @@ class Recovery extends React.Component<RecoveryProps, RecoveryState> {
 
 const host = document.getElementById("root");
 if (!host) throw new Error("No #root element: index.html is not the one this build expects.");
+
+/* Errors nobody caught, kept for a report to tell (0.838). */
+listenForErrors();
 
 createRoot(host).render(
   <React.StrictMode>

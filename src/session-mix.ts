@@ -231,3 +231,36 @@ export function mixSession<T>(pool: MixCard<T>[], o: MixOptions): Mix<T> {
   const cards = order.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
   return { cards, placed, newcomers, behind };
 }
+
+/*
+ * All caught up (0.833, the owner's choice).
+ *
+ * A pool is caught up when every card in it is Cleared or Learnt and none
+ * is due: nothing in learning, nothing new waiting to come in, no review
+ * waiting. A session can still be dealt from it — the mix tops a short one
+ * up with cards not yet due — but no answer in it moves anything, since a
+ * review answered early neither grows its gap nor makes a pass. Measured
+ * on a learner of ten sessions a day, that was every session from the
+ * fifth day: the same cards, five or six times a day, for nothing. So the
+ * app says so before the session starts, and the learner chooses.
+ */
+export function caughtUp(pool: MixCard<unknown>[], at: number): boolean {
+  return pool.length > 0 && pool.every((c) => !c.askedFor && isReview(c) && !dueAt(c, at));
+}
+
+/** When the first card of a pool falls due; nought where none has a date. */
+export function nextDueOf(pool: { due: number }[]): number {
+  const dates = pool.map((c) => c.due).filter((d) => d > 0);
+  return dates.length ? Math.min(...dates) : 0;
+}
+
+/** "in 3 hours", "tomorrow", "in 4 days": how long until `due`, said plainly. */
+export function untilWords(due: number, at: number): string {
+  const ms = due - at;
+  if (!due || ms <= 0) return "now";
+  const hours = Math.round(ms / 3600000);
+  if (hours < 1) return "in under an hour";
+  if (hours < 20) return hours === 1 ? "in an hour" : `in ${hours} hours`;
+  const days = Math.max(1, Math.round(ms / 86400000));
+  return days === 1 ? "tomorrow" : `in ${days} days`;
+}

@@ -250,6 +250,23 @@ const scene = {
   ],
 };
 
+/* A text whose teacher chose words to hide in the whole text with holes
+   (0.841): positions in each line, on the lines that have any. */
+const holed = {
+  id: "srv-text",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "At home", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "أنا ساكن بالبيت", en: "I live in the house", lat: "ana saakin bil-beet", holes: [1, 2] },
+    { id: "l2", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir" },
+  ],
+};
+
 /*
  * A card in the shape the app stored before 0.138: the card is its own
  * first form, with the rest in `subs` beside it. Carries the value of a
@@ -292,6 +309,7 @@ export const CORPUS = [
   { what: "a number card from before the number system, carrying what it was worth", card: part },
   { what: "a word out of a number system, written in its language's own figures", card: figure },
   { what: "a conversation with its speakers, its setting and a turn kept unasked", card: scene },
+  { what: "a text with words hidden in its whole text with holes", card: holed },
   { what: "a card in the shape stored before forms were one list, with a retired axis and a lexical one", card: legacy },
 ];
 

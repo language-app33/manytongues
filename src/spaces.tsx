@@ -5,10 +5,13 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, ImageScreen, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, translitHint } from "./card-editor.tsx";
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
+import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, splitLine, textCard, wordCard } from "./text-cards.ts";
+import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
+import { longSentenceOf, wordCount } from "./sentence-words.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
@@ -72,6 +75,8 @@ import {
   LEVEL_NAME,
   scriptVars,
   TYPES,
+  plainWordOf,
+  hasArticle,
   verbOf } from "./languages.ts";
 import {
   PRACTICE_MODES,
@@ -90,7 +95,7 @@ import { asMeaning, cardRef, droppedIn, fillNames, hasSlots, isSentence, MAX_FIL
 import { fillersFor, groupPronouns, isPronounCard, isPronounGroup, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
 import { linkReport, pairsIn } from "./context-links.ts";
-import { anotherMeaningOf, anotherWordDraft, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
+import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
 import { buildContextIndex } from "./context-index.ts";
 import { offersFor } from "./offers.ts";
 /* A language's numbers and its clock, written on one screen. Reached
@@ -125,6 +130,7 @@ import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
 import { dismissDropped, droppedCards, lockedNote, sendCardMedia as sendWaitingMedia, sendWaitingCards, watchDropped } from "./send-waiting.ts";
 import { buildDialogIndex } from "./dialogs.ts";
 import { feedbackToText, flagsToText } from "./flag-export.ts";
+import { ShotThumbs, useCopyReports } from "./report-shots-ui.tsx";
 import { IMPORTED_STATUS, matchImport, mediaOf, mentions, readImportFile, remapIds, tickedAtFirst, toSave } from "./imports.ts";
 import type { CardMatch, ModuleMatch, ImportFile } from "./imports.ts";
 import { freshStates, unitsOf } from "./scheduler.ts";
@@ -934,6 +940,9 @@ export function ReportList({ flags, languages, busy, copying = false, copyingSay
                   </p>
                 )}
                 {f.meaning && <p className="at-flagreport-en">{f.meaning}</p>}
+                {/* The screenshots sent with it (0.838): small, a tap
+                    for one full size. */}
+                <ShotThumbs of="flag" id={f.id} count={f.shots} />
                 <div className="at-flagfoot">
                   <Help>{exerciseLabel(languages, f.language, f.exercise)}</Help>
                   {/* What became of the card since. Said on the
@@ -3151,7 +3160,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
   useLiveRefresh(backgroundRefresh);
 
   const snack = useSnackbar();
-  const copy = useCopy();
+  const copyReports = useCopyReports();
   /* The card a report is about, when it could not be fetched (0.636). */
   const cardReach = useReach();
 
@@ -3219,6 +3228,41 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
     if (exporting) return;
     const ids = [...new Set(chosen.map((f) => f.cardId).filter(Boolean))];
     setExporting({ done: 0, total: ids.length, text: "" });
+    /* Asked of the clipboard now, in the tap, with the text and the
+       screenshots to follow (0.838): a phone allows the clipboard only in
+       the moment of a tap, and the cards take a while to fetch. */
+    const cardsP = fetchCards(ids);
+    const { copied, text } = await copyReports(
+      "flag",
+      chosen,
+      async (numbers) =>
+        flagsToText(chosen, {
+          at: Date.now(),
+          release: APP_BUILD,
+          cards: await cardsP,
+          shots: numbers,
+          names: {
+            kind: flagTitle,
+            exercise: (language, type) => exerciseLabel(languages, language, type),
+            course: (id) => (courses.find((c: Course) => c.id === id) || {}).title || "",
+            deck: (id) => (modules.find((d: Module) => d.id === id) || {}).title || "",
+            when: dateTime,
+          },
+        }),
+      `${plural(chosen.length, "report")} copied`,
+      { quietFailure: true },
+    );
+    if (copied !== "none") {
+      setExporting(null);
+    } else {
+      /* Blocked, which is what a browser does on a page that is not on
+         https. The text is put on screen to be selected by hand instead —
+         slower, and still the whole export. */
+      setExporting({ done: ids.length, total: ids.length, text });
+    }
+  }
+
+  async function fetchCards(ids: string[]): Promise<Record<string, Card | null>> {
     const cards: Record<string, Card | null> = {};
     let cursor = 0;
     const worker = async () => {
@@ -3238,28 +3282,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
       }
     };
     await Promise.all(Array.from({ length: Math.min(6, ids.length || 1) }, worker));
-
-    const text = flagsToText(chosen, {
-      at: Date.now(),
-      release: APP_BUILD,
-      cards,
-      names: {
-        kind: flagTitle,
-        exercise: (language, type) => exerciseLabel(languages, language, type),
-        course: (id) => (courses.find((c: Course) => c.id === id) || {}).title || "",
-        deck: (id) => (modules.find((d: Module) => d.id === id) || {}).title || "",
-        when: dateTime,
-      },
-    });
-
-    if (await copy(text, `${plural(chosen.length, "report")} copied`, { quietFailure: true })) {
-      setExporting(null);
-    } else {
-      /* Blocked, which is what a browser does on a page that is not on
-         https. The text is put on screen to be selected by hand instead —
-         slower, and still the whole export. */
-      setExporting({ done: ids.length, total: ids.length, text });
-    }
+    return cards;
   }
 
   /* Everyone who has actually made a deck, with how many — read off the
@@ -7633,18 +7656,194 @@ function AddedPicture({ hash }: { hash: string }) {
   return src ? <img className="at-addthumb" src={src} alt="" /> : <span className="at-addthumb" aria-hidden="true" />;
 }
 
+/*
+ * A text, checked (0.840): its lines, its new words and what still needs
+ * the teacher, on one screen above one Publish. Everything here edits the
+ * draft the screen holds; nothing is saved until Publish. The lines'
+ * words are worked out again whenever a line's words change, keeping what
+ * was typed for a word still there (see rewords).
+ */
+function TextCheck({ draft, onDraft, lang, cards, modules }: {
+  draft: TextDraft;
+  onDraft: (next: TextDraft) => void;
+  lang: Lang;
+  cards: Card[];
+  modules: Module[];
+}) {
+  const [splitting, setSplitting] = useState<number | null>(null);
+  const [waved, setWaved] = useState<Record<string, string[]>>({});
+  const script = { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
+  const need = needs(draft, lang);
+  const missing = need.noMeaningLines + need.noMeaningWords;
+  const parts = partsOf(draft.lines).length;
+  const kept = draft.words.filter((w) => !w.off);
+  const hidden = draft.lines.reduce((n, l) => n + l.holes.length, 0);
+  const long = longSentenceOf(lang);
+  const setLine = (i: number, patch: Partial<DraftLine>) =>
+    onDraft({ ...draft, lines: draft.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
+  const setWord = (id: string, patch: Partial<DraftWord>) =>
+    onDraft({ ...draft, words: draft.words.map((w) => (w.id === id ? { ...w, ...patch } : w)) });
+  const alikeOf = useMemo(() => {
+    const out: Record<string, Card[]> = {};
+    for (const w of draft.words) {
+      if (w.off || !w.ar.trim() || !w.en.trim()) continue;
+      const like = cardsLike(cards, { id: "", lang: lang.id }, { id: "", ar: w.ar, en: w.en, lat: "" } as any, (x) => plainWordOf(x, lang));
+      if (like.length) out[w.id] = like;
+    }
+    return out;
+  }, [draft.words, cards, lang]);
+  const splitAt = splitting === null ? null : draft.lines[splitting];
+  const splitWords = splitAt ? splitAt.ar.split(/\s+/).filter(Boolean) : [];
+  const lineWord = (n: number) => (n === 1 ? "1 line" : `${n} lines`);
+  const wordWord = (n: number) => (n === 1 ? "1 word" : `${n} words`);
+  return (
+    <>
+      {(missing > 0 || need.longLines > 0) && (
+        <div data-el="text-needs">
+          {missing > 0 && (
+            <Notice kind="info">
+              <b>{missing === 1 ? "1 thing needs you" : `${missing} things need you`}</b>
+              <br />
+              {[
+                need.noMeaningLines ? `${lineWord(need.noMeaningLines)} ${need.noMeaningLines === 1 ? "has" : "have"} no meaning` : "",
+                need.noMeaningWords ? `${wordWord(need.noMeaningWords)} ${need.noMeaningWords === 1 ? "has" : "have"} no meaning` : "",
+              ].filter(Boolean).join(" · ")}
+            </Notice>
+          )}
+          {need.longLines > 0 && (
+            <Notice kind="warn">
+              {`${lineWord(need.longLines)} ${need.longLines === 1 ? "is" : "are"} long to practise. You can split ${need.longLines === 1 ? "it" : "them"}.`}
+            </Notice>
+          )}
+        </div>
+      )}
+      {parts > 1 && (
+        <Help data-el="text-parts">{`This text is long, so it will be saved as ${parts} texts of up to ${MAX_TEXT_LINES} lines each, in order.`}</Help>
+      )}
+      <h3 className="at-eyebrow at-mt5">{`The text · ${lineWord(draft.lines.length)}`}</h3>
+      <Help>Tap words to hide them in the last exercise. Learners put them back, first from tiles, later by typing. Tap none and that exercise is not asked.</Help>
+      <div className="at-textlines">
+        {draft.lines.map((l, i) => {
+          const many = l.ar.split(/\s+/).filter(Boolean).length;
+          return (
+            <div className="at-textline" key={l.id} data-el="text-line">
+              <div className="at-addtop">
+                <input
+                  key={`${l.id}:${l.ar}`}
+                  className="at-input at-addword"
+                  {...script}
+                  defaultValue={l.ar}
+                  aria-label={`Line ${i + 1}`}
+                  autoComplete="off"
+                  onBlur={(e) => {
+                    const v = e.currentTarget.value.replace(/\s+/g, " ").trim();
+                    if (v && v !== l.ar) onDraft(setLineText(draft, i, v, cards, lang));
+                  }}
+                />
+                {l.times > 1 && (
+                  <span className="at-texttimes" aria-label={`In the text ${l.times} times`}>{`×${l.times}`}</span>
+                )}
+                <MoreMenu
+                  label={`More for line ${i + 1}`}
+                  title={`Line ${i + 1}`}
+                  items={[
+                    i < draft.lines.length - 1 && { label: "Join with the next line", icon: "add", onClick: () => onDraft(joinLines(draft, i, cards, lang)) },
+                    many >= 2 && { label: "Split in two", icon: "edit", onClick: () => setSplitting(i) },
+                    draft.lines.length > 1 && { label: "Remove this line", icon: "delete", danger: true, onClick: () => onDraft(removeLine(draft, i, cards, lang)) },
+                  ]}
+                />
+              </div>
+              <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What line ${i + 1} means`}
+                value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} />
+              <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of line ${i + 1}`}
+                value={l.lat} onChange={(e) => setLine(i, { lat: e.target.value })} />
+              <HoleWords text={l.ar} holes={l.holes} lang={lang} onChange={(holes) => setLine(i, { holes })} />
+              {wordCount(l.ar, lang) > long && <Help>Long to practise. Split it if you can.</Help>}
+            </div>
+          );
+        })}
+      </div>
+      <h3 className="at-eyebrow at-mt5">{`New words · ${kept.length}`}</h3>
+      {draft.words.length ? (
+        <>
+          <Help>These had no card. Each becomes a word card.</Help>
+          <div className="at-textwords">
+            {draft.words.map((w) => {
+              const like = (alikeOf[w.id] || []).filter((c) => !(waved[w.id] || []).includes(c.id));
+              return (
+                <div className={`at-textword${w.off ? " off" : ""}`} key={w.id} data-el="text-word">
+                  <div className="at-addtop">
+                    <input className="at-input at-addword" {...script} value={w.ar} aria-label={`New word ${w.seen}`} autoComplete="off"
+                      disabled={w.off} onChange={(e) => setWord(w.id, { ar: e.target.value })} />
+                    <IconButton icon={w.off ? "add" : "remove"} label={w.off ? "Bring this word back" : "Leave this word out"}
+                      className="at-addremove" onClick={() => setWord(w.id, { off: !w.off })} />
+                  </div>
+                  {!w.off && w.ar !== w.seen && (
+                    <div className="at-textseen">
+                      <Help>In the text: <span {...script}>{w.seen}</span></Help>
+                      <Button variant="ghost" size="sm" onClick={() => setWord(w.id, { ar: w.seen })}>Keep it as written</Button>
+                    </div>
+                  )}
+                  {!w.off && (
+                    <>
+                      <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What ${w.ar || w.seen} means`}
+                        value={w.en} onChange={(e) => setWord(w.id, { en: e.target.value })} />
+                      <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of ${w.ar || w.seen}`}
+                        value={w.lat} onChange={(e) => setWord(w.id, { lat: e.target.value })} />
+                      {like.length > 0 && (
+                        <LooksLike cards={like} lang={lang} modules={modules}
+                          onDismiss={() => setWaved((now) => ({ ...now, [w.id]: (now[w.id] || []).concat(like.map((c) => c.id)) }))} />
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <Help>Every word in this text already has a card.</Help>
+      )}
+      <p className="at-addsum" data-el="text-sum">
+        {`${parts === 1 ? "1 text" : `${parts} texts`} · ${lineWord(draft.lines.length)} · ${kept.length === 1 ? "1 new word" : `${kept.length} new words`}${hidden > 0 ? ` · ${hidden === 1 ? "1 word" : `${hidden} words`} to hide` : ""}`}
+      </p>
+      {splitAt && splitting !== null && (
+        <PickSheet title="Split in two" lede="Where the first line ends." onClose={() => setSplitting(null)}>
+          {splitWords.slice(0, -1).map((wd, k) => (
+            <SheetAction key={k} icon="edit"
+              label={<span {...script}>{`${wd} | ${splitWords[k + 1]}`}</span>}
+              onClick={() => {
+                onDraft(splitLine(draft, splitting, k, cards, lang));
+                setSplitting(null);
+              }} />
+          ))}
+        </PickSheet>
+      )}
+    </>
+  );
+}
+
 export type AddCardsResult = { saved: string[]; error?: string };
 
-export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }: {
+export type TextSaveResult = { draft: TextDraft; error?: string };
+export type SavePlan = { title: string; drafts: boolean; progress: (done: number, total: number) => void };
+
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText }: {
   lang: Lang;
   handle: string;
+  /** The teacher's cards, for the note that a word looks like one they have (0.839). */
+  cards?: Card[];
+  /** The modules those cards may be in, for that note's line about each card. */
+  modules?: Module[];
   /** Where the list is kept on this device while it is written. */
   keyFor: string;
   /** The deck to make, with its name to start from; absent when the cards go into a deck that exists. */
   newDeck?: { title: string };
   onBack: () => void;
   /** Saves the rows in order; answers which were saved, and why it stopped if it did. */
-  onSave: (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }) => Promise<AddCardsResult>;
+  onSave: (rows: Row[], plan: SavePlan) => Promise<AddCardsResult>;
+  /** Saves a checked text: its words, its lines, then the text; answers the draft with every saved id, and why it stopped if it did (0.840). */
+  onSaveText?: (draft: TextDraft, plan: SavePlan) => Promise<TextSaveResult>;
 }) {
   const kept = useMemo(() => {
     try {
@@ -7661,6 +7860,17 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
   const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
+  /*
+   * A text, as a second way in (0.840, the owner's 1a and 7a): its name,
+   * what was pasted, and once checked, the draft of what it becomes. Kept
+   * with the list, so going back or leaving loses nothing; a draft is kept
+   * only while it is the draft of what is pasted.
+   */
+  const [mode, setMode] = useState<"list" | "text">(() => (kept && kept.mode) || "list");
+  const [name, setName] = useState(() => (kept && kept.text ? kept.text.name : ""));
+  const [raw, setRaw] = useState(() => (kept && kept.text ? kept.text.raw : ""));
+  const [draft, setDraft] = useState<TextDraft | null>(() => (kept && kept.text && kept.text.lines.length ? kept.text : null));
+  const mine = useMemo(() => (cards || []).filter((c) => !c.lang || c.lang === lang.id), [cards, lang]);
   const inputs = useRef(new Map<string, HTMLInputElement>());
   /*
    * The row whose box is to have the focus once drawn. A Screen draws once
@@ -7711,15 +7921,19 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
   /* Kept on every change, so Back loses nothing. */
   useEffect(() => {
     try {
-      if (worthKeeping(rows)) localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title }));
-      else localStorage.removeItem(keyFor);
+      const text: TextDraft | null = draft && draft.raw === raw
+        ? { ...draft, name }
+        : name.trim() || raw.trim() ? { name, raw, lines: [], words: [] } : null;
+      if (worthKeeping(rows) || text) {
+        localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title, mode, ...(text ? { text } : {}) }));
+      } else localStorage.removeItem(keyFor);
     } catch {
       /* Private browsing, or no room: the list lasts as long as the screen. */
     }
-  }, [rows, title, keyFor, handle]);
+  }, [rows, title, keyFor, handle, mode, name, raw, draft]);
 
   /* A fresh list opens on its first box. */
-  if (pending.current === null && !pendingTimer.current && !(kept && kept.rows.length) && rows[0]) {
+  if (mode === "list" && pending.current === null && !pendingTimer.current && !(kept && kept.rows.length) && rows[0]) {
     pending.current = rows[0].id;
     pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
   }
@@ -7787,6 +8001,25 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
     });
   };
 
+  /*
+   * A word typed with its article, and a word like one the teacher has
+   * (0.839): the same two notes the card editor gives a new card, under each
+   * row. Neither stops anything. Keep and the cross put a note away for that
+   * row while the screen is open; being told again after a reload is
+   * harmless, so they are not kept.
+   */
+  const [whole, setWhole] = useState<Record<string, true>>({});
+  const [waved, setWaved] = useState<Record<string, string[]>>({});
+  const alikeOf = useMemo(() => {
+    const out: Record<string, Card[]> = {};
+    for (const r of rows) {
+      if (!r.ar.trim() || !r.en.trim()) continue;
+      const like = cardsLike(cards, { id: "", lang: lang.id }, { id: "", ar: r.ar, en: r.en, lat: "" } as any, (w) => plainWordOf(w, lang));
+      if (like.length) out[r.id] = like;
+    }
+    return out;
+  }, [rows, cards, lang]);
+
   const words = rows.filter(hasWord);
   const ready = words.filter((r) => rowReady(r, lang));
   const unready = words.length - ready.length;
@@ -7819,10 +8052,61 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
       return;
     }
     try {
-      localStorage.removeItem(keyFor);
+      /* A text being written beside the list stays (0.840). */
+      if (name.trim() || raw.trim()) localStorage.setItem(keyFor, JSON.stringify({ handle, rows: [], mode: "text", text: { name, raw, lines: [], words: [] } }));
+      else localStorage.removeItem(keyFor);
     } catch {
       /* Nothing to clear where nothing could be kept. */
     }
+  };
+
+  /*
+   * The module's name: what the teacher typed, or for a text, the text's
+   * name where they typed none (the module starts as "Lesson N").
+   */
+  const titled = !!title.trim() && (!newDeck || title.trim() !== newDeck.title);
+  const deckTitle = mode === "text" && !titled && name.trim() ? name.trim() : title.trim() || (newDeck ? newDeck.title : "");
+
+  /* A text, saved: what is already saved is skipped, so pressing Publish
+     again after a dropped connection carries on where it stopped. */
+  const saveText = async (drafts: boolean) => {
+    if (saving || !draft || !onSaveText) return;
+    setNote(null);
+    if (isOffline()) {
+      setNote({ kind: "warn", text: "Publishing needs a connection. Your text is kept here until you're back online." });
+      return;
+    }
+    const going = { ...draft, name: name.trim() };
+    const total = going.words.filter((w) => !w.off).length + going.lines.length + partsOf(going.lines).length;
+    setSaving({ done: 0, total, drafts });
+    const r = await onSaveText(going, {
+      title: deckTitle,
+      drafts,
+      progress: (done, all) => setSaving({ done, total: all, drafts }),
+    });
+    setSaving(null);
+    if (r.error) {
+      setDraft(r.draft);
+      setNote({ kind: r.error === "offline" ? "warn" : "error",
+        text: r.error === "offline" ? "Publishing needs a connection. Your text is kept here until you're back online." : r.error });
+      return;
+    }
+    try {
+      /* The list being written beside the text stays. */
+      if (worthKeeping(rows)) localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title, mode: "list" }));
+      else localStorage.removeItem(keyFor);
+    } catch {
+      /* Nothing to clear where nothing could be kept. */
+    }
+  };
+  const checkText = () => {
+    setNote(null);
+    if (raw.length > MAX_TEXT_CHARS) {
+      setNote({ kind: "warn", text: "That is too long for one text. Paste it in parts of up to 6,000 characters." });
+      return;
+    }
+    setDraft((was) => (was && was.raw === raw ? { ...was, name: name.trim() } : draftFrom(name, raw, mine, lang)));
+    setChecking(true);
   };
 
   const savingLabel = saving
@@ -7841,6 +8125,29 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
       onClose={() => setPicturing(null)}
     />
   ) : null;
+
+  if (checking && mode === "text" && draft) {
+    const ok = canPublish({ ...draft, name }, lang);
+    return (
+      <Screen title="Check your text" onBack={() => setChecking(false)} backLabel="Back to the text" className="at-addcards"
+        footer={
+          <div className="at-addfoot">
+            <Button variant="primary" wide disabled={!ok || !!saving} aria-busy={saving && !saving.drafts ? "true" : undefined}
+              onClick={() => void saveText(false)}>
+              {saving && !saving.drafts ? savingLabel : "Publish"}
+            </Button>
+            <button type="button" className="at-addquiet" disabled={!!saving || !name.trim() || !draft.lines.length} onClick={() => void saveText(true)}>
+              {saving && saving.drafts ? savingLabel : "Save all as drafts instead"}
+            </button>
+          </div>
+        }>
+        <div data-el="text-check">
+          <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+          <TextCheck draft={draft} onDraft={setDraft} lang={lang} cards={mine} modules={modules} />
+        </div>
+      </Screen>
+    );
+  }
 
   if (checking) {
     return (
@@ -7884,19 +8191,42 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
     <Screen title="Add cards" onBack={onBack} backLabel="Back" className="at-addcards"
       footer={
         <div className="at-addfoot">
-          <Button variant="primary" wide disabled={!words.length} onClick={() => { setNote(null); setChecking(true); }}>
-            {`Check ${plural(words.length, "card")}`}
-          </Button>
+          {mode === "text" ? (
+            <Button variant="primary" wide disabled={!name.trim() || !raw.trim()} onClick={checkText}>Check</Button>
+          ) : (
+            <Button variant="primary" wide disabled={!words.length} onClick={() => { setNote(null); setChecking(true); }}>
+              {`Check ${plural(words.length, "card")}`}
+            </Button>
+          )}
         </div>
       }>
       <div data-el="add-cards">
         <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
+        {onSaveText && (
+          <Tabs tabs={[["list", "A list"], ["text", "A text"]]} value={mode} label="What to add"
+            onChange={(k) => { setNote(null); setMode(k === "text" ? "text" : "list"); }} />
+        )}
         {newDeck && (
           <Field label="Goes into the deck">
-            <input className="at-input" value={title} maxLength={120} aria-label="Goes into the deck"
+            <input className="at-input" value={mode === "text" && !titled && name.trim() ? name : title} maxLength={120} aria-label="Goes into the deck"
               onChange={(e) => setTitle(e.target.value)} />
           </Field>
         )}
+        {mode === "text" ? (
+          <div data-el="add-text">
+            <Field label="Name">
+              <input className="at-input" value={name} maxLength={120} aria-label="Name" required
+                onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field label="Paste the song or text">
+              <textarea className="at-input at-textpaste" rows={8} lang={lang.id} dir={raw ? "auto" : lang.direction}
+                style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }} data-el="text-paste" aria-label="Paste the song or text"
+                value={raw} onChange={(e) => setRaw(e.target.value)} />
+            </Field>
+            <Help>The app cuts it into lines and finds the words that have no card. You check everything before anyone sees it.</Help>
+          </div>
+        ) : (
+        <>
         <div className="at-addlist">
           {rows.map((r, i) => {
             const ticked = (part: AddPart | "pic") =>
@@ -7937,6 +8267,11 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
                   />
                   <IconButton icon="close" label={`Remove ${rowName(r) || `card ${i + 1}`}`} className="at-addremove" onClick={() => remove(r.id)} />
                 </div>
+                {!whole[r.id] && hasArticle(r.ar, lang) && (
+                  <PlainOffer word={r.ar} lang={lang}
+                    onPlain={(plain) => patch(r.id, { ar: plain })}
+                    onKeep={() => setWhole((now) => ({ ...now, [r.id]: true }))} />
+                )}
                 <div className="at-addchips">
                   {chip("en")}
                   {chip("desc")}
@@ -7967,6 +8302,13 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
                   <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
                     value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
                 )}
+                {(() => {
+                  const like = (alikeOf[r.id] || []).filter((c) => !(waved[r.id] || []).includes(c.id));
+                  return like.length ? (
+                    <LooksLike cards={like} lang={lang} modules={modules}
+                      onDismiss={() => setWaved((now) => ({ ...now, [r.id]: (now[r.id] || []).concat(like.map((c) => c.id)) }))} />
+                  ) : null;
+                })()}
               </div>
             );
           })}
@@ -7976,6 +8318,8 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, onBack, onSave }
           Another card
         </button>
         {words.length < enough && <Help>{`${countWord(enough)} or more cards let every exercise work.`}</Help>}
+        </>
+        )}
       </div>
     </Screen>
     {pictures}
@@ -11639,19 +11983,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     }
     const newDeck = deck ? undefined : { title: nextDeckTitle(allModules.filter((d) => !d.personal).map((d) => d.title)) };
     const keyFor = keptKey(API.currentOrg(), deck ? `deck:${deck.id}` : `course:${(course as Course).id}`, API.trialSuffix(API.tryingSpace()));
-    const saveAll = async (rows: Row[], plan: { title: string; drafts: boolean; progress: (done: number, total: number) => void }): Promise<AddCardsResult> => {
-      const saved: string[] = [];
+    /*
+     * The module the cards go into: the one Add cards was opened from, or
+     * for a course, one made now — so a list left unsent leaves no empty
+     * module behind — and made once, however many tries the saving takes.
+     * Shared by a list and a text (0.840).
+     */
+    const deckFor = async (title: string): Promise<Module> => {
       let into = deck;
-      try {
-        /* The deck is made only now, so a list left unsent leaves no empty
-           deck behind. */
+      {
         if (!into && course) {
           const was = addedDeck.current && addedDeck.current.courseId === course.id
             ? allModules.find((d) => d.id === (addedDeck.current as { deckId: string }).deckId)
             : undefined;
           if (was) into = was;
           else {
-            const r = await API.createModule(plan.title || nextDeckTitle([]), "", course.language as LangId);
+            const r = await API.createModule(title || nextDeckTitle([]), "", course.language as LangId);
             if (!(r && r.deck && r.deck.id)) throw new Error("The deck could not be made.");
             const a: any = await API.attachModule(r.deck.id, course.id);
             const made = (a && a.deck) || r.deck;
@@ -11668,7 +12015,26 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
           }
         }
         if (!into) throw new Error("There is no deck to put them in.");
-        const inDeck: Module = into;
+        return into;
+      }
+    };
+    /* Where a module is open to students, which the closing note says. */
+    const reachOf = (inDeck: Module) => {
+      const where = course || courses.find((c) => (inDeck.courses || []).some((l) => l.courseId === c.id));
+      return { where, waitsForUnit: !!where && isPathUnit(inDeck) && !isLiveIn(where, inDeck.id) };
+    };
+    const finished = (inDeck: Module, said: string) => {
+      const { where } = reachOf(inDeck);
+      addedDeck.current = null;
+      setAddingCards(null);
+      if (isPathUnit(inDeck) && where) setUnitCourse(where.id);
+      setOpenModule(inDeck.id);
+      snack(said, "good");
+    };
+    const saveAll = async (rows: Row[], plan: SavePlan): Promise<AddCardsResult> => {
+      const saved: string[] = [];
+      try {
+        const inDeck: Module = await deckFor(plan.title);
         const deckId = inDeck.id;
         let live = 0;
         let drafts = 0;
@@ -11691,8 +12057,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         }
         plan.progress(rows.length, rows.length);
         /* Done: the deck, and what reached students. */
-        const where = course || courses.find((c) => (inDeck.courses || []).some((l) => l.courseId === c.id));
-        const waitsForUnit = !!where && isPathUnit(inDeck) && !isLiveIn(where, deckId);
+        const { where, waitsForUnit } = reachOf(inDeck);
         const said = plan.drafts
           ? `${plural(drafts + later, "card")} saved as drafts.`
           : live
@@ -11700,15 +12065,91 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               ? `published. Students get them once ${inDeck.title} is open.`
               : `${live === 1 ? "is" : "are"} live in ${where ? where.title : inDeck.title}.`}${drafts ? ` ${plural(drafts, "draft")}.` : ""}`
             : `${plural(drafts, "card")} saved as drafts.`;
-        addedDeck.current = null;
-        setAddingCards(null);
-        if (isPathUnit(inDeck) && where) setUnitCourse(where.id);
-        setOpenModule(deckId);
-        snack(later ? `${said} ${later === 1 ? "1 card goes" : `${later} cards go`} when you're back online.` : said, "good");
+        finished(inDeck, later ? `${said} ${later === 1 ? "1 card goes" : `${later} cards go`} when you're back online.` : said);
         return { saved };
       } catch (e) {
         const offline = String((e as Error)?.message) === "offline" || noConnection(e);
         return { saved, error: offline ? "offline" : API.explain(e) };
+      }
+    };
+    /*
+     * A text, saved (0.840): part by part, its new words, then its lines'
+     * sentence cards, then the text, whose lines are picked from those
+     * cards. Each id is written into the draft as it comes back, so a retry
+     * saves nothing twice. A card only queued for later has no id yet, and
+     * a text cannot pick a line from a card that does not exist, so the
+     * first one queued stops it: the rest goes when Publish is pressed
+     * again online.
+     */
+    const saveText = async (start: TextDraft, plan: SavePlan): Promise<TextSaveResult> => {
+      const draft: TextDraft = {
+        ...start,
+        lines: start.lines.map((l) => ({ ...l })),
+        words: start.words.map((w) => ({ ...w })),
+        texts: (start.texts || []).slice(),
+      };
+      const texts = draft.texts as string[];
+      const parts = partsOf(draft.lines);
+      const total = draft.words.filter((w) => !w.off).length + draft.lines.length + parts.length;
+      /* What an earlier try saved counts as done. */
+      let done = draft.words.filter((w) => !w.off && w.saved).length + draft.lines.filter((l) => l.saved).length +
+        parts.filter((_, k) => !!texts[k]).length;
+      const said = (s: string) => !!String(s || "").trim();
+      const extra = (out: boolean) => (!plan.drafts && out ? { status: "draft" as const, publish: true } : { status: "draft" as const });
+      try {
+        const inDeck: Module = await deckFor(plan.title || draft.name);
+        const deckId = inDeck.id;
+        /* Sends one card; answers its id, or why it stopped. */
+        const send = async (card: Record<string, any>, out: boolean): Promise<{ id?: string; stop?: string }> => {
+          plan.progress(done, total);
+          const r: any = await sendOrKeep(card as Partial<Card>, [deckId], extra(out));
+          absorbSaved(r);
+          done += 1;
+          if (r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === deckId || d.title === inDeck.title))) {
+            return { stop: lockedNote(new Set([inDeck.title])) };
+          }
+          if (!r || r.kept || !r.card || !r.card.id) return { stop: "offline" };
+          return { id: String(r.card.id) };
+        };
+        const firstIn = new Map<string, number>();
+        parts.forEach((part, k) => {
+          for (const l of part) for (const w of draft.words) {
+            if (!firstIn.has(w.id) && l.ar.includes(w.seen)) firstIn.set(w.id, k);
+          }
+        });
+        for (let k = 0; k < parts.length; k++) {
+          const ids = new Set(parts[k].map((l) => l.id));
+          for (const w of draft.words) {
+            if (w.off || w.saved || (firstIn.has(w.id) ? firstIn.get(w.id) !== k : k !== 0)) continue;
+            const r = await send(wordCard(w, lang), said(w.en));
+            if (r.stop) return { draft, error: r.stop };
+            w.saved = r.id;
+          }
+          for (const l of draft.lines) {
+            if (!ids.has(l.id) || l.saved) continue;
+            const r = await send(lineCard(l, lang), said(l.en));
+            if (r.stop) return { draft, error: r.stop };
+            l.saved = r.id;
+          }
+          if (!texts[k]) {
+            const partLines = draft.lines.filter((l) => ids.has(l.id));
+            const card = textCard(partTitle(draft.name, k + 1, parts.length), partLines, partLines.map((l) => l.saved), lang);
+            const r = await send(card, partLines.every((l) => said(l.en)));
+            if (r.stop) return { draft, error: r.stop };
+            texts[k] = r.id as string;
+          }
+        }
+        plan.progress(total, total);
+        const words = draft.words.filter((w) => !w.off).length;
+        const what = `${parts.length === 1 ? "1 text" : `${parts.length} texts`}, ${plural(draft.lines.length, "line")}, ${plural(words, "word")}`;
+        const { waitsForUnit } = reachOf(inDeck);
+        finished(inDeck, plan.drafts
+          ? `${draft.name} is saved as drafts: ${what}.`
+          : `${draft.name} is published: ${what}.${waitsForUnit ? ` Students get it once ${inDeck.title} is open.` : ""}`);
+        return { draft };
+      } catch (e) {
+        const offline = String((e as Error)?.message) === "offline" || noConnection(e);
+        return { draft, error: offline ? "offline" : API.explain(e) };
       }
     };
     return (
@@ -11718,8 +12159,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         handle={account.handle}
         keyFor={keyFor}
         newDeck={newDeck}
+        cards={lendable}
+        modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
+        onSaveText={saveText}
       />
     );
   }
@@ -14739,7 +15183,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   /* Ticked feedback, and feedback waiting on "Clear?" (0.646). */
   const [pickedFeedback, setPickedFeedback] = useState<Set<string>>(new Set());
   const [clearingFeedback, setClearingFeedback] = useState<string[] | null>(null);
-  const copy = useCopy();
+  const copyReports = useCopyReports();
   const [data, setData] = useState<{ orgs: API.SuperOrg[]; flags: (Flag & { org: string })[]; feedback?: Feedback[] } | null>(null);
   const [error, setError] = useState("");
   /* Card reports or feedback about the app (0.552), and whichever was
@@ -14779,12 +15223,18 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   const flags = data.flags.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   const feedback = (data.feedback || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   const copyFeedback = (chosen: Feedback[]) => {
-    const text = feedbackToText(chosen, {
-      at: Date.now(),
-      release: APP_BUILD,
-      names: { kind: feedbackTitle, space: nameOf, when: dateTime },
-    });
-    void copy(text, chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`);
+    void copyReports(
+      "feedback",
+      chosen,
+      (numbers) =>
+        feedbackToText(chosen, {
+          at: Date.now(),
+          release: APP_BUILD,
+          shots: numbers,
+          names: { kind: feedbackTitle, space: nameOf, when: dateTime },
+        }),
+      chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`,
+    );
   };
   const dismiss = async (work: () => Promise<unknown>): Promise<void> => {
     try {
@@ -14820,19 +15270,25 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                   selected={picked[org] || new Set()}
                   onSelectedChange={(next) => setPicked((was) => ({ ...was, [org]: next }))}
                   onCopy={(chosen) => {
-                    const text = flagsToText(chosen, {
-                      at: Date.now(),
-                      release: APP_BUILD,
-                      cards: {},
-                      names: {
-                        kind: flagTitle,
-                        exercise: (language, type) => exerciseLabel(languages, language, type),
-                        course: () => "",
-                        deck: () => "",
-                        when: dateTime,
-                      },
-                    });
-                    void copy(text, `${plural(chosen.length, "report")} copied`);
+                    void copyReports(
+                      "flag",
+                      chosen,
+                      (numbers) =>
+                        flagsToText(chosen, {
+                          at: Date.now(),
+                          release: APP_BUILD,
+                          cards: {},
+                          shots: numbers,
+                          names: {
+                            kind: flagTitle,
+                            exercise: (language, type) => exerciseLabel(languages, language, type),
+                            course: () => "",
+                            deck: () => "",
+                            when: dateTime,
+                          },
+                        }),
+                      `${plural(chosen.length, "report")} copied`,
+                    );
                   }}
                   onClear={(ids) => setClearing({ ids, org })}
                 />
@@ -14927,9 +15383,10 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                         />
                       </>
                     }
-                    footer={rest || f.role || f.courses || f.context ? (
+                    footer={rest || f.role || f.courses || f.context || f.shots ? (
                       <div className="at-flagreport">
                         {rest && <p className="at-flagreport-note">{rest}</p>}
+                        <ShotThumbs of="feedback" id={f.id} count={f.shots} />
                         {/* Who they are there and what they were doing
                             (0.646): the facts to find the source by. The
                             rest, device included, is in what Copy gives. */}

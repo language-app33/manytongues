@@ -34,6 +34,7 @@ import type { PartSentences, ReviewState, Sentence } from "./review.ts";
 import { fillNames, refClash, refOf, slotName, slotsOf, WORD_SLOT } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
 import { AskedMeanings, AskedScript, Button, CheckList, Field, Help, Notice, Screen, Section, TabPanels, Tabs, plural } from "./shared.tsx";
+import { ShotThumbs } from "./report-shots-ui.tsx";
 
 type Mark = "ok" | "no" | null;
 
@@ -639,6 +640,7 @@ export function ReportsScreen({
               {f.meaning && <div className="at-reportmeans">{f.meaning}</div>}
               {f.note && <div className="at-reportnote">“{f.note}”</div>}
               {f.answer && <div className="at-reportnote">They answered: {f.answer}</div>}
+              <ShotThumbs of="flag" id={f.id} count={f.shots} />
               <div className="at-reportwho">
                 {f.handleName || f.handle} · {new Date(f.at).toLocaleDateString()}
               </div>

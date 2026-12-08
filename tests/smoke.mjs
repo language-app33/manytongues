@@ -853,19 +853,29 @@ const kept = () =>
     Object.entries(climbed()).map(([t, s]) => [t, { ...s, passes: 2 }])
   );
 
-/* And a card up its first two levels and on its third, which is what the
- * walks that want its choosing questions lean on. Since 0.453 a card past
- * everything under its top is asked its top alone — no picking it out of
- * four, no matching grid, no choosing it out of its phrase — so a card
- * climbed to the top would never be asked them again. Up to here, with the
- * writing open above it and nothing past it, every one of them is. */
-const CHOOSING = ["ar2pick", "ar2en", "rec2en", "match", "en2pick", "ctx2pick"];
+/* And a card up its first level and on its second, which is what the
+ * walks that want its choosing questions lean on. Since 0.833 a card is
+ * asked the level it is working on and nothing under it — no picking it
+ * out of four once it is past that, no matching grid, no choosing it out
+ * of its phrase — so a card climbed past them would never be asked them
+ * again. On its second level, every one of the second level's is. */
+const KNOWN = ["ar2pick", "ar2en", "rec2en"];
+const CHOOSING = ["match", "en2pick", "ctx2pick"];
 const choosing = () =>
+  Object.fromEntries(Object.entries(climbed()).filter(([t]) => KNOWN.includes(t) || CHOOSING.includes(t)).map(([t, st]) =>
+    /* Its second level answered right once each — open and on its way,
+       three right of the four it needs, and like the rest not due until
+       tomorrow, so the card is not waiting. The levels over it are not
+       reached. */
+    [t, CHOOSING.includes(t) ? { ...st, hist: [1] } : st]));
+
+/* And a card on its third level, the writing open: up its first two and the
+ * writing answered right once, not yet twice. What the walk that wants a
+ * question asking for the script leans on, now that the choosing cards
+ * above stand a level lower (0.833). */
+const writing = () =>
   Object.fromEntries(Object.entries(climbed()).map(([t, st]) =>
-    /* The writing above them answered right once, not twice — open and on
-       its way, and like the rest not due until tomorrow, so the card is
-       not waiting. The level over it stays shut. */
-    [t, CHOOSING.includes(t) ? st : { ...st, hist: [1] }]));
+    [t, [...KNOWN, ...CHOOSING].includes(t) ? st : { ...st, hist: [1] }]));
 
 /** The same schedule, each question due a day later. @param {Record<string, any>} s */
 const dayLater = (s) =>
@@ -923,6 +933,8 @@ remoteDocs.set(realToken, {
         created: 1, updated: 5, s: choosing() },
       { id: "tied2", ar: "قمر", en: "moon", lat: "qamar", kind: "word", tags: ["Lesson 1"],
         created: 1, updated: 5, s: choosing() },
+      { id: "writer1", ar: "قلم", en: "pen", lat: "qalam", kind: "word", tags: ["Lesson 1"],
+        created: 1, updated: 5, s: writing() },
       /* And two in the same state as each other and due at the same moment,
          so that "six sessions are not one session six times" has something
          to be random about that no other walk can spend. It used to lean on
@@ -1112,7 +1124,7 @@ check("stored document no longer carries an account", !("account" in stored));
    and the one on the wire — as the JSON they are. */
 /** @type {Record<string, any>} */
 const byId = Object.fromEntries(stored.items.map((/** @type {any} */ i) => [i.id, i]));
-check("both course cards and every old card landed in storage", stored.items.length === 13 && byId["srv" + card.id] && byId["srv" + phrase.id] && byId.oldclient1 && byId.v2card, `items=${stored.items.map((/** @type {any} */ i) => i.id).join(",")}`);
+check("both course cards and every old card landed in storage", stored.items.length === 14 && byId["srv" + card.id] && byId["srv" + phrase.id] && byId.oldclient1 && byId.v2card, `items=${stored.items.map((/** @type {any} */ i) => i.id).join(",")}`);
 /* And the values the deck's phrases need, which are in no deck at all: they
    arrive because a phrase leaves a hole of their name, carrying what makes
    them values rather than cards to learn. */
@@ -1219,6 +1231,21 @@ const cardSays = (el) => !el ? "" : (el.textContent || "") + " " +
   [...el.querySelectorAll("input, textarea")].map((i) => /** @type {any} */ (i).value || "").join(" ");
 /** The card on screen, where one is open. */
 const cardOnScreen = () => [...document.querySelectorAll(".at-screen.cardform")].pop() || null;
+/* "All caught up" (0.833): a session whose cards are all Cleared or Learnt
+   and none due asks before it starts. The walks that start one on cards
+   kept that way to look at a question answer "Practise anyway". */
+const pastCaughtUp = async () => {
+  const caught = () => [...document.querySelectorAll('[role="dialog"]')].find((d) => /All caught up/.test(d.textContent || ""));
+  /* Back as soon as the session or the question is up, so a walk keeps the
+     timing it had. */
+  for (let t = 0; t < 50 && !caught() && !document.querySelector(".at-instruction"); t++) await sleep(20);
+  const dlg = caught();
+  if (!dlg) return false;
+  const anyway = [...dlg.querySelectorAll("button")].find((b) => /^Practise anyway$/.test((b.textContent || "").trim()));
+  click(anyway || null);
+  await sleep(300);
+  return true;
+};
 /** @param {RegExp} re */
 const clickNamed = (re) => {
   const b = buttonNamed(re);
@@ -2861,7 +2888,7 @@ if (/Build a session/.test(document.body.textContent)) {
        from one to the other. */
     check("each counting the cards it actually holds",
       /of 1 card fully learnt$/.test(countOf(named("Review"))) &&
-        /of 7 cards fully learnt$/.test(countOf(named("Lesson 1"))),
+        /of 8 cards fully learnt$/.test(countOf(named("Lesson 1"))),
       `Review: ${countOf(named("Review"))} · Lesson 1: ${countOf(named("Lesson 1"))}`);
     /* And a value is in no deck. "Raphael" is sent with whichever deck's
        phrase leaves a hole of its name, which is not the same as being
@@ -2916,7 +2943,7 @@ if (/Build a session/.test(document.body.textContent)) {
       const moduleScreen = () => [...document.querySelectorAll(".at-screen.over")].pop();
       const text = () => ((moduleScreen() || {}).textContent || "").replace(/\s+/g, " ");
       check("on a screen named after the deck", /Lesson 1/.test(text()), text().slice(0, 80));
-      check("saying how many of its cards are learnt", /\d+ of 7 cards fully learnt/.test(text()),
+      check("saying how many of its cards are learnt", /\d+ of 8 cards fully learnt/.test(text()),
         (text().match(/\d+ of \d+ cards? fully learnt/) || ["(none)"])[0]);
       check("with the learner's pace named, or said to be missing",
         /At your pace/.test(text()) &&
@@ -4736,8 +4763,8 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
   /** @type {{options: number, script: number} | null} */
   let wordTiles = null;
   /* And the on-screen keys, which need a question asking for the script.
-     Ultimate asks every exercise a card has open, and two of these cards
-     have the writing open, so one comes up here without being hunted. */
+     Ultimate asks every exercise a card has open, and one of these cards
+     has the writing open, so one comes up here without being hunted. */
   let sawKeys = false;
   /* Whether the frame came up. Not one of the things this walk waits for —
      it is one card among several and a session has a budget, so hunting it
@@ -5143,10 +5170,15 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
      first question happened to be heard rather than read. */
   const markedId = priTile ? priTile.getAttribute("data-card") || "" : "";
   const askedId = (document.querySelector(".at-exercise") || { getAttribute: () => "" }).getAttribute("data-card") || "";
+  /* Or stands in the grid that opens it, which is a question about every
+     word in it: on its second level since 0.833, the marked card is asked
+     the matching grid, and a grid is dealt on whichever of its words comes
+     first. */
+  const gridText = (document.querySelector('[data-el="answer-match"]') || {}).textContent || "";
   check("a marked card opens the very next session",
-    markedId && askedId
+    (!!markedScript && gridText.includes(markedScript)) || (markedId && askedId
       ? markedId === askedId
-      : !!markedScript && `${asked} ${answers}`.includes(markedScript),
+      : !!markedScript && `${asked} ${answers}`.includes(markedScript)),
     `marked ${markedScript || marked} (${markedId || "no id"}) · asked ${asked.slice(0, 40)} (${askedId || "no id"}) · ${answers.slice(0, 60)}`);
 
   /* Take the mark off again and the card list agrees. Marked for ever is
@@ -9794,8 +9826,8 @@ const openPronounTables = async () => {
   check("the nudge offers the pronunciation, not the meaning",
     !!nudge && !/phrase means/.test(nudge.getAttribute("aria-label") || ""),
     nudge ? nudge.getAttribute("aria-label") || "" : "(no hint button)");
-  /* Answered: what the phrase means is then given with the answer, and
-     the phrase is whole again. */
+  /* Answered: the phrase is whole again, and what it means stays where it
+     was, under it — not moved down under the verdict (0.835). */
   click(buttonNamed(/^I don't know$/));
   await sleep(200);
   if (!document.querySelector('[data-el="verdict"]')) {
@@ -9805,8 +9837,8 @@ const openPronounTables = async () => {
   const after = ((document.querySelector('[data-el="answer-meaning"]') || {}).textContent || "").trim();
   const above = ((document.querySelector('[data-el="question-context-meaning"]') || {}).textContent || "").trim();
   const whole = ((document.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
-  check("once answered, the phrase is whole again and its English is with the answer, not up by the hint",
-    after === "The book is big" && !above && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
+  check("once answered, the phrase is whole again and its English stays under it, not under the verdict",
+    !after && above === "The book is big" && whole === "الكتاب كبير", JSON.stringify({ after, above, whole }));
   click(buttonNamed(/^Continue$/));
   await sleep(700);
   click(buttonNamed(/^Continue$/));
@@ -12072,6 +12104,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
@@ -12226,6 +12259,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
@@ -12539,6 +12573,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       chooseImage: 0, promptPicked: 0, promptWritten: 0, answerPicture: 0, tiles: 0,
@@ -12764,6 +12799,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const typeIn = (/** @type {string} */ value) => {
       const el = /** @type {any} */ (host.querySelector('[data-el="answer-input"]'));
@@ -13064,10 +13100,13 @@ const openPronounTables = async () => {
     /Fill the gap/.test(clued.instruction) && /____/.test(clued.prompt) &&
       clued.clue !== "" && meanings.some((m) => clued.clue.includes(m)),
     JSON.stringify(clued));
-  check("choosing a missing word keeps the sentence's meaning back, then shows it with the answer",
+  /* Under the sentence once answered, and not again under the verdict
+     (0.835): the line used to move down there, which the owner found
+     unnecessary. */
+  check("choosing a missing word keeps the sentence's meaning back, then shows it under the sentence, not under the verdict",
     /Which word is missing/.test(chosenMeant.instruction) && chosenMeant.before === "" &&
-      sentences.includes(chosenMeant.after) && chosenMeant.meaning.includes(meaningOf(chosenMeant.after)) &&
-      chosenMeant.meaning !== "" && chosenMeant.above === "",
+      sentences.includes(chosenMeant.after) && chosenMeant.above.includes(meaningOf(chosenMeant.after)) &&
+      chosenMeant.above !== "" && chosenMeant.meaning === "",
     JSON.stringify(chosenMeant));
   check("a wrong pick turns red, the right word green, and the right word is in the sentence, highlighted, and not written out again",
     chosenMeant.wrongPick && chosenMeant.pickRed && chosenMeant.rightGreen === 1 &&
@@ -13080,6 +13119,55 @@ const openPronounTables = async () => {
     /Correct|Good job|Nicely done|Great/.test(typed.verdict), typed.verdict);
   check("and the typed word is highlighted in the sentence put back too",
     typed.filled !== "" && typed.filled === typed.want, JSON.stringify({ filled: typed.filled, want: typed.want }));
+  /* The whole text with words missing (0.841): the teacher hid the first
+     two words of each sentence; met for the first time, two of the six
+     are taken out, and the words are put back from tiles in order. */
+  /** @param {Record<string, any>} st */
+  const holedCard = (st) => {
+    const card = textCard(st);
+    card.lines = card.lines.map((/** @type {any} */ l) => ({ ...l, holes: [0, 1] }));
+    return card;
+  };
+  const solidAll = Object.fromEntries(["dlgwhole", "gap2pick", "gap2ar", "sen2en", "en2sen"].map((t) => [t, { ...solid }]));
+  const holed = await walk([holedCard(solidAll)], async (host) => {
+    await reach(host, /Put the missing words back/);
+    const out = { instruction: text(host.querySelector(".at-instruction")), holes: 0, tiles: /** @type {string[]} */ ([]),
+      want: /** @type {string[]} */ ([]), checkOff: false, verdict: "", right: 0, missed: 0, shown: false };
+    const box = host.querySelector('[data-el="answer-holes"]');
+    if (!box) return out;
+    out.holes = box.querySelectorAll(".at-hole").length;
+    /* The word each hole stands for: the line read with its holes as
+       wildcards, matched against the sentences. */
+    for (const line of box.querySelectorAll(".at-holesline")) {
+      const parts = [...line.children].map((c) => (c.classList.contains("at-hole") ? null : c.textContent || ""));
+      const re = new RegExp(`^${parts.map((p) => (p === null ? "(\\S+)" : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`);
+      const m = sentences.map((t) => t.match(re)).find(Boolean);
+      if (m) out.want.push(...m.slice(1));
+    }
+    const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
+    out.tiles = tiles().map((b) => text(b));
+    out.checkOff = !!(/** @type {any} */ (host.querySelector('[data-el="check-button"]')) || {}).disabled;
+    for (const word of out.want) {
+      click(tiles().find((b) => text(b) === word && !(/** @type {any} */ (b)).disabled) || null);
+      await sleep(60);
+    }
+    click(host.querySelector('[data-el="check-button"]'));
+    await sleep(250);
+    out.verdict = verdictOf(host);
+    const shown = host.querySelector('[data-el="answer-holes-shown"]');
+    out.shown = !!shown;
+    out.right = shown ? shown.querySelectorAll(".at-hole.right").length : 0;
+    out.missed = shown ? shown.querySelectorAll(".at-hole.missed").length : 0;
+    return out;
+  });
+  check("a text with words to hide asks for the whole text with two of them missing, the first time",
+    /Put the missing words back/.test(holed.instruction) && holed.holes === 2 && holed.want.length === 2, JSON.stringify(holed));
+  check("with a tile for each missing word, and Check waiting until every hole is filled",
+    holed.tiles.length === 2 && holed.want.every((/** @type {string} */ w) => holed.tiles.includes(w)) && holed.checkOff,
+    JSON.stringify(holed));
+  check("and putting them back in order is marked right, every hole shown right",
+    /Correct|Good job|Nicely done|Great/.test(holed.verdict) && holed.shown && holed.right === 2 && holed.missed === 0,
+    JSON.stringify(holed));
   check("and nothing threw while the missing words were practised",
     errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
@@ -14333,6 +14421,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, tip: false, tapped: false, tappedShows: false,
@@ -14460,8 +14549,18 @@ const openPronounTables = async () => {
     check("a bare word on the prompt says it can be tapped, and a tap puts its harakat back",
       known.tip && known.tappedShows, JSON.stringify(known));
   }
-  check("after three sessions the tip is not shown, and the tap still works",
-    later.promptsBare > 0 && !later.tip && later.tappedShows, JSON.stringify(later));
+  /* Since 0.833 a card is asked the level it is working on and nothing under
+     it, so a word whose meaning is known is not put on the prompt by itself
+     any more: the questions that do that are its first level's. Where one
+     still is (a level above with nothing it can ask yet), the tip and the
+     tap are checked as before; otherwise that it is not. */
+  if (later.promptsBare > 0) {
+    check("after three sessions the tip is not shown, and the tap still works",
+      !later.tip && later.tappedShows, JSON.stringify(later));
+  } else {
+    check("a word whose meaning is known is not asked on its own prompt again",
+      later.promptsInScript === 0 && later.choicesBare > 0, JSON.stringify(later));
+  }
   check("nothing went wrong on the way", errors.length === before, errors.slice(before).join("\n"));
 }
 
@@ -15308,6 +15407,96 @@ const openPronounTables = async () => {
         [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
           /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
         "(nothing kept)");
+      /* A word typed with its article is offered without it (0.839). */
+      const reopen = async () => {
+        /* The module's screen is drawn afresh once Add cards closes, so it
+           is looked up again rather than kept from above. */
+        const now = [...document.querySelectorAll(".at-screen.cardform")].pop();
+        const box3 = now ? now.querySelector('[data-el="module-empty"]') : null;
+        click(box3 ? [...box3.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
+        await sleep(400);
+      };
+      await reopen();
+      click([...((adding() || document).querySelectorAll("button"))].find((b) => /Another card/.test(b.textContent || "")) || null);
+      await sleep(200);
+      const last = rowsNow().length - 1;
+      put(word(last), "الكتاب");
+      await sleep(150);
+      const offer = (rowsNow()[last] || document).querySelector('[data-el="plain-offer"]');
+      check("a word typed with its article is offered without it, with Keep beside it",
+        !!offer && /Save it as كتاب\?/.test(offer.textContent || "") && /Keep الكتاب/.test(offer.textContent || ""),
+        offer ? (offer.textContent || "").trim() : `(no offer) ${rowsNow().length} rows`);
+      click(offer ? [...offer.querySelectorAll("button")].find((b) => /^Save as/.test((b.textContent || "").trim())) || null : null);
+      await sleep(150);
+      check("and Save as puts the plain word in the box, and the offer goes",
+        !!word(last) && word(last).value === "كتاب" && !(rowsNow()[last] || document).querySelector('[data-el="plain-offer"]'),
+        word(last) ? word(last).value : "(no box)");
+      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
+      await sleep(300);
+      /* A text into cards (0.840): pasted, cut into lines, checked, published. */
+      await reopen();
+      click(adding() ? [...(/** @type {any} */ (adding())).querySelectorAll('[role="tab"]')].find((t) => /^A text$/.test((t.textContent || "").trim())) || null : null);
+      await sleep(200);
+      const putArea = (/** @type {any} */ el, /** @type {string} */ v) => {
+        const setter = must(Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value"), "the textarea value descriptor").set;
+        must(setter, "the textarea value setter").call(el, v);
+        el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      };
+      put(/** @type {any} */ ((adding() || document).querySelector('input[aria-label="Name"]')), "Coffee song");
+      putArea(/** @type {any} */ ((adding() || document).querySelector('[data-el="text-paste"]')), "قهوة حلوة\nشاي سخن\nمي باردة");
+      await sleep(150);
+      const checkBtn = () => [...((adding() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Check$/.test((b.textContent || "").trim()));
+      check("the A text tab asks for a name and the text, and its Check is ready once both are written",
+        !!checkBtn() && !(/** @type {any} */ (checkBtn())).disabled, checkBtn() ? "disabled" : "(no Check)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const textScr = () => [...document.querySelectorAll(".at-screen")].find((sc) =>
+        /^Check your text$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
+      const publishBtn = () => /** @type {any} */ ([...((textScr() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Publish$/.test((b.textContent || "").trim())));
+      const textSum = () => (((textScr() || document).querySelector('[data-el="text-sum"]') || {}).textContent || "");
+      check("Check cuts it into three lines, says 1 text · 3 lines, and Publish waits for the meanings",
+        !!textScr() && (textScr() || document).querySelectorAll('[data-el="text-line"]').length === 3 &&
+          /^1 text · 3 lines · \d+ new words?$/.test(textSum()) && !!publishBtn() && publishBtn().disabled &&
+          !!(textScr() || document).querySelector('[data-el="text-needs"]'),
+        `${textScr() ? (textScr() || document).querySelectorAll('[data-el="text-line"]').length : "(no screen)"} · ${textSum()}`);
+      for (const box of [...((textScr() || document).querySelectorAll('input[placeholder="What it means"]'))]) put(box, "meaning");
+      await sleep(200);
+      check("with every meaning written, Publish is ready",
+        !!publishBtn() && !publishBtn().disabled && !(textScr() || document).querySelector('[data-el="text-needs"]'), textSum());
+      /* Words to hide in the whole text with holes (0.841): two tapped. */
+      const holeChips = () => [...((textScr() || document).querySelectorAll('[data-el="text-hole-word"]'))];
+      click(holeChips()[0] || null);
+      await sleep(80);
+      click(holeChips()[1] || null);
+      await sleep(150);
+      check("tapping two words of the text marks them hidden, and the summary says 2 words to hide",
+        holeChips().filter((b) => b.getAttribute("aria-pressed") === "true").length === 2 && /· 2 words to hide$/.test(textSum()),
+        textSum());
+      click(textScr() ? /** @type {any} */ (textScr()).querySelector('[aria-label="Back to the text"]') : null);
+      await sleep(200);
+      check("and going back keeps the text on this device",
+        [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
+          /Coffee song/.test(localStorage.getItem(localStorage.key(i) || "") || "") && /meaning/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
+        "(nothing kept)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const savesBefore = savedCards.length;
+      takeSaves = true;
+      click(publishBtn() || null);
+      await sleep(1200);
+      takeSaves = false;
+      const made = savedCards.slice(savesBefore);
+      const kinds = made.map((c) => (c.sceneKind === "text" ? "text" : c.sentence ? "line" : "word"));
+      const firstLine = made.find((c) => c.sentence);
+      const theText = made.find((c) => c.sceneKind === "text");
+      check("Publish saves the new words, then the three lines, then one text whose lines are picked from them",
+        kinds.length >= 5 && kinds.slice(-4).join(",") === "line,line,line,text" &&
+          kinds.slice(0, -4).every((k) => k === "word") &&
+          !!theText && !!firstLine && theText.lines.length === 3 && theText.lines[0].from === firstLine.id && !textScr(),
+        kinds.join(","));
+      check("and the text carries the hidden words with it",
+        !!theText && theText.lines.flatMap((/** @type {any} */ l) => l.holes || []).length === 2,
+        JSON.stringify(theText && theText.lines.map((/** @type {any} */ l) => l.holes)));
     }
     click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);
@@ -16187,6 +16376,7 @@ const openPronounTables = async () => {
     const startBtn = () => [...host.querySelectorAll("button")].find((b) => /^Practice(?! this)/.test((b.textContent || "").trim()));
     for (let t = 0; t < 100 && !startBtn(); t++) await sleep(100);
     click(startBtn());
+    await pastCaughtUp();
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       started: !!host.querySelector(".at-instruction"),
@@ -16289,9 +16479,16 @@ const openPronounTables = async () => {
     fresh.promptsInScript > 0 && fresh.promptDir === "rtl" && fresh.promptLang === "he-IL", JSON.stringify(fresh));
   check("a new Hebrew word is shown with its niqqud",
     fresh.promptsInScript > 0 && fresh.promptsMarked === fresh.promptsInScript && fresh.promptsBare === 0, JSON.stringify(fresh));
-  check("once its meaning is known it is shown without them, and says the niqqud can be had",
-    known.promptsBare > 0 && known.tipNiqqud, JSON.stringify(known));
-  check("and tapping the bare word puts its niqqud back", known.tappedShows, JSON.stringify(known));
+  /* Since 0.833 a word whose meaning is known is asked its next level and
+     not put on the prompt by itself: see the Arabic walk above. */
+  if (known.promptsBare > 0) {
+    check("once its meaning is known it is shown without them, and says the niqqud can be had",
+      known.tipNiqqud, JSON.stringify(known));
+    check("and tapping the bare word puts its niqqud back", known.tappedShows, JSON.stringify(known));
+  } else {
+    check("once its meaning is known it is not asked on its own prompt again",
+      known.started && known.promptsInScript === 0, JSON.stringify(known));
+  }
   check("\"Write in Hebrew\" is asked, in a box written right to left in Hebrew",
     writing.writes > 0 && writing.inputDir === "rtl" && writing.inputLang === "he-IL", JSON.stringify(writing));
   check("a word typed there without its niqqud is right, and the box shows it with them, with no copy or note under it",

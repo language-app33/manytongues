@@ -865,6 +865,31 @@ test("a card can hold a conversation, and keeps its turns in order", async () =>
  * And what a student is handed: the sentence as it is now, its review,
  * and the words the scene's blanks are filled from.
  */
+test("a text's line keeps the words its teacher hid, cleaned; a conversation's does not (0.841)", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rana" } });
+  const key = made.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  /** @param {Record<string, any>} over @param {any[]} lines */
+  const save = (over, lines) => api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { id: "", lang: "ar-PS", forms: [{ ar: "", en: "Holes", lat: "" }], speakers: [], you: null, ...over, lines }, decks: [] },
+  });
+  const text = await save({ sceneKind: "text" }, [
+    { who: 0, ar: "أنا ساكن بالبيت", en: "I live in the house", lat: "", holes: [2, 0] },
+    { who: 0, ar: "البيت كبير", en: "The house is big", lat: "", holes: [3, 3, -1, "x", 99, 1.5] },
+    { who: 0, ar: "مي باردة", en: "Cold water", lat: "" },
+  ]);
+  assert.equal(text.status, 200, text.text);
+  const lines = text.json.card.lines;
+  assert.deepEqual(lines[0].holes, [0, 2], "kept, in order");
+  assert.deepEqual(lines[1].holes, [3], "junk dropped");
+  assert.equal("holes" in lines[2], false, "a line without holes carries no key");
+  const talk = await save({ speakers: ["A", "B"], you: 0 }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "", holes: [0] }]);
+  assert.equal("holes" in talk.json.card.lines[0], false, "a conversation's line never has them");
+  const plain = await save({ sceneKind: "text" }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "" }]);
+  assert.deepEqual(Object.keys(plain.json.card.lines[0]).sort(), Object.keys(lines[2]).sort(), "a line saved without holes is what it was");
+});
+
 test("a text keeps its kind, its picked turns read their sentence, and a student gets both", async () => {
   const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Huda" } });
   const key = made.json.key;
