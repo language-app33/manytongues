@@ -5686,12 +5686,63 @@ export function articleAnswer(typed: string, item: Record<string, any>, key: str
  */
 function withSubjects(expected: unknown, item: Record<string, any>, settings: Settings): string {
   const text = String(expected == null ? "" : expected);
-  if (!item || !isCell(item) || ownerOf(item)) return text;
-  if (!rowIdsOf(verbOf(langOf(settings))).has(rowOf(item))) return text;
+  if (!isVerbCell(item, langOf(settings))) return text;
   const added = splitAlternatives(text)
     .map((m) => withSubject(m, colOf(item)))
     .filter(Boolean);
   return added.length ? [text, ...added].join(ALT_SEP) : text;
+}
+
+/** Whether a form is a box of the language's verb table. */
+export function isVerbCell(item: Record<string, any> | null | undefined, lang: Lang): boolean {
+  if (!item || !isCell(item) || ownerOf(item)) return false;
+  return rowIdsOf(verbOf(lang)).has(rowOf(item));
+}
+
+/*
+ * A verb form's English as the screen shows it: with its person in front.
+ *
+ * A box of a verb's table is often written without the person — "like"
+ * under *they* — and the answer screen showed "Like" with "they" in green
+ * under it. The owner asked for "They like" (0.842), and for the English
+ * asked in a question to read the same way. Each meaning gets the person
+ * of its box, as withSubjects accepts it; a meaning that names its
+ * subject already, or is not one that agrees ("to like"), stays as written.
+ *
+ * The answer only: an English question already says its person, in the
+ * table's words ("You (m) like") — see meaningOfCell.
+ */
+export function englishSaid(item: Record<string, any> | null | undefined, lang: Lang): string {
+  const text = String((item && item.en) || "");
+  if (!item || !isVerbCell(item, lang)) return text;
+  return splitAlternatives(text)
+    .map((m) => withSubject(m, colOf(item)) || m)
+    .join(ALT_SEP);
+}
+
+/*
+ * What a form's name still has to say beside English that names its
+ * person. "they" under "They like" says it twice, so it goes; "you
+ * (masculine)" under "You like" keeps "masculine"; a tense keeps its
+ * name. Only a pronoun the English starts with is taken as said, the
+ * rule unsaidOfPerson makes for one name, here for the whole of it.
+ */
+const SAID_SUBJECTS = new Set(["i", "you", "he", "she", "it", "we", "they"]);
+export function labelBeside(label: string, en: string): string {
+  const first = new Set(splitAlternatives(en).map((m) => normEn(m).split(" ")[0]).filter(Boolean));
+  const said = (who: string) => SAID_SUBJECTS.has(normEn(who)) && first.has(normEn(who));
+  const bracketed = (who: string) =>
+    splitAlternatives(en).some((m) => m.trim().toLowerCase().startsWith(`${who.trim().toLowerCase()} (`));
+  return String(label || "")
+    .split(" · ")
+    .map((bit) => {
+      const m = /^\s*([^()]+?)\s*\(([^)]+)\)\s*$/.exec(bit);
+      /* "you (masculine)" beside "You (m) like" has nothing left to say. */
+      if (m) return !said(m[1]) ? bit : bracketed(m[1]) ? "" : m[2].trim();
+      return said(bit) ? "" : bit;
+    })
+    .filter((bit) => bit.trim())
+    .join(" · ");
 }
 
 /* The tiers are the same everywhere; each language supplies its own words for

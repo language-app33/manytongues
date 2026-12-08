@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.842 — 8 December 2026
+
+**A verb's English says who.**
+
+For learners:
+
+- Asked to write a verb form in English and shown the answer, it now
+  reads with its person: "They like", where it read "Like" with "they" in
+  green under it. The green line stays only for what the English does not
+  already say, such as "masculine" under "You like", or a tense.
+- Where one Arabic spelling is two people (بتحب is "she likes" and "you
+  like"), both are shown, one under the other, since either is marked
+  right.
+- Asked the other way round, writing the Arabic for a verb form, the
+  English question already read "They like" (since 0.829). The green line
+  under it no longer repeats the person it names.
+- Nothing changes in what is marked right: "they like" and "like" were
+  both accepted already.
+
+To check by hand, on beta:
+
+- Miss a "Write in English" question on a verb form, and one on a form
+  spelt like another person's, and read the answer underneath. Not
+  reached here on an emulated phone: a fresh account is not dealt that
+  question on a verb, so this one needs a real session.
+
 ## 0.841 — 8 December 2026
 
 **The whole text, with words missing.**

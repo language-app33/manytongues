@@ -187,6 +187,9 @@ import {
   groupAttrOf,
   answerLabel,
   askLabel,
+  englishSaid,
+  isVerbCell,
+  labelBeside,
   pictureLabel,
   lentLabel,
   langOf,
@@ -16150,6 +16153,32 @@ export default function ArabicTrainer() {
   /* Where the form is named — under the prompt, beside the answer — and
      what it is called. See formTagsAt. */
   const formLabelText = item && parentItem ? askLabel(item, parentItem, qLang) : "";
+  /* A verb form's English as the answer shows it, with its person in
+     front — "They like", not "Like" — and so its name trimmed to what
+     that does not already say: "they" goes, "masculine" and a tense stay
+     (0.842). An English question says its person already (castMeaning),
+     and its name is trimmed against what it says. The name itself is
+     unchanged for deciding whether one is needed. */
+  const enSaid = item ? englishSaid(item, qLang) : "";
+  const verbEnShown =
+    !!item && !!spec && (spec.promptField === "en" || spec.answerField === "en") && isVerbCell(item, qLang);
+  const formTagText = !verbEnShown
+    ? formLabelText
+    : labelBeside(formLabelText, spec && spec.promptField === "en" ? String(item.en || "") : enSaid);
+  /* The other people a verb form spelt alike is, each with its person:
+     بتحب is *she likes* and *you like*, both marked right, so the answer
+     says both, each with what its own name adds (0.842). */
+  const twinsSaid: { id: string; en: string; tag: string }[] = [];
+  if (verbEnShown && spec && spec.answerField === "en") {
+    const seen = new Set([normEn(enSaid)]);
+    for (const t of twins) {
+      if (!isVerbCell(t, qLang)) continue;
+      const en = englishSaid(t, qLang);
+      if (!en || seen.has(normEn(en))) continue;
+      seen.add(normEn(en));
+      twinsSaid.push({ id: String(t.id), en, tag: labelBeside(askLabel(t, parentItem, qLang), en) });
+    }
+  }
   /* A picture says only what it cannot show — see pictureLabel. */
   const pictured = item && parentItem && spec && spec.promptField === "image" ? pictureLabel(item, parentItem, qLang) : "";
   const tagsAt = formTagsAt({
@@ -18468,9 +18497,9 @@ export default function ArabicTrainer() {
 
                         And nothing at all where the language declares no
                         grammar to say it with: Vietnamese has none. */}
-                    {tagsAt.question && (
+                    {tagsAt.question && (pictured || formTagText) && (
                       <p className="at-asktag" data-el="question-form-tag">
-                        {pictured || formLabelText}
+                        {pictured || formTagText}
                       </p>
                     )}
                     {/* What the verb means, on "who is it?": a learner
@@ -18956,9 +18985,22 @@ export default function ArabicTrainer() {
                               className="answer"
                               alt="The right picture"
                             />
+                          ) : twinsSaid.length ? (
+                            /* Each person the word can be, one under the
+                               other, with its own name under it. */
+                            [{ id: String(item.id), en: enSaid, tag: formTagText }, ...twinsSaid].map((t) => (
+                              <div key={t.id}>
+                                <Field value={t.en} field="en" kind={item.kind} name="answer-value-text" />
+                                {t.tag && (
+                                  <p className="at-asktag" data-el="answer-form-tag">
+                                    {t.tag}
+                                  </p>
+                                )}
+                              </div>
+                            ))
                           ) : (
                             <Field
-                              value={item[spec.answerField]}
+                              value={spec.answerField === "en" ? enSaid : item[spec.answerField]}
                               field={spec.answerField}
                               kind={item.kind}
                               name="answer-value-text"
@@ -18984,9 +19026,10 @@ export default function ArabicTrainer() {
                       {/* Nor under a drill asked of a whole tense: the form
                           named would be the one it is filed under, which
                           means nothing beside a table of them all (0.827). */}
-                      {tagsAt.answer && spec.picks !== "person" && spec.verbDrill !== "row" && (
+                      {tagsAt.answer && formTagText && spec.picks !== "person" && spec.verbDrill !== "row" &&
+                        !(answerRepeated && twinsSaid.length) && (
                         <p className="at-asktag" data-el="answer-form-tag">
-                          {formLabelText}
+                          {formTagText}
                         </p>
                       )}
                       {tagsAt.lentAnswer && (
