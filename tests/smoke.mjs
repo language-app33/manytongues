@@ -13199,7 +13199,7 @@ const openPronounTables = async () => {
      its sentences show, and the player, if there is one. */
   /** @param {any} card @param {RegExp | null} [stop] */
   const screensOf = (card, stop = null) => walk([card], async (host) => {
-    /** @type {{ instruction: string, lines: number, player: any, prompt: string }[]} */
+    /** @type {{ instruction: string, lines: number, player: any, prompt: string, rows: number }[]} */
     const seen = [];
     const button = (/** @type {RegExp} */ re) =>
       [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
@@ -13210,7 +13210,8 @@ const openPronounTables = async () => {
       if (!instruction) break;
       /* A text is one paragraph: how many of its sentences are in it. */
       const scene = text(host.querySelector('[data-el="scene-text"]')) || prompt(host);
-      seen.push({ instruction, lines: scene ? sentences.filter((t) => scene.includes(t)).length : 0, player: playerOf(host), prompt: scene.slice(0, 40) });
+      seen.push({ instruction, lines: scene ? sentences.filter((t) => scene.includes(t)).length : 0, player: playerOf(host), prompt: scene.slice(0, 40),
+        rows: host.querySelectorAll('[data-el="song-line"]').length });
       if (stop && stop.test(instruction)) break;
       const read = button(/^I.ve read it$/);
       const self = host.querySelector('[data-el="answer-self"]');
@@ -13232,7 +13233,7 @@ const openPronounTables = async () => {
     }
     return seen;
   });
-  /** @type {{ instruction: string, lines: number, player: any }[]} */
+  /** @type {{ instruction: string, lines: number, player: any, rows: number }[]} */
   const sungScreens = /** @type {any} */ (await screensOf(sungOf(meantCard({}))));
   const oneSung = sungScreens.filter((x) => x.lines === 1);
   /* Wherever the walk met the whole text, the player is there in full.
@@ -13250,6 +13251,47 @@ const openPronounTables = async () => {
   const plainScreens = /** @type {any} */ (await screensOf(renamed(meantCard({}))));
   check("a text without a song shows no player anywhere",
     plainScreens.length > 0 && plainScreens.every((x) => !x.player), JSON.stringify(plainScreens));
+  /* A text timed to its song (0.844): wherever the whole text is met, a
+     line to a row and none lit before play; a song with no timing keeps
+     the paragraph. */
+  const timedText = sungOf(meantCard({}));
+  timedText.lines = timedText.lines.map((/** @type {any} */ l, /** @type {number} */ i) => ({ ...l, at: [10 + i * 20] }));
+  /** @type {{ wholes: number, rows: number[], lit: number }} */
+  const timedSeen = { wholes: 0, rows: [], lit: 0 };
+  await walk([timedText], async (host) => {
+    const button = (/** @type {RegExp} */ re) =>
+      [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+    for (let n = 0; n < 40; n++) {
+      if (!text(host.querySelector(".at-instruction"))) break;
+      if (host.querySelector('[data-el="song"]') && !host.querySelector('[data-el="answer-holes"]')) {
+        timedSeen.wholes += 1;
+        timedSeen.rows.push(host.querySelectorAll('[data-el="song-line"]').length);
+        timedSeen.lit += host.querySelectorAll('[data-el="song-line"].lit').length;
+      }
+      const read = button(/^I.ve read it$/);
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (read) click(read);
+      else if (self) {
+        click(self);
+        await sleep(SELF_WAIT);
+        continue;
+      } else {
+        const dunno = button(/^I don.t know$/);
+        if (!dunno) break;
+        click(dunno);
+        await sleep(200);
+        const onward = button(/^(Continue|Next|Got it)$/);
+        if (!onward) break;
+        click(onward);
+      }
+      await sleep(300);
+    }
+    return {};
+  });
+  check("a text timed to its song is shown a line to a row wherever it is met whole, none lit before play",
+    timedSeen.rows.every((n) => n === sentences.length) && timedSeen.lit === 0, JSON.stringify(timedSeen));
+  check("and a song with no timing keeps the paragraph: no line rows anywhere",
+    sungScreens.every((x) => x.rows === 0), JSON.stringify(sungScreens));
   const holedSung = await walk([sungOf(holedCard(solidAll))], async (host) => {
     await reach(host, /Put the missing words back/);
     const out = { instruction: text(host.querySelector(".at-instruction")), before: /** @type {any} */ (null), after: /** @type {any} */ (null) };
