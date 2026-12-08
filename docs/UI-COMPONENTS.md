@@ -563,6 +563,17 @@ A clip is a bare hash or `{ id, label }`; both are stored. `load` is
 optional — a read-only list, like the one in `CardReadout`, passes none and
 its play buttons resolve to "missing" rather than fetching.
 
+### `useSong(song, load, { from })` and `SongBar` — shared.tsx (0.843)
+A text's song: one long file, played with a bar. `useSong` fetches nothing
+until the first press of play, through `load` (the learner's own copy, or
+the server's on a teacher's screen), and hands back `{ state, time, secs,
+loaded, toggle, seek, skip }`. `SongBar({ player, name })` draws it: play or
+pause, −10 and +10, and a bar to drag, every target 44px, always left to
+right. New rather than a change to `AudioPrompt`, which plays a word's few
+seconds at two speeds and has no use for a bar. `ReadSong` is the two on a
+card's page; `SongField` (card-editor.tsx) is the teacher's add, replace and
+remove around them.
+
 ---
 
 ## Odds and ends

@@ -11706,3 +11706,61 @@ Found on the emulated phone (iPhone 13 size, both keyboard simulations of
   follow the script's direction. A hole's number is drawn in the app's own
   font rather than the script's, whose figures fell back to a serif face.
 
+## A text's song (0.843)
+
+A teacher adds one music file to a text; a learner hears it above the
+whole text. Plan: `docs/PLAN-song-file.md`.
+
+- **Stored as a recording.** The file goes up as a `clip:<hash>` record,
+  the same key a recording has. Backups, restores, exports, the daily
+  sweep of a learner's device and playing offline all handle recordings
+  already, so they handle songs with a few lines each rather than a new
+  kind of thing beside them.
+- **A card field, versioned.** `song` is on the card and in
+  `VERSIONED_KEYS`, so adding, replacing or removing one waits for Publish
+  like every other change a student would notice. The server keeps it only
+  on a text, narrowed to its known fields; saved without it, a text loses
+  it, which is what Remove sends.
+- **Its hash in a list called `clips`.** `{ clips: [hash], name, secs }`:
+  the code that finds every recording a card names (`mediaIn`, the
+  import's media list) walks lists of that name, so a song is found by
+  the same walk.
+- **MP3 and M4A only.** The two every phone plays. The data URL is built
+  with the type the file's name says, because some phones report none and
+  a recording with none is taken for WebM.
+- **8 MB.** A request is capped at 12 MiB, and a file grows by a third as
+  base64. The server allows a song-sized record only when the request says
+  it is a song (`song: true` on `put-clip`, or a `clip` record on
+  restore), so an ordinary recording is held to the old cap.
+- **Never in the background, never held for later.** A song is megabytes:
+  a learner's phone fetches it on the first press of play, and "Download
+  all" fetches it when asked. Session warming does not. A teacher's song is
+  sent when chosen and needs a connection; the offline hold is sized for
+  recordings.
+- **A longer deadline.** Calls that carry a song (sending one, fetching
+  one, and backup, export and restore chunks) wait 180 seconds, not 20.
+  Backup and export plans give a song a chunk of its own.
+- **A new player.** `useSong` and `SongBar`, rather than a change to
+  `AudioPrompt`, which plays a word's few seconds at two speeds and has no
+  use for a bar; the two would only have grown each other's conditions.
+- **One file for a long text's parts.** A text saved as several texts
+  names the same hash on each, which the server stores once.
+
+Builder's choices:
+
+- The player shows on a whole text read through (met first, or read
+  through for yourself), never over one sentence, and on the holes
+  exercise only once checked. It starts where the first timed line does,
+  which is the beginning until lines are timed.
+- Found on the emulated phone and fixed: pressing play stored the song and
+  announced a new recording on the device, which made the session deal
+  again and skip the screen. A song is kept without that announcement; it
+  is never a question's sound, so what a session can ask does not depend
+  on it.
+- The player lives in `shared.tsx`, so its `data-el="song"` is set by the
+  trainer where it uses it, which is where the screen-elements list reads
+  names from.
+- The read-only card page shows the song's name and length and a player
+  fetching the server's copy.
+- The tests of a kept text with a song sit beside the existing kept-text
+  test, in the text-cards tests, rather than in the add-cards tests.

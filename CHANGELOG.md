@@ -8,6 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.843 — 8 December 2026
+
+**A text can carry its song.**
+
+For teachers:
+
+- When you paste a text on Add cards, or open a text's card, you can add
+  the song's own file: an MP3 or M4A of up to 8 MB. You can listen to it,
+  replace it or remove it. Adding one needs a connection.
+- Like everything else on a card, students get it only when you publish.
+- A long text saved as several texts plays the same song on each.
+- Backups, restores and exported cards include songs.
+
+For learners:
+
+- A text with a song has a player above it when you read the whole text:
+  play, pause, drag to any point, and jump back or forward 10 seconds.
+- The player is not there while you are being tested; on the
+  missing-words exercise it appears once you have checked your answer.
+- The song is fetched the first time you press play and then stays on
+  your phone, so it plays offline. "Download all" in settings fetches songs
+  too.
+
+To check by hand, on beta:
+
+- On a real phone, add a real song of 5 MB or more to a text and publish
+  it. It should take under a minute on Wi-Fi and say plainly if it fails.
+- As a student on an iPhone and on an Android phone: press play (the first
+  time may need a second tap once the song has arrived), drag the bar, use
+  −10 and +10, then switch the phone to flight mode and play it again.
+- Try a file that is too big and one that is not music; each should be
+  refused in a sentence.
+
 ## 0.842 — 8 December 2026
 
 **A verb's English says who.**

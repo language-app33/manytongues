@@ -843,7 +843,7 @@ and `README.md` only if it lists card fields or server actions that you changed.
 Keep this section current. Tick a release only when it is on `origin/beta` (or, if
 your session cannot push there, say which branch holds it).
 
-- [ ] Release 1: a text can carry its song. Release number: … Commit: …
+- [ ] Release 1: a text can carry its song. Release number: 0.843. Commit: (being checked)
 - [ ] Release 2: the words follow the music. Release number: … Commit: …
 
 **Not built, and why** (anything dropped under rule 5 of section 2):
@@ -852,4 +852,12 @@ your session cannot push there, say which branch holds it).
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
 
-- …
+- 0.843: playing a song mid-question made the session deal again (seen on an emulated
+  iPhone); a song is now kept on the device without announcing a new recording.
+- 0.843: the player's `data-el="song"` is set where the trainer uses it, since the
+  screen-elements list reads names from the trainer alone.
+- 0.843: the kept-text-with-song tests sit in the text-cards tests, beside the existing
+  kept-text test.
+- 0.843: checked on an emulated iPhone 13: play, pause, ±10, dragging, the teacher's
+  Remove, adding an MP3 through the picker, and a text file refused. Real devices,
+  a real 5 MB song and flight mode are left to the hand checks.
