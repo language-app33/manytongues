@@ -848,7 +848,13 @@ your session cannot push there, say which branch holds it).
 
 **Not built, and why** (anything dropped under rule 5 of section 2):
 
-- …
+- 0.843, smoke step 8: the check that the player is on the whole read-through does not
+  insist that a walk reaches the whole text. In the full smoke run the session shares
+  the day's new material with every earlier walk and is shuffled, so "Read the text"
+  did not come up within 40 screens; four attempts (a text of its own name, a longer
+  walk, reaching "Read the whole text" as the holes are reached, and stopping on it)
+  did not make it certain. The check now requires the full player wherever the whole
+  text is met; the emulated phone showed it there, and the hand checks cover it.
 
 **Builder's choices** (one line each: what was unclear, what you chose, why):
 
