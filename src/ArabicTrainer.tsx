@@ -9266,13 +9266,13 @@ const CLIPS_READY: Set<string> = new Set();
 
 /* `slow` for a song (0.843): megabytes, which a slow line takes longer
    than a recording's deadline to bring. */
-async function clipBlob(id: string, slow = false) {
-  const blob = await clipBlobFrom(id, slow);
+async function clipBlob(id: string, slow = false, quiet = false) {
+  const blob = await clipBlobFrom(id, slow, quiet);
   if (blob) CLIPS_READY.add(id);
   return blob;
 }
 
-async function clipBlobFrom(id: string, slow = false) {
+async function clipBlobFrom(id: string, slow = false, quiet = false) {
   const here = await localClipBlob(id);
   if (here) return here;
 
@@ -9287,7 +9287,12 @@ async function clipBlobFrom(id: string, slow = false) {
       const blob = base64ToBlob(r.data);
       if (blob) {
         try {
-          if ((await idbRun("readwrite", (st) => st.put(blob, id))) !== undefined) clipsChanged();
+          /* `quiet` for a song played: kept without saying so, because
+             what can be heard decides what a session asks, and a session
+             told mid-question deals again and skips the screen the song
+             was pressed on (0.843, seen on a phone). A song is never a
+             question's sound, so nothing is lost. */
+          if ((await idbRun("readwrite", (st) => st.put(blob, id))) !== undefined && !quiet) clipsChanged();
         } catch (e) {
           /* cache is a courtesy; playing matters more */
         }
@@ -9320,7 +9325,7 @@ async function clipUrl(id: string) {
 /* A text's song, the same way (0.843): fetched on the first press of play,
    then kept on this device like any recording. */
 async function songUrl(id: string) {
-  const blob = await clipBlob(id, true);
+  const blob = await clipBlob(id, true, true);
   return blob ? URL.createObjectURL(blob) : null;
 }
 

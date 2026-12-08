@@ -13220,7 +13220,8 @@ const openPronounTables = async () => {
     }
     return seen;
   });
-  const sungScreens = await screensOf(sungOf(meantCard({})));
+  /** @type {{ instruction: string, lines: number, player: any }[]} */
+  const sungScreens = /** @type {any} */ (await screensOf(sungOf(meantCard({}))));
   const wholeSung = sungScreens.filter((x) => x.lines === sentences.length);
   const oneSung = sungScreens.filter((x) => x.lines === 1);
   check("a text with a song has its player above the whole text: play, the bar waiting, and how long it is",
@@ -13229,7 +13230,8 @@ const openPronounTables = async () => {
     JSON.stringify(sungScreens));
   check("and none over a sentence of it, met or asked",
     oneSung.length > 0 && oneSung.every((x) => !x.player), JSON.stringify(sungScreens));
-  const plainScreens = await screensOf(meantCard({}));
+  /** @type {{ instruction: string, lines: number, player: any }[]} */
+  const plainScreens = /** @type {any} */ (await screensOf(meantCard({})));
   check("a text without a song shows no player anywhere",
     plainScreens.length > 0 && plainScreens.every((x) => !x.player), JSON.stringify(plainScreens));
   const holedSung = await walk([sungOf(holedCard(solidAll))], async (host) => {
