@@ -85,7 +85,7 @@ import {
   SongBar,
   useSong,
 } from "./shared.tsx";
-import { songOf, songStart } from "./song.ts";
+import { cleanMarks, jumpFor, lineAt, songOf, songStart } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -9927,6 +9927,12 @@ const CHOICES_LENT = "\u0000choices";
 const NO_MARKS: MarksView = { lang: null, words: false, lent: new Set(), lend: null };
 const MarksShown = React.createContext<MarksView>(NO_MARKS);
 
+/* A timed song above a whole text (0.844): the line being sung, whether it
+   is playing, and how to send the song to a line. Given by TextSong to the
+   Scene inside it; none anywhere else, so nothing else lights up. */
+type SongLinesView = { lit: string | null; playing: boolean; go: (id: string) => void };
+const SongLines = React.createContext<SongLinesView | null>(null);
+
 /**
  * The script as this question shows it: bare or as written, and where it
  * is bare, each word one tap from having its marks back.
@@ -10408,6 +10414,14 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   onStage?: ((ids: string[], stage: number) => void) | null;
 }) {
   const marks = useContext(MarksShown);
+  const sung = useContext(SongLines);
+  const litRef = useRef<HTMLDivElement | null>(null);
+  const litId = sung ? sung.lit : null;
+  /* The lit line kept in view as the song moves on. */
+  useEffect(() => {
+    const el = litRef.current;
+    if (sung && sung.playing && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [litId]); // eslint-disable-line react-hooks/exhaustive-deps
   const english = englishModeFor(card.id) !== "hidden";
   const stageOf = (ls: any[]) => (stages && ls.length ? Math.min(...ls.map((l) => stages.get(l.id) || 0)) : 0);
   /* The steps a tap walks through, closed first: sound, then meaning. */
@@ -10462,7 +10476,35 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     return (
       <div className="at-scene prose" data-el="scene">
         <div className={`at-scenetext${tapClass}`} {...tapProps}>
-          <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+          {sung && lines.some((l) => cleanMarks(l.at).length) ? (
+            /* Timed to its song (0.844): a line to a row, the one being
+               sung lit, and a tap on a timed line while the song plays
+               sends the song there. Any other tap is the paragraph's. */
+            <div className="at-songlines">
+              {lines.map((l) => {
+                const lit = l.id === sung.lit;
+                const timed = cleanMarks(l.at).length > 0;
+                return (
+                  <div
+                    key={l.id}
+                    ref={lit ? litRef : undefined}
+                    className={`at-songline${lit ? " lit" : ""}`}
+                    data-el="song-line"
+                    aria-current={lit ? "true" : undefined}
+                    onClick={(e) => {
+                      if (!sung.playing || !timed) return;
+                      e.stopPropagation();
+                      sung.go(l.id);
+                    }}
+                  >
+                    <Arabic text={proseOf([l], "ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+          )}
           {(said || stage !== STAGE_SHUT) && join("lat") && (
             <p className="at-scenemeaning" data-el="scene-text-said">
               {join("lat")}
@@ -10747,22 +10789,40 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
 /* A text's song above the text (0.843), where the whole text is read:
    nothing where the text has none. Starts where the first timed line does,
    so a long introduction is not waited through. */
-function TextSong({ card, children }: { card: any; children: React.ReactNode }) {
+function TextSong({ card, lights, children }: { card: any; lights: boolean; children: React.ReactNode }) {
   const song = songOf(card);
-  const player = useSong(song, songUrl, { from: songStart(linesOf(card)) });
+  const lines = linesOf(card);
+  const player = useSong(song, songUrl, { from: songStart(lines) });
+  /* Where the lines are timed (0.844): which is being sung, and a line
+     tapped sends the song to it. */
+  const timed = lights && lines.some((l) => cleanMarks(l.at).length > 0);
+  const lit = timed && player.loaded ? lineAt(lines.map((l) => ({ id: l.id, at: cleanMarks(l.at) })), player.time) : null;
+  const view = timed
+    ? {
+        lit,
+        playing: player.state === "playing",
+        go: (id: string) => {
+          const line = lines.find((l) => l.id === id);
+          const t = line ? jumpFor(line.at, player.time) : null;
+          if (t !== null) player.seek(t);
+        },
+      }
+    : null;
   if (!song) return <>{children}</>;
   return (
     <div className="at-songtext">
       <SongBar player={player} name={song.name} data-el="song" />
-      {children}
+      <SongLines.Provider value={view}>{children}</SongLines.Provider>
     </div>
   );
 }
 
 /* The song where `on` says, keyed to the question so the next one starts
    clean; otherwise the children as they are. */
-function MaybeSong({ card, on, keyed, children }: { card: any; on: boolean; keyed: string; children: React.ReactNode }) {
-  return on && songOf(card) ? <TextSong key={keyed} card={card}>{children}</TextSong> : <>{children}</>;
+function MaybeSong({ card, on, keyed, lights = false, children }: {
+  card: any; on: boolean; keyed: string; lights?: boolean; children: React.ReactNode;
+}) {
+  return on && songOf(card) ? <TextSong key={keyed} card={card} lights={lights}>{children}</TextSong> : <>{children}</>;
 }
 
 function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
@@ -18385,7 +18445,7 @@ export default function ArabicTrainer() {
                           )}
                           {/* A text's song above it, where the whole text
                               is read (0.843); never over one sentence. */}
-                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`}>
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights>
                             <Scene
                               card={dialog}
                               lang={qLang}

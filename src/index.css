@@ -4509,3 +4509,9 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-songname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .at-songtime { flex:none; font-variant-numeric: tabular-nums; }
 .at-songnote { margin:0; color: var(--muted); font-size: var(--fs-sm); }
+
+/* A text timed to its song (0.844): a line to a row, the one being sung
+   tinted. Tapped while the song plays, a line sends the song to it. */
+.at-songlines { display:flex; flex-direction:column; gap: var(--s1); }
+.at-songline { border-radius: var(--r-sm); padding-inline: var(--s2); transition: background-color .2s; }
+.at-songline.lit { background: var(--jade-bg); }

@@ -78,6 +78,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["word-new-note", "The teacher's description of the card, in the sheet.", "Very, or much; after the word it describes."],
     ["reveal-marks", "Over options that are shown without their harakat: puts them back on every option at once, and the question counts as a near miss. Only where the hint button already holds another nudge — none does today; elsewhere the hint button does this.", "Show the harakat"],
     ["song", "The player above a text that has a song: play, back and forward ten seconds, and a bar to drag.", ""],
+    ["song-line", "One line of a text timed to its song, a line to a row: lit while it is sung, and tapped while the song plays, the song goes to it.", ""],
     ["scene-tap-hint", "Under the heading of a scene read through (0.794): says what tapping a line, a sentence or the text shows — once for how it sounds, again for what it means (0.797). Absent where there is nothing behind a tap.", "Tap a line once for how it sounds, again for what it means"],
     ["scene-line-play", "Beside a line of a scene that has a recording, towards the middle of the page (0.797): plays it, and never opens the line.", ""],
     ["answer-match", "The matching grid: the words on one side, the meanings on the other.", ""],
