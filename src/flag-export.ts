@@ -24,7 +24,7 @@
  * by copying something out of the app and reading it.
  */
 
-import type { Card, CardForm, CardState, Feedback, Flag, Millis } from "./types.ts";
+import type { Card, CardForm, CardState, Feedback, Flag, Millis, ReportDetails } from "./types.ts";
 import { formsOf } from "./cards.ts";
 import { cardRef, fillNames } from "./variables.ts";
 
@@ -65,6 +65,96 @@ export interface FlagExportOptions {
   at: Millis;
   /** Which build took it — the admin's, not the reporter's. */
   release?: string;
+  /** The numbers each report's screenshots carry in the copied picture — see shotPlan. */
+  shots?: ShotNumbers;
+}
+
+/* ---- screenshots and details (0.838) ---- */
+
+/*
+ * The screenshots of the copied reports go onto the clipboard with the text
+ * as one picture, each numbered (the owner's 8a). A phone's clipboard
+ * holds one picture, and a very tall one is unreadable, so it holds the
+ * first MAX_COPIED_SHOTS in the order of the text; the text says which
+ * report each number belongs to, and where the rest can be seen.
+ */
+export const MAX_COPIED_SHOTS = 12;
+
+/** Report id → the numbers its screenshots carry in the copied picture. */
+export type ShotNumbers = Record<string, number[]>;
+
+/** One screenshot to fetch and draw, in the order the picture holds them. */
+export interface ShotRef {
+  id: string;
+  n: number;
+  number: number;
+}
+
+/** Which screenshots go into the picture, and the number each carries. */
+export function shotPlan(records: { id: string; shots?: number }[], max = MAX_COPIED_SHOTS): { numbers: ShotNumbers; refs: ShotRef[] } {
+  const numbers: ShotNumbers = {};
+  const refs: ShotRef[] = [];
+  for (const r of records || []) {
+    const count = Math.max(0, Math.min(3, Number(r && r.shots) || 0));
+    for (let n = 0; n < count && refs.length < max; n++) {
+      const number = refs.length + 1;
+      refs.push({ id: r.id, n, number });
+      (numbers[r.id] = numbers[r.id] || []).push(number);
+    }
+  }
+  return { numbers, refs };
+}
+
+/** "1–3", "4", "5, 6" — a run of numbers as they read best. */
+function runOf(list: number[]): string {
+  if (list.length === 1) return String(list[0]);
+  if (list.length > 2) return `${list[0]}–${list[list.length - 1]}`;
+  return list.join(", ");
+}
+
+/** What a report says about its screenshots, or nothing where it has none. */
+export function shotsLine(rec: { id: string; shots?: number }, numbers: ShotNumbers = {}): string {
+  const count = Number(rec.shots) || 0;
+  if (!count) return "";
+  const mine = numbers[rec.id] || [];
+  const word = count === 1 ? "screenshot" : "screenshots";
+  if (mine.length === count) return `${count} ${word}: ${runOf(mine)} in the picture copied with this text`;
+  if (mine.length) {
+    return `${count} ${word}: ${runOf(mine)} in the picture copied with this text; the rest only in the app, on this report`;
+  }
+  return `${count} ${word}, in the app on this report (not in the copied picture)`;
+}
+
+/* What the app said about where the report came from, under fixed labels.
+   Each value may run to several lines — the steps, the errors — and is
+   indented under its label like a paragraph of the learner's own. */
+const DETAIL_LABELS: [keyof ReportDetails, string][] = [
+  ["phone", "Phone"],
+  ["local", "Their time"],
+  ["settings", "Settings"],
+  ["saved", "Saved"],
+  ["history", "Card so far"],
+  ["steps", "Steps"],
+  ["errors", "Errors"],
+];
+
+function detailRows(details: ReportDetails | undefined, device?: string): string[] {
+  const d = details || {};
+  return [
+    ...DETAIL_LABELS.flatMap(([k, label]) => row(label, d[k])),
+    ...row("Device", device),
+  ];
+}
+
+/** The line at the head of an export whose picture came with it. */
+function pictureHead(numbers: ShotNumbers | undefined): string[] {
+  const all = Object.values(numbers || {}).flat();
+  if (!all.length) return [];
+  return [
+    "",
+    `The ${all.length === 1 ? "screenshot" : `${all.length} screenshots`} mentioned below ${all.length === 1 ? "is" : "are"} in the picture copied with this`,
+    "text, numbered as each one below says.",
+  ];
 }
 
 /*
@@ -259,7 +349,9 @@ function block(flag: Flag, n: number, of: number, opts: FlagExportOptions): stri
     ...row("Marked", MARKED[flag.verdict || ""] || ""),
     ...row("Course", courseName ? `${courseName} (${flag.courseId})` : flag.courseId),
     ...row("Deck", moduleName ? `${moduleName} (${flag.deckId})` : flag.deckId),
-    ...row("Card", `${flag.cardId || "none"}${since ? ` — ${since}` : ""}`)
+    ...row("Card", `${flag.cardId || "none"}${since ? ` — ${since}` : ""}`),
+    ...row("Screenshots", shotsLine(flag, opts.shots)),
+    ...detailRows(flag.details, flag.device)
   );
 
   /* Nothing is said about a card that was never looked up: an export that
@@ -312,6 +404,7 @@ export function flagsToText(flags: Flag[], opts: FlagExportOptions): string {
     "Each block below is one report sent from the answer screen, followed by",
     "the card it is about as that card stands now. A card may have been edited",
     "or deleted since the report was sent; where it has, the report says so.",
+    ...pictureHead(opts.shots),
   ];
 
   /* Reports made before the app recorded what the learner put carry less,
@@ -358,12 +451,13 @@ export interface FeedbackNames {
   when: (at: Millis) => string;
 }
 
-export function feedbackToText(items: Feedback[], opts: { at: Millis; release?: string; names: FeedbackNames }): string {
+export function feedbackToText(items: Feedback[], opts: { at: Millis; release?: string; names: FeedbackNames; shots?: ShotNumbers }): string {
   const list = items || [];
   const { names } = opts;
   const head = [
     `Feedback about the app — ${list.length} ${list.length === 1 ? "message" : "messages"}, newest first.`,
     `Exported ${names.when(opts.at)}${opts.release ? ` from app ${opts.release}` : ""}.`,
+    ...pictureHead(opts.shots),
   ].join("\n");
   if (!list.length) return [head, "No feedback has been sent."].join("\n\n") + "\n";
   const body = list.map((f, i) => {
@@ -403,6 +497,9 @@ export function feedbackToText(items: Feedback[], opts: { at: Millis; release?: 
       c.locale ? `language ${c.locale}` : "",
     ].filter(Boolean).join(", ");
     if (device || f.device) out.push(`Device:   ${[device, f.device].filter(Boolean).join(" — ")}`);
+    /* What the app said about where it came from (0.838), under the same
+       column of labels as a card report's. */
+    out.push(...detailRows(f.details), ...row("Screenshots", shotsLine(f, opts.shots)));
     const said = String(f.note || "").trim();
     out.push(said ? `Said:\n${said.split("\n").map((l) => `  ${l}`).join("\n")}` : "Said:     (nothing written)");
     return out.join("\n");

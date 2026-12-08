@@ -2014,7 +2014,36 @@ export interface Feedback {
   context?: FeedbackContext;
   /** The browser's own description of itself. */
   device?: string;
+  /** How many screenshots came with it (0.838), each fetched on its own. */
+  shots?: number;
+  /** What the app said about where it came from (0.838). */
+  details?: ReportDetails;
   at: Millis;
+}
+
+/**
+ * What the app says about where a report came from (0.838), each as plain
+ * lines written on the sender's device and absent where there was nothing
+ * to say. Read in the copied text and by the App admin only, never on the
+ * tiles a space admin works through (the owner's 15a).
+ *
+ *   phone     screen size, installed or not, online or not, the phone's
+ *             language (card reports; feedback has these in its context)
+ *   local     the time on their phone and its time zone
+ *   steps     the last screens they went through, with times
+ *   errors    the app's own hidden errors of the last quarter of an hour
+ *   saved     when their work last reached the server, and what is waiting
+ *   settings  the settings that change what is shown
+ *   history   how the reported card had gone for them (card reports)
+ */
+export interface ReportDetails {
+  phone?: string;
+  local?: string;
+  steps?: string;
+  errors?: string;
+  saved?: string;
+  settings?: string;
+  history?: string;
 }
 
 export interface FeedbackContext {
@@ -2149,6 +2178,12 @@ export interface Flag {
   nouns?: string;
   /** Which build of the app they were on: release, then commit. */
   release?: string;
+  /** How many screenshots came with it (0.838), each fetched on its own. */
+  shots?: number;
+  /** What the app said about where it came from (0.838). */
+  details?: ReportDetails;
+  /** The browser's own description of itself (0.838). */
+  device?: string;
   /** Added when the report is read, never stored. */
   cardState?: CardState;
 }

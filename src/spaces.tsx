@@ -125,6 +125,7 @@ import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
 import { dismissDropped, droppedCards, lockedNote, sendCardMedia as sendWaitingMedia, sendWaitingCards, watchDropped } from "./send-waiting.ts";
 import { buildDialogIndex } from "./dialogs.ts";
 import { feedbackToText, flagsToText } from "./flag-export.ts";
+import { ShotThumbs, useCopyReports } from "./report-shots-ui.tsx";
 import { IMPORTED_STATUS, matchImport, mediaOf, mentions, readImportFile, remapIds, tickedAtFirst, toSave } from "./imports.ts";
 import type { CardMatch, ModuleMatch, ImportFile } from "./imports.ts";
 import { freshStates, unitsOf } from "./scheduler.ts";
@@ -934,6 +935,9 @@ export function ReportList({ flags, languages, busy, copying = false, copyingSay
                   </p>
                 )}
                 {f.meaning && <p className="at-flagreport-en">{f.meaning}</p>}
+                {/* The screenshots sent with it (0.838): small, a tap
+                    for one full size. */}
+                <ShotThumbs of="flag" id={f.id} count={f.shots} />
                 <div className="at-flagfoot">
                   <Help>{exerciseLabel(languages, f.language, f.exercise)}</Help>
                   {/* What became of the card since. Said on the
@@ -3151,7 +3155,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
   useLiveRefresh(backgroundRefresh);
 
   const snack = useSnackbar();
-  const copy = useCopy();
+  const copyReports = useCopyReports();
   /* The card a report is about, when it could not be fetched (0.636). */
   const cardReach = useReach();
 
@@ -3219,6 +3223,41 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
     if (exporting) return;
     const ids = [...new Set(chosen.map((f) => f.cardId).filter(Boolean))];
     setExporting({ done: 0, total: ids.length, text: "" });
+    /* Asked of the clipboard now, in the tap, with the text and the
+       screenshots to follow (0.838): a phone allows the clipboard only in
+       the moment of a tap, and the cards take a while to fetch. */
+    const cardsP = fetchCards(ids);
+    const { copied, text } = await copyReports(
+      "flag",
+      chosen,
+      async (numbers) =>
+        flagsToText(chosen, {
+          at: Date.now(),
+          release: APP_BUILD,
+          cards: await cardsP,
+          shots: numbers,
+          names: {
+            kind: flagTitle,
+            exercise: (language, type) => exerciseLabel(languages, language, type),
+            course: (id) => (courses.find((c: Course) => c.id === id) || {}).title || "",
+            deck: (id) => (modules.find((d: Module) => d.id === id) || {}).title || "",
+            when: dateTime,
+          },
+        }),
+      `${plural(chosen.length, "report")} copied`,
+      { quietFailure: true },
+    );
+    if (copied !== "none") {
+      setExporting(null);
+    } else {
+      /* Blocked, which is what a browser does on a page that is not on
+         https. The text is put on screen to be selected by hand instead —
+         slower, and still the whole export. */
+      setExporting({ done: ids.length, total: ids.length, text });
+    }
+  }
+
+  async function fetchCards(ids: string[]): Promise<Record<string, Card | null>> {
     const cards: Record<string, Card | null> = {};
     let cursor = 0;
     const worker = async () => {
@@ -3238,28 +3277,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
       }
     };
     await Promise.all(Array.from({ length: Math.min(6, ids.length || 1) }, worker));
-
-    const text = flagsToText(chosen, {
-      at: Date.now(),
-      release: APP_BUILD,
-      cards,
-      names: {
-        kind: flagTitle,
-        exercise: (language, type) => exerciseLabel(languages, language, type),
-        course: (id) => (courses.find((c: Course) => c.id === id) || {}).title || "",
-        deck: (id) => (modules.find((d: Module) => d.id === id) || {}).title || "",
-        when: dateTime,
-      },
-    });
-
-    if (await copy(text, `${plural(chosen.length, "report")} copied`, { quietFailure: true })) {
-      setExporting(null);
-    } else {
-      /* Blocked, which is what a browser does on a page that is not on
-         https. The text is put on screen to be selected by hand instead —
-         slower, and still the whole export. */
-      setExporting({ done: ids.length, total: ids.length, text });
-    }
+    return cards;
   }
 
   /* Everyone who has actually made a deck, with how many — read off the
@@ -14739,7 +14757,7 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   /* Ticked feedback, and feedback waiting on "Clear?" (0.646). */
   const [pickedFeedback, setPickedFeedback] = useState<Set<string>>(new Set());
   const [clearingFeedback, setClearingFeedback] = useState<string[] | null>(null);
-  const copy = useCopy();
+  const copyReports = useCopyReports();
   const [data, setData] = useState<{ orgs: API.SuperOrg[]; flags: (Flag & { org: string })[]; feedback?: Feedback[] } | null>(null);
   const [error, setError] = useState("");
   /* Card reports or feedback about the app (0.552), and whichever was
@@ -14779,12 +14797,18 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
   const flags = data.flags.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   const feedback = (data.feedback || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   const copyFeedback = (chosen: Feedback[]) => {
-    const text = feedbackToText(chosen, {
-      at: Date.now(),
-      release: APP_BUILD,
-      names: { kind: feedbackTitle, space: nameOf, when: dateTime },
-    });
-    void copy(text, chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`);
+    void copyReports(
+      "feedback",
+      chosen,
+      (numbers) =>
+        feedbackToText(chosen, {
+          at: Date.now(),
+          release: APP_BUILD,
+          shots: numbers,
+          names: { kind: feedbackTitle, space: nameOf, when: dateTime },
+        }),
+      chosen.length === 1 ? "Feedback copied" : `${chosen.length} pieces of feedback copied`,
+    );
   };
   const dismiss = async (work: () => Promise<unknown>): Promise<void> => {
     try {
@@ -14820,19 +14844,25 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                   selected={picked[org] || new Set()}
                   onSelectedChange={(next) => setPicked((was) => ({ ...was, [org]: next }))}
                   onCopy={(chosen) => {
-                    const text = flagsToText(chosen, {
-                      at: Date.now(),
-                      release: APP_BUILD,
-                      cards: {},
-                      names: {
-                        kind: flagTitle,
-                        exercise: (language, type) => exerciseLabel(languages, language, type),
-                        course: () => "",
-                        deck: () => "",
-                        when: dateTime,
-                      },
-                    });
-                    void copy(text, `${plural(chosen.length, "report")} copied`);
+                    void copyReports(
+                      "flag",
+                      chosen,
+                      (numbers) =>
+                        flagsToText(chosen, {
+                          at: Date.now(),
+                          release: APP_BUILD,
+                          cards: {},
+                          shots: numbers,
+                          names: {
+                            kind: flagTitle,
+                            exercise: (language, type) => exerciseLabel(languages, language, type),
+                            course: () => "",
+                            deck: () => "",
+                            when: dateTime,
+                          },
+                        }),
+                      `${plural(chosen.length, "report")} copied`,
+                    );
                   }}
                   onClear={(ids) => setClearing({ ids, org })}
                 />
@@ -14927,9 +14957,10 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                         />
                       </>
                     }
-                    footer={rest || f.role || f.courses || f.context ? (
+                    footer={rest || f.role || f.courses || f.context || f.shots ? (
                       <div className="at-flagreport">
                         {rest && <p className="at-flagreport-note">{rest}</p>}
+                        <ShotThumbs of="feedback" id={f.id} count={f.shots} />
                         {/* Who they are there and what they were doing
                             (0.646): the facts to find the source by. The
                             rest, device included, is in what Copy gives. */}

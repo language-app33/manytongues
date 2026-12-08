@@ -8,6 +8,131 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.838 — 8 December 2026
+
+**Reports and feedback can carry screenshots, and every report now says
+much more about where it came from.**
+
+For learners:
+
+- Flag a problem and Share feedback have an "Add a screenshot" button. It
+  opens your phone's photos: take the screenshot first with your phone's
+  own buttons, then add it. Up to three on one report, each with a cross
+  to take it off again.
+- A report sent with no connection keeps its screenshots and sends them
+  with it when the connection returns.
+- Fixed: a problem reported with no connection used to reach whoever reads
+  reports two or three times over once the connection came back. It now
+  arrives once.
+
+For whoever reads reports (space admins and the App admin):
+
+- A report's screenshots show as small pictures on it; tap one to see it
+  full size. Dismissing a report deletes its screenshots too.
+- Copying reports now copies their screenshots at the same time, as one
+  picture with each screenshot numbered, and the text says which numbers
+  belong to which report. The picture holds up to 12; any more are left
+  in the app, and the text says so. Where a browser won't copy a picture
+  along with the text, the text alone is copied and the app says so.
+- Each copied report now also says, in plain lines: the phone, the time
+  and time zone on it, the last screens the person went through, any
+  errors the app hit behind the scenes in the quarter of an hour before,
+  when their work last reached the server and what was waiting to send,
+  the settings in force, and for a card report how that card had gone for
+  them (its level, how many times asked, the last few answers). These are
+  in the copied text only; the report tiles look as they did.
+
+To check by hand: on a phone, adding a screenshot from the photos, and
+pasting a copied report into the chat — whether both the text and the
+picture arrive from one paste.
+
+## 0.837 — 8 December 2026
+
+**The end of a session now says what you just achieved, not only where
+your cards have got to.**
+
+For learners:
+
+- The line under your score now starts with the good news, for example
+  "6 moved forward, 1 learnt.", then a short version of what it used to
+  say ("2 to try again soon."). It is never more than two lines. The
+  separate "What moved" heading is gone. When no card moved, the line
+  under the score is the same as before.
+- A card that moved up a level says what you just did and what comes
+  next: "key — got the meaning ✓ · next: spotting it". Before, it said
+  only the level it had reached ("up to telling it apart from other
+  words"), which reads like a to-do rather than a win.
+- A learnt card says "learnt. It will only come back now and then.", and
+  a card that has passed every level says "every level passed. A few
+  reviews and it is learnt." instead of the bare word "cleared".
+- Every card in the list has its little level bar beside it, as on its
+  own Progress, with the steps it gained in this session lit in gold.
+
+Trade-off: "spotted it every time" is the wording chosen, though one
+wrong answer on a level is forgiven, so it can be generous by one.
+
+To check by hand: on a phone, that the line under the score stays within
+two lines and that the bars line up with the card names.
+## 0.836 — 8 December 2026
+
+**A number is only practised with a noun the learner has actually
+learnt.**
+
+For learners:
+
+- Some numbers are practised as a small phrase with a noun, such as
+  "three fish". The app is meant to pick only nouns you have already
+  learnt, in the shape that number needs, but a noun you had never been
+  given at all counted as learnt. So you could be asked to count fish
+  without ever having met the word. Now only nouns you have and have
+  learnt are used, both for these phrases and for the "count these
+  things" questions. If you have not learnt any noun yet, those questions
+  wait until you have. Telling the time is not affected. (Reported by a
+  learner: "I never learnt fish".)
+
+## 0.835 — 8 December 2026
+
+**"Which word is missing?" keeps the English where it was once answered.**
+
+For learners:
+
+- Once answered, the sentence's English stays under the sentence at the
+  top, where it was while you chose. Before, it disappeared from there and
+  turned up again under "Correct!", so the line jumped from top to bottom.
+  Nothing is written under the verdict now but what it says about your
+  answer, so a right answer gets the big "Correct!" the other questions
+  get.
+- The same for "Fill the gap", where you type the word, and for a word
+  missing from a sentence of a text or conversation. Where the English was
+  not up while answering (behind the hint, or choosing a word from a
+  text), it appears under the sentence once answered.
+- In a course that keeps the English behind a tap, "Show the meaning" is
+  now under the sentence rather than under the verdict.
+
+Left as it is, as decided: the person or form under the sentence
+("feminine", "you · feminine"), shown when the card's other form is among
+the choices.
+
+To check by hand, on beta: answer a "Which word is missing?" question in a
+phrase and in a text. The English should stay under the sentence, and
+nothing should appear under "Correct!" but Learn more.
+
+## 0.834 — 8 December 2026
+
+**A letter left out of an answer is now shown as that letter, faintly, in
+its place.**
+
+For learners:
+
+- When an answer is nearly right but a letter is missing, the screen used
+  to draw a solid rose block where the letter belonged. It looked like a
+  stuck cursor, hid the join in the word, and did not say which letter was
+  missing. Now the missing letter itself appears there, in faint rose and
+  underlined, so the word reads as it should have been written and you can
+  see at once what you left out. Several letters missing together show
+  together. The vowel marks are left off, since only the letter was missed.
+  (Reported by a learner on تاكل written as تكل.)
+
 ## 0.833 — 8 December 2026
 
 **Cards move up a level sooner, are asked what they are learning rather
