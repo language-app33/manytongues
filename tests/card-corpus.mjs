@@ -284,7 +284,8 @@ const sung = {
   song: { clips: ["a".repeat(64)], name: "The house", secs: 220 },
 };
 
-/* A text whose lines are timed to its song (0.844): the chorus sung twice. */
+/* A text whose lines are timed to its song (0.844): the chorus sung twice,
+   and said to be (0.847). */
 const timed = {
   id: "srv-timed",
   lang: AR,
@@ -295,7 +296,7 @@ const timed = {
   decks: ["deck-1"],
   forms: [{ id: "t0", ar: "", en: "A timed song", lat: "" }],
   lines: [
-    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir", at: [12.5, 95] },
+    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir", at: [12.5, 95], times: 2 },
     { id: "l2", who: 0, ar: "البيت صغير", en: "The house is small", lat: "il-beet zghiir", at: [20] },
   ],
   song: { clips: ["b".repeat(64)], name: "The house", secs: 220 },

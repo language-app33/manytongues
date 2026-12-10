@@ -4587,6 +4587,10 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
                       {((line as { at?: number[] }).at || []).map((n) => clock(n)).join(" · ")}
                     </ReadRow>
                   ) : null}
+                  {/* A chorus written once (0.847): how many times it comes. */}
+                  {isText(card) && Number.isInteger((line as { times?: unknown }).times) && ((line as { times?: number }).times as number) > 1 ? (
+                    <ReadRow label="Sung or said">{`${(line as { times?: number }).times} times`}</ReadRow>
+                  ) : null}
                   <ReadTaught
                     of={line as Record<string, any>}
                     cards={cards}

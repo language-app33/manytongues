@@ -378,3 +378,33 @@ function talkOf(card) {
   return TALKS.get(card) || TALKS.set(card, { ...card, sceneKind: undefined }).get(card);
 }
 const TALKS = new Map();
+
+test("a song's words are started in the order they are sung: a later line's new words wait for the line before (0.846)", () => {
+  const quiet = (/** @type {any[]} */ items) => {
+    installIndexes(items, settings);
+    return quietUnits(items, settings);
+  };
+  const song = { clips: ["a".repeat(64)], name: "song", secs: 60 };
+  /* Line 1 has ساكن; line 2 has كبير; line 3 has معي. */
+  const sung = text({ song });
+  /** @param {boolean} first @param {boolean} [second] */
+  const words = (first, second = false) => [
+    word("w1", "ساكن", "living", first),
+    word("w2", "كبير", "big", second),
+    word("w3", "معي", "with me", false),
+  ];
+  const fresh = quiet([sung, ...words(false)]);
+  assert.ok(!fresh.has("w1"), "the first line's word is open");
+  assert.ok(fresh.has("w2"), "the second line's word waits");
+  assert.ok(fresh.has("w3"), "and the third's");
+  const begun = quiet([sung, ...words(true)]);
+  assert.ok(!begun.has("w2"), "once the first line's words are started, the second line's open");
+  assert.ok(begun.has("w3"), "the third still waits on the second");
+  assert.ok(!quiet([sung, ...words(true, true)]).has("w3"), "and opens in its turn");
+  /* No song: no order. */
+  const plain = quiet([text(), ...words(false)]);
+  assert.ok(!plain.has("w2") && !plain.has("w3"), "a text with no song holds no words back");
+  /* A word already started is never held. */
+  const started = [sung, word("w1", "ساكن", "living", false), word("w2", "كبير", "big", true), word("w3", "معي", "with me", false)];
+  assert.ok(!quiet(started).has("w2"), "a word already started stays open");
+});

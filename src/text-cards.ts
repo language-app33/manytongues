@@ -152,10 +152,29 @@ export function newWordsOf(lines: DraftLine[], cards: any[], lang: Lang): DraftW
      first word of "Today it is fine" is today. A word met with its capital
      inside a sentence is a name, and keeps it wherever it is met. */
   const named = new Set<string>();
-  for (const line of lines || []) {
-    bareWordsOf(line.ar, cards, lang).forEach((w, i) => {
+  const found = (lines || []).map((line) => ({ line, words: bareWordsOf(line.ar, cards, lang) }));
+  /* Each word with a glued letter on its front that the text also has
+     without it (0.847, the owner's 10a): بشرب where شرب is in the text too
+     becomes one word, شرب, with "Keep it as written" beside it as for the
+     article. Never where the text does not say so: a guess at a word
+     nobody wrote would put a word that may not exist in front of the
+     teacher. */
+  const standing = new Set<string>();
+  for (const { words } of found) for (const w of words) standing.add(looseWordKey(textWordOf(w, lang)));
+  const plainOf = (w: string): string => {
+    const plain = textWordOf(w, lang);
+    if (!lang.gluedWords) return plain;
+    const own = looseWordKey(plain);
+    for (const c of lang.gluedWords(plain)) {
+      const k = looseWordKey(textWordOf(c, lang));
+      if (k && k !== own && standing.has(k)) return textWordOf(c, lang);
+    }
+    return plain;
+  };
+  for (const { line, words } of found) {
+    words.forEach((w, i) => {
       if (!hasLetter(w) || /^\p{N}+$/u.test(w)) return;
-      const plain = textWordOf(w, lang);
+      const plain = plainOf(w);
       const key = looseWordKey(plain);
       if (!key) return;
       const lower = lowered(plain, lang);
@@ -214,9 +233,15 @@ export function draftFrom(name: string, raw: string, cards: any[], lang: Lang): 
 export function rewords(draft: TextDraft, cards: any[], lang: Lang): TextDraft {
   const fresh = newWordsOf(draft.lines, cards, lang);
   const was = new Map<string, DraftWord>();
-  for (const w of draft.words || []) was.set(looseWordKey(textWordOf(w.seen, lang)), w);
+  /* By the form met in the text as well, for a word whose guess came from
+     the rest of the text (a glued letter taken off) rather than from it. */
+  const seen = new Map<string, DraftWord>();
+  for (const w of draft.words || []) {
+    was.set(looseWordKey(textWordOf(w.seen, lang)), w);
+    seen.set(looseWordKey(w.seen), w);
+  }
   const words = fresh.map((w) => {
-    const old = was.get(looseWordKey(w.ar));
+    const old = was.get(looseWordKey(w.ar)) || seen.get(looseWordKey(w.seen));
     if (!old) return w;
     return {
       ...w,
@@ -362,6 +387,9 @@ export function textCard(title: string, lines: DraftLine[], fromIds: (string | u
       uses: [],
       ...(fromIds[i] ? { from: fromIds[i] } : {}),
       ...(Array.isArray(l.holes) && l.holes.length ? { holes: l.holes.slice() } : {}),
+      /* A chorus written once and sung more (0.847): how many times, so the
+         learner sees "×3" beside it as the teacher did. */
+      ...(Number.isInteger(l.times) && l.times > 1 ? { times: l.times } : {}),
       /* When it is sung (0.844), on a text with a song only. */
       ...(song && cleanMarks(l.at).length ? { at: cleanMarks(l.at) } : {}),
     })),

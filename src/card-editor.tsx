@@ -115,7 +115,7 @@ import {
   base64ToBlob,
   useSong,
 } from "./shared.tsx";
-import { MAX_SONG_BYTES, cleanMarks, clock as songClock, megabytes, songField, songMime, songName, songOf } from "./song.ts";
+import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, megabytes, songField, songMime, songName, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
 import type { SongPlayer } from "./shared.tsx";
 import { noConnection } from "./net.ts";
@@ -11388,11 +11388,29 @@ async function teacherSongUrl(hash: string) {
 export type SongTimingLines = { id: string; text: string; at: number[] }[];
 
 /*
- * Timing the lines (0.844): the song plays, and the teacher taps each line
- * as it begins — the line itself, not a "next" button, so a chorus is
- * tapped each time it comes round and a missed line is just tapped late.
- * Kept here until Done; Cancel changes nothing.
+ * Timing the lines (0.844; a screen of its own since 0.847): the song
+ * plays, and the teacher taps each line as it begins — the line itself,
+ * not a "next" button, so a chorus is tapped each time it comes round and
+ * a missed line is just tapped late.
+ *
+ * Its own screen because, inside the text's form, the Publish bar sat over
+ * the lines and Done, and a tap meant for a line could publish the text
+ * half timed. Here the player is held at the top, Undo and Done at the
+ * foot, and the line to tap next is kept in the middle as the song goes.
+ *
+ * A time once tapped can be picked and moved earlier or later by half a
+ * second, or taken away, and "Watch as a student" plays the song with the
+ * lines lit as a learner will see them, before Done. Undo steps back
+ * through all of it. Kept here until Done; leaving changes nothing.
  */
+const NUDGE = 0.5;
+/* A tapped time to the tenth, "0:02.4": a nudge of half a second has to
+   show, and whole seconds would hide it. */
+const tenthClock = (t: number) => {
+  const tenths = Math.round(t * 10);
+  return `${songClock(Math.floor(tenths / 10))}.${tenths % 10}`;
+};
+
 function SongTiming({ player, lines, lang, onDone, onCancel }: {
   player: SongPlayer;
   lines: SongTimingLines;
@@ -11403,68 +11421,144 @@ function SongTiming({ player, lines, lang, onDone, onCancel }: {
   const [marks, setMarks] = useState<Record<string, number[]>>(() =>
     Object.fromEntries(lines.map((l) => [l.id, cleanMarks(l.at)])),
   );
-  /* What was tapped, newest last, for Undo. */
-  const [taps, setTaps] = useState<{ id: string; t: number }[]>([]);
+  /* Every change before this one, newest last, for Undo. */
+  const [was, setWas] = useState<Record<string, number[]>[]>([]);
+  /* The line tapped last, so the one after it is the cue. */
+  const [last, setLast] = useState<string | null>(null);
+  /* A time picked to move or take away: its line and the time. */
+  const [picked, setPicked] = useState<{ id: string; t: number } | null>(null);
+  const [watching, setWatching] = useState(false);
   const [hint, setHint] = useState(false);
   const playing = player.state === "playing";
-  const last = taps.length ? taps[taps.length - 1].id : null;
-  const nextId = last ? (lines[lines.findIndex((l) => l.id === last) + 1] || { id: "" }).id : "";
+  const hush = () => { if (player.state === "playing") player.toggle(); };
+  const nextId = last ? (lines[lines.findIndex((l) => l.id === last) + 1] || { id: "" }).id : lines.length ? lines[0].id : "";
+  const sungNow = watching ? lineAt(lines.map((l) => ({ id: l.id, at: marks[l.id] || [] })), player.time) : null;
+  const focus = watching ? sungNow : playing ? nextId : null;
+  const rows = useRef<Record<string, HTMLLIElement | null>>({});
+  useEffect(() => {
+    const el = focus ? rows.current[focus] : null;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focus]);
   const script = lang
     ? { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } }
     : { dir: "auto" as const };
+  const change = (next: Record<string, number[]>) => {
+    setWas((x) => x.concat([marks]));
+    setMarks(next);
+  };
   const tap = (id: string) => {
+    if (watching) return;
     if (!playing) {
       setHint(true);
       return;
     }
     setHint(false);
     const t = Math.round(player.time * 10) / 10;
-    setMarks((m) => ({ ...m, [id]: cleanMarks([...(m[id] || []), t]) }));
-    setTaps((x) => x.concat([{ id, t }]));
+    change({ ...marks, [id]: cleanMarks([...(marks[id] || []), t]) });
+    setLast(id);
+  };
+  const move = (by: number) => {
+    if (!picked) return;
+    const list = (marks[picked.id] || []).filter((m) => m !== picked.t);
+    const t = Math.max(0, Math.round((picked.t + by) * 10) / 10);
+    change({ ...marks, [picked.id]: cleanMarks([...list, t]) });
+    setPicked({ id: picked.id, t });
+    player.playFrom(Math.max(0, t - 1));
+  };
+  const drop = () => {
+    if (!picked) return;
+    change({ ...marks, [picked.id]: (marks[picked.id] || []).filter((m) => m !== picked.t) });
+    setPicked(null);
   };
   const undo = () => {
-    const was = taps[taps.length - 1];
-    if (!was) return;
-    setTaps((x) => x.slice(0, -1));
-    setMarks((m) => {
-      const list = (m[was.id] || []).slice();
-      const at = list.lastIndexOf(was.t);
-      if (at >= 0) list.splice(at, 1);
-      return { ...m, [was.id]: list };
-    });
+    const back = was[was.length - 1];
+    if (!back) return;
+    setWas((x) => x.slice(0, -1));
+    setMarks(back);
+    setPicked(null);
   };
+  const timed = lines.filter((l) => (marks[l.id] || []).length > 0).length;
+  const footer = watching ? (
+    <Button size="sm" className="at-songtimingbtn" data-el="song-timing-stop-watching" onClick={() => {
+      hush();
+      setWatching(false);
+    }}>Back to timing</Button>
+  ) : (
+    <>
+      <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={undo} disabled={!was.length}>Undo</Button>
+      <Button size="sm" className="at-songtimingbtn" data-el="song-timing-done" onClick={() => {
+        hush();
+        onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])));
+      }}>Done</Button>
+    </>
+  );
   return (
-    <div className="at-songtiming" data-el="song-timing">
-      <Help>Play the song and tap each line as it begins. A line that is sung again can be tapped again.</Help>
-      <div className="at-songtimingbar">
-        <SongBar player={player} />
+    <Screen title={watching ? "As a student sees it" : "Time the lines"} onBack={() => {
+      hush();
+      onCancel();
+    }} backIcon="close" backLabel="Leave without saving the timing" rise className="at-songtimingscreen" footer={footer}>
+      <div className="at-songtiming" data-el="song-timing">
+        <div className="at-songtimingbar">
+          <SongBar player={player} />
+          {watching ? (
+            <Help>The lines light up as they are sung.</Help>
+          ) : hint ? (
+            <Help>Press play first.</Help>
+          ) : (
+            <Help>Play the song and tap each line as it begins. A line sung again is tapped again. Tap a time to move it.</Help>
+          )}
+        </div>
+        <ol className="at-timelines">
+          {lines.map((l) => {
+            const at = marks[l.id] || [];
+            const lit = watching ? l.id === sungNow : l.id === nextId && playing;
+            return (
+              <li key={l.id} ref={(el) => { rows.current[l.id] = el; }}>
+                <button type="button" className={`at-timeline${lit ? " next" : ""}`} onClick={() => tap(l.id)} disabled={watching}>
+                  <span className="at-timelinetext" {...script}>{l.text}</span>
+                  {!at.length && !watching && <span className="at-timelinemarks">tap when it starts</span>}
+                </button>
+                {at.length > 0 && !watching && (
+                  <div className="at-timemarks">
+                    {at.map((n) => {
+                      const on = !!picked && picked.id === l.id && picked.t === n;
+                      return (
+                        <button key={n} type="button" className={`at-timemark${on ? " on" : ""}`} aria-pressed={on}
+                          aria-label={`Sung at ${tenthClock(n)}${on ? ", picked" : ""}`}
+                          onClick={() => setPicked(on ? null : { id: l.id, t: n })}>
+                          {tenthClock(n)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {picked && picked.id === l.id && !watching && (
+                  <div className="at-row at-timenudge" data-el="song-timing-nudge">
+                    <Button variant="ghost" size="sm" onClick={() => move(-NUDGE)}>Earlier</Button>
+                    <Button variant="ghost" size="sm" onClick={() => move(NUDGE)}>Later</Button>
+                    <Button variant="ghost" size="sm" icon="delete" onClick={drop}>Remove</Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {!watching && timed > 0 && (
+          <div className="at-row">
+            <Button variant="ghost" size="sm" icon="play" data-el="song-timing-watch" onClick={() => {
+              setPicked(null);
+              setWatching(true);
+              player.playFrom(songStart(lines.map((l) => ({ at: marks[l.id] || [] }))));
+            }}>Watch as a student</Button>
+            <Button variant="ghost" size="sm" onClick={() => {
+              change(Object.fromEntries(lines.map((l) => [l.id, []])));
+              setLast(null);
+              setPicked(null);
+            }}>Clear all</Button>
+          </div>
+        )}
       </div>
-      {hint && <Help>Press play first.</Help>}
-      <ol className="at-timelines">
-        {lines.map((l) => {
-          const at = marks[l.id] || [];
-          return (
-            <li key={l.id}>
-              <button type="button" className={`at-timeline${l.id === nextId ? " next" : ""}`} onClick={() => tap(l.id)}>
-                <span className="at-timelinetext" {...script}>{l.text}</span>
-                <span className="at-timelinemarks">
-                  {at.length ? at.map((n) => songClock(n)).join(" · ") : "tap when it starts"}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="at-row at-songtimingdo">
-        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={undo} disabled={!taps.length}>Undo last tap</Button>
-        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={() => {
-          setMarks(Object.fromEntries(lines.map((l) => [l.id, []])));
-          setTaps([]);
-        }}>Clear all</Button>
-        <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" className="at-songtimingbtn" onClick={() => onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])))}>Done</Button>
-      </div>
-    </div>
+    </Screen>
   );
 }
 
@@ -11542,9 +11636,9 @@ export function SongField({ song, onSong, timing, lang }: {
     </label>
   );
 
-  if (now && timing && timingOpen && !locked) {
-    return (
-      <div className="at-songfield" data-el="song-field">
+  /* The timing opens over everything, as a screen of its own (0.847); the
+     field stays where it is underneath. */
+  const timingScreen = now && timing && timingOpen && !locked ? (
         <SongTiming
           player={player}
           lines={timing.lines}
@@ -11555,9 +11649,7 @@ export function SongField({ song, onSong, timing, lang }: {
             setTimingOpen(false);
           }}
         />
-      </div>
-    );
-  }
+  ) : null;
 
   return (
     <div className="at-songfield" data-el="song-field">
@@ -11592,6 +11684,7 @@ export function SongField({ song, onSong, timing, lang }: {
         </>
       )}
       {error ? <Notice kind="error">{error}</Notice> : null}
+      {timingScreen}
     </div>
   );
 }

@@ -85,6 +85,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["song-line", "One line of a text timed to its song, a line to a row: lit while it is sung. Tapped while the song plays the song goes to it; tapped while paused, it starts there, wherever a tap has nothing else to open (0.845).", ""],
     ["song-line-said", "Under one line of a timed song, how it is said, when it is shown (0.845).", "ish-shams tilʿat"],
     ["song-line-meaning", "Under one line of a timed song, what it means, when it is shown: the line's own, not a paragraph below the song (0.845).", "The sun came up over the mountain"],
+    ["song-line-times", "Beside a line of a song written once and sung more than once, how many times: a chorus (0.847).", "×3"],
     ["scene-tap-hint", "Under the heading of a scene read through (0.794): says what tapping a line, a sentence or the text shows — once for how it sounds, again for what it means (0.797). Absent where there is nothing behind a tap.", "Tap a line once for how it sounds, again for what it means"],
     ["scene-line-play", "Beside a line of a scene that has a recording, towards the middle of the page (0.797): plays it, and never opens the line.", ""],
     ["answer-match", "The matching grid: the words on one side, the meanings on the other.", ""],
@@ -178,6 +179,9 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["training-intro", "At the top of Focused training (0.668): one short line saying what the screen is for (the dumbbell drawing over it went in 0.675). Under it since 0.671, Weak spots and Not seen lately side by side, then Build a session and Set a goal (Your goal once one is set), side by side since 0.681 and full width before; each with a line saying what it is and, since 0.675, an icon (beside its name since 0.681). Under them since 0.680, a rule and the heading Saved sessions over the tiles of the sessions kept, where a Saved sessions button opened a screen of them.", "Practise with a goal in mind."],
     ["home-fact", "On Home, under the progress ring (0.664): the card with a shape in the logo's style and a fact about a dialect or regional language, ending in an icon that opens the fact's source. It turns after every finished session. It had a small title until 0.665, and is not there while a prep is set (0.673). Until the student's second day of practice it holds the logo's loops and a welcome instead (0.666).", "By one estimate, only 2.5% of Italians spoke standard Italian when Italy unified in 1861."],
     ["practice", "On Home, under the card (0.664): the main button, Practice, with a play symbol and a short line inside it saying what it will deal. It was Start session.", "Practice · 6 to review · 3 in progress"],
+    ["home-songs", "On Home, under Practice (0.846): Your songs, the songs the learner has heard, one row each. Not there until a song has been heard.", "Your songs"],
+    ["home-song", "One song in it: its name, as the teacher named the text. A tap opens it to listen to again.", "Morning song"],
+    ["song-screen", "A song opened from Home (0.846): its player, named, and each line with what it means under it. Nothing to answer.", ""],
     ["unit-page", "The top of a unit's page: where it stands, its stages, and Practise this unit where it is open.", "Current · Words 4/6 · Sentences 1/5"],
   ]],
 ];

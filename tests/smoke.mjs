@@ -12837,7 +12837,7 @@ const openPronounTables = async () => {
       [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 16; n++) {
       if (wanted.test(text(host.querySelector(".at-instruction")))) return true;
-      const read = button(/^I.ve read it$/);
+      const read = button(/^(I.ve read it|Carry on)$/);
       if (read) {
         /* The sentence alone at first; its meaning and how it sounds wait
            behind one tap on it (0.794). */
@@ -13192,7 +13192,8 @@ const openPronounTables = async () => {
       play: !!el.querySelector('button[aria-label="Play the song"]'),
       barOff: !!bar && !!bar.disabled,
       time: text(el.querySelector(".at-songtime")),
-      name: text(el.querySelector(".at-songname")),
+      /* Its name over it where it leads the screen (0.845), or at its foot. */
+      name: text(el.querySelector('[data-el="song-name"]')) || text(el.querySelector(".at-songname")),
     };
   };
   /* Every screen of a new text, walked on as `reach` walks: how many of
@@ -13213,7 +13214,7 @@ const openPronounTables = async () => {
       seen.push({ instruction, lines: scene ? sentences.filter((t) => scene.includes(t)).length : 0, player: playerOf(host), prompt: scene.slice(0, 40),
         rows: host.querySelectorAll('[data-el="song-line"]').length });
       if (stop && stop.test(instruction)) break;
-      const read = button(/^I.ve read it$/);
+      const read = button(/^(I.ve read it|Carry on)$/);
       const self = host.querySelector('[data-el="answer-self"]');
       if (read) click(read);
       else if (self) {
@@ -13268,7 +13269,7 @@ const openPronounTables = async () => {
         timedSeen.rows.push(host.querySelectorAll('[data-el="song-line"]').length);
         timedSeen.lit += host.querySelectorAll('[data-el="song-line"].lit').length;
       }
-      const read = button(/^I.ve read it$/);
+      const read = button(/^(I.ve read it|Carry on)$/);
       const self = host.querySelector('[data-el="answer-self"]');
       if (read) click(read);
       else if (self) {
@@ -13292,8 +13293,10 @@ const openPronounTables = async () => {
     timedSeen.rows.every((n) => n === sentences.length) && timedSeen.lit === 0, JSON.stringify(timedSeen));
   check("and a song with no timing keeps the paragraph: no line rows anywhere",
     sungScreens.every((x) => x.rows === 0), JSON.stringify(sungScreens));
+  /* The first round of a song's missing words is put back by ear (0.846,
+     the owner's 6a): the song is there while the words are put back. */
   const holedSung = await walk([sungOf(holedCard(solidAll))], async (host) => {
-    await reach(host, /Put the missing words back/);
+    await reach(host, /put the missing words back/i);
     const out = { instruction: text(host.querySelector(".at-instruction")), before: /** @type {any} */ (null), after: /** @type {any} */ (null) };
     out.before = playerOf(host);
     const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
@@ -13306,9 +13309,18 @@ const openPronounTables = async () => {
     out.after = playerOf(host);
     return out;
   });
-  check("on the text with holes, no song while the words are put back, and the song once it is answered",
-    /Put the missing words back/.test(holedSung.instruction) && !holedSung.before && !!holedSung.after && holedSung.after.play,
+  check("on a song's text with holes, the first round is listened to: the song while the words are put back, and after",
+    /^Listen and put the missing words back$/.test(holedSung.instruction) && !!holedSung.before && holedSung.before.play && !!holedSung.after && holedSung.after.play,
     JSON.stringify(holedSung));
+  /* Later rounds are from memory: no song until answered. */
+  const roundTwo = { ...solidAll, holes2pick: { ...solid, right: 1, reps: 1 }, holes2ar: { ...solid, right: 1, reps: 1 } };
+  const holedLater = await walk([sungOf(holedCard(roundTwo))], async (host) => {
+    await reach(host, /put the missing words back/i);
+    return { instruction: text(host.querySelector(".at-instruction")), before: playerOf(host) };
+  });
+  check("and a later round is put back from memory: no song until it is answered",
+    /^Put the missing words back$/.test(holedLater.instruction) && !holedLater.before,
+    JSON.stringify(holedLater));
   check("and nothing threw while the missing words were practised",
     errors.length === before, errors.slice(before, before + 3).join(" | "));
 }

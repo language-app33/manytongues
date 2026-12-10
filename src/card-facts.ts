@@ -1201,6 +1201,14 @@ export const CARD_FACTS: FieldRule[] = [
     reader: "both",
     shown: (value) => (Array.isArray(value) && value.length ? [value.map((n) => clock(Number(n))).join(" · ")] : []),
   },
+  {
+    key: "times",
+    on: "line",
+    label: "Sung or said",
+    what: "How many times this line of a text comes in it, where it is more than once: a chorus written once. The learner sees it beside the line as ×3.",
+    reader: "both",
+    shown: (value) => (Number.isInteger(value) && (value as number) > 1 ? [`${value} times`] : []),
+  },
 
   /* ---- one accepted answer ---- */
   {

@@ -226,3 +226,32 @@ test("a kept text reads its lines' timing back, and one from before timing reads
   const before = keep(text);
   assert.deepEqual(before && before.text, text);
 });
+
+test("a chorus keeps how many times it is sung on the text's card; a line said once carries nothing (0.847)", () => {
+  const t = textCard("Song", [line("لا لا", 3), line("قهوة")], [undefined, undefined], ar);
+  assert.equal(t.lines[0].times, 3);
+  assert.equal("times" in t.lines[1], false);
+});
+
+test("a glued letter is taken off a text's word only where the text has the word without it (0.847)", () => {
+  const plainOf = (/** @type {string[]} */ texts) => newWordsOf(texts.map((a) => line(a)), [], ar).map((w) => [w.ar, w.seen]);
+  /* شرب stands on its own, so بشرب is the same word. */
+  const both = plainOf(["بشرب قهوة", "شرب مي"]);
+  assert.deepEqual(both.find(([a]) => a === "شرب"), ["شرب", "بشرب"]);
+  assert.equal(both.filter(([a]) => a === "بشرب").length, 0);
+  /* Alone, برد is never taken for ب on رد, nor بشرب for ب on شرب. */
+  assert.deepEqual(plainOf(["برد بشرب"]).map(([a]) => a), ["برد", "بشرب"]);
+  /* The spoken ع before the article: عالجبل, with الجبل in the text. */
+  assert.deepEqual(plainOf(["عالجبل", "الجبل عالي"]).map(([a]) => a).sort(), ["جبل", "عالي"].sort());
+  /* A language with no glued letters is untouched. */
+  assert.deepEqual(newWordsOf([line("tôi uống")], [], vi).map((w) => w.ar), ["tôi", "uống"]);
+});
+
+test("a teacher's meaning stays on a word guessed from the rest of the text when the lines change (0.847)", () => {
+  const d = draftFrom("", "بشرب قهوة\nشرب مي", [], ar);
+  const drink = d.words.find((w) => w.ar === "شرب");
+  assert.ok(drink);
+  const typed = { ...d, words: d.words.map((w) => (w.id === drink.id ? { ...w, en: "drink" } : w)) };
+  const again = rewords({ ...typed, lines: typed.lines.concat([line("قهوة حلوة")]) }, [], ar);
+  assert.equal((again.words.find((w) => w.ar === "شرب") || {}).en, "drink");
+});

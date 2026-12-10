@@ -11855,3 +11855,61 @@ Builder's choices:
 - The ×3 for a chorus is left out: the count lives on the draft only, and
   keeping it on a saved text is a card field, the server's and the
   corpus's; it goes with the teacher's side.
+
+## Songs on Home, in sung order, listened to (0.846)
+
+The owner's 2a, 7a and 6a from the song review.
+
+- **"Your songs" is worked out, not stored.** A song is heard once its
+  text has been met, or any card its lines hold has: since 0.845 the song
+  is played before the first of them. No new field on the learner's
+  document. The row sits under the pinned tiles; a tap opens the song's
+  own screen, the same player and lines as the listening screen, with
+  every meaning shown and no exercise to answer.
+- **Sung order holds words back, not only sentences.** quietUnits walks a
+  song's lines in order. A line is met when its sentence has been asked,
+  its sentence card is no longer new, or every word card it holds has
+  been started. Every line after the first one not met waits, with its
+  sentence card and every word card found in it that is still new and is
+  not also in an open line. A word already started is never held. Only
+  texts with a song are ordered: a plain text keeps its words free.
+- **A sentence card made from any unmet text is introduced by the text**,
+  song or not, as words from a song already were.
+- **The first round of the missing words is listened to.** Decided from
+  the exercise's own state on the text: with nothing answered at it yet,
+  the song is above the text while the tiles are placed, under the
+  heading "Listen and put the missing words back". From the second round
+  the song waits until the answer, as before.
+
+## The teacher's timing screen, nudges, glued words, the chorus count (0.847)
+
+The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
+
+- **A Screen, not a panel in the form.** The Publish bar of the text's
+  form lay over the panel, and one mis-tap saved 25 drafts. The screen
+  rises over everything; its body scrolls under a sticky player, and its
+  footer (Undo, Done) is the screen's own sticky foot. Leaving by the
+  cross keeps nothing, as Cancel did. The line to tap next is scrolled to
+  the middle as it changes, only while the song plays.
+- **Undo is a stack of whole timings**, so it steps back through taps,
+  moves, removals and Clear all alike.
+- **A tapped time is a small button under its line, shown to the tenth**;
+  whole seconds hid a half-second nudge. Picking one offers Earlier,
+  Later (half a second) and Remove; a move plays from a second before it.
+- **"Watch as a student"** lights the lines with the same rule the
+  learner's screen uses (the latest mark at or before now), with taps on
+  lines off and Done hidden until "Back to timing".
+- **Glued letters are peeled only on the text's own evidence.** A
+  language may offer `gluedWords`: what a word might be with a glued
+  letter or two off its front (Arabic: و ف ب ل ك, و/ف before ب ل ك, and
+  spoken ع before the article; Hebrew: its prefixes). newWordsOf keeps a
+  candidate only where the same text has it as a word of its own. برد is
+  never ب on رد unless رد is in the text. The existing "Keep it as
+  written" offer covers the rest; rewords matches by the form met in the
+  text as well, so a typed meaning survives.
+- **The chorus count is a line field, `times`**, saved from the paste
+  draft only when more than one. Described in card-facts and carried by
+  the corpus; shown in the read-out and, for the learner, as ×n beside
+  the line. A song's text is shown a line to a row wherever one line has a
+  count, timed or not, since inside a paragraph the words would stop
+  matching the song.

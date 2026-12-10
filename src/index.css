@@ -4525,5 +4525,15 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-songtitle { margin:0; font-weight:800; font-size: var(--fs-md); color: var(--text);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .at-songlinesaid, .at-songlinemeant { margin:0; color: var(--text-soft); font-size: var(--fs-sm); font-family: var(--ui); }
+/* A chorus written once and sung more: "×3" at the end of its line (0.847). */
+.at-songlinetop { display:flex; align-items:baseline; gap: var(--s2); }
+.at-songlinetimes { flex-shrink:0; margin-inline-start:auto; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
 .at-songlinemeant { color: var(--muted); }
 .at-songline.tappable { cursor:pointer; }
+
+/* The songs heard so far, on Home under Practice (0.846): a small heading
+   and one row each, a tap to listen again. */
+.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); }
+.at-homesongslabel { margin:0; font-size: var(--fs-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; color: var(--muted); }
+.at-homesong { justify-content:flex-start; text-align:start; }
+.at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }
