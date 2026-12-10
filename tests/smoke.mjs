@@ -414,6 +414,8 @@ const savedCards = [];
 /** @type {boolean[]} */
 const savedPublish = [];
 
+/* The modules asked for by Share with a student (0.845). */
+const moduleShares = /** @type {string[]} */ ([]);
 /**
  * The whole server, as far as the app is concerned.
  *
@@ -556,6 +558,19 @@ const fakeFetch = async (input, opts = {}) => {
        on: one has a recording and one does not, and one is a phrase that
        teaches the other. */
     if (action === "admin-overview" && adminOverviewReply) return json(adminOverviewReply);
+    /* Share with a student (0.845): the module's students, one with a
+       link and one who runs a space. */
+    if (action === "module-share") {
+      const sent = JSON.parse(String(opts.body || "{}"));
+      moduleShares.push(String(sent.moduleId || ""));
+      return json({
+        ok: true, slug: "main", draft: false,
+        students: [
+          { handle: "lina-5d6e", name: "Lina", linkKey: "meadow-raven-saffron-cedar-3c5d", why: "" },
+          { handle: "rami-1", name: "Rami", linkKey: "", why: "runs-space" },
+        ],
+      });
+    }
     if (action === "deck-cards" && adminOverviewReply) return json({ ok: true, version: 1, cards: [] });
     /* A course's exercises chosen (0.708): saved as asked, and handed back. */
     if (action === "set-course-practice") {
@@ -10589,12 +10604,12 @@ const openPronounTables = async () => {
         return !atFoot && (!inHead || /Made by|last changed/.test(inHead.textContent || ""));
       })(),
       "(a made-by line at the foot)");
-    /* The three dots: Rename, Export and Delete, and nothing else. */
+    /* The three dots: Rename, Share with a student (0.845), Export and Delete, and nothing else. */
     click(must(moduleSheet(), "the deck").querySelector('.at-screenhead [aria-label="More for this deck"]'));
     await sleep(150);
     const sheetLines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((b) => (b.textContent || "").trim());
-    check("its three dots hold exactly Rename, Export and Delete this deck",
-      sheetLines.join(" | ") === "Rename this deck | Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
+    check("its three dots hold exactly Rename, Share with a student, Export and Delete this deck",
+      sheetLines.join(" | ") === "Rename this deck | Share with a student | Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
     check("and no pencil beside the name", !must(moduleSheet(), "the deck").querySelector('.at-formacts [aria-label="Rename this deck"]'));
@@ -14778,6 +14793,145 @@ const openPronounTables = async () => {
   check("and nothing threw on a learner's path", errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
 
+/* ---- a module shared with a student (0.845) ----
+   The student's sign-in link with `?module=`: signed out or signed in as
+   that student, it lands on the module's page, with Practice this module
+   for a deck; a locked unit sent this way can be practiced; an unknown
+   module says so and leaves the app on Home. */
+{
+  const before = errors.length;
+  const KEY = "arabic-trainer:arabic-trainer-v3";
+  const main = { id: "main", slug: "main", name: "Main", logo: "", colour: "" };
+  const lina = {
+    handle: "lina-5d6e", displayName: "Lina", key: "willow-amber-quartz-fjord-7e3a", admin: false,
+    keyOnly: false, keySaved: true, org: main, linkKey: "meadow-raven-saffron-cedar-3c5d",
+  };
+  whoamiAs = null;
+  whoamiKeys.clear();
+  whoamiKeys.set(lina.key, lina);
+  whoamiKeys.set(lina.linkKey, lina);
+  /* A course card's item is its id with `srv` before it. */
+  const asked = new Set([card.id, phrase.id].flatMap((id) => [id, `srv${id}`]));
+  /** Opens the app at an address, as a fresh page would; signed in as Lina or nobody. */
+  const open = async (/** @type {string} */ address, /** @type {boolean} */ signedIn) => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, items: [] }));
+    localStorage.removeItem("arabic-trainer:material");
+    for (const k of Object.keys(localStorage)) if (/teaches/.test(k)) localStorage.removeItem(k);
+    if (signedIn) localStorage.setItem("arabic-account", JSON.stringify(lina));
+    else localStorage.removeItem("arabic-account");
+    window.history.replaceState(null, "", address);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const r = createRoot(host);
+    r.render(React.createElement(App));
+    let said = "";
+    for (let i = 0; i < 40 && !document.querySelector('[data-el="module-page"], [data-el="unit-page"]'); i++) {
+      await sleep(100);
+      said = said || ((document.querySelector(".at-snack") || {}).textContent || "");
+    }
+    await sleep(300);
+    said = said || ((document.querySelector(".at-snack") || {}).textContent || "");
+    const close = () => {
+      r.unmount();
+      host.remove();
+    };
+    return { host, close, said };
+  };
+  const topScreen = (/** @type {string} */ el) => {
+    const at = document.querySelector(`[data-el="${el}"]`);
+    return at ? ((at.closest(".at-screen") || at).textContent || "").replace(/\s+/g, " ") : "";
+  };
+  const addressClean = () => !/module=/.test(window.location.search) && !/#key=/.test(window.location.hash);
+
+  /* 1. Signed out: signed in, on the deck's page, and practice is that deck's. */
+  {
+    const app = await open(`/?module=d1#key=${lina.linkKey}`, false);
+    const page = document.querySelector('[data-el="module-page"]');
+    check("a shared deck's link opened signed out signs the student in and opens the deck's page",
+      !!page && /Practice this module/.test(page.textContent || "") && /Lesson 1/.test(topScreen("module-page")),
+      topScreen("module-page") || (app.host.textContent || "").slice(0, 160));
+    check("and the address keeps neither the module nor the key", addressClean(), window.location.search + window.location.hash);
+    click(page ? [...page.querySelectorAll("button")].find((b) => /^Practice this module$/.test((b.textContent || "").trim())) || null : null);
+    await sleep(800);
+    const seen = new Set();
+    for (let i = 0; i < 8; i++) {
+      const ex = document.querySelector(".at-exercise[data-card]");
+      if (!ex) break;
+      seen.add(ex.getAttribute("data-card") || "");
+      click(document.querySelector('[data-el="dont-know-button"]'));
+      await sleep(150);
+      if (!document.querySelector('[data-el="verdict"]')) {
+        click(document.querySelector('[data-el="check-button"]'));
+        await sleep(150);
+      }
+      click([...document.querySelectorAll("button")].find((b) => /^Continue$/.test((b.textContent || "").trim())) || null);
+      await sleep(200);
+    }
+    check("Practice this module starts a session whose cards are all from that deck",
+      seen.size > 0 && [...seen].every((id) => asked.has(id)), [...seen].join(", ") || "no session");
+    app.close();
+  }
+
+  /* 2. Signed in as that student already: the same page, and a clean address. */
+  {
+    const app = await open(`/?module=d1#key=${lina.linkKey}`, true);
+    check("opened already signed in as that student, it lands on the same page",
+      /Practice this module/.test(topScreen("module-page")) && /Lesson 1/.test(topScreen("module-page")),
+      (app.host.textContent || "").slice(0, 160));
+    check("and the address afterwards holds neither the module nor the key", addressClean(), window.location.search + window.location.hash);
+    backOut();
+    await sleep(300);
+    /* 7. A deck opened from Progress in the normal way has the button too. */
+    click([...app.host.querySelectorAll("button.at-deckstat")].find((b) => /Review/.test(b.textContent || "")) || null);
+    await sleep(400);
+    check("a deck opened from Progress has Practice this module",
+      /Practice this module/.test(topScreen("module-page")) && /Review/.test(topScreen("module-page")),
+      topScreen("module-page") || [...app.host.querySelectorAll("button.at-deckstat")].map((b) => b.textContent).join(" | "));
+    app.close();
+  }
+
+  /* 3. A locked unit sent by link: practiced anyway; from Progress, still locked. */
+  studentPath = true;
+  {
+    const app = await open(`/?module=u2#key=${lina.linkKey}`, true);
+    const unit = topScreen("unit-page");
+    check("a locked unit sent by link offers Practice this unit, and says the teacher sent it",
+      /Family unit/.test(unit) && /Practice this unit/.test(unit) && /Your teacher sent you this unit, so you can practice it now\./.test(unit) &&
+        !/Finish unit 1 to open this one/.test(unit) && !/Mark as cleared/.test(unit),
+      unit || (app.host.textContent || "").slice(0, 160));
+    backOut();
+    await sleep(300);
+    const progressTab = [...document.querySelectorAll("[role=tab]")].find((b) => /^Progress$/.test((b.textContent || "").trim()));
+    click(progressTab || null);
+    await sleep(600);
+    click([...app.host.querySelectorAll('[data-el="progress-path"] button')][1] || null);
+    await sleep(400);
+    const again = topScreen("unit-page");
+    check("opened from Progress, the same unit is still locked, with no button",
+      /Finish unit 1 to open this one/.test(again) && !/Practice this unit|Your teacher sent you/.test(again), again || "(no page)");
+    backOut();
+    app.close();
+  }
+  studentPath = false;
+
+  /* 4. A module that is not theirs: said, and Home stays. */
+  {
+    const app = await open(`/?module=dnothere#key=${lina.linkKey}`, true);
+    check("an unknown module says it is not in their courses, and the app stays on Home",
+      /That module is not in your courses\. Ask your teacher\./.test(app.said) &&
+        !document.querySelector('[data-el="module-page"], [data-el="unit-page"]') && !!app.host.querySelector('[data-el="practice"]') &&
+        addressClean(),
+      `${app.said || "(nothing said)"} · ${window.location.search} · practice ${!!app.host.querySelector('[data-el="practice"]')}`);
+    app.close();
+  }
+
+  whoamiKeys.clear();
+  window.history.replaceState(null, "", "/");
+  localStorage.removeItem("arabic-trainer:material");
+  localStorage.setItem("arabic-account", JSON.stringify(account));
+  check("and nothing threw opening shared modules", errors.length === before, errors.slice(before, before + 3).join(" | "));
+}
+
 /* ---- a personal set, asked of a learner (0.630) ----
    A set of three pictures with two word lists. Start session asks for the
    list first, then the teacher's question for each picture, in the
@@ -15960,6 +16114,51 @@ const openPronounTables = async () => {
   const section = () => /** @type {HTMLElement | null} */ ([...document.querySelectorAll('[data-el="set-section"]')].pop() || null);
   await openTile(/Lesson 1/);
   check("an ordinary deck has no Personal set section", !section(), "a section on Lesson 1");
+  /* Share with a student (0.845): in the deck's three dots after Rename;
+     a list with Share for a student with a link, and the reason for one
+     without; Share, with no share sheet, copies the message. */
+  {
+    click([...document.querySelectorAll('.at-screenhead [aria-label="More for this deck"]')].pop() || null);
+    await sleep(150);
+    const acts = [...document.querySelectorAll(".at-moresheet .at-sheetact")].map((b) => ((b.querySelector("b") || b).textContent || "").trim());
+    check("a deck's three dots offer Share with a student, straight after Rename",
+      acts.indexOf("Share with a student") === acts.indexOf("Rename this deck") + 1 && acts.includes("Share with a student"), acts.join(" | "));
+    click([...document.querySelectorAll(".at-moresheet .at-sheetact")].find((b) => /^Share with a student$/.test(((b.querySelector("b") || b).textContent || "").trim())) || null);
+    for (let i = 0; i < 20 && !document.querySelector('[data-el="share-student"]'); i++) await sleep(100);
+    const list = () => document.querySelector('[data-el="share-module"]');
+    const row = (/** @type {string} */ h) => /** @type {HTMLElement | null} */ (document.querySelector(`[data-el="share-student"][data-handle="${h}"]`));
+    const lina = row("lina-5d6e");
+    const rami = row("rami-1");
+    check("it lists the students, Share beside one with a link",
+      /Each link signs one student in and opens Lesson 1\. Send it to that student alone, never to a group\./.test((list() || {}).textContent || "") &&
+        !!lina && !!lina.querySelector('button[aria-label="Share with Lina"]'),
+      ((list() || {}).textContent || "(no screen)").slice(0, 200));
+    check("and one without a link has the reason and no button",
+      !!rami && !rami.querySelector("button") && /No link/.test(rami.textContent || "") &&
+        /Runs this space, so signs in with a key and has no link\./.test(rami.textContent || ""),
+      rami ? (rami.textContent || "") : "(no row)");
+    let copied = "";
+    const nav = /** @type {any} */ (w.navigator);
+    const hadShare = "share" in nav;
+    Object.defineProperty(nav, "clipboard", { configurable: true, value: { writeText: async (/** @type {string} */ t) => { copied = t; } } });
+    click(lina && lina.querySelector('button[aria-label="Share with Lina"]'));
+    for (let i = 0; i < 20 && !copied; i++) await sleep(100);
+    const id = moduleShares[moduleShares.length - 1] || "";
+    const lines = copied.split("\n");
+    check("Share with no share sheet copies the message, one paragraph and the link on its own line",
+      !hadShare && lines.length === 2 &&
+        lines[0] === "Lina, this is your private link to practice Lesson 1 on ManyTongues. Keep it to yourself, because it opens your account." &&
+        lines[1].endsWith(`/main?module=${id}#key=meadow-raven-saffron-cedar-3c5d`) && !!id,
+      JSON.stringify(copied));
+    await sleep(200);
+    const after = row("lina-5d6e");
+    check("and the row then says Shared, with Share again",
+      !!after && /Shared ✓/.test(after.textContent || "") && /Share again/.test(after.textContent || ""), after ? after.textContent || "" : "(no row)");
+    delete nav.clipboard;
+    click([...document.querySelectorAll(".at-screen")].filter((x) => x.querySelector('[data-el="share-module"]')).pop()?.querySelector('[aria-label="Back"]') || null);
+    await sleep(300);
+    check("Back closes it onto the deck", !document.querySelector('[data-el="share-module"]'), "still open");
+  }
   backOut();
   await sleep(400);
   const setTile = [...frame().querySelectorAll(".at-deckcard, .at-minicard, .at-tile")].find((t) => /Our family/.test(t.textContent || ""));

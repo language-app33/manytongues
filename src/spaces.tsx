@@ -18,7 +18,7 @@ import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-step
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
-import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
+import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
 import { cardMatches } from "./search.ts";
@@ -246,6 +246,8 @@ export interface OnboardingPlace {
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
   linkReady?: boolean;
+  /** Told when the link did not sign anyone in (0.845), so what it was to open is dropped. */
+  onLinkFailed?: () => void;
   /** Said once at the top: a closed space, a suspended account. */
   notice?: string;
 }
@@ -332,6 +334,7 @@ export function Onboarding({ onDone, place = {} }: {
       if (reach.caught(e, () => signIn(given, viaLink))) return;
       const why = String(e && (e as Error).message);
       if (viaLink) setStep("existing");
+      if (viaLink && place.onLinkFailed) place.onLinkFailed();
       setError(
         viaLink && why === "bad-key"
           ? "This sign-in link no longer works. Ask your teacher or your space's admin for a new one, or type your sign-in key."
@@ -8501,6 +8504,103 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
   );
 }
 
+/* ------------------------------------------------------------------
+   Share a module with a student (0.845)
+
+   The students who have this module, each with a Share button that hands
+   the phone's share sheet a message and that student's own link: it signs
+   them in and opens the module's page. The answer carries sign-in codes,
+   so it lives in this screen's state alone and is never kept anywhere.
+   ------------------------------------------------------------------ */
+type ShareRow = { handle: string; name: string; linkKey: string; why: string };
+const SHARE_WHY: Record<string, string> = {
+  "runs-space": "Runs this space, so signs in with a key and has no link.",
+  "many-spaces": "Is in another space too. A link would open that one as well, so there is none.",
+  "no-links": "Sign-in links are not set up on this site.",
+};
+function ShareModule({ module, onClose }: { module: Module; onClose: () => void }) {
+  const copy = useCopy();
+  const [answer, setAnswer] = useState<{ slug: string; draft: boolean; students: ShareRow[] } | null>(null);
+  const [failed, setFailed] = useState("");
+  const [shared, setShared] = useState<Set<string>>(() => new Set());
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed("");
+    API.moduleShare(String(module.id)).then(
+      (r: any) => {
+        if (!live) return;
+        setAnswer({ slug: String(r.slug || ""), draft: !!r.draft, students: Array.isArray(r.students) ? r.students : [] });
+      },
+      (e: unknown) => { if (live) setFailed(API.explain(e)); },
+    );
+    return () => { live = false; };
+  }, [module.id, tries]);
+  const share = async (row: ShareRow) => {
+    if (!answer) return;
+    const link = moduleShareLink(typeof window === "undefined" ? "" : window.location.origin, answer.slug, String(module.id), row.linkKey);
+    const message = `${row.name}, this is your private link to practice ${module.title} on ManyTongues. Keep it to yourself, because it opens your account.\n${link}`;
+    const done = () => setShared((prev) => new Set(prev).add(row.handle));
+    const nav = typeof navigator === "undefined" ? null : (navigator as Navigator & { share?: (d: ShareData) => Promise<void> });
+    if (nav && typeof nav.share === "function") {
+      try {
+        /* The text alone, so no app puts a title before it or moves the link. */
+        await nav.share({ text: message });
+        done();
+        return;
+      } catch (e) {
+        if (e && (e as Error).name === "AbortError") return;
+        /* Refused or unsupported: copied instead, below. */
+      }
+    }
+    if (await copy(message, `Link copied for ${row.name}`)) done();
+  };
+  const unit = isPathUnit(module);
+  return (
+    <Screen title="Share with a student" onBack={onClose} backLabel="Back">
+      <div data-el="share-module">
+        <Help>{`Each link signs one student in and opens ${module.title}. Send it to that student alone, never to a group.`}</Help>
+        {unit && <Help>If a student has not reached this unit yet, the link lets them practice it anyway.</Help>}
+        {failed ? (
+          <>
+            <Notice kind="error">{failed}</Notice>
+            <Button onClick={() => { setAnswer(null); setTries((n) => n + 1); }}>Retry</Button>
+          </>
+        ) : !answer ? (
+          <Notice kind="busy">Loading…</Notice>
+        ) : answer.draft ? (
+          <Help>Students do not have this unit yet. Publish it in a course first.</Help>
+        ) : !answer.students.length ? (
+          <Help>No student is on a course with this module yet.</Help>
+        ) : (
+          <div data-el="share-students">
+            {answer.students.map((row) => (
+              <div className="at-item at-rosterrow" key={row.handle} data-el="share-student" data-handle={row.handle}>
+                <div className="grow">
+                  <div className="en">{row.name}</div>
+                  {row.linkKey ? null : <Help>{SHARE_WHY[row.why] || SHARE_WHY["no-links"]}</Help>}
+                </div>
+                <span className="at-sharemod-end">
+                  {!row.linkKey ? (
+                    <span className="at-sharemod-note">No link</span>
+                  ) : shared.has(row.handle) ? (
+                    <>
+                      <span className="at-sharemod-note">Shared ✓</span>
+                      <Button size="sm" variant="ghost" aria-label={`Share with ${row.name} again`} onClick={() => void share(row)}>Share again</Button>
+                    </>
+                  ) : (
+                    <Button icon="upload" aria-label={`Share with ${row.name}`} onClick={() => void share(row)}>Share</Button>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
 export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
@@ -8817,6 +8917,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
   /* Invite your class (0.788): the course whose invite screen is open. */
   const [inviting, setInviting] = useState<string | null>(null);
+  /* Share with a student (0.845): the module whose share screen is open. */
+  const [sharingModule, setSharingModule] = useState<string | null>(null);
   /* The deck Add cards made, kept so that a save stopped part way and
      tried again goes on into the same deck rather than making another. */
   const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
@@ -12492,7 +12594,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null); setSharingModule(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -12509,6 +12611,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               /* Rename first (0.756, the owner's 2a): the name is the bar's
                  title, with no pencil beside it. */
               { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
+              /* Share with a student (0.845): a link that signs one student in and opens this module. */
+              d.personal ? null : { label: "Share with a student", icon: "upload", onClick: () => setSharingModule(d.id) },
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
@@ -12899,6 +13003,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               </div>
             )}
             </>)} />
+
+        {sharingModule === d.id && <ShareModule module={d} onClose={() => setSharingModule(null)} />}
 
         {pickingCourse && (
                     <AddSheet

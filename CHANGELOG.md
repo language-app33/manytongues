@@ -8,6 +8,41 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.845 — 10 December 2026
+
+**Share a module with one student, by a private link.**
+
+For teachers:
+
+- A deck's or unit's three dots have "Share with a student". It lists the
+  students on your courses that have it, each with a Share button that
+  sends your phone's share sheet a short message and that student's own
+  link. Students you have shared with are ticked until you leave.
+- Someone who runs a space, or is in more than one space, has no link and
+  says why under their name.
+- A unit not yet published in your courses says to publish it first.
+- Space admins and the super admin can use it too. Nothing new about
+  progress is shown: what the student practices is kept on their account
+  as always.
+
+For learners:
+
+- A link from your teacher signs you in and opens that module's page. On
+  a phone signed in as someone else, it asks before switching.
+- A deck's page now has "Practice this module", from the link and from
+  Progress alike.
+- A unit your teacher sent can be practiced even if you have not reached
+  it yet. It stays locked on your path.
+
+To check by hand, on beta:
+
+- Share to a real student from a real phone through a real messaging app,
+  and see the message arrive as one paragraph with the link on its own
+  line.
+- Open the link on a phone that has never signed in.
+- Open it on a phone signed in as someone else, and see it ask before
+  switching.
+
 ## 0.844 — 8 December 2026
 
 **The words can follow the music.**
