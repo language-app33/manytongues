@@ -272,6 +272,7 @@ const PLACES: Record<string, [string, string]> = {
   TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],
   QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],
   InviteClass: [TEACH, "A course's People · Invite your class"],
+  ShareModule: [TEACH, "A module's three dots · Share with a student"],
   FirstStepsBlock: [TEACH, "Teaching's Home · first steps for a new teacher"],
   PictureViewer: [TEACH, "Reading a card · its pictures full screen, swiped through"],
   PictureRow: [TEACH, "Reading a card · a row of its pictures, each opening full screen"],

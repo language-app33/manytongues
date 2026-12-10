@@ -314,6 +314,8 @@ const PLACED = {
     "space-word-sets", "share-word-set",
     /* 0.838: a screenshot of a report, for whoever may read the report. */
     "report-shot",
+    /* 0.848: a module shared with a student, tried in tests/module-share-server.test.mjs. */
+    "module-share",
   ],
   own: [
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",

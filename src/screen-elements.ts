@@ -188,7 +188,8 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["home-songs", "On Home, under Practice (0.846): Your songs, the songs the learner has heard, one row each. Not there until a song has been heard.", "Your songs"],
     ["home-song", "One song in it: its name, as the teacher named the text. A tap opens it to listen to again.", "Morning song"],
     ["song-screen", "A song opened from Home (0.846): its player, named, and each line with what it means under it. Nothing to answer.", ""],
-    ["unit-page", "The top of a unit's page: where it stands, its stages, and Practise this unit where it is open.", "Current · Words 4/6 · Sentences 1/5"],
+    ["unit-page", "The top of a unit's page: where it stands, its stages, and Practise this unit where it is open, or where a link the teacher shared opened it (0.848).", "Current · Words 4/6 · Sentences 1/5"],
+    ["module-page", "The top of a deck's page, opened from Progress or from a link the teacher shared (0.848): Practice this module, a session over its cards.", "Practice this module"],
   ]],
 ];
 

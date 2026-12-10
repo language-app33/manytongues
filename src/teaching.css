@@ -1324,6 +1324,10 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
   font-family: var(--ui); font-size:14px; font-weight:700; }
 .at-invitecode > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .at-invitecode .at-invitecopy { flex:0 0 auto; width:44px; }
+/* Share with a student (0.848): what stands at a row's right, Share or
+   the words in its place, kept on one line beside the name. */
+.at-sharemod-end { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; white-space:nowrap; }
+.at-sharemod-note { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--muted); }
 /* First steps on Teaching's Home (0.789): a count with Hide at its
    right, then four rows in a box, done ones ticked in jade and muted. */
 .at-firststeps { margin-bottom:22px; }

@@ -11914,7 +11914,35 @@ The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
   count, timed or not, since inside a paragraph the words would stop
   matching the song.
 
-## A song is heard line by line, after it is understood (0.848)
+## A module shared with a student by link (0.848)
+
+**10 December 2026** · `module-share` in `server/api/courses.js`
+
+A teacher sends one student a link that signs them in and opens a module's
+page. The owner decided every part of it (December 2026).
+
+- **Teachers are now sent their students' sign-in codes**, only through
+  `module-share`, and only for students on a course they teach that
+  carries the module. Until now only admins were sent codes. The cost:
+  a teacher can now pass on a link that opens a student's account; the
+  screen and the message both say to send it to that student alone.
+- **Nobody in more than one space gets a link from it**, whoever asks,
+  the App admin included: one key opens every space a person is in, so a
+  link would open the other space too. It is the reason space admins are
+  never sent a code for such a person. Nobody who runs a space has one.
+- **A unit sent by link shows its button without unlocking.** The page
+  offers Practice this unit while the link opened it, and the session
+  lets the unit's new cards in as opening it from the path would;
+  nothing is stored, the unit stays locked on the path, and cards met
+  that way stay in later sessions, which is intended.
+- **The list cannot say who is behind a unit**: the server holds no
+  practice, only each student's opaque document, so every student on the
+  course is listed alike.
+- The answer carries sign-in codes, so the teacher's screen keeps it in
+  its own state only, never on the device; it is a POST, so no answer is
+  cached by ETag.
+
+## A song is heard line by line, after it is understood (0.849)
 
 The song work up to 0.847 taught a song's text by heart (holes, order) but
 never asked a learner to catch a line by ear. The owner chose listening

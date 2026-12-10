@@ -161,7 +161,7 @@ function ChunkFallback() {
   return slow ? <Help>Loading…</Help> : null;
 }
 import * as API from "./courses-api.ts";
-import { keyFromHash, signInLink } from "./sign-in-link.ts";
+import { keyFromHash, moduleFromSearch, signInLink } from "./sign-in-link.ts";
 import { whereRows, langsSummary } from "./places.ts";
 import type { WhereRow } from "./places.ts";
 import {
@@ -12568,6 +12568,18 @@ export default function ArabicTrainer() {
     if (!window.location.hash.startsWith("#key=")) return;
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }, []);
+  /* A module shared by a teacher (0.848): `?module=` beside the key. Left
+     in the address until it has been opened or dropped, as `?join=` is,
+     so it survives the reload that switching people can bring. */
+  const [sentModule, setSentModule] = useState(() => moduleFromSearch(window.location.search));
+  const clearSentModule = () => {
+    setSentModule("");
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("module")) return;
+    q.delete("module");
+    const rest = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  };
   const [addressSpace, setAddressSpace] = useState<OnboardingPlace["org"] | null>(null);
   const [addressUnknown, setAddressUnknown] = useState(false);
   /* Read by the course refresh, which must not ask before it is known
@@ -12747,7 +12759,9 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (!account || account.admin || !accountOrg || !accountOrg.slug || strayInvite) return;
     const here = (window.location.pathname.split("/")[1] || "").toLowerCase();
-    if (here !== accountOrg.slug) window.history.replaceState(null, "", `/${accountOrg.slug}`);
+    /* A shared module still to open keeps its `?module=` (0.848). */
+    const keep = new URLSearchParams(window.location.search).has("module") ? window.location.search : "";
+    if (here !== accountOrg.slug) window.history.replaceState(null, "", `/${accountOrg.slug}${keep}`);
   }, [account, accountOrg, strayInvite]);
 
   /*
@@ -12811,6 +12825,8 @@ export default function ArabicTrainer() {
         (e) => {
           setLinkKey("");
           if (linkReach.caught(e, () => peek(key))) return;
+          /* The module it was to open goes with it (0.848). */
+          clearSentModule();
           const why = String(e && (e as Error).message);
           flash(why === "bad-key" ? "That sign-in link no longer works." : API.explain(e), "warn");
         },
@@ -12844,7 +12860,7 @@ export default function ArabicTrainer() {
      answer says they teach, it moves to Teaching — unless either of these
      has already said where to be. */
   const pickedSpace = useRef(false);
-  const openedTo = useRef(new URLSearchParams(window.location.search).has("open"));
+  const openedTo = useRef(new URLSearchParams(window.location.search).has("open") || !!moduleFromSearch(window.location.search));
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("open")) return;
@@ -12991,6 +13007,15 @@ export default function ArabicTrainer() {
   const [unitOpen, setUnitOpen] = useState<{ courseId: string; deckId: string } | null>(null);
   /* A song opened from Home to listen to again (0.846). */
   const [songOpen, setSongOpen] = useState<string | null>(null);
+  /* A unit opened by a teacher's shared link (0.848): practiced even while
+     locked, on this visit to its page. */
+  const [sentUnit, setSentUnit] = useState("");
+  /* A deck a shared link opens on Progress (0.848). */
+  const [progressModuleWanted, setProgressModuleWanted] = useState<{ name: string; space: string } | null>(null);
+  /* Whose courses have had an answer since this page loaded, and whether
+     the server was reached: a shared module not among them is only said
+     to be missing once they have (0.848). */
+  const [coursesHeard, setCoursesHeard] = useState<{ who: string; reached: boolean } | null>(null);
 
   /* Teaching is a role on a course, so it has to be asked about — and the
      material request answers it, so it is no longer asked twice. */
@@ -14762,6 +14787,56 @@ export default function ArabicTrainer() {
   );
   const moduleTags = useMemo(() => allTags.filter((t) => !unitTitles.has(t)), [allTags, unitTitles]);
 
+  /*
+   * A module a teacher shared (0.848): once the person is signed in, no
+   * other link is being asked about and nothing is being practiced, its
+   * page opens: a unit's own page, or a deck's on Progress. Not there
+   * yet, it waits for this person's courses to answer before saying so.
+   */
+  useEffect(() => {
+    if (!ready || !account || linkKey !== "" || linkAsk !== null || !sentModule || session || stranded) return;
+    const heard = coursesHeard && coursesHeard.who === account.handle ? coursesHeard : null;
+    const module = courseModules.find((d) => String(d.id) === sentModule);
+    if (!module) {
+      if (!heard) return;
+      flash(heard.reached ? "That module is not in your courses. Ask your teacher." : "Opening a shared module needs a connection.", "warn");
+      clearSentModule();
+      return;
+    }
+    const title = String(module.title || "");
+    const unit = isPathUnit(module as PathModule);
+    const line = unit
+      ? pathLines.find((p) => p.courseId === (module as any).courseId && p.rows.some((r) => r.id === module.id)) ||
+        pathLines.find((p) => p.rows.some((r) => r.id === module.id))
+      : null;
+    const inView = !unit && shown.some((it) => (it.tags || []).includes(title));
+    const held = !unit && items.some((it) => (it.tags || []).includes(title));
+    /* Downloaded, but its cards not folded in yet: wait for the answer. */
+    if (!line && !inView && !held && !heard) return;
+    const open = () => {
+      setSpace("learn");
+      pickedSpace.current = true;
+      openedTo.current = true;
+      setScreen(null);
+    };
+    if (line) {
+      open();
+      setSentUnit(String(module.id));
+      setUnitOpen({ courseId: line.courseId, deckId: String(module.id) });
+    } else if (inView) {
+      open();
+      setUnitOpen(null);
+      setTab("progress");
+      setProgressModuleWanted({ name: title, space: orgOfCourse.get((module as any).courseId) || "" });
+    } else if (held || unit) {
+      flash("That module is in a language or space you have switched off in Learning.", "warn");
+    } else {
+      flash("Nothing in that module can be practiced yet.", "warn");
+    }
+    clearSentModule();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accountKey, linkKey, linkAsk, sentModule, session, stranded, coursesHeard, courseModules, pathLines, shown, items]);
+
   /* How much is waiting, in the languages that are switched on: the number
      on the home screen, and what decides whether there is a session to
      start at all. */
@@ -15181,6 +15256,7 @@ export default function ArabicTrainer() {
           setCourseUnreached(true);
           setCourseError("Couldn't check your courses for anything new.");
         }
+        setCoursesHeard({ who: account.handle, reached: false });
         return false;
       }
       refreshing.current = true;
@@ -15189,6 +15265,7 @@ export default function ArabicTrainer() {
          background poll, to know whether to back off, and the line below
          that decides whether an empty course list means anything. */
       let answered = false;
+      let unreached = false;
       try {
         const r = await pullCourses(
           dataRef.current.items,
@@ -15302,6 +15379,7 @@ export default function ArabicTrainer() {
         /* Out of reach: the snackbar says so and offers Retry; the screen
            keeps a short line, because what it shows may be out of date. */
         const away = isUnreachable(e);
+        unreached = away;
         setCourseUnreached(away);
         setCourseError(away ? "Couldn't check your courses for anything new." : API.explain(e));
       } finally {
@@ -15315,6 +15393,7 @@ export default function ArabicTrainer() {
          * they were already enrolled on.
          */
         if (answered) setCoursesKnown(true);
+        setCoursesHeard({ who: account.handle, reached: answered || !unreached });
       }
       return answered;
     },
@@ -17971,6 +18050,7 @@ export default function ArabicTrainer() {
               joinCode: address.join,
               linkKey,
               linkReady: !address.slug || !!addressSpace || addressUnknown,
+              onLinkFailed: clearSentModule,
               notice: signedOutWhy,
             }}
           />
@@ -19962,6 +20042,15 @@ export default function ArabicTrainer() {
             settings={settings}
             moves={data.moves}
             perDay={perDay}
+            moduleWanted={progressModuleWanted}
+            onModuleWantedUsed={(opened) => {
+              setProgressModuleWanted(null);
+              if (!opened) flash("Nothing in that module can be practiced yet.", "warn");
+            }}
+            onPractiseModule={(ids) => {
+              setTab("home");
+              begin(false, (it) => ids.has(it.id));
+            }}
           />
         )}
 
@@ -19983,10 +20072,15 @@ export default function ArabicTrainer() {
               items={shown}
               settings={settings}
               perDay={perDay}
-              onBack={() => setUnitOpen(null)}
+              sent={unitOpen.deckId === sentUnit}
+              onBack={() => {
+                setUnitOpen(null);
+                setSentUnit("");
+              }}
               onPractise={() => {
                 const ids = new Set(unitItems(row.id, shown).map((it) => it.id));
                 setUnitOpen(null);
+                setSentUnit("");
                 setTab("home");
                 begin(false, (it) => ids.has(it.id), row.id);
               }}
@@ -20206,6 +20300,9 @@ export default function ArabicTrainer() {
             onCancel={() => {
               setLinkAsk(null);
               setLinkKey("");
+              /* The link was for someone else: its module does not open
+                 for the person signed in (0.848). */
+              clearSentModule();
             }}
             onConfirm={async () => {
               setLinkAsk(null);
@@ -23179,8 +23276,10 @@ function PathHomeLine({ line, items, settings, onOpen }: {
  * this unit" where it is open for the learner. The deck page, fed by
  * unitItems.
  */
-function UnitScreen({ line, row, items, settings, perDay, onBack, onPractise, onMarkCleared }: {
+function UnitScreen({ line, row, items, settings, perDay, sent = false, onBack, onPractise, onMarkCleared }: {
   line: PathLine;
+  /** Opened by a link the teacher shared (0.848): practiced even while locked. */
+  sent?: boolean;
   row: PathLine["rows"][number];
   items: Item[];
   settings: Settings;
@@ -23226,8 +23325,10 @@ function UnitScreen({ line, row, items, settings, perDay, onBack, onPractise, on
               {row.state === "finished" && st.learnt ? <i>{" · Learnt"}</i> : null}
             </p>
             <p className="at-pathhomestages">{stageWords(st).map((w) => <span key={w}>{w}</span>)}</p>
-            {row.state === "locked" && before ? <Help>{`Finish unit ${before.number} to open this one`}</Help> : null}
-            {open ? (
+            {row.state === "locked" && !row.openedEarly && sent ? (
+              <Help>Your teacher sent you this unit, so you can practice it now.</Help>
+            ) : row.state === "locked" && before ? <Help>{`Finish unit ${before.number} to open this one`}</Help> : null}
+            {open || sent ? (
               <div className="at-row">
                 <Button variant="primary" onClick={onPractise}>Practice this unit</Button>
                 {markable ? <Button variant="ghost" onClick={() => setMarking(true)}>Mark as cleared</Button> : null}
@@ -23265,7 +23366,16 @@ function ProgressTab({
   perDay = 0,
   spaceOf,
   spaceNames,
+  moduleWanted = null,
+  onModuleWantedUsed,
+  onPractiseModule,
 }: {
+  /** A deck to open on arrival, by its name and space (0.848): a module a
+      teacher shared. Told whether it could be opened. */
+  moduleWanted?: { name: string; space: string } | null;
+  onModuleWantedUsed?: (opened: boolean) => void;
+  /** "Practice this module" on a deck's page (0.848): a session over these cards. */
+  onPractiseModule?: (ids: Set<string>) => void;
   items: Item[];
   /** Each course's path, shown above the deck tiles (0.617). */
   paths?: PathLine[];
@@ -23442,6 +23552,20 @@ function ProgressTab({
       .sort((a, b) => b.pct - a.pct || a.name.localeCompare(b.name));
   }, [counted, progress, spaceOf, spaceNames, unitTitles]);
   const moduleOpenRow = moduleRows.find((d) => d.key === moduleOpen) || null;
+  /* A shared module, opened once its row is known (0.848). */
+  useEffect(() => {
+    if (!moduleWanted) return;
+    const row = moduleRows.find((d) => d.name === moduleWanted.name && (d.space === moduleWanted.space || d.space === ""));
+    if (row) setModuleOpen(row.key);
+    if (onModuleWantedUsed) onModuleWantedUsed(!!row);
+  }, [moduleWanted, moduleRows, onModuleWantedUsed]);
+  const thoseCards = moduleOpenRow
+    ? items.filter(
+        (it) =>
+          (it.tags || []).includes(moduleOpenRow.name) &&
+          (!moduleOpenRow.space || (spaceOf && spaceOf(it)) === moduleOpenRow.space)
+      )
+    : [];
 
   return (
     /* One sheet, ruled into parts, the way the card editor is laid out —
@@ -23662,11 +23786,18 @@ function ProgressTab({
       {moduleOpenRow && (
         <ModuleScreen
           name={moduleOpenRow.name}
-          cards={items.filter(
-            (it) =>
-              (it.tags || []).includes(moduleOpenRow.name) &&
-              (!moduleOpenRow.space || (spaceOf && spaceOf(it)) === moduleOpenRow.space)
-          )}
+          cards={thoseCards}
+          head={
+            onPractiseModule && thoseCards.length ? (
+              <div className="at-unithead" data-el="module-page">
+                <div className="at-row">
+                  <Button variant="primary" onClick={() => onPractiseModule(new Set(thoseCards.map((it) => it.id)))}>
+                    Practice this module
+                  </Button>
+                </div>
+              </div>
+            ) : undefined
+          }
           progressOf={progressOf}
           towardOf={progress.toward}
           settings={settings}
