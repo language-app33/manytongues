@@ -8,6 +8,34 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.848 — 10 December 2026
+
+**Listening to a song, line by line.**
+
+For learners:
+
+- A song's lines now come with listening questions. Each plays the line
+  (with a second before it, so it isn't cut off), and offers Again and
+  Slower. They climb from easiest to hardest: choose what the line means,
+  then choose which line you heard, then put its words in order, then
+  write it.
+- A line's listening questions start once its meaning has been learnt, so
+  the song is understood before it is heard closely. Learners already
+  past a song's lines get them on those lines too.
+- Lines that aren't timed in the song get no listening questions.
+
+For teachers:
+
+- Each of the four kinds has its own switch under the course's
+  exercises (Custom), all on to begin with.
+- In a course set to No translation, the "what does it mean" kind is left
+  out and the climb starts at "which line did you hear".
+- The song editor says when some lines aren't timed, since those lines get
+  no listening questions.
+- Pasting a text into a deck used only by No translation courses no longer
+  waits for meanings: they are optional there, and the text publishes
+  without them.
+
 ## 0.847 — 10 December 2026
 
 **Timing a song on a screen of its own, and fewer words from a song.**

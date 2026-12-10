@@ -152,6 +152,8 @@ const PLACES: Record<string, [string, string]> = {
   TextHoles: [LEARN, "A practice session · putting the missing words back into a whole text"],
   TextSong: [LEARN, "A practice session · the song above a whole text that has one, read through or answered with holes"],
   MaybeSong: [PARTS, "The song above a whole text, where the question shows one"],
+  LineClip: [LEARN, "A practice session · hearing one line of a song: play it, again, or slower"],
+  WordOrder: [LEARN, "A practice session · putting the words of a line in the order they were sung"],
   SongBar: [PARTS, "The player of a text's song: play, ten seconds back or forward, and a bar to drag"],
   ReadSong: [PARTS, "A text's song on its card's page: its name, its length and a player"],
   HolesAnswer: [LEARN, "A practice session · a whole text with holes, answered: the right words where they stood"],

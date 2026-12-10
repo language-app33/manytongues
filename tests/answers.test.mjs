@@ -507,6 +507,9 @@ test("every question shows one accepted answer, and the typed ones still take an
        up from the line itself, so keeping all of them is keeping one. Split
        an answer apiece, the second was asked with nothing to choose (0.438). */
     "gap2pick", "gap2ar", "sen2en", "en2sen",
+    /* And the four asked of one heard line of a song (0.848): the line as
+       it stands, or what it means — one answer each. */
+    "hear2en", "hear2line", "hear2order", "hear2ar",
     /* And the six that ask for a number or a time to be written out. A
        skill has exactly one way of saying what it drew, so narrowing it
        would be narrowing a list of one — the rule holds trivially here

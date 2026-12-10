@@ -726,6 +726,8 @@ test("the gentle types are read off the definitions, not kept beside them", () =
     "gap2pick",
     /* And a sentence of a scene with its meaning, chosen either way. */
     "sen2en", "en2sen",
+    /* And a heard line of a song, its meaning or the line chosen (0.848). */
+    "hear2en", "hear2line",
     /* And the whole text with its hidden words chosen from tiles. */
     "holes2pick",
     /* Reading a number or a time and saying what it is, and picking one

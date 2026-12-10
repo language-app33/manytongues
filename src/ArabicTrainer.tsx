@@ -85,7 +85,7 @@ import {
   SongBar,
   useSong,
 } from "./shared.tsx";
-import { cleanMarks, jumpFor, lineAt, songOf, songStart, songStops } from "./song.ts";
+import { cleanMarks, jumpFor, lineAt, lineClip, songOf, songStart, songStops } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -210,6 +210,7 @@ import {
   keysFor,
   answerOf,
   levelOf,
+  heardInTurn,
   LEVEL_NAME,
   typeOf,
   tablesOf,
@@ -353,6 +354,7 @@ import {
   holesShown,
   holedLines,
   holesAnswer,
+  wordsOfLine,
   gapOptions,
   setTaughtShort,
   taughtShortGaps,
@@ -4340,7 +4342,7 @@ function castRange(
 const GAP_TYPES = new Set(["gap2pick", "gap2ar"]);
 /* And the same walk for the two that ask about one whole sentence and its
    meaning: the scene's own word given that sentence to be marked against. */
-const SENTENCE_TYPES = new Set(["sen2en", "en2sen"]);
+const SENTENCE_TYPES = new Set(["sen2en", "en2sen", "hear2en", "hear2line", "hear2order", "hear2ar"]);
 const GAP_TURNS = new WeakMap<Question, number>();
 
 function castGap(resolved: { unit: Form; parent: Item; isSub: boolean } | null, ex: Question) {
@@ -5706,7 +5708,10 @@ function askableTypes(unit: Form, settings: Settings): string[] {
  * window.
  */
 function reachedTypes(it: Form, settings: Settings): string[] {
-  return openTypesOf(laddered(it, settings), (k) => statesOf(it)[k]);
+  const keys = laddered(it, settings);
+  const st = statesOf(it);
+  /* A song line's listening questions, one after another (0.848). */
+  return heardInTurn(openTypesOf(keys, (k) => st[k]), keys, (k) => !!st[k] && solid(st[k]));
 }
 
 /* And of those, the ones that may be put to somebody this minute.
@@ -10962,6 +10967,114 @@ function TextSong({ card, lights, lead = false, named = true, children }: { card
   );
 }
 
+/*
+ * One line of a text's song, played on its own for a listening question
+ * (0.848): from a second before the line to the start of the next (the
+ * owner's 15b), then it stops. Played again from the start of the clip,
+ * and slower, for a second try. Nothing is fetched until play is pressed.
+ */
+function LineClip({ card, at }: { card: any; at: number }) {
+  const song = songOf(card);
+  const clip = lineClip(linesOf(card), at);
+  const player = useSong(song, songUrl, { from: clip ? clip.from : 0 });
+  const [slow, setSlow] = useState(false);
+  const playing = player.state === "playing";
+  const end = clip ? clip.to : null;
+  useEffect(() => {
+    if (end !== null && playing && player.time >= end) player.toggle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.time, playing, end]);
+  if (!song || !clip) return null;
+  const busy = player.state === "loading";
+  return (
+    <div className="at-song at-lineclip" data-el="song-line-clip" dir="ltr">
+      <div className="at-songrow">
+        <IconButton
+          icon={playing ? "pause" : "play"}
+          label={playing ? "Pause the line" : "Play the line"}
+          className="at-songplay"
+          disabled={busy}
+          onClick={() => (playing ? player.toggle() : player.playFrom(clip.from))}
+        />
+        <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-clip-again" aria-label="Play the line again"
+          disabled={busy} onClick={() => player.playFrom(clip.from)}>
+          Again
+        </Button>
+        <Button variant="ghost" size="sm" className={`at-songskip line${slow ? " on" : ""}`} data-el="song-line-clip-slow"
+          aria-pressed={slow} disabled={busy}
+          onClick={() => { player.setRate(slow ? 1 : 0.75); setSlow(!slow); }}>
+          Slower
+        </Button>
+      </div>
+      {busy ? (
+        <p className="at-songnote" role="status">Getting the song…</p>
+      ) : player.state === "missing" ? (
+        <p className="at-songnote" role="status">The song couldn't be fetched. Try again when you're online.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/*
+ * A heard line's words, put back in the order sung (0.848): the line's
+ * own words as tiles, shuffled, tapped in order. What has been put is
+ * shown above them in the line's own direction; "Start again" empties it,
+ * as it does for a scene put in order. Two tiles with the same word are
+ * two tiles, so a tile is known used by its place, not its word.
+ */
+function WordOrder({ words, seed, lang, value, onChange, disabled }: {
+  words: string[];
+  seed: string;
+  lang: Lang;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+}) {
+  const order = useMemo(() => {
+    const idx = words.map((_, i) => i);
+    const mixed = shuffledBy(idx, seed, (i) => `${i} ${words[i]}`);
+    /* Never handed over already in order. */
+    return mixed.every((v, i) => v === i) && idx.length > 1 ? idx.slice(1).concat([0]) : mixed;
+  }, [words, seed]);
+  const [used, setUsed] = useState<number[]>([]);
+  useEffect(() => {
+    if (!value) setUsed([]);
+  }, [value]);
+  const put = (i: number) => {
+    const next = used.concat([i]);
+    setUsed(next);
+    onChange(next.map((j) => words[j]).join(ORDER_SEP));
+  };
+  return (
+    <div className="at-wordorder" data-el="answer-words">
+      <p className="at-wordorderline" dir={lang.direction} lang={lang.id} style={{ fontFamily: lang.fontStack }} data-el="answer-words-line">
+        {used.length ? used.map((j) => words[j]).join(" ") : "\u00a0"}
+      </p>
+      <div className="at-holetiles" dir={lang.direction}>
+        {order.map((i) => (
+          <button
+            type="button"
+            key={i}
+            className="at-holetile"
+            data-el="answer-words-tile"
+            lang={lang.id}
+            style={{ fontFamily: lang.fontStack }}
+            disabled={disabled || used.includes(i)}
+            onClick={() => put(i)}
+          >
+            {words[i]}
+          </button>
+        ))}
+      </div>
+      {used.length > 0 && !disabled && (
+        <Button variant="ghost" size="sm" onClick={() => { setUsed([]); onChange(""); }}>
+          Start again
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /* The song where `on` says, keyed to the question so the next one starts
    clean; otherwise the children as they are. */
 function MaybeSong({ card, on, keyed, lights = false, lead = false, named = true, children }: {
@@ -16054,7 +16167,7 @@ export default function ArabicTrainer() {
     }
     /* A sentence of a scene and its meaning: the scene's other sentences
        first, then those of the other scenes in the same language. */
-    if (spec.promptField === "sentence" || spec.promptField === "sentenceMeaning") {
+    if (spec.promptField === "sentence" || spec.promptField === "sentenceMeaning" || spec.promptField === "sungLine") {
       return dialog && item && typeof item.sentenceAt === "number"
         ? sentenceOptions({
             card: dialog,
@@ -16434,7 +16547,7 @@ export default function ArabicTrainer() {
      leaves it open — see lentTags. Said under the prompt and again beside
      the answer, which is where a learner reported looking for it. */
   const lentLines = useMemo(
-    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning"].includes(spec.promptField) ? lentTags(item, qLang) : []),
+    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning", "sungLine"].includes(spec.promptField) ? lentTags(item, qLang) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item, spec, qLang.id],
   );
@@ -18776,6 +18889,23 @@ export default function ArabicTrainer() {
                           )
                         ) : null}
                       </>
+                    ) : spec.promptField === "sungLine" ? (
+                      /* One line of the song, its words hidden until it is
+                         answered (0.848): then the line, and what it means
+                         where the course shows English. */
+                      <>
+                        {dialog && typeof item.sentenceAt === "number" ? (
+                          <LineClip key={`${item.id}-${qi}`} card={dialog} at={item.sentenceAt} />
+                        ) : null}
+                        {checked ? (
+                          <>
+                            <Field value={item.ar} field="ar" kind="phrase" name="question-prompt-text" />
+                            {item.en && englishMode !== "hidden" && spec.answerField !== "en" ? (
+                              <p className="at-ctxmeaning" data-el="question-prompt-meaning">{asMeaning(String(item.en))}</p>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </>
                     ) : spec.promptField === "sentence" || spec.promptField === "example" ? (
                       <Field value={item.ar} field="ar" kind="phrase" name="question-prompt-text" />
                     ) : spec.promptField === "sentenceMeaning" ? (
@@ -18953,6 +19083,16 @@ export default function ArabicTrainer() {
                         onChange={(h, m) =>
                           setTyped(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
                         }
+                      />
+                    ) : spec.answerMode === "words" ? (
+                      <WordOrder
+                        key={`${item.id}-${qi}`}
+                        words={wordsOfLine(String(item.ar || ""))}
+                        seed={`${item.id} ${qi}`}
+                        lang={qLang}
+                        value={typed}
+                        disabled={!!checked}
+                        onChange={setTyped}
                       />
                     ) : spec.answerMode === "order" ? (
                       <SceneOrder

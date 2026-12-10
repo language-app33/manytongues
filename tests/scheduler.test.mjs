@@ -763,6 +763,9 @@ test("the settings say which level each exercise stands on, and every one has a 
     /* A word taken out of a scene, chosen out of four; and a scene's
        sentence chosen from its meaning. */
     "gap2pick", "en2sen",
+    /* A heard line of a song: its meaning chosen, then the line (0.848),
+       above level 1 so the line's meaning is learnt first. */
+    "hear2en", "hear2line",
     /* The whole text with its hidden words chosen from tiles. */
     "holes2pick",
     /* Picking a number out of four, and showing a time on a dial. Both

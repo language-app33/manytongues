@@ -39,7 +39,7 @@ export interface CoursePractice {
  * English goes in, but a figure is not English, so they are not here.
  */
 export const ENGLISH_TYPES: string[] = [
-  "ar2pick", "ar2en", "rec2en", "ex2en", "match", "en2pick", "en2ar", "sen2en", "en2sen",
+  "ar2pick", "ar2en", "rec2en", "ex2en", "match", "en2pick", "en2ar", "sen2en", "en2sen", "hear2en",
 ];
 export const usesEnglish = (type: string): boolean => ENGLISH_TYPES.includes(type);
 

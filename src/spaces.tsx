@@ -7664,18 +7664,21 @@ function AddedPicture({ hash }: { hash: string }) {
  * words are worked out again whenever a line's words change, keeping what
  * was typed for a word still there (see rewords).
  */
-function TextCheck({ draft, onDraft, lang, cards, modules }: {
+function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = false }: {
   draft: TextDraft;
   onDraft: (next: TextDraft) => void;
   lang: Lang;
   cards: Card[];
   modules: Module[];
+  /** For a course without translation (0.848): meanings may be left out. */
+  meaningsOptional?: boolean;
 }) {
   const [splitting, setSplitting] = useState<number | null>(null);
   const [waved, setWaved] = useState<Record<string, string[]>>({});
   const script = { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
   const need = needs(draft, lang);
-  const missing = need.noMeaningLines + need.noMeaningWords;
+  const missing = meaningsOptional ? 0 : need.noMeaningLines + need.noMeaningWords;
+  const meaningHint = meaningsOptional ? "What it means (optional)" : "What it means";
   const parts = partsOf(draft.lines).length;
   const kept = draft.words.filter((w) => !w.off);
   const hidden = draft.lines.reduce((n, l) => n + l.holes.length, 0);
@@ -7718,6 +7721,9 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
           )}
         </div>
       )}
+      {meaningsOptional && (
+        <Help data-el="text-meanings-optional">This course is set to No translation, so meanings are optional. Learners never see them.</Help>
+      )}
       {parts > 1 && (
         <Help data-el="text-parts">{`This text is long, so it will be saved as ${parts} texts of up to ${MAX_TEXT_LINES} lines each, in order.`}</Help>
       )}
@@ -7754,7 +7760,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                   ]}
                 />
               </div>
-              <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What line ${i + 1} means`}
+              <input className="at-input at-addpart" lang="en" dir="auto" placeholder={meaningHint} aria-label={`What line ${i + 1} means`}
                 value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} />
               <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of line ${i + 1}`}
                 value={l.lat} onChange={(e) => setLine(i, { lat: e.target.value })} />
@@ -7806,7 +7812,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                   )}
                   {!w.off && (
                     <>
-                      <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What ${w.ar || w.seen} means`}
+                      <input className="at-input at-addpart" lang="en" dir="auto" placeholder={meaningHint} aria-label={`What ${w.ar || w.seen} means`}
                         value={w.en} onChange={(e) => setWord(w.id, { en: e.target.value })} />
                       <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of ${w.ar || w.seen}`}
                         value={w.lat} onChange={(e) => setWord(w.id, { lat: e.target.value })} />
@@ -7848,8 +7854,10 @@ export type AddCardsResult = { saved: string[]; error?: string };
 export type TextSaveResult = { draft: TextDraft; error?: string };
 export type SavePlan = { title: string; drafts: boolean; progress: (done: number, total: number) => void };
 
-export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText }: {
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText, meaningsOptional = false }: {
   lang: Lang;
+  /** Every course the cards go to is set to No translation (0.848): a text's meanings may be left out. */
+  meaningsOptional?: boolean;
   handle: string;
   /** The teacher's cards, for the note that a word looks like one they have (0.839). */
   cards?: Card[];
@@ -8147,7 +8155,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   ) : null;
 
   if (checking && mode === "text" && draft) {
-    const ok = canPublish({ ...draft, name }, lang);
+    const ok = canPublish({ ...draft, name }, lang, meaningsOptional);
     return (
       <Screen title="Check your text" onBack={() => setChecking(false)} backLabel="Back to the text" className="at-addcards"
         footer={
@@ -8163,7 +8171,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
         }>
         <div data-el="text-check">
           <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
-          <TextCheck draft={draft} onDraft={setDraft} lang={lang} cards={mine} modules={modules} />
+          <TextCheck draft={draft} onDraft={setDraft} lang={lang} cards={mine} modules={modules} meaningsOptional={meaningsOptional} />
         </div>
       </Screen>
     );
@@ -12011,6 +12019,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       return null;
     }
     const newDeck = deck ? undefined : { title: nextDeckTitle(allModules.filter((d) => !d.personal).map((d) => d.title)) };
+    /* Every course the cards reach is set to No translation (0.848). */
+    const reaching = course ? [course] : courses.filter((c) => deck && (c.decks || []).includes(deck.id));
+    const noEnglish = reaching.length > 0 && reaching.every((c) => {
+      const p = readPractice(c.practice);
+      return !!p && p.mode === "none";
+    });
     const keyFor = keptKey(API.currentOrg(), deck ? `deck:${deck.id}` : `course:${(course as Course).id}`, API.trialSuffix(API.tryingSpace()));
     /*
      * The module the cards go into: the one Add cards was opened from, or
@@ -12123,7 +12137,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       /* What an earlier try saved counts as done. */
       let done = draft.words.filter((w) => !w.off && w.saved).length + draft.lines.filter((l) => l.saved).length +
         parts.filter((_, k) => !!texts[k]).length;
-      const said = (s: string) => !!String(s || "").trim();
+      /* In a course without translation a card is published without a
+         meaning (0.848, the owner's 20a); anywhere else it waits as a draft. */
+      const said = (s: string) => noEnglish || !!String(s || "").trim();
       const extra = (out: boolean) => (!plan.drafts && out ? { status: "draft" as const, publish: true } : { status: "draft" as const });
       try {
         const inDeck: Module = await deckFor(plan.title || draft.name);
@@ -12193,6 +12209,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
         onSaveText={saveText}
+        meaningsOptional={noEnglish}
       />
     );
   }

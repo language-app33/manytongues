@@ -316,9 +316,14 @@ export function needs(draft: TextDraft, lang: Lang): { noMeaningLines: number; n
   };
 }
 
-/** A name, a line, and a meaning for every line and every word kept. Long lines only warn. */
-export function canPublish(draft: TextDraft, lang: Lang): boolean {
+/**
+ * A name, a line, and a meaning for every line and every word kept. Long
+ * lines only warn. For a course without translation the meanings are
+ * optional (0.848, the owner's 20a): no learner there is shown them.
+ */
+export function canPublish(draft: TextDraft, lang: Lang, meaningsOptional = false): boolean {
   if (!draft || !String(draft.name || "").trim() || !draft.lines.length) return false;
+  if (meaningsOptional) return true;
   const n = needs(draft, lang);
   return n.noMeaningLines === 0 && n.noMeaningWords === 0;
 }

@@ -100,7 +100,7 @@ export const WORD_SKILL_MAP: Record<string, SkillOf> = {
  */
 export const NOT_A_WORD_SKILL: string[] = [
   "vpattern", "vread", "vwho", "vwhorec", "vrow", "vshift",
-  "dlgwhole", "dlgpick", "dlgorder", "gap2pick", "gap2ar", "sen2en", "en2sen", "holes2pick", "holes2ar",
+  "dlgwhole", "dlgpick", "dlgorder", "gap2pick", "gap2ar", "sen2en", "en2sen", "hear2en", "hear2line", "hear2order", "hear2ar", "holes2pick", "holes2ar",
   "num2fig", "fig2pick", "rec2fig", "fig2own", "ar2own", "fig2num", "own2num", "count2phrase",
   "time2fig", "time2dial", "rec2dial", "clock2own", "time2own", "fig2time", "own2time", "clock2time",
   "dig2fig", "fig2dig",

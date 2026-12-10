@@ -11913,3 +11913,31 @@ The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
   the line. A song's text is shown a line to a row wherever one line has a
   count, timed or not, since inside a paragraph the words would stop
   matching the song.
+
+## A song is heard line by line, after it is understood (0.848)
+
+The song work up to 0.847 taught a song's text by heart (holes, order) but
+never asked a learner to catch a line by ear. The owner chose listening
+added to understanding, with the memorising finish kept (12), all four
+kinds (13): `hear2en` (choose the meaning), `hear2line` (choose the line),
+`hear2order` (tiles in order, a new answer mode "words") and `hear2ar`
+(type it).
+
+- **They are sentence exercises on a text card** (`bySentence`), needing
+  `sung` (the song exists and this line has a mark) — a new need, since
+  "heard" already meant cards with recordings. `hear2en` also needs
+  `meant`; `hear2order` needs `wordy` (three words or more, so the order is
+  a question at all). Untimed lines get none (16a), and the editor says so.
+- **After the meaning (14a):** levels 2, 2, 3, 4 put them on the ladder
+  after the reading level-1 questions. Within the four, `heardInTurn`
+  opens a kind only when every earlier kind on that line is solid
+  (18a: easiest first). Each kind is an ordinary exercise switch (18a);
+  presets lock only the English ones.
+- **The clip is the line plus a second before (15b)**, stopping at the
+  next mark of any line, so a chorus repeated later doesn't run on.
+  Slower is playbackRate 0.75, kept for the session's player.
+- **No translation (19a, 20a):** `hear2en` is an English type, so
+  `allowedBy` drops it, and `heardInTurn` then lets `hear2line` lead. A
+  deck reached only by No translation courses publishes pasted text with
+  no meanings. The cost: if such a deck is later added to a translated
+  course, its lines have no meanings to show.
