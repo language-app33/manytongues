@@ -13313,7 +13313,9 @@ const openPronounTables = async () => {
     /^Listen and put the missing words back$/.test(holedSung.instruction) && !!holedSung.before && holedSung.before.play && !!holedSung.after && holedSung.after.play,
     JSON.stringify(holedSung));
   /* Later rounds are from memory: no song until answered. */
-  const roundTwo = { ...solidAll, holes2pick: { ...solid, right: 1, reps: 1 }, holes2ar: { ...solid, right: 1, reps: 1 } };
+  /* Answered once, and due again now. */
+  const roundTwo = { ...solidAll, holes2pick: { ...solid, phase: "learning", step: 1, interval: 0, reps: 1, right: 1, hist: [1],
+    due: Date.now() - 60000 } };
   const holedLater = await walk([sungOf(holedCard(roundTwo))], async (host) => {
     await reach(host, /put the missing words back/i);
     return { instruction: text(host.querySelector(".at-instruction")), before: playerOf(host) };
