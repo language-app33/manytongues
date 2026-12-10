@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { mediaIn, withoutMedia, heldData, holdMedia, heldCounts } = await import("../src/held-media.ts");
+const { mediaIn, withoutMedia, heldData, holdMedia, heldCounts, sendHeld } = await import("../src/held-media.ts");
 
 const card = {
   id: "c1",
@@ -42,4 +42,16 @@ test("without IndexedDB nothing is kept, and nothing is claimed", async () => {
   assert.equal(await holdMedia("image", "h", "data:image/png;base64,AA"), false);
   assert.equal(await heldData("h"), null);
   assert.deepEqual(await heldCounts(), { clips: 0, images: 0 });
+});
+
+test("a text's song is named like a recording, and one not held here keeps no card waiting (0.843)", async () => {
+  const song = "s".repeat(64);
+  const text = { id: "t1", sceneKind: "text", lines: [{ ar: "", en: "", lat: "", clips: ["r9"] }], song: { clips: [song], name: "Song", secs: 200 } };
+  assert.deepEqual(mediaIn(text).sort(), ["r9", song].sort());
+  /* Nothing is held on this device, so nothing is sent and nothing waits:
+     a song goes up when it is added, never later. */
+  const r = await sendHeld(async () => {
+    throw new Error("nothing should be sent");
+  }, mediaIn(text));
+  assert.deepEqual(r, { sent: 0, refused: [], waiting: [] });
 });

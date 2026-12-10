@@ -12837,7 +12837,7 @@ const openPronounTables = async () => {
       [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 16; n++) {
       if (wanted.test(text(host.querySelector(".at-instruction")))) return true;
-      const read = button(/^I.ve read it$/);
+      const read = button(/^(I.ve read it|Carry on)$/);
       if (read) {
         /* The sentence alone at first; its meaning and how it sounds wait
            behind one tap on it (0.794). */
@@ -13119,6 +13119,210 @@ const openPronounTables = async () => {
     /Correct|Good job|Nicely done|Great/.test(typed.verdict), typed.verdict);
   check("and the typed word is highlighted in the sentence put back too",
     typed.filled !== "" && typed.filled === typed.want, JSON.stringify({ filled: typed.filled, want: typed.want }));
+  /* The whole text with words missing (0.841): the teacher hid the first
+     two words of each sentence; met for the first time, two of the six
+     are taken out, and the words are put back from tiles in order. */
+  /** @param {Record<string, any>} st */
+  const holedCard = (st) => {
+    const card = textCard(st);
+    card.lines = card.lines.map((/** @type {any} */ l) => ({ ...l, holes: [0, 1] }));
+    return card;
+  };
+  const solidAll = Object.fromEntries(["dlgwhole", "gap2pick", "gap2ar", "sen2en", "en2sen"].map((t) => [t, { ...solid }]));
+  const holed = await walk([holedCard(solidAll)], async (host) => {
+    await reach(host, /Put the missing words back/);
+    const out = { instruction: text(host.querySelector(".at-instruction")), holes: 0, tiles: /** @type {string[]} */ ([]),
+      want: /** @type {string[]} */ ([]), checkOff: false, verdict: "", right: 0, missed: 0, shown: false };
+    const box = host.querySelector('[data-el="answer-holes"]');
+    if (!box) return out;
+    out.holes = box.querySelectorAll(".at-hole").length;
+    /* The word each hole stands for: the line read with its holes as
+       wildcards, matched against the sentences. */
+    for (const line of box.querySelectorAll(".at-holesline")) {
+      const parts = [...line.children].map((c) => (c.classList.contains("at-hole") ? null : c.textContent || ""));
+      const re = new RegExp(`^${parts.map((p) => (p === null ? "(\\S+)" : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`);
+      const m = sentences.map((t) => t.match(re)).find(Boolean);
+      if (m) out.want.push(...m.slice(1));
+    }
+    const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
+    out.tiles = tiles().map((b) => text(b));
+    out.checkOff = !!(/** @type {any} */ (host.querySelector('[data-el="check-button"]')) || {}).disabled;
+    for (const word of out.want) {
+      click(tiles().find((b) => text(b) === word && !(/** @type {any} */ (b)).disabled) || null);
+      await sleep(60);
+    }
+    click(host.querySelector('[data-el="check-button"]'));
+    await sleep(250);
+    out.verdict = verdictOf(host);
+    const shown = host.querySelector('[data-el="answer-holes-shown"]');
+    out.shown = !!shown;
+    out.right = shown ? shown.querySelectorAll(".at-hole.right").length : 0;
+    out.missed = shown ? shown.querySelectorAll(".at-hole.missed").length : 0;
+    return out;
+  });
+  check("a text with words to hide asks for the whole text with two of them missing, the first time",
+    /Put the missing words back/.test(holed.instruction) && holed.holes === 2 && holed.want.length === 2, JSON.stringify(holed));
+  check("with a tile for each missing word, and Check waiting until every hole is filled",
+    holed.tiles.length === 2 && holed.want.every((/** @type {string} */ w) => holed.tiles.includes(w)) && holed.checkOff,
+    JSON.stringify(holed));
+  check("and putting them back in order is marked right, every hole shown right",
+    /Correct|Good job|Nicely done|Great/.test(holed.verdict) && holed.shown && holed.right === 2 && holed.missed === 0,
+    JSON.stringify(holed));
+  /* A text's song (0.843): a player above the whole text where it is read,
+     never over one sentence, and on the holes only once answered. jsdom
+     plays nothing, so what is checked is what is on screen. */
+  const SONG = { clips: ["5".repeat(64)], name: "School song", secs: 220 };
+  /* Each walk's text under a name of its own, so nothing met in an
+     earlier walk of a text by the same name carries over. */
+  let fresh = 0;
+  /** @param {any} card */
+  const renamed = (card) => {
+    const id = `songtext${++fresh}`;
+    return { ...card, id, forms: card.forms.map((/** @type {any} */ f) => ({ ...f, id })),
+      lines: card.lines.map((/** @type {any} */ l, /** @type {number} */ i) => ({ ...l, id: `${id}-l${i}` })) };
+  };
+  /** @param {any} card */
+  const sungOf = (card) => ({ ...renamed(card), song: SONG });
+  /** @param {HTMLElement} host */
+  const playerOf = (host) => {
+    const el = host.querySelector('[data-el="song"]');
+    if (!el) return null;
+    const bar = /** @type {any} */ (el.querySelector('input[type="range"]'));
+    return {
+      play: !!el.querySelector('button[aria-label="Play the song"]'),
+      barOff: !!bar && !!bar.disabled,
+      time: text(el.querySelector(".at-songtime")),
+      /* Its name over it where it leads the screen (0.845), or at its foot. */
+      name: text(el.querySelector('[data-el="song-name"]')) || text(el.querySelector(".at-songname")),
+    };
+  };
+  /* Every screen of a new text, walked on as `reach` walks: how many of
+     its sentences show, and the player, if there is one. */
+  /** @param {any} card @param {RegExp | null} [stop] */
+  const screensOf = (card, stop = null) => walk([card], async (host) => {
+    /** @type {{ instruction: string, lines: number, player: any, prompt: string, rows: number }[]} */
+    const seen = [];
+    const button = (/** @type {RegExp} */ re) =>
+      [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+    /* Far enough to meet the whole text: a session is shuffled, and other
+       material can come first. */
+    for (let n = 0; n < 40; n++) {
+      const instruction = text(host.querySelector(".at-instruction"));
+      if (!instruction) break;
+      /* A text is one paragraph: how many of its sentences are in it. */
+      const scene = text(host.querySelector('[data-el="scene-text"]')) || prompt(host);
+      seen.push({ instruction, lines: scene ? sentences.filter((t) => scene.includes(t)).length : 0, player: playerOf(host), prompt: scene.slice(0, 40),
+        rows: host.querySelectorAll('[data-el="song-line"]').length });
+      if (stop && stop.test(instruction)) break;
+      const read = button(/^(I.ve read it|Carry on)$/);
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (read) click(read);
+      else if (self) {
+        click(self);
+        await sleep(SELF_WAIT);
+        continue;
+      } else {
+        const dunno = button(/^I don.t know$/);
+        if (!dunno) break;
+        click(dunno);
+        await sleep(200);
+        const onward = button(/^(Continue|Next|Got it)$/);
+        if (!onward) break;
+        click(onward);
+      }
+      await sleep(300);
+    }
+    return seen;
+  });
+  /** @type {{ instruction: string, lines: number, player: any, rows: number }[]} */
+  const sungScreens = /** @type {any} */ (await screensOf(sungOf(meantCard({}))));
+  const oneSung = sungScreens.filter((x) => x.lines === 1);
+  /* Wherever the walk met the whole text, the player is there in full.
+     Whether a walk meets it is up to the session — shuffled, sharing the
+     day's new material with the rest of this run — so it is not required
+     here; the emulated phone showed it (see PLAN-song-file.md, Progress). */
+  const metWhole = sungScreens.filter((x) => x.lines === sentences.length);
+  /** @param {any} p */
+  const full = (p) => !!p && p.play && p.barOff && p.time === "0:00 / 3:40" && p.name === "School song";
+  check("a text with a song has its player above the whole text, wherever it is met: play, the bar waiting, and how long it is",
+    metWhole.every((x) => full(x.player)), JSON.stringify(sungScreens));
+  check("and none over a sentence of it, met or asked",
+    oneSung.length > 0 && oneSung.every((x) => !x.player), JSON.stringify(sungScreens));
+  /** @type {{ instruction: string, lines: number, player: any }[]} */
+  const plainScreens = /** @type {any} */ (await screensOf(renamed(meantCard({}))));
+  check("a text without a song shows no player anywhere",
+    plainScreens.length > 0 && plainScreens.every((x) => !x.player), JSON.stringify(plainScreens));
+  /* A text timed to its song (0.844): wherever the whole text is met, a
+     line to a row and none lit before play; a song with no timing keeps
+     the paragraph. */
+  const timedText = sungOf(meantCard({}));
+  timedText.lines = timedText.lines.map((/** @type {any} */ l, /** @type {number} */ i) => ({ ...l, at: [10 + i * 20] }));
+  /** @type {{ wholes: number, rows: number[], lit: number }} */
+  const timedSeen = { wholes: 0, rows: [], lit: 0 };
+  await walk([timedText], async (host) => {
+    const button = (/** @type {RegExp} */ re) =>
+      [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+    for (let n = 0; n < 40; n++) {
+      if (!text(host.querySelector(".at-instruction"))) break;
+      if (host.querySelector('[data-el="song"]') && !host.querySelector('[data-el="answer-holes"]')) {
+        timedSeen.wholes += 1;
+        timedSeen.rows.push(host.querySelectorAll('[data-el="song-line"]').length);
+        timedSeen.lit += host.querySelectorAll('[data-el="song-line"].lit').length;
+      }
+      const read = button(/^(I.ve read it|Carry on)$/);
+      const self = host.querySelector('[data-el="answer-self"]');
+      if (read) click(read);
+      else if (self) {
+        click(self);
+        await sleep(SELF_WAIT);
+        continue;
+      } else {
+        const dunno = button(/^I don.t know$/);
+        if (!dunno) break;
+        click(dunno);
+        await sleep(200);
+        const onward = button(/^(Continue|Next|Got it)$/);
+        if (!onward) break;
+        click(onward);
+      }
+      await sleep(300);
+    }
+    return {};
+  });
+  check("a text timed to its song is shown a line to a row wherever it is met whole, none lit before play",
+    timedSeen.rows.every((n) => n === sentences.length) && timedSeen.lit === 0, JSON.stringify(timedSeen));
+  check("and a song with no timing keeps the paragraph: no line rows anywhere",
+    sungScreens.every((x) => x.rows === 0), JSON.stringify(sungScreens));
+  /* The first round of a song's missing words is put back by ear (0.846,
+     the owner's 6a): the song is there while the words are put back. */
+  const holedSung = await walk([sungOf(holedCard(solidAll))], async (host) => {
+    await reach(host, /put the missing words back/i);
+    const out = { instruction: text(host.querySelector(".at-instruction")), before: /** @type {any} */ (null), after: /** @type {any} */ (null) };
+    out.before = playerOf(host);
+    const tiles = () => [...host.querySelectorAll('[data-el="answer-hole-tile"]')];
+    for (let n = 0; n < 6 && tiles().some((b) => !(/** @type {any} */ (b)).disabled); n++) {
+      click(tiles().find((b) => !(/** @type {any} */ (b)).disabled) || null);
+      await sleep(60);
+    }
+    click(host.querySelector('[data-el="check-button"]'));
+    await sleep(250);
+    out.after = playerOf(host);
+    return out;
+  });
+  check("on a song's text with holes, the first round is listened to: the song while the words are put back, and after",
+    /^Listen and put the missing words back$/.test(holedSung.instruction) && !!holedSung.before && holedSung.before.play && !!holedSung.after && holedSung.after.play,
+    JSON.stringify(holedSung));
+  /* Later rounds are from memory: no song until answered. */
+  /* Answered once, and due again now. */
+  const roundTwo = { ...solidAll, holes2pick: { ...solid, phase: "learning", step: 1, interval: 0, reps: 1, right: 1, hist: [1],
+    due: Date.now() - 60000 } };
+  const holedLater = await walk([sungOf(holedCard(roundTwo))], async (host) => {
+    await reach(host, /put the missing words back/i);
+    return { instruction: text(host.querySelector(".at-instruction")), before: playerOf(host) };
+  });
+  check("and a later round is put back from memory: no song until it is answered",
+    /^Put the missing words back$/.test(holedLater.instruction) && !holedLater.before,
+    JSON.stringify(holedLater));
   check("and nothing threw while the missing words were practised",
     errors.length === before, errors.slice(before, before + 3).join(" | "));
 }
@@ -15358,6 +15562,96 @@ const openPronounTables = async () => {
         [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
           /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
         "(nothing kept)");
+      /* A word typed with its article is offered without it (0.839). */
+      const reopen = async () => {
+        /* The module's screen is drawn afresh once Add cards closes, so it
+           is looked up again rather than kept from above. */
+        const now = [...document.querySelectorAll(".at-screen.cardform")].pop();
+        const box3 = now ? now.querySelector('[data-el="module-empty"]') : null;
+        click(box3 ? [...box3.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
+        await sleep(400);
+      };
+      await reopen();
+      click([...((adding() || document).querySelectorAll("button"))].find((b) => /Another card/.test(b.textContent || "")) || null);
+      await sleep(200);
+      const last = rowsNow().length - 1;
+      put(word(last), "الكتاب");
+      await sleep(150);
+      const offer = (rowsNow()[last] || document).querySelector('[data-el="plain-offer"]');
+      check("a word typed with its article is offered without it, with Keep beside it",
+        !!offer && /Save it as كتاب\?/.test(offer.textContent || "") && /Keep الكتاب/.test(offer.textContent || ""),
+        offer ? (offer.textContent || "").trim() : `(no offer) ${rowsNow().length} rows`);
+      click(offer ? [...offer.querySelectorAll("button")].find((b) => /^Save as/.test((b.textContent || "").trim())) || null : null);
+      await sleep(150);
+      check("and Save as puts the plain word in the box, and the offer goes",
+        !!word(last) && word(last).value === "كتاب" && !(rowsNow()[last] || document).querySelector('[data-el="plain-offer"]'),
+        word(last) ? word(last).value : "(no box)");
+      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
+      await sleep(300);
+      /* A text into cards (0.840): pasted, cut into lines, checked, published. */
+      await reopen();
+      click(adding() ? [...(/** @type {any} */ (adding())).querySelectorAll('[role="tab"]')].find((t) => /^A text$/.test((t.textContent || "").trim())) || null : null);
+      await sleep(200);
+      const putArea = (/** @type {any} */ el, /** @type {string} */ v) => {
+        const setter = must(Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value"), "the textarea value descriptor").set;
+        must(setter, "the textarea value setter").call(el, v);
+        el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      };
+      put(/** @type {any} */ ((adding() || document).querySelector('input[aria-label="Name"]')), "Coffee song");
+      putArea(/** @type {any} */ ((adding() || document).querySelector('[data-el="text-paste"]')), "قهوة حلوة\nشاي سخن\nمي باردة");
+      await sleep(150);
+      const checkBtn = () => [...((adding() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Check$/.test((b.textContent || "").trim()));
+      check("the A text tab asks for a name and the text, and its Check is ready once both are written",
+        !!checkBtn() && !(/** @type {any} */ (checkBtn())).disabled, checkBtn() ? "disabled" : "(no Check)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const textScr = () => [...document.querySelectorAll(".at-screen")].find((sc) =>
+        /^Check your text$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
+      const publishBtn = () => /** @type {any} */ ([...((textScr() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Publish$/.test((b.textContent || "").trim())));
+      const textSum = () => (((textScr() || document).querySelector('[data-el="text-sum"]') || {}).textContent || "");
+      check("Check cuts it into three lines, says 1 text · 3 lines, and Publish waits for the meanings",
+        !!textScr() && (textScr() || document).querySelectorAll('[data-el="text-line"]').length === 3 &&
+          /^1 text · 3 lines · \d+ new words?$/.test(textSum()) && !!publishBtn() && publishBtn().disabled &&
+          !!(textScr() || document).querySelector('[data-el="text-needs"]'),
+        `${textScr() ? (textScr() || document).querySelectorAll('[data-el="text-line"]').length : "(no screen)"} · ${textSum()}`);
+      for (const box of [...((textScr() || document).querySelectorAll('input[placeholder="What it means"]'))]) put(box, "meaning");
+      await sleep(200);
+      check("with every meaning written, Publish is ready",
+        !!publishBtn() && !publishBtn().disabled && !(textScr() || document).querySelector('[data-el="text-needs"]'), textSum());
+      /* Words to hide in the whole text with holes (0.841): two tapped. */
+      const holeChips = () => [...((textScr() || document).querySelectorAll('[data-el="text-hole-word"]'))];
+      click(holeChips()[0] || null);
+      await sleep(80);
+      click(holeChips()[1] || null);
+      await sleep(150);
+      check("tapping two words of the text marks them hidden, and the summary says 2 words to hide",
+        holeChips().filter((b) => b.getAttribute("aria-pressed") === "true").length === 2 && /· 2 words to hide$/.test(textSum()),
+        textSum());
+      click(textScr() ? /** @type {any} */ (textScr()).querySelector('[aria-label="Back to the text"]') : null);
+      await sleep(200);
+      check("and going back keeps the text on this device",
+        [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
+          /Coffee song/.test(localStorage.getItem(localStorage.key(i) || "") || "") && /meaning/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
+        "(nothing kept)");
+      click(checkBtn() || null);
+      await sleep(300);
+      const savesBefore = savedCards.length;
+      takeSaves = true;
+      click(publishBtn() || null);
+      await sleep(1200);
+      takeSaves = false;
+      const made = savedCards.slice(savesBefore);
+      const kinds = made.map((c) => (c.sceneKind === "text" ? "text" : c.sentence ? "line" : "word"));
+      const firstLine = made.find((c) => c.sentence);
+      const theText = made.find((c) => c.sceneKind === "text");
+      check("Publish saves the new words, then the three lines, then one text whose lines are picked from them",
+        kinds.length >= 5 && kinds.slice(-4).join(",") === "line,line,line,text" &&
+          kinds.slice(0, -4).every((k) => k === "word") &&
+          !!theText && !!firstLine && theText.lines.length === 3 && theText.lines[0].from === firstLine.id && !textScr(),
+        kinds.join(","));
+      check("and the text carries the hidden words with it",
+        !!theText && theText.lines.flatMap((/** @type {any} */ l) => l.holes || []).length === 2,
+        JSON.stringify(theText && theText.lines.map((/** @type {any} */ l) => l.holes)));
     }
     click([...document.querySelectorAll(".at-screen.cardform")].pop()?.querySelector('[aria-label="Back"]') || null);
     await sleep(300);

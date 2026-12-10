@@ -11513,3 +11513,403 @@ keeps only those names, each cut to 2,000 characters. The steps and errors
 keeping them costs nothing a learner could notice and a crash and reload
 does not lose them. Only screen names are noted, never anything typed.
 
+## A word with and without its article (0.839)
+
+**8 December 2026** · `src/languages.ts`, `src/types.ts`, `src/meanings.ts`,
+`src/imports.ts`, `src/card-editor.tsx`, `src/spaces.tsx`,
+`src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release A of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **11a — cards hold the plain word; the app offers, never rewrites.** A
+  new word typed with its article (Arabic ال, Hebrew ה) is offered without
+  it, under the word box of Add cards and of a new card in the editor
+  (`PlainOffer`). The word changes only on "Save as"; "Keep" puts the offer
+  away for that row or that editing. A saved card that is merely opened is
+  never offered anything. **Existing cards are left alone**: no migration,
+  because a teacher may have kept an article on purpose and the app cannot
+  tell which.
+- **12a — a warning, the teacher decides.** The looks-like note
+  (`cardsLike`) now compares words through the language's `plainWordOf`, so
+  الكتاب is noticed beside كتاب; it is shown on Add cards too now, and the
+  import screen's "Same word as a card you have" keys on the plain word.
+  `cardsLike` takes the plain function as a parameter because meanings.ts
+  knows no language.
+- **13a — right with a note, word cards only.** `articleAnswer` is asked
+  by the trainer after `checkAnswer` fails, and only when the card is a
+  word (`kindOf`). checkAnswer is unchanged: a sentence written without
+  the article it needs is a sentence written wrong. Exactly one of the two
+  sides must have the article, and the rest is marked by the language's own
+  check, so a slip in the word itself is still a slip. A right answer of
+  this kind counts as any right answer does; nothing in grading reads the
+  reason. The verdict says "Right. The card has it as …".
+- **14b — no cards for the glued-on pieces.** Too many exceptions; the
+  app's sentence matching already sees through them.
+
+**Three letters must remain.** The same floor as everywhere the app peels
+a piece off an Arabic word (`AR_STEM_FLOOR`): Arabic words are built on
+three consonants, so a two-letter remainder means the article was part of
+the word (الله) or there was no word (ال). For Hebrew the same floor keeps
+the pronouns הוא and היא whole. The Arabic article may carry its own marks
+and a hamza or wasla on its alef; before a sun letter the doubling shadda
+on the next letter goes with it, because the plain word does not double.
+
+Builder's choices:
+
+- The editor's offer is shown on a card whose shape is a word and whose
+  lead word has an article. `hasArticle` already refuses anything with a
+  space, which is what tells a word from a phrase, so `kindOf` on a card
+  still being written was not needed.
+- `plain-offer` is not added to the practice screens' element list
+  (`SCREEN_ELEMENTS`): that list and its test read only the learner's
+  practice screen, and a name listed there that the screen does not carry
+  fails the test as stale. `verdict-article` is listed.
+- The looks-like note on Add cards has no "Open it": leaving the list to
+  open a card is not offered there.
+
+
+## A text into cards (0.840)
+
+**8 December 2026** · `src/text-cards.ts` (new), `src/add-cards.ts`,
+`src/spaces.tsx`, `src/ArabicTrainer.tsx`, `src/teaching.css`
+
+Release B of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **1a and 7a — a second way in on Add cards; paste, check, publish on one
+  screen.** Add cards has two tabs, "A list" and "A text". The text tab
+  asks for a name and the pasted text; Check opens "Check your text"
+  (`TextCheck`), which is where everything is written and Publish is.
+- **2a — the app cuts, the teacher adjusts.** `cutText` makes a line of
+  every line break and every sentence end (`\p{Sentence_Terminal}` or an
+  ellipsis), so no script's full stop is written into the source. The
+  teacher joins, splits (at a word, from a sheet) or removes lines, and
+  edits a line's words in place; the new words are worked out again
+  (`rewords`) after each change.
+- **3b — the text, its words, and a card for every line; the text's lines
+  are picked from those cards.** Publish saves word cards, then a sentence
+  card per line, then the text, whose every line carries `from` naming its
+  sentence card, as a line picked in the editor does.
+- **4a — the teacher types the meanings; no AI.** Publish waits until every
+  line and every kept word has a meaning; what is missing is listed above
+  the lines.
+- **5a — one list, one Publish.** **6a — cards go where Add cards was
+  opened from**, through the same module-making code the list uses, lifted
+  into one function (`deckFor`) so both ways save alike.
+- **8a — most repeated words first**, then in reading order.
+- **9b, stage one — the whole text first, with its meaning.** A text not
+  yet met is introduced as a whole read-through (`dlgread` with no line)
+  before its first sentence, with the meanings shown and the tap-to-open
+  stages turned off.
+- **15a — the plain word, showing the form found in the text.** A text's
+  word is peeled of the pieces that end in the article only
+  (`lang.textWord`), never of a single letter, and shown with the form it
+  had in the text.
+
+Four choices made when the plan was written: a repeated line is kept once
+(the server keeps 12 lines a text and a chorus would use them up); a text
+over 12 lines is saved as several texts, split evenly, each named "… (k of
+n)"; only pieces that end in the article are peeled from a text's words;
+the looks-like note on Add cards has no "Open it".
+
+Builder's choices:
+
+- A line's sentence card is saved with `sentence: true`: the editor's
+  picker of sentences for a scene's line lists only cards that say so.
+- The text's line ids are `l1`, `l2` …, in order, per part.
+- A transliteration box is offered on every line and word of the check
+  screen, as the list's transliteration chip always is.
+- The whole-text read-through says nothing aloud by itself (`said` off):
+  a text has no recording of its own, only its lines.
+- A word met only at the start of a sentence is written in small letters
+  ("Hôm nay trời đẹp" gives hôm); a word met with its capital inside a
+  sentence is taken for a name and keeps it. Found on the emulated phone
+  with a Vietnamese paragraph, whose first words came out as Hôm, Tôi.
+- A word is saved in the part where its form first appears, so each part
+  of a long text is followed by its own words.
+- A text being written and a list being written are kept side by side on
+  the device; publishing one leaves the other.
+- `tests/text-sentences.test.mjs` asserted that a text had no whole-text
+  introduction. That was the rule this release changes (9b), so the
+  assertion now says exactly one, and that it comes first; the check that
+  every question after it is about a sentence is kept as it was.
+- Saving stops at the first card the server does not take (or a locked
+  module) and keeps on the device what was not saved, with the ids of what
+  was, so pressing Publish again does not make a card twice.
+
+## The whole text with holes (0.841)
+
+**8 December 2026** · `server/api/courses.js`, `src/dialogs.ts`,
+`src/languages.ts`, `src/ArabicTrainer.tsx`, `src/card-editor.tsx`,
+`src/spaces.tsx`, `src/shared.tsx`, `src/card-facts.ts`, `src/index.css`,
+`src/teaching.css`
+
+Release C of `docs/PLAN-text-into-cards.md`. The owner's answers:
+
+- **9b, stage three — the whole text comes back with words missing**,
+  after its sentences. Two exercises, asked of the text as a whole
+  (`dialogNeedMet("holes")`): `holes2pick` and `holes2ar`.
+- **17d — the teacher chooses the words; none chosen, no exercise.** A
+  line of a text carries `holes`, positions in `gapTokens(line.ar)`; the
+  server keeps them on a text only (integers 0–63, unique, sorted, at most
+  24) and writes no key when there are none, so a card saved without holes
+  is what it was. They are chosen with the same chips (`HoleWords`) on the
+  text check screen and on a text's card in the editor.
+- **18a — tiles first, typing last**, which here is two exercises on the
+  ladder's levels 2 and 4. From tiles, each round hides more: a third, two
+  thirds, then all (`holesShown`, by how many times this exercise has been
+  answered on this text), each round holding the one before. Typed, all of
+  them every time.
+
+A hole hides the whole written word, article included, as a sentence's own
+missing-word question does. Holes are positions in the line and are
+cleared when the line's words change, in the editor and on the check
+screen, because a position in other words names another word.
+
+Builder's choices:
+
+- A text's standing words are drawn as plain spans in the line's script,
+  not through `Arabic`, which draws a paragraph of its own and would break
+  each line into one paragraph per piece.
+- Once checked, the answer replaces the tiles (`HolesAnswer` in place of
+  `TextHoles`), so the text is on the screen once.
+- A typed hole is right when it is the word, or when the language's own
+  check accepts it, so a typed answer is forgiven what a typed word is
+  forgiven elsewhere; tiles carry the exact word.
+- The card's read-out lists the hidden words under each line ("Hidden in
+  the text with holes"); the fact names them by the line it is read from,
+  and by place only when the card is not to hand.
+- The text check screen's elements and `plain-offer` are not on the
+  practice screen's element list: that list covers the learner's practice
+  screen only. The four learner elements are listed.
+- A text with no holes still lists the two exercises as waiting for words
+  to hide on the card's practice list, as any exercise lists what it waits
+  for; it is never dealt them. The test reads `ready`.
+- Lists in existing tests that name every exercise of a level, every
+  gentle one and every scene one gained the two new ids, and nothing else
+  was changed in them.
+
+Found on the emulated phone (iPhone 13 size, both keyboard simulations of
+`docs/DEBUGGING-on-a-phone.md`, light and dark) and fixed:
+
+- The box for typing a missing word comes after the whole text, so with
+  the keyboard up it sat under the bar pinned above it (box bottom 374,
+  bar top 304, on a window 364 high). An ordinary typed question escapes
+  this only because its box is high on the screen. The box now places
+  itself, with its "Next word" button, just above the bar whenever it has
+  the focus and the window or the visual viewport changes (box bottom 248
+  and 247 after, Android and iPhone style).
+- "Incorrect. The correct answer is:" pointed at nothing, because the
+  answer is shown in place in the text. The two exercises say "Not all of
+  them — the right words are in the text." and, skipped, "The missing
+  words are in the text."
+- The tiles lined up from the left under a right-to-left text; they now
+  follow the script's direction. A hole's number is drawn in the app's own
+  font rather than the script's, whose figures fell back to a serif face.
+
+## A text's song (0.843)
+
+A teacher adds one music file to a text; a learner hears it above the
+whole text. Plan: `docs/PLAN-song-file.md`.
+
+- **Stored as a recording.** The file goes up as a `clip:<hash>` record,
+  the same key a recording has. Backups, restores, exports, the daily
+  sweep of a learner's device and playing offline all handle recordings
+  already, so they handle songs with a few lines each rather than a new
+  kind of thing beside them.
+- **A card field, versioned.** `song` is on the card and in
+  `VERSIONED_KEYS`, so adding, replacing or removing one waits for Publish
+  like every other change a student would notice. The server keeps it only
+  on a text, narrowed to its known fields; saved without it, a text loses
+  it, which is what Remove sends.
+- **Its hash in a list called `clips`.** `{ clips: [hash], name, secs }`:
+  the code that finds every recording a card names (`mediaIn`, the
+  import's media list) walks lists of that name, so a song is found by
+  the same walk.
+- **MP3 and M4A only.** The two every phone plays. The data URL is built
+  with the type the file's name says, because some phones report none and
+  a recording with none is taken for WebM.
+- **8 MB.** A request is capped at 12 MiB, and a file grows by a third as
+  base64. The server allows a song-sized record only when the request says
+  it is a song (`song: true` on `put-clip`, or a `clip` record on
+  restore), so an ordinary recording is held to the old cap.
+- **Never in the background, never held for later.** A song is megabytes:
+  a learner's phone fetches it on the first press of play, and "Download
+  all" fetches it when asked. Session warming does not. A teacher's song is
+  sent when chosen and needs a connection; the offline hold is sized for
+  recordings.
+- **A longer deadline.** Calls that carry a song (sending one, fetching
+  one, and backup, export and restore chunks) wait 180 seconds, not 20.
+  Backup and export plans give a song a chunk of its own.
+- **A new player.** `useSong` and `SongBar`, rather than a change to
+  `AudioPrompt`, which plays a word's few seconds at two speeds and has no
+  use for a bar; the two would only have grown each other's conditions.
+- **One file for a long text's parts.** A text saved as several texts
+  names the same hash on each, which the server stores once.
+
+Builder's choices:
+
+- The player shows on a whole text read through (met first, or read
+  through for yourself), never over one sentence, and on the holes
+  exercise only once checked. It starts where the first timed line does,
+  which is the beginning until lines are timed.
+- Found on the emulated phone and fixed: pressing play stored the song and
+  announced a new recording on the device, which made the session deal
+  again and skip the screen. A song is kept without that announcement; it
+  is never a question's sound, so what a session can ask does not depend
+  on it.
+- The player lives in `shared.tsx`, so its `data-el="song"` is set by the
+  trainer where it uses it, which is where the screen-elements list reads
+  names from.
+- The read-only card page shows the song's name and length and a player
+  fetching the server's copy.
+- The tests of a kept text with a song sit beside the existing kept-text
+  test, in the text-cards tests, rather than in the add-cards tests.
+
+## The words follow the music (0.844)
+
+A text's lines can be timed to its song; a learner sees the line being
+sung lit. Plan: `docs/PLAN-song-file.md`, section 8.
+
+- **Start times, a list per line.** `at` on a line is the seconds at which
+  it begins, as many as the times it is sung: a text keeps its chorus
+  once, and a song sings it several times. The line lit is the one whose
+  latest start is behind the song; a line ends where the next begins.
+- **The teacher taps the line itself**, not a "next" button: a chorus is
+  tapped each time it comes round, a line missed is tapped late rather
+  than throwing every later line out by one, and Undo takes back the last
+  tap. Marks stay in the panel until Done; Cancel changes nothing.
+- **A tap jumps only while the song plays.** The same tap on a paused
+  text opens a line's help as it always has, so one tap serves both and
+  neither changes what a learner already knows.
+- **Editing a line keeps its marks; replacing the song clears them.** A
+  typo fixed is sung at the same moment; another song is another timing.
+  A line's holes, which are places in its words, are still cleared.
+- **An untimed song keeps the paragraph.** A text is prose; the rows are
+  only worth breaking it into when there is something to follow.
+- **Kept only with a song.** The server keeps a line's `at` on a text
+  with a song, cleaned as `cleanMarks` cleans it; the learner's copy
+  carries it the same way.
+
+Builder's choices:
+
+- A line's timing is optional on a draft's line and absent when there is
+  none, so drafts and cards from before read unchanged.
+- The lit line reaches the text through a context given by the song's
+  player around the whole text, rather than props on every Scene; the
+  holes answer gets none, so nothing lights there.
+- Replacing or removing the song clears the timing in the screen that
+  holds the song, in the same change, rather than in the song field: two
+  changes made one after the other on the Add cards draft would undo each
+  other.
+- The teacher's player starts at the beginning; the learner's starts at
+  the first timed line.
+
+## A song heard first, and listened to (0.845)
+
+**10 December 2026** · `src/ArabicTrainer.tsx` (withReadThroughs, songTextsByCard, TextSong, Scene), `src/shared.tsx` (useSong, SongBar, the readout), `src/song.ts` (songStops), `src/card-facts.ts`, `src/index.css`
+
+A review of 0.840–0.844 on an emulated phone found the song was the last
+thing a learner met: a text waited until a line could be read, so a
+student answering everything right met the song on day 8, at question
+145, and then on a screen that said "Read the text". The owner chose, on
+the review page: the song first (1a), a screen that asks for listening
+(3a), each line's meaning under it (4a), line buttons rather than ten
+seconds (5a) and the text's name on the player (11a).
+
+- **First, by putting the read-through earlier, not by scheduling it.**
+  Nothing marks a read-through, and the learner's stored document takes
+  no new field. So a song is put in front of the first question in a
+  session on any card it holds — a word a line matches, or a sentence a
+  line was made from — while that card is new and the text unmet. It is
+  heard in each session that brings new words from it, and stops once a
+  line is answered: the existing first reading then takes over.
+- **The same exercise, a different screen.** The first reading of a text
+  with a song is the "Listen to the song" screen: heading, a larger play,
+  the text's name, "Carry on". No dotted new words there: all of them are
+  new, a tap on one opened its sheet instead of playing the line, and the
+  meaning is already under each line.
+- **Line buttons only where the song is timed.** An untimed song keeps −10
+  and +10 and its paragraph; the rows are worth having only with
+  something to follow. The buttons go to the start of the line before,
+  this line and the next, over every line's marks in time order, so a
+  chorus is the line it is each time it comes round.
+- **A paused tap plays the line where nothing else is behind a tap.** On
+  the first reading a tap opened nothing; it now starts the line. On the
+  last reading a paused tap still opens the line's help (0.844's rule),
+  since that is a reading exercise and the help is the point of a tap.
+- **The text's name, not the file's.** It is already the teacher's to
+  change, and carries "(1 of 2)" on a text saved in parts. The file's
+  name stays on the card and on the teacher's song field.
+- **A student's card page leaves out the hidden words and the timings**:
+  the first gave the missing-words exercise's answers away.
+
+Builder's choices:
+
+- The line buttons and the title are drawn by the trainer and handed to
+  SongBar, because the reference of screen elements is read from the
+  trainer's own file.
+- `songStops` sorts every line's marks itself rather than through
+  `cleanMarks`, which keeps one line's 24.
+- `playFrom` starts a fetch at a line when the song has not been loaded,
+  so the first tap on a line is also the first play.
+- The ×3 for a chorus is left out: the count lives on the draft only, and
+  keeping it on a saved text is a card field, the server's and the
+  corpus's; it goes with the teacher's side.
+
+## Songs on Home, in sung order, listened to (0.846)
+
+The owner's 2a, 7a and 6a from the song review.
+
+- **"Your songs" is worked out, not stored.** A song is heard once its
+  text has been met, or any card its lines hold has: since 0.845 the song
+  is played before the first of them. No new field on the learner's
+  document. The row sits under the pinned tiles; a tap opens the song's
+  own screen, the same player and lines as the listening screen, with
+  every meaning shown and no exercise to answer.
+- **Sung order holds words back, not only sentences.** quietUnits walks a
+  song's lines in order. A line is met when its sentence has been asked,
+  its sentence card is no longer new, or every word card it holds has
+  been started. Every line after the first one not met waits, with its
+  sentence card and every word card found in it that is still new and is
+  not also in an open line. A word already started is never held. Only
+  texts with a song are ordered: a plain text keeps its words free.
+- **A sentence card made from any unmet text is introduced by the text**,
+  song or not, as words from a song already were.
+- **The first round of the missing words is listened to.** Decided from
+  the exercise's own state on the text: with nothing answered at it yet,
+  the song is above the text while the tiles are placed, under the
+  heading "Listen and put the missing words back". From the second round
+  the song waits until the answer, as before.
+
+## The teacher's timing screen, nudges, glued words, the chorus count (0.847)
+
+The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
+
+- **A Screen, not a panel in the form.** The Publish bar of the text's
+  form lay over the panel, and one mis-tap saved 25 drafts. The screen
+  rises over everything; its body scrolls under a sticky player, and its
+  footer (Undo, Done) is the screen's own sticky foot. Leaving by the
+  cross keeps nothing, as Cancel did. The line to tap next is scrolled to
+  the middle as it changes, only while the song plays.
+- **Undo is a stack of whole timings**, so it steps back through taps,
+  moves, removals and Clear all alike.
+- **A tapped time is a small button under its line, shown to the tenth**;
+  whole seconds hid a half-second nudge. Picking one offers Earlier,
+  Later (half a second) and Remove; a move plays from a second before it.
+- **"Watch as a student"** lights the lines with the same rule the
+  learner's screen uses (the latest mark at or before now), with taps on
+  lines off and Done hidden until "Back to timing".
+- **Glued letters are peeled only on the text's own evidence.** A
+  language may offer `gluedWords`: what a word might be with a glued
+  letter or two off its front (Arabic: و ف ب ل ك, و/ف before ب ل ك, and
+  spoken ع before the article; Hebrew: its prefixes). newWordsOf keeps a
+  candidate only where the same text has it as a word of its own. برد is
+  never ب on رد unless رد is in the text. The existing "Keep it as
+  written" offer covers the rest; rewords matches by the form met in the
+  text as well, so a typed meaning survives.
+- **The chorus count is a line field, `times`**, saved from the paste
+  draft only when more than one. Described in card-facts and carried by
+  the corpus; shown in the read-out and, for the learner, as ×n beside
+  the line. A song's text is shown a line to a row wherever one line has a
+  count, timed or not, since inside a paragraph the words would stop
+  matching the song.

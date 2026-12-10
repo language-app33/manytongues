@@ -178,6 +178,10 @@ export function clearAccount() {
    on "Working…" with its buttons greyed out until the app is reloaded. Give
    every call a deadline and treat passing it the same as being offline. */
 const CALL_TIMEOUT_MS = 20000;
+/* A text's song is megabytes (0.843), on a phone's connection: sending or
+   fetching one, and a backup chunk that may hold one, get three minutes
+   rather than twenty seconds. */
+const SLOW_CALL_TIMEOUT_MS = 180000;
 
 /* The ETag each list last came with, per address, key and space (0.580,
    audit finding 17). Sent back as If-None-Match; a 304 means nothing moved
@@ -200,7 +204,7 @@ export const forgetEtags = () => ETAGS.clear();
  */
 async function call(
   action: string,
-  { body, params, key, org }: { body?: unknown; params?: Record<string, string>; key?: string; org?: string } = {},
+  { body, params, key, org, slow }: { body?: unknown; params?: Record<string, string>; key?: string; org?: string; slow?: boolean } = {},
 ): Promise<any> {
   const url = new URL(ENDPOINT, window.location.origin);
   url.searchParams.set("action", action);
@@ -224,7 +228,7 @@ async function call(
   if (tag) headers["if-none-match"] = tag;
 
   const abort = new AbortController();
-  const deadline = setTimeout(() => abort.abort(), CALL_TIMEOUT_MS);
+  const deadline = setTimeout(() => abort.abort(), slow ? SLOW_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS);
   let res;
   try {
     res = await fetch(url.toString(), {
@@ -519,9 +523,13 @@ export const deleteSystem = (kind: "numbers" | "times", languageId: LangId) =>
 export const putClip = (hash: string, data: string) => call("put-clip", { body: { hash, data } });
 /* A recording added offline and not sent yet is answered from this
    device (0.659): see held-media.ts. */
-export const getClip = async (hash: string): Promise<{ ok: true; hash: string; data: string }> => {
+/* A text's song (0.843), sent as a recording is but named as a song, so the
+   server takes it at its larger size. Never held on the device to send
+   later: adding one needs a connection. */
+export const putSong = (hash: string, data: string) => call("put-clip", { body: { hash, data, song: true }, slow: true });
+export const getClip = async (hash: string, slow = false): Promise<{ ok: true; hash: string; data: string }> => {
   const held = await heldData(hash);
-  return held ? { ok: true, hash, data: held } : call("clip", { params: { hash } });
+  return held ? { ok: true, hash, data: held } : call("clip", { params: { hash }, slow });
 };
 
 /* A card's pictures, stored and fetched the way its recordings are. */
@@ -569,7 +577,7 @@ export const deleteAccount = () => call("delete-account", { body: {} });
    chunk by chunk, the way a backup is fetched. */
 export const exportPlan = (cardIds: string[], moduleIds: string[], media: boolean) =>
   call("export-plan", { body: { cardIds, deckIds: moduleIds, media } });
-export const exportChunk = (keys: string[]) => call("export-chunk", { body: { keys } });
+export const exportChunk = (keys: string[]) => call("export-chunk", { body: { keys }, slow: true });
 
 /* ---- admin ---- */
 export const adminOverview = () => call("admin-overview");
@@ -665,7 +673,7 @@ export const backupManifest = () => call("admin-backup-manifest");
 export type NightlyRun = { ok: boolean; at: number; key?: string; files?: number; size?: number; unread?: string[]; error?: string };
 export const nightlyStatus = (): Promise<{ nightly: { setUp: boolean; missing: string[]; keep: number; last: NightlyRun | null; lastOk: NightlyRun | null } }> =>
   call("admin-nightly-status");
-export const backupChunk = (keys: string[]) => call("admin-backup-chunk", { body: { keys } });
+export const backupChunk = (keys: string[]) => call("admin-backup-chunk", { body: { keys }, slow: true });
 /* A restore (0.583; docs/PLAN-space-backup.md): the owner's choices travel
    with every request, and the server decides each record from the site. */
 export interface RestoreOptions {
@@ -684,7 +692,7 @@ export interface RestoreAnswer {
   skippedMore: number;
 }
 export const restoreChunk = (records: Record<string, unknown>, options?: RestoreOptions): Promise<RestoreAnswer> =>
-  call("admin-restore-chunk", { body: { records, options } });
+  call("admin-restore-chunk", { body: { records, options }, slow: true });
 export type PreviewPerson = { handle: string; displayName: string; at?: number; orgs?: string[] };
 export interface RestorePreview {
   ok: true;
@@ -801,6 +809,8 @@ export function explain(err: unknown): string {
       "name-required": "A name is needed.",
       "title-required": "A title is needed.",
       "too-large": "That is too big to store.",
+      "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
+      "bad-clip": "That recording is too big to store.",
       "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
       "not-in-course": "You aren't in that course.",
       "no-access": "You don't have access to that.",

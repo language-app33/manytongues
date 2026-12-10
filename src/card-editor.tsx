@@ -46,8 +46,10 @@ import {
   saysAboutPersons,
   untoldMeanings,
   hasMarks,
+  hasArticle,
+  plainWordOf,
 } from "./languages.ts";
-import { CONVERSATION, MAX_SPEAKERS, TEXT, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
+import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
@@ -109,7 +111,14 @@ import {
   AskedScript,
   Tabs,
   MoreMenu,
+  SongBar,
+  base64ToBlob,
+  useSong,
 } from "./shared.tsx";
+import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, megabytes, songField, songMime, songName, songOf } from "./song.ts";
+import type { Song } from "./song.ts";
+import type { SongPlayer } from "./shared.tsx";
+import { noConnection } from "./net.ts";
 
 /* A blank form carries every grammatical value any language might use, so a
    card written in one language is not quietly stripped when opened in
@@ -6725,6 +6734,11 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      opinion about which; a scene that exists answers for itself, and every
      scene written before texts is a conversation. */
   const [sceneKind, setSceneKind] = useState<SceneKind | null>(card ? sceneKindOf(card) : null);
+  /* A text's song (0.843), as the card stores it, or none. */
+  const [song, setSong] = useState<Song | null>(() => {
+    const s = card ? songOf(card) : null;
+    return s ? songField(s.clip, s.name, s.secs) : null;
+  });
   /* ---- a conversation, where the card is one ----
      Two people and two empty turns to begin with: an empty scene with an
      "add a line" button is a form that has to be assembled before it can
@@ -6772,7 +6786,16 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
      save, which clears one an older card still holds. */
   const [title, setTitle] = useState(String((card && leadOf(card).en) || ""));
   const [recordingLine, setRecordingLine] = useState<number | null>(null);
-  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => (j === i ? next : l)));
+  /* A line whose words change loses the words it hid (0.841): they were
+     places in the old words. */
+  const setLine: (i: number, next: any) => void = (i, next) => setLines((x) => x.map((l, j) => {
+    if (j !== i) return l;
+    if (next && Array.isArray(next.holes) && String(next.ar || "") !== String(l.ar || "")) {
+      const { holes: _gone, ...rest } = next;
+      return rest;
+    }
+    return next;
+  }));
   const written = writtenLines(lines);
   /* Which side of the page a turn is written on, as the class that puts it
      there — empty for a scene of three or four, which stays a list. Asked
@@ -6832,6 +6855,8 @@ export function useSceneDraft({ card, allCards = [] }: { card: Card | null; allC
   return {
     sceneKind,
     setSceneKind,
+    song,
+    setSong,
     text,
     pickSentence,
     unpick,
@@ -8328,10 +8353,53 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
       )}
 
       {text && <SentenceCheck lang={lang} text={l.ar} cards={allCards} selfId={selfId} />}
+      {/* The words this sentence hides in the whole text with holes
+          (0.841). They belong to the line, picked or typed. */}
+      {text && String(l.ar || "").trim() && (
+        <HoleWords text={String(l.ar || "")} holes={Array.isArray(l.holes) ? l.holes : []} lang={lang}
+          onChange={(holes) => setLine(i, { ...l, holes })} />
+      )}
 
       <CastChoice talk={talk} index={i} line={l} />
     </div>
     </>
+  );
+}
+
+/*
+ * The words of a text's sentence a teacher taps to hide in the whole text
+ * with holes (0.841, the owner's 17d): one chip per word with a letter in
+ * it, pressed or not. None pressed and the text is not asked that way.
+ * Shown on a text's sentence in the editor and on Add cards' text check.
+ */
+export function HoleWords({ text, holes, lang, onChange }: {
+  text: string;
+  holes: number[];
+  lang: Lang;
+  onChange: (holes: number[]) => void;
+}) {
+  const locked = useContext(Locked);
+  const words = gapTokens(text);
+  if (!words.some((t) => /\p{L}/u.test(t.word))) return null;
+  const on = new Set(holes);
+  const flip = (k: number) =>
+    onChange(on.has(k) ? holes.filter((x) => x !== k) : holes.concat([k]).sort((a, b) => a - b));
+  return (
+    <div className="at-holewords">
+      <p className="at-label">Words to hide in the last exercise</p>
+      <div className="at-holewordlist" lang={lang.id} dir={lang.direction}>
+        {words.map((t, k) =>
+          /\p{L}/u.test(t.word) ? (
+            <button type="button" key={k} className={`at-holeword${on.has(k) ? " on" : ""}`} data-el="text-hole-word"
+              aria-pressed={on.has(k)} disabled={locked}
+              style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
+              onClick={() => flip(k)}>
+              {t.word}
+            </button>
+          ) : null,
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -10698,6 +10766,8 @@ export function writtenCard({ word, talk, shape, chosen }: {
       ? {
           title: talk.title.trim(),
           sceneKind: talk.sceneKind || CONVERSATION,
+          /* A text's song; a conversation never has one. */
+          song: talk.text ? talk.song : null,
           speakers: talk.text ? [] : talk.speakers,
           you: talk.text ? null : talk.you,
           lines: talk.written.map(({ lost: _lost, ...l }) => (talk.text ? { ...l, who: 0 } : l)),
@@ -11265,6 +11335,360 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
 }
 
 /** A scene: what it is, then its lines in order, then who is who. */
+/* ------------------------------------------------------------------
+   A text's song (0.843)
+
+   One music file a text is sung to, added by the teacher, heard above the
+   whole text by the learner. Sent the moment it is chosen, as a picture is,
+   but never kept on this device to send later: it is megabytes, and the
+   hold is sized for recordings. So adding one needs a connection.
+   ------------------------------------------------------------------ */
+
+/* The files chosen in this tab, by hash, so a teacher hears a song the
+   moment it is added rather than fetching back what they just sent. */
+const SONG_FILES = new Map<string, Blob>();
+
+/** How long a music file plays, in seconds; 0 where it can't be played. */
+export function songLength(blob: Blob): Promise<number> {
+  return new Promise((res) => {
+    let url = "";
+    let done = false;
+    const end = (n: number) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+      res(n);
+    };
+    const timer = setTimeout(() => end(0), 10000);
+    try {
+      url = URL.createObjectURL(blob);
+      const el = new Audio();
+      el.preload = "metadata";
+      el.addEventListener("loadedmetadata", () => end(Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0));
+      el.addEventListener("error", () => end(0));
+      el.src = url;
+    } catch (e) {
+      end(0);
+    }
+  });
+}
+
+/* Where a teacher's screen hears a song: the file chosen here, or the
+   server's copy, fetched on the first press of play. */
+async function teacherSongUrl(hash: string) {
+  const here = SONG_FILES.get(hash);
+  if (here) return URL.createObjectURL(here);
+  const r = await API.getClip(hash, true);
+  const blob = r && r.data ? base64ToBlob(r.data) : null;
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+/** The lines of a text as the timing panel needs them (0.844). */
+export type SongTimingLines = { id: string; text: string; at: number[] }[];
+
+/*
+ * Timing the lines (0.844; a screen of its own since 0.847): the song
+ * plays, and the teacher taps each line as it begins — the line itself,
+ * not a "next" button, so a chorus is tapped each time it comes round and
+ * a missed line is just tapped late.
+ *
+ * Its own screen because, inside the text's form, the Publish bar sat over
+ * the lines and Done, and a tap meant for a line could publish the text
+ * half timed. Here the player is held at the top, Undo and Done at the
+ * foot, and the line to tap next is kept in the middle as the song goes.
+ *
+ * A time once tapped can be picked and moved earlier or later by half a
+ * second, or taken away, and "Watch as a student" plays the song with the
+ * lines lit as a learner will see them, before Done. Undo steps back
+ * through all of it. Kept here until Done; leaving changes nothing.
+ */
+const NUDGE = 0.5;
+/* A tapped time to the tenth, "0:02.4": a nudge of half a second has to
+   show, and whole seconds would hide it. */
+const tenthClock = (t: number) => {
+  const tenths = Math.round(t * 10);
+  return `${songClock(Math.floor(tenths / 10))}.${tenths % 10}`;
+};
+
+function SongTiming({ player, lines, lang, onDone, onCancel }: {
+  player: SongPlayer;
+  lines: SongTimingLines;
+  lang?: Lang;
+  onDone: (marks: Record<string, number[]>) => void;
+  onCancel: () => void;
+}) {
+  const [marks, setMarks] = useState<Record<string, number[]>>(() =>
+    Object.fromEntries(lines.map((l) => [l.id, cleanMarks(l.at)])),
+  );
+  /* Every change before this one, newest last, for Undo. */
+  const [was, setWas] = useState<Record<string, number[]>[]>([]);
+  /* The line tapped last, so the one after it is the cue. */
+  const [last, setLast] = useState<string | null>(null);
+  /* A time picked to move or take away: its line and the time. */
+  const [picked, setPicked] = useState<{ id: string; t: number } | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [hint, setHint] = useState(false);
+  const playing = player.state === "playing";
+  const hush = () => { if (player.state === "playing") player.toggle(); };
+  const nextId = last ? (lines[lines.findIndex((l) => l.id === last) + 1] || { id: "" }).id : lines.length ? lines[0].id : "";
+  const sungNow = watching ? lineAt(lines.map((l) => ({ id: l.id, at: marks[l.id] || [] })), player.time) : null;
+  const focus = watching ? sungNow : playing ? nextId : null;
+  const rows = useRef<Record<string, HTMLLIElement | null>>({});
+  useEffect(() => {
+    const el = focus ? rows.current[focus] : null;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focus]);
+  const script = lang
+    ? { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } }
+    : { dir: "auto" as const };
+  const change = (next: Record<string, number[]>) => {
+    setWas((x) => x.concat([marks]));
+    setMarks(next);
+  };
+  const tap = (id: string) => {
+    if (watching) return;
+    if (!playing) {
+      setHint(true);
+      return;
+    }
+    setHint(false);
+    const t = Math.round(player.time * 10) / 10;
+    change({ ...marks, [id]: cleanMarks([...(marks[id] || []), t]) });
+    setLast(id);
+  };
+  const move = (by: number) => {
+    if (!picked) return;
+    const list = (marks[picked.id] || []).filter((m) => m !== picked.t);
+    const t = Math.max(0, Math.round((picked.t + by) * 10) / 10);
+    change({ ...marks, [picked.id]: cleanMarks([...list, t]) });
+    setPicked({ id: picked.id, t });
+    player.playFrom(Math.max(0, t - 1));
+  };
+  const drop = () => {
+    if (!picked) return;
+    change({ ...marks, [picked.id]: (marks[picked.id] || []).filter((m) => m !== picked.t) });
+    setPicked(null);
+  };
+  const undo = () => {
+    const back = was[was.length - 1];
+    if (!back) return;
+    setWas((x) => x.slice(0, -1));
+    setMarks(back);
+    setPicked(null);
+  };
+  const timed = lines.filter((l) => (marks[l.id] || []).length > 0).length;
+  const footer = watching ? (
+    <Button size="sm" className="at-songtimingbtn" data-el="song-timing-stop-watching" onClick={() => {
+      hush();
+      setWatching(false);
+    }}>Back to timing</Button>
+  ) : (
+    <>
+      <Button variant="ghost" size="sm" className="at-songtimingbtn" onClick={undo} disabled={!was.length}>Undo</Button>
+      <Button size="sm" className="at-songtimingbtn" data-el="song-timing-done" onClick={() => {
+        hush();
+        onDone(Object.fromEntries(lines.map((l) => [l.id, marks[l.id] || []])));
+      }}>Done</Button>
+    </>
+  );
+  return (
+    <Screen title={watching ? "As a student sees it" : "Time the lines"} onBack={() => {
+      hush();
+      onCancel();
+    }} backIcon="close" backLabel="Leave without saving the timing" rise className="at-songtimingscreen" footer={footer}>
+      <div className="at-songtiming" data-el="song-timing">
+        <div className="at-songtimingbar">
+          <SongBar player={player} />
+          {watching ? (
+            <Help>The lines light up as they are sung.</Help>
+          ) : hint ? (
+            <Help>Press play first.</Help>
+          ) : (
+            <Help>Play the song and tap each line as it begins. A line sung again is tapped again. Tap a time to move it.</Help>
+          )}
+        </div>
+        <ol className="at-timelines">
+          {lines.map((l) => {
+            const at = marks[l.id] || [];
+            const lit = watching ? l.id === sungNow : l.id === nextId && playing;
+            return (
+              <li key={l.id} ref={(el) => { rows.current[l.id] = el; }}>
+                <button type="button" className={`at-timeline${lit ? " next" : ""}`} onClick={() => tap(l.id)} disabled={watching}>
+                  <span className="at-timelinetext" {...script}>{l.text}</span>
+                  {!at.length && !watching && <span className="at-timelinemarks">tap when it starts</span>}
+                </button>
+                {at.length > 0 && !watching && (
+                  <div className="at-timemarks">
+                    {at.map((n) => {
+                      const on = !!picked && picked.id === l.id && picked.t === n;
+                      return (
+                        <button key={n} type="button" className={`at-timemark${on ? " on" : ""}`} aria-pressed={on}
+                          aria-label={`Sung at ${tenthClock(n)}${on ? ", picked" : ""}`}
+                          onClick={() => setPicked(on ? null : { id: l.id, t: n })}>
+                          {tenthClock(n)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {picked && picked.id === l.id && !watching && (
+                  <div className="at-row at-timenudge" data-el="song-timing-nudge">
+                    <Button variant="ghost" size="sm" onClick={() => move(-NUDGE)}>Earlier</Button>
+                    <Button variant="ghost" size="sm" onClick={() => move(NUDGE)}>Later</Button>
+                    <Button variant="ghost" size="sm" icon="delete" onClick={drop}>Remove</Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {!watching && timed > 0 && (
+          <div className="at-row">
+            <Button variant="ghost" size="sm" icon="play" data-el="song-timing-watch" onClick={() => {
+              setPicked(null);
+              setWatching(true);
+              player.playFrom(songStart(lines.map((l) => ({ at: marks[l.id] || [] }))));
+            }}>Watch as a student</Button>
+            <Button variant="ghost" size="sm" onClick={() => {
+              change(Object.fromEntries(lines.map((l) => [l.id, []])));
+              setLast(null);
+              setPicked(null);
+            }}>Clear all</Button>
+          </div>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
+/** A text's song, to add, hear, replace or remove — and, given `timing`,
+    its lines to time (0.844). Replacing or removing the song is the
+    caller's to clear the timing on, in the same change. */
+export function SongField({ song, onSong, timing, lang }: {
+  song: Song | null;
+  onSong: (song: Song | null) => void;
+  timing?: { lines: SongTimingLines; onMarks: (marks: Record<string, number[]>) => void };
+  lang?: Lang;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [timingOpen, setTimingOpen] = useState(false);
+  const locked = useContext(Locked);
+  const now = songOf({ song });
+  const player = useSong(now, teacherSongUrl);
+  const timedCount = timing ? timing.lines.filter((l) => cleanMarks(l.at).length > 0).length : 0;
+
+  async function add(file: File | undefined | null) {
+    if (!file) return;
+    setError("");
+    const mime = songMime(file.name, file.type);
+    if (!mime) {
+      setError("That isn't a kind of file every phone can play. Use an MP3 or M4A file.");
+      return;
+    }
+    if (file.size > MAX_SONG_BYTES) {
+      setError(`That file is ${megabytes(file.size)}. A song can be up to 8 MB.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const length = await songLength(file);
+      if (!(length > 0)) {
+        setError("That file couldn't be played. Use an MP3 or M4A file.");
+        return;
+      }
+      const hash = await hashOf(file);
+      /* The type every phone knows it by, not the file's own: some phones
+         report none, and a recording with none is taken for another kind. */
+      const read = await blobToDataUrl(file);
+      const data = `data:${mime};base64,${read.slice(read.indexOf(",") + 1)}`;
+      try {
+        await API.putSong(hash, data);
+      } catch (e) {
+        setError(noConnection(e) ? "Adding a song needs a connection. Try again when you're online." : API.explain(e));
+        return;
+      }
+      SONG_FILES.set(hash, file);
+      onSong(songField(hash, songName(file.name), length));
+    } catch (e) {
+      setError(API.explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const picker = (label: string) => (
+    <label className={`at-btn sm ghost${busy ? " off" : ""}`} data-el="song-pick">
+      <Icon name="add" />
+      {busy ? "Sending the song…" : label}
+      <input
+        type="file"
+        accept="audio/mpeg,audio/mp4,audio/aac,audio/x-m4a,.mp3,.m4a,.aac"
+        className="at-hidden"
+        disabled={busy}
+        onChange={(e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = "";
+          void add(f);
+        }}
+      />
+    </label>
+  );
+
+  /* The timing opens over everything, as a screen of its own (0.847); the
+     field stays where it is underneath. */
+  const timingScreen = now && timing && timingOpen && !locked ? (
+        <SongTiming
+          player={player}
+          lines={timing.lines}
+          lang={lang}
+          onCancel={() => setTimingOpen(false)}
+          onDone={(marks) => {
+            timing.onMarks(marks);
+            setTimingOpen(false);
+          }}
+        />
+  ) : null;
+
+  return (
+    <div className="at-songfield" data-el="song-field">
+      {now ? (
+        <>
+          <p className="at-songfieldname">{`${now.name} · ${songClock(now.secs)}`}</p>
+          <SongBar player={player} />
+          {timing && (
+            <p className="at-songfieldtimed" data-el="song-timed">
+              {timedCount ? `${timedCount} of ${timing.lines.length} lines timed` : "Not timed"}
+            </p>
+          )}
+          {!locked && (
+            <div className="at-row">
+              {timing && (
+                <Button variant="ghost" size="sm" onClick={() => setTimingOpen(true)}>
+                  {timedCount ? "Time the lines again" : "Time the lines"}
+                </Button>
+              )}
+              {picker("Replace")}
+              <Button variant="ghost" size="sm" icon="delete" onClick={() => onSong(null)}>
+                Remove
+              </Button>
+            </div>
+          )}
+          {timing && !locked && <Help>Replacing or removing the song clears the timing.</Help>}
+        </>
+      ) : locked ? null : (
+        <>
+          <div className="at-row">{picker("Add the song")}</div>
+          <Help>An MP3 or M4A file, up to 8 MB. Only add music you may share with your students.</Help>
+        </>
+      )}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+      {timingScreen}
+    </div>
+  );
+}
+
 function SceneEditor({ talk, lang, allCards, selfId }: {
   talk: SceneDraft;
   lang: Lang;
@@ -11299,6 +11723,34 @@ function SceneEditor({ talk, lang, allCards, selfId }: {
           Pick a sentence card
         </Button>
       </div>
+
+      {talk.text && (
+        <div className="at-formblock">
+          <div className="at-formhead">
+            <span className="at-formnum">The song (optional)</span>
+          </div>
+          <SongField
+            song={talk.song}
+            lang={lang}
+            /* Another song, or none: the old one's timing means nothing. */
+            onSong={(s) => {
+              talk.setSong(s);
+              talk.setLines((x) => x.map(({ at: _gone, ...l }) => l));
+            }}
+            timing={{
+              lines: talk.lines
+                .filter((l) => String(l.ar || "").trim())
+                .map((l) => ({ id: String(l.id), text: String(l.ar || ""), at: Array.isArray(l.at) ? l.at : [] })),
+              onMarks: (marks) =>
+                talk.setLines((x) => x.map((l) => {
+                  const { at: _old, ...rest } = l;
+                  const at = cleanMarks(marks[String(l.id)]);
+                  return at.length ? { ...rest, at } : rest;
+                })),
+            }}
+          />
+        </div>
+      )}
 
       <CastBlock talk={talk} lang={lang} allCards={allCards} />
 
@@ -11889,7 +12341,7 @@ function CarryAsk({ cards, changes, lang, modules, onAnswer, onCancel }: {
  * it stays away for that card; a word or meaning that comes to match a
  * different card brings it back for that one.
  */
-function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
+export function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
   cards: Card[];
   lang: Lang;
   modules: Module[];
@@ -11911,6 +12363,40 @@ function LooksLike({ cards, lang, modules, onOpen, onDismiss }: {
           ) : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+/*
+ * A new word typed with its article in front (0.839, the owner's 11a and
+ * 12a): offered without it, never changed without a press. Cards hold the
+ * plain word, and the app still finds it with the article in a sentence and
+ * marks it right with the article in an answer. A name such as Jerusalem
+ * keeps its article, so Keep is always there. Shown in the card editor and
+ * under a row of Add cards.
+ */
+export function PlainOffer({ word, lang, onPlain, onKeep }: {
+  word: string;
+  lang: Lang;
+  onPlain: (plain: string) => void;
+  onKeep: () => void;
+}) {
+  if (!hasArticle(word, lang)) return null;
+  const plain = plainWordOf(word, lang);
+  const typed = String(word || "").trim();
+  const script = (text: string) => (
+    <span dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{text}</span>
+  );
+  return (
+    <div className="at-plainoffer" data-el="plain-offer" role="status">
+      <b>Save it as {script(plain)}?</b>
+      <p>
+        Cards hold the plain word. The app still knows it with {script(lang.article || "")} in front.
+      </p>
+      <div className="at-plainofferacts">
+        <Button size="sm" variant="ghost" onClick={onKeep}>Keep {script(typed)}</Button>
+        <Button size="sm" onClick={() => onPlain(plain)}>Save as {script(plain)}</Button>
+      </div>
     </div>
   );
 }
@@ -12184,7 +12670,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       Resolves to the deck made, or nothing where it could not be. */
   onCreateModule?: (title: string) => Promise<Module | null | undefined>;
   allCards: Card[];
-  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
+  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, song?: Song | null, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
   /** Open another of the teacher's cards in place of this one — the
       cards the Meanings block names. */
   onOpenCard?: (card: Card) => void;
@@ -12326,7 +12812,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   const [peek, setPeek] = useState<Card | null>(null);
   const leadNow = (word.forms[0] || {}) as Record<string, any>;
   const alike = useMemo(
-    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any)),
+    () => (stored || locked || shape === "scene" ? [] : cardsLike(allCards, { id: selfId, lang: lang.id }, leadNow as any, (w) => plainWordOf(w, lang))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allCards, stored, locked, shape, selfId, lang.id, leadNow.ar, leadNow.en],
   ).filter((c) => !waved.includes(c.id));
@@ -12337,6 +12823,18 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       modules={modules || []}
       onOpen={setPeek}
       onDismiss={() => setWaved((x) => x.concat(alike.map((c) => c.id)))}
+    />
+  ) : null;
+  /* A new word typed with its article (0.839): offered without it, under
+     the same conditions as the note above, and only on a word. Keep puts
+     it away for this editing. */
+  const [keepWhole, setKeepWhole] = useState(false);
+  const plainOffer = !stored && !locked && shape === "word" && !keepWhole && hasArticle(String(leadNow.ar || ""), lang) ? (
+    <PlainOffer
+      word={String(leadNow.ar || "")}
+      lang={lang}
+      onPlain={(plain) => word.setForm(0, { ...(word.forms[0] || {}), ar: plain } as any)}
+      onKeep={() => setKeepWhole(true)}
     />
   ) : null;
   /* The card as a save would write it — a basic card cut down to its word. */
@@ -12573,6 +13071,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onPick={(next) => reshape(next, true)}
               dropsWord={!typeLocked && shape !== "word" && formWritten(wordDraft.forms[0] || {})}
             />
+            {advanced ? plainOffer : null}
             {advanced ? looksLike : null}
             <div className="at-mt5">
             {layout === "scene" ? (
@@ -12761,7 +13260,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               onCreateModule={onCreateModule}
               onDelete={!locked && stored && onDelete ? onDelete : undefined}
               onEdit={locked ? onUnlock : undefined}
-              afterWord={advanced ? null : looksLike}
+              afterWord={advanced ? null : <>{plainOffer}{looksLike}</>}
               onMarksNotNeeded={locked && shape === "word" && onMarksNotNeeded ? sayMarksNotNeeded : undefined}
               sentence={shape === "sentence"}
               setOnly={setOnly}

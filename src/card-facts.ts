@@ -53,7 +53,8 @@ import type { Form, GrammarDim, Lang, VerbSpec } from "./types.ts";
 import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
 import { agreementOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
-import { linesOf, namedPart, speakerName } from "./dialogs.ts";
+import { holesOf, linesOf, namedPart, speakerName } from "./dialogs.ts";
+import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
@@ -928,6 +929,18 @@ export const CARD_FACTS: FieldRule[] = [
     shown: (value) => [value === "text" ? "A text" : "A conversation"],
   },
   {
+    key: "song",
+    on: "card",
+    label: "Song",
+    what: "The music file a text is sung to, played above the whole text. Shown by the text's own name and its length: the file's name is kept, but no screen shows it to a student (0.845).",
+    reader: "both",
+    shown: (value) => {
+      const v = value && typeof value === "object" ? (value as { secs?: unknown }) : {};
+      const secs = Math.max(0, Math.floor(Number(v.secs) || 0));
+      return [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
+    },
+  },
+  {
     key: "you",
     on: "card",
     label: "Who the student plays",
@@ -1163,6 +1176,38 @@ export const CARD_FACTS: FieldRule[] = [
       value && typeof value === "object"
         ? Object.entries(value as Record<string, unknown>).map(([slot, m]) => `${slot} → ${String(m).replace("~", " ")}`)
         : [],
+  },
+
+  {
+    key: "holes",
+    on: "line",
+    label: "Words hidden in the text with holes",
+    what: "The words of this line of a text its teacher chose to hide in the exercise on the whole text with holes, by their place in the line. Cleared when the line's words change.",
+    reader: "both",
+    /* The hidden words themselves, read off the line that holds this very
+       list; by place, counted from one, if the card is not to hand. */
+    shown: (value, ctx) => {
+      if (!Array.isArray(value)) return [];
+      const at = ctx.card ? linesOf(ctx.card as any).findIndex((l) => (l as any).holes === value) : -1;
+      if (at < 0) return value.map((n) => `word ${Number(n) + 1}`);
+      return holesOf(ctx.card as any).filter((g) => g.line === at).map((g) => g.word);
+    },
+  },
+  {
+    key: "at",
+    on: "line",
+    label: "Sung at",
+    what: "When this line of a text is sung, in the text's song: once for each time it comes round, as its teacher tapped it. Only on a text with a song.",
+    reader: "both",
+    shown: (value) => (Array.isArray(value) && value.length ? [value.map((n) => clock(Number(n))).join(" · ")] : []),
+  },
+  {
+    key: "times",
+    on: "line",
+    label: "Sung or said",
+    what: "How many times this line of a text comes in it, where it is more than once: a chorus written once. The learner sees it beside the line as ×3.",
+    reader: "both",
+    shown: (value) => (Number.isInteger(value) && (value as number) > 1 ? [`${value} times`] : []),
   },
 
   /* ---- one accepted answer ---- */

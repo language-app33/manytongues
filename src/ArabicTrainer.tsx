@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useContext, useId } from "react";
 import type { OnboardingPlace } from "./spaces.tsx";
+import type { Gap } from "./dialogs.ts";
 import type {
   Course, DayMoves, Module, Doc, ExerciseSpec, ExerciseState, FlagKind, FlagVerdict, Form, Item,
   Lang, LangId, Millis, Question, SavedSession, Settings, User,
@@ -79,7 +80,12 @@ import {
   RadioGroup,
   SearchBox,
   Tile,
+  /* A text's song (0.843). */
+  base64ToBlob,
+  SongBar,
+  useSong,
 } from "./shared.tsx";
+import { cleanMarks, jumpFor, lineAt, songOf, songStart, songStops } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -167,6 +173,7 @@ import {
   activeLang,
   answerShape,
   checkAnswer,
+  articleAnswer,
   answersInFigures,
   instructionFor,
   answerFields,
@@ -185,6 +192,9 @@ import {
   groupAttrOf,
   answerLabel,
   askLabel,
+  englishSaid,
+  isVerbCell,
+  labelBeside,
   pictureLabel,
   lentLabel,
   langOf,
@@ -339,6 +349,10 @@ import {
   WHOLE_SCENE,
   buildDialogIndex,
   gapAt,
+  holesOf,
+  holesShown,
+  holedLines,
+  holesAnswer,
   gapOptions,
   setTaughtShort,
   taughtShortGaps,
@@ -2988,6 +3002,44 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
       /* And the whole text waits while any sentence does: a sentence held
          for its words is no easier to read inside the paragraph. */
       if (waiting || !sentencesCleared(card, lang)) out.add(leadOf(card).id);
+      /*
+       * A song's lines are taught in the order they are sung (0.846, the
+       * owner's 7a): a line waits until the one before it has been met,
+       * and so does the sentence card it was made from. A song is
+       * remembered as a sequence; the next line comes easier with the one
+       * before still in the ear. A line with a hard word holds the ones
+       * after it for a day or two, which is the price of the order.
+       *
+       * The words of a line wait with it: a word card first found in a
+       * line still to come is not started until that line's turn. A line's
+       * turn comes once the line before it is met: its sentence asked, or
+       * every one of its words started. Only words not yet started are
+       * held, and never one that a line already open has too.
+       */
+      if (songOf(card)) {
+        let open = true;
+        const openWords: Set<string> = new Set();
+        const waitWords: Item[] = [];
+        for (const line of linesOf(card)) {
+          const from = line.from ? byId.get(String(line.from)) : undefined;
+          const inLine = heldIn(String(line.ar || ""), wordsIn(lang), lang).map(({ card: w }) => w);
+          if (!open) {
+            out.add(line.id);
+            if (from) for (const { unit } of unitsOf(from)) out.add(unit.id);
+            waitWords.push(...inLine);
+            continue;
+          }
+          for (const w of inLine) openWords.add(w.id);
+          const met = supportedTypes(line, settings).some((t) => stateOf(line, t).phase !== "new")
+            || (!!from && !sceneUnmet(from, settings))
+            || (inLine.length > 0 && inLine.every((w) => !sceneUnmet(w, settings)));
+          if (!met) open = false;
+        }
+        for (const w of waitWords) {
+          if (openWords.has(w.id) || !sceneUnmet(w, settings)) continue;
+          for (const { unit } of unitsOf(w)) out.add(unit.id);
+        }
+      }
       continue;
     }
     /*
@@ -4315,6 +4367,33 @@ function castGap(resolved: { unit: Form; parent: Item; isSub: boolean } | null, 
   const gap = gapAt(resolved.parent, turn, own);
   if (!gap) return resolved;
   const unit = { ...rest, ar: gap.word, en: "", lat: "", recs: [], gap } as Form;
+  return { ...resolved, unit };
+}
+
+/*
+ * A text, cast as its whole with holes (0.841).
+ *
+ * As a gap is: the text's own word keeps its id and so its schedule, and is
+ * given the hidden words, joined, to be marked against, with `holes` riding
+ * along for the screen. From tiles, the count of times this was asked
+ * decides how many are hidden — a third, two thirds, then all — fixed for
+ * the question the first time it is cast; typed, it is always all of them.
+ */
+const HOLE_TYPES = new Set(["holes2pick", "holes2ar"]);
+const HOLE_TURNS = new WeakMap<Question, number>();
+function castHoles(resolved: { unit: Form; parent: Item; isSub: boolean } | null, ex: Question) {
+  const type = typeOf(ex.type);
+  if (!resolved || !HOLE_TYPES.has(type) || !isText(resolved.parent)) return resolved;
+  let turn = HOLE_TURNS.get(ex);
+  if (turn === undefined) {
+    const st = statesOf(resolved.unit)[ex.type];
+    turn = st ? (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) : 0;
+    HOLE_TURNS.set(ex, turn);
+  }
+  const holes = type === "holes2ar" ? holesOf(resolved.parent) : holesShown(resolved.parent, turn);
+  if (!holes.length) return resolved;
+  const { answers: _answers, ...rest } = resolved.unit as Form & { answers?: unknown };
+  const unit = { ...rest, ar: holesAnswer(holes), en: "", lat: "", recs: [], holes } as Form;
   return { ...resolved, unit };
 }
 
@@ -7074,15 +7153,63 @@ export function withRows(list: Question[], items: Item[]): Question[] {
  * Put in after the budget has been taken, so a scene cannot lose one of
  * its questions to its own preamble.
  */
+/*
+ * The texts with a song that nobody has met yet, by the cards in them
+ * (0.845, the owner's 1a): each word card a line holds, and each sentence
+ * card a line was made from. The song is heard before any of them is
+ * first asked, rather than a week later once a whole line can be read:
+ * it is the reason to want the words.
+ */
+function songTextsByCard(items: Item[], settings: Settings, unmetOnly = true): Map<string, Item> {
+  const out: Map<string, Item> = new Map();
+  const texts = items.filter((it) => isText(it) && songOf(it) && (!unmetOnly || sceneUnmet(it, settings)));
+  if (!texts.length) return out;
+  const held: Map<string, WordsHeld> = new Map();
+  for (const text of texts) {
+    const lang = langOf(settingsFor(settings, text));
+    if (!held.has(lang.id)) held.set(lang.id, wordsHeldIn(items, settings, lang));
+    for (const line of linesOf(text)) {
+      if (line.from && !out.has(String(line.from))) out.set(String(line.from), text);
+      for (const { card } of heldIn(String(line.ar || ""), held.get(lang.id) as WordsHeld, lang)) {
+        if (!out.has(card.id)) out.set(card.id, text);
+      }
+    }
+  }
+  return out;
+}
+
 function withReadThroughs(list: any[], items: Item[], settings: Settings) {
   const seen = new Set();
   const out = [];
+  const sungIn = songTextsByCard(items, settings);
+  /* A sentence card a text's line was made from is never asked before the
+     text is met (0.846, the owner's 7a), song or none. */
+  const madeFrom: Map<string, Item> = new Map();
+  for (const text of items) {
+    if (!isText(text) || !sceneUnmet(text, settings)) continue;
+    for (const line of linesOf(text)) if (line.from && !madeFrom.has(String(line.from))) madeFrom.set(String(line.from), text);
+  }
   for (const ex of list) {
     const card = items.find((i) => i.id === ex.id) || null;
+    /* A word or a sentence from a song not yet heard, met for the first
+       time: the song comes first (0.845). And a sentence made from any
+       text not yet met: the text comes first (0.846). */
+    const song = card ? sungIn.get(card.id) || madeFrom.get(card.id) : undefined;
+    if (song && !seen.has(song.id) && sceneUnmet(card as Item, settings)) {
+      seen.add(song.id);
+      out.push({ id: song.id, subId: null, type: "dlgread" });
+    }
     /* A text is met a sentence at a time, as it is asked: each sentence
        is shown with its meaning and pronunciation before its first
        question, and the whole text is what is read at the end. */
     if (card && isText(card)) {
+      /* And a text nobody has met is first read whole, with its meaning,
+         before its first sentence (0.840, the owner's 9b, stage one): the
+         sentences are easier to learn knowing what they belong to. */
+      if (!seen.has(card.id)) {
+        seen.add(card.id);
+        if (sceneUnmet(card, settings)) out.push({ id: card.id, subId: null, type: "dlgread" });
+      }
       const line = ex.subId ? linesOf(card).find((l) => l.id === ex.subId) : null;
       if (line && !seen.has(line.id)) {
         seen.add(line.id);
@@ -7796,7 +7923,7 @@ function castContext(resolved: { unit: Form; parent: Item; isSub: boolean } | nu
 }
 
 export function resolveQuestion(asking: Item[], exercise: Question, trial: boolean, systems: SystemSet[]) {
-  return castExample(castGap(
+  return castExample(castHoles(castGap(
     castRange(
       castMeaning(
         castTaught(castAnswer(castContext(castFill(castTense(resolveUnit(asking, exercise), exercise), exercise.type, trial), exercise), exercise.type), exercise.type),
@@ -7807,7 +7934,7 @@ export function resolveQuestion(asking: Item[], exercise: Question, trial: boole
       systems,
     ),
     exercise,
-  ), exercise);
+  ), exercise), exercise);
 }
 
 /**
@@ -8271,6 +8398,10 @@ export const READ_VERDICT = "The ones you misread will come back.";
 export const SELF_BEAT_MS = 450;
 export const PATTERN_VERDICT = "No problem — it will come back later in this session.";
 export const SKIPPED_VERDICT = "The answer is:";
+/* The whole text with holes shows its answer in place, every word where it
+   belongs, so the verdict points at it rather than at something below. */
+export const HOLES_VERDICT = "Not all of them — the right words are in the text.";
+export const HOLES_SKIPPED_VERDICT = "The missing words are in the text.";
 /* The sound a checked answer makes. "Read the forms" is marked by the
    learner, form by form: some or all misread is not a wrong answer, so it
    is noted rather than sounded as one (0.827). */
@@ -9069,14 +9200,6 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-function base64ToBlob(dataUrl: unknown) {
-  const [head, body] = String(dataUrl).split(",");
-  const mime = (head.match(/data:([^;]+)/) || [])[1] || "audio/webm";
-  const bin = atob(body || "");
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
 
 /* A size, said the way a person reads one. */
 function formatBytes(n: number) {
@@ -9220,13 +9343,15 @@ async function localClipIds(): Promise<Set<string>> {
    the same as IMAGES_READY. */
 const CLIPS_READY: Set<string> = new Set();
 
-async function clipBlob(id: string) {
-  const blob = await clipBlobFrom(id);
+/* `slow` for a song (0.843): megabytes, which a slow line takes longer
+   than a recording's deadline to bring. */
+async function clipBlob(id: string, slow = false, quiet = false) {
+  const blob = await clipBlobFrom(id, slow, quiet);
   if (blob) CLIPS_READY.add(id);
   return blob;
 }
 
-async function clipBlobFrom(id: string) {
+async function clipBlobFrom(id: string, slow = false, quiet = false) {
   const here = await localClipBlob(id);
   if (here) return here;
 
@@ -9236,12 +9361,17 @@ async function clipBlobFrom(id: string) {
      once and keep it, so it plays offline from then on. */
   if (knownMissing(id)) return null;
   try {
-    const r = await API.getClip(id);
+    const r = await API.getClip(id, slow);
     if (r && r.data) {
       const blob = base64ToBlob(r.data);
       if (blob) {
         try {
-          if ((await idbRun("readwrite", (st) => st.put(blob, id))) !== undefined) clipsChanged();
+          /* `quiet` for a song played: kept without saying so, because
+             what can be heard decides what a session asks, and a session
+             told mid-question deals again and skips the screen the song
+             was pressed on (0.843, seen on a phone). A song is never a
+             question's sound, so nothing is lost. */
+          if ((await idbRun("readwrite", (st) => st.put(blob, id))) !== undefined && !quiet) clipsChanged();
         } catch (e) {
           /* cache is a courtesy; playing matters more */
         }
@@ -9268,6 +9398,13 @@ async function clipBlobFrom(id: string) {
    the app kept every recording in memory once it had been touched. */
 async function clipUrl(id: string) {
   const blob = await clipBlob(id);
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+/* A text's song, the same way (0.843): fetched on the first press of play,
+   then kept on this device like any recording. */
+async function songUrl(id: string) {
+  const blob = await clipBlob(id, true, true);
   return blob ? URL.createObjectURL(blob) : null;
 }
 
@@ -9323,6 +9460,10 @@ export function mediaOf(items: Item[]) {
       for (const r of unit.recs || []) if (r && r.id) clips.add(String(r.id));
       for (const h of Array.isArray(unit.images) ? unit.images : []) if (typeof h === "string") images.add(h);
     }
+    /* A text's song is kept like a recording, so it is named here too, or
+       the daily sweep would throw away what a learner fetched (0.843). */
+    const song = songOf(it);
+    if (song) clips.add(song.clip);
   }
   return { clips, images };
 }
@@ -9361,9 +9502,11 @@ async function clipStats() {
    bring it: see serverLacks. */
 async function warmClips(
   ids: Iterable<string>,
-  { concurrency = 3, onProgress }: {
+  { concurrency = 3, onProgress, slow = false }: {
     concurrency?: number;
     onProgress?: (done: number, fetched: number, id: string) => void;
+    /* The longer deadline, for "Download all", which fetches songs too. */
+    slow?: boolean;
   } = {},
 ) {
   const queue = [...new Set(ids)];
@@ -9377,7 +9520,7 @@ async function warmClips(
       if (id === undefined) return;
       try {
         if (!(await hasClipLocal(id))) {
-          if (await clipBlob(id)) fetched += 1;
+          if (await clipBlob(id, slow)) fetched += 1;
           else if (serverLacks().has(id)) lacking += 1;
           else failed += 1;
         }
@@ -9863,6 +10006,12 @@ const CHOICES_LENT = "\u0000choices";
 const NO_MARKS: MarksView = { lang: null, words: false, lent: new Set(), lend: null };
 const MarksShown = React.createContext<MarksView>(NO_MARKS);
 
+/* A timed song above a whole text (0.844): the line being sung, whether it
+   is playing, and how to send the song to a line. Given by TextSong to the
+   Scene inside it; none anywhere else, so nothing else lights up. */
+type SongLinesView = { lit: string | null; playing: boolean; go: (id: string) => void };
+const SongLines = React.createContext<SongLinesView | null>(null);
+
 /**
  * The script as this question shows it: bare or as written, and where it
  * is bare, each word one tap from having its marks back.
@@ -10344,6 +10493,14 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   onStage?: ((ids: string[], stage: number) => void) | null;
 }) {
   const marks = useContext(MarksShown);
+  const sung = useContext(SongLines);
+  const litRef = useRef<HTMLDivElement | null>(null);
+  const litId = sung ? sung.lit : null;
+  /* The lit line kept in view as the song moves on. */
+  useEffect(() => {
+    const el = litRef.current;
+    if (sung && sung.playing && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [litId]); // eslint-disable-line react-hooks/exhaustive-deps
   const english = englishModeFor(card.id) !== "hidden";
   const stageOf = (ls: any[]) => (stages && ls.length ? Math.min(...ls.map((l) => stages.get(l.id) || 0)) : 0);
   /* The steps a tap walks through, closed first: sound, then meaning. */
@@ -10395,16 +10552,65 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     const tap = tapFor(lines);
     const stage = stageOf(lines);
     const { className: tapClass = "", ...tapProps } = tap || {};
+    /* A chorus written once and sung more is shown once with "×3" beside
+       it (0.847), so a song's text is a line to a row wherever one is, timed
+       or not: inside a paragraph the words would stop matching the song. */
+    const timesOf = (l: { times?: number }) => (Number.isInteger(l.times) && (l.times as number) > 1 ? (l.times as number) : 1);
+    const rows = !!sung && lines.some((l) => cleanMarks(l.at).length > 0 || timesOf(l) > 1);
+    const showSaid = !!(said || stage !== STAGE_SHUT);
+    const showMeant = !!((meanings || stage === STAGE_MEANT) && english);
     return (
       <div className="at-scene prose" data-el="scene">
         <div className={`at-scenetext${tapClass}`} {...tapProps}>
-          <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
-          {(said || stage !== STAGE_SHUT) && join("lat") && (
+          {rows ? (
+            /* Timed to its song (0.844): a line to a row, the one being
+               sung lit, and a tap on a timed line sends the song there:
+               while it plays, and while it is paused wherever a tap has
+               nothing else to open (0.845). Any other tap is the
+               paragraph's. A line's pronunciation and meaning, when shown,
+               are under the line itself (0.845, the owner's 4a). */
+            <div className="at-songlines">
+              {lines.map((l) => {
+                const lit = l.id === sung.lit;
+                const timed = cleanMarks(l.at).length > 0;
+                return (
+                  <div
+                    key={l.id}
+                    ref={lit ? litRef : undefined}
+                    className={`at-songline${lit ? " lit" : ""}${timed && !onStage ? " tappable" : ""}`}
+                    data-el="song-line"
+                    aria-current={lit ? "true" : undefined}
+                    onClick={(e) => {
+                      if (!timed || (!sung.playing && onStage)) return;
+                      e.stopPropagation();
+                      sung.go(l.id);
+                    }}
+                  >
+                    {timesOf(l) > 1 ? (
+                      /* In the text's own direction, so the line keeps its
+                         side and the count stands at the far end of it. */
+                      <div className="at-songlinetop" dir={lang.direction}>
+                        <Arabic text={proseOf([l], "ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+                        <span className="at-songlinetimes" data-el="song-line-times" dir="ltr" aria-label={`Sung ${timesOf(l)} times`}>{`×${timesOf(l)}`}</span>
+                      </div>
+                    ) : (
+                      <Arabic text={proseOf([l], "ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+                    )}
+                    {showSaid && l.lat ? <p className="at-songlinesaid" data-el="song-line-said">{l.lat}</p> : null}
+                    {showMeant && l.en ? <p className="at-songlinemeant" data-el="song-line-meaning">{asMeaning(l.en)}</p> : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+          )}
+          {!rows && showSaid && join("lat") && (
             <p className="at-scenemeaning" data-el="scene-text-said">
               {join("lat")}
             </p>
           )}
-          {(meanings || stage === STAGE_MEANT) && join("en") && english && (
+          {!rows && showMeant && join("en") && (
             <p className="at-scenemeaning" data-el="scene-text-meaning">
               {join("en")}
             </p>
@@ -10529,6 +10735,303 @@ function SceneOrder({ card, lang, value, onChange, disabled }: {
           Start again
         </Button>
       )}
+    </div>
+  );
+}
+
+/*
+ * The whole text with holes (0.841): the text, its hidden words numbered
+ * where they stood, and under it the words to put back — as tiles, tapped
+ * in reading order, or typed one at a time. Each answer fills the next
+ * hole, so the text reads back as it is answered; "Start again" empties
+ * it, which is every correction anyone needs, as in SceneOrder.
+ *
+ * Drawn as running text rather than through Arabic, which is a paragraph
+ * of its own: a hole sits inside the line. Two holes with the same word
+ * are two tiles, so a tile is known used by its place, not its word.
+ */
+function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
+  card: any;
+  lang: Lang;
+  holes: Gap[];
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  typing?: boolean;
+}) {
+  const filled = value ? value.split(ORDER_SEP) : [];
+  const pieces = useMemo(() => holedLines(card, holes), [card, holes]);
+  const tiles = useMemo(
+    () => shuffledBy(holes.map((g, i) => ({ ...g, i })), `${card && card.id} tiles ${holes.length}`, (g) => `${g.line} ${g.at}`),
+    [card, holes],
+  );
+  const [used, setUsed] = useState<number[]>([]);
+  const [now, setNow] = useState("");
+  /* Emptied from outside — Start again, or a new question — the tiles come back. */
+  useEffect(() => {
+    if (!value) setUsed([]);
+  }, [value]);
+  const next = filled.length;
+  const put = (word: string) => onChange(filled.concat([word]).join(ORDER_SEP));
+  /* The box to type in comes after the whole text, so on a phone the
+     keyboard and the bar pinned above it can cover it. It places itself
+     just above the bar whenever it has the focus and the window changes,
+     rather than trusting the phone to scroll it into view (see
+     docs/DEBUGGING-on-a-phone.md). */
+  const box = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!typing || disabled) return;
+    const place = () => {
+      const el = box.current;
+      if (!el || document.activeElement !== el) return;
+      const vv = window.visualViewport;
+      const seen = vv ? vv.height + vv.offsetTop : window.innerHeight;
+      const check = document.querySelector('[data-el="check-button"]');
+      const bar = check && check.parentElement ? check.parentElement.getBoundingClientRect().top : seen;
+      const over = (el.parentElement || el).getBoundingClientRect().bottom - (Math.min(seen, bar) - 8);
+      if (over <= 0) return;
+      let up = el.parentElement;
+      while (up && !(up.scrollHeight > up.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(up).overflowY))) {
+        up = up.parentElement;
+      }
+      if (up) up.scrollTop += over;
+      else window.scrollBy(0, over);
+    };
+    const later = () => window.setTimeout(place, 60);
+    const vv = window.visualViewport;
+    const el = box.current;
+    if (vv) vv.addEventListener("resize", later);
+    window.addEventListener("resize", later);
+    if (el) el.addEventListener("focus", later);
+    later();
+    return () => {
+      if (vv) vv.removeEventListener("resize", later);
+      window.removeEventListener("resize", later);
+      if (el) el.removeEventListener("focus", later);
+    };
+  }, [typing, disabled, next]);
+  const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
+  return (
+    <div className="at-holes" data-el="answer-holes">
+      {pieces.map((line, li) => (
+        <p className="at-holesline" key={li} {...script}>
+          {line.map((p, k) =>
+            p.hole ? (
+              <span key={k} className={`at-hole${!disabled && p.hole === next + 1 ? " now" : ""}`}>
+                {filled[p.hole - 1] || <span className="at-holenum">{p.hole}</span>}
+              </span>
+            ) : (
+              <span key={k}>{p.text}</span>
+            ),
+          )}
+        </p>
+      ))}
+      {!typing && (
+        <div className="at-holetiles" dir={lang.direction}>
+          {tiles.map((t, k) => (
+            <button
+              type="button"
+              key={k}
+              className="at-holetile"
+              data-el="answer-hole-tile"
+              {...script}
+              disabled={disabled || used.includes(k) || next >= holes.length}
+              onClick={() => {
+                setUsed((u) => u.concat([k]));
+                put(t.word);
+              }}
+            >
+              {t.word}
+            </button>
+          ))}
+        </div>
+      )}
+      {typing && !disabled && next < holes.length && (
+        <div className={`at-inputwrap${lang.direction === "rtl" ? " rtl" : ""}`}>
+          <input
+            className="at-input ar"
+            ref={box}
+            data-el="answer-hole-input"
+            lang={lang.id}
+            dir={lang.direction}
+            aria-label={`Missing word ${next + 1}`}
+            autoComplete="off"
+            enterKeyHint="next"
+            value={now}
+            onChange={(e) => setNow(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !now.trim() || (e.nativeEvent as KeyboardEvent).isComposing) return;
+              e.preventDefault();
+              put(now.trim());
+              setNow("");
+            }}
+          />
+          <Button variant="ghost" size="sm" disabled={!now.trim()} onClick={() => { put(now.trim()); setNow(""); }}>
+            Next word
+          </Button>
+        </div>
+      )}
+      {filled.length > 0 && !disabled && (
+        <Button variant="ghost" size="sm" onClick={() => { setNow(""); onChange(""); }}>
+          Start again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/*
+ * A text with holes, answered (0.841): every hole filled with the right
+ * word; where the learner gave another, the hole is marked missed and what
+ * they gave follows it, struck through. Compared hole by hole as the
+ * marking compares them.
+ */
+/* A text's song above the text (0.843), where the whole text is read:
+   nothing where the text has none. Starts where the first timed line does,
+   so a long introduction is not waited through. */
+function TextSong({ card, lights, lead = false, named = true, children }: { card: any; lights: boolean; lead?: boolean; named?: boolean; children: React.ReactNode }) {
+  const song = songOf(card);
+  const lines = linesOf(card);
+  const player = useSong(song, songUrl, { from: songStart(lines) });
+  /* Where the lines are timed (0.844): which is being sung, and a line
+     tapped sends the song to it. */
+  const timed = lights && lines.some((l) => cleanMarks(l.at).length > 0);
+  const lit = timed && player.loaded ? lineAt(lines.map((l) => ({ id: l.id, at: cleanMarks(l.at) })), player.time) : null;
+  const view = timed
+    ? {
+        lit,
+        playing: player.state === "playing",
+        /* Playing, a line tapped is the next time it is sung; paused, it
+           starts there (0.845), so a line can be heard on its own. */
+        go: (id: string) => {
+          const line = lines.find((l) => l.id === id);
+          const t = line ? jumpFor(line.at, player.loaded ? player.time : -1) : null;
+          if (t !== null) player.playFrom(t);
+        },
+      }
+    : null;
+  if (!song) return <>{children}</>;
+  /* Called by the text's own name, which the teacher gave it and can
+     change, not by the file's (0.845, the owner's 11a): a text saved in
+     parts says which part this is. */
+  const called = asMeaning(String(leadOf(card).en || "")).trim() || song.name;
+  const stops = timed ? songStops(lines.flatMap((l) => cleanMarks(l.at)), player.loaded ? player.time : -1) : null;
+  const busy = player.state === "loading";
+  const go = (t: number | null) => {
+    if (t !== null) player.playFrom(t);
+  };
+  return (
+    <div className="at-songtext">
+      <SongBar
+        player={player}
+        /* Unnamed under a screen already called by it (0.846). */
+        name={named ? called : ""}
+        lead={lead}
+        data-el="song"
+        title={lead && named ? <p className="at-songtitle" data-el="song-name">{called}</p> : null}
+        controls={stops ? (
+          /* A line, not ten seconds (0.845, the owner's 5a): the one
+             before, this one again, the next. */
+          <>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-back" aria-label="The line before"
+              disabled={busy || stops.prev === null} onClick={() => go(stops.prev)}>
+              Back
+            </Button>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-again" aria-label="This line again"
+              disabled={busy || stops.again === null} onClick={() => go(stops.again)}>
+              Again
+            </Button>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-next" aria-label="The next line"
+              disabled={busy || stops.next === null} onClick={() => go(stops.next)}>
+              Next
+            </Button>
+          </>
+        ) : null}
+      />
+      {/* Heard first, before any of its words is known (0.845): every word
+          would be marked as one to learn, a tap on a line would open a
+          word rather than play it, and each line's meaning is under it. */}
+      {lead ? (
+        <NewWords.Provider value={NO_NEW_WORDS}>
+          <SongLines.Provider value={view}>{children}</SongLines.Provider>
+        </NewWords.Provider>
+      ) : (
+        <SongLines.Provider value={view}>{children}</SongLines.Provider>
+      )}
+    </div>
+  );
+}
+
+/* The song where `on` says, keyed to the question so the next one starts
+   clean; otherwise the children as they are. */
+function MaybeSong({ card, on, keyed, lights = false, lead = false, named = true, children }: {
+  card: any; on: boolean; keyed: string; lights?: boolean; lead?: boolean; named?: boolean; children: React.ReactNode;
+}) {
+  return on && songOf(card) ? <TextSong key={keyed} card={card} lights={lights} lead={lead} named={named}>{children}</TextSong> : <>{children}</>;
+}
+
+/*
+ * The songs a learner has heard (0.846, the owner's 2a): a text with a song
+ * whose lines have been met, or any of whose cards has — since 0.845 the
+ * song is played before the first of them. Worked out from what is
+ * already stored, so nothing new is kept about a learner.
+ */
+function songsHeard(items: Item[], settings: Settings): Item[] {
+  const texts = items.filter((it) => isText(it) && songOf(it));
+  if (!texts.length) return [];
+  const heard = new Set(texts.filter((t) => !sceneUnmet(t, settings)).map((t) => t.id));
+  const byId = byIdOf(items);
+  for (const [cardId, text] of songTextsByCard(items, settings, false)) {
+    if (heard.has(text.id)) continue;
+    const card = byId.get(cardId);
+    if (card && !sceneUnmet(card, settings)) heard.add(text.id);
+  }
+  return texts.filter((t) => heard.has(t.id));
+}
+
+/* A song to listen to, opened from Home (0.846): the same screen as its
+   first hearing — the player with its name, and each line with what it
+   means under it — and nothing to answer. */
+function SongScreen({ card, settings, onBack }: { card: Item; settings: Settings; onBack: () => void }) {
+  const lang = langOf(settingsFor(settings, card));
+  const called = asMeaning(String(leadOf(card).en || "")).trim() || (songOf(card) || { name: "Song" }).name;
+  return (
+    <Screen title={called} onBack={onBack}>
+      <div className="at-songscreen" data-el="song-screen">
+        <MaybeSong card={card} on keyed={card.id} lights lead named={false}>
+          <Scene card={card} lang={lang} lines={linesOf(card)} meanings />
+        </MaybeSong>
+      </div>
+    </Screen>
+  );
+}
+
+function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
+  const said = String(given || "").split(ORDER_SEP);
+  const settings = { language: lang.id } as Settings;
+  const typedRight = (i: number) => {
+    const want = String((holes[i] || {}).word || "");
+    const got = String(said[i] || "").replace(/\s+/g, " ").trim();
+    return got === want || (typing && !!got && !!lang.check(got, want, settings).ok);
+  };
+  const pieces = holedLines(card, holes);
+  const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
+  return (
+    <div className="at-holes" data-el="answer-holes-shown">
+      {pieces.map((line, li) => (
+        <p className="at-holesline" key={li} {...script}>
+          {line.map((p, k) => {
+            if (!p.hole) return <span key={k}>{p.text}</span>;
+            const ok = typedRight(p.hole - 1);
+            return (
+              <React.Fragment key={k}>
+                <span className={`at-hole ${ok ? "right" : "missed"}`}>{p.word}</span>
+                {!ok && said[p.hole - 1] ? <span className="at-holegiven">{said[p.hole - 1]}</span> : null}
+              </React.Fragment>
+            );
+          })}
+        </p>
+      ))}
     </div>
   );
 }
@@ -12373,6 +12876,8 @@ export default function ArabicTrainer() {
   const [courseUnreached, setCourseUnreached] = useState(false);
   /* The unit a learner has open from Home or Progress (0.617). */
   const [unitOpen, setUnitOpen] = useState<{ courseId: string; deckId: string } | null>(null);
+  /* A song opened from Home to listen to again (0.846). */
+  const [songOpen, setSongOpen] = useState<string | null>(null);
 
   /* Teaching is a role on a course, so it has to be asked about — and the
      material request answers it, so it is no longer asked twice. */
@@ -13766,6 +14271,17 @@ export default function ArabicTrainer() {
     }
     return ids;
   }, [items, lacks]);
+  /* Every text's song, for "Download all" only (0.843): a song is never a
+     question's sound, so it is not in allClipIds, which decides what an
+     offline session can ask. */
+  const allSongIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const it of items) {
+      const song = songOf(it);
+      if (song && !lacks.has(song.clip)) ids.push(song.clip);
+    }
+    return ids;
+  }, [items, lacks]);
   /* And every picture, for the same — less the ones the server lacks. */
   const allImageIds = useMemo(() => {
     const ids: string[] = [];
@@ -14352,6 +14868,8 @@ export default function ArabicTrainer() {
 
   /* The ones pinned to Home (0.680) that can run here. */
   const pinnedHere = useMemo(() => savedHere.filter((s) => s.pinned), [savedHere]);
+  /* The songs heard so far, to play again from Home (0.846). */
+  const heardSongs = useMemo(() => songsHeard(shown, settings), [shown, settings]);
 
   function keepSession(session: Omit<SavedSession, "id" | "created">) {
     const kept: SavedSession = {
@@ -15334,6 +15852,19 @@ export default function ArabicTrainer() {
   const whole = !!dialog && !!spec && (!!spec.intro || spec.answerMode === "self");
   /* One sentence of a text, shown before its first question. */
   const sentenceMet = !!dialog && isText(dialog) && !!spec && !!spec.intro && at !== null;
+  /* A whole text, met before its first sentence (0.840): shown with its
+     meaning, nothing waiting behind a tap — this is the one look at what
+     the sentences belong to. */
+  const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
+  /* A text with a song, met first (0.845, the owner's 3a): it is a song
+     to listen to, and the screen says so. */
+  const listenFirst = wholeFirst && !!songOf(dialog);
+  /* The first round of a song's missing words, put back by ear (0.846):
+     tiles, a third of the words, and the song to listen to. */
+  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !!item && (() => {
+    const st = statesOf(item as Form)[exercise.type];
+    return !st || (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) === 0;
+  })();
   /*
    * The few answers on offer, for whichever question offers a few.
    *
@@ -15726,7 +16257,7 @@ export default function ArabicTrainer() {
      shows (0.794). Nothing when there is nothing behind one: a course with
      no translation, or a scene written without its English. */
   const sceneTapHint = (() => {
-    if (!dialog || !whole) return "";
+    if (!dialog || !whole || wholeFirst) return "";
     const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
     const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
     const lat = shown.some((l) => l && l.lat);
@@ -15812,6 +16343,7 @@ export default function ArabicTrainer() {
   const choicesInScript =
     !!spec &&
     (spec.answerMode === "order" ||
+      spec.answerMode === "holes" ||
       spec.answerMode === "vrow" ||
       spec.picks === "word" ||
       spec.picks === "reply" ||
@@ -15826,7 +16358,7 @@ export default function ArabicTrainer() {
     ? ""
     : spec.promptField === "context"
     ? String((context && context.ar) || "")
-    : spec.promptField === "scene" || spec.promptField === "gap"
+    : spec.promptField === "scene" || spec.promptField === "gap" || spec.promptField === "holes"
     ? (dialog ? linesOf(dialog).map((l) => String(l.ar || "")).join(" ") : "")
     : spec.promptField === "shift"
     ? String((verbCue && verbCue.form.ar) || "")
@@ -15924,6 +16456,32 @@ export default function ArabicTrainer() {
   /* Where the form is named — under the prompt, beside the answer — and
      what it is called. See formTagsAt. */
   const formLabelText = item && parentItem ? askLabel(item, parentItem, qLang) : "";
+  /* A verb form's English as the answer shows it, with its person in
+     front — "They like", not "Like" — and so its name trimmed to what
+     that does not already say: "they" goes, "masculine" and a tense stay
+     (0.842). An English question says its person already (castMeaning),
+     and its name is trimmed against what it says. The name itself is
+     unchanged for deciding whether one is needed. */
+  const enSaid = item ? englishSaid(item, qLang) : "";
+  const verbEnShown =
+    !!item && !!spec && (spec.promptField === "en" || spec.answerField === "en") && isVerbCell(item, qLang);
+  const formTagText = !verbEnShown
+    ? formLabelText
+    : labelBeside(formLabelText, spec && spec.promptField === "en" ? String(item.en || "") : enSaid);
+  /* The other people a verb form spelt alike is, each with its person:
+     بتحب is *she likes* and *you like*, both marked right, so the answer
+     says both, each with what its own name adds (0.842). */
+  const twinsSaid: { id: string; en: string; tag: string }[] = [];
+  if (verbEnShown && spec && spec.answerField === "en") {
+    const seen = new Set([normEn(enSaid)]);
+    for (const t of twins) {
+      if (!isVerbCell(t, qLang)) continue;
+      const en = englishSaid(t, qLang);
+      if (!en || seen.has(normEn(en))) continue;
+      seen.add(normEn(en));
+      twinsSaid.push({ id: String(t.id), en, tag: labelBeside(askLabel(t, parentItem, qLang), en) });
+    }
+  }
   /* A picture says only what it cannot show — see pictureLabel. */
   const pictured = item && parentItem && spec && spec.promptField === "image" ? pictureLabel(item, parentItem, qLang) : "";
   const tagsAt = formTagsAt({
@@ -16051,11 +16609,18 @@ export default function ArabicTrainer() {
      under the verdict would be the third time it is on the screen. */
   const marksChoices = !!checked && !!spec && spec.picks === "word" &&
     (spec.promptField === "gap" || spec.promptField === "context");
+  /* A text with holes is checked once every hole has a word (0.841). */
+  const holesReady = !spec || (spec.answerMode !== "holes" && spec.answerMode !== "holesTyped") ||
+    (!!item && Array.isArray(item.holes) && typed.split(ORDER_SEP).length === item.holes.length &&
+      typed.split(ORDER_SEP).every((w) => !!w.trim()));
   const answerRepeated =
     !!checked &&
     !marksChoices &&
     (!answerRight || (checked.reason === "bare" && !markedAnswer) || checked.reason === "typo") &&
     !(spec && spec.answerMode === "part") &&
+    /* Nor under a text with holes, which shows every right word where it
+       stands (0.841). */
+    !(spec && (spec.answerMode === "holes" || spec.answerMode === "holesTyped")) &&
     /* Nor under a verb's tense, which shows each person's form where it
        stands. */
     !(spec && spec.verbDrill === "row") &&
@@ -16182,6 +16747,14 @@ export default function ArabicTrainer() {
           ? { ok: true, reason: "exact" }
           : { ok: false, reason: "wrong" }
         : checkAnswer(typed, item, exercise.type, qSettings);
+    /* A word card written with its article where the card has none, or
+       without it where the card has it (0.839, the owner's 13a): right,
+       with a line saying how the card has it. Only on a word: a sentence
+       without the article it needs is written wrong. */
+    if (!result.ok && !verbOwn && parentItem && kindOf(parentItem, qLang) === "word") {
+      const plain = articleAnswer(typed, item, exercise.type, qSettings);
+      if (plain) result = plain;
+    }
     /* Another form the question could not tell from this one, written
        instead: right, because nothing on the screen said which. */
     if (!result.ok && !verbOwn && !(spec && spec.picks === "pair")) {
@@ -17825,6 +18398,21 @@ export default function ArabicTrainer() {
                       onStart={startSaved}
                     />
                   )}
+                  {/* The songs heard so far (0.846, the owner's 2a): one
+                      tap each to listen again, on a screen of its own.
+                      Replaying a song is practice nobody has to be asked
+                      to do; it only needs a way in. */}
+                  {heardSongs.length > 0 && (
+                    <div className="at-homesongs" data-el="home-songs">
+                      <p className="at-homesongslabel">Your songs</p>
+                      {heardSongs.map((t) => (
+                        <Button key={t.id} variant="ghost" icon="play" className="at-homesong" data-el="home-song"
+                          onClick={() => setSongOpen(t.id)}>
+                          {asMeaning(String(leadOf(t).en || "")).trim() || (songOf(t) || { name: "Song" }).name}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   {/* The warning that sat here — "No card here has two
                       usable exercise types" — was written for a teacher and
                       shown to learners. With nothing to practise the home
@@ -17962,8 +18550,12 @@ export default function ArabicTrainer() {
                       ? spec.intro
                         ? at !== null
                           ? "Read the sentence"
+                          : listenFirst
+                          ? "Listen to the song"
                           : "Read the text"
                         : "Read the whole text"
+                      : listenHoles
+                      ? "Listen and put the missing words back"
                       : item.setAsk
                       /* A personal set's own wording for this kind of
                          asking (0.631). */
@@ -18064,22 +18656,31 @@ export default function ArabicTrainer() {
                               {sceneTapHint}
                             </p>
                           )}
-                          <Scene
-                            card={dialog}
-                            lang={qLang}
-                            /* A text's sentence, met before it is first
-                               asked, is that sentence alone. */
-                            lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
-                            blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
-                            /* Where the whole scene is read — meeting it,
-                               or reading it through for yourself — how a
-                               line sounds and what it means wait behind
-                               taps on it (0.794, 0.797): taken when they
-                               are needed rather than given, which is a
-                               thing worth doing rather than a failure. */
-                            stages={whole ? lineStages : null}
-                            onStage={whole ? stageSome : null}
-                          />
+                          {/* A text's song above it, where the whole text
+                              is read (0.843); never over one sentence. */}
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
+                            <Scene
+                              card={dialog}
+                              lang={qLang}
+                              /* A text's sentence, met before it is first
+                                 asked, is that sentence alone. */
+                              lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
+                              blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
+                              /* Where the whole scene is read — meeting it,
+                                 or reading it through for yourself — how a
+                                 line sounds and what it means wait behind
+                                 taps on it (0.794, 0.797): taken when they
+                                 are needed rather than given, which is a
+                                 thing worth doing rather than a failure. */
+                              stages={whole && !wholeFirst ? lineStages : null}
+                              onStage={whole && !wholeFirst ? stageSome : null}
+                              /* The whole text met first shows what it means
+                                 at once; how it sounds stays where the
+                                 sentence's own read-through puts it. */
+                              meanings={wholeFirst}
+                              said={false}
+                            />
+                          </MaybeSong>
                         </>
                       )
                     ) : spec.promptField === "clock" ? (
@@ -18132,6 +18733,17 @@ export default function ArabicTrainer() {
                         {/* Who is speaking, where the teacher said (0.631). */}
                         {!context && voiceLineOf(item) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item)}</p> : null}
                       </>
+                    ) : spec.promptField === "holes" ? (
+                      /* The text is in the answer box, holes and all, as a
+                         scene being put in order is (0.841). The first time
+                         its words are put back from tiles, the song plays
+                         above it, and the words are the ones heard (0.846,
+                         the owner's 6a); later rounds are from memory. */
+                      listenHoles && !checked ? (
+                        <MaybeSong card={dialog} on keyed={`${item.id}-${qi}-listen`} lights>
+                          {null}
+                        </MaybeSong>
+                      ) : null
                     ) : spec.promptField === "gap" ? (
                       /* One sentence of the scene, the word taken out of
                          it; put back once the question is answered. When
@@ -18218,9 +18830,9 @@ export default function ArabicTrainer() {
 
                         And nothing at all where the language declares no
                         grammar to say it with: Vietnamese has none. */}
-                    {tagsAt.question && (
+                    {tagsAt.question && (pictured || formTagText) && (
                       <p className="at-asktag" data-el="question-form-tag">
-                        {pictured || formLabelText}
+                        {pictured || formTagText}
                       </p>
                     )}
                     {/* What the verb means, on "who is it?": a learner
@@ -18350,6 +18962,27 @@ export default function ArabicTrainer() {
                         disabled={!!checked}
                         onChange={setTyped}
                       />
+                    ) : spec.answerMode === "holes" || spec.answerMode === "holesTyped" ? (
+                      /* The whole text with holes (0.841): answered in the
+                         text, then shown again with every right word where
+                         it stands, a missed one beside what was given. */
+                      checked ? (
+                        /* The song once it is answered (0.843), not before:
+                           the words are sung. */
+                        <MaybeSong card={dialog} on keyed={`${item.id}-${qi}`}>
+                          <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
+                        </MaybeSong>
+                      ) : (
+                        <TextHoles
+                          card={dialog}
+                          lang={qLang}
+                          holes={item.holes || []}
+                          value={typed}
+                          onChange={setTyped}
+                          disabled={!!checked}
+                          typing={spec.answerMode === "holesTyped"}
+                        />
+                      )
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
                          the only honest marking is theirs. The two answers
@@ -18557,6 +19190,10 @@ export default function ArabicTrainer() {
                       >
                         {checked.ok || overridden
                           ? praiseFor(tally.ok)
+                          : spec.answerMode === "holes" || spec.answerMode === "holesTyped"
+                          ? skipped
+                            ? HOLES_SKIPPED_VERDICT
+                            : HOLES_VERDICT
                           : skipped
                           ? SKIPPED_VERDICT
                           : spec.verbDrill === "row"
@@ -18578,6 +19215,17 @@ export default function ArabicTrainer() {
                       )}
                       {/* Right, and written the textbook's way: the
                           everyday form beside it — see checkArPS. */}
+                      {/* Right, with or without the article the card does
+                          not have (0.839): how the card has it. */}
+                      {checked.ok && checked.reason === "article" && (
+                        <Help data-el="verdict-article">
+                          Right. The card has it as{" "}
+                          <span lang={qLang.id} dir={qLang.direction} style={{ fontFamily: qLang.fontStack }}>
+                            {checked.shown}
+                          </span>
+                          .
+                        </Help>
+                      )}
                       {checked.ok && checked.usual && (
                         <Help data-el="verdict-usual">
                           Right. People usually say{" "}
@@ -18674,9 +19322,22 @@ export default function ArabicTrainer() {
                               className="answer"
                               alt="The right picture"
                             />
+                          ) : twinsSaid.length ? (
+                            /* Each person the word can be, one under the
+                               other, with its own name under it. */
+                            [{ id: String(item.id), en: enSaid, tag: formTagText }, ...twinsSaid].map((t) => (
+                              <div key={t.id}>
+                                <Field value={t.en} field="en" kind={item.kind} name="answer-value-text" />
+                                {t.tag && (
+                                  <p className="at-asktag" data-el="answer-form-tag">
+                                    {t.tag}
+                                  </p>
+                                )}
+                              </div>
+                            ))
                           ) : (
                             <Field
-                              value={item[spec.answerField]}
+                              value={spec.answerField === "en" ? enSaid : item[spec.answerField]}
                               field={spec.answerField}
                               kind={item.kind}
                               name="answer-value-text"
@@ -18702,9 +19363,10 @@ export default function ArabicTrainer() {
                       {/* Nor under a drill asked of a whole tense: the form
                           named would be the one it is filed under, which
                           means nothing beside a table of them all (0.827). */}
-                      {tagsAt.answer && spec.picks !== "person" && spec.verbDrill !== "row" && (
+                      {tagsAt.answer && formTagText && spec.picks !== "person" && spec.verbDrill !== "row" &&
+                        !(answerRepeated && twinsSaid.length) && (
                         <p className="at-asktag" data-el="answer-form-tag">
-                          {formLabelText}
+                          {formTagText}
                         </p>
                       )}
                       {tagsAt.lentAnswer && (
@@ -19035,10 +19697,10 @@ export default function ArabicTrainer() {
                           <Button
                             variant="primary"
                             data-el="check-button"
-                            disabled={!spec.intro && !typed.trim()}
+                            disabled={!spec.intro && (!typed.trim() || !holesReady)}
                             onClick={spec.intro ? metScene : submit}
                           >
-                            {spec.intro ? "I've read it" : "Check"}
+                            {spec.intro ? (listenFirst ? "Carry on" : "I've read it") : "Check"}
                           </Button>
                         )}
                       </StickyFoot>
@@ -19162,6 +19824,12 @@ export default function ArabicTrainer() {
             perDay={perDay}
           />
         )}
+
+        {/* A song heard before, opened from Home (0.846). */}
+        {songOpen && (() => {
+          const card = shown.find((it) => it.id === songOpen);
+          return card ? <SongScreen card={card} settings={settings} onBack={() => setSongOpen(null)} /> : null;
+        })()}
 
         {/* A unit's page, opened from Home or Progress (0.617). */}
         {unitOpen && (() => {
@@ -19455,7 +20123,7 @@ export default function ArabicTrainer() {
             onReset={resetScheduling}
             sets={heldSets.filter((v) => v.lists.length > 0 && v.pictures.length > 0)}
             onOpenSet={(id) => setSetAsk({ openSet: id })}
-            allClipIds={allClipIds}
+            allClipIds={allSongIds.length ? [...allClipIds, ...allSongIds] : allClipIds}
             onDevice={audible}
             allImageIds={allImageIds}
             imagesOnDevice={visible}
@@ -24023,6 +24691,7 @@ function DeviceMedia({ allClipIds, onDevice, allImageIds, imagesOnDevice, onDown
     let done = 0;
     setWarming({ total, done: 0 });
     const c = await warmClips(clips, {
+      slow: true,
       onProgress: (_n, _got, id) => {
         done += weight(id, "clips");
         setWarming({ total, done });

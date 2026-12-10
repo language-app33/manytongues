@@ -1348,3 +1348,67 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-fsrow.done { cursor:default; }
 .at-fssub { display:block; font-weight:600; font-size:13px; color: var(--muted); margin-top:2px; }
 .at-fsdoneline { display:flex; align-items:center; gap:8px; margin:0; font-family: var(--ui); font-size:15px; font-weight:700; color: var(--jade); }
+/* A new word typed with its article (0.839): the offer to save it plain,
+   drawn as the looks-like note is, since it sits in the same place and is
+   the same kind of thing — a word to the wise, never a stop. */
+.at-plainoffer { margin-top: var(--s3); display:flex; flex-direction:column; gap: var(--s2); padding:10px 12px;
+  border:2px solid var(--brass); border-radius: var(--r-sm); background: color-mix(in srgb, var(--brass) 10%, var(--surface)); }
+.at-plainoffer b { color: var(--brass); font-size:14px; }
+.at-plainoffer p { margin:0; font-size:14px; color: var(--muted); }
+.at-plainofferacts { display:flex; flex-wrap:wrap; gap: var(--s2); justify-content:flex-end; }
+/* A text into cards (0.840): the pasted text, then each of its lines and
+   each new word as a box like a row of the list, a struck-out word dimmed
+   in its place, and the times a repeated line is sung beside it. */
+.at-textpaste { width:100%; min-height:180px; resize:vertical; font-size:18px; line-height:1.6; }
+.at-textlines, .at-textwords { display:flex; flex-direction:column; gap: var(--s3); }
+.at-textline, .at-textword { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised);
+  padding:10px; display:flex; flex-direction:column; gap: var(--s2); min-width:0; }
+.at-textword.off { opacity:.55; }
+.at-textword.off .at-addword { text-decoration:line-through; }
+.at-texttimes { flex-shrink:0; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
+.at-textseen { display:flex; align-items:center; justify-content:space-between; gap: var(--s2); flex-wrap:wrap; }
+.at-textseen > p { margin:0; }
+/* The words of a text's sentence to hide in the whole text with holes
+   (0.841): a chip per word, pressed in jade. */
+.at-holewords { display:flex; flex-direction:column; gap: var(--s1); }
+.at-holewordlist { display:flex; flex-wrap:wrap; gap: var(--s2); }
+.at-holeword { min-height:38px; padding:0 12px; border-radius:999px; border:1.5px solid var(--line);
+  background:none; color: var(--text); font-size:17px; }
+.at-holeword.on { border-color: var(--jade); background: var(--jade-bg); color: var(--jade); font-weight:700; }
+.at-holeword:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+
+/* A text's song, on Add cards and in the text's editor (0.843): the name
+   and length, the player, and Replace and Remove under it. */
+.at-songfield { display:flex; flex-direction:column; gap: var(--s2); }
+.at-songfieldname { margin:0; color: var(--text); overflow-wrap:anywhere; }
+.at-songfieldtimed { margin:0; color: var(--muted); font-size: var(--fs-sm); }
+
+/* Timing the lines (0.844): the player held at the top while the lines
+   scroll under it, each line one big button to tap as it begins, and the
+   line after the last one tapped marked as a cue. One thumb: every target
+   at least 44px. */
+.at-songtiming { display:flex; flex-direction:column; gap: var(--s3); }
+.at-songtimingbar { position:sticky; top:0; z-index:1; background: var(--surface); padding-block: var(--s1); display:flex; flex-direction:column; gap: var(--s2); }
+.at-timelines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap: var(--s2); }
+.at-timeline { display:flex; flex-direction:column; align-items:stretch; gap: var(--s1); width:100%; min-height:44px;
+  padding: var(--s3); border:1px solid var(--line); border-radius: var(--r); background: var(--raised);
+  color: var(--text); text-align:start; cursor:pointer; font: inherit; }
+.at-timeline.next { border-color: var(--jade); background: var(--jade-bg); }
+.at-timelinetext { font-size:20px; line-height:1.6; overflow-wrap:anywhere; }
+.at-timelinemarks { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+/* The timing as a screen of its own (0.847): each time tapped is a small
+   button under its line, to pick and move half a second earlier or later,
+   or take away; the picked one is filled. */
+.at-timemarks { display:flex; flex-wrap:wrap; gap: var(--s2); margin-top: var(--s2); }
+.at-timemark { min-height:44px; min-width:64px; padding: 0 var(--s3); border:1px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor:pointer; }
+.at-timemark.on { border-color: var(--jade); background: var(--jade-bg); }
+.at-timenudge { margin-top: var(--s2); }
+.at-songtimingscreen .at-timeline:disabled { cursor:default; opacity:1; }
+.at-songtimingscreen .at-songtimingbtn { min-height:44px; }
+/* On its own screen the held player wears the screen's own ground, edge to
+   edge, so the lines scroll away under it rather than under a white band;
+   and a line's times sit close under it, with more room before the next. */
+.at-songtimingscreen .at-songtimingbar { background: var(--bg); margin-inline: calc(-1 * var(--s1)); padding-inline: var(--s1); padding-bottom: var(--s3); }
+.at-songtimingscreen .at-timelines { gap: var(--s4); }

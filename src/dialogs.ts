@@ -603,6 +603,72 @@ export interface Gap {
   word: string;
 }
 
+/* ---- The whole text with holes (0.841) ----
+   A text's teacher taps the words of each line to hide; once the text's
+   sentences are learnt, the learner puts them back into the whole text,
+   first from tiles, a third of them and more each time, later typed. A
+   hole hides the whole written word, article included, as a sentence's own
+   missing-word question does. The holes are positions in the line, and
+   are cleared wherever the line's words change. */
+
+/** The words a teacher chose to hide, in reading order. Only ever a text's. */
+export function holesOf(card: Scene): Gap[] {
+  if (!isText(card)) return [];
+  const out: Gap[] = [];
+  linesOf(card).forEach((l, line) => {
+    const holes = l && Array.isArray((l as any).holes) ? ((l as any).holes as unknown[]) : [];
+    if (!holes.length) return;
+    const tokens = gapTokens(String(l.ar || ""));
+    const at = [...new Set(holes.filter((n): n is number => typeof n === "number" && Number.isInteger(n)))].sort((a, b) => a - b);
+    for (const i of at) {
+      const t = tokens[i];
+      if (t && /\p{L}/u.test(t.word)) out.push({ line, at: i, word: t.word });
+    }
+  });
+  return out;
+}
+
+/** Which of them a round hides: a third, two thirds, then all. Each round holds the one before. */
+export function holesShown(card: Scene, turn: number): Gap[] {
+  const all = holesOf(card);
+  const n = all.length;
+  const count = n <= 2 || turn >= 2 ? n : turn <= 0 ? Math.ceil(n / 3) : Math.ceil((2 * n) / 3);
+  const order = shuffledBy(all, `${card && card.id} holes`, (g) => `${g.line} ${g.at}`);
+  return order.slice(0, count).sort((a, b) => a.line - b.line || a.at - b.at);
+}
+
+/** Each line of the text as pieces: words standing, and holes numbered from 1. */
+export function holedLines(card: Scene, holes: Gap[]): { text?: string; hole?: number; word?: string }[][] {
+  const hidden = new Map<string, number>();
+  [...holes]
+    .sort((a, b) => a.line - b.line || a.at - b.at)
+    .forEach((g, k) => hidden.set(`${g.line} ${g.at}`, k + 1));
+  /* The spaces between words are written into the standing pieces, so a
+     screen lays the pieces side by side and a full stop after a hole stays
+     against it. */
+  return linesOf(card).map((l, line) => {
+    const out: { text?: string; hole?: number; word?: string }[] = [];
+    let buf = "";
+    gapTokens(String((l && l.ar) || "")).forEach((t, at) => {
+      const space = at === 0 ? "" : " ";
+      const k = hidden.get(`${line} ${at}`);
+      if (!k) {
+        buf += `${space}${t.lead}${t.word}${t.trail}`;
+        return;
+      }
+      buf += `${space}${t.lead}`;
+      if (buf) out.push({ text: buf });
+      out.push({ hole: k, word: t.word });
+      buf = t.trail;
+    });
+    if (buf) out.push({ text: buf });
+    return out;
+  });
+}
+
+/** The answer a text with holes is marked against: its hidden words, in reading order. */
+export const holesAnswer = (holes: Gap[]): string => holes.map((g) => g.word).join(ORDER_SEP);
+
 /* Every word in the scene worth hiding, in reading order: the long ones,
    and the short ones with a card of their own. */
 export function gapsOf(card: Scene): Gap[] {
@@ -813,6 +879,8 @@ export function dialogNeedMet(need: string, scene: Placed | null, unit: Record<s
   /* A sentence with its meaning, which a text has as much as a
      conversation. */
   if (need === "meant") return isDialog(card) && meantLines(card).some((at) => one === null || at === one);
+  /* Words its teacher chose to hide, asked of a text as a whole (0.841). */
+  if (need === "holes") return isText(card) && one === null && holesOf(card).length > 0;
   /* A text is asked as a whole and nothing else: a line of prose has no
      reply to choose, nobody to play, and a paragraph's order is too often
      arguable to mark. */
@@ -830,7 +898,7 @@ export function dialogNeedMet(need: string, scene: Placed | null, unit: Record<s
   return false;
 }
 
-export const DIALOG_NEEDS: string[] = ["dialog", "line", "reply", "choices", "order", "part", "gap", "meant"];
+export const DIALOG_NEEDS: string[] = ["dialog", "line", "reply", "choices", "order", "part", "gap", "meant", "holes"];
 
 /*
  * What a unit is, as far as the exercise table is concerned.

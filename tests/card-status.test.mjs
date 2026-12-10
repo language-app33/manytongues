@@ -173,6 +173,29 @@ test("changes to a published card wait for publishing, and students keep the car
   assert.equal(must(later.cards.find((/** @type {any} */ c) => c.id === card.id), "the card").forms[0].en, "a door");
 });
 
+/* A text's song is part of its version (0.843): added to a published text,
+   students get it only when it is published. */
+test("a song added to a published text waits for publishing (0.843)", async () => {
+  const { key, deckId: moduleId, studentKey } = await classroom("Rima");
+  const text = {
+    id: "", lang: "ar-PS", forms: [{ ar: "", en: "A song", lat: "" }], speakers: [], you: null, sceneKind: "text",
+    lines: [{ who: 0, ar: "يا ليل", en: "O night", lat: "" }],
+  };
+  const card = (await api("save-card", { key, body: { card: text, decks: [moduleId] } })).json.card;
+  const song = { clips: ["7".repeat(64)], name: "Ya leil", secs: 30 };
+  const changed = await api("save-card", {
+    key, body: { card: { ...card, song }, decks: [moduleId], into: "changes", touched: ["song"] },
+  });
+  assert.equal(changed.status, 200, changed.text);
+  assert.deepEqual(changed.json.card.song, song, "the teacher sees the song");
+  assert.equal(changed.json.card.changes, "draft", "waiting");
+  const before = must((await material(studentKey)).cards.find((/** @type {any} */ c) => c.id === card.id), "the student's text");
+  assert.equal(before.song, undefined, "students do not have it yet");
+  await api("card-status", { key, body: { cardId: card.id, to: "published" } });
+  const after = must((await material(studentKey)).cards.find((/** @type {any} */ c) => c.id === card.id), "the student's text");
+  assert.deepEqual(after.song, song, "and get it once it is published");
+});
+
 test("changes can be thrown away, and a card that comes back to what students have has none", async () => {
   const { key, deckId: moduleId } = await classroom("Omar");
   const card = (await api("save-card", { key, body: { card: word("شمس", "sun"), decks: [moduleId] } })).json.card;

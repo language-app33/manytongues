@@ -865,6 +865,99 @@ test("a card can hold a conversation, and keeps its turns in order", async () =>
  * And what a student is handed: the sentence as it is now, its review,
  * and the words the scene's blanks are filled from.
  */
+test("a text's line keeps the words its teacher hid, cleaned; a conversation's does not (0.841)", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rana" } });
+  const key = made.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  /** @param {Record<string, any>} over @param {any[]} lines */
+  const save = (over, lines) => api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { id: "", lang: "ar-PS", forms: [{ ar: "", en: "Holes", lat: "" }], speakers: [], you: null, ...over, lines }, decks: [] },
+  });
+  const text = await save({ sceneKind: "text" }, [
+    { who: 0, ar: "أنا ساكن بالبيت", en: "I live in the house", lat: "", holes: [2, 0] },
+    { who: 0, ar: "البيت كبير", en: "The house is big", lat: "", holes: [3, 3, -1, "x", 99, 1.5] },
+    { who: 0, ar: "مي باردة", en: "Cold water", lat: "" },
+  ]);
+  assert.equal(text.status, 200, text.text);
+  const lines = text.json.card.lines;
+  assert.deepEqual(lines[0].holes, [0, 2], "kept, in order");
+  assert.deepEqual(lines[1].holes, [3], "junk dropped");
+  assert.equal("holes" in lines[2], false, "a line without holes carries no key");
+  const talk = await save({ speakers: ["A", "B"], you: 0 }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "", holes: [0] }]);
+  assert.equal("holes" in talk.json.card.lines[0], false, "a conversation's line never has them");
+  const plain = await save({ sceneKind: "text" }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "" }]);
+  assert.deepEqual(Object.keys(plain.json.card.lines[0]).sort(), Object.keys(lines[2]).sort(), "a line saved without holes is what it was");
+});
+
+/*
+ * When a text's line is sung (0.844): kept beside its holes, on a text that
+ * has a song only.
+ */
+test("a sung text's line keeps when it is sung, cleaned; without a song, or on a conversation, it does not (0.844)", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Lina" } });
+  const key = made.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  const song = { clips: ["e".repeat(64)], name: "Song", secs: 200 };
+  /** @param {Record<string, any>} over @param {any[]} lines */
+  const save = (over, lines) => api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { id: "", lang: "ar-PS", forms: [{ ar: "", en: "Timed", lat: "" }], speakers: [], you: null, ...over, lines }, decks: [] },
+  });
+  const timed = [
+    { who: 0, ar: "يا ليل", en: "O night", lat: "", at: [40.06, 3, 3, -1, 4000, "x", NaN] },
+    { who: 0, ar: "يا عين", en: "O eye", lat: "", at: [] },
+    { who: 0, ar: "يا قمر", en: "O moon", lat: "" },
+  ];
+  const sung = await save({ sceneKind: "text", song }, timed);
+  assert.equal(sung.status, 200, sung.text);
+  const lines = sung.json.card.lines;
+  assert.deepEqual(lines[0].at, [3, 40.1], "kept, in order, junk dropped, to a tenth");
+  assert.equal("at" in lines[1], false, "a line with none carries no key");
+  assert.equal("at" in lines[2], false);
+  const many = await save({ sceneKind: "text", song }, [{ who: 0, ar: "يا ليل", en: "", lat: "", at: Array.from({ length: 30 }, (_, i) => i) }]);
+  assert.equal(many.json.card.lines[0].at.length, 24, "at most 24");
+  const songless = await save({ sceneKind: "text" }, timed);
+  assert.equal("at" in songless.json.card.lines[0], false, "a text with no song has no timing");
+  const talk = await save({ speakers: ["A", "B"], you: 0, song }, [{ who: 0, ar: "مرحبا", en: "Hello", lat: "", at: [1] }]);
+  assert.equal("at" in talk.json.card.lines[0], false, "a conversation's line never has it");
+});
+
+/*
+ * A text's song (0.843): kept on a text as one hash, a name and a length,
+ * narrowed when it is junk, and never on a conversation.
+ */
+test("a text keeps its song, narrowed; a conversation never has one; saved without it, a text loses it (0.843)", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Dima" } });
+  const key = made.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  const lines = [{ who: 0, ar: "يا ليل", en: "O night", lat: "" }];
+  /** @param {Record<string, any>} over @param {string} [id] */
+  const save = (over, id = "") => api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { id, lang: "ar-PS", forms: [{ ar: "", en: "Song", lat: "" }], speakers: [], you: null, lines, ...over }, decks: [] },
+  });
+  const good = await save({ sceneKind: "text", song: { clips: [clipId(7)], name: "Ya leil", secs: 221.44 } });
+  assert.equal(good.status, 200, good.text);
+  assert.deepEqual(good.json.card.song, { clips: [clipId(7)], name: "Ya leil", secs: 221.4 }, "exactly its hash, name and length");
+
+  const narrowed = await save({ sceneKind: "text", song: { clips: ["nope", clipId(8), clipId(9)], name: `a\n${"x".repeat(200)}`, secs: 9999 } });
+  assert.deepEqual(narrowed.json.card.song.clips, [clipId(8)], "the first good hash, alone");
+  assert.equal(narrowed.json.card.song.name.length, 80, "a long name is cut");
+  assert.ok(!/\n/.test(narrowed.json.card.song.name), "and kept on one line");
+  assert.equal(narrowed.json.card.song.secs, 3600, "an hour at most");
+  for (const junk of [{ clips: ["bad"], name: "x", secs: 3 }, { clips: [clipId(1)], name: "x", secs: "x" }, "a song"]) {
+    const saved = await save({ sceneKind: "text", song: junk });
+    assert.equal("song" in saved.json.card, false, `${JSON.stringify(junk)} is no song`);
+  }
+
+  const talk = await save({ speakers: ["A", "B"], you: 0, song: { clips: [clipId(7)], name: "x", secs: 3 } });
+  assert.equal("song" in talk.json.card, false, "a conversation has no song");
+  const again = await save({ sceneKind: "text" }, good.json.card.id);
+  assert.equal(again.status, 200, again.text);
+  assert.equal("song" in again.json.card, false, "a text saved without its song loses it");
+});
+
 test("a text keeps its kind, its picked turns read their sentence, and a student gets both", async () => {
   const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Huda" } });
   const key = made.json.key;
@@ -2495,6 +2588,23 @@ test("a backup carries reported problems, and a restore puts them back", async (
   assert.equal(back.note, "the recording is silent", "and it reads as it did");
 });
 
+/* A text's song is a recording of up to eleven million characters (0.843):
+   restoring one is writing it, where any other record that size is refused. */
+test("a restore writes a song-sized recording (0.843)", async () => {
+  const admin = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Nour" } });
+  const key = admin.json.key;
+  await api("/api/courses?action=claim-admin", { method: "POST", key, body: { adminKey: ADMIN_KEY } });
+  const hash = "9".repeat(64);
+  const data = `data:audio/mpeg;base64,${"A".repeat(5_000_000)}`;
+  const put = await api("/api/courses?action=admin-restore-chunk", {
+    method: "POST", key, body: { records: { [`clip:${hash}`]: data } },
+  });
+  assert.equal(put.status, 200, put.text);
+  const back = await api(`/api/courses?action=clip&hash=${hash}`, { key });
+  assert.equal(back.status, 200, "written, not skipped");
+  assert.equal(back.json.data.length, data.length);
+});
+
 /* Clearing the site offers reports as a part of their own. They outlive the
    cards they are about by design — that is what the copy of the question is
    for — so clearing the cards must not quietly take the list of what was
@@ -3864,6 +3974,25 @@ test("a recording with no name, no data or too much of it is refused", () => {
     assert.equal(huge.status, 400, huge.text);
     assert.equal(huge.json.error, "bad-clip");
 
+    /* A song (0.843) may be bigger, when it says it is one, and must be audio. */
+    const big = `data:audio/mpeg;base64,${"A".repeat(2_000_000)}`;
+    const asClip = await api("/api/courses?action=put-clip", {
+      method: "POST", key: teacher.key, body: { hash: "e".repeat(64), data: big },
+    });
+    assert.equal(asClip.json.error, "bad-clip", "two million characters is too much for a recording");
+    const asSong = await api("/api/courses?action=put-clip", {
+      method: "POST", key: teacher.key, body: { hash: "e".repeat(64), data: big, song: true },
+    });
+    assert.equal(asSong.status, 200, "and is taken as a song");
+    const tooBig = await api("/api/courses?action=put-clip", {
+      method: "POST", key: teacher.key, body: { hash: "f".repeat(64), data: `data:audio/mpeg;base64,${"A".repeat(11_300_000)}`, song: true },
+    });
+    assert.equal(tooBig.json.error, "bad-song", "past the song's limit");
+    const notAudio = await api("/api/courses?action=put-clip", {
+      method: "POST", key: teacher.key, body: { hash: "f".repeat(64), data: "data:text/html;base64,PGgxPg==", song: true },
+    });
+    assert.equal(notAudio.json.error, "bad-song", "and a song is audio");
+
     /* And neither was written. */
     for (const h of ["c".repeat(64), "d".repeat(64)]) {
       const back = await api(`/api/courses?action=clip&hash=${h}`, { key: teacher.key });
@@ -4633,6 +4762,24 @@ test("a teacher exports a deck or a card, and only their own", async () => {
   assert.ok(!keys.includes(`card:${theirs.id}`), "nor somebody else's card");
   assert.equal(plan.json.refused, 1, "which is said");
   assert.deepEqual(plan.json.lists[`mycards:${t.json.user.handle}`], [pot.id]);
+
+  /* A text's song goes in a chunk of its own (0.843). */
+  const sung = (await api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: {
+      card: { id: "", lang: "ar-PS", forms: [{ ar: "", en: "Song", lat: "" }], speakers: [], you: null, sceneKind: "text",
+        lines: [{ who: 0, ar: "يا ليل", en: "O night", lat: "", clips: [clipId(43)] }], song: { clips: [clipId(42)], name: "Ya leil", secs: 30 } },
+      decks: [],
+    },
+  })).json.card;
+  const songPlan = await api("/api/courses?action=export-plan", {
+    method: "POST", key, body: { deckIds: [], cardIds: [sung.id, pot.id], media: true },
+  });
+  const songChunk = songPlan.json.manifest.plan.find((/** @type {any} */ c) => c.keys.includes(`clip:${clipId(42)}`));
+  assert.ok(songChunk, "the song is in the plan");
+  assert.deepEqual(songChunk.keys, [`clip:${clipId(42)}`], "alone in its chunk");
+  assert.ok(songPlan.json.manifest.plan.some((/** @type {any} */ c) => c.keys.includes(`clip:${clipId(43)}`) && c.keys.includes(`clip:${clipId(41)}`)),
+    "while recordings still share theirs");
 
   const bare = await api("/api/courses?action=export-plan", {
     method: "POST", key, body: { cardIds: [pot.id], deckIds: [], media: false },

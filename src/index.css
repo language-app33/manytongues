@@ -3598,6 +3598,27 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-orderline.on .at-ordernum { color: var(--jade); }
 .at-orderwords { display:flex; flex-direction:column; gap:2px; min-width:0; }
 
+/* The whole text with holes (0.841): the text running as it is written,
+   each hole a box at least a thumb wide with its number until it is
+   filled, the next one to fill ringed; under it the words as tiles that
+   wrap rather than run off the side. Answered, each hole holds the right
+   word, jade, or rose where another was given, which follows struck. */
+.at-holes { display:flex; flex-direction:column; gap: var(--s3); }
+.at-holesline { margin:0; font-size:22px; line-height:2.1; overflow-wrap:anywhere; }
+.at-hole { display:inline-block; min-width:44px; padding:0 8px; text-align:center; line-height:1.5;
+  border-bottom:3px solid var(--muted); border-radius:6px; background: var(--raised); color: var(--text);
+  font-variant-numeric: tabular-nums; }
+.at-holenum { font-family: var(--ui); font-size:.8em; font-weight:700; color: var(--muted); }
+.at-hole.now { border-bottom-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.at-hole.right { border-bottom-color: var(--jade); background: var(--jade-bg); color: var(--jade); }
+.at-hole.missed { border-bottom-color: var(--rose); color: var(--rose); }
+.at-holegiven { display:inline-block; padding:0 6px; color: var(--muted); text-decoration:line-through; font-size:.8em; }
+.at-holetiles { display:flex; flex-wrap:wrap; gap: var(--s2); }
+.at-holetile { min-height:44px; padding:4px 14px; border:2px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font-size:20px; cursor:pointer; max-width:100%; overflow-wrap:anywhere; }
+.at-holetile:hover:not(:disabled) { border-color: var(--muted); }
+.at-holetile:disabled { opacity:.4; cursor:default; }
+
 /* Reading a scene through: what the reader may ask to see, and how they
    say whether they followed it. Both are rows of buttons that wrap rather
    than shrink — these are sentences, not labels, and a squashed "Hide the
@@ -4472,3 +4493,47 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-looksalikehead b { color: var(--brass); font-size:14px; }
 .at-looksalikecard { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;
   background: var(--surface); border:2px solid var(--line); border-radius: var(--r-sm); padding:8px 10px; }
+
+/* The song a text is sung to (0.843): a bar above the whole text with play
+   or pause, back and forward ten seconds, and a bar to drag. Every target is
+   at least 44px; the bar is left to right even on a right-to-left text. */
+.at-songtext { display:flex; flex-direction:column; gap: var(--s4); }
+.at-song { display:flex; flex-direction:column; gap: var(--s2); padding: var(--s3);
+  border:1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.at-songrow { display:flex; align-items:center; gap: var(--s2); }
+.at-songplay { min-width:44px; min-height:44px; flex:none; }
+.at-song .at-songskip { min-width:44px; min-height:44px; flex:none; font-variant-numeric: tabular-nums; }
+.at-songbar { flex:1; min-width:0; height:44px; accent-color: var(--jade); }
+.at-songfoot { display:flex; justify-content:space-between; gap: var(--s3); color: var(--muted);
+  font-size: var(--fs-sm); }
+.at-songname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.at-songtime { flex:none; font-variant-numeric: tabular-nums; }
+.at-songnote { margin:0; color: var(--muted); font-size: var(--fs-sm); }
+
+/* A text timed to its song (0.844): a line to a row, the one being sung
+   tinted. Tapped while the song plays, a line sends the song to it. */
+.at-songlines { display:flex; flex-direction:column; gap: var(--s1); }
+.at-songline { border-radius: var(--r-sm); padding-inline: var(--s2); transition: background-color .2s; }
+.at-songline.lit { background: var(--jade-bg); }
+
+/* Listening to a song (0.845): its name over the player, play larger than
+   the rest, and where the lines are timed, the line buttons share the row
+   with it and the bar has a row of its own. A line's meaning and
+   pronunciation sit under the line itself, not in a paragraph below. */
+.at-song.lead .at-songplay { min-width:56px; min-height:56px; }
+.at-song .at-songskip.line { flex:1 1 0; min-width:0; padding-inline: var(--s1); white-space:nowrap; }
+.at-songtitle { margin:0; font-weight:800; font-size: var(--fs-md); color: var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.at-songlinesaid, .at-songlinemeant { margin:0; color: var(--text-soft); font-size: var(--fs-sm); font-family: var(--ui); }
+/* A chorus written once and sung more: "×3" at the end of its line (0.847). */
+.at-songlinetop { display:flex; align-items:baseline; gap: var(--s2); }
+.at-songlinetimes { flex-shrink:0; margin-inline-start:auto; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
+.at-songlinemeant { color: var(--muted); }
+.at-songline.tappable { cursor:pointer; }
+
+/* The songs heard so far, on Home under Practice (0.846): a small heading
+   and one row each, a tap to listen again. */
+.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); }
+.at-homesongslabel { margin:0; font-size: var(--fs-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; color: var(--muted); }
+.at-homesong { justify-content:flex-start; text-align:start; }
+.at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }

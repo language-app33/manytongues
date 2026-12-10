@@ -217,6 +217,19 @@ test("a new card looks like one already made: same word without vowel marks, one
   assert.deepEqual(cardsLike(have, { id: "s", lang: "ar-PS" }, have[0].forms[0]), [], "never itself");
 });
 
+test("a word you have is noticed with or without its article, when the plain word is asked for", async () => {
+  const { LANGUAGES, plainWordOf } = await import("../src/languages.ts");
+  const ar = LANGUAGES["ar-PS"];
+  const plain = (/** @type {string} */ w) => plainWordOf(w, ar);
+  const book = card("k", "كتاب", "book");
+  const theBook = card("t", "الكتاب", "the book");
+  const self = { id: "", lang: "ar-PS" };
+  const lead = (/** @type {string} */ a, /** @type {string} */ en) => /** @type {any} */ ({ id: "", ar: a, en, lat: "" });
+  assert.deepEqual(cardsLike([book], self, lead("الكتاب", "the book"), plain).map((c) => c.id), ["k"]);
+  assert.deepEqual(cardsLike([theBook], self, lead("كتاب", "book"), plain).map((c) => c.id), ["t"]);
+  assert.deepEqual(cardsLike([book], self, lead("الكتاب", "the book")).map((c) => c.id), [], "not without it, as before");
+});
+
 test("a card with two meanings is offered for splitting, and split into one card each", () => {
   const two = { ...teacherCard(), forms: [{ id: "", ar: "صَبِر", en: "cactus\u001F\npatience", lat: "sabir", images: ["pic"] }] };
   assert.deepEqual(meaningsOnCard(two), ["cactus", "patience"]);

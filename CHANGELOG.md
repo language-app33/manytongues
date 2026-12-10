@@ -8,6 +8,298 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.847 — 10 December 2026
+
+**Timing a song on a screen of its own, and fewer words from a song.**
+
+For teachers:
+
+- "Time the lines" now opens a screen of its own. The player stays at the
+  top, Undo and Done stay at the foot, and the line to tap next is kept in
+  the middle of the screen as the song plays. The Publish bar is no longer
+  underneath, so a tap meant for a line can't publish a text half timed.
+  The cross at the top leaves without keeping the timing.
+- Each time you tapped is shown under its line, to a tenth of a second.
+  Tap one to move it half a second earlier or later (the song plays from
+  just before it, to hear the change) or to remove it. Undo steps back
+  through all of it.
+- "Watch as a student" plays the song with the lines lighting up as a
+  student will see them, before you press Done.
+- When you paste a song's text, a word with a letter glued to its front —
+  بشرب, وبروح, عالجبل — is offered as its plain word where the text also
+  has that word on its own, so the two become one card. "Keep it as
+  written" is beside it, as for the article. Where the text doesn't have
+  the plain word, nothing is guessed.
+- A chorus written once and marked ×3 now keeps that count when the text
+  is saved.
+
+For learners:
+
+- A chorus shows "×3" beside its line, so the words still match what is
+  sung.
+
+Trade-offs:
+
+- A glued word is only merged when the same text has the plain word. A
+  song where it appears only glued still gets a card for the glued form;
+  the teacher can fix its spelling by hand.
+
+To check by hand, on beta:
+
+- Time a song on a real phone from start to finish: the next line should
+  stay in reach of a thumb, and nothing should cover the lines.
+- Paste a text with a glued word and the same word on its own, and check
+  the offer.
+
+## 0.846 — 10 December 2026
+
+**Songs you can go back to, taught in the order they are sung.**
+
+For learners:
+
+- Home has a "Your songs" row once a song has been heard. A tap opens the
+  song to listen to, with each line's meaning under it.
+- A song's lines and their words come in the order they are sung: the
+  words of the next line wait until the line before has been started.
+  Before, all the song's words came at once, in no order.
+- The first time a song's missing words are asked, the song plays above
+  the text: "Listen and put the missing words back", with a third of the
+  words to place from tiles. Later rounds are from memory, as before.
+
+Trade-offs:
+
+- A line with a hard word can hold the next line back for a day or two.
+
+To check by hand, on beta:
+
+- As a new student, after the first session, look for "Your songs" on
+  Home and open the song.
+
+## 0.845 — 10 December 2026
+
+**A song is heard first, and listened to.**
+
+For learners:
+
+- A text with a song now comes first: the first time a word or a line
+  from it is met, the song is played before it, on a screen that says
+  "Listen to the song". Before, it waited until a whole line could be
+  read, which with a session a day was more than a week.
+- It comes back each time new words from the song are met, until its
+  lines are being learnt.
+- On that screen the player carries the song's own name (the text's
+  name, as the teacher wrote it), play is larger, and the button says
+  "Carry on". Words are not dotted there, since none is known yet.
+- Where a song is timed, each line's meaning sits under the line, and
+  the player has Back, Again and Next, one line at a time, in place of
+  ten seconds back and forward. A tap on a line plays it, paused or
+  not, wherever a tap had nothing else to open; on the last reading a
+  paused tap still opens the line's help.
+- A student looking at a text's card under Cards no longer sees which
+  words are hidden in the missing-words exercise, nor when each line is
+  sung.
+- The song is called by the text's name everywhere a student sees it,
+  so a text saved in parts says which part it is.
+
+Not in this release:
+
+- A chorus shown once is not yet marked "×3" for the learner: the count
+  is not kept on a saved text. It comes with the teacher's side (0.847).
+
+To check by hand, on beta:
+
+- As a new student of a course with a timed song, start a session: the
+  song comes first. Play it, try Back, Again and Next, and tap a line
+  while it is paused.
+- Read the song's screen with the song playing on a real phone: the lit
+  line and its meaning should stay in view as it moves down.
+
+## 0.844 — 8 December 2026
+
+**The words can follow the music.**
+
+For teachers:
+
+- After adding a song you can press "Time the lines", play it and tap
+  each line as it begins. A chorus can be tapped each time it comes round,
+  and "Undo last tap" takes back a tap that came too early or too late. It
+  is optional; a song you do not time plays as before.
+- Fixing a line's words keeps its timing. Replacing or removing the song
+  clears it.
+
+For learners:
+
+- Where a song is timed, the text is shown a line to a row, the line
+  being sung is lit, and tapping a line while the song plays jumps to it.
+- A tap while the song is paused does what it always did: shows how the
+  line sounds and what it means.
+
+To check by hand, on beta:
+
+- Time a whole real song with one thumb on a phone, publish, and watch it
+  as a student.
+- Tap a line while the song is paused: it should open the line's help as
+  before, not move the song.
+
+## 0.843 — 8 December 2026
+
+**A text can carry its song.**
+
+For teachers:
+
+- When you paste a text on Add cards, or open a text's card, you can add
+  the song's own file: an MP3 or M4A of up to 8 MB. You can listen to it,
+  replace it or remove it. Adding one needs a connection.
+- Like everything else on a card, students get it only when you publish.
+- A long text saved as several texts plays the same song on each.
+- Backups, restores and exported cards include songs.
+
+For learners:
+
+- A text with a song has a player above it when you read the whole text:
+  play, pause, drag to any point, and jump back or forward 10 seconds.
+- The player is not there while you are being tested; on the
+  missing-words exercise it appears once you have checked your answer.
+- The song is fetched the first time you press play and then stays on
+  your phone, so it plays offline. "Download all" in settings fetches songs
+  too.
+
+To check by hand, on beta:
+
+- On a real phone, add a real song of 5 MB or more to a text and publish
+  it. It should take under a minute on Wi-Fi and say plainly if it fails.
+- As a student on an iPhone and on an Android phone: press play (the first
+  time may need a second tap once the song has arrived), drag the bar, use
+  −10 and +10, then switch the phone to flight mode and play it again.
+- Try a file that is too big and one that is not music; each should be
+  refused in a sentence.
+
+## 0.842 — 8 December 2026
+
+**A verb's English says who.**
+
+For learners:
+
+- Asked to write a verb form in English and shown the answer, it now
+  reads with its person: "They like", where it read "Like" with "they" in
+  green under it. The green line stays only for what the English does not
+  already say, such as "masculine" under "You like", or a tense.
+- Where one Arabic spelling is two people (بتحب is "she likes" and "you
+  like"), both are shown, one under the other, since either is marked
+  right.
+- Asked the other way round, writing the Arabic for a verb form, the
+  English question already read "They like" (since 0.829). The green line
+  under it no longer repeats the person it names.
+- Nothing changes in what is marked right: "they like" and "like" were
+  both accepted already.
+
+To check by hand, on beta:
+
+- Miss a "Write in English" question on a verb form, and one on a form
+  spelt like another person's, and read the answer underneath. Not
+  reached here on an emulated phone: a fresh account is not dealt that
+  question on a verb, so this one needs a real session.
+
+## 0.841 — 8 December 2026
+
+**The whole text, with words missing.**
+
+For teachers:
+
+- On the check screen of a pasted text, and on a text's card in the
+  editor, the words of each line can be tapped to hide them. Tap none and
+  nothing changes: the exercise is not asked of that text.
+- Changing a line's words clears the words hidden in it, since they may
+  no longer be there.
+- Two new switches on a course's Exercises tab: the whole text with the
+  missing words chosen from tiles, and the same typed.
+
+For learners:
+
+- Once a text's sentences are known, the whole text comes back with some
+  of those words missing. They are put back from tiles: a third of them
+  the first time, two thirds the next, then all of them. Later, all of
+  them are typed, one after another.
+- After the answer, the whole text is shown with every word in its place;
+  a word put back wrong is marked, with what was given struck through
+  beside it.
+
+To check by hand, on beta:
+
+- On a phone, type the missing words of an Arabic text: the box stays in
+  view above the keyboard. Checked here on an emulated phone only.
+- Hide words in a text, then edit one of its lines on the text's card: the
+  words hidden in that line are cleared, the others stay.
+
+## 0.840 — 8 December 2026
+
+**Paste a song or a text and get its cards.**
+
+For teachers:
+
+- Add cards has a second tab, A text. Give the text a name, paste it (a
+  song, a story, a dialogue written as prose) and press Check.
+- The app cuts it into lines, one sentence or one line of the song each,
+  and lists the words in it that you do not have a card for yet, the most
+  repeated first, each without its article and showing the form found in
+  the text.
+- On the check screen you write what each line and each new word means,
+  and can join two lines, split one, remove one, strike out a word you do
+  not want a card for, or keep a word as it is written. A word that looks
+  like a card you already have is pointed out.
+- Publish makes, in the module you opened Add cards from: a card for each
+  new word, a sentence card for each line, and the text itself, whose
+  lines are those sentence cards. Nothing is visible to students until
+  you press Publish, and what you have written is kept on this device if
+  you go back or close the page.
+- A text longer than 12 lines is saved as several texts ("… (1 of 2)", "… (2 of 2)"),
+  split evenly. A line repeated in a song (a chorus) is kept once, with
+  how many times it comes.
+
+For learners:
+
+- A new text is first shown whole, with what it means, before its first
+  sentence is asked.
+
+To check by hand, on beta:
+
+- Paste a text from a real phone, with its own keyboard and paste menu:
+  the emulated phone used here did not cover that.
+- Paste a long song (15 lines or more): it becomes two texts, and the
+  chorus is there once.
+- As a student, open a new text: the whole text comes first, with its
+  meaning, then its sentences.
+
+## 0.839 — 8 December 2026
+
+**A word is the same word with or without its article.**
+
+For teachers:
+
+- Typing a new word with the article in front (الكتاب, הספר) offers to
+  save it without, on Add cards and on a new card. Cards hold the plain
+  word; the app still knows it with the article in a sentence. "Keep" saves
+  it as typed, for a name such as Jerusalem that keeps its article. Nothing
+  is changed unless you press one of the two.
+- A word you already have is pointed out ("This looks like a card you
+  already have") even when one of the two has the article, on a new card,
+  on Add cards, and when importing a file. It never stops you saving.
+- Your existing cards are not changed.
+
+For learners:
+
+- On a word card, typing the word with the article when the card has it
+  without (or the other way round) is marked right, with one line saying
+  how the card has it. Sentences, phrases and scenes are marked as before.
+
+To check by hand, on beta:
+
+- On Add cards, type الكتاب as a word: the offer to save it as كتاب
+  appears under the box, and both buttons do what they say.
+- As a learner, answer a word card كتاب by typing الكتاب: it is right, and
+  the line under the verdict shows كتاب.
+- Type الكتاب in a sentence's answer where the sentence has كتاب: still
+  marked as before.
 ## 0.838 — 8 December 2026
 
 **Reports and feedback can carry screenshots, and every report now says

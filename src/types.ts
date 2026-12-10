@@ -672,6 +672,22 @@ export interface Lang {
   /** Other ways of writing a sentence that are marked right, for the
    *  teacher's lists — see alsoAcceptedInAt. */
   alsoAccepted?: (ar: string, meaning?: string | null) => string[];
+  /** The article this language glues to a word, as it is written, for a line of help. */
+  article?: string;
+  /** The word without its article, where it is one word and begins with one; null otherwise. */
+  plainWord?: (word: string) => string | null;
+  /**
+   * The dictionary word guessed for a word found in a text, where a piece
+   * ending in the article can be peeled from its front; null otherwise.
+   * See textWordOf in src/text-cards.ts.
+   */
+  textWord?: (token: string) => string | null;
+  /**
+   * The words a word found in a text might be with a glued letter or two
+   * taken off its front, likeliest first; only guesses, which textWordOf
+   * keeps where the text itself has the word without them.
+   */
+  gluedWords?: (token: string) => string[];
   /**
    * One character, folded the way this language's marking folds it when it
    * is deciding whether two spellings are the same word.
@@ -1256,12 +1272,14 @@ export type Card = {
    */
   together?: boolean;
   uses?: string[];
-  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review })[];
+  lines?: (CardForm & { who?: number; uses?: string[]; from?: string; roles?: Record<string, string>; review?: import("./review.ts").Review; /** A text's words hidden in its exercise with holes (0.841). */ holes?: number[]; /** When it is sung (0.844). */ at?: number[] })[];
   speakers?: string[];
   you?: number | null;
   /** A text, where the scene is one; absent (or, on its way to the server,
       "conversation") on a conversation. See sceneKindOf in dialogs.ts. */
   sceneKind?: "text" | "conversation";
+  /** The music file a text is sung to (0.843): see song.ts. */
+  song?: import("./song.ts").Song;
   /**
    * Whether students get it: a draft, ready for review, or published.
    * Absent on the server is published — every card saved before there
@@ -1690,6 +1708,13 @@ export type Line = Form & {
   /** Which member of the scene's cast each of its blanks plays, where one
       plays somebody other than the member named after it — see cast.ts. */
   roles?: Record<string, string>;
+  /** A text's words its teacher chose to hide, as positions in the line (0.841) — see holesOf. */
+  holes?: number[];
+  /** When the line is sung in its text's song, in seconds (0.844) — see song.ts. */
+  at?: number[];
+  /** How many times a text's line is sung or said, where it is more than
+      once: a chorus written once (0.847). */
+  times?: number;
 };
 
 /**
@@ -1805,6 +1830,8 @@ export type Item = {
   you?: number | null;
   /** A text, where the scene is one. See Card. */
   sceneKind?: "text";
+  /** A text's song (0.843). See Card. */
+  song?: import("./song.ts").Song;
   /**
    * Where a card the learner did not write came from.
    *

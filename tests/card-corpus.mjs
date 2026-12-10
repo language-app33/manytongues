@@ -250,6 +250,58 @@ const scene = {
   ],
 };
 
+/* A text whose teacher chose words to hide in the whole text with holes
+   (0.841): positions in each line, on the lines that have any. */
+const holed = {
+  id: "srv-text",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "At home", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "أنا ساكن بالبيت", en: "I live in the house", lat: "ana saakin bil-beet", holes: [1, 2] },
+    { id: "l2", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir" },
+  ],
+};
+
+/* A text with its song (0.843): one music file, by its hash, its name and
+   its length in seconds. */
+const sung = {
+  id: "srv-sung",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "A song", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir" },
+  ],
+  song: { clips: ["a".repeat(64)], name: "The house", secs: 220 },
+};
+
+/* A text whose lines are timed to its song (0.844): the chorus sung twice,
+   and said to be (0.847). */
+const timed = {
+  id: "srv-timed",
+  lang: AR,
+  kind: "dialog",
+  sceneKind: "text",
+  speakers: [],
+  you: null,
+  decks: ["deck-1"],
+  forms: [{ id: "t0", ar: "", en: "A timed song", lat: "" }],
+  lines: [
+    { id: "l1", who: 0, ar: "البيت كبير", en: "The house is big", lat: "il-beet kbiir", at: [12.5, 95], times: 2 },
+    { id: "l2", who: 0, ar: "البيت صغير", en: "The house is small", lat: "il-beet zghiir", at: [20] },
+  ],
+  song: { clips: ["b".repeat(64)], name: "The house", secs: 220 },
+};
+
 /*
  * A card in the shape the app stored before 0.138: the card is its own
  * first form, with the rest in `subs` beside it. Carries the value of a
@@ -292,6 +344,9 @@ export const CORPUS = [
   { what: "a number card from before the number system, carrying what it was worth", card: part },
   { what: "a word out of a number system, written in its language's own figures", card: figure },
   { what: "a conversation with its speakers, its setting and a turn kept unasked", card: scene },
+  { what: "a text with words hidden in its whole text with holes", card: holed },
+  { what: "a text with its song", card: sung },
+  { what: "a text timed to its song", card: timed },
   { what: "a card in the shape stored before forms were one list, with a retired axis and a lexical one", card: legacy },
 ];
 
