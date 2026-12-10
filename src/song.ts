@@ -110,3 +110,22 @@ export function clock(secs: number): string {
 export function megabytes(bytes: number): string {
   return `${(Math.max(0, Number(bytes) || 0) / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/* A timed song's lines as stops (0.845): every moment a line begins, in
+   order, so "this line again", "the line before" and "the next line" are
+   a look-up rather than ten seconds either way. */
+export type SongStops = { prev: number | null; again: number | null; next: number | null };
+export function songStops(marks: number[], t: number): SongStops {
+  /* Every line's, so more than one line's worth of marks: not cleanMarks. */
+  const all = [...new Set((marks || []).filter((n) => Number.isFinite(n)))].sort((a, b) => a - b);
+  /* The line being sung: the latest start at or a hair after t, so a
+     line just jumped to is the line, not the one before it. */
+  let cur = -1;
+  for (let i = 0; i < all.length; i++) if (all[i] <= t + 0.05) cur = i;
+  return {
+    again: cur >= 0 ? all[cur] : null,
+    prev: cur > 0 ? all[cur - 1] : null,
+    next: cur + 1 < all.length ? all[cur + 1] : null,
+  };
+}
+

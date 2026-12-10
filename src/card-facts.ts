@@ -932,13 +932,12 @@ export const CARD_FACTS: FieldRule[] = [
     key: "song",
     on: "card",
     label: "Song",
-    what: "The music file a text is sung to, played above the whole text.",
+    what: "The music file a text is sung to, played above the whole text. Shown by the text's own name and its length: the file's name is kept, but no screen shows it to a student (0.845).",
     reader: "both",
     shown: (value) => {
-      const v = value && typeof value === "object" ? (value as { name?: unknown; secs?: unknown }) : {};
+      const v = value && typeof value === "object" ? (value as { secs?: unknown }) : {};
       const secs = Math.max(0, Math.floor(Number(v.secs) || 0));
-      const name = typeof v.name === "string" && v.name.trim() ? v.name.trim() : "Song";
-      return [`${name} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
+      return [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
     },
   },
   {

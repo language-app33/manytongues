@@ -11803,3 +11803,55 @@ Builder's choices:
   other.
 - The teacher's player starts at the beginning; the learner's starts at
   the first timed line.
+
+## A song heard first, and listened to (0.845)
+
+**10 December 2026** · `src/ArabicTrainer.tsx` (withReadThroughs, songTextsByCard, TextSong, Scene), `src/shared.tsx` (useSong, SongBar, the readout), `src/song.ts` (songStops), `src/card-facts.ts`, `src/index.css`
+
+A review of 0.840–0.844 on an emulated phone found the song was the last
+thing a learner met: a text waited until a line could be read, so a
+student answering everything right met the song on day 8, at question
+145, and then on a screen that said "Read the text". The owner chose, on
+the review page: the song first (1a), a screen that asks for listening
+(3a), each line's meaning under it (4a), line buttons rather than ten
+seconds (5a) and the text's name on the player (11a).
+
+- **First, by putting the read-through earlier, not by scheduling it.**
+  Nothing marks a read-through, and the learner's stored document takes
+  no new field. So a song is put in front of the first question in a
+  session on any card it holds — a word a line matches, or a sentence a
+  line was made from — while that card is new and the text unmet. It is
+  heard in each session that brings new words from it, and stops once a
+  line is answered: the existing first reading then takes over.
+- **The same exercise, a different screen.** The first reading of a text
+  with a song is the "Listen to the song" screen: heading, a larger play,
+  the text's name, "Carry on". No dotted new words there: all of them are
+  new, a tap on one opened its sheet instead of playing the line, and the
+  meaning is already under each line.
+- **Line buttons only where the song is timed.** An untimed song keeps −10
+  and +10 and its paragraph; the rows are worth having only with
+  something to follow. The buttons go to the start of the line before,
+  this line and the next, over every line's marks in time order, so a
+  chorus is the line it is each time it comes round.
+- **A paused tap plays the line where nothing else is behind a tap.** On
+  the first reading a tap opened nothing; it now starts the line. On the
+  last reading a paused tap still opens the line's help (0.844's rule),
+  since that is a reading exercise and the help is the point of a tap.
+- **The text's name, not the file's.** It is already the teacher's to
+  change, and carries "(1 of 2)" on a text saved in parts. The file's
+  name stays on the card and on the teacher's song field.
+- **A student's card page leaves out the hidden words and the timings**:
+  the first gave the missing-words exercise's answers away.
+
+Builder's choices:
+
+- The line buttons and the title are drawn by the trainer and handed to
+  SongBar, because the reference of screen elements is read from the
+  trainer's own file.
+- `songStops` sorts every line's marks itself rather than through
+  `cleanMarks`, which keeps one line's 24.
+- `playFrom` starts a fetch at a line when the song has not been loaded,
+  so the first tap on a line is also the first play.
+- The ×3 for a chorus is left out: the count lives on the draft only, and
+  keeping it on a saved text is a card field, the server's and the
+  corpus's; it goes with the teacher's side.

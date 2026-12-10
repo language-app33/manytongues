@@ -85,7 +85,7 @@ import {
   SongBar,
   useSong,
 } from "./shared.tsx";
-import { cleanMarks, jumpFor, lineAt, songOf, songStart } from "./song.ts";
+import { cleanMarks, jumpFor, lineAt, songOf, songStart, songStops } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -7115,11 +7115,44 @@ export function withRows(list: Question[], items: Item[]): Question[] {
  * Put in after the budget has been taken, so a scene cannot lose one of
  * its questions to its own preamble.
  */
+/*
+ * The texts with a song that nobody has met yet, by the cards in them
+ * (0.845, the owner's 1a): each word card a line holds, and each sentence
+ * card a line was made from. The song is heard before any of them is
+ * first asked, rather than a week later once a whole line can be read:
+ * it is the reason to want the words.
+ */
+function songTextsByCard(items: Item[], settings: Settings): Map<string, Item> {
+  const out: Map<string, Item> = new Map();
+  const texts = items.filter((it) => isText(it) && songOf(it) && sceneUnmet(it, settings));
+  if (!texts.length) return out;
+  const held: Map<string, WordsHeld> = new Map();
+  for (const text of texts) {
+    const lang = langOf(settingsFor(settings, text));
+    if (!held.has(lang.id)) held.set(lang.id, wordsHeldIn(items, settings, lang));
+    for (const line of linesOf(text)) {
+      if (line.from && !out.has(String(line.from))) out.set(String(line.from), text);
+      for (const { card } of heldIn(String(line.ar || ""), held.get(lang.id) as WordsHeld, lang)) {
+        if (!out.has(card.id)) out.set(card.id, text);
+      }
+    }
+  }
+  return out;
+}
+
 function withReadThroughs(list: any[], items: Item[], settings: Settings) {
   const seen = new Set();
   const out = [];
+  const sungIn = songTextsByCard(items, settings);
   for (const ex of list) {
     const card = items.find((i) => i.id === ex.id) || null;
+    /* A word or a sentence from a song not yet heard, met for the first
+       time: the song comes first (0.845). */
+    const song = card ? sungIn.get(card.id) : undefined;
+    if (song && !seen.has(song.id) && sceneUnmet(card as Item, settings)) {
+      seen.add(song.id);
+      out.push({ id: song.id, subId: null, type: "dlgread" });
+    }
     /* A text is met a sentence at a time, as it is asked: each sentence
        is shown with its meaning and pronunciation before its first
        question, and the whole text is what is read at the end. */
@@ -10473,13 +10506,19 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
     const tap = tapFor(lines);
     const stage = stageOf(lines);
     const { className: tapClass = "", ...tapProps } = tap || {};
+    const rows = !!sung && lines.some((l) => cleanMarks(l.at).length > 0);
+    const showSaid = !!(said || stage !== STAGE_SHUT);
+    const showMeant = !!((meanings || stage === STAGE_MEANT) && english);
     return (
       <div className="at-scene prose" data-el="scene">
         <div className={`at-scenetext${tapClass}`} {...tapProps}>
-          {sung && lines.some((l) => cleanMarks(l.at).length) ? (
+          {rows ? (
             /* Timed to its song (0.844): a line to a row, the one being
-               sung lit, and a tap on a timed line while the song plays
-               sends the song there. Any other tap is the paragraph's. */
+               sung lit, and a tap on a timed line sends the song there:
+               while it plays, and while it is paused wherever a tap has
+               nothing else to open (0.845). Any other tap is the
+               paragraph's. A line's pronunciation and meaning, when shown,
+               are under the line itself (0.845, the owner's 4a). */
             <div className="at-songlines">
               {lines.map((l) => {
                 const lit = l.id === sung.lit;
@@ -10488,16 +10527,18 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
                   <div
                     key={l.id}
                     ref={lit ? litRef : undefined}
-                    className={`at-songline${lit ? " lit" : ""}`}
+                    className={`at-songline${lit ? " lit" : ""}${timed && !onStage ? " tappable" : ""}`}
                     data-el="song-line"
                     aria-current={lit ? "true" : undefined}
                     onClick={(e) => {
-                      if (!sung.playing || !timed) return;
+                      if (!timed || (!sung.playing && onStage)) return;
                       e.stopPropagation();
                       sung.go(l.id);
                     }}
                   >
                     <Arabic text={proseOf([l], "ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
+                    {showSaid && l.lat ? <p className="at-songlinesaid" data-el="song-line-said">{l.lat}</p> : null}
+                    {showMeant && l.en ? <p className="at-songlinemeant" data-el="song-line-meaning">{asMeaning(l.en)}</p> : null}
                   </div>
                 );
               })}
@@ -10505,12 +10546,12 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
           ) : (
             <Arabic text={join("ar")} kind="phrase" lang={lang} name="scene-text" run="sentence" />
           )}
-          {(said || stage !== STAGE_SHUT) && join("lat") && (
+          {!rows && showSaid && join("lat") && (
             <p className="at-scenemeaning" data-el="scene-text-said">
               {join("lat")}
             </p>
           )}
-          {(meanings || stage === STAGE_MEANT) && join("en") && english && (
+          {!rows && showMeant && join("en") && (
             <p className="at-scenemeaning" data-el="scene-text-meaning">
               {join("en")}
             </p>
@@ -10789,7 +10830,7 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
 /* A text's song above the text (0.843), where the whole text is read:
    nothing where the text has none. Starts where the first timed line does,
    so a long introduction is not waited through. */
-function TextSong({ card, lights, children }: { card: any; lights: boolean; children: React.ReactNode }) {
+function TextSong({ card, lights, lead = false, children }: { card: any; lights: boolean; lead?: boolean; children: React.ReactNode }) {
   const song = songOf(card);
   const lines = linesOf(card);
   const player = useSong(song, songUrl, { from: songStart(lines) });
@@ -10801,28 +10842,72 @@ function TextSong({ card, lights, children }: { card: any; lights: boolean; chil
     ? {
         lit,
         playing: player.state === "playing",
+        /* Playing, a line tapped is the next time it is sung; paused, it
+           starts there (0.845), so a line can be heard on its own. */
         go: (id: string) => {
           const line = lines.find((l) => l.id === id);
-          const t = line ? jumpFor(line.at, player.time) : null;
-          if (t !== null) player.seek(t);
+          const t = line ? jumpFor(line.at, player.loaded ? player.time : -1) : null;
+          if (t !== null) player.playFrom(t);
         },
       }
     : null;
   if (!song) return <>{children}</>;
+  /* Called by the text's own name, which the teacher gave it and can
+     change, not by the file's (0.845, the owner's 11a): a text saved in
+     parts says which part this is. */
+  const called = asMeaning(String(leadOf(card).en || "")).trim() || song.name;
+  const stops = timed ? songStops(lines.flatMap((l) => cleanMarks(l.at)), player.loaded ? player.time : -1) : null;
+  const busy = player.state === "loading";
+  const go = (t: number | null) => {
+    if (t !== null) player.playFrom(t);
+  };
   return (
     <div className="at-songtext">
-      <SongBar player={player} name={song.name} data-el="song" />
-      <SongLines.Provider value={view}>{children}</SongLines.Provider>
+      <SongBar
+        player={player}
+        name={called}
+        lead={lead}
+        data-el="song"
+        title={lead ? <p className="at-songtitle" data-el="song-name">{called}</p> : null}
+        controls={stops ? (
+          /* A line, not ten seconds (0.845, the owner's 5a): the one
+             before, this one again, the next. */
+          <>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-back" aria-label="The line before"
+              disabled={busy || stops.prev === null} onClick={() => go(stops.prev)}>
+              Back
+            </Button>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-again" aria-label="This line again"
+              disabled={busy || stops.again === null} onClick={() => go(stops.again)}>
+              Again
+            </Button>
+            <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-next" aria-label="The next line"
+              disabled={busy || stops.next === null} onClick={() => go(stops.next)}>
+              Next
+            </Button>
+          </>
+        ) : null}
+      />
+      {/* Heard first, before any of its words is known (0.845): every word
+          would be marked as one to learn, a tap on a line would open a
+          word rather than play it, and each line's meaning is under it. */}
+      {lead ? (
+        <NewWords.Provider value={NO_NEW_WORDS}>
+          <SongLines.Provider value={view}>{children}</SongLines.Provider>
+        </NewWords.Provider>
+      ) : (
+        <SongLines.Provider value={view}>{children}</SongLines.Provider>
+      )}
     </div>
   );
 }
 
 /* The song where `on` says, keyed to the question so the next one starts
    clean; otherwise the children as they are. */
-function MaybeSong({ card, on, keyed, lights = false, children }: {
-  card: any; on: boolean; keyed: string; lights?: boolean; children: React.ReactNode;
+function MaybeSong({ card, on, keyed, lights = false, lead = false, children }: {
+  card: any; on: boolean; keyed: string; lights?: boolean; lead?: boolean; children: React.ReactNode;
 }) {
-  return on && songOf(card) ? <TextSong key={keyed} card={card} lights={lights}>{children}</TextSong> : <>{children}</>;
+  return on && songOf(card) ? <TextSong key={keyed} card={card} lights={lights} lead={lead}>{children}</TextSong> : <>{children}</>;
 }
 
 function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
@@ -15671,6 +15756,9 @@ export default function ArabicTrainer() {
      meaning, nothing waiting behind a tap — this is the one look at what
      the sentences belong to. */
   const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
+  /* A text with a song, met first (0.845, the owner's 3a): it is a song
+     to listen to, and the screen says so. */
+  const listenFirst = wholeFirst && !!songOf(dialog);
   /*
    * The few answers on offer, for whichever question offers a few.
    *
@@ -18341,6 +18429,8 @@ export default function ArabicTrainer() {
                       ? spec.intro
                         ? at !== null
                           ? "Read the sentence"
+                          : listenFirst
+                          ? "Listen to the song"
                           : "Read the text"
                         : "Read the whole text"
                       : item.setAsk
@@ -18445,7 +18535,7 @@ export default function ArabicTrainer() {
                           )}
                           {/* A text's song above it, where the whole text
                               is read (0.843); never over one sentence. */}
-                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights>
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
                             <Scene
                               card={dialog}
                               lang={qLang}
@@ -19480,7 +19570,7 @@ export default function ArabicTrainer() {
                             disabled={!spec.intro && (!typed.trim() || !holesReady)}
                             onClick={spec.intro ? metScene : submit}
                           >
-                            {spec.intro ? "I've read it" : "Check"}
+                            {spec.intro ? (listenFirst ? "Carry on" : "I've read it") : "Check"}
                           </Button>
                         )}
                       </StickyFoot>

@@ -4515,3 +4515,15 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-songlines { display:flex; flex-direction:column; gap: var(--s1); }
 .at-songline { border-radius: var(--r-sm); padding-inline: var(--s2); transition: background-color .2s; }
 .at-songline.lit { background: var(--jade-bg); }
+
+/* Listening to a song (0.845): its name over the player, play larger than
+   the rest, and where the lines are timed, the line buttons share the row
+   with it and the bar has a row of its own. A line's meaning and
+   pronunciation sit under the line itself, not in a paragraph below. */
+.at-song.lead .at-songplay { min-width:56px; min-height:56px; }
+.at-song .at-songskip.line { flex:1 1 0; min-width:0; padding-inline: var(--s1); white-space:nowrap; }
+.at-songtitle { margin:0; font-weight:800; font-size: var(--fs-md); color: var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.at-songlinesaid, .at-songlinemeant { margin:0; color: var(--text-soft); font-size: var(--fs-sm); font-family: var(--ui); }
+.at-songlinemeant { color: var(--muted); }
+.at-songline.tappable { cursor:pointer; }
