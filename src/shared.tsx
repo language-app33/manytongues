@@ -1993,6 +1993,8 @@ export type SongPlayer = {
   /** Clamped to the song; ignored until it is loaded. */
   seek: (t: number) => void;
   skip: (d: number) => void;
+  /** Go to t and play from there, fetching first if need be (0.845). */
+  playFrom: (t: number) => void;
 };
 
 export function useSong(
@@ -2006,6 +2008,8 @@ export function useSong(
   const [loaded, setLoaded] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const url = useRef("");
+  /* Where the next fetch starts, when a line asked for it (0.845). */
+  const startAt = useRef<number | null>(null);
   const clip = song ? song.clip : "";
   const from = opts && opts.from && opts.from > 0 ? opts.from : 0;
   const secs = length > 0 ? length : song ? song.secs : 0;
@@ -2060,9 +2064,11 @@ export function useSong(
       if (Number.isFinite(el.duration) && el.duration > 0) setLength(el.duration);
     };
     el.addEventListener("durationchange", measure);
+    const first = startAt.current !== null ? startAt.current : from;
+    startAt.current = null;
     el.addEventListener("loadedmetadata", () => {
       measure();
-      if (from > 0) el.currentTime = from;
+      if (first > 0) el.currentTime = first;
     });
     el.src = src;
     setLoaded(true);
@@ -2094,47 +2100,88 @@ export function useSong(
     el.currentTime = to;
     setTime(to);
   };
-  return { state, time, secs, loaded, toggle, seek, skip: (d: number) => seek(time + d) };
+  const playFrom = (t: number) => {
+    const el = audio.current;
+    if (state === "loading") return;
+    if (!el || !loaded || state === "missing" || state === "idle") {
+      startAt.current = Math.max(0, t);
+      void start();
+      return;
+    }
+    seek(t);
+    if (el.paused) el.play().catch(() => setState("paused"));
+  };
+  return { state, time, secs, loaded, toggle, seek, skip: (d: number) => seek(time + d), playFrom };
 }
+
 
 /* The player a text's song is heard through (0.843). Always left to right:
    it is a timeline, whatever language the text is in. */
-export function SongBar({ player, name, "data-el": el }: { player: SongPlayer; name?: string; "data-el"?: string }) {
+export function SongBar({ player, name, controls, title, lead = false, "data-el": el }: {
+  player: SongPlayer;
+  name?: string;
+  /* Buttons that take the place of the ten-second skips, for a timed
+     song (0.845): play shares their row, and the bar has one of its own.
+     Drawn by the caller, which names them. */
+  controls?: React.ReactNode;
+  /* Over the player, where the song is what the screen is for (0.845). */
+  title?: React.ReactNode;
+  /* The song is what the screen is for: a bigger play (0.845). */
+  lead?: boolean;
+  "data-el"?: string;
+}) {
   const { state, time, secs, loaded } = player;
   const playing = state === "playing";
+  const play = (
+    <IconButton
+      icon={playing ? "pause" : "play"}
+      label={playing ? "Pause the song" : "Play the song"}
+      className="at-songplay"
+      onClick={player.toggle}
+      disabled={state === "loading"}
+    />
+  );
+  const bar = (
+    <input
+      type="range"
+      className="at-songbar"
+      min={0}
+      max={Math.max(1, Math.round(secs))}
+      step={1}
+      value={Math.min(Math.round(time), Math.max(1, Math.round(secs)))}
+      aria-label="Where the song is"
+      aria-valuetext={`${clock(time)} of ${clock(secs)}`}
+      disabled={!loaded}
+      onChange={(e) => player.seek(Number(e.target.value))}
+    />
+  );
   return (
-    <div className="at-song" data-el={el} dir="ltr">
-      <div className="at-songrow">
-        <IconButton
-          icon={playing ? "pause" : "play"}
-          label={playing ? "Pause the song" : "Play the song"}
-          className="at-songplay"
-          onClick={player.toggle}
-          disabled={state === "loading"}
-        />
-        <Button variant="ghost" size="sm" className="at-songskip" aria-label="Back 10 seconds" disabled={!loaded}
-          onClick={() => player.skip(-10)}>
-          −10
-        </Button>
-        <input
-          type="range"
-          className="at-songbar"
-          min={0}
-          max={Math.max(1, Math.round(secs))}
-          step={1}
-          value={Math.min(Math.round(time), Math.max(1, Math.round(secs)))}
-          aria-label="Where the song is"
-          aria-valuetext={`${clock(time)} of ${clock(secs)}`}
-          disabled={!loaded}
-          onChange={(e) => player.seek(Number(e.target.value))}
-        />
-        <Button variant="ghost" size="sm" className="at-songskip" aria-label="Forward 10 seconds" disabled={!loaded}
-          onClick={() => player.skip(10)}>
-          +10
-        </Button>
-      </div>
+    <div className={`at-song${lead ? " lead" : ""}`} data-el={el} dir="ltr">
+      {title}
+      {controls ? (
+        <>
+          <div className="at-songrow">
+            {play}
+            {controls}
+          </div>
+          <div className="at-songrow">{bar}</div>
+        </>
+      ) : (
+        <div className="at-songrow">
+          {play}
+          <Button variant="ghost" size="sm" className="at-songskip" aria-label="Back 10 seconds" disabled={!loaded}
+            onClick={() => player.skip(-10)}>
+            −10
+          </Button>
+          {bar}
+          <Button variant="ghost" size="sm" className="at-songskip" aria-label="Forward 10 seconds" disabled={!loaded}
+            onClick={() => player.skip(10)}>
+            +10
+          </Button>
+        </div>
+      )}
       <div className="at-songfoot">
-        {name ? <span className="at-songname">{name}</span> : null}
+        {name && !title ? <span className="at-songname">{name}</span> : null}
         <span className="at-songtime">{`${clock(time)} / ${clock(secs)}`}</span>
       </div>
       {state === "loading" ? (
@@ -4499,7 +4546,10 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
               scene is what it is called. */}
           <ReadRow label="Called">{asMeaning(leadOf(card).en)}</ReadRow>
           {/* A text's song (0.843): what it is, and a player to hear it by. */}
-          {isText(card) && songOf(card) ? <ReadSong song={songOf(card) as { clip: string; name: string; secs: number }} /> : null}
+          {/* Called by the text's name, not the file's (0.845, the owner's 11a). */}
+          {isText(card) && songOf(card) ? (
+            <ReadSong song={{ ...(songOf(card) as { clip: string; name: string; secs: number }), name: asMeaning(String(leadOf(card).en || "")).trim() || (songOf(card) as { name: string }).name }} />
+          ) : null}
           {/* Two people, one down each side — which is how a conversation
               is read everywhere else, and the difference between scanning
               a scene and parsing it. Three or four stay a list: there is
@@ -4522,17 +4572,24 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
                   {line.lat ? <p className="at-scenemeaning"><Written text={line.lat} /></p> : null}
                   {clipsOf(line).length ? <ClipList clips={voicedClips(line)} /> : null}
                   {teacher ? <ReadAsked form={line as Record<string, any>} /> : null}
-                  {/* The words hidden in the whole text with holes (0.841). */}
-                  {isText(card) ? (
+                  {/* The words hidden in the whole text with holes (0.841),
+                      and when each line is sung (0.844): the teacher's to
+                      see, not a student's, for whom the first gives the
+                      exercise's answers away (0.845). */}
+                  {isText(card) && !student ? (
                     <ReadRow label="Hidden in the text with holes">
                       {holesOf(card).filter((g) => g.line === i).map((g) => g.word).join(" · ")}
                     </ReadRow>
                   ) : null}
                   {/* When it is sung in the text's song (0.844). */}
-                  {isText(card) && Array.isArray((line as { at?: unknown }).at) ? (
+                  {isText(card) && !student && Array.isArray((line as { at?: unknown }).at) ? (
                     <ReadRow label="Sung at">
                       {((line as { at?: number[] }).at || []).map((n) => clock(n)).join(" · ")}
                     </ReadRow>
+                  ) : null}
+                  {/* A chorus written once (0.847): how many times it comes. */}
+                  {isText(card) && Number.isInteger((line as { times?: unknown }).times) && ((line as { times?: number }).times as number) > 1 ? (
+                    <ReadRow label="Sung or said">{`${(line as { times?: number }).times} times`}</ReadRow>
                   ) : null}
                   <ReadTaught
                     of={line as Record<string, any>}

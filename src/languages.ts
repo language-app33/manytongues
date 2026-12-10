@@ -2519,6 +2519,44 @@ export function arTextWord(token: string): string | null {
   return null;
 }
 
+/* The letters glued to the front of a word that may be peeled from a word
+   found in a text (0.847, the owner's 10a), as candidates for the plain
+   word: "and", "so", and the one-letter prepositions, singly or "and"/"so"
+   before one of them, and the spoken ع before the article (عالجبل is
+   على الجبل). Each candidate keeps three letters. None of these is ever
+   taken on its own say-so: textWordOf in src/text-cards.ts keeps one only
+   where what is left is also a word of the same text, because بشرب may be
+   ب on شرب but برد is not ب on رد. */
+const AR_GLUED = ["عال", "وب", "ول", "وك", "فب", "فل", "و", "ف", "ب", "ل", "ك"];
+
+/* How far into w the piece runs, skipping marks; -1 where it is not there. */
+function arPieceEnd(w: string, piece: string): number {
+  let i = 0;
+  let k = 0;
+  while (k < piece.length && i < w.length) {
+    if (AR_MARK.test(w[i])) { i++; continue; }
+    if (w[i] !== piece[k]) return -1;
+    i++;
+    k++;
+  }
+  if (k < piece.length) return -1;
+  while (i < w.length && AR_MARK.test(w[i])) i++;
+  return i;
+}
+
+export function arGluedWords(token: string): string[] {
+  const w = String(token || "").trim();
+  if (!w || /\s/.test(w)) return [];
+  const out: string[] = [];
+  for (const piece of AR_GLUED) {
+    const end = arPieceEnd(w, piece);
+    if (end < 0) continue;
+    const rest = piece.endsWith("\u0627\u0644") ? withoutSunShadda(w.slice(end)) : w.slice(end);
+    if (letterCount(rest) >= AR_STEM_FLOOR && !out.includes(rest)) out.push(rest);
+  }
+  return out;
+}
+
 export function arTokenIsWord(token: string, word: string) {
   const w = arWordKey(word);
   if (!w) return false;
@@ -3904,6 +3942,21 @@ export function hePlainWord(word: string): string | null {
   return rest;
 }
 
+/* The same for Hebrew (0.847): the prefixes above, peeled from a word
+   found in a text, each a candidate kept only where what is left is also a
+   word of the text. */
+export function heGluedWords(token: string): string[] {
+  const w = String(token || "").trim();
+  if (!w || /\s/.test(w)) return [];
+  const out: string[] = [];
+  for (const piece of HE_PREFIXES) {
+    if (!w.startsWith(piece)) continue;
+    const rest = w.slice(piece.length).replace(/^[\u0591-\u05C7]+/, "");
+    if (letterCount(rest) >= 3 && !out.includes(rest)) out.push(rest);
+  }
+  return out;
+}
+
 /*
  * The root a word is built on, near enough to gather a family — the same
  * job arRootKey does, for a language built the same way: three consonants
@@ -4198,6 +4251,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     article: "\u0627\u0644",
     plainWord: arPlainWord,
     textWord: arTextWord,
+    gluedWords: arGluedWords,
     /* The skeleton, one character at a time — the same fold compareAr
        measures its letters on, so what is highlighted and what is marked
        are the same answer. A harakat, a tatweel and a space all fold to
@@ -4483,6 +4537,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* A card holds the plain word; see hePlainWord. */
     article: "\u05D4",
     plainWord: hePlainWord,
+    gluedWords: heGluedWords,
     check: (given, expected, settings) => checkHe(given, expected, settings),
     /* The bare letters, with a final folded to its ordinary shape where
        the learner has said that is how they want to be marked — the same

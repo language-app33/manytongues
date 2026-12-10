@@ -246,7 +246,7 @@ export interface OnboardingPlace {
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
   linkReady?: boolean;
-  /** Told when the link did not sign anyone in (0.845), so what it was to open is dropped. */
+  /** Told when the link did not sign anyone in (0.848), so what it was to open is dropped. */
   onLinkFailed?: () => void;
   /** Said once at the top: a closed space, a suspended account. */
   notice?: string;
@@ -8505,7 +8505,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
 }
 
 /* ------------------------------------------------------------------
-   Share a module with a student (0.845)
+   Share a module with a student (0.848)
 
    The students who have this module, each with a Share button that hands
    the phone's share sheet a message and that student's own link: it signs
@@ -8917,7 +8917,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
   /* Invite your class (0.788): the course whose invite screen is open. */
   const [inviting, setInviting] = useState<string | null>(null);
-  /* Share with a student (0.845): the module whose share screen is open. */
+  /* Share with a student (0.848): the module whose share screen is open. */
   const [sharingModule, setSharingModule] = useState<string | null>(null);
   /* The deck Add cards made, kept so that a save stopped part way and
      tried again goes on into the same deck rather than making another. */
@@ -12611,7 +12611,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               /* Rename first (0.756, the owner's 2a): the name is the bar's
                  title, with no pencil beside it. */
               { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
-              /* Share with a student (0.845): a link that signs one student in and opens this module. */
+              /* Share with a student (0.848): a link that signs one student in and opens this module. */
               d.personal ? null : { label: "Share with a student", icon: "upload", onClick: () => setSharingModule(d.id) },
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */

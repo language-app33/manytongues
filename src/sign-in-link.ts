@@ -43,7 +43,7 @@ export function courseInviteLink(origin: string, slug: string, code: string): st
 }
 
 /*
- * A module shared with one student (0.845): their sign-in link with the
+ * A module shared with one student (0.848): their sign-in link with the
  * module's id in `?module=`. Opening it signs them in, as the link alone
  * does, and then opens that module's page.
  */

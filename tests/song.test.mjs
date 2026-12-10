@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MAX_MARKS, clock, cleanMarks, jumpFor, lineAt, megabytes, songField, songMime, songName, songOf, songStart,
+  MAX_MARKS, clock, cleanMarks, jumpFor, lineAt, megabytes, songField, songMime, songName, songOf, songStart, songStops,
 } from "../src/song.ts";
 
 const H = "a".repeat(64);
@@ -97,4 +97,15 @@ test("where a timed song starts, and the clock", () => {
   assert.equal(clock(221.4), "3:41");
   assert.equal(clock(3665), "61:05");
   assert.equal(megabytes(9.4 * 1024 * 1024), "9.4 MB");
+});
+
+test("a timed song's line buttons: the line before, this one again, the next (0.845)", () => {
+  const marks = [30, 2, 10, 2, 20];
+  assert.deepEqual(songStops(marks, -1), { prev: null, again: null, next: 2 }, "before the first line: only Next");
+  assert.deepEqual(songStops(marks, 2), { prev: null, again: 2, next: 10 }, "on the first line");
+  assert.deepEqual(songStops(marks, 15), { prev: 2, again: 10, next: 20 }, "half way through a line");
+  assert.deepEqual(songStops(marks, 19.97), { prev: 10, again: 20, next: 30 }, "a line just jumped to is that line");
+  assert.deepEqual(songStops(marks, 40), { prev: 20, again: 30, next: null }, "on the last line");
+  const many = Array.from({ length: 40 }, (_, i) => i * 5);
+  assert.equal(songStops(many, 196).again, 195, "every line's marks, not cut to one line's 24");
 });

@@ -5117,7 +5117,7 @@ async function handle(req) {
     }
 
     /*
-     * Sharing a module with a student (0.845): the students who have it,
+     * Sharing a module with a student (0.848): the students who have it,
      * each with their own sign-in code, for a link that signs that one
      * student in and opens the module. Teachers are sent their students'
      * codes here and only here, and only for students on a course they

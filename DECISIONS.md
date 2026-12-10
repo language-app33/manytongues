@@ -11804,7 +11804,117 @@ Builder's choices:
 - The teacher's player starts at the beginning; the learner's starts at
   the first timed line.
 
-## A module shared with a student by link (0.845)
+## A song heard first, and listened to (0.845)
+
+**10 December 2026** · `src/ArabicTrainer.tsx` (withReadThroughs, songTextsByCard, TextSong, Scene), `src/shared.tsx` (useSong, SongBar, the readout), `src/song.ts` (songStops), `src/card-facts.ts`, `src/index.css`
+
+A review of 0.840–0.844 on an emulated phone found the song was the last
+thing a learner met: a text waited until a line could be read, so a
+student answering everything right met the song on day 8, at question
+145, and then on a screen that said "Read the text". The owner chose, on
+the review page: the song first (1a), a screen that asks for listening
+(3a), each line's meaning under it (4a), line buttons rather than ten
+seconds (5a) and the text's name on the player (11a).
+
+- **First, by putting the read-through earlier, not by scheduling it.**
+  Nothing marks a read-through, and the learner's stored document takes
+  no new field. So a song is put in front of the first question in a
+  session on any card it holds — a word a line matches, or a sentence a
+  line was made from — while that card is new and the text unmet. It is
+  heard in each session that brings new words from it, and stops once a
+  line is answered: the existing first reading then takes over.
+- **The same exercise, a different screen.** The first reading of a text
+  with a song is the "Listen to the song" screen: heading, a larger play,
+  the text's name, "Carry on". No dotted new words there: all of them are
+  new, a tap on one opened its sheet instead of playing the line, and the
+  meaning is already under each line.
+- **Line buttons only where the song is timed.** An untimed song keeps −10
+  and +10 and its paragraph; the rows are worth having only with
+  something to follow. The buttons go to the start of the line before,
+  this line and the next, over every line's marks in time order, so a
+  chorus is the line it is each time it comes round.
+- **A paused tap plays the line where nothing else is behind a tap.** On
+  the first reading a tap opened nothing; it now starts the line. On the
+  last reading a paused tap still opens the line's help (0.844's rule),
+  since that is a reading exercise and the help is the point of a tap.
+- **The text's name, not the file's.** It is already the teacher's to
+  change, and carries "(1 of 2)" on a text saved in parts. The file's
+  name stays on the card and on the teacher's song field.
+- **A student's card page leaves out the hidden words and the timings**:
+  the first gave the missing-words exercise's answers away.
+
+Builder's choices:
+
+- The line buttons and the title are drawn by the trainer and handed to
+  SongBar, because the reference of screen elements is read from the
+  trainer's own file.
+- `songStops` sorts every line's marks itself rather than through
+  `cleanMarks`, which keeps one line's 24.
+- `playFrom` starts a fetch at a line when the song has not been loaded,
+  so the first tap on a line is also the first play.
+- The ×3 for a chorus is left out: the count lives on the draft only, and
+  keeping it on a saved text is a card field, the server's and the
+  corpus's; it goes with the teacher's side.
+
+## Songs on Home, in sung order, listened to (0.846)
+
+The owner's 2a, 7a and 6a from the song review.
+
+- **"Your songs" is worked out, not stored.** A song is heard once its
+  text has been met, or any card its lines hold has: since 0.845 the song
+  is played before the first of them. No new field on the learner's
+  document. The row sits under the pinned tiles; a tap opens the song's
+  own screen, the same player and lines as the listening screen, with
+  every meaning shown and no exercise to answer.
+- **Sung order holds words back, not only sentences.** quietUnits walks a
+  song's lines in order. A line is met when its sentence has been asked,
+  its sentence card is no longer new, or every word card it holds has
+  been started. Every line after the first one not met waits, with its
+  sentence card and every word card found in it that is still new and is
+  not also in an open line. A word already started is never held. Only
+  texts with a song are ordered: a plain text keeps its words free.
+- **A sentence card made from any unmet text is introduced by the text**,
+  song or not, as words from a song already were.
+- **The first round of the missing words is listened to.** Decided from
+  the exercise's own state on the text: with nothing answered at it yet,
+  the song is above the text while the tiles are placed, under the
+  heading "Listen and put the missing words back". From the second round
+  the song waits until the answer, as before.
+
+## The teacher's timing screen, nudges, glued words, the chorus count (0.847)
+
+The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
+
+- **A Screen, not a panel in the form.** The Publish bar of the text's
+  form lay over the panel, and one mis-tap saved 25 drafts. The screen
+  rises over everything; its body scrolls under a sticky player, and its
+  footer (Undo, Done) is the screen's own sticky foot. Leaving by the
+  cross keeps nothing, as Cancel did. The line to tap next is scrolled to
+  the middle as it changes, only while the song plays.
+- **Undo is a stack of whole timings**, so it steps back through taps,
+  moves, removals and Clear all alike.
+- **A tapped time is a small button under its line, shown to the tenth**;
+  whole seconds hid a half-second nudge. Picking one offers Earlier,
+  Later (half a second) and Remove; a move plays from a second before it.
+- **"Watch as a student"** lights the lines with the same rule the
+  learner's screen uses (the latest mark at or before now), with taps on
+  lines off and Done hidden until "Back to timing".
+- **Glued letters are peeled only on the text's own evidence.** A
+  language may offer `gluedWords`: what a word might be with a glued
+  letter or two off its front (Arabic: و ف ب ل ك, و/ف before ب ل ك, and
+  spoken ع before the article; Hebrew: its prefixes). newWordsOf keeps a
+  candidate only where the same text has it as a word of its own. برد is
+  never ب on رد unless رد is in the text. The existing "Keep it as
+  written" offer covers the rest; rewords matches by the form met in the
+  text as well, so a typed meaning survives.
+- **The chorus count is a line field, `times`**, saved from the paste
+  draft only when more than one. Described in card-facts and carried by
+  the corpus; shown in the read-out and, for the learner, as ×n beside
+  the line. A song's text is shown a line to a row wherever one line has a
+  count, timed or not, since inside a paragraph the words would stop
+  matching the song.
+
+## A module shared with a student by link (0.848)
 
 **10 December 2026** · `module-share` in `server/api/courses.js`
 
@@ -11831,4 +11941,3 @@ page. The owner decided every part of it (December 2026).
 - The answer carries sign-in codes, so the teacher's screen keeps it in
   its own state only, never on the device; it is a POST, so no answer is
   cached by ETag.
-

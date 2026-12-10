@@ -1878,7 +1878,7 @@ Addresses and joining (since 0.543):
   `key-only`, and drops it; being made a space admin
   (`admin-org-admins`) drops it at once. Teachers have links since 0.783.
   A 0.638 link, which carried the key, still works.
-- A module shared with a student (0.845) is their sign-in link with the
+- A module shared with a student (0.848) is their sign-in link with the
   module's id in the query: `<origin>/<address>?module=<id>#key=<code>`
   (`moduleShareLink`). `module-share` sends the codes to teachers of a
   course carrying the module (for their own students on it only), space

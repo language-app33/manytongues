@@ -412,7 +412,7 @@ export const renameModule = (moduleId: string, title: string) => call("rename-de
 export const deleteModule = (moduleId: string) => call("delete-deck", { body: { deckId: moduleId } });
 /* A locked deck keeps the cards it has: nothing added, nothing taken out. */
 /* The students who have a module, each with their own sign-in code for a
-   link to it (0.845). Held on the screen only: it carries sign-in codes. */
+   link to it (0.848). Held on the screen only: it carries sign-in codes. */
 export const moduleShare = (moduleId: string) => call("module-share", { body: { moduleId } });
 export const lockModule = (moduleId: string, locked: boolean) => call("lock-deck", { body: { deckId: moduleId, locked } });
 /* Which parts of the teacher's numbers a deck holds, by range id; the

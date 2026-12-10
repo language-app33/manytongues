@@ -1,5 +1,5 @@
 /*
- * Sharing a module with a student (0.845): `module-share` answers the
+ * Sharing a module with a student (0.848): `module-share` answers the
  * students who have a module, each with their own sign-in code, to the
  * people who may send them a link to it — teachers of a course that
  * carries it, space admins and the App admin — and to nobody else.

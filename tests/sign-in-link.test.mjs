@@ -35,7 +35,7 @@ test("a course's invite link is the space's address with its student code (0.788
   assert.equal(courseInviteLink("http://localhost:3111", "", "a b&c"), "http://localhost:3111/main?join=a%20b%26c", "a code that needs encoding, and no slug");
 });
 
-test("a module shared with a student is their sign-in link with ?module= (0.845)", async () => {
+test("a module shared with a student is their sign-in link with ?module= (0.848)", async () => {
   const { moduleShareLink, moduleFromSearch } = await import("../src/sign-in-link.ts");
   const link = moduleShareLink(origin, "lingua", "k1a2b3", key);
   assert.equal(link, `${origin}/lingua?module=k1a2b3#key=${key}`);

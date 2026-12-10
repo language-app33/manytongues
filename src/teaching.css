@@ -1324,7 +1324,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
   font-family: var(--ui); font-size:14px; font-weight:700; }
 .at-invitecode > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .at-invitecode .at-invitecopy { flex:0 0 auto; width:44px; }
-/* Share with a student (0.845): what stands at a row's right, Share or
+/* Share with a student (0.848): what stands at a row's right, Share or
    the words in its place, kept on one line beside the name. */
 .at-sharemod-end { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; white-space:nowrap; }
 .at-sharemod-note { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--muted); }
@@ -1392,7 +1392,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
    line after the last one tapped marked as a cue. One thumb: every target
    at least 44px. */
 .at-songtiming { display:flex; flex-direction:column; gap: var(--s3); }
-.at-songtimingbar { position:sticky; top:0; z-index:1; background: var(--surface); padding-block: var(--s1); }
+.at-songtimingbar { position:sticky; top:0; z-index:1; background: var(--surface); padding-block: var(--s1); display:flex; flex-direction:column; gap: var(--s2); }
 .at-timelines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap: var(--s2); }
 .at-timeline { display:flex; flex-direction:column; align-items:stretch; gap: var(--s1); width:100%; min-height:44px;
   padding: var(--s3); border:1px solid var(--line); border-radius: var(--r); background: var(--raised);
@@ -1400,4 +1400,19 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-timeline.next { border-color: var(--jade); background: var(--jade-bg); }
 .at-timelinetext { font-size:20px; line-height:1.6; overflow-wrap:anywhere; }
 .at-timelinemarks { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.at-songtimingdo .at-songtimingbtn { min-height:44px; }
+
+/* The timing as a screen of its own (0.847): each time tapped is a small
+   button under its line, to pick and move half a second earlier or later,
+   or take away; the picked one is filled. */
+.at-timemarks { display:flex; flex-wrap:wrap; gap: var(--s2); margin-top: var(--s2); }
+.at-timemark { min-height:44px; min-width:64px; padding: 0 var(--s3); border:1px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor:pointer; }
+.at-timemark.on { border-color: var(--jade); background: var(--jade-bg); }
+.at-timenudge { margin-top: var(--s2); }
+.at-songtimingscreen .at-timeline:disabled { cursor:default; opacity:1; }
+.at-songtimingscreen .at-songtimingbtn { min-height:44px; }
+/* On its own screen the held player wears the screen's own ground, edge to
+   edge, so the lines scroll away under it rather than under a white band;
+   and a line's times sit close under it, with more room before the next. */
+.at-songtimingscreen .at-songtimingbar { background: var(--bg); margin-inline: calc(-1 * var(--s1)); padding-inline: var(--s1); padding-bottom: var(--s3); }
+.at-songtimingscreen .at-timelines { gap: var(--s4); }

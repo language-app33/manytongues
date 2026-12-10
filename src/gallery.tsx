@@ -265,6 +265,7 @@ const PLACES: Record<string, [string, string]> = {
   ImageScreen: [TEACH, "Editing a card · adding a picture"],
   AddCardsScreen: [TEACH, "Add cards · a list of new cards, checked and published"],
   SongTiming: [TEACH, "Timing a text's lines to its song: the song plays and each line is tapped as it begins · inside the song's field"],
+  SongScreen: [LEARN, "A song the learner has heard, to listen to again with each line's meaning · Home, under Your songs"],
   SongField: [TEACH, "A text's song, to add, hear, replace or remove · Add cards, A text, and the text's editor"],
   TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],
   QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],

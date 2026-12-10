@@ -683,6 +683,12 @@ export interface Lang {
    */
   textWord?: (token: string) => string | null;
   /**
+   * The words a word found in a text might be with a glued letter or two
+   * taken off its front, likeliest first; only guesses, which textWordOf
+   * keeps where the text itself has the word without them.
+   */
+  gluedWords?: (token: string) => string[];
+  /**
    * One character, folded the way this language's marking folds it when it
    * is deciding whether two spellings are the same word.
    *
@@ -1706,6 +1712,9 @@ export type Line = Form & {
   holes?: number[];
   /** When the line is sung in its text's song, in seconds (0.844) — see song.ts. */
   at?: number[];
+  /** How many times a text's line is sung or said, where it is more than
+      once: a chorus written once (0.847). */
+  times?: number;
 };
 
 /**

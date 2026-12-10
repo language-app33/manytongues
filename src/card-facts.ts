@@ -932,13 +932,12 @@ export const CARD_FACTS: FieldRule[] = [
     key: "song",
     on: "card",
     label: "Song",
-    what: "The music file a text is sung to, played above the whole text.",
+    what: "The music file a text is sung to, played above the whole text. Shown by the text's own name and its length: the file's name is kept, but no screen shows it to a student (0.845).",
     reader: "both",
     shown: (value) => {
-      const v = value && typeof value === "object" ? (value as { name?: unknown; secs?: unknown }) : {};
+      const v = value && typeof value === "object" ? (value as { secs?: unknown }) : {};
       const secs = Math.max(0, Math.floor(Number(v.secs) || 0));
-      const name = typeof v.name === "string" && v.name.trim() ? v.name.trim() : "Song";
-      return [`${name} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
+      return [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`];
     },
   },
   {
@@ -1201,6 +1200,14 @@ export const CARD_FACTS: FieldRule[] = [
     what: "When this line of a text is sung, in the text's song: once for each time it comes round, as its teacher tapped it. Only on a text with a song.",
     reader: "both",
     shown: (value) => (Array.isArray(value) && value.length ? [value.map((n) => clock(Number(n))).join(" · ")] : []),
+  },
+  {
+    key: "times",
+    on: "line",
+    label: "Sung or said",
+    what: "How many times this line of a text comes in it, where it is more than once: a chorus written once. The learner sees it beside the line as ×3.",
+    reader: "both",
+    shown: (value) => (Number.isInteger(value) && (value as number) > 1 ? [`${value} times`] : []),
   },
 
   /* ---- one accepted answer ---- */

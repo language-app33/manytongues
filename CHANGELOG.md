@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.845 — 10 December 2026
+## 0.848 — 10 December 2026
 
 **Share a module with one student, by a private link.**
 
@@ -42,6 +42,112 @@ To check by hand, on beta:
 - Open the link on a phone that has never signed in.
 - Open it on a phone signed in as someone else, and see it ask before
   switching.
+
+## 0.847 — 10 December 2026
+
+**Timing a song on a screen of its own, and fewer words from a song.**
+
+For teachers:
+
+- "Time the lines" now opens a screen of its own. The player stays at the
+  top, Undo and Done stay at the foot, and the line to tap next is kept in
+  the middle of the screen as the song plays. The Publish bar is no longer
+  underneath, so a tap meant for a line can't publish a text half timed.
+  The cross at the top leaves without keeping the timing.
+- Each time you tapped is shown under its line, to a tenth of a second.
+  Tap one to move it half a second earlier or later (the song plays from
+  just before it, to hear the change) or to remove it. Undo steps back
+  through all of it.
+- "Watch as a student" plays the song with the lines lighting up as a
+  student will see them, before you press Done.
+- When you paste a song's text, a word with a letter glued to its front —
+  بشرب, وبروح, عالجبل — is offered as its plain word where the text also
+  has that word on its own, so the two become one card. "Keep it as
+  written" is beside it, as for the article. Where the text doesn't have
+  the plain word, nothing is guessed.
+- A chorus written once and marked ×3 now keeps that count when the text
+  is saved.
+
+For learners:
+
+- A chorus shows "×3" beside its line, so the words still match what is
+  sung.
+
+Trade-offs:
+
+- A glued word is only merged when the same text has the plain word. A
+  song where it appears only glued still gets a card for the glued form;
+  the teacher can fix its spelling by hand.
+
+To check by hand, on beta:
+
+- Time a song on a real phone from start to finish: the next line should
+  stay in reach of a thumb, and nothing should cover the lines.
+- Paste a text with a glued word and the same word on its own, and check
+  the offer.
+
+## 0.846 — 10 December 2026
+
+**Songs you can go back to, taught in the order they are sung.**
+
+For learners:
+
+- Home has a "Your songs" row once a song has been heard. A tap opens the
+  song to listen to, with each line's meaning under it.
+- A song's lines and their words come in the order they are sung: the
+  words of the next line wait until the line before has been started.
+  Before, all the song's words came at once, in no order.
+- The first time a song's missing words are asked, the song plays above
+  the text: "Listen and put the missing words back", with a third of the
+  words to place from tiles. Later rounds are from memory, as before.
+
+Trade-offs:
+
+- A line with a hard word can hold the next line back for a day or two.
+
+To check by hand, on beta:
+
+- As a new student, after the first session, look for "Your songs" on
+  Home and open the song.
+
+## 0.845 — 10 December 2026
+
+**A song is heard first, and listened to.**
+
+For learners:
+
+- A text with a song now comes first: the first time a word or a line
+  from it is met, the song is played before it, on a screen that says
+  "Listen to the song". Before, it waited until a whole line could be
+  read, which with a session a day was more than a week.
+- It comes back each time new words from the song are met, until its
+  lines are being learnt.
+- On that screen the player carries the song's own name (the text's
+  name, as the teacher wrote it), play is larger, and the button says
+  "Carry on". Words are not dotted there, since none is known yet.
+- Where a song is timed, each line's meaning sits under the line, and
+  the player has Back, Again and Next, one line at a time, in place of
+  ten seconds back and forward. A tap on a line plays it, paused or
+  not, wherever a tap had nothing else to open; on the last reading a
+  paused tap still opens the line's help.
+- A student looking at a text's card under Cards no longer sees which
+  words are hidden in the missing-words exercise, nor when each line is
+  sung.
+- The song is called by the text's name everywhere a student sees it,
+  so a text saved in parts says which part it is.
+
+Not in this release:
+
+- A chorus shown once is not yet marked "×3" for the learner: the count
+  is not kept on a saved text. It comes with the teacher's side (0.847).
+
+To check by hand, on beta:
+
+- As a new student of a course with a timed song, start a session: the
+  song comes first. Play it, try Back, Again and Next, and tap a line
+  while it is paused.
+- Read the song's screen with the song playing on a real phone: the lit
+  line and its meaning should stay in view as it moves down.
 
 ## 0.844 — 8 December 2026
 
