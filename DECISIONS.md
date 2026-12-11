@@ -11913,3 +11913,79 @@ The owner's 8a, 9a and 10a, and the ×3 left from 0.845.
   the line. A song's text is shown a line to a row wherever one line has a
   count, timed or not, since inside a paragraph the words would stop
   matching the song.
+
+## A module shared with a student by link (0.848)
+
+**10 December 2026** · `module-share` in `server/api/courses.js`
+
+A teacher sends one student a link that signs them in and opens a module's
+page. The owner decided every part of it (December 2026).
+
+- **Teachers are now sent their students' sign-in codes**, only through
+  `module-share`, and only for students on a course they teach that
+  carries the module. Until now only admins were sent codes. The cost:
+  a teacher can now pass on a link that opens a student's account; the
+  screen and the message both say to send it to that student alone.
+- **Nobody in more than one space gets a link from it**, whoever asks,
+  the App admin included: one key opens every space a person is in, so a
+  link would open the other space too. It is the reason space admins are
+  never sent a code for such a person. Nobody who runs a space has one.
+- **A unit sent by link shows its button without unlocking.** The page
+  offers Practice this unit while the link opened it, and the session
+  lets the unit's new cards in as opening it from the path would;
+  nothing is stored, the unit stays locked on the path, and cards met
+  that way stay in later sessions, which is intended.
+- **The list cannot say who is behind a unit**: the server holds no
+  practice, only each student's opaque document, so every student on the
+  course is listed alike.
+- The answer carries sign-in codes, so the teacher's screen keeps it in
+  its own state only, never on the device; it is a POST, so no answer is
+  cached by ETag.
+
+## A song is heard line by line, after it is understood (0.849)
+
+The song work up to 0.847 taught a song's text by heart (holes, order) but
+never asked a learner to catch a line by ear. The owner chose listening
+added to understanding, with the memorising finish kept (12), all four
+kinds (13): `hear2en` (choose the meaning), `hear2line` (choose the line),
+`hear2order` (tiles in order, a new answer mode "words") and `hear2ar`
+(type it).
+
+- **They are sentence exercises on a text card** (`bySentence`), needing
+  `sung` (the song exists and this line has a mark) — a new need, since
+  "heard" already meant cards with recordings. `hear2en` also needs
+  `meant`; `hear2order` needs `wordy` (three words or more, so the order is
+  a question at all). Untimed lines get none (16a), and the editor says so.
+- **After the meaning (14a):** levels 2, 2, 3, 4 put them on the ladder
+  after the reading level-1 questions. Within the four, `heardInTurn`
+  opens a kind only when every earlier kind on that line is solid
+  (18a: easiest first). Each kind is an ordinary exercise switch (18a);
+  presets lock only the English ones.
+- **The clip is the line plus a second before (15b)**, stopping at the
+  next mark of any line, so a chorus repeated later doesn't run on.
+  Slower is playbackRate 0.75, kept for the session's player.
+- **No translation (19a, 20a):** `hear2en` is an English type, so
+  `allowedBy` drops it, and `heardInTurn` then lets `hear2line` lead. A
+  deck reached only by No translation courses publishes pasted text with
+  no meanings. The cost: if such a deck is later added to a translated
+  course, its lines have no meanings to show.
+
+## A song is one row in its module, its words found by matching (0.850)
+
+A module holding a song listed every card the paste made, so a teacher saw
+dozens of cards they had not asked for. Two changes, both the owner's
+choice. First, a song's words start left out of the paste, and the teacher
+puts back the few worth a card; a text without a song keeps all its words
+in, because a reading text is taught word by word. Second, the module's
+list folds a song with its line cards and the word cards sung in it.
+
+The members are worked out each time from what is in the module, not
+stored: the line cards are the ones the text's lines were made from, and
+the words are those the line matcher finds in its lines (any card that is
+not a text or a line). Storing the links would need a migration and would
+go stale when a teacher edits a line. The cost is that a word already in
+the module for another reason, if it is sung in the song, is listed inside
+the song's row; and a word sung in two songs goes with the first.
+
+The list is folded only while no search and no filter is set, so a
+teacher looking for a card always finds it where it is.

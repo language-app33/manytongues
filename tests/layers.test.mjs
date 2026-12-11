@@ -950,7 +950,8 @@ test("a teacher's card tile leads with the meaning and says its status quietly (
     "a missing recording is not said in red");
   /* And both lists of tiles use it: the Cards tab's and a module's own. */
   const spaces = readFileSync(new URL("../src/spaces.tsx", import.meta.url), "utf8");
-  assert.equal((spaces.match(/\{statusNote\(c\)\}|meta=\{statusNote\(it\)\}/g) || []).length, 2,
+  /* A module's song tile adds its count after the status (0.850). */
+  assert.equal((spaces.match(/\{statusNote\(c\)\}|meta=\{count \? <>\{statusNote\(it\)\}\{count\}<\/> : statusNote\(it\)\}/g) || []).length, 2,
     "a list of tiles does not use statusNote");
   assert.doesNotMatch(spaces, /className="at-statusbadge">\{statusWords\(/,
     "a tile still draws its status as the outlined label");

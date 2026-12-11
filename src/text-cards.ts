@@ -21,7 +21,7 @@ import { plainWordOf } from "./languages.ts";
 import { looseWordKey } from "./meanings.ts";
 import { blankRow, rowToCard } from "./add-cards.ts";
 import type { Song } from "./song.ts";
-import { cleanMarks } from "./song.ts";
+import { cleanMarks, songOf } from "./song.ts";
 
 /** What the server keeps per text. */
 export const MAX_TEXT_LINES = 12;
@@ -33,7 +33,9 @@ export const MAX_TEXT_CHARS = 6000;
 /** `at`: when the line is sung, in seconds into the text's song, where the
     teacher timed it (0.844); absent is not timed. */
 export type DraftLine = { id: string; ar: string; en: string; lat: string; times: number; holes: number[]; saved?: string; at?: number[] };
-export type DraftWord = { id: string; ar: string; seen: string; en: string; lat: string; count: number; off: boolean; saved?: string };
+/** `chosen`: the teacher put the word in or left it out by hand, which a
+    song added or taken away (0.850) does not undo. */
+export type DraftWord = { id: string; ar: string; seen: string; en: string; lat: string; count: number; off: boolean; saved?: string; chosen?: boolean };
 export type TextDraft = { name: string; raw: string; lines: DraftLine[]; words: DraftWord[]; texts?: string[]; song?: Song };
 
 let made = 0;
@@ -242,7 +244,8 @@ export function rewords(draft: TextDraft, cards: any[], lang: Lang): TextDraft {
   }
   const words = fresh.map((w) => {
     const old = was.get(looseWordKey(w.ar)) || seen.get(looseWordKey(w.seen));
-    if (!old) return w;
+    /* A word new to a song is left out until the teacher puts it in (0.850). */
+    if (!old) return draft.song ? { ...w, off: true } : w;
     return {
       ...w,
       id: old.id,
@@ -250,10 +253,61 @@ export function rewords(draft: TextDraft, cards: any[], lang: Lang): TextDraft {
       en: old.en,
       lat: old.lat,
       off: old.off,
+      ...(old.chosen ? { chosen: true } : {}),
       ...(old.saved ? { saved: old.saved } : {}),
     };
   });
   return { ...draft, words };
+}
+
+/*
+ * The text with a song, or with none (0.850, the owner's 22a). A song is
+ * one piece: its words do not become cards unless the teacher puts them
+ * in, so adding a song leaves out every word the teacher has not chosen,
+ * and taking it away brings them back. Another song, or none, takes the
+ * old one's timing with it (0.844).
+ */
+export function withSong(draft: TextDraft, song: Song | null): TextDraft {
+  const { song: _old, ...rest } = draft;
+  const lines = draft.lines.map(({ at: _gone, ...l }) => l);
+  const words = draft.words.map((w) => (w.chosen ? w : { ...w, off: !!song }));
+  return song ? { ...rest, lines, words, song } : { ...rest, lines, words };
+}
+
+/*
+ * A module's songs, each with the cards that are its own there (0.850, the
+ * owner's 23a): the sentence cards its lines were picked from, and the
+ * module's word cards sung in it. So the module's list can show a song as
+ * one row. A card goes with the first song that has it, and a text is never
+ * another text's.
+ */
+export function songGroups(cards: any[], langOf: (card: any) => Lang | undefined): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const here = new Map<string, any>();
+  for (const c of cards || []) if (c && c.id) here.set(String(c.id), c);
+  const taken = new Set<string>();
+  const isText = (c: any) => c && Array.isArray(c.lines) && c.sceneKind === "text";
+  for (const c of cards || []) {
+    if (!isText(c) || !songOf(c)) continue;
+    const lang = langOf(c);
+    const own: string[] = [];
+    const add = (id: string) => {
+      if (!id || id === c.id || taken.has(id) || !here.has(id) || isText(here.get(id))) return;
+      taken.add(id);
+      own.push(id);
+    };
+    for (const line of c.lines) add(String(line.from || ""));
+    if (lang) {
+      /* Every card carries a list of lines, most of them empty: only a
+         text is left out, and a line card is never a word. */
+      const words = (cards || []).filter((w: any) => w && !isText(w) && w.sentence !== true && !taken.has(String(w.id)));
+      for (const line of c.lines) {
+        for (const hit of sentenceWords(String(line.ar || ""), words, lang).hits) add(String(hit.card.id));
+      }
+    }
+    out.set(String(c.id), own);
+  }
+  return out;
 }
 
 const join = (a: string, b: string): string => [a, b].map((s) => String(s || "").trim()).filter(Boolean).join(" ");
@@ -316,9 +370,14 @@ export function needs(draft: TextDraft, lang: Lang): { noMeaningLines: number; n
   };
 }
 
-/** A name, a line, and a meaning for every line and every word kept. Long lines only warn. */
-export function canPublish(draft: TextDraft, lang: Lang): boolean {
+/**
+ * A name, a line, and a meaning for every line and every word kept. Long
+ * lines only warn. For a course without translation the meanings are
+ * optional (0.848, the owner's 20a): no learner there is shown them.
+ */
+export function canPublish(draft: TextDraft, lang: Lang, meaningsOptional = false): boolean {
   if (!draft || !String(draft.name || "").trim() || !draft.lines.length) return false;
+  if (meaningsOptional) return true;
   const n = needs(draft, lang);
   return n.noMeaningLines === 0 && n.noMeaningWords === 0;
 }

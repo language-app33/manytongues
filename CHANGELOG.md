@@ -8,6 +8,88 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.850 — 11 December 2026
+
+**A song is one thing in its module.**
+
+For teachers:
+
+- Pasting a song no longer makes a card of every word in it. Once the
+  song's recording is added, its words start left out; tap + beside the
+  few worth practising on their own. A text without a song is unchanged:
+  its new words are all in, as before.
+- In a module's cards, a song is one row, saying how many lines and words
+  are in it ("6 lines · 18 words"). Tap it to see them; "All cards" goes
+  back. While a search or a filter is on, every card is listed as before.
+- A word already in the module that is sung in the song is now listed
+  inside the song's row.
+- Word cards already made from a song are not removed by the app. To take
+  them out, select them on the module's Cards tab and choose "Remove from
+  this module"; they stay in the space.
+
+## 0.849 — 10 December 2026
+
+**Listening to a song, line by line.**
+
+For learners:
+
+- A song's lines now come with listening questions. Each plays the line
+  (with a second before it, so it isn't cut off), and offers Again and
+  Slower. They climb from easiest to hardest: choose what the line means,
+  then choose which line you heard, then put its words in order, then
+  write it.
+- A line's listening questions start once its meaning has been learnt, so
+  the song is understood before it is heard closely. Learners already
+  past a song's lines get them on those lines too.
+- Lines that aren't timed in the song get no listening questions.
+
+For teachers:
+
+- Each of the four kinds has its own switch under the course's
+  exercises (Custom), all on to begin with.
+- In a course set to No translation, the "what does it mean" kind is left
+  out and the climb starts at "which line did you hear".
+- The song editor says when some lines aren't timed, since those lines get
+  no listening questions.
+- Pasting a text into a deck used only by No translation courses no longer
+  waits for meanings: they are optional there, and the text publishes
+  without them.
+
+## 0.848 — 10 December 2026
+
+**Share a module with one student, by a private link.**
+
+For teachers:
+
+- A deck's or unit's three dots have "Share with a student". It lists the
+  students on your courses that have it, each with a Share button that
+  sends your phone's share sheet a short message and that student's own
+  link. Students you have shared with are ticked until you leave.
+- Someone who runs a space, or is in more than one space, has no link and
+  says why under their name.
+- A unit not yet published in your courses says to publish it first.
+- Space admins and the super admin can use it too. Nothing new about
+  progress is shown: what the student practices is kept on their account
+  as always.
+
+For learners:
+
+- A link from your teacher signs you in and opens that module's page. On
+  a phone signed in as someone else, it asks before switching.
+- A deck's page now has "Practice this module", from the link and from
+  Progress alike.
+- A unit your teacher sent can be practiced even if you have not reached
+  it yet. It stays locked on your path.
+
+To check by hand, on beta:
+
+- Share to a real student from a real phone through a real messaging app,
+  and see the message arrive as one paragraph with the link on its own
+  line.
+- Open the link on a phone that has never signed in.
+- Open it on a phone signed in as someone else, and see it ask before
+  switching.
+
 ## 0.847 — 10 December 2026
 
 **Timing a song on a screen of its own, and fewer words from a song.**

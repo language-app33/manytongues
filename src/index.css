@@ -4527,6 +4527,15 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-songlinesaid, .at-songlinemeant { margin:0; color: var(--text-soft); font-size: var(--fs-sm); font-family: var(--ui); }
 /* A chorus written once and sung more: "×3" at the end of its line (0.847). */
 .at-songlinetop { display:flex; align-items:baseline; gap: var(--s2); }
+/* One line of a song heard for a question (0.848): play larger, Again and
+   Slower beside it; Slower stays lit while on. A heard line's words put
+   back in order: what has been put, in the line's direction, over the
+   tiles they come from. */
+.at-lineclip .at-songplay { min-width:56px; min-height:56px; }
+.at-song .at-songskip.on { border-color: var(--jade); color: var(--jade); }
+.at-wordorder { display:flex; flex-direction:column; gap: var(--s3); align-items:stretch; }
+.at-wordorderline { margin:0; min-height:48px; padding: var(--s2) var(--s3); font-size:22px; line-height:1.6;
+  border-bottom:3px solid var(--muted); border-radius:6px; background: var(--raised); overflow-wrap:anywhere; }
 .at-songlinetimes { flex-shrink:0; margin-inline-start:auto; font-family: var(--ui); font-size:13px; font-weight:800; color: var(--muted); }
 .at-songlinemeant { color: var(--muted); }
 .at-songline.tappable { cursor:pointer; }

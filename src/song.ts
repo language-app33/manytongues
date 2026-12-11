@@ -129,3 +129,18 @@ export function songStops(marks: number[], t: number): SongStops {
   };
 }
 
+
+/* One line of a timed song as a question plays it (0.848, the owner's
+   15b): from a second before the line's first mark to the next mark of
+   any line after it, or to the end. null for a line with no mark. */
+export function lineClip(lines: readonly { at?: unknown }[], index: number): { from: number; to: number | null } | null {
+  const line = (lines || [])[index];
+  const own = cleanMarks(line && line.at);
+  if (!own.length) return null;
+  const start = own[0];
+  const later = (lines || [])
+    .flatMap((l) => cleanMarks(l && l.at))
+    .filter((m) => m > start + 0.05)
+    .sort((a, b) => a - b);
+  return { from: Math.max(0, tenth(start - 1)), to: later.length ? later[0] : null };
+}

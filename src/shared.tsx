@@ -1995,6 +1995,8 @@ export type SongPlayer = {
   skip: (d: number) => void;
   /** Go to t and play from there, fetching first if need be (0.845). */
   playFrom: (t: number) => void;
+  /** Play at this speed, 1 being as recorded (0.848). */
+  setRate: (r: number) => void;
 };
 
 export function useSong(
@@ -2010,6 +2012,7 @@ export function useSong(
   const url = useRef("");
   /* Where the next fetch starts, when a line asked for it (0.845). */
   const startAt = useRef<number | null>(null);
+  const rate = useRef(1);
   const clip = song ? song.clip : "";
   const from = opts && opts.from && opts.from > 0 ? opts.from : 0;
   const secs = length > 0 ? length : song ? song.secs : 0;
@@ -2052,6 +2055,7 @@ export function useSong(
     audio.current = el;
     url.current = src;
     el.preload = "auto";
+    el.playbackRate = rate.current;
     el.addEventListener("timeupdate", () => setTime(el.currentTime || 0));
     el.addEventListener("playing", () => setState("playing"));
     el.addEventListener("pause", () => setState((v) => (v === "missing" ? v : "paused")));
@@ -2111,7 +2115,11 @@ export function useSong(
     seek(t);
     if (el.paused) el.play().catch(() => setState("paused"));
   };
-  return { state, time, secs, loaded, toggle, seek, skip: (d: number) => seek(time + d), playFrom };
+  const setRate = (r: number) => {
+    rate.current = r > 0 ? r : 1;
+    if (audio.current) audio.current.playbackRate = rate.current;
+  };
+  return { state, time, secs, loaded, toggle, seek, skip: (d: number) => seek(time + d), playFrom, setRate };
 }
 
 

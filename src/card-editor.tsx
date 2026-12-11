@@ -11662,6 +11662,15 @@ export function SongField({ song, onSong, timing, lang }: {
               {timedCount ? `${timedCount} of ${timing.lines.length} lines timed` : "Not timed"}
             </p>
           )}
+          {/* What timing buys (0.848, the owner's 16a): a line is heard on
+              its own for a listening question only once it is timed. */}
+          {timing && !locked && timedCount < timing.lines.length && (
+            <Help data-el="song-untimed-note">
+              {timedCount
+                ? "Lines that aren't timed get no listening questions. Time them to give learners some."
+                : "Time the lines to give learners listening questions."}
+            </Help>
+          )}
           {!locked && (
             <div className="at-row">
               {timing && (

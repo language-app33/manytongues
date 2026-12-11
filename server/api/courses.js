@@ -5117,6 +5117,48 @@ async function handle(req) {
     }
 
     /*
+     * Sharing a module with a student (0.848): the students who have it,
+     * each with their own sign-in code, for a link that signs that one
+     * student in and opens the module. Teachers are sent their students'
+     * codes here and only here, and only for students on a course they
+     * teach that carries the module (the owner's decision, December 2026).
+     * Nobody who runs a space or is in more than one has a link, for the
+     * reason space admins are never sent one for them. POST, so the answer
+     * is never cached by ETag; nothing here is logged.
+     */
+    if (action === "module-share") {
+      const module = await readModule(store, String(body.moduleId || ""));
+      if (!module) return json({ error: "no-deck" }, 404);
+      if (module.personal) return json({ error: "personal" }, 400);
+      const courses = (await everyCourse(store)).filter(
+        (c) => orgOf(c) === acting && (c.decks || []).includes(module.id)
+      );
+      if (!iManage && !courses.some((c) => isTeacher(c, mine))) return json({ error: "not-teaching" }, 403);
+      const shown = iManage ? courses : courses.filter((c) => isTeacher(c, mine));
+      const reaching = shown.filter((c) => module.unit !== true || isLiveIn(c, module.id));
+      const handles = [...new Set(reaching.flatMap((c) => c.students || []))].filter((h) => h && h !== mine);
+      const accounts = (await readManyJson(store, handles.map((h) => K.user(h)))).filter(
+        (u) => u && !suspensionIn(u, acting)
+      );
+      const judge = await keyOnlyJudge(store);
+      const why = (/** @type {any} */ u) => (judge(u) ? "runs-space" : memberOf(u).length > 1 ? "many-spaces" : "");
+      const links = await ensureLinks(store, accounts.filter((u) => !why(u)));
+      const students = accounts
+        .map((u) => {
+          const linkKey = why(u) ? "" : links.get(u.handle) || "";
+          return {
+            handle: u.handle,
+            name: String(u.displayName || u.handle),
+            linkKey,
+            why: why(u) || (linkKey ? "" : "no-links"),
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const draft = module.unit === true && shown.length > 0 && reaching.length === 0;
+      return json({ ok: true, slug: (actingOrgDoc && actingOrgDoc.slug) || "", draft, students });
+    }
+
+    /*
      * Locking a deck: its cards stay exactly the ones it has until it is
      * unlocked. Anyone who may change the deck may lock or unlock it.
      * What the cards say is not locked — only which cards are in it.

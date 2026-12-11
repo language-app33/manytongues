@@ -37,6 +37,7 @@ import type { Item, Line } from "./types.ts";
 import { PICK_OPTIONS, optionsFor, shuffledBy } from "./chance.ts";
 import { leadOf } from "./cards.ts";
 import { splitAlternatives } from "./answers.ts";
+import { cleanMarks, songOf } from "./song.ts";
 
 /* A card, a line of one, or the half-written draft in an editor.
    Deliberately open: the same questions are asked of all three, and only
@@ -879,6 +880,19 @@ export function dialogNeedMet(need: string, scene: Placed | null, unit: Record<s
   /* A sentence with its meaning, which a text has as much as a
      conversation. */
   if (need === "meant") return isDialog(card) && meantLines(card).some((at) => one === null || at === one);
+  /* A line of a text's song that its teacher timed, to be heard on its own
+     (0.848): a song, a mark on the line, and another line of the song to
+     tell it from. Untimed, nothing is asked (the owner's 16a). */
+  if (need === "sung") {
+    if (!isText(card) || !songOf(card)) return false;
+    const lines = linesOf(card);
+    if (lines.filter((l) => String(l.ar || "").trim()).length < 2) return false;
+    return lines.some((l, i) => (one === null || i === one) && String(l.ar || "").trim() && cleanMarks(l.at).length > 0);
+  }
+  /* Three words or more, to be put back in order from tiles (0.848). */
+  if (need === "wordy") {
+    return isText(card) && linesOf(card).some((l, i) => (one === null || i === one) && wordsOfLine(String(l.ar || "")).length >= 3);
+  }
   /* Words its teacher chose to hide, asked of a text as a whole (0.841). */
   if (need === "holes") return isText(card) && one === null && holesOf(card).length > 0;
   /* A text is asked as a whole and nothing else: a line of prose has no
@@ -898,7 +912,12 @@ export function dialogNeedMet(need: string, scene: Placed | null, unit: Record<s
   return false;
 }
 
-export const DIALOG_NEEDS: string[] = ["dialog", "line", "reply", "choices", "order", "part", "gap", "meant", "holes"];
+export const DIALOG_NEEDS: string[] = ["dialog", "line", "reply", "choices", "order", "part", "gap", "meant", "holes", "sung", "wordy"];
+
+/* A line's words as the tiles a heard line is put back from (0.848): split
+   on spaces, each keeping whatever stuck to it, so put back in order they
+   are the line again. */
+export const wordsOfLine = (ar: string): string[] => String(ar || "").trim().split(/\s+/).filter(Boolean);
 
 /*
  * What a unit is, as far as the exercise table is concerned.

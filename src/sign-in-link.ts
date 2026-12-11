@@ -41,3 +41,22 @@ export function keyFromLink(text: string): string {
 export function courseInviteLink(origin: string, slug: string, code: string): string {
   return `${origin}/${slug || "main"}?join=${encodeURIComponent(code)}`;
 }
+
+/*
+ * A module shared with one student (0.848): their sign-in link with the
+ * module's id in `?module=`. Opening it signs them in, as the link alone
+ * does, and then opens that module's page.
+ */
+export function moduleShareLink(origin: string, slug: string, moduleId: string, code: string): string {
+  return `${origin}/${slug || "main"}?module=${encodeURIComponent(moduleId)}#key=${code}`;
+}
+
+/** The module named in an address's `?…` part, or "" when there is none or it is not an id. */
+export function moduleFromSearch(search: string): string {
+  try {
+    const id = new URLSearchParams(search || "").get("module") || "";
+    return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : "";
+  } catch (e) {
+    return "";
+  }
+}

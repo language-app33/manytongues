@@ -30,7 +30,7 @@ import type {
    to: dialogs.ts knows nothing about languages, so there is no cycle. It
    holds the shape of a scene, which marking a part and an ordering both
    have to read. */
-import { DIALOG_KIND, ORDER_SEP, SELF_ALL, isDialog, linesOf, orderIsRight, partAnswers, yourLines } from "./dialogs.ts";
+import { DIALOG_KIND, ORDER_SEP, SELF_ALL, isDialog, linesOf, orderIsRight, partAnswers, wordsOfLine, yourLines } from "./dialogs.ts";
 import { ALT_SEP, UNCOUNTABLE, answersOf, meaningsOf, splitAlternatives } from "./answers.ts";
 import { leadOf, subFormsOf, wordOf } from "./cards.ts";
 /* And what a row is, for the one rule below that reads one: verbs.ts
@@ -136,6 +136,13 @@ export const TYPES = [
   /* and a sentence of a scene with its meaning: the meaning chosen, then
      the sentence chosen from its meaning. Levels 1 and 2. */
   "sen2en", "en2sen",
+  /* and one line of a text's song, heard with its words hidden (0.848,
+     the owner's 13 and 18a): what it means, which line it was, its words
+     put in order, then typed. Levels 2, 2, 3 and 4, so none comes before
+     the line's meaning has been learnt (14a); the two on level 2 are also
+     taken in turn — see HEARD_CHAIN. Only where the teacher timed the
+     lines (16a). */
+  "hear2en", "hear2line", "hear2order", "hear2ar",
   /* and a whole text with the words its teacher chose to hide: put back
      from tiles, then typed. Levels 2 and 4, once its sentences are learnt
      (0.841). */
@@ -1296,6 +1303,77 @@ export const EX: Record<string, ExerciseSpec> = {
     bySentence: true,
   },
   /*
+   * One line of a text's song, heard with its words hidden (0.848, the
+   * owner's 12 to 20). The line plays from a second before its mark to
+   * the next line's (15b), and the learner shows they caught it, four ways
+   * from easiest: what it means, which of the song's lines it was, its
+   * words put in order from tiles, and typed. Asked of each sentence in
+   * its own right, as the sentence questions above are, and only of a line
+   * the teacher timed. In a course without translation the first is left
+   * out, as every exercise using English is, and the climb starts at the
+   * second (19a).
+   */
+  hear2en: {
+    level: 2,
+    instruction: "What does this line mean?",
+    label: "Song line heard → choose its meaning",
+    short: "Hear→M",
+    needs: ["dialog", "sung", "meant"],
+    dialog: "card",
+    question: "What does this line mean?",
+    placeholder: "",
+    promptField: "sungLine",
+    answerField: "en",
+    answerMode: "choice",
+    picks: "meaning",
+    gentle: true,
+    bySentence: true,
+  },
+  hear2line: {
+    level: 2,
+    instruction: "Which line did you hear?",
+    label: "Song line heard → choose the line",
+    short: "Hear→L",
+    needs: ["dialog", "sung"],
+    dialog: "card",
+    question: "Which line did you hear?",
+    placeholder: "",
+    promptField: "sungLine",
+    answerField: "ar",
+    answerMode: "choice",
+    picks: "sentence",
+    gentle: true,
+    bySentence: true,
+  },
+  hear2order: {
+    level: 3,
+    instruction: "Put the words in the order you heard",
+    label: "Song line heard → put its words in order",
+    short: "Hear→O",
+    needs: ["dialog", "sung", "wordy"],
+    dialog: "card",
+    question: "Put the words in the order you heard",
+    placeholder: "",
+    promptField: "sungLine",
+    answerField: "ar",
+    answerMode: "words",
+    bySentence: true,
+  },
+  hear2ar: {
+    level: 4,
+    instruction: "Write what you heard",
+    label: "Song line heard → write it",
+    short: "Hear→{S}",
+    needs: ["dialog", "sung"],
+    dialog: "card",
+    question: "Write what you heard",
+    placeholder: "",
+    promptField: "sungLine",
+    answerField: "ar",
+    answerMode: "ar",
+    bySentence: true,
+  },
+  /*
    * The whole text with holes (0.841, the owner's 9b stage three, 17d and
    * 18a): the words its teacher tapped are taken out, and put back — from
    * tiles first, a third of them, then two thirds, then all; typed last.
@@ -2291,6 +2369,8 @@ export function needLabel(need: string, lang: Partial<Lang>) {
     part: "a part to play",
     gap: "a word of three letters or more",
     meant: "a sentence with its meaning",
+    sung: "a song with this line timed",
+    wordy: "a line of three words or more",
     examples: "an example on the verb card",
   };
   return names[need] || need;
@@ -5503,6 +5583,14 @@ export function checkAnswer(typed: string, item: Record<string, any>, key: strin
     }
     return allRight ? { ok: true, reason: "exact" } : best;
   }
+  /* A heard line's words put back in order from tiles (0.848): the tiles
+     are the line's own words, so each must be the word itself, in place. */
+  if (mode === "words") {
+    const want = wordsOfLine(String((item && item.ar) || ""));
+    const said = String(typed || "").split(ORDER_SEP).map((w) => w.trim());
+    const right = want.length > 0 && said.length === want.length && want.every((w, i) => said[i] === w);
+    return right ? { ok: true, reason: "exact" } : { ok: false, reason: "wrong" };
+  }
   /*
    * The whole text with holes (0.841): one answer per hole, in reading
    * order, joined as a scene's order is. From tiles, each must be the word
@@ -5868,6 +5956,27 @@ export const EASY_TYPES = TYPES.filter((t) => EX[t].gentle);
    a form only once everything below it has reached the level's bar; the
    table here only says which level is which. Anything unknown is treated as
    the bottom level, so a stored session naming a retired type still resolves. */
+/*
+ * The listening questions on one line of a song, easiest first (0.848, the
+ * owner's 18a): each opens once the one before it, where the line has it,
+ * has been answered right twice running. The ladder already keeps the
+ * levels apart; this also keeps the two on level 2 in turn.
+ */
+export const HEARD_CHAIN = ["hear2en", "hear2line", "hear2order", "hear2ar"];
+export function heardInTurn(
+  open: string[],
+  all: string[],
+  isSolid: (key: string) => boolean,
+): string[] {
+  return open.filter((k) => {
+    const at = HEARD_CHAIN.indexOf(typeOf(k));
+    if (at <= 0) return true;
+    return all
+      .filter((o) => { const i = HEARD_CHAIN.indexOf(typeOf(o)); return i >= 0 && i < at; })
+      .every(isSolid);
+  });
+}
+
 export const levelOf = (key: string): number => {
   const spec = EX[typeOf(key)];
   return (spec && spec.level) || 1;

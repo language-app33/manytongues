@@ -411,6 +411,9 @@ export const cardToSpace = (cardId: string, moduleId: string, move = false) =>
 export const renameModule = (moduleId: string, title: string) => call("rename-deck", { body: { deckId: moduleId, title } });
 export const deleteModule = (moduleId: string) => call("delete-deck", { body: { deckId: moduleId } });
 /* A locked deck keeps the cards it has: nothing added, nothing taken out. */
+/* The students who have a module, each with their own sign-in code for a
+   link to it (0.848). Held on the screen only: it carries sign-in codes. */
+export const moduleShare = (moduleId: string) => call("module-share", { body: { moduleId } });
 export const lockModule = (moduleId: string, locked: boolean) => call("lock-deck", { body: { deckId: moduleId, locked } });
 /* Which parts of the teacher's numbers a deck holds, by range id; the
    whole list each time. */
@@ -784,6 +787,7 @@ export function explain(err: unknown): string {
       "not-reportable": "That's your own card. You can change it in My space.",
       "personal-deck": "A deck in My space can't go on a course. Copy it to the space first.",
       "personal-set": "A deck in My space can't be a personal set. Copy it to the space first.",
+      "personal": "That module is in My space and cannot be shared.",
       "sets-off": "Personal sets aren't switched on in this space.",
       "personal-card": "A card in My space can't go in a module of the space. Copy its deck to the space first.",
       "confirm-name": "Type the space's name exactly to confirm.",

@@ -1324,6 +1324,10 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
   font-family: var(--ui); font-size:14px; font-weight:700; }
 .at-invitecode > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .at-invitecode .at-invitecopy { flex:0 0 auto; width:44px; }
+/* Share with a student (0.848): what stands at a row's right, Share or
+   the words in its place, kept on one line beside the name. */
+.at-sharemod-end { display:flex; align-items:center; gap:8px; flex:none; margin-left:auto; white-space:nowrap; }
+.at-sharemod-note { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--muted); }
 /* First steps on Teaching's Home (0.789): a count with Hide at its
    right, then four rows in a box, done ones ticked in jade and muted. */
 .at-firststeps { margin-bottom:22px; }
@@ -1412,3 +1416,10 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
    and a line's times sit close under it, with more room before the next. */
 .at-songtimingscreen .at-songtimingbar { background: var(--bg); margin-inline: calc(-1 * var(--s1)); padding-inline: var(--s1); padding-bottom: var(--s3); }
 .at-songtimingscreen .at-timelines { gap: var(--s4); }
+/* A song folded in a module's list (0.850): how many lines and words are
+   inside it, under its status; and, once it is open, its name and the way
+   back to every card. */
+.at-songcount { display:block; font-size:12px; font-weight:700; color: var(--jade); }
+.at-songopen { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  padding:8px 10px; margin-bottom:10px; border-radius: var(--r-sm); background: var(--jade-bg); }
+.at-songopenname { font-weight:800; min-width:0; overflow-wrap:anywhere; }

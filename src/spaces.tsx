@@ -9,7 +9,7 @@ import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord,
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
-import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, splitLine, textCard, wordCard } from "./text-cards.ts";
+import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, songGroups, splitLine, textCard, withSong, wordCard } from "./text-cards.ts";
 import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { longSentenceOf, wordCount } from "./sentence-words.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
@@ -18,7 +18,7 @@ import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-step
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
-import { courseInviteLink, keyFromLink, signInLink } from "./sign-in-link.ts";
+import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
 import { cardMatches } from "./search.ts";
@@ -246,6 +246,8 @@ export interface OnboardingPlace {
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
   linkReady?: boolean;
+  /** Told when the link did not sign anyone in (0.848), so what it was to open is dropped. */
+  onLinkFailed?: () => void;
   /** Said once at the top: a closed space, a suspended account. */
   notice?: string;
 }
@@ -332,6 +334,7 @@ export function Onboarding({ onDone, place = {} }: {
       if (reach.caught(e, () => signIn(given, viaLink))) return;
       const why = String(e && (e as Error).message);
       if (viaLink) setStep("existing");
+      if (viaLink && place.onLinkFailed) place.onLinkFailed();
       setError(
         viaLink && why === "bad-key"
           ? "This sign-in link no longer works. Ask your teacher or your space's admin for a new one, or type your sign-in key."
@@ -7664,18 +7667,21 @@ function AddedPicture({ hash }: { hash: string }) {
  * words are worked out again whenever a line's words change, keeping what
  * was typed for a word still there (see rewords).
  */
-function TextCheck({ draft, onDraft, lang, cards, modules }: {
+function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = false }: {
   draft: TextDraft;
   onDraft: (next: TextDraft) => void;
   lang: Lang;
   cards: Card[];
   modules: Module[];
+  /** For a course without translation (0.848): meanings may be left out. */
+  meaningsOptional?: boolean;
 }) {
   const [splitting, setSplitting] = useState<number | null>(null);
   const [waved, setWaved] = useState<Record<string, string[]>>({});
   const script = { lang: lang.id, dir: "auto" as const, style: { fontFamily: lang.fontStack, ...scriptVars(lang) } };
   const need = needs(draft, lang);
-  const missing = need.noMeaningLines + need.noMeaningWords;
+  const missing = meaningsOptional ? 0 : need.noMeaningLines + need.noMeaningWords;
+  const meaningHint = meaningsOptional ? "What it means (optional)" : "What it means";
   const parts = partsOf(draft.lines).length;
   const kept = draft.words.filter((w) => !w.off);
   const hidden = draft.lines.reduce((n, l) => n + l.holes.length, 0);
@@ -7718,6 +7724,9 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
           )}
         </div>
       )}
+      {meaningsOptional && (
+        <Help data-el="text-meanings-optional">This course is set to No translation, so meanings are optional. Learners never see them.</Help>
+      )}
       {parts > 1 && (
         <Help data-el="text-parts">{`This text is long, so it will be saved as ${parts} texts of up to ${MAX_TEXT_LINES} lines each, in order.`}</Help>
       )}
@@ -7754,7 +7763,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                   ]}
                 />
               </div>
-              <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What line ${i + 1} means`}
+              <input className="at-input at-addpart" lang="en" dir="auto" placeholder={meaningHint} aria-label={`What line ${i + 1} means`}
                 value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} />
               <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of line ${i + 1}`}
                 value={l.lat} onChange={(e) => setLine(i, { lat: e.target.value })} />
@@ -7769,11 +7778,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
         song={draft.song || null}
         lang={lang}
         /* Another song, or none: the old one's timing goes with it (0.844). */
-        onSong={(song) => {
-          const { song: _old, ...rest } = draft;
-          const lines = draft.lines.map(({ at: _gone, ...l }) => l);
-          onDraft(song ? { ...rest, lines, song } : { ...rest, lines });
-        }}
+        onSong={(song) => onDraft(withSong(draft, song))}
         timing={{
           lines: draft.lines.map((l) => ({ id: l.id, text: l.ar, at: l.at || [] })),
           onMarks: (marks) => onDraft({
@@ -7786,7 +7791,13 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
       <h3 className="at-eyebrow at-mt5">{`New words · ${kept.length}`}</h3>
       {draft.words.length ? (
         <>
-          <Help>These had no card. Each becomes a word card.</Help>
+          {draft.song ? (
+            /* A song is one piece (0.850, the owner's 22a): its words are
+               left out until the teacher puts one in. */
+            <Help data-el="text-words-song">A song is learnt line by line, so its words don't become cards. Add the few worth practising on their own.</Help>
+          ) : (
+            <Help>These had no card. Each becomes a word card.</Help>
+          )}
           <div className="at-textwords">
             {draft.words.map((w) => {
               const like = (alikeOf[w.id] || []).filter((c) => !(waved[w.id] || []).includes(c.id));
@@ -7795,8 +7806,9 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                   <div className="at-addtop">
                     <input className="at-input at-addword" {...script} value={w.ar} aria-label={`New word ${w.seen}`} autoComplete="off"
                       disabled={w.off} onChange={(e) => setWord(w.id, { ar: e.target.value })} />
-                    <IconButton icon={w.off ? "add" : "remove"} label={w.off ? "Bring this word back" : "Leave this word out"}
-                      className="at-addremove" onClick={() => setWord(w.id, { off: !w.off })} />
+                    <IconButton icon={w.off ? "add" : "remove"}
+                      label={draft.song ? (w.off ? "Make a card of this word" : "Don't make a card of this word") : w.off ? "Bring this word back" : "Leave this word out"}
+                      className="at-addremove" onClick={() => setWord(w.id, { off: !w.off, chosen: true })} />
                   </div>
                   {!w.off && w.ar !== w.seen && (
                     <div className="at-textseen">
@@ -7806,7 +7818,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules }: {
                   )}
                   {!w.off && (
                     <>
-                      <input className="at-input at-addpart" lang="en" dir="auto" placeholder="What it means" aria-label={`What ${w.ar || w.seen} means`}
+                      <input className="at-input at-addpart" lang="en" dir="auto" placeholder={meaningHint} aria-label={`What ${w.ar || w.seen} means`}
                         value={w.en} onChange={(e) => setWord(w.id, { en: e.target.value })} />
                       <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of ${w.ar || w.seen}`}
                         value={w.lat} onChange={(e) => setWord(w.id, { lat: e.target.value })} />
@@ -7848,8 +7860,10 @@ export type AddCardsResult = { saved: string[]; error?: string };
 export type TextSaveResult = { draft: TextDraft; error?: string };
 export type SavePlan = { title: string; drafts: boolean; progress: (done: number, total: number) => void };
 
-export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText }: {
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText, meaningsOptional = false }: {
   lang: Lang;
+  /** Every course the cards go to is set to No translation (0.848): a text's meanings may be left out. */
+  meaningsOptional?: boolean;
   handle: string;
   /** The teacher's cards, for the note that a word looks like one they have (0.839). */
   cards?: Card[];
@@ -8147,7 +8161,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   ) : null;
 
   if (checking && mode === "text" && draft) {
-    const ok = canPublish({ ...draft, name }, lang);
+    const ok = canPublish({ ...draft, name }, lang, meaningsOptional);
     return (
       <Screen title="Check your text" onBack={() => setChecking(false)} backLabel="Back to the text" className="at-addcards"
         footer={
@@ -8163,7 +8177,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
         }>
         <div data-el="text-check">
           <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
-          <TextCheck draft={draft} onDraft={setDraft} lang={lang} cards={mine} modules={modules} />
+          <TextCheck draft={draft} onDraft={setDraft} lang={lang} cards={mine} modules={modules} meaningsOptional={meaningsOptional} />
         </div>
       </Screen>
     );
@@ -8501,6 +8515,103 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
   );
 }
 
+/* ------------------------------------------------------------------
+   Share a module with a student (0.848)
+
+   The students who have this module, each with a Share button that hands
+   the phone's share sheet a message and that student's own link: it signs
+   them in and opens the module's page. The answer carries sign-in codes,
+   so it lives in this screen's state alone and is never kept anywhere.
+   ------------------------------------------------------------------ */
+type ShareRow = { handle: string; name: string; linkKey: string; why: string };
+const SHARE_WHY: Record<string, string> = {
+  "runs-space": "Runs this space, so signs in with a key and has no link.",
+  "many-spaces": "Is in another space too. A link would open that one as well, so there is none.",
+  "no-links": "Sign-in links are not set up on this site.",
+};
+function ShareModule({ module, onClose }: { module: Module; onClose: () => void }) {
+  const copy = useCopy();
+  const [answer, setAnswer] = useState<{ slug: string; draft: boolean; students: ShareRow[] } | null>(null);
+  const [failed, setFailed] = useState("");
+  const [shared, setShared] = useState<Set<string>>(() => new Set());
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed("");
+    API.moduleShare(String(module.id)).then(
+      (r: any) => {
+        if (!live) return;
+        setAnswer({ slug: String(r.slug || ""), draft: !!r.draft, students: Array.isArray(r.students) ? r.students : [] });
+      },
+      (e: unknown) => { if (live) setFailed(API.explain(e)); },
+    );
+    return () => { live = false; };
+  }, [module.id, tries]);
+  const share = async (row: ShareRow) => {
+    if (!answer) return;
+    const link = moduleShareLink(typeof window === "undefined" ? "" : window.location.origin, answer.slug, String(module.id), row.linkKey);
+    const message = `${row.name}, this is your private link to practice ${module.title} on ManyTongues. Keep it to yourself, because it opens your account.\n${link}`;
+    const done = () => setShared((prev) => new Set(prev).add(row.handle));
+    const nav = typeof navigator === "undefined" ? null : (navigator as Navigator & { share?: (d: ShareData) => Promise<void> });
+    if (nav && typeof nav.share === "function") {
+      try {
+        /* The text alone, so no app puts a title before it or moves the link. */
+        await nav.share({ text: message });
+        done();
+        return;
+      } catch (e) {
+        if (e && (e as Error).name === "AbortError") return;
+        /* Refused or unsupported: copied instead, below. */
+      }
+    }
+    if (await copy(message, `Link copied for ${row.name}`)) done();
+  };
+  const unit = isPathUnit(module);
+  return (
+    <Screen title="Share with a student" onBack={onClose} backLabel="Back">
+      <div data-el="share-module">
+        <Help>{`Each link signs one student in and opens ${module.title}. Send it to that student alone, never to a group.`}</Help>
+        {unit && <Help>If a student has not reached this unit yet, the link lets them practice it anyway.</Help>}
+        {failed ? (
+          <>
+            <Notice kind="error">{failed}</Notice>
+            <Button onClick={() => { setAnswer(null); setTries((n) => n + 1); }}>Retry</Button>
+          </>
+        ) : !answer ? (
+          <Notice kind="busy">Loading…</Notice>
+        ) : answer.draft ? (
+          <Help>Students do not have this unit yet. Publish it in a course first.</Help>
+        ) : !answer.students.length ? (
+          <Help>No student is on a course with this module yet.</Help>
+        ) : (
+          <div data-el="share-students">
+            {answer.students.map((row) => (
+              <div className="at-item at-rosterrow" key={row.handle} data-el="share-student" data-handle={row.handle}>
+                <div className="grow">
+                  <div className="en">{row.name}</div>
+                  {row.linkKey ? null : <Help>{SHARE_WHY[row.why] || SHARE_WHY["no-links"]}</Help>}
+                </div>
+                <span className="at-sharemod-end">
+                  {!row.linkKey ? (
+                    <span className="at-sharemod-note">No link</span>
+                  ) : shared.has(row.handle) ? (
+                    <>
+                      <span className="at-sharemod-note">Shared ✓</span>
+                      <Button size="sm" variant="ghost" aria-label={`Share with ${row.name} again`} onClick={() => void share(row)}>Share again</Button>
+                    </>
+                  ) : (
+                    <Button icon="upload" aria-label={`Share with ${row.name}`} onClick={() => void share(row)}>Share</Button>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
 export function TeachSpace({ account, spaceName: shownName, setsOn = false, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
@@ -8611,6 +8722,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      change have been saved, said on the button. */
   const [applying, setApplying] = useState<{ done: number; total: number } | null>(null);
   const [openModule, setOpenModule] = useState<any | null>((back && back.deckId) || null);
+  /* A song opened in the module's list, its lines and words under it (0.850). */
+  const [songOpen, setSongOpen] = useState<string | null>(null);
+  useEffect(() => setSongOpen(null), [openModule]);
   /* The personal sets, and the decks they name as lists, with the cards
      each holds — what a trial of a set's picture is set up from (0.632). */
   const setModulesForTrial = (): Module[] => {
@@ -8817,6 +8931,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
   const [addingCards, setAddingCards] = useState<{ courseId?: string; deckId?: string } | null>(null);
   /* Invite your class (0.788): the course whose invite screen is open. */
   const [inviting, setInviting] = useState<string | null>(null);
+  /* Share with a student (0.848): the module whose share screen is open. */
+  const [sharingModule, setSharingModule] = useState<string | null>(null);
   /* The deck Add cards made, kept so that a save stopped part way and
      tried again goes on into the same deck rather than making another. */
   const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
@@ -9295,11 +9411,30 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* "In no deck" is never true of a deck's own cards, so inside one it
        is set aside rather than emptying the list. */
     const inside = cardFilter.deckMode === "none" ? { ...cardFilter, deckMode: "any" } : cardFilter;
-    const mine = sortCards(filterCards(held, inside, waitingIds), sortKey, newestFirst);
+    let mine = sortCards(filterCards(held, inside, waitingIds), sortKey, newestFirst);
+    let whole = held;
+    /*
+     * A song is one row (0.850, the owner's 23a): its lines' cards and the
+     * module's words sung in it are inside it, and a tap on it lists them,
+     * the song first. Folded only while nothing narrows the list, so a
+     * filter never hides a card it should show.
+     */
+    const songs = songGroups(held, langOfCard);
+    const opened = songOpen && songs.has(songOpen) ? songOpen : null;
+    if (opened) {
+      const own = [opened].concat(songs.get(opened) || []);
+      const at = (c: Card) => own.indexOf(c.id);
+      mine = mine.filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
+      whole = held.filter((c) => at(c) >= 0);
+    } else if (JSON.stringify(cardFilter) === JSON.stringify(NO_CARD_FILTER)) {
+      const inSong = new Set<string>([...songs.values()].flat());
+      mine = mine.filter((c) => !inSong.has(c.id));
+      whole = held.filter((c) => !inSong.has(c.id));
+    }
     /* And how many entries the deck lists before the filter, in the same
        units as `listed` — the pronouns folded into one — for "5 of 12". */
-    return { held, mine, listed: groupPronouns(mine, openModule), whole: groupPronouns(held, openModule).length };
-  }, [openModule, cards, cardFilter, waitingIds, sortKey, newestFirst]);
+    return { held, mine, songs, opened, listed: groupPronouns(mine, openModule), whole: groupPronouns(whole, openModule).length };
+  }, [openModule, cards, cardFilter, waitingIds, sortKey, newestFirst, songOpen, langOfCard]);
   /* The cards a selection stands for. Everything that acts on one goes
      through this, because a pronoun entry is eight cards and no action
      knows what an entry is. */
@@ -9516,7 +9651,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * they are written on; what is about one card — its decks, its dates —
    * is left empty for them rather than said eight times over.
    */
-  const cardViews = (key: string, act: (c: Card) => Node = cardActions, actGroup?: (g: any) => Node): CardViews<any> => ({
+  const cardViews = (key: string, act: (c: Card) => Node = cardActions, actGroup?: (g: any) => Node,
+    songRow?: (c: Card) => { says: string; open: () => void } | null): CardViews<any> => ({
     key,
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
@@ -9550,6 +9686,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         };
       }
       const said = cardWords(c, langOfCard(c));
+      /* A song folded with its lines and words (0.850): a tap lists them. */
+      const sung = songRow ? songRow(c) : null;
       const titles = (c.decks || [])
         .map((id: string) => (modules.find((d) => d.id === id) || { title: "" }).title)
         .filter(Boolean);
@@ -9564,7 +9702,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               ? <i className="at-standin">{stand.text}</i>
               : <span className="at-standin"><Icon name={stand.kind === "picture" ? "image" : "play"} size={14} /> {stand.text}</span>
             : null),
-          kind: cardKindLabel(c),
+          kind: sung ? `Song · ${sung.says}` : cardKindLabel(c),
           decks: titles.join(", "),
           status: (
             <>
@@ -9573,7 +9711,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </>
           ),
         },
-        open: () => openCard(c),
+        open: sung ? sung.open : () => openCard(c),
         actions: act(c),
       };
     },
@@ -12011,6 +12149,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       return null;
     }
     const newDeck = deck ? undefined : { title: nextDeckTitle(allModules.filter((d) => !d.personal).map((d) => d.title)) };
+    /* Every course the cards reach is set to No translation (0.848). */
+    const reaching = course ? [course] : courses.filter((c) => deck && (c.decks || []).includes(deck.id));
+    const noEnglish = reaching.length > 0 && reaching.every((c) => {
+      const p = readPractice(c.practice);
+      return !!p && p.mode === "none";
+    });
     const keyFor = keptKey(API.currentOrg(), deck ? `deck:${deck.id}` : `course:${(course as Course).id}`, API.trialSuffix(API.tryingSpace()));
     /*
      * The module the cards go into: the one Add cards was opened from, or
@@ -12123,7 +12267,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
       /* What an earlier try saved counts as done. */
       let done = draft.words.filter((w) => !w.off && w.saved).length + draft.lines.filter((l) => l.saved).length +
         parts.filter((_, k) => !!texts[k]).length;
-      const said = (s: string) => !!String(s || "").trim();
+      /* In a course without translation a card is published without a
+         meaning (0.848, the owner's 20a); anywhere else it waits as a draft. */
+      const said = (s: string) => noEnglish || !!String(s || "").trim();
       const extra = (out: boolean) => (!plan.drafts && out ? { status: "draft" as const, publish: true } : { status: "draft" as const });
       try {
         const inDeck: Module = await deckFor(plan.title || draft.name);
@@ -12193,6 +12339,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
         onSaveText={saveText}
+        meaningsOptional={noEnglish}
       />
     );
   }
@@ -12300,10 +12447,28 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const listed: any[] = (cardsOnly ? [] : (numberEntries as any[])).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
+    /* A song folded with its own cards (0.850): what the row says, and
+       that a tap lists them. Not once it is open: then it is a card. */
+    const songRow = (c: Card): { says: string; open: () => void } | null => {
+      if (!moduleView || moduleView.opened || !moduleView.songs.has(c.id)) return null;
+      const own = moduleView.songs.get(c.id) || [];
+      if (!own.length) return null;
+      const lineIds = new Set(linesOf(c).map((l: any) => String(l.from || "")));
+      const lines = own.filter((id) => lineIds.has(id)).length;
+      const words = own.length - lines;
+      return {
+        says: [lines ? plural(lines, "line") : "", words ? plural(words, "word") : ""].filter(Boolean).join(" · "),
+        open: () => setSongOpen(c.id),
+      };
+    };
+    const songOwn = (it: any): Card[] => {
+      const own = moduleView && !moduleView.opened ? moduleView.songs.get(it.id) || [] : [];
+      return own.length ? held.filter((c) => own.includes(c.id)) : [];
+    };
     const matchEntry = (it: any, q: string) =>
       isNumberPart(it)
         ? [it.label, it.name || "", it.words || ""].some((x) => x.toLowerCase().includes(q))
-        : cardMatches(it, q);
+        : cardMatches(it, q) || songOwn(it).some((c) => cardMatches(c, q));
     /* The module's language as its cards are drawn in it, for the
        direction and the lettering of a set's words. */
     const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
@@ -12382,15 +12547,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         : isPronounGroup(it)
         ? pronounTile(it, [removeItem(it)], leaving.has(it.id) ? removeBtn(it) : undefined)
         : (
-          <CardTile
-            card={it}
-            lang={langOfCard(it)}
-            className="teach"
-            standIn={standIn(it)}
-            meta={statusNote(it)}
-            onClick={() => openCard(it)}
-            corner={manageMenu(it)}
-          />
+          (() => {
+            const sung = songRow(it);
+            /* A song folded with its cards says how many after its status (0.850). */
+            const count = sung ? <span className="at-songcount" data-el="module-song-count">{sung.says}</span> : null;
+            return (
+              <CardTile
+                card={it}
+                lang={langOfCard(it)}
+                className="teach"
+                standIn={standIn(it)}
+                meta={count ? <>{statusNote(it)}{count}</> : statusNote(it)}
+                onClick={sung ? sung.open : () => openCard(it)}
+                corner={manageMenu(it)}
+              />
+            );
+          })()
         );
     const filterNote = (
       <>
@@ -12492,7 +12664,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null); setSharingModule(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -12509,6 +12681,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               /* Rename first (0.756, the owner's 2a): the name is the bar's
                  title, with no pencil beside it. */
               { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
+              /* Share with a student (0.848): a link that signs one student in and opens this module. */
+              d.personal ? null : { label: "Share with a student", icon: "upload", onClick: () => setSharingModule(d.id) },
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
@@ -12649,6 +12823,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
+            {moduleView && moduleView.opened && (() => {
+              const song = held.find((c) => c.id === moduleView.opened);
+              return (
+                /* A song opened in the list (0.850): its own cards, and the
+                   way back to all of them. */
+                <div className="at-songopen" data-el="module-song-open">
+                  <span className="at-songopenname">{song ? <>{String(song.name || (song.forms && song.forms[0] && song.forms[0].en) || "").trim() || cardWords(song, langOfCard(song)).short}: its lines and words</> : "A song's lines and words"}</span>
+                  <Button variant="ghost" size="sm" icon="close" onClick={() => setSongOpen(null)}>All cards</Button>
+                </div>
+              );
+            })()}
             {/* No notices above the list since 0.758 (the owner's 4a): a
                 number part still to write, and pronouns still to write,
                 say so on their own tile and row, which a tap opens. */}
@@ -12715,7 +12900,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               onClick: (ids) => setConfirm({ kind: "cards", ids: realIds(ids), action: () => {} }),
             },
           ]}
-          views={cardViews("teacher-deck", manageMenu, setMenu)}
+          views={cardViews("teacher-deck", manageMenu, setMenu, songRow)}
           renderItem={moduleTile}
         />
             </div>
@@ -12899,6 +13084,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               </div>
             )}
             </>)} />
+
+        {sharingModule === d.id && <ShareModule module={d} onClose={() => setSharingModule(null)} />}
 
         {pickingCourse && (
                     <AddSheet

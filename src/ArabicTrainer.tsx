@@ -85,7 +85,7 @@ import {
   SongBar,
   useSong,
 } from "./shared.tsx";
-import { cleanMarks, jumpFor, lineAt, songOf, songStart, songStops } from "./song.ts";
+import { cleanMarks, jumpFor, lineAt, lineClip, songOf, songStart, songStops } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
 /* Personal sets (0.629): every rule of them is in sets.ts. */
 import {
@@ -161,7 +161,7 @@ function ChunkFallback() {
   return slow ? <Help>Loading…</Help> : null;
 }
 import * as API from "./courses-api.ts";
-import { keyFromHash, signInLink } from "./sign-in-link.ts";
+import { keyFromHash, moduleFromSearch, signInLink } from "./sign-in-link.ts";
 import { whereRows, langsSummary } from "./places.ts";
 import type { WhereRow } from "./places.ts";
 import {
@@ -210,6 +210,7 @@ import {
   keysFor,
   answerOf,
   levelOf,
+  heardInTurn,
   LEVEL_NAME,
   typeOf,
   tablesOf,
@@ -353,6 +354,7 @@ import {
   holesShown,
   holedLines,
   holesAnswer,
+  wordsOfLine,
   gapOptions,
   setTaughtShort,
   taughtShortGaps,
@@ -4340,7 +4342,7 @@ function castRange(
 const GAP_TYPES = new Set(["gap2pick", "gap2ar"]);
 /* And the same walk for the two that ask about one whole sentence and its
    meaning: the scene's own word given that sentence to be marked against. */
-const SENTENCE_TYPES = new Set(["sen2en", "en2sen"]);
+const SENTENCE_TYPES = new Set(["sen2en", "en2sen", "hear2en", "hear2line", "hear2order", "hear2ar"]);
 const GAP_TURNS = new WeakMap<Question, number>();
 
 function castGap(resolved: { unit: Form; parent: Item; isSub: boolean } | null, ex: Question) {
@@ -5706,7 +5708,10 @@ function askableTypes(unit: Form, settings: Settings): string[] {
  * window.
  */
 function reachedTypes(it: Form, settings: Settings): string[] {
-  return openTypesOf(laddered(it, settings), (k) => statesOf(it)[k]);
+  const keys = laddered(it, settings);
+  const st = statesOf(it);
+  /* A song line's listening questions, one after another (0.848). */
+  return heardInTurn(openTypesOf(keys, (k) => st[k]), keys, (k) => !!st[k] && solid(st[k]));
 }
 
 /* And of those, the ones that may be put to somebody this minute.
@@ -10962,6 +10967,114 @@ function TextSong({ card, lights, lead = false, named = true, children }: { card
   );
 }
 
+/*
+ * One line of a text's song, played on its own for a listening question
+ * (0.848): from a second before the line to the start of the next (the
+ * owner's 15b), then it stops. Played again from the start of the clip,
+ * and slower, for a second try. Nothing is fetched until play is pressed.
+ */
+function LineClip({ card, at }: { card: any; at: number }) {
+  const song = songOf(card);
+  const clip = lineClip(linesOf(card), at);
+  const player = useSong(song, songUrl, { from: clip ? clip.from : 0 });
+  const [slow, setSlow] = useState(false);
+  const playing = player.state === "playing";
+  const end = clip ? clip.to : null;
+  useEffect(() => {
+    if (end !== null && playing && player.time >= end) player.toggle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.time, playing, end]);
+  if (!song || !clip) return null;
+  const busy = player.state === "loading";
+  return (
+    <div className="at-song at-lineclip" data-el="song-line-clip" dir="ltr">
+      <div className="at-songrow">
+        <IconButton
+          icon={playing ? "pause" : "play"}
+          label={playing ? "Pause the line" : "Play the line"}
+          className="at-songplay"
+          disabled={busy}
+          onClick={() => (playing ? player.toggle() : player.playFrom(clip.from))}
+        />
+        <Button variant="ghost" size="sm" className="at-songskip line" data-el="song-line-clip-again" aria-label="Play the line again"
+          disabled={busy} onClick={() => player.playFrom(clip.from)}>
+          Again
+        </Button>
+        <Button variant="ghost" size="sm" className={`at-songskip line${slow ? " on" : ""}`} data-el="song-line-clip-slow"
+          aria-pressed={slow} disabled={busy}
+          onClick={() => { player.setRate(slow ? 1 : 0.75); setSlow(!slow); }}>
+          Slower
+        </Button>
+      </div>
+      {busy ? (
+        <p className="at-songnote" role="status">Getting the song…</p>
+      ) : player.state === "missing" ? (
+        <p className="at-songnote" role="status">The song couldn't be fetched. Try again when you're online.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/*
+ * A heard line's words, put back in the order sung (0.848): the line's
+ * own words as tiles, shuffled, tapped in order. What has been put is
+ * shown above them in the line's own direction; "Start again" empties it,
+ * as it does for a scene put in order. Two tiles with the same word are
+ * two tiles, so a tile is known used by its place, not its word.
+ */
+function WordOrder({ words, seed, lang, value, onChange, disabled }: {
+  words: string[];
+  seed: string;
+  lang: Lang;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+}) {
+  const order = useMemo(() => {
+    const idx = words.map((_, i) => i);
+    const mixed = shuffledBy(idx, seed, (i) => `${i} ${words[i]}`);
+    /* Never handed over already in order. */
+    return mixed.every((v, i) => v === i) && idx.length > 1 ? idx.slice(1).concat([0]) : mixed;
+  }, [words, seed]);
+  const [used, setUsed] = useState<number[]>([]);
+  useEffect(() => {
+    if (!value) setUsed([]);
+  }, [value]);
+  const put = (i: number) => {
+    const next = used.concat([i]);
+    setUsed(next);
+    onChange(next.map((j) => words[j]).join(ORDER_SEP));
+  };
+  return (
+    <div className="at-wordorder" data-el="answer-words">
+      <p className="at-wordorderline" dir={lang.direction} lang={lang.id} style={{ fontFamily: lang.fontStack }} data-el="answer-words-line">
+        {used.length ? used.map((j) => words[j]).join(" ") : "\u00a0"}
+      </p>
+      <div className="at-holetiles" dir={lang.direction}>
+        {order.map((i) => (
+          <button
+            type="button"
+            key={i}
+            className="at-holetile"
+            data-el="answer-words-tile"
+            lang={lang.id}
+            style={{ fontFamily: lang.fontStack }}
+            disabled={disabled || used.includes(i)}
+            onClick={() => put(i)}
+          >
+            {words[i]}
+          </button>
+        ))}
+      </div>
+      {used.length > 0 && !disabled && (
+        <Button variant="ghost" size="sm" onClick={() => { setUsed([]); onChange(""); }}>
+          Start again
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /* The song where `on` says, keyed to the question so the next one starts
    clean; otherwise the children as they are. */
 function MaybeSong({ card, on, keyed, lights = false, lead = false, named = true, children }: {
@@ -12455,6 +12568,18 @@ export default function ArabicTrainer() {
     if (!window.location.hash.startsWith("#key=")) return;
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }, []);
+  /* A module shared by a teacher (0.848): `?module=` beside the key. Left
+     in the address until it has been opened or dropped, as `?join=` is,
+     so it survives the reload that switching people can bring. */
+  const [sentModule, setSentModule] = useState(() => moduleFromSearch(window.location.search));
+  const clearSentModule = () => {
+    setSentModule("");
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("module")) return;
+    q.delete("module");
+    const rest = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  };
   const [addressSpace, setAddressSpace] = useState<OnboardingPlace["org"] | null>(null);
   const [addressUnknown, setAddressUnknown] = useState(false);
   /* Read by the course refresh, which must not ask before it is known
@@ -12634,7 +12759,9 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (!account || account.admin || !accountOrg || !accountOrg.slug || strayInvite) return;
     const here = (window.location.pathname.split("/")[1] || "").toLowerCase();
-    if (here !== accountOrg.slug) window.history.replaceState(null, "", `/${accountOrg.slug}`);
+    /* A shared module still to open keeps its `?module=` (0.848). */
+    const keep = new URLSearchParams(window.location.search).has("module") ? window.location.search : "";
+    if (here !== accountOrg.slug) window.history.replaceState(null, "", `/${accountOrg.slug}${keep}`);
   }, [account, accountOrg, strayInvite]);
 
   /*
@@ -12698,6 +12825,8 @@ export default function ArabicTrainer() {
         (e) => {
           setLinkKey("");
           if (linkReach.caught(e, () => peek(key))) return;
+          /* The module it was to open goes with it (0.848). */
+          clearSentModule();
           const why = String(e && (e as Error).message);
           flash(why === "bad-key" ? "That sign-in link no longer works." : API.explain(e), "warn");
         },
@@ -12731,7 +12860,7 @@ export default function ArabicTrainer() {
      answer says they teach, it moves to Teaching — unless either of these
      has already said where to be. */
   const pickedSpace = useRef(false);
-  const openedTo = useRef(new URLSearchParams(window.location.search).has("open"));
+  const openedTo = useRef(new URLSearchParams(window.location.search).has("open") || !!moduleFromSearch(window.location.search));
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("open")) return;
@@ -12878,6 +13007,15 @@ export default function ArabicTrainer() {
   const [unitOpen, setUnitOpen] = useState<{ courseId: string; deckId: string } | null>(null);
   /* A song opened from Home to listen to again (0.846). */
   const [songOpen, setSongOpen] = useState<string | null>(null);
+  /* A unit opened by a teacher's shared link (0.848): practiced even while
+     locked, on this visit to its page. */
+  const [sentUnit, setSentUnit] = useState("");
+  /* A deck a shared link opens on Progress (0.848). */
+  const [progressModuleWanted, setProgressModuleWanted] = useState<{ name: string; space: string } | null>(null);
+  /* Whose courses have had an answer since this page loaded, and whether
+     the server was reached: a shared module not among them is only said
+     to be missing once they have (0.848). */
+  const [coursesHeard, setCoursesHeard] = useState<{ who: string; reached: boolean } | null>(null);
 
   /* Teaching is a role on a course, so it has to be asked about — and the
      material request answers it, so it is no longer asked twice. */
@@ -14649,6 +14787,56 @@ export default function ArabicTrainer() {
   );
   const moduleTags = useMemo(() => allTags.filter((t) => !unitTitles.has(t)), [allTags, unitTitles]);
 
+  /*
+   * A module a teacher shared (0.848): once the person is signed in, no
+   * other link is being asked about and nothing is being practiced, its
+   * page opens: a unit's own page, or a deck's on Progress. Not there
+   * yet, it waits for this person's courses to answer before saying so.
+   */
+  useEffect(() => {
+    if (!ready || !account || linkKey !== "" || linkAsk !== null || !sentModule || session || stranded) return;
+    const heard = coursesHeard && coursesHeard.who === account.handle ? coursesHeard : null;
+    const module = courseModules.find((d) => String(d.id) === sentModule);
+    if (!module) {
+      if (!heard) return;
+      flash(heard.reached ? "That module is not in your courses. Ask your teacher." : "Opening a shared module needs a connection.", "warn");
+      clearSentModule();
+      return;
+    }
+    const title = String(module.title || "");
+    const unit = isPathUnit(module as PathModule);
+    const line = unit
+      ? pathLines.find((p) => p.courseId === (module as any).courseId && p.rows.some((r) => r.id === module.id)) ||
+        pathLines.find((p) => p.rows.some((r) => r.id === module.id))
+      : null;
+    const inView = !unit && shown.some((it) => (it.tags || []).includes(title));
+    const held = !unit && items.some((it) => (it.tags || []).includes(title));
+    /* Downloaded, but its cards not folded in yet: wait for the answer. */
+    if (!line && !inView && !held && !heard) return;
+    const open = () => {
+      setSpace("learn");
+      pickedSpace.current = true;
+      openedTo.current = true;
+      setScreen(null);
+    };
+    if (line) {
+      open();
+      setSentUnit(String(module.id));
+      setUnitOpen({ courseId: line.courseId, deckId: String(module.id) });
+    } else if (inView) {
+      open();
+      setUnitOpen(null);
+      setTab("progress");
+      setProgressModuleWanted({ name: title, space: orgOfCourse.get((module as any).courseId) || "" });
+    } else if (held || unit) {
+      flash("That module is in a language or space you have switched off in Learning.", "warn");
+    } else {
+      flash("Nothing in that module can be practiced yet.", "warn");
+    }
+    clearSentModule();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accountKey, linkKey, linkAsk, sentModule, session, stranded, coursesHeard, courseModules, pathLines, shown, items]);
+
   /* How much is waiting, in the languages that are switched on: the number
      on the home screen, and what decides whether there is a session to
      start at all. */
@@ -15068,6 +15256,7 @@ export default function ArabicTrainer() {
           setCourseUnreached(true);
           setCourseError("Couldn't check your courses for anything new.");
         }
+        setCoursesHeard({ who: account.handle, reached: false });
         return false;
       }
       refreshing.current = true;
@@ -15076,6 +15265,7 @@ export default function ArabicTrainer() {
          background poll, to know whether to back off, and the line below
          that decides whether an empty course list means anything. */
       let answered = false;
+      let unreached = false;
       try {
         const r = await pullCourses(
           dataRef.current.items,
@@ -15189,6 +15379,7 @@ export default function ArabicTrainer() {
         /* Out of reach: the snackbar says so and offers Retry; the screen
            keeps a short line, because what it shows may be out of date. */
         const away = isUnreachable(e);
+        unreached = away;
         setCourseUnreached(away);
         setCourseError(away ? "Couldn't check your courses for anything new." : API.explain(e));
       } finally {
@@ -15202,6 +15393,7 @@ export default function ArabicTrainer() {
          * they were already enrolled on.
          */
         if (answered) setCoursesKnown(true);
+        setCoursesHeard({ who: account.handle, reached: answered || !unreached });
       }
       return answered;
     },
@@ -16054,7 +16246,7 @@ export default function ArabicTrainer() {
     }
     /* A sentence of a scene and its meaning: the scene's other sentences
        first, then those of the other scenes in the same language. */
-    if (spec.promptField === "sentence" || spec.promptField === "sentenceMeaning") {
+    if (spec.promptField === "sentence" || spec.promptField === "sentenceMeaning" || spec.promptField === "sungLine") {
       return dialog && item && typeof item.sentenceAt === "number"
         ? sentenceOptions({
             card: dialog,
@@ -16434,7 +16626,7 @@ export default function ArabicTrainer() {
      leaves it open — see lentTags. Said under the prompt and again beside
      the answer, which is where a learner reported looking for it. */
   const lentLines = useMemo(
-    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning"].includes(spec.promptField) ? lentTags(item, qLang) : []),
+    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning", "sungLine"].includes(spec.promptField) ? lentTags(item, qLang) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item, spec, qLang.id],
   );
@@ -17858,6 +18050,7 @@ export default function ArabicTrainer() {
               joinCode: address.join,
               linkKey,
               linkReady: !address.slug || !!addressSpace || addressUnknown,
+              onLinkFailed: clearSentModule,
               notice: signedOutWhy,
             }}
           />
@@ -18776,6 +18969,23 @@ export default function ArabicTrainer() {
                           )
                         ) : null}
                       </>
+                    ) : spec.promptField === "sungLine" ? (
+                      /* One line of the song, its words hidden until it is
+                         answered (0.848): then the line, and what it means
+                         where the course shows English. */
+                      <>
+                        {dialog && typeof item.sentenceAt === "number" ? (
+                          <LineClip key={`${item.id}-${qi}`} card={dialog} at={item.sentenceAt} />
+                        ) : null}
+                        {checked ? (
+                          <>
+                            <Field value={item.ar} field="ar" kind="phrase" name="question-prompt-text" />
+                            {item.en && englishMode !== "hidden" && spec.answerField !== "en" ? (
+                              <p className="at-ctxmeaning" data-el="question-prompt-meaning">{asMeaning(String(item.en))}</p>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </>
                     ) : spec.promptField === "sentence" || spec.promptField === "example" ? (
                       <Field value={item.ar} field="ar" kind="phrase" name="question-prompt-text" />
                     ) : spec.promptField === "sentenceMeaning" ? (
@@ -18953,6 +19163,16 @@ export default function ArabicTrainer() {
                         onChange={(h, m) =>
                           setTyped(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
                         }
+                      />
+                    ) : spec.answerMode === "words" ? (
+                      <WordOrder
+                        key={`${item.id}-${qi}`}
+                        words={wordsOfLine(String(item.ar || ""))}
+                        seed={`${item.id} ${qi}`}
+                        lang={qLang}
+                        value={typed}
+                        disabled={!!checked}
+                        onChange={setTyped}
                       />
                     ) : spec.answerMode === "order" ? (
                       <SceneOrder
@@ -19822,6 +20042,15 @@ export default function ArabicTrainer() {
             settings={settings}
             moves={data.moves}
             perDay={perDay}
+            moduleWanted={progressModuleWanted}
+            onModuleWantedUsed={(opened) => {
+              setProgressModuleWanted(null);
+              if (!opened) flash("Nothing in that module can be practiced yet.", "warn");
+            }}
+            onPractiseModule={(ids) => {
+              setTab("home");
+              begin(false, (it) => ids.has(it.id));
+            }}
           />
         )}
 
@@ -19843,10 +20072,15 @@ export default function ArabicTrainer() {
               items={shown}
               settings={settings}
               perDay={perDay}
-              onBack={() => setUnitOpen(null)}
+              sent={unitOpen.deckId === sentUnit}
+              onBack={() => {
+                setUnitOpen(null);
+                setSentUnit("");
+              }}
               onPractise={() => {
                 const ids = new Set(unitItems(row.id, shown).map((it) => it.id));
                 setUnitOpen(null);
+                setSentUnit("");
                 setTab("home");
                 begin(false, (it) => ids.has(it.id), row.id);
               }}
@@ -20066,6 +20300,9 @@ export default function ArabicTrainer() {
             onCancel={() => {
               setLinkAsk(null);
               setLinkKey("");
+              /* The link was for someone else: its module does not open
+                 for the person signed in (0.848). */
+              clearSentModule();
             }}
             onConfirm={async () => {
               setLinkAsk(null);
@@ -23039,8 +23276,10 @@ function PathHomeLine({ line, items, settings, onOpen }: {
  * this unit" where it is open for the learner. The deck page, fed by
  * unitItems.
  */
-function UnitScreen({ line, row, items, settings, perDay, onBack, onPractise, onMarkCleared }: {
+function UnitScreen({ line, row, items, settings, perDay, sent = false, onBack, onPractise, onMarkCleared }: {
   line: PathLine;
+  /** Opened by a link the teacher shared (0.848): practiced even while locked. */
+  sent?: boolean;
   row: PathLine["rows"][number];
   items: Item[];
   settings: Settings;
@@ -23086,8 +23325,10 @@ function UnitScreen({ line, row, items, settings, perDay, onBack, onPractise, on
               {row.state === "finished" && st.learnt ? <i>{" · Learnt"}</i> : null}
             </p>
             <p className="at-pathhomestages">{stageWords(st).map((w) => <span key={w}>{w}</span>)}</p>
-            {row.state === "locked" && before ? <Help>{`Finish unit ${before.number} to open this one`}</Help> : null}
-            {open ? (
+            {row.state === "locked" && !row.openedEarly && sent ? (
+              <Help>Your teacher sent you this unit, so you can practice it now.</Help>
+            ) : row.state === "locked" && before ? <Help>{`Finish unit ${before.number} to open this one`}</Help> : null}
+            {open || sent ? (
               <div className="at-row">
                 <Button variant="primary" onClick={onPractise}>Practice this unit</Button>
                 {markable ? <Button variant="ghost" onClick={() => setMarking(true)}>Mark as cleared</Button> : null}
@@ -23125,7 +23366,16 @@ function ProgressTab({
   perDay = 0,
   spaceOf,
   spaceNames,
+  moduleWanted = null,
+  onModuleWantedUsed,
+  onPractiseModule,
 }: {
+  /** A deck to open on arrival, by its name and space (0.848): a module a
+      teacher shared. Told whether it could be opened. */
+  moduleWanted?: { name: string; space: string } | null;
+  onModuleWantedUsed?: (opened: boolean) => void;
+  /** "Practice this module" on a deck's page (0.848): a session over these cards. */
+  onPractiseModule?: (ids: Set<string>) => void;
   items: Item[];
   /** Each course's path, shown above the deck tiles (0.617). */
   paths?: PathLine[];
@@ -23302,6 +23552,20 @@ function ProgressTab({
       .sort((a, b) => b.pct - a.pct || a.name.localeCompare(b.name));
   }, [counted, progress, spaceOf, spaceNames, unitTitles]);
   const moduleOpenRow = moduleRows.find((d) => d.key === moduleOpen) || null;
+  /* A shared module, opened once its row is known (0.848). */
+  useEffect(() => {
+    if (!moduleWanted) return;
+    const row = moduleRows.find((d) => d.name === moduleWanted.name && (d.space === moduleWanted.space || d.space === ""));
+    if (row) setModuleOpen(row.key);
+    if (onModuleWantedUsed) onModuleWantedUsed(!!row);
+  }, [moduleWanted, moduleRows, onModuleWantedUsed]);
+  const thoseCards = moduleOpenRow
+    ? items.filter(
+        (it) =>
+          (it.tags || []).includes(moduleOpenRow.name) &&
+          (!moduleOpenRow.space || (spaceOf && spaceOf(it)) === moduleOpenRow.space)
+      )
+    : [];
 
   return (
     /* One sheet, ruled into parts, the way the card editor is laid out —
@@ -23522,11 +23786,18 @@ function ProgressTab({
       {moduleOpenRow && (
         <ModuleScreen
           name={moduleOpenRow.name}
-          cards={items.filter(
-            (it) =>
-              (it.tags || []).includes(moduleOpenRow.name) &&
-              (!moduleOpenRow.space || (spaceOf && spaceOf(it)) === moduleOpenRow.space)
-          )}
+          cards={thoseCards}
+          head={
+            onPractiseModule && thoseCards.length ? (
+              <div className="at-unithead" data-el="module-page">
+                <div className="at-row">
+                  <Button variant="primary" onClick={() => onPractiseModule(new Set(thoseCards.map((it) => it.id)))}>
+                    Practice this module
+                  </Button>
+                </div>
+              </div>
+            ) : undefined
+          }
           progressOf={progressOf}
           towardOf={progress.toward}
           settings={settings}
