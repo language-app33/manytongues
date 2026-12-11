@@ -8,6 +8,25 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.850 — 11 December 2026
+
+**A song is one thing in its module.**
+
+For teachers:
+
+- Pasting a song no longer makes a card of every word in it. Once the
+  song's recording is added, its words start left out; tap + beside the
+  few worth practising on their own. A text without a song is unchanged:
+  its new words are all in, as before.
+- In a module's cards, a song is one row, saying how many lines and words
+  are in it ("6 lines · 18 words"). Tap it to see them; "All cards" goes
+  back. While a search or a filter is on, every card is listed as before.
+- A word already in the module that is sung in the song is now listed
+  inside the song's row.
+- Word cards already made from a song are not removed by the app. To take
+  them out, select them on the module's Cards tab and choose "Remove from
+  this module"; they stay in the space.
+
 ## 0.849 — 10 December 2026
 
 **Listening to a song, line by line.**

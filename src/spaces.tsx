@@ -9,7 +9,7 @@ import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord,
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
-import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, splitLine, textCard, wordCard } from "./text-cards.ts";
+import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, songGroups, splitLine, textCard, withSong, wordCard } from "./text-cards.ts";
 import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { longSentenceOf, wordCount } from "./sentence-words.ts";
 import { MIN_PAIR_MATES } from "./chance.ts";
@@ -7778,11 +7778,7 @@ function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = fa
         song={draft.song || null}
         lang={lang}
         /* Another song, or none: the old one's timing goes with it (0.844). */
-        onSong={(song) => {
-          const { song: _old, ...rest } = draft;
-          const lines = draft.lines.map(({ at: _gone, ...l }) => l);
-          onDraft(song ? { ...rest, lines, song } : { ...rest, lines });
-        }}
+        onSong={(song) => onDraft(withSong(draft, song))}
         timing={{
           lines: draft.lines.map((l) => ({ id: l.id, text: l.ar, at: l.at || [] })),
           onMarks: (marks) => onDraft({
@@ -7795,7 +7791,13 @@ function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = fa
       <h3 className="at-eyebrow at-mt5">{`New words · ${kept.length}`}</h3>
       {draft.words.length ? (
         <>
-          <Help>These had no card. Each becomes a word card.</Help>
+          {draft.song ? (
+            /* A song is one piece (0.850, the owner's 22a): its words are
+               left out until the teacher puts one in. */
+            <Help data-el="text-words-song">A song is learnt line by line, so its words don't become cards. Add the few worth practising on their own.</Help>
+          ) : (
+            <Help>These had no card. Each becomes a word card.</Help>
+          )}
           <div className="at-textwords">
             {draft.words.map((w) => {
               const like = (alikeOf[w.id] || []).filter((c) => !(waved[w.id] || []).includes(c.id));
@@ -7804,8 +7806,9 @@ function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = fa
                   <div className="at-addtop">
                     <input className="at-input at-addword" {...script} value={w.ar} aria-label={`New word ${w.seen}`} autoComplete="off"
                       disabled={w.off} onChange={(e) => setWord(w.id, { ar: e.target.value })} />
-                    <IconButton icon={w.off ? "add" : "remove"} label={w.off ? "Bring this word back" : "Leave this word out"}
-                      className="at-addremove" onClick={() => setWord(w.id, { off: !w.off })} />
+                    <IconButton icon={w.off ? "add" : "remove"}
+                      label={draft.song ? (w.off ? "Make a card of this word" : "Don't make a card of this word") : w.off ? "Bring this word back" : "Leave this word out"}
+                      className="at-addremove" onClick={() => setWord(w.id, { off: !w.off, chosen: true })} />
                   </div>
                   {!w.off && w.ar !== w.seen && (
                     <div className="at-textseen">
@@ -8719,6 +8722,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
      change have been saved, said on the button. */
   const [applying, setApplying] = useState<{ done: number; total: number } | null>(null);
   const [openModule, setOpenModule] = useState<any | null>((back && back.deckId) || null);
+  /* A song opened in the module's list, its lines and words under it (0.850). */
+  const [songOpen, setSongOpen] = useState<string | null>(null);
+  useEffect(() => setSongOpen(null), [openModule]);
   /* The personal sets, and the decks they name as lists, with the cards
      each holds — what a trial of a set's picture is set up from (0.632). */
   const setModulesForTrial = (): Module[] => {
@@ -9405,11 +9411,30 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     /* "In no deck" is never true of a deck's own cards, so inside one it
        is set aside rather than emptying the list. */
     const inside = cardFilter.deckMode === "none" ? { ...cardFilter, deckMode: "any" } : cardFilter;
-    const mine = sortCards(filterCards(held, inside, waitingIds), sortKey, newestFirst);
+    let mine = sortCards(filterCards(held, inside, waitingIds), sortKey, newestFirst);
+    let whole = held;
+    /*
+     * A song is one row (0.850, the owner's 23a): its lines' cards and the
+     * module's words sung in it are inside it, and a tap on it lists them,
+     * the song first. Folded only while nothing narrows the list, so a
+     * filter never hides a card it should show.
+     */
+    const songs = songGroups(held, langOfCard);
+    const opened = songOpen && songs.has(songOpen) ? songOpen : null;
+    if (opened) {
+      const own = [opened].concat(songs.get(opened) || []);
+      const at = (c: Card) => own.indexOf(c.id);
+      mine = mine.filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
+      whole = held.filter((c) => at(c) >= 0);
+    } else if (JSON.stringify(cardFilter) === JSON.stringify(NO_CARD_FILTER)) {
+      const inSong = new Set<string>([...songs.values()].flat());
+      mine = mine.filter((c) => !inSong.has(c.id));
+      whole = held.filter((c) => !inSong.has(c.id));
+    }
     /* And how many entries the deck lists before the filter, in the same
        units as `listed` — the pronouns folded into one — for "5 of 12". */
-    return { held, mine, listed: groupPronouns(mine, openModule), whole: groupPronouns(held, openModule).length };
-  }, [openModule, cards, cardFilter, waitingIds, sortKey, newestFirst]);
+    return { held, mine, songs, opened, listed: groupPronouns(mine, openModule), whole: groupPronouns(whole, openModule).length };
+  }, [openModule, cards, cardFilter, waitingIds, sortKey, newestFirst, songOpen, langOfCard]);
   /* The cards a selection stands for. Everything that acts on one goes
      through this, because a pronoun entry is eight cards and no action
      knows what an entry is. */
@@ -9626,7 +9651,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
    * they are written on; what is about one card — its decks, its dates —
    * is left empty for them rather than said eight times over.
    */
-  const cardViews = (key: string, act: (c: Card) => Node = cardActions, actGroup?: (g: any) => Node): CardViews<any> => ({
+  const cardViews = (key: string, act: (c: Card) => Node = cardActions, actGroup?: (g: any) => Node,
+    songRow?: (c: Card) => { says: string; open: () => void } | null): CardViews<any> => ({
     key,
     columns: TEACHER_COLUMNS,
     row: (c): CardRow => {
@@ -9660,6 +9686,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         };
       }
       const said = cardWords(c, langOfCard(c));
+      /* A song folded with its lines and words (0.850): a tap lists them. */
+      const sung = songRow ? songRow(c) : null;
       const titles = (c.decks || [])
         .map((id: string) => (modules.find((d) => d.id === id) || { title: "" }).title)
         .filter(Boolean);
@@ -9674,7 +9702,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               ? <i className="at-standin">{stand.text}</i>
               : <span className="at-standin"><Icon name={stand.kind === "picture" ? "image" : "play"} size={14} /> {stand.text}</span>
             : null),
-          kind: cardKindLabel(c),
+          kind: sung ? `Song · ${sung.says}` : cardKindLabel(c),
           decks: titles.join(", "),
           status: (
             <>
@@ -9683,7 +9711,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
             </>
           ),
         },
-        open: () => openCard(c),
+        open: sung ? sung.open : () => openCard(c),
         actions: act(c),
       };
     },
@@ -12419,10 +12447,28 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
     const listed: any[] = (cardsOnly ? [] : (numberEntries as any[])).concat(moduleView ? moduleView.listed : []);
     const listedWhole = numberEntries.length + (moduleView ? moduleView.whole : 0);
     const moduleEmpty = !held.length && !numberEntries.length;
+    /* A song folded with its own cards (0.850): what the row says, and
+       that a tap lists them. Not once it is open: then it is a card. */
+    const songRow = (c: Card): { says: string; open: () => void } | null => {
+      if (!moduleView || moduleView.opened || !moduleView.songs.has(c.id)) return null;
+      const own = moduleView.songs.get(c.id) || [];
+      if (!own.length) return null;
+      const lineIds = new Set(linesOf(c).map((l: any) => String(l.from || "")));
+      const lines = own.filter((id) => lineIds.has(id)).length;
+      const words = own.length - lines;
+      return {
+        says: [lines ? plural(lines, "line") : "", words ? plural(words, "word") : ""].filter(Boolean).join(" · "),
+        open: () => setSongOpen(c.id),
+      };
+    };
+    const songOwn = (it: any): Card[] => {
+      const own = moduleView && !moduleView.opened ? moduleView.songs.get(it.id) || [] : [];
+      return own.length ? held.filter((c) => own.includes(c.id)) : [];
+    };
     const matchEntry = (it: any, q: string) =>
       isNumberPart(it)
         ? [it.label, it.name || "", it.words || ""].some((x) => x.toLowerCase().includes(q))
-        : cardMatches(it, q);
+        : cardMatches(it, q) || songOwn(it).some((c) => cardMatches(c, q));
     /* The module's language as its cards are drawn in it, for the
        direction and the lettering of a set's words. */
     const entryLang: Lang | undefined = langOfModule(d) || languages[langId as LangId];
@@ -12501,15 +12547,22 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
         : isPronounGroup(it)
         ? pronounTile(it, [removeItem(it)], leaving.has(it.id) ? removeBtn(it) : undefined)
         : (
-          <CardTile
-            card={it}
-            lang={langOfCard(it)}
-            className="teach"
-            standIn={standIn(it)}
-            meta={statusNote(it)}
-            onClick={() => openCard(it)}
-            corner={manageMenu(it)}
-          />
+          (() => {
+            const sung = songRow(it);
+            /* A song folded with its cards says how many after its status (0.850). */
+            const count = sung ? <span className="at-songcount" data-el="module-song-count">{sung.says}</span> : null;
+            return (
+              <CardTile
+                card={it}
+                lang={langOfCard(it)}
+                className="teach"
+                standIn={standIn(it)}
+                meta={count ? <>{statusNote(it)}{count}</> : statusNote(it)}
+                onClick={sung ? sung.open : () => openCard(it)}
+                corner={manageMenu(it)}
+              />
+            );
+          })()
         );
     const filterNote = (
       <>
@@ -12770,6 +12823,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
                 (0.732, the owner's 1a). No heading since 0.753: the tab
                 says Cards. */}
             <div className="at-section" data-el="module-cards">
+            {moduleView && moduleView.opened && (() => {
+              const song = held.find((c) => c.id === moduleView.opened);
+              return (
+                /* A song opened in the list (0.850): its own cards, and the
+                   way back to all of them. */
+                <div className="at-songopen" data-el="module-song-open">
+                  <span className="at-songopenname">{song ? <>{String(song.name || (song.forms && song.forms[0] && song.forms[0].en) || "").trim() || cardWords(song, langOfCard(song)).short}: its lines and words</> : "A song's lines and words"}</span>
+                  <Button variant="ghost" size="sm" icon="close" onClick={() => setSongOpen(null)}>All cards</Button>
+                </div>
+              );
+            })()}
             {/* No notices above the list since 0.758 (the owner's 4a): a
                 number part still to write, and pronouns still to write,
                 say so on their own tile and row, which a tap opens. */}
@@ -12836,7 +12900,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, lang
               onClick: (ids) => setConfirm({ kind: "cards", ids: realIds(ids), action: () => {} }),
             },
           ]}
-          views={cardViews("teacher-deck", manageMenu, setMenu)}
+          views={cardViews("teacher-deck", manageMenu, setMenu, songRow)}
           renderItem={moduleTile}
         />
             </div>

@@ -11969,3 +11969,23 @@ kinds (13): `hear2en` (choose the meaning), `hear2line` (choose the line),
   deck reached only by No translation courses publishes pasted text with
   no meanings. The cost: if such a deck is later added to a translated
   course, its lines have no meanings to show.
+
+## A song is one row in its module, its words found by matching (0.850)
+
+A module holding a song listed every card the paste made, so a teacher saw
+dozens of cards they had not asked for. Two changes, both the owner's
+choice. First, a song's words start left out of the paste, and the teacher
+puts back the few worth a card; a text without a song keeps all its words
+in, because a reading text is taught word by word. Second, the module's
+list folds a song with its line cards and the word cards sung in it.
+
+The members are worked out each time from what is in the module, not
+stored: the line cards are the ones the text's lines were made from, and
+the words are those the line matcher finds in its lines (any card that is
+not a text or a line). Storing the links would need a migration and would
+go stale when a teacher edits a line. The cost is that a word already in
+the module for another reason, if it is sung in the song, is listed inside
+the song's row; and a word sung in two songs goes with the first.
+
+The list is folded only while no search and no filter is set, so a
+teacher looking for a card always finds it where it is.
