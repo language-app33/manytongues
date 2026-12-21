@@ -1590,11 +1590,14 @@ test("every attached pronoun has a possessive name for nouns", () => {
     const lang = LANGUAGES[id];
     if (!lang) continue;
     const spec = must(attachedOf(lang), `${id} attached`);
-    const owns = Object.fromEntries(spec.persons.map((p) => [p.id, p.owns]));
+    /* The eight every space has; the feminine plurals a space may switch
+       on (0.851) are named too. */
+    const owns = Object.fromEntries(spec.persons.filter((p) => !p.optional).map((p) => [p.id, p.owns]));
     assert.deepEqual(owns, {
       me: "my", "you-m": "your (m)", "you-f": "your (f)", him: "his",
       her: "her", us: "our", "you-pl": "your (pl)", them: "their",
     });
+    for (const p of spec.persons.filter((x) => x.optional)) assert.ok(p.owns, p.id);
   }
 });
 

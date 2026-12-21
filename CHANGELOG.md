@@ -8,6 +8,60 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.851 — 21 December 2026
+
+**One "I", a women-only plural, and the endings as a word set.**
+
+For teachers:
+
+- The Pronouns screen for Arabic and Hebrew has one "I" (and in Hebrew one
+  "we"), since the word is the same for a man and a woman. An "I (f)"
+  pronoun written before now is folded into "I": its recordings become
+  extra recordings of "I", and the old card goes the next time you open
+  Pronouns and save. A verb still has its two "I" forms.
+- Sentences no longer show "(m)", "(f)" or "(pl)" inside the English. A
+  quiet line under the sentence says it instead: "Said by a woman",
+  "Said to several people", "About women".
+- On the Arabic Pronouns screen, a tick under "you (pl)" and under "they",
+  "Also a form for women only", adds إنتن and هن for the whole space:
+  every verb, word and adjective gets an empty box for it. A word whose
+  box is left empty is simply not used about women only. Unticking hides
+  the boxes; nothing written is lost.
+- A new word set for Arabic, **Endings**: write ـي, ـك, ـها and the rest
+  once, then pick words to practise them on ("Practised on these words",
+  five suggested, one ending in ة). A word without its endings written
+  shows "Write its endings". When a module takes the set, the chosen words
+  come with it. A module with fewer than two words ready says so, with
+  "Write more".
+
+For learners:
+
+- An "I" sentence is asked as a man and as a woman in turn, where the
+  answer changes (أنا تعبان / أنا تعبانة), with a line saying which.
+- With the Endings set: first "See the pattern" and "Read the forms" on a
+  chosen word, then the endings themselves, then "Whose is it?" and
+  "Change the owner", from word to word. The singular endings come first;
+  the plural ones open once the singular ones are learnt. Endings on other
+  nouns wait until the set has introduced them.
+
+**Trade-off.** Sentences no longer show "(f)" inside the English; the line
+under them carries it. A learner in two spaces that differ on the
+women-only plural gets the columns switched on in either, for both. An
+"I (f)" card only fully leaves a teacher's storage once they open Pronouns
+and save, though students stop receiving it at once. Hebrew has no endings
+set yet. "Learnt" on an ending's own card in Progress still means the card
+alone; the two-words rule is what opens the plural endings.
+
+To check by hand, on beta:
+
+- Arabic Pronouns: one "I", the two ticks, and a row appearing and going
+  with the tick.
+- A sentence with "I" in it shows "Said by a woman" on some turns.
+- Word sets → Endings: write an ending, add a word, see "1 of 5".
+- As a learner with the set in a module: the first endings question is
+  "See the pattern".
+- Hebrew: one "I" and one "we", nothing else changed.
+
 ## 0.850 — 11 December 2026
 
 **A song is one thing in its module.**

@@ -568,7 +568,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   one, which is the ladder's *recognised before produced* turned sideways,
   because meeting كتابي before كتاب is meeting a word you have not learnt in
   a shape you cannot read. Which table a cell belongs to is read off the row
-  it sits in, so one card never lays out both.
+  it sits in, so one card never lays out both. Where the space has the
+  Endings set (0.851), a chosen word's endings are also practised with the
+  verb drills, named for endings ("See the pattern", "Whose is it?",
+  "Change the owner"; `drillWords` on the spec).
 - **A language declares the tables it lays a word out in, by name.** A
   verb's persons and tenses, the pronouns on the end of a word, the forms
   an adjective takes beside a noun, the faces a numeral wears — each a table of
@@ -702,6 +705,17 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   a pronoun is the person it is in, and what the language says that
   person is — `is` on each column: *I (f)*, *you (f)* and *she* a feminine
   singular, *we*, *you (pl)* and *they* a plural of people (`asSubject`).
+
+  **One "I", said by a man or a woman (0.851).** A column whose pronoun is
+  the same word as another's (`samePronoun`: Arabic's and Hebrew's "I
+  (f)", Hebrew's "we (f)") has no pronoun card and no row on Pronouns; a
+  sentence with "I" is filled as a man and as a woman in turn
+  (`speakerVariants`, `speakerTurn`) wherever the answer differs, and who
+  says it, or is spoken to, is a quiet line under the sentence ("Said by a
+  woman", `said` on a fill) rather than "(f)" in the English. And a
+  column can be optional (`optional` on the person): Arabic's women-only
+  plurals, switched on for a whole space from the Pronouns screen
+  (`set-space-columns`, `setColumnSwitches`). Why: DECISIONS.md.
   `agreeTook` fills a blank after the one it follows, so a chain reads
   the form its partner ended up as.
 
@@ -1445,6 +1459,20 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   DECISIONS.md, "One word set per course". Since 0.713 a space uses one
   set per kind and language, the first written (`schoolWordSet`), and a
   course's stored choice is no longer read.
+
+  **Endings, Arabic's third set (0.851).** The attached table is a word set
+  (`wordSet` on the spec): the teacher writes each ending once as a card of
+  the Ending kind with `person`, no recording, and ticks words to practise
+  them on (`withEndings` on the card, any teacher's word). A module holding
+  the endings is sent the words ticked by the set's teacher or the course's
+  teachers (`my-material`), and sharing the set copies the sharer's.
+  It is shared, chosen per course and listed exactly as the pronouns are
+  (`CARD_SETS` on the server). The learner's order is in `src/endings.ts`
+  and `quietEndings`: a first look on a chosen word, then the ending cards,
+  the plural endings once the singular ones are learnt, two new endings at
+  a time from word to word, and endings on any other noun only once the
+  set has introduced them. Hebrew has none yet. Why: DECISIONS.md, "The
+  endings word set".
 - **A number is built, not memorised, and so is a time.** A learner who
   knows *forty* and *seven* knows *forty-seven*, so numbers are not cards
   one at a time. A language's numbers are **one document** — the words it

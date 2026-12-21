@@ -36,6 +36,9 @@ export interface OrgCard {
   sets?: boolean;
   /** Whether this account runs it (0.610). Only on whoami's list of yours. */
   runs?: boolean;
+  /** The optional columns its teachers switched on, by language (0.851):
+      Arabic's feminine plurals. Absent from an older server: none. */
+  columns?: Record<string, string[]>;
 }
 
 /* The account as stored, parsed once and kept current by loadAccount,
@@ -426,15 +429,18 @@ export const myCards = () => call("my-cards");
 /* Word sets shared with a space, and whose a course uses (0.696). A
    course uses one teacher's set of each kind: the one chosen on it, or the
    earliest written of those reaching it — see wordSetPick on the server. */
-export type WordSetKind = "numbers" | "pronouns";
+export type WordSetKind = "numbers" | "pronouns" | "endings";
 export type SharedPronouns = { owner: string; name: string; lang: string; cards: Card[] };
 export type SharedNumbers = { owner: string; name: string; lang: string; numbers: unknown; times: unknown };
 /** The school's set of each kind, by language (0.713): the owner's handle. */
-export type SchoolSets = { numbers: Record<string, string>; pronouns: Record<string, string> };
-export const spaceWordSets = (): Promise<{ ok: true; pronouns: SharedPronouns[]; numbers: SharedNumbers[]; school?: SchoolSets }> =>
+export type SchoolSets = { numbers: Record<string, string>; pronouns: Record<string, string>; endings?: Record<string, string> };
+export const spaceWordSets = (): Promise<{ ok: true; pronouns: SharedPronouns[]; endings?: SharedPronouns[]; numbers: SharedNumbers[]; school?: SchoolSets }> =>
   call("space-word-sets");
 /* A teacher's own set into the space's Material: pronouns as a copy, which
    sharing again brings up to date; numbers by marking them shared. */
+/* A space's feminine plurals (0.851): any teacher of it, from Pronouns. */
+export const setSpaceColumns = (lang: LangId, columns: string[]): Promise<{ ok: true; lang: string; columns: string[] }> =>
+  call("set-space-columns", { body: { lang, columns } });
 export const shareWordSet = (kind: WordSetKind, lang: LangId): Promise<{ ok: true; made?: number; updated?: number }> =>
   call("share-word-set", { body: { kind, lang } });
 /* The server calls this field "decks"; sending anything else means the

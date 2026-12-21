@@ -152,6 +152,8 @@ export function filledExample(
     lat: str(cell.lat),
     ...cellEnglish(card as Record<string, unknown>, cell as Record<string, unknown>),
     ...(speaks(cell as Record<string, unknown>) ? { keepsCase: true } : {}),
+    /* "You (f) must eat": an example has no line under it to say whom. */
+    keepsNote: true,
   };
   const values = { [VERB_SLOT]: value };
   const wish = wishOf(ex, spec);

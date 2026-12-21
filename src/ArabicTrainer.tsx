@@ -84,6 +84,9 @@ import {
   base64ToBlob,
   SongBar,
   useSong,
+  /* The optional columns (0.851). */
+  columnsFrom,
+  switchesOf,
 } from "./shared.tsx";
 import { cleanMarks, jumpFor, lineAt, lineClip, songOf, songStart, songStops } from "./song.ts";
 import { renameLangIds } from "./lang-ids.ts";
@@ -225,7 +228,19 @@ import {
   hasMarks,
   piecesOf,
   withoutMarks,
+  attachedOf,
 } from "./languages.ts";
+import {
+  endingLearnt,
+  endsInChange,
+  firstLookSeen,
+  introOrder,
+  isEndingCard,
+  laterOf,
+  ownCells,
+  pluralOpen,
+  practisesEndings,
+} from "./endings.ts";
 import {
   agreedCell,
   cellsIn,
@@ -245,6 +260,9 @@ import {
   subjectSlot,
   tensesOf,
   isFrame,
+  personsOf,
+  setColumnSwitches,
+  twinOf,
   waitsOnWord,
 } from "./verbs.ts";
 import { formsOf, leadOf, subFormsOf, withLead } from "./cards.ts";
@@ -392,7 +410,7 @@ import {
 } from "./answers.ts";
 import { asMeaning, cellEnglish, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, refOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
 import type { Value } from "./variables.ts";
-import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT } from "./review.ts";
+import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
@@ -407,7 +425,7 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
-import { drillFits, drillTable, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -3109,6 +3127,10 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
        branch. */
     for (const spec of Object.values(tablesOf(lang))) {
       if (!hasCells(card, spec)) continue;
+      /* A cell in a column the space has not switched on — a feminine
+         plural (0.851) — is kept and never asked. */
+      const shownCols = new Set(personsOf(spec).map((p) => p.id));
+      for (const cell of cellsIn(card, spec)) if (!shownCols.has(colOf(cell))) out.add(cell.id);
       if (waitsOnWord(spec)) {
         /*
          * Cells that wait on the word they are forms of — a word's
@@ -3159,8 +3181,128 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
       else quietRows(card, spec, lang, out);
     }
   }
+  quietEndings(items, settings, out);
   return out;
 }
+
+/*
+ * The endings word set (0.851): the order a learner meets the endings in.
+ *
+ * Only where the learner's material holds an ending card of the language
+ * — a learner without the set behaves exactly as before. With it:
+ *
+ *  - The endings come first as a pattern on a chosen word ("See the
+ *    pattern", "Read the forms"), and the ending cards wait for that.
+ *  - The singular endings come first; the plural ones (the table's
+ *    `later`) wait until every singular ending is learnt — see
+ *    endingLearnt — on any card, as do their ending cards.
+ *  - Endings on any noun wait until the set has introduced them
+ *    (decision 26): singular ones until the first look, plural ones until
+ *    they open.
+ *  - The first look is on a word that does not end in ة, where one is
+ *    there to be looked at.
+ *  - After the first look, a chosen word's endings are met two at a time,
+ *    from word to word, least seen first — see introOrder.
+ */
+function quietEndings(items: Item[], settings: Settings, out: Set<string>) {
+  const langs: Map<string, Lang> = new Map();
+  for (const card of items) {
+    if (!isEndingCard(card)) continue;
+    const lang = langOf(settingsFor(settings, card));
+    const spec = attachedOf(lang);
+    if (spec && spec.wordSet) langs.set(lang.id, lang);
+  }
+  for (const lang of langs.values()) {
+    const spec = attachedOf(lang) as VerbSpec;
+    const later = laterOf(spec);
+    const inLang = items.filter((card) => langOf(settingsFor(settings, card)).id === lang.id);
+    const endingCards = inLang.filter(isEndingCard);
+    const chosen = inLang.filter((card) => practisesEndings(card) && !isEndingCard(card));
+    const written = (f: Form) => !!String(f.ar || "").trim();
+    /* Each chosen word's own cells, written, in a column shown now. */
+    const shown = new Set(personsOf(spec).map((p) => p.id));
+    const cellsOfWord = chosen.map((card) => ({
+      card,
+      cells: ownCells(card, spec).filter((c) => written(c as Form) && shown.has(colOf(c))) as Form[],
+    })).filter((w) => w.cells.length > 0);
+    const singularOf = (cells: Form[]) => cells.filter((c) => !later.has(colOf(c)));
+    const seenSingular = firstLookSeen(
+      cellsOfWord.flatMap((w) => singularOf(w.cells)).map((c) => ({ s: statesOf(c) })),
+    );
+    /* Whether each singular ending is learnt: its own card, and two words. */
+    const learntCard = (card: Item): boolean => {
+      const unit = leadOf(card) as Form;
+      const keys = availableTypes(unit, lang).flatMap((t) => keysFor(unit, t));
+      const st = (k: string) => statesOf(unit)[k];
+      return keys.length > 0 && cleared(keys, st) && passesMade(keys, st) >= PASSES_TO_LEARN;
+    };
+    const singularCards = endingCards.filter((c) => !later.has(String(c.person || "")));
+    const open2 = pluralOpen(
+      singularCards.map((ending) => ({
+        learnt: endingLearnt({
+          learntCard: learntCard(ending),
+          cells: cellsOfWord.flatMap((w) =>
+            w.cells
+              .filter((c) => colOf(c) === String(ending.person || ""))
+              .map((c) => ({ card: w.card.id, ar: String(c.ar || ""), s: statesOf(c) })),
+          ),
+        }),
+      })),
+    );
+    const anyChosen = cellsOfWord.length > 0;
+    /* The ending cards: after the first look, and the plural ones once
+       they open. */
+    for (const card of endingCards) {
+      const isLater = later.has(String(card.person || ""));
+      if ((anyChosen && !seenSingular) || (isLater && !open2)) {
+        for (const { unit } of unitsOf(card)) out.add(unit.id);
+      }
+    }
+    /* Endings on every card: singular ones after the first look, plural
+       ones once open. A chosen word's own singular cells stay open for the
+       first look itself, which patternFirst deals before anything else. */
+    const chosenIds = new Set(chosen.map((c) => c.id));
+    for (const card of inLang) {
+      if (isEndingCard(card) || !hasCells(card, spec)) continue;
+      for (const cell of cellsIn(card, spec)) {
+        const col = colOf(cell);
+        if (later.has(col)) {
+          if (!open2) out.add(cell.id);
+          continue;
+        }
+        if (!seenSingular && anyChosen && !(chosenIds.has(card.id) && !ownerOf(cell))) out.add(cell.id);
+      }
+    }
+    /* The first look on a regular word first: a word ending in ة waits
+       while another word's pattern is open and not yet seen. */
+    const lead = (card: Item) => String((leadOf(card) as Form).ar || "");
+    const unseenRegular = cellsOfWord.some(
+      (w) =>
+        !endsInChange(lead(w.card), spec) &&
+        w.cells.some((c) => !out.has(c.id)) &&
+        !firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))),
+    );
+    if (unseenRegular) {
+      for (const w of cellsOfWord) if (endsInChange(lead(w.card), spec)) for (const c of w.cells) out.add(c.id);
+    }
+    /* Two new endings at a time, from word to word, on the words whose
+       pattern has been seen. Met is any question but the pattern's and the
+       read-through's, which show the whole table at once. */
+    const met = (c: Form) =>
+      Object.entries(statesOf(c)).some(([k, st]) => {
+        const t = typeOf(k);
+        return t !== "vpattern" && t !== "vread" && !!st && (st.phase !== "new" || (st.reps || 0) > 0);
+      });
+    const looking = cellsOfWord
+      .filter((w) => firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))))
+      .flatMap((w) => w.cells.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, card: w.card.id, col: colOf(c), form: c })));
+    const fresh = introOrder(looking, (c) => met(c.form));
+    for (const c of fresh.slice(ENDINGS_AT_ONCE)) out.add(c.id);
+  }
+}
+
+/* How many of a chosen word's endings are new at once — see quietEndings. */
+const ENDINGS_AT_ONCE = 2;
 
 /*
  * One tense of a verb is ever new at a time, where the tenses are skills.
@@ -4038,11 +4180,20 @@ function fillFor(
    */
   const combos = drawn.reduce((n, slot) => n * (pool[slot] || []).length, 1);
   const walk = drawn.length ? Math.min(combos, SCAN_LIMIT) : 1;
+  const twinFor = twinFinder(card);
   for (let i = 0; i < walk; i++) {
     const turned = valuesForTurn(drawn, pool, seen + i);
     if (!turned) return null;
-    const took = tookFor(unit, card, turned, slots, drawn, own);
-    if (!took) continue;
+    /* Asked as a man and as a woman in turn, where the two differ
+       (0.851): each time round every combination, the other one. */
+    const variants = speakerVariants(
+      turned,
+      (t) => tookFor(unit, card, t, slots, drawn, own),
+      (t) => String(fillForm(unit, t, false).ar || ""),
+      twinFor,
+    );
+    if (!variants.length) continue;
+    const took = variants[speakerTurn(seen + i, combos) % variants.length].took;
     if (!keepsNeeds(unit, took, type)) continue;
     if (preview || drawn.every((slot) => standsAsShown(took[slot]))) return took;
   }
@@ -4065,6 +4216,19 @@ function keepsNeeds(unit: Form, took: Record<string, Value>, type: string): bool
   if (!spec) return true;
   return !fieldsLost(unit, took).some((field) => spec.needs.includes(field));
 }
+
+/* The same-word twin of a value's pronoun, in the card's language: "i-f"
+   for أنا (0.851). See speakerVariants. */
+function twinFinder(card: Item | null): (v: Value) => string {
+  const spec = verbOf(LANGUAGES[String((card && card.lang) || "")] || activeLang());
+  return (v) => twinOf(spec, v.grammar && v.grammar.person);
+}
+
+/* Which way round a sentence said by a man or a woman is asked: the
+   other way each time the walk comes round every combination, so the
+   same count is still the same sentence. */
+export const speakerTurn = (n: number, combos: number): number =>
+  Math.floor(Math.max(0, n) / Math.max(1, combos)) % 2;
 
 /* One combination of values, agreed — the form that agrees with the blank
    beside it put in place of the word an agreeing card lent — and the
@@ -4120,11 +4284,18 @@ function gatedFill(
   const walk = Math.min(combos, SCAN_LIMIT);
   const ownerOf = (v: Value) => VALUE_OWNER.get(refOf(v)) || null;
   const langFor = (c: Record<string, any>) => LANGUAGES[String(c.lang || "")] || activeLang();
+  const twinFor = twinFinder(gate.card);
   for (let i = 0; i < walk; i++) {
     const turned = valuesForTurn(drawn, pool, seen + i);
     if (!turned) return null;
-    const took = finishTook(unit, gate.card, turned, drawn, ownerOf, langFor);
-    if (!took) continue;
+    const variants = speakerVariants(
+      turned,
+      (t) => finishTook(unit, gate.card, t, drawn, ownerOf, langFor),
+      (t) => String(fillForm(unit, t, false).ar || ""),
+      twinFor,
+    );
+    if (!variants.length) continue;
+    const took = variants[speakerTurn(seen + i, combos) % variants.length].took;
     if (!keepsNeeds(unit, took, type)) continue;
     /* And every word in the form it is shown in cleared — see fillFor. */
     if (!drawn.every((slot) => standsAsShown(took[slot]))) continue;
@@ -12377,6 +12548,8 @@ interface HeldMaterial {
    * every time, for as long as the connection is out.
    */
   systems: unknown[];
+  /* The optional columns the learner's spaces switched on (0.851). */
+  columns: Record<string, string[]>;
   version: string;
   at: Millis;
 }
@@ -12393,6 +12566,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
       courses: Array.isArray(held.courses) ? held.courses : [],
       decks: Array.isArray(held.decks) ? held.decks : [],
       systems: Array.isArray(held.systems) ? held.systems : [],
+      columns: columnsFrom(held.columns),
       version: String(held.version || ""),
       at: Number(held.at) || 0,
     };
@@ -12403,7 +12577,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
 
 function saveMaterial(
   handle: string,
-  held: { courses: Course[]; decks: Module[]; systems: unknown[]; version: string },
+  held: { courses: Course[]; decks: Module[]; systems: unknown[]; columns: Record<string, string[]>; version: string },
 ) {
   try {
     localStorage.setItem(
@@ -12998,6 +13172,14 @@ export default function ArabicTrainer() {
   const [courseModules, setCourseModules] = useState<Module[]>(
     heldMaterial ? heldMaterial.decks : [],
   );
+  /* The optional columns the learner's spaces switched on — Arabic's
+     feminine plurals (0.851) — kept with the material so they are there
+     offline. Set for the whole app on every render here; Teaching sets its
+     own space's while it is on screen. See setColumnSwitches. */
+  const [learnColumns, setLearnColumns] = useState<Record<string, string[]>>(
+    heldMaterial ? heldMaterial.columns : {},
+  );
+  setColumnSwitches(switchesOf(learnColumns));
   const [courseBusy, setCourseBusy] = useState(false);
   const [courseError, setCourseError] = useState("");
   /* The last check of the courses could not reach the server: the Courses
@@ -15302,6 +15484,7 @@ export default function ArabicTrainer() {
         setMyCourses(r.courses);
         setCourseModules(r.decks);
         setSystems(r.systems);
+        setLearnColumns(r.columns);
         setServerLacks(r.missingClips);
         setServerLacks(r.missingImages, "image");
         /* Kept, so the next launch opens with them rather than with an
@@ -15310,6 +15493,7 @@ export default function ArabicTrainer() {
           courses: r.courses,
           decks: r.decks,
           systems: r.systems.flatMap((set) => [set.numbers, ...(set.times ? [set.times] : [])]),
+          columns: r.columns,
           version: r.version || "",
         });
         /* Folded against the cards as they are now, not as they were when
@@ -15867,17 +16051,39 @@ export default function ArabicTrainer() {
   const qSettings = settingsFor(settings, item || parentItem);
   const qLang = langOf(qSettings);
   setActiveLang(qLang.id);
-  const spec = exercise ? exOf(exercise.type, qLang) : null;
+  const baseSpec = exercise ? exOf(exercise.type, qLang) : null;
+  /* A verb practice asked on a table with words of its own for it — the
+     endings (0.851): "Whose is it?" rather than "Who is it?". */
+  const drillOn = baseSpec && baseSpec.verbDrill && item ? drillTable(qLang, item) : null;
+  const spec = useMemo(
+    () => drillWording(baseSpec, drillOn, exercise ? exercise.type : ""),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseSpec, drillOn, exercise && exercise.type],
+  );
 
   /*
    * The tense a verb practice is about, laid out by person, and which of
    * its forms this question marks — the ones that climb it, which leaves
    * out the form a dictionary cites. Null for every other question.
+   *
+   * On a word set's table — the endings — only the endings open to the
+   * learner are laid out, each named by what it owns ("my", not "me"):
+   * see quietEndings.
    */
   const verbTense: Tense | null = useMemo(() => {
     if (!spec || !spec.verbDrill || !item || !parentItem) return null;
     const table = drillTable(qLang, item);
-    return table ? tenseOf(parentItem, table, rowOf(item)) : null;
+    const tense = table ? tenseOf(parentItem, table, rowOf(item)) : null;
+    if (!tense || !table || !table.wordSet) return tense;
+    /* Where fewer than two are open — a teacher trying the question, with
+       nothing learnt — the singular endings, which is the first look. */
+    const open = tense.places.filter((p) => p.form.id === item.id || !isQuiet(p.form));
+    const later = laterOf(table);
+    const shown = open.length >= 2 ? open : tense.places.filter((p) => p.form.id === item.id || !later.has(p.person.id));
+    return {
+      tense: tense.tense,
+      places: shown.map((p) => ({ ...p, person: { ...p.person, label: p.person.owns || p.person.label } })),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec, item && item.id, parentItem, qLang.id]);
   /* This language's pronouns by the person each is, from the cards the
@@ -16682,6 +16888,17 @@ export default function ArabicTrainer() {
     ambiguous: tellForm,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
+    promptField: (spec && spec.promptField) || "",
+  });
+  /* Who the sentence is said by, to or about, where its English cannot
+     say (0.851): "Said by a woman". A quiet line, where the blanks' own
+     line would go, whether or not that one has anything to say. */
+  const saidLines: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  const saidAt = formTagsAt({
+    label: "",
+    ambiguous: false,
+    kin: 0,
+    lent: saidLines.length > 0,
     promptField: (spec && spec.promptField) || "",
   });
 
@@ -19076,6 +19293,9 @@ export default function ArabicTrainer() {
                         {lentLines.join(" · ")}
                       </p>
                     )}
+                    {saidAt.lentQuestion && (
+                      <p className="at-asktag" data-el="question-said">{saidLines.join(" · ")}</p>
+                    )}
                     {/* What the phrase means, where the phrase is on the
                         screen with its gap: the learner works out which
                         word is missing from the sentence around it. It was
@@ -19593,6 +19813,9 @@ export default function ArabicTrainer() {
                         <p className="at-asktag" data-el="answer-fill-tag">
                           {lentLines.join(" · ")}
                         </p>
+                      )}
+                      {saidAt.lentAnswer && (
+                        <p className="at-asktag" data-el="answer-said">{saidLines.join(" · ")}</p>
                       )}
                       {/* Which of the accepted answers they wrote, where the
                           card accepts more than one and they differ in
@@ -20205,6 +20428,7 @@ export default function ArabicTrainer() {
               account={account}
               spaceName={shownSpace && shownSpace.name}
               setsOn={!!(shownSpace && typeof shownSpace === "object" && shownSpace.sets)}
+              columnsOn={shownSpace && typeof shownSpace === "object" ? (shownSpace as API.OrgCard).columns : undefined}
               languages={LANGUAGES}
               settings={settings}
               langsOff={teachLangsOff}

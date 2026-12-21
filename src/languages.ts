@@ -3033,10 +3033,22 @@ const VERB_PRACTICES = ["vpattern", "vread", "vwho", "vwhorec", "vrow", "vshift"
  * sentence with that pronoun takes the verb's one *I*. See keepsApart in
  * src/verbs.ts.
  */
+/*
+ * And since 0.851 a feminine plural *you* and *they* — إنتن، هن — which
+ * some Palestinian dialects have and others do not. Optional: there only
+ * where a teacher of the space ticked "Also a form for women only" on the
+ * Pronouns screen (see setColumnSwitches in src/verbs.ts). A verb whose
+ * box is empty is not used about women only; nothing is copied from the
+ * masculine. They take a plural of women, which asks for two keys where
+ * *they* asks for one, so women go to *they (f)* whenever it is on.
+ */
 const AR_SUBJECT_PERSONS: VerbPerson[] = [
   { id: "i", label: "I (m)", alone: "I", is: MASC_ONE },
-  { id: "i-f", label: "I (f)", is: FEM_ONE, joins: "i", example: "رايح / رايحة" },
-  ...SUBJECT_PERSONS.slice(1),
+  { id: "i-f", label: "I (f)", is: FEM_ONE, joins: "i", example: "رايح / رايحة", samePronoun: true },
+  ...SUBJECT_PERSONS.slice(1, 7),
+  { id: "you-pl-f", label: "you (f pl)", is: WOMEN, optional: ["you-pl-f"] },
+  SUBJECT_PERSONS[7],
+  { id: "they-f", label: "they (f)", picks: { number: "plural", gender: "feminine", human: "person" }, is: WOMEN, optional: ["they-f"] },
 ];
 
 /*
@@ -3087,10 +3099,10 @@ const AR_SUBJECT_PERSONS: VerbPerson[] = [
 const HE_JOINED_ROWS = ["past", "future"];
 const HE_SUBJECT_PERSONS: VerbPerson[] = [
   { id: "i", label: "I (m)", alone: "I", is: MASC_ONE },
-  { id: "i-f", label: "I (f)", is: FEM_ONE, joins: "i", joinsIn: HE_JOINED_ROWS },
+  { id: "i-f", label: "I (f)", is: FEM_ONE, joins: "i", joinsIn: HE_JOINED_ROWS, samePronoun: true },
   ...SUBJECT_PERSONS.slice(1, 5),
   { id: "we", label: "we (m)", alone: "we", is: PEOPLE },
-  { id: "we-f", label: "we (f)", is: WOMEN, joins: "we", joinsIn: HE_JOINED_ROWS },
+  { id: "we-f", label: "we (f)", is: WOMEN, joins: "we", joinsIn: HE_JOINED_ROWS, samePronoun: true },
   { id: "you-pl", label: "you (m pl)", is: PEOPLE },
   { id: "you-pl-f", label: "you (f pl)", is: WOMEN },
   { id: "they", label: "they (m)", alone: "they", picks: { number: "plural" }, is: PEOPLE },
@@ -3108,6 +3120,18 @@ const ATTACHED_PERSONS: VerbPerson[] = [
   { id: "them", label: "them", owns: "their" },
 ];
 
+/*
+ * Arabic's own (0.851): the same eight, with the feminine plurals the
+ * space may switch on — كتابكن, كتابهن — and the endings word set. Hebrew
+ * keeps ATTACHED_TABLE as it was.
+ */
+const AR_ATTACHED_PERSONS: VerbPerson[] = [
+  ...ATTACHED_PERSONS.slice(0, 7),
+  { id: "you-pl-f", label: "you (f pl)", owns: "your (f pl)", optional: ["you-pl-f"] },
+  ATTACHED_PERSONS[7],
+  { id: "them-f", label: "them (f)", owns: "their (f)", optional: ["they-f"] },
+];
+
 /* Declared once and spread into both packs, the way the persons above are:
    the row is named rather than numbered so that a cell says which table it
    is in wherever it turns up, and no other table may use the name. */
@@ -3120,6 +3144,29 @@ const ATTACHED_TABLE: VerbSpec = {
      endings and has eight of its own. */
   gate: "word",
   perForm: true,
+};
+
+/* Arabic's copy, under the same row id: a cell written under either is a
+   cell of this table. */
+const AR_ATTACHED_TABLE: VerbSpec = {
+  ...ATTACHED_TABLE,
+  persons: AR_ATTACHED_PERSONS,
+  /* The endings word set (0.851): the endings written once, as cards of
+     their own, and practised on the words a teacher chose — a first look
+     at them, then whose a word is and changing its owner. Not "Fill the
+     row": tiles of endings on one word teach the tiles. The singular
+     endings first; the plural ones once those are learnt. */
+  wordSet: true,
+  later: ["us", "you-pl", "you-pl-f", "them", "them-f"],
+  practices: ["vpattern", "vread", "vwho", "vwhorec", "vshift"],
+  changes: "\u0629",
+  drillWords: {
+    vpattern: { label: "See the pattern", instruction: "See how the ending changes the word", question: "Do you see how the ending changes the word?" },
+    vread: { label: "Read the forms", instruction: "Read each one, then tap to check", question: "Read each one, then tap to check" },
+    vwho: { label: "Whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
+    vwhorec: { label: "Listen: whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
+    vshift: { label: "Change the owner", instruction: "Now for:", question: "Now for:" },
+  },
 };
 
 /*
@@ -3153,6 +3200,15 @@ const AR_AGREEMENT: VerbSpec = {
       ],
     },
     { id: "plural", label: "plural", picks: { number: "plural", human: "person" } },
+    /* A plural of women — تعبانات — where the space has the feminine
+       plural on (0.851). Three keys beat the plural's two, so women take
+       it; an adjective with it empty is not said about women only. */
+    {
+      id: "fem-plural",
+      label: "feminine plural",
+      picks: { number: "plural", gender: "feminine", human: "person" },
+      optional: ["you-pl-f", "they-f"],
+    },
     /* A pair, which the dialect may or may not give the adjective a form
        of its own for. One column rather than a masculine and a feminine
        one: written Arabic tells them apart and this dialect mostly does
@@ -3575,6 +3631,14 @@ export const lendsInto = (
   lang: Lang | null | undefined,
 ): ((card: { category?: unknown } | null | undefined, value: Value, slot: string) => Value[]) =>
   (card, value, slot) => {
+    /* An "I (f)" pronoun from before there was one *I* (0.851) lends
+       nothing: "I" is the one pronoun, and asks for its own two forms
+       where they differ (see speakerVariants in src/review.ts). */
+    const held0 = card as Record<string, unknown> | null | undefined;
+    if (held0 && String(held0.category || "") === "pronoun" && held0.person) {
+      const p = (verbOf(lang)?.persons || []).find((x) => x.id === String(held0.person));
+      if (p && p.samePronoun) return [];
+    }
     const implied = impliedOf(lang, card, value);
     const held = card as Record<string, unknown>;
     return aboutPerson(held, slot) ? aboutPersons(lang, card, implied, slot) : [readAs(held, implied, slot)];
@@ -4244,7 +4308,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       },
       /* And the pronouns that attach to the end of a word — كتابي is my
          book, عندي is I have. See ATTACHED_TABLE. */
-      attached: ATTACHED_TABLE,
+      attached: AR_ATTACHED_TABLE,
       /* What an adjective becomes beside a feminine or a plural noun. */
       agreement: AR_AGREEMENT,
       /* And the faces a numeral takes, which the number system's own

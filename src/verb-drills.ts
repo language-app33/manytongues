@@ -163,6 +163,9 @@ export function drillFits(
   if (!spec || !spec.verbDrill) return true;
   const table = drillTable(lang, cell);
   if (!table || !(table.practices || []).includes(typeOf(type))) return false;
+  /* A table that is a word set — Arabic's endings — is practised only on
+     the words a teacher chose for it (0.851): see endings.ts. */
+  if (table.wordSet && !(card && (card as { withEndings?: unknown }).withEndings === true)) return false;
   if (isCitation(table, cell) && !citedToo) return false;
   const tense = tenseOf(card, table, rowOf(cell));
   if (!tense || tense.places.length < 2) return false;
@@ -397,3 +400,17 @@ export const placeOf = (tense: Tense | null, cell: Form | null | undefined): Ten
 
 /** The column a form sits in, for the screens that name it. */
 export const personIdOf = (cell: unknown): string => colOf(cell);
+
+/**
+ * A verb practice's words, as a table asks it: a table may name the
+ * practice its own way — the endings' "Whose is it?" for "Who is it?" —
+ * and keeps the rest of the exercise as it is. The exercise itself where
+ * the table names nothing for it.
+ */
+export function drillWording<T extends Record<string, any> | null>(spec: T, table: VerbSpec | null | undefined, type: string): T {
+  const words = spec && table && table.drillWords ? table.drillWords[typeOf(type)] : null;
+  if (!spec || !words) return spec;
+  const out: Record<string, any> = { ...spec };
+  for (const k of ["label", "instruction", "question"] as const) if (words[k]) out[k] = words[k];
+  return out as T;
+}

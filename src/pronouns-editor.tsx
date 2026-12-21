@@ -36,7 +36,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Card, Lang } from "./types.ts";
 import { verbOf } from "./languages.ts";
-import { personsOf, picksOf } from "./verbs.ts";
+import { personsOf, picksOf, pronounLabel, pronounPersonsOf } from "./verbs.ts";
 import { formsOf } from "./cards.ts";
 import { beReadings } from "./variables.ts";
 import { Button, ModuleSwitch, Field, Help, Notice, PickSheet, Screen, plural, useReach } from "./shared.tsx";
@@ -63,12 +63,17 @@ const EMPTY: Row = { ar: "", lat: "", en: "", enIs: "", enAsk: "", clips: [], sl
 const englishOf = (row: Row, label: string) => row.en.trim() || label;
 
 /* The row as the card on file has it, or empty — with its readings filled
-   in from its English wherever the card carries none of its own. */
-const rowOf = (card: Card | undefined, label: string): Row => {
+   in from its English wherever the card carries none of its own.
+
+   `old` is English this row used to be given by default and no longer is:
+   "I (m)" from before there was one *I* (0.851). Shown as the plain name,
+   so the row counts as changed and the next save puts it right. */
+const rowOf = (card: Card | undefined, label: string, old: string[] = []): Row => {
   const made = beReadings(label);
   if (!card) return { ...EMPTY, enIs: made.is, enAsk: made.ask };
   const lead = (formsOf(card)[0] || {}) as Record<string, any>;
-  const en = String(lead.en || "");
+  const stored = String(lead.en || "");
+  const en = old.includes(stored.trim()) ? label : stored;
   const auto = beReadings(en.trim() || label);
   return {
     ar: String(lead.ar || ""),
@@ -90,6 +95,19 @@ const same = (a: Row, b: Row) =>
    give anyway, so it goes on following the English. */
 const kept = (said: string, auto: string) => (said.trim() && said.trim() !== auto ? said.trim() : "");
 
+/* Recordings of two cards as one list, without repeats, at most twelve. */
+const MOST_CLIPS = 12;
+const joinClips = (a: unknown, b: unknown): string[] =>
+  [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].map(String).filter(Boolean))].slice(0, MOST_CLIPS);
+
+/* A row with the recordings of a same-word twin's card added (0.851): the
+   "I (f)" card that came before there was one *I*. */
+const withTwin = (row: Row, twin: Card | undefined): Row => {
+  if (!twin) return row;
+  const lead = (formsOf(twin)[0] || {}) as Record<string, any>;
+  return { ...row, clips: joinClips(row.clips, lead.clips), slowClips: joinClips(row.slowClips, lead.slowClips) };
+};
+
 /** The pronoun card for one column of this language, where there is one. */
 export const pronounCardFor = (cards: Card[], langId: string, person: string): Card | undefined =>
   cards.find((c) => c && c.lang === langId && c.person === person);
@@ -100,9 +118,9 @@ export const pronounCardFor = (cards: Card[], langId: string, person: string): C
  * declares one column, and there is nothing for a pronoun to pick.
  */
 export const hasPronouns = (lang: Lang | null | undefined): boolean =>
-  personsOf(verbOf(lang)).length > 1;
+  pronounPersonsOf(verbOf(lang)).length > 1;
 
-export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, onModule, sharedNote }: {
+export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, modules, onModule, sharedNote, switches = [], onSwitch }: {
   lang: Lang;
   /** The teacher's cards, which is where the pronouns already written are. */
   cards: Card[];
@@ -113,18 +131,60 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
   onModule?: (moduleId: string, on: boolean) => void;
   /** Save one card; resolves when the server has it (or it is kept for later). */
   onSave: (card: Partial<Card>, modules: string[]) => Promise<unknown>;
+  /** Delete one card: the "I (f)" pronoun once its recordings are on "I". */
+  onRemove?: (card: Card) => Promise<unknown>;
   onClose: () => void;
   /** A line at the top of the set's screen: that the space's teachers share
       it (0.725). */
   sharedNote?: string;
+  /** The optional columns the space has on (0.851), and the way to switch
+      one: a tick under *you (pl)* and *they*. No ticks without onSwitch. */
+  switches?: string[];
+  onSwitch?: (id: string, on: boolean) => void | Promise<unknown>;
 }) {
-  const persons = useMemo(() => personsOf(verbOf(lang)), [lang]);
+  const switchKey = switches.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const persons = useMemo(() => pronounPersonsOf(verbOf(lang)), [lang, switchKey]);
+  /* The optional column a row's tick switches on: the one whose only
+     switch is this row's id with "-f" — "you-pl-f" under "you-pl". Read off
+     the language's columns, so no language is named here. */
+  const womenOnly = (id: string) =>
+    ((verbOf(lang) || { persons: [] }).persons || []).find(
+      (p) => Array.isArray(p.optional) && p.optional.length === 1 && p.optional[0] === `${id}-f`,
+    ) || null;
+  /* Each row's same-word twin and the card on file for it (0.851): an "I
+     (f)" written before there was one *I*. */
+  const twins = useMemo(() => {
+    const out: Record<string, Card> = {};
+    for (const t of personsOf(verbOf(lang))) {
+      if (!t.samePronoun || !t.joins) continue;
+      const card = pronounCardFor(cards, lang.id, t.id);
+      if (card) out[t.joins] = card;
+    }
+    return out;
+  }, [lang, cards]);
+  /* A row with no card of its own but a twin's takes the twin's card: the
+     save turns it into this row's, so nothing need be deleted. */
   const held = useMemo(
-    () => Object.fromEntries(persons.map((p) => [p.id, pronounCardFor(cards, lang.id, p.id)])),
-    [persons, cards, lang.id],
+    () => Object.fromEntries(persons.map((p) => [p.id, pronounCardFor(cards, lang.id, p.id) || twins[p.id]])),
+    [persons, cards, lang.id, twins],
   );
+  /* The twin whose recordings are added to a row and whose card goes once
+     the row is saved — only where the row has a card of its own. */
+  const folding = useMemo(
+    () => Object.fromEntries(persons.flatMap((p) => (twins[p.id] && held[p.id] !== twins[p.id] ? [[p.id, twins[p.id]]] : []))) as Record<string, Card>,
+    [persons, twins, held],
+  );
+  /* What a row was called by default before, and is not now: "I (m)". */
+  const oldNames = (p: (typeof persons)[number]) => {
+    const name = pronounLabel(p);
+    const twin = personsOf(verbOf(lang)).find((t) => t.samePronoun && t.joins === p.id);
+    return twin ? [p.label, twin.label].filter((x) => x !== name) : [];
+  };
+  const startRow = (p: (typeof persons)[number]) =>
+    withTwin(rowOf(held[p.id], pronounLabel(p), oldNames(p)), folding[p.id]);
   const [rows, setRows] = useState<Record<string, Row>>(() =>
-    Object.fromEntries(persons.map((p) => [p.id, rowOf(held[p.id], p.label)])),
+    Object.fromEntries(persons.map((p) => [p.id, startRow(p)])),
   );
   const [recording, setRecording] = useState<string | null>(null);
   /* The panel saying how sentences use the pronouns, and the pronouns
@@ -167,10 +227,13 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
         },
       };
     });
-  /* What would be saved: rows with a word in them that differ from their card. */
+  /* What would be saved: rows with a word in them that differ from their
+     card, and every row a twin is still to be folded into. */
   const changed = persons.filter((p) => {
     const row = rows[p.id] || EMPTY;
-    return row.ar.trim() && !same(row, rowOf(held[p.id], p.label));
+    const card = held[p.id];
+    const onFile = rowOf(card, pronounLabel(p));
+    return row.ar.trim() && (!same(row, onFile) || !!folding[p.id] || (!!card && card.person !== p.id));
   });
 
   async function save() {
@@ -184,7 +247,8 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
            masculine — so the pronoun agrees like any word where a sentence
            asks it to. "I" has none, and needs none: the column is named. */
         const picks = picksOf(p).length === 1 ? picksOf(p)[0] : {};
-        const auto = beReadings(englishOf(row, p.label));
+        const label = pronounLabel(p);
+        const auto = beReadings(englishOf(row, label));
         await onSave(
           {
             ...(card || {}),
@@ -201,14 +265,17 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
               ...((card && formsOf(card)[0]) || {}),
               ar: row.ar.trim(),
               lat: row.lat.trim(),
-              en: row.en.trim() || p.label,
+              en: row.en.trim() || label,
               clips: row.clips,
               slowClips: row.slowClips,
+              ...(folding[p.id] ? { voices: { ...((formsOf(folding[p.id])[0] || {}) as any).voices, ...((card && (formsOf(card)[0] || {}) as any).voices || {}) } } : {}),
               ...picks,
             }],
           } as Partial<Card>,
           card && Array.isArray((card as any).decks) ? (card as any).decks : setModules,
         );
+        /* Its recordings are on this row's card now: the twin goes. */
+        if (folding[p.id] && onRemove) await onRemove(folding[p.id]);
       }
       reach.ok();
     } catch (e) {
@@ -224,7 +291,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
     const row = rows[recording] || EMPTY;
     return (
       <RecordingScreen
-        name={row.ar || (p ? p.label : "")}
+        name={row.ar || (p ? pronounLabel(p) : "")}
         form={row}
         onChange={(next) => set(recording, next)}
         onClose={() => setRecording(null)}
@@ -263,6 +330,12 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
         </PickSheet>
       ) : null}
       <Notice kind="error">{error}</Notice>
+      {persons.filter((p) => folding[p.id]).map((p) => {
+        const twin = personsOf(verbOf(lang)).find((t) => t.samePronoun && t.joins === p.id);
+        return (
+          <Help key={`fold-${p.id}`}>{`The recording of \u201c${twin ? twin.label : ""}\u201d has been added to \u201c${pronounLabel(p)}\u201d. Save to keep it.`}</Help>
+        );
+      })}
       {modules && onModule ? (
         <Field label="Modules" lede="The modules this set is in. A pronoun written later goes into them too.">
           {Object.values(held).some(Boolean) ? (
@@ -278,7 +351,9 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
         </Field>
       ) : null}
       <div className="at-formblock at-pronouns">
-        {persons.map((p) => {
+        {persons.map((p0) => {
+          /* Named as the row is, "I" rather than "I (m)". */
+          const p = { ...p0, label: pronounLabel(p0) };
           const row = rows[p.id] || EMPTY;
           const takes = row.clips.length + row.slowClips.length;
           return (
@@ -354,6 +429,25 @@ export function PronounsEditor({ lang, cards, busy, onSave, onClose, modules, on
                   {takes ? plural(takes, "recording") : "Record"}
                 </Button>
               </div>
+              {/* A women-only form, for the whole space (0.851): every verb,
+                  word and adjective gets an empty box for it. */}
+              {onSwitch && womenOnly(p.id) ? (() => {
+                const col = womenOnly(p.id) as NonNullable<ReturnType<typeof womenOnly>>;
+                const id = (col.optional || [])[0];
+                return (
+                  <label className="at-tickrow" data-switch={id}>
+                    <input
+                      type="checkbox"
+                      checked={switches.includes(id)}
+                      onChange={(e) => void onSwitch(id, e.target.checked)}
+                    />
+                    <span className="at-tickbody">
+                      <b>Also a form for women only</b>
+                      <i>{`For the whole space: every verb, word and adjective gets a box for \u201c${col.label}\u201d. One left empty is not used about women only.`}</i>
+                    </span>
+                  </label>
+                );
+              })() : null}
             </div>
           );
         })}

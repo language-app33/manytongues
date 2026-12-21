@@ -250,9 +250,58 @@ export function cellAt(
 export const tensesOf = (spec: VerbSpec | null | undefined): VerbTense[] =>
   (spec && Array.isArray(spec.tenses) ? spec.tenses : []).filter((t) => t && str(t.id));
 
+/*
+ * The columns a space has switched on (0.851). Some Palestinian dialects
+ * have a feminine plural — إنتن, هن — and others do not, so those columns
+ * are `optional`: there only where a teacher of the space ticked them on
+ * the Pronouns screen. Held here, once for the whole app, because every
+ * table is read through personsOf and a column that is not there should
+ * be not there everywhere at once: in the editor, in a sentence, in the
+ * practice. The server holds "all", so it never drops a cell anybody wrote.
+ */
+let SWITCHES: Set<string> | "all" = new Set();
+
+/** Which optional columns are shown: a list of switch ids, or "all". */
+export function setColumnSwitches(ids: string[] | "all"): void {
+  SWITCHES = ids === "all" ? "all" : new Set((ids || []).map(str).filter(Boolean));
+}
+
+/** The switches on now, as a sorted list, or "all". */
+export const columnSwitches = (): string[] | "all" =>
+  SWITCHES === "all" ? "all" : [...SWITCHES].sort();
+
+/** Whether a column is shown under the switches on now. */
+export const columnShown = (person: VerbPerson | null | undefined): boolean => {
+  const want = person && Array.isArray(person.optional) ? person.optional : null;
+  if (!want || !want.length) return true;
+  if (SWITCHES === "all") return true;
+  const on = SWITCHES;
+  return want.some((id) => on.has(id));
+};
+
 /** The columns. A language whose verbs do not vary by person declares one. */
 export const personsOf = (spec: VerbSpec | null | undefined): VerbPerson[] =>
-  (spec && Array.isArray(spec.persons) ? spec.persons : []).filter((p) => p && str(p.id));
+  (spec && Array.isArray(spec.persons) ? spec.persons : []).filter((p) => p && str(p.id) && columnShown(p));
+
+/**
+ * The columns that have a pronoun of their own (0.851): every column but
+ * one whose pronoun is the same word as the column it joins. Arabic's أنا
+ * is said by a man and by a woman alike, so the Pronouns list has one *I*;
+ * the verb keeps both columns, for رايح and رايحة.
+ */
+export const pronounPersonsOf = (spec: VerbSpec | null | undefined): VerbPerson[] =>
+  personsOf(spec).filter((p) => !p.samePronoun);
+
+/** The same-word column that joins this one — "i-f" for "i" — or "". */
+export function twinOf(spec: VerbSpec | null | undefined, personId: unknown): string {
+  const id = str(personId);
+  if (!id) return "";
+  const twin = personsOf(spec).find((p) => p.samePronoun && str(p.joins) === id);
+  return twin ? twin.id : "";
+}
+
+/** What a pronoun's row is called: plain "I" where *I (f)* has no row. */
+export const pronounLabel = (person: VerbPerson): string => str(person.alone) || person.label;
 
 /* ---- a column that is another's copy unless the card says otherwise ---- */
 

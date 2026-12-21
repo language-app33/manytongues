@@ -1133,7 +1133,10 @@ test("a frame reads its pronoun as I, I am or am I by the blank it leaves; the A
   assert.equal(said(plain, ana).en, "I from Palestine", "the plain blank is unchanged");
   assert.equal(said(is, ana).en, "I am from Palestine");
   assert.equal(said(is, hiya).en, "She is from Palestine", "a capital, at the start of the sentence");
-  assert.equal(said(is, inta).en, "You are (m) from Palestine");
+  /* Whom it is said to is a line under the sentence since 0.851, not a
+     note inside it. */
+  assert.equal(said(is, inta).en, "You are from Palestine");
+  assert.deepEqual(/** @type {any} */ (said(is, inta)).said, ["Said to a man"]);
   assert.equal(said(ask, ana).en, "Am I from Palestine?");
   assert.equal(said(ask, hiya).en, "Is she from Palestine?");
 

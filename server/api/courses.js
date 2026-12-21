@@ -23,7 +23,13 @@ import { cleanRoles, memberName } from "../../src/cast.ts";
 import { formsOf } from "../../src/cards.ts";
 /* And which tenses a sentence's blanks ask their verbs for, read the one
    way the app reads it. */
-import { NO_PARTNER, slotLinks, slotRows } from "../../src/verbs.ts";
+import { NO_PARTNER, setColumnSwitches, slotLinks, slotRows } from "../../src/verbs.ts";
+import { foldTwinPronouns } from "../../src/pronoun-twins.ts";
+
+/* Every optional column, always (0.851): the server keeps every cell a
+   teacher wrote, whatever any space has switched on. See
+   setColumnSwitches in src/verbs.ts. */
+setColumnSwitches("all");
 import { holedParts, isSentenceKey, reviewOf } from "../../src/review.ts";
 /* A number system and a time system are read at this boundary the way an
    answer is: hand-written, total, and silent about why. See
@@ -388,6 +394,9 @@ const VERSIONED_KEYS = [
   "speakers", "you", "sceneKind", "lines",
   /* A text's song (0.843): a version's, so students get it on Publish. */
   "song",
+  /* Whether the card is one of the words the endings are practised on
+     (0.851): a version's, like the rest of what the card says. */
+  "withEndings",
 ];
 /** The header: shared by both versions, applied at once. Decks are the
     third, and live in the decks rather than on the card. */
@@ -1228,8 +1237,9 @@ async function readManyJson(store, keys, opts) {
  * @param {any[]} modules
  * @param {[string, number][]} fills  Each teacher's value revision — see K.fillsRev.
  * @param {[string, number][]} systems  Each number or time system's revision — see K.numSys.
+ * @param {Record<string, string[]>} [columns]  The optional columns switched on, by language (0.851).
  */
-function materialVersion(courses, modules, fills = [], systems = []) {
+function materialVersion(courses, modules, fills = [], systems = [], columns = {}) {
   const summary = {
     /* With its path, where it has one (0.613): an order changed, a unit
        published or opened early moves nothing else a device compares.
@@ -1267,8 +1277,35 @@ function materialVersion(courses, modules, fills = [], systems = []) {
        moves nothing else a device compares against. Left out of here it
        would reach nobody until something unrelated changed. */
     systems: [...systems].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    /* What the server makes of the cards it sends, where that changed
+       without any card changing: one "I" (0.851). Every device fetches
+       once more, and gets "I (f)" folded into "I". */
+    shape: 1,
+    /* And the columns the learner's spaces switched on (0.851): a tick on
+       the Pronouns screen moves nothing else. Only where any is on. */
+    ...(Object.keys(columns).length ? { columns } : {}),
   };
   return sha(JSON.stringify(summary)).slice(0, 24);
+}
+
+/**
+ * The same-word twin pronouns folded into their base (0.851), in place: the
+ * merged copies go back into `byId`, and every module in `modules` loses
+ * the ids of the twins dropped.
+ * @param {Map<string, any>} byId
+ * @param {{ cardIds: string[], cardCount?: number }[]} modules
+ */
+function foldTwinsIn(byId, modules) {
+  const pronouns = [...byId.values()].filter((c) => c && c.category === "pronoun" && c.person);
+  const folded = foldTwinPronouns(pronouns);
+  if (!folded.dropped.size && !folded.renamed.size) return;
+  for (const c of folded.cards) byId.set(c.id, c);
+  for (const id of folded.dropped) byId.delete(id);
+  for (const d of modules) {
+    if (!d.cardIds.some((id) => folded.dropped.has(id))) continue;
+    d.cardIds = d.cardIds.filter((id) => !folded.dropped.has(id));
+    d.cardCount = d.cardIds.length;
+  }
 }
 
 /**
@@ -1728,7 +1765,25 @@ const orgCard = (org) => ({
   /* Whether its teachers may make personal sets (0.683): off unless the
      App admin switched them on for this space. */
   sets: !!org.sets,
+  /* The optional columns its teachers switched on, by language (0.851):
+     Arabic's feminine plurals. See set-space-columns. */
+  columns: spaceColumnsOf(org),
 });
+
+/* The columns a space may switch on, by language (0.851). */
+const SPACE_COLUMNS = { "ar-PS": ["you-pl-f", "they-f"] };
+
+/** A space's switched-on columns, cleaned. @param {any} org @returns {Record<string, string[]>} */
+function spaceColumnsOf(org) {
+  const held = org && org.columns && typeof org.columns === "object" ? org.columns : {};
+  /** @type {Record<string, string[]>} */
+  const out = {};
+  for (const [lang, allowed] of Object.entries(SPACE_COLUMNS)) {
+    const on = Array.isArray(held[lang]) ? held[lang].filter((/** @type {any} */ x) => allowed.includes(String(x))) : [];
+    if (on.length) out[lang] = [...new Set(on.map(String))].sort();
+  }
+  return out;
+}
 
 /**
  * Which of the spaces named have personal sets switched off (0.684): every
@@ -3180,8 +3235,19 @@ async function handle(req) {
        two teachers' versions of "he" never reach the same students. See
        DECISIONS.md, "One word set per course". */
 
-    /** @param {any} c */
-    const isPronounRec = (c) => !!c && c.category === "pronoun" && !!String(c.person || "");
+    /* The word sets made of cards, and the category their cards carry: a
+       language's pronouns, and Arabic's endings (0.851). The same rules for
+       both — one teacher's set of each kind per course, shared with the
+       space as cards, editable by any teacher there. */
+    /** @type {Record<string, string>} */
+    const CARD_SETS = { pronouns: "pronoun", endings: "ending" };
+    /** Which card-backed set a card belongs to, if any. @param {any} c @returns {"pronouns" | "endings" | ""} */
+    const setKindOfRec = (c) => {
+      if (!c || !String(c.person || "")) return "";
+      if (c.category === CARD_SETS.pronouns) return "pronouns";
+      if (c.category === CARD_SETS.endings) return "endings";
+      return "";
+    };
 
     /** The decks of a course its students get: a path unit only where it is published. */
     const liveDecksOf = (/** @type {Course} */ course, /** @type {any[]} */ decks) =>
@@ -3215,7 +3281,7 @@ async function handle(req) {
      * their cards in its decks. The first is what the course uses until a
      * teacher chooses (6a): it is the set its students had first.
      * @param {Course} course
-     * @param {"numbers" | "pronouns"} kind
+     * @param {"numbers" | "pronouns" | "endings"} kind
      * @param {any[]} decks  The course's decks its students get.
      * @param {(id: string) => Promise<any>} cardOf
      * @returns {Promise<{ handle: string, at: number }[]>}
@@ -3238,7 +3304,7 @@ async function handle(req) {
         for (const d of decks) {
           for (const id of d.cardIds || []) {
             const c = await cardOf(id);
-            if (isPronounRec(c) && !c.personal && (!lang || c.lang === lang)) note(c.owner, Number(c.created) || 0);
+            if (setKindOfRec(c) === kind && !c.personal && (!lang || c.lang === lang)) note(c.owner, Number(c.created) || 0);
           }
         }
       }
@@ -3251,7 +3317,7 @@ async function handle(req) {
      * Whose set of one kind a course's students get: the teacher chosen on
      * the course, or else the earliest of those reaching it.
      * @param {Course} course
-     * @param {"numbers" | "pronouns"} kind
+     * @param {"numbers" | "pronouns" | "endings"} kind
      * @param {any[]} decks
      * @param {(id: string) => Promise<any>} cardOf
      */
@@ -3273,16 +3339,17 @@ async function handle(req) {
      * written first — numbers by their document's `created`, pronouns by
      * the earliest `created` among the teacher's pronoun cards there — or
      * null where there is none. Read once a request.
-     * @param {"numbers" | "pronouns"} kind
+     * @param {"numbers" | "pronouns" | "endings"} kind
      * @param {string} lang
      * @returns {Promise<string | null>}
      */
     async function schoolWordSet(kind, lang) {
       if (!spaceSetsHeld) spaceSetsHeld = spaceWordSets();
-      const { pronouns, numbers } = await spaceSetsHeld;
+      const sets = await spaceSetsHeld;
+      const { numbers } = sets;
       const rows = kind === "numbers"
         ? numbers.filter((n) => n.lang === lang).map((n) => ({ handle: n.owner, at: Number(n.numbers && n.numbers.created) || 0 }))
-        : pronouns.filter((p) => p.lang === lang).map((p) => ({
+        : (kind === "endings" ? sets.endings : sets.pronouns).filter((p) => p.lang === lang).map((p) => ({
           handle: p.owner,
           at: Math.min(...p.cards.map((c) => Number(c.created) || 0)),
         }));
@@ -3306,18 +3373,25 @@ async function handle(req) {
       const people = [...new Set(courses.flatMap((c) => c.teachers || []).concat(decks.map((d) => d.owner)))].filter(Boolean);
       /** @type {{ owner: string, lang: string, cards: any[] }[]} */
       const pronouns = [];
+      /** And the endings, the same way (0.851). @type {{ owner: string, lang: string, cards: any[] }[]} */
+      const endings = [];
       /** @type {{ owner: string, lang: string, numbers: any, times: any }[]} */
       const numbers = [];
       for (const h of people) {
         /** @type {string[]} */
         const ids = (await readJson(store, K.myCards(h))) || [];
         const rows = (await readManyJson(store, ids.map((id) => K.card(id)))).filter(
-          (c) => c && inScope(c) && isPronounRec(c) && !c.personal && orgOf(c) === acting && c.owner === h,
+          (c) => c && inScope(c) && !!setKindOfRec(c) && !c.personal && orgOf(c) === acting && c.owner === h,
         );
-        /** @type {Map<string, any[]>} */
-        const byLang = new Map();
-        for (const c of rows) byLang.set(String(c.lang || ""), (byLang.get(String(c.lang || "")) || []).concat([c]));
-        for (const [lang, cards] of byLang) pronouns.push({ owner: h, lang, cards });
+        for (const [kind, list] of /** @type {const} */ ([["pronouns", pronouns], ["endings", endings]])) {
+          /** @type {Map<string, any[]>} */
+          const byLang = new Map();
+          for (const c of rows) {
+            if (setKindOfRec(c) !== kind) continue;
+            byLang.set(String(c.lang || ""), (byLang.get(String(c.lang || "")) || []).concat([c]));
+          }
+          for (const [lang, cards] of byLang) list.push({ owner: h, lang, cards });
+        }
         const index = await systemIndex(h);
         for (const [lang, id] of Object.entries(index.numbers)) {
           const sys = await readJson(store, K.numSys(String(id)));
@@ -3328,7 +3402,7 @@ async function handle(req) {
           numbers.push({ owner: h, lang, numbers: sys, times });
         }
       }
-      return { pronouns, numbers, courses };
+      return { pronouns, endings, numbers, courses };
     }
 
     /** Whether this person teaches in the space this request acts in. */
@@ -3624,6 +3698,9 @@ async function handle(req) {
       /* Whether this card was a value before this save, so that turning one
          back into an ordinary card reaches the devices holding it too. */
       let wasFilling = false;
+      /* And whether it was one of the words the endings are practised on,
+         so taking it off reaches the students too (0.851). */
+      let wasEndings = false;
       /** @type {Card | null} */
       let existing = null;
       /* Asked once per deck per request: each answer reads every course. */
@@ -3639,6 +3716,7 @@ async function handle(req) {
         existing = await loadCard(id);
         if (!existing) return json({ error: "no-card" }, 404);
         wasFilling = fillsOf(existing).length > 0;
+        wasEndings = existing.withEndings === true;
         current = await modulesHolding(existing);
         if (existing.owner !== mine && !iManage) {
           /* A card in a deck I teach is mine to correct — a deck it is
@@ -3653,7 +3731,7 @@ async function handle(req) {
           }
           /* A pronoun shared with the space is any of its teachers' to
              correct (0.696), as the space's other material is. */
-          if (!allowed && isPronounRec(existing) && !existing.personal && orgOf(existing) === acting) {
+          if (!allowed && setKindOfRec(existing) && !existing.personal && orgOf(existing) === acting) {
             allowed = await teachesHere();
           }
           if (!allowed) return json({ error: "not-yours" }, 403);
@@ -3744,6 +3822,9 @@ async function handle(req) {
              on every other card; undefined rather than left out, because
              this object is spread over the card as it stood. */
           person: idish(card.person) || undefined,
+          /* Whether this word is one the endings are practised on (0.851):
+             the teacher's tick on the Endings screen. True or absent. */
+          withEndings: card.withEndings === true ? true : undefined,
           /* And what a pronoun reads as in English with *to be* — "I am" —
              and as a question — "am I". The teacher's words, capped like
              every other line of text; absent where none was written, which
@@ -4485,8 +4566,9 @@ async function handle(req) {
            is chosen by teacher. Only into a set they have in this space. */
         let owner = mine;
         const forOwner = String(body.forOwner || "");
-        if (forOwner && forOwner !== mine && body.personal !== true && isPronounRec(fields)) {
-          const theirs = (await spaceWordSets()).pronouns.some((p) => p.owner === forOwner && p.lang === fields.lang);
+        const setKind = setKindOfRec(fields);
+        if (forOwner && forOwner !== mine && body.personal !== true && setKind) {
+          const theirs = (await spaceWordSets())[setKind].some((p) => p.owner === forOwner && p.lang === fields.lang);
           if (!theirs || !(await teachesHere())) return json({ error: "not-yours" }, 403);
           owner = forOwner;
         }
@@ -4774,7 +4856,9 @@ async function handle(req) {
       /* And a pronoun, because a course may send its students this
          teacher's pronouns in place of the ones its decks hold (0.696) —
          decks this card is not in, whose versions do not move. */
-      if (liveMoved && (fillsOf(saved).length || wasFilling || isSentence(saved) || isPronounRec(saved))) {
+      /* And an ending, or a word the endings are practised on (0.851), for
+         the same reason: a module holding the set takes the chosen words. */
+      if (liveMoved && (fillsOf(saved).length || wasFilling || isSentence(saved) || setKindOfRec(saved) || saved.withEndings === true || wasEndings)) {
         await bumpFills(saved.owner || "");
       }
       await taught();
@@ -5927,11 +6011,15 @@ async function handle(req) {
        screen: pronouns as their cards, numbers as their documents. */
     if (action === "space-word-sets") {
       if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
-      const { pronouns, numbers } = await spaceWordSets();
-      const names = await namesOf(pronouns.map((p) => p.owner).concat(numbers.map((n) => n.owner)));
+      const { pronouns, endings, numbers } = await spaceWordSets();
+      const names = await namesOf(pronouns.map((p) => p.owner).concat(endings.map((p) => p.owner), numbers.map((n) => n.owner)));
       /* The school's set of each kind, by language (0.713). */
-      /** @type {{ numbers: Record<string, string>, pronouns: Record<string, string> }} */
-      const school = { numbers: {}, pronouns: {} };
+      /** @type {{ numbers: Record<string, string>, pronouns: Record<string, string>, endings: Record<string, string> }} */
+      const school = { numbers: {}, pronouns: {}, endings: {} };
+      for (const lang of new Set(endings.map((p) => p.lang))) {
+        const h = await schoolWordSet("endings", lang);
+        if (h) school.endings[lang] = h;
+      }
       for (const lang of new Set(numbers.map((n) => n.lang))) {
         const h = await schoolWordSet("numbers", lang);
         if (h) school.numbers[lang] = h;
@@ -5947,10 +6035,40 @@ async function handle(req) {
           owner: p.owner,
           name: names[p.owner] || p.owner,
           lang: p.lang,
+          /* One "I" (0.851): an "I (f)" card folded into "I". */
+          cards: foldTwinPronouns(p.cards).cards.map((c) => ({ ...teacherView(c), decks: c.inDecks || [] })),
+        })),
+        /* The endings (0.851), as the pronouns are. */
+        endings: endings.map((p) => ({
+          owner: p.owner,
+          name: names[p.owner] || p.owner,
+          lang: p.lang,
           cards: p.cards.map((c) => ({ ...teacherView(c), decks: c.inDecks || [] })),
         })),
         numbers: numbers.map((n) => ({ owner: n.owner, name: names[n.owner] || n.owner, lang: n.lang, numbers: n.numbers, times: n.times })),
       });
+    }
+
+    /*
+     * The feminine plurals a space has (0.851): any teacher of the space
+     * ticks "Also a form for women only" under *you (pl)* or *they* on the
+     * Pronouns screen, and every verb, word and adjective of everyone's in
+     * the space gets that column. Unticking hides it; nothing written is
+     * deleted. Arabic only, and only the columns it declares.
+     */
+    if (action === "set-space-columns") {
+      if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
+      const lang = String(body.lang || "");
+      /** @type {string[] | undefined} */
+      const allowed = /** @type {any} */ (SPACE_COLUMNS)[lang];
+      if (!allowed) return json({ error: "no-language" }, 400);
+      const asked = Array.isArray(body.columns) ? body.columns.map(String) : null;
+      if (!asked || asked.some((/** @type {string} */ id) => !allowed.includes(id))) return json({ error: "bad-columns" }, 400);
+      const next = await updateJson(store, K.org(acting), (/** @type {any} */ o) =>
+        o ? { ...o, columns: { ...(o.columns || {}), [lang]: [...new Set(asked)].sort() } } : null);
+      if (!next) return json({ error: "no-space" }, 404);
+      await taught();
+      return json({ ok: true, lang, columns: spaceColumnsOf(next)[lang] || [] });
     }
 
     /*
@@ -5965,7 +6083,7 @@ async function handle(req) {
      */
     if (action === "share-word-set") {
       if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
-      const kind = body.kind === "pronouns" ? "pronouns" : "numbers";
+      const kind = body.kind === "pronouns" ? "pronouns" : body.kind === "endings" ? "endings" : "numbers";
       const lang = String(body.lang || "");
       if (!lang) return json({ error: "no-language" }, 400);
       if (kind === "numbers") {
@@ -5981,9 +6099,10 @@ async function handle(req) {
       }
       /** @type {string[]} */
       const ids = (await readJson(store, K.myCards(mine))) || [];
-      const rows = (await readManyJson(store, ids.map((id) => K.card(id)))).filter(
-        (c) => c && inScope(c) && isPronounRec(c) && c.lang === lang && c.owner === mine,
+      const library = (await readManyJson(store, ids.map((id) => K.card(id)))).filter(
+        (c) => c && inScope(c) && c.lang === lang && c.owner === mine,
       );
+      const rows = library.filter((c) => setKindOfRec(c) === kind);
       const personal = rows.filter((c) => c.personal);
       if (!personal.length) return json({ error: "nothing-to-share" }, 400);
       /** @type {Map<string, any>} */
@@ -6005,6 +6124,29 @@ async function handle(req) {
           made.push(id);
         }
       }
+      /*
+       * The endings bring the words they are practised on (0.851): each of
+       * the teacher's own words ticked for them that the space has no copy
+       * of yet — a word of theirs in the space, ticked too, with the same
+       * word — is copied in, as a My space card is (card-to-space). A word
+       * already there is left as it is, progress and all.
+       */
+      let words = 0;
+      if (kind === "endings") {
+        const leadAr = (/** @type {any} */ c) => String(((c.forms || [])[0] || {}).ar || "").trim();
+        const there = new Set(
+          library.filter((c) => !c.personal && orgOf(c) === acting && c.withEndings === true).map(leadAr),
+        );
+        for (const c of library) {
+          if (!c.personal || c.withEndings !== true || setKindOfRec(c) || there.has(leadAr(c))) continue;
+          const id = `k${randomBytes(6).toString("hex")}`;
+          const { personal: _p, inDecks: _d, pending: _w, ...rest } = /** @type {any} */ (c);
+          await writeJson(store, K.card(id), { ...rest, id, org: acting, owner: mine, rev: 1, inDecks: [], created: Date.now(), updated: Date.now() });
+          made.push(id);
+          there.add(leadAr(c));
+          words += 1;
+        }
+      }
       if (made.length) await updateJson(store, K.myCards(mine), (/** @type {any} */ cur) => (cur || []).concat(made));
       /* A deck holding a pronoun that changed is a deck whose students
          fetch again. */
@@ -6014,7 +6156,7 @@ async function handle(req) {
       }
       await bumpFills(mine);
       await taught();
-      return json({ ok: true, kind, lang, made: made.length, updated: personal.length - made.length });
+      return json({ ok: true, kind, lang, made: made.length - words, updated: personal.length - (made.length - words), words });
     }
 
     /* Whose set of each kind a course uses, and whose it could (3a, 5a):
@@ -6028,12 +6170,12 @@ async function handle(req) {
       if (!iManage && !isTeacher(course, mine)) return json({ error: "not-yours" }, 403);
       const lang = course.language || "";
       const decks = liveDecksOf(course, await readManyJson(store, (course.decks || []).map((id) => K.deck(id))));
-      const { pronouns, numbers } = await spaceWordSets();
+      const spaceSets = await spaceWordSets();
       /** @type {Record<string, any>} */
       const sets = {};
-      for (const kind of /** @type {("numbers" | "pronouns")[]} */ (["numbers", "pronouns"])) {
+      for (const kind of /** @type {("numbers" | "pronouns" | "endings")[]} */ (["numbers", "pronouns", "endings"])) {
         const pick = await wordSetPick(course, kind, decks, loadCard);
-        const shared = (kind === "numbers" ? numbers : pronouns).filter((x) => x.lang === lang).map((x) => x.owner);
+        const shared = spaceSets[kind].filter((x) => x.lang === lang).map((x) => x.owner);
         const options = [...new Set(shared.concat(pick.reaching.map((r) => r.handle)).concat(pick.handle ? [pick.handle] : []))];
         sets[kind] = { options, using: pick.handle, chosen: pick.chosen, reaching: pick.reaching.map((r) => r.handle) };
       }
@@ -6048,15 +6190,15 @@ async function handle(req) {
       const course = await readCourse(store, String(body.courseId || ""));
       if (!course) return json({ error: "not-found" }, 404);
       if (!iManage && !isTeacher(course, mine)) return json({ error: "not-yours" }, 403);
-      const kind = body.kind === "pronouns" ? "pronouns" : body.kind === "numbers" ? "numbers" : "";
+      const kind = body.kind === "pronouns" ? "pronouns" : body.kind === "numbers" ? "numbers" : body.kind === "endings" ? "endings" : "";
       if (!kind) return json({ error: "bad-kind" }, 400);
       const from = String(body.from || "");
       if (from) {
         const lang = course.language || "";
         const decks = liveDecksOf(course, await readManyJson(store, (course.decks || []).map((id) => K.deck(id))));
         const pick = await wordSetPick(course, kind, decks, loadCard);
-        const { pronouns, numbers } = await spaceWordSets();
-        const ok = (kind === "numbers" ? numbers : pronouns).some((x) => x.owner === from && x.lang === lang)
+        const spaceSets = await spaceWordSets();
+        const ok = spaceSets[kind].some((x) => x.owner === from && x.lang === lang)
           || pick.reaching.some((r) => r.handle === from);
         if (!ok) return json({ error: "bad-source" }, 400);
       }
@@ -6192,7 +6334,18 @@ async function handle(req) {
       ).flat();
       /** @type {[string, number][]} */
       const systemsAt = systems.map((/** @type {any} */ sys) => [sys.id, Number(sys.rev) || 0]);
-      const version = materialVersion(courseRows, moduleRows, fillsAt, systemsAt);
+      /* The optional columns the spaces of these courses switched on
+         (0.851), together: a learner in two spaces that differ gets both
+         spaces' columns everywhere. */
+      const spaceDocs = await readManyJson(store, [...new Set(courseRows.map((c) => orgOf(c)))].map((id) => K.org(id)), EVENTUAL);
+      /** @type {Record<string, string[]>} */
+      const columns = {};
+      for (const doc of spaceDocs) {
+        for (const [lang, ids] of Object.entries(spaceColumnsOf(doc))) {
+          columns[lang] = [...new Set((columns[lang] || []).concat(ids))].sort();
+        }
+      }
+      const version = materialVersion(courseRows, moduleRows, fillsAt, systemsAt, columns);
       const courses = courseRows.map((c) => ({
         ...c,
         /* Said outright, so the app never needs "absent means Main". */
@@ -6266,10 +6419,11 @@ async function handle(req) {
        * reaching it. A deck is sent under one course (see moduleToCourse),
        * so that course's choice is the one it takes.
        */
-      for (const c of courseRows) {
+      /* And the endings (0.851), the same way: one teacher's to a course. */
+      for (const setKind of /** @type {const} */ (["pronouns", "endings"])) for (const c of courseRows) {
         const lang = c.language || "";
         const live = liveDecksOf(c, modules);
-        const pick = await wordSetPick(c, "pronouns", live, async (id) => cardById.get(id) || null);
+        const pick = await wordSetPick(c, setKind, live, async (id) => cardById.get(id) || null);
         if (!pick.handle) continue;
         /** @type {string[] | null} */
         let theirs = null;
@@ -6277,7 +6431,7 @@ async function handle(req) {
           if (d.courseId !== c.id) continue;
           const held = d.cardIds.filter((/** @type {string} */ id) => {
             const card = cardById.get(id);
-            return isPronounRec(card) && !card.personal && (!lang || card.lang === lang);
+            return setKindOfRec(card) === setKind && !card.personal && (!lang || card.lang === lang);
           });
           if (!held.length) continue;
           /* Already that teacher's, as it is in every course nobody shared
@@ -6289,7 +6443,7 @@ async function handle(req) {
             const rows = await readManyJson(store, ids.map((id) => K.card(id)), EVENTUAL);
             theirs = [];
             for (const card of rows) {
-              if (!card || !inScope(card) || !isPublished(card) || card.personal || !isPronounRec(card)) continue;
+              if (!card || !inScope(card) || !isPublished(card) || card.personal || setKindOfRec(card) !== setKind) continue;
               if (orgOf(card) !== orgOf(c) || (lang && card.lang !== lang)) continue;
               cardById.set(card.id, studentView(card));
               theirs.push(card.id);
@@ -6302,6 +6456,53 @@ async function handle(req) {
           d.cardIds = d.cardIds.filter((/** @type {string} */ id) => !drop.has(id)).concat(theirs);
           d.cardCount = d.cardIds.length;
         }
+      }
+      /*
+       * One "I" (0.851): an "I (f)" pronoun card written before there was
+       * one *I* goes to no student. Its recordings are added to "I"'s, and
+       * one with no "I" beside it is sent as "I". See foldTwinPronouns.
+       */
+      foldTwinsIn(cardById, modules);
+      /*
+       * The words the endings are practised on come with them (0.851,
+       * decision 15): a deck holding the endings set is sent the words
+       * ticked for it — by its set's teacher or any teacher of its course,
+       * as the set is the school's; published, of the space, in its
+       * language — after its own cards, so a learner meets the plain word
+       * first. A word the deck already holds stays where it is, progress
+       * and all. Each teacher's library is read once for the answer.
+       */
+      /** @type {Map<string, any[]>} */
+      const tickedBy = new Map();
+      const tickedOf = async (/** @type {string} */ owner) => {
+        if (!tickedBy.has(owner)) {
+          /** @type {string[]} */
+          const ids = (await readJson(store, K.myCards(owner), EVENTUAL)) || [];
+          const rows = await readManyJson(store, ids.map((id) => K.card(id)), EVENTUAL);
+          tickedBy.set(owner, rows.filter((/** @type {any} */ card) =>
+            card && inScope(card) && isPublished(card) && !card.personal && studentView(card).withEndings === true && !setKindOfRec(card)));
+        }
+        return /** @type {any[]} */ (tickedBy.get(owner));
+      };
+      for (const d of modules) {
+        const endingCards = d.cardIds.map((/** @type {string} */ id) => cardById.get(id)).filter((/** @type {any} */ c) => setKindOfRec(c) === "endings" && !c.personal);
+        if (!endingCards.length) continue;
+        const lang = String(endingCards[0].lang || "");
+        const org = orgOf(endingCards[0]);
+        const course = courseRows.find((/** @type {any} */ c) => c.id === d.courseId);
+        const owners = [...new Set([String(endingCards[0].owner || ""), ...((course && course.teachers) || [])].filter(Boolean))];
+        /** @type {any[]} */
+        const add = [];
+        for (const owner of owners) {
+          for (const card of await tickedOf(owner)) {
+            if (orgOf(card) !== org || card.lang !== lang || d.cardIds.includes(card.id) || add.some((x) => x.id === card.id)) continue;
+            add.push(card);
+          }
+        }
+        if (!add.length) continue;
+        for (const card of add) if (!cardById.has(card.id)) cardById.set(card.id, studentView(card));
+        d.cardIds = d.cardIds.concat(add.map((card) => card.id));
+        d.cardCount = d.cardIds.length;
       }
       /*
        * The values a deck's phrases need, sent with it.
@@ -6460,7 +6661,7 @@ async function handle(req) {
         bundled.flatMap((b) => b.cards.flatMap((/** @type {any} */ c) => formsOf(c).flatMap((/** @type {Record<string, any>} */ f) => (Array.isArray(f.images) ? f.images : [])))),
         "image",
       );
-      return json({ ok: true, version, teaches, teachesIn, courses, decks: modules, cards: bundled, systems, missingClips, missingImages });
+      return json({ ok: true, version, teaches, teachesIn, courses, decks: modules, cards: bundled, systems, columns, missingClips, missingImages });
     }
 
     /* Everything in a course is visible to everyone in it. */

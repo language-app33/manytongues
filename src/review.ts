@@ -51,7 +51,7 @@ import type { Value } from "./variables.ts";
 import { aboutPerson, besideAdjectives, cellEnglish, fillForm, fillsOf, lentBy, readAs, readingOf, readingsOf, refOf, slotsOf, speaks, valuesForTurn } from "./variables.ts";
 import {
   agreedCell, agreedValue, agreeWith, asSubject, colOf, followable, linkedPartner, linkedToNothing, ownSlot, partnerOf, personsOf,
-  rowIdsOf, rowOf, slotLinks, slotRows, subjectSlot,
+  rowIdsOf, rowOf, slotLinks, slotRows, subjectSlot, twinOf,
 } from "./verbs.ts";
 
 type Held = Record<string, any>;
@@ -469,6 +469,45 @@ export function finishTook(
 }
 
 /**
+ * Both ways a combination can be said, where one of its values is a
+ * pronoun whose column has a same-word twin (0.851): أنا is *I* for a man
+ * and for a woman, and أنا تعبان is a man's sentence and أنا تعبانة a
+ * woman's. So the combination is finished twice — once as it is, once
+ * with the pronoun in its twin's column — and where the two come out the
+ * same ("I ate": أنا أكلت) it is one sentence and nothing is said about
+ * who says it. Where they differ, both are returned, the masculine first,
+ * each with the pronoun marked `speaker` so the sentence says "Said by a
+ * man" or "Said by a woman" under it (see saidOf in variables.ts).
+ *
+ * `twinFor` names the twin column of a value's person, or "".
+ */
+export function speakerVariants(
+  turned: Record<string, Value>,
+  finish: (turned: Record<string, Value>) => Record<string, Value> | null,
+  arOf: (took: Record<string, Value>) => string,
+  twinFor: (value: Value) => string,
+): { took: Record<string, Value>; speaker: boolean }[] {
+  const plain = finish(turned);
+  const slot = Object.keys(turned).find((k) => {
+    const v = turned[k];
+    return !!(v && v.grammar && v.grammar.person && twinFor(v));
+  });
+  if (!slot) return plain ? [{ took: plain, speaker: false }] : [];
+  const was = turned[slot];
+  const twin = twinFor(was);
+  const turnedF = { ...turned, [slot]: { ...was, grammar: { ...(was.grammar || {}), person: twin } } };
+  const fem = finish(turnedF);
+  if (!fem || (plain && arOf(fem) === arOf(plain))) return plain ? [{ took: plain, speaker: false }] : [];
+  const mark = (took: Record<string, Value>): Record<string, Value> =>
+    took[slot] ? { ...took, [slot]: { ...took[slot], speaker: true } } : took;
+  if (!plain) return [{ took: mark(fem), speaker: true }];
+  return [
+    { took: mark(plain), speaker: true },
+    { took: mark(fem), speaker: true },
+  ];
+}
+
+/**
  * What can fill each of one part's holes, from the teacher's collection,
  * built the way a student's device builds it: oldest card first, every
  * form a card lends, carrying its grammar so the agreement step has
@@ -538,6 +577,9 @@ export interface Sentence {
   /** Which form a hole's word is, in a word, where the English cannot say
       — "feminine" for تعبانة in *I am tired today*. See aboutPersons. */
   tags?: Record<string, string>;
+  /** Who says it, to whom, or about whom, where the English cannot say —
+      "Said by a woman" (0.851). See saidOf in variables.ts. */
+  said?: string[];
 }
 
 /** Every sentence one part of a card makes today, or as many as are worth
@@ -575,29 +617,36 @@ export function sentencesOf(
   const had = new Set<string>();
   const ownerOf = (v: Value) => owner.get(refOf(v)) || null;
   const langFor = () => lang;
+  const spec = verbOf(lang);
+  const twinFor = (v: Value) => twinOf(spec, v.grammar && v.grammar.person);
+  const finish = (t: Record<string, Value>) => finishTook(part, card, t, drawn, ownerOf, langFor);
+  const arOf = (t: Record<string, Value>) => String(fillForm(part, t, false).ar || "");
   for (let turn = 0; turn < walk; turn++) {
     const turned = valuesForTurn(drawn, values, turn);
     if (!turned) break;
-    const took = finishTook(part, card, turned, drawn, ownerOf, langFor);
-    if (!took) continue;
-    const filled = fillForm(part, took) as Held;
-    const key = sentenceKey(fillForm(part, took, false));
-    if (had.has(key)) continue;
-    had.add(key);
-    const who: Record<string, { card: string; word: string }> = {};
-    for (const slot of drawn) {
-      const lent = turned[slot];
-      const from = lent ? ownerOf(lent) : null;
-      who[slot] = { card: String((from && from.card.id) || ""), word: took[slot] ? took[slot].ar : "" };
+    /* A woman's sentence as well as a man's, where they differ (0.851):
+       she is asked hers, so the teacher approves it too. */
+    for (const { took } of speakerVariants(turned, finish, arOf, twinFor)) {
+      const filled = fillForm(part, took) as Held;
+      const key = sentenceKey(fillForm(part, took, false));
+      if (had.has(key)) continue;
+      had.add(key);
+      const who: Record<string, { card: string; word: string }> = {};
+      for (const slot of drawn) {
+        const lent = turned[slot];
+        const from = lent ? ownerOf(lent) : null;
+        who[slot] = { card: String((from && from.card.id) || ""), word: took[slot] ? took[slot].ar : "" };
+      }
+      list.push({
+        key,
+        ar: String(filled.ar || "").trim(),
+        lat: String(filled.lat || "").trim(),
+        en: String(filled.en || "").trim(),
+        took: who,
+        ...(filled.tags ? { tags: filled.tags as Record<string, string> } : {}),
+        ...(Array.isArray(filled.said) && filled.said.length ? { said: filled.said as string[] } : {}),
+      });
     }
-    list.push({
-      key,
-      ar: String(filled.ar || "").trim(),
-      lat: String(filled.lat || "").trim(),
-      en: String(filled.en || "").trim(),
-      took: who,
-      ...(filled.tags ? { tags: filled.tags as Record<string, string> } : {}),
-    });
   }
   return { id: String(part.id || (card && card.id) || ""), combos, cut: combos > limit, list };
 }

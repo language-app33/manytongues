@@ -248,6 +248,15 @@ export interface VerbPerson {
   /** Two words that show a teacher what keeping this column apart is
       for — "رايح / رايحة". Shown under the tick that does it. */
   example?: string;
+  /** This column's pronoun is the same word as the column it `joins` —
+      Arabic's and Hebrew's *I (f)*, Hebrew's *we (f)* — so the Pronouns
+      list has no row for it: one أنا, said by anybody. The column itself
+      stays, for the verbs and adjectives that do differ (0.851). */
+  samePronoun?: boolean;
+  /** Shown only when one of these switches is on for the space (0.851):
+      Arabic's feminine plurals, which only some dialects have. See
+      setColumnSwitches in src/verbs.ts. */
+  optional?: string[];
 }
 
 /** One row: when it happened, or what mood it is in. */
@@ -363,6 +372,22 @@ export interface VerbSpec {
    * a language whose verbs barely change is right to say — see Vietnamese.
    */
   practices?: string[];
+  /**
+   * Whether this table is a word set of its own (0.851): Arabic's attached
+   * pronouns, written once as cards of their own — ـي, ـك, ـها — and
+   * practised on words the teacher chose. See src/endings.ts.
+   */
+  wordSet?: boolean;
+  /** The columns that open second, once the others are learnt: the plural
+      endings. See src/endings.ts. */
+  later?: string[];
+  /** What a practice is called, and asks, on this table where it differs
+      from the verbs' wording: "Whose is it?" rather than "who". By the
+      exercise's type. */
+  drillWords?: Record<string, { label?: string; instruction?: string; question?: string }>;
+  /** A letter a word ending in changes under these endings — ة, which
+      becomes ت — so a teacher is asked to choose one such word. */
+  changes?: string;
 }
 
 /**
@@ -1209,6 +1234,12 @@ export type Card = {
    */
   person?: string;
   /**
+   * Whether the endings word set is practised on this word (0.851): one of
+   * the words a teacher chose on the Endings screen. Absent on every
+   * other card. See src/endings.ts.
+   */
+  withEndings?: boolean;
+  /**
    * What a pronoun reads as in English with *to be* — "I am" — and as a
    * question — "am I" — in the `{{pronoun-is}}` and `{{is-pronoun}}`
    * blanks, where the teacher has written one on the Pronouns screen.
@@ -1776,6 +1807,8 @@ export type Item = {
   name?: string;
   /** Which verb column it is, where it is a pronoun. See Card. */
   person?: string;
+  /** Whether the endings are practised on it. See Card. */
+  withEndings?: boolean;
   /** What a pronoun reads as with "to be", and as a question. See Card. */
   enIs?: string;
   enAsk?: string;

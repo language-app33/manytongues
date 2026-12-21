@@ -289,6 +289,7 @@ const PLACES: Record<string, [string, string]> = {
   CourseWordSets: [TEACH, "A course · whose numbers and pronouns its students get"],
   SetSection: [TEACH, "A personal set: its wording, the decks of words to choose from, words said with the name and what is asked"],
   PronounsEditor: [TEACH, "A language's pronouns, written once"],
+  EndingsEditor: [TEACH, "A language's endings, written once, and the words they are practised on"],
   NumberSystemEditor: [TEACH, "A language's number system"],
   ReviewLine: [TEACH, "A card · where its sentences stand with review (slim, as one line, while the card is read)"],
   ReviewScreen: [TEACH, "Reviewing a card's sentences"],

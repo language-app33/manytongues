@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { must } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-word-sets-"));
 process.env.DATA_DIR = dir;
@@ -56,6 +57,9 @@ async function ok(/** @type {string} */ action, /** @type {any} */ o) {
 }
 
 const PERSONS = ["i", "i-f", "you-m", "you-f", "he", "she", "we", "you-pl", "they"];
+/* What a student is sent of them since there is one "I" (0.851): the
+   "I (f)" card is folded into "I". */
+const SENT = PERSONS.filter((p) => p !== "i-f");
 const system = (/** @type {string} */ word) => ({
   id: "",
   languageId: "ar-PS",
@@ -117,8 +121,8 @@ test("two teachers' pronouns on one course reach its students once, the school's
   /* The school's set is the one written first, which is A's — and only
      A's, in both modules. */
   let sent = await pronounsSent(s.key);
-  assert.equal(sent.length, PERSONS.length * 2, "each module still holds the set");
-  assert.equal(new Set(sent).size, PERSONS.length, "but one teacher's set, not two");
+  assert.equal(sent.length, SENT.length * 2, "each module still holds the set, with one I");
+  assert.equal(new Set(sent).size, SENT.length, "but one teacher's set, not two");
   assert.ok(sent.every((x) => x.endsWith(`=A-${x.split("=")[0]}`)), sent.join(", "));
 
   let sets = (await ok("course-word-sets", { key: b.key, params: { course: course.id } })).sets;
@@ -129,7 +133,7 @@ test("two teachers' pronouns on one course reach its students once, the school's
      nothing students get. */
   await ok("set-course-word-set", { key: b.key, body: { courseId: course.id, kind: "pronouns", from: b.handle } });
   sent = await pronounsSent(s.key);
-  assert.equal(new Set(sent).size, PERSONS.length);
+  assert.equal(new Set(sent).size, SENT.length);
   assert.ok(sent.every((x) => x.includes("=A-")), sent.join(", "));
   sets = (await ok("course-word-sets", { key: a.key, params: { course: course.id } })).sets;
   assert.equal(sets.pronouns.using, a.handle);
@@ -196,7 +200,9 @@ test("space-word-sets names the school's set", async () => {
 
 test("sharing pronouns copies them into the space, once per teacher", async () => {
   const { a, b } = await classroom("share");
-  for (const p of PERSONS.slice(0, 3)) await ok("save-card", { key: a.key, body: { personal: true, decks: [], card: pronoun(p, `mine-${p}`) } });
+  /* Three that each have a row on Pronouns: an "I (f)" is folded into "I"
+     wherever a set is listed (0.851). */
+  for (const p of SENT.slice(0, 3)) await ok("save-card", { key: a.key, body: { personal: true, decks: [], card: pronoun(p, `mine-${p}`) } });
   const listed = async () => (await ok("space-word-sets", { key: b.key })).pronouns.filter((/** @type {any} */ p) => p.owner === a.handle);
   assert.equal((await listed()).length, 0, "nothing shared yet");
   const first = await ok("share-word-set", { key: a.key, body: { kind: "pronouns", lang: "ar-PS" } });
@@ -269,4 +275,24 @@ test("a system is filed only into the decks that name it", () => {
      system, as before; null takes none. */
   assert.deepEqual(ids("n1"), ["a", "d"]);
   assert.deepEqual(ids("n2"), ["b", "d"]);
+});
+
+test("a module written with nine pronouns reaches students as eight, I carrying the I (f) card's recordings", async () => {
+  const { course, a, s } = await classroom("one-i", await aSpace("one-i"));
+  const deck = (await ok("create-deck", { key: a.key, body: { title: "Pronouns one I", lang: "ar-PS", personal: true } })).deck;
+  for (const p of PERSONS) {
+    const card = /** @type {any} */ (pronoun(p, `I1-${p}`));
+    if (p === "i") card.forms[0] = { ...card.forms[0], ar: "أنا", clips: ["a".repeat(64)] };
+    if (p === "i-f") card.forms[0] = { ...card.forms[0], ar: "أنا", clips: ["b".repeat(64)] };
+    await ok("save-card", { key: a.key, body: { personal: true, decks: [deck.id], card } });
+  }
+  await ok("copy-to-space", { key: a.key, body: { deckId: deck.id, move: true, courses: [course.id] } });
+  const m = await ok("my-material", { key: s.key });
+  const sent = m.cards.flatMap((/** @type {any} */ b) => b.cards).filter((/** @type {any} */ c) => c.category === "pronoun");
+  assert.equal(sent.length, SENT.length);
+  assert.ok(!sent.some((/** @type {any} */ c) => c.person === "i-f"), "no I (f) card");
+  const i = must(sent.find((/** @type {any} */ c) => c.person === "i"), "the I card");
+  assert.deepEqual(i.forms[0].clips, ["a".repeat(64), "b".repeat(64)]);
+  const held = must(m.decks.find((/** @type {any} */ d) => d.title === "Pronouns one I"), "the module");
+  assert.equal(held.cardCount, SENT.length);
 });

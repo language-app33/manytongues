@@ -11989,3 +11989,87 @@ the song's row; and a word sung in two songs goes with the first.
 
 The list is folded only while no search and no filter is set, so a
 teacher looking for a card always finds it where it is.
+
+## One "I", and who says it on a quiet line (0.851, phase A)
+
+Arabic and Hebrew had two pronoun cards for one word, أنا, because the
+verb table has two "I" columns. The owner chose one "I" on the Pronouns
+screen (decisions 1–4, 21). What was chosen where the plan was silent:
+
+- **Which speaker, in turn.** `speakerTurn(n, combos)` is
+  `floor(n / combos) % 2`: the odometer runs through every other value of
+  the sentence first, then the speaker flips. The plan's formula picked
+  the man on every turn wherever the number of combinations was odd.
+- **The person notes come off shown English only.** `fillText` strips
+  "(m)", "(f)", "(pl)" only for cased English shown on screen. The
+  uncased fill that keys a sentence's review keeps them, so no approval a
+  teacher has already given is lost. A verb's own examples keep the note
+  (`keepsNote`), since there the English is the only place it is said.
+- **A lone "I (f)" card is turned into "I"**, not deleted, where the
+  teacher has no "I" card: the save renames it, so nothing is lost if the
+  delete that would follow fails. Where both exist, the twin's
+  recordings are merged into "I" and the twin is deleted after the save.
+- **Students stop receiving the twin at once.** The server folds twins in
+  `my-material` and `space-word-sets` (`foldTwinPronouns`), whether or not
+  the teacher has opened Pronouns since. The material version gains
+  `shape: 1` so every device refetches once.
+
+## A women-only plural, switched for a whole space (0.851, phase B)
+
+The switch is stored on the space (`org.columns[lang]`, action
+`set-space-columns`) because the owner wanted it to apply to everyone's
+cards there (decision 22). Choices where the plan was silent:
+
+- **A learner in several spaces gets the union** of the columns switched
+  on in any of them, sent with `my-material`. The stricter reading (show
+  only where all agree) would hide boxes a teacher had written.
+- **The switch is module state in `verbs.ts`** (`setColumnSwitches`),
+  set on each render by Teaching from the space and by the trainer from the
+  material, and set to "all" on the server, so tables read the same
+  everywhere without passing the switch through every call.
+- **A cell in a hidden column is quiet**, not removed: it keeps its
+  progress and comes back with the tick.
+
+## The endings word set (0.851, phase C)
+
+Arabic's attached table becomes a word set (`wordSet`, `later`,
+`practices`, `drillWords`, `changes` on the spec), with its rules in
+`src/endings.ts`. The server treats "endings" as a second card-backed set
+beside "pronouns" (`CARD_SETS`, `setKindOfRec`). Choices where the plan
+was silent or did not fit:
+
+- **The three phases went in as one commit**, not one each: their changes
+  to the pronoun table, the editors and the trainer were interleaved in the
+  same files, and each phase was checked before the next began.
+- **The verb drills only fit a chosen word** on a word-set table
+  (`drillFits` checks `withEndings`), so no other noun is asked "Whose is
+  it?". The pattern table on endings drops the quiet places and names each
+  row by what it owns ("my", "her"), so "Whose is it?" offers owners.
+- **Least seen first is a window, not a tie-break.** `mixCardsOf` and
+  `inOrder` pick new units across the whole material, and adding a
+  comparison there would reach every card. Instead, after a word's first
+  look, `quietEndings` keeps open only the next two not-yet-met endings
+  in `introOrder` across the chosen words (`ENDINGS_AT_ONCE`), so the
+  scheduler can only introduce those. A met ending is one with any
+  question but the pattern or the read-through answered.
+- **"Learnt" for an ending's own card** is its lead form cleared with two
+  passes, the same reading as the Learnt badge, worked out from its states
+  inside `quietEndings` rather than through the standings, which read the
+  quiet set and would go round in a circle. The Progress label is left
+  alone: it is read in more than two places, and the gates are what matter.
+- **Sharing the endings copies the chosen words** the space has no copy
+  of yet, matched by their written word; a word already there is left
+  with its progress.
+- **The deck warning is the one notice above a module's list.** Since
+  0.758 such notes live on tiles, but this one is about the set as a whole
+  and the owner asked for it (decision 25).
+- **The chosen words are the space's, not one teacher's.** The plan said a
+  chosen word is a card of the set's teacher. But since 0.713 a set is the
+  school's and any teacher there edits it, and most words in a space were
+  written by someone else. So the Endings screen lists every word in the
+  language ticked for it, any teacher may tick any word they can edit
+  (the same Add/Added sheet as "Add word sets"; not verbs, not a set's own
+  cards; on My space only their own), and a module holding the endings is
+  sent the words ticked by the set's teacher or by any teacher of its
+  course. The cost: two teachers on one course practise the endings on
+  each other's words too.
