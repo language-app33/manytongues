@@ -12167,3 +12167,14 @@ never warned. Only the module's own cards count: the warning is about
 what this module gives, and reading every module a learner might also
 hold would make it depend on who is looking.
 
+## The feminine tick on Attached pronouns too (0.856)
+
+The owner asked for the Pronouns screen's ticks on Attached pronouns. They
+are the same switch, not a second one: the columns were already shared, so
+two switches could only disagree. `FeminineTick` is drawn by both screens;
+the attached table's "their" is `them-f` but answers to `they-f`.
+
+A mark with no letter under it (ـَك once its tatweel is dropped) is compared
+in a place of its own before the first letter, and only where the stored
+word has one there, so a stray mark ahead of an ordinary word stays
+forgiven.

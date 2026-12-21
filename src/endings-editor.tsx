@@ -25,6 +25,7 @@ import { formsOf, leadOf } from "./cards.ts";
 import { endingMeaning, endingSlotsOf, endingsWritten, endsInChange, hasPluralList } from "./endings.ts";
 import { Button, Icon, ModuleSwitch, Field, Help, Notice, Screen, useReach } from "./shared.tsx";
 import { ScriptInput } from "./card-editor.tsx";
+import { FeminineTick } from "./pronouns-editor.tsx";
 import * as API from "./courses-api.ts";
 
 /** What one row holds while it is being written. */
@@ -50,7 +51,7 @@ export const endingCardFor = (cards: Card[], langId: string, person: string): Ca
 /** "3 of 5" while fewer than five are chosen, and past that just the count. */
 export const wordCount = (n: number): string => (n < ENDING_WORDS ? `${n} of ${ENDING_WORDS}` : `${n}`);
 
-export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modules, onModule, sharedNote, onAddWord, onRemoveWord, onOpenWord, picker }: {
+export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modules, onModule, sharedNote, onAddWord, onRemoveWord, onOpenWord, picker, switches = [], onSwitch }: {
   lang: Lang;
   /** The set's ending cards. */
   cards: Card[];
@@ -73,11 +74,21 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
   onOpenWord?: (card: Card) => void;
   /** The picker, while it is open: drawn over this screen. */
   picker?: React.ReactNode;
+  /** The feminine columns the space has on, and the way to switch one: the
+      Pronouns screen's own ticks (0.856). No ticks without onSwitch. */
+  switches?: string[];
+  onSwitch?: (id: string, on: boolean) => void | Promise<unknown>;
 }) {
   const spec = attachedOf(lang);
   /* A row per column — and again for plural nouns, where the language
      has endings of their own for them (Hebrew, 0.852). */
-  const slots = useMemo(() => endingSlotsOf(spec), [spec]);
+  const switchKey = switches.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const slots = useMemo(() => endingSlotsOf(spec), [spec, switchKey]);
+  /* The optional column a row's tick adds: "them-f" under "them". Its
+     switch may go by the pronoun's name, "they-f". */
+  const feminineOf = (id: string) =>
+    ((spec && spec.persons) || []).find((p) => p.id === `${id}-f` && Array.isArray(p.optional) && p.optional.length === 1) || null;
   const held = useMemo(
     () => Object.fromEntries(slots.map((s) => [s.key, endingCardFor(cards, lang.id, s.key)])) as Record<string, Card | undefined>,
     [slots, cards, lang.id],
@@ -94,9 +105,12 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
     () => [...new Set(Object.values(held).flatMap((c) => (c && Array.isArray((c as any).decks) ? (c as any).decks as string[] : [])))],
     [held],
   );
-  const set = (id: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...(r[id] || EMPTY), ...patch } }));
+  /* A row that came with a tick starts from its card, where one was
+     written before the column was switched off. */
+  const rowAt = (r: Record<string, Row>, id: string) => r[id] || rowOf(held[id]);
+  const set = (id: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...rowAt(r, id), ...patch } }));
   const changed = slots.filter((s) => {
-    const row = rows[s.key] || EMPTY;
+    const row = rowAt(rows, s.key);
     return row.ar.trim() && !same(row, rowOf(held[s.key]));
   });
 
@@ -106,7 +120,7 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
     try {
       for (const s of changed) {
         const p = s.person;
-        const row = rows[s.key];
+        const row = rowAt(rows, s.key);
         const card = held[s.key];
         await onSave(
           {
@@ -178,7 +192,9 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
           ) : null}
           {slots.filter((s) => s.plural === onPlural).map((s) => {
             const p = s.person;
-            const row = rows[s.key] || EMPTY;
+            const row = rowAt(rows, s.key);
+            const feminine = onSwitch ? feminineOf(p.id) : null;
+            const switchId = feminine ? String((feminine.optional || [])[0]) : "";
             const means = endingMeaning(p);
             const named = onPlural ? `${means} (plural noun)` : means;
             return (
@@ -211,6 +227,9 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
                     onChange={(e) => set(s.key, { en: e.target.value })}
                   />
                 </Field>
+                {feminine && onSwitch ? (
+                  <FeminineTick id={switchId} label={endingMeaning(feminine)} on={switches.includes(switchId)} onSwitch={onSwitch} />
+                ) : null}
               </div>
             );
           })}

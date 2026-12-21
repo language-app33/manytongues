@@ -9375,6 +9375,21 @@ const openPronounTables = async () => {
     check("with no record button, a bare ending having no recording",
       !!endScreen() && ![...endScreen().querySelectorAll("button")].some((b) => /Record|recording/.test(b.textContent || "")),
       endScreen() ? [...endScreen().querySelectorAll("button")].map((b) => (b.textContent || "").trim()).join(" | ") : "(no screen)");
+    /* The same ticks as on Pronouns (0.856): one switch for the space. */
+    {
+      const ticks = () => endScreen() ? [...endScreen().querySelectorAll("[data-switch]")].map((t) => t.getAttribute("data-switch")) : [];
+      const theirs = () => /** @type {any} */ (endScreen() && endScreen().querySelector('[data-person="them"] [data-switch="they-f"] input'));
+      check("Attached pronouns has the feminine tick under your (pl) and under their, and nowhere else",
+        JSON.stringify(ticks()) === JSON.stringify(["you-pl-f", "they-f"]) && !!theirs(), ticks().join(" ") || "(no ticks)");
+      click(theirs());
+      await sleep(400);
+      check("ticking it adds the feminine row right after its own",
+        JSON.stringify(endRows()) === JSON.stringify(["me", "you-m", "you-f", "him", "her", "us", "you-pl", "them", "them-f"]) &&
+          !!theirs() && theirs().checked, endRows().join(" "));
+      click(theirs());
+      await sleep(400);
+      check("and unticking takes it away again", !endRows().includes("them-f"), endRows().join(" "));
+    }
     const meRow = () => /** @type {any} */ (endScreen() && endScreen().querySelector('[data-person="me"]'));
     setValue(meRow() && meRow().querySelector("input"), "ـي");
     await sleep(150);

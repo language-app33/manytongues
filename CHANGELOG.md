@@ -8,6 +8,30 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.856 — 21 December 2026
+
+**"Add a feminine form" on Attached pronouns, and wrong vowels caught.**
+
+For teachers:
+
+- Attached pronouns in Arabic now has the same "Add a feminine form" ticks
+  as Pronouns, under "your (pl)" and "their". It is one switch for the whole
+  space: ticking it on either screen adds the feminine rows to both, and to
+  verbs and words. Unticking hides them and loses nothing.
+- Hebrew has no tick, as before: its feminine rows are always there.
+- Fixed: switching a feminine form back on showed its row empty until the
+  screen was reopened, even where it had been written. It now shows what
+  was written.
+
+For learners:
+
+- Fixed: an attached pronoun typed on its own with the wrong vowel, ـِك for
+  ـَك, was marked right. It is now marked as the right letters with the
+  wrong vowel. Typing no vowel is still accepted.
+
+To check by hand: on a phone, open Attached pronouns for Arabic, tick "Add
+a feminine form" under "their", and see the new row there and on Pronouns.
+
 ## 0.855 — 21 December 2026
 
 **A warning when pronouns have no sentences to be practised in.**

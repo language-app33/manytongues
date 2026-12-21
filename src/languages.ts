@@ -5236,10 +5236,12 @@ export const HAS_TASHKEEL = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
  */
 function typedMarksRight(given: string, expected: string, marks: RegExp): boolean {
   const at = (s: string) => {
-    const out: { base: string; marks: Set<string> }[] = [];
+    /* A place before the first letter, for a mark with no letter under it:
+       an attached pronoun on its own, \u0640\u064E\u0643, whose line is gone by now. */
+    const out: { base: string; marks: Set<string> }[] = [{ base: "", marks: new Set<string>() }];
     for (const ch of s) {
       if (marks.test(ch)) {
-        if (out.length) out[out.length - 1].marks.add(ch);
+        out[out.length - 1].marks.add(ch);
         continue;
       }
       out.push({ base: ch, marks: new Set<string>() });
@@ -5251,6 +5253,9 @@ function typedMarksRight(given: string, expected: string, marks: RegExp): boolea
   /* Letters equal is the caller's finding, so this cannot differ — and if
      it ever did, the old all-or-nothing answer is the safe one. */
   if (mine.length !== theirs.length) return given === expected;
+  /* Held to that place only where the word itself has a mark there; a stray
+     one typed ahead of an ordinary word is passed over, as it always was. */
+  if (!theirs[0].marks.size) mine[0].marks.clear();
   for (let i = 0; i < mine.length; i++) {
     if (mine[i].base !== theirs[i].base) return false;
     for (const mark of mine[i].marks) if (!theirs[i].marks.has(mark)) return false;
