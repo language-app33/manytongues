@@ -9625,9 +9625,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
     isEndingGroup(group) ? setEnding(group.lang as LangId) : setPronouning(group.lang as LangId);
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
     <MoreMenu
-      label={isEndingGroup(group) ? "More for these endings" : "More for these pronouns"}
+      label={isEndingGroup(group) ? "More for these attached pronouns" : "More for these pronouns"}
       title={group.name}
-      items={[{ label: isEndingGroup(group) ? "Edit endings" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
+      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
     />
   );
   const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
@@ -11276,10 +11276,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       out.push({
         kind: "endings",
         lang: langId,
-        name: "Endings",
+        name: "Attached pronouns",
         written: own.length,
         total: endingSlotsOf(attachedOf(lang)).length,
-        unit: "ending",
+        unit: "attached pronoun",
         decks: inLang.filter((d) => holding.has(d.id)).length,
         open: () => {
           setSetOwner(owner || null);
@@ -11403,8 +11403,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
           const decks = new Set(p.cards.flatMap((c) => c.decks || [])).size;
           rows.push({
             key: "endings",
-            title: "Endings",
-            meta: `${p.cards.length >= total ? `All ${plural(total, "ending")} written` : `${p.cards.length} of ${plural(total, "ending")} written`} · ${decks ? `in ${plural(decks, "module")}` : "in no module yet"}`,
+            title: "Attached pronouns",
+            meta: `${p.cards.length >= total ? `All ${plural(total, "attached pronoun")} written` : `${p.cards.length} of ${plural(total, "attached pronoun")} written`} · ${decks ? `in ${plural(decks, "module")}` : "in no module yet"}`,
             by: p.name,
             open: () => {
               setSetOwner(owner);
@@ -11619,13 +11619,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
         picker={endingPick ? (
           <AddSheet
             title="Add a word"
-            lede="A noun or a preposition. Its endings are practised once they are written."
+            lede="A noun or a preposition. Its attached pronouns are practised once they are written."
             find="Find a word"
             none="You have no words in this language yet."
             rows={candidates.map((c) => ({
               id: c.id,
               title: `${String(leadOf(c).ar || "")} · ${String(leadOf(c).en || "")}`,
-              meta: endingsWritten(c, attachedOf(eLang)) ? undefined : "No endings written yet",
+              meta: endingsWritten(c, attachedOf(eLang)) ? undefined : "No attached pronouns written yet",
               on: practisesEndings(c),
             }))}
             onToggle={(id, on) => {
@@ -12296,12 +12296,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
          practised on come with them to students. */
       .concat(endSet ? [{
         id: END,
-        title: "Endings",
+        title: "Attached pronouns",
         disabled: !ends.length,
         meta: !ends.length
           ? "None written yet"
           : endSet.written < endSet.total
-            ? `${endSet.written} of ${plural(endSet.total, "ending")} written`
+            ? `${endSet.written} of ${plural(endSet.total, "attached pronoun")} written`
             : undefined,
         on: endOn,
         saving: setSaving[END],
@@ -13092,7 +13092,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
               if (ready >= 2) return null;
               return (
                 <p className="at-hint at-mb3" data-el="module-endings-warning">
-                  {ready === 1 ? "Only 1 word has its endings written. " : "No word has its endings written yet. "}
+                  {ready === 1 ? "Only 1 word has its attached pronouns written. " : "No word has its attached pronouns written yet. "}
                   <button type="button" className="at-linkbtn" onClick={() => { setSetOwner(whose === account.handle ? null : whose); setEnding(langId as LangId); }}>
                     Write more
                   </button>

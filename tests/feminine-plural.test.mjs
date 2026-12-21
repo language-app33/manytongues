@@ -3,7 +3,7 @@
  * The feminine plural (0.851).
  *
  * Some Palestinian dialects have إنتن and هن, and others do not. A teacher
- * ticks "Also a form for women only" under *you (pl)* or *they* on the
+ * ticks "Add a feminine form" (0.851 "Also a form for women only") under *you (pl)* or *they* on the
  * Pronouns screen, and every verb, word and adjective in the space gets an
  * empty box for it. A word whose box is empty is not used about women
  * only; nothing is copied from the masculine. With the tick off, every

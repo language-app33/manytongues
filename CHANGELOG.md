@@ -8,6 +8,37 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.854 — 21 December 2026
+
+**"Attached pronouns", and Save at the top.**
+
+For teachers:
+
+- The Endings word set is now called **Attached pronouns**, everywhere:
+  its tile and screen, its count ("3 of 8 attached pronouns written"),
+  "Write its attached pronouns" on a word, the module warning, and the
+  Cards list. A set already written simply shows under the new name.
+- On Pronouns, the tick under "you (pl)" and "they" now reads **"Add a
+  feminine form"**, with no line of explanation under it, and sits a clear
+  gap below the Record button instead of touching it.
+- Pronouns and Attached pronouns have **Save at the top right**, as the
+  other word sets do: greyed out until something changes. The wide button
+  at the foot is gone. The title wraps onto a second line so the language
+  stays visible beside it.
+
+For learners:
+
+- The first look says "See how the attached pronoun changes the word".
+
+**Trade-off.** Save no longer says how many rows it will save. The title
+takes two lines on a phone.
+
+To check by hand, on beta:
+
+- Pronouns on a phone: the tick reads "Add a feminine form", a gap under
+  Record, and Save at the top right, greyed until you type.
+- Word sets lists Attached pronouns; its screen saves from the top right.
+
 ## 0.853 — 21 December 2026
 
 **"Who is it?", heard.**

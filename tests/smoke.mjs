@@ -9275,8 +9275,11 @@ const openPronounTables = async () => {
   setValue(latBox, "ana");
   await sleep(120);
   const saveBtn = () => /** @type {any} */ ([...(screen() || document).querySelectorAll("button")]
-    .find((b) => /^Save 1 pronoun$/.test((b.textContent || "").trim())) || null);
-  check("and saving says how many it will write", !!saveBtn(),
+    .find((b) => /^Save$/.test((b.textContent || "").trim()) && !b.disabled) || null);
+  /* At the top right since 0.854, as on the other word sets: "Save", open
+     once something has changed. */
+  check("and Save, at the top right, opens once something is written",
+    !!saveBtn() && !!saveBtn().closest(".at-screenaction"),
     [...(screen() || document).querySelectorAll("button")].map((b) => (b.textContent || "").trim()).join(" | "));
   click(saveBtn());
   await sleep(400);
@@ -9335,7 +9338,7 @@ const openPronounTables = async () => {
     const ticks = () => screen() ? [...screen().querySelectorAll("[data-switch]")].map((t) => t.getAttribute("data-switch")) : [];
     check("the feminine plural is a tick under you (pl) and under they, and nowhere else",
       JSON.stringify(ticks()) === JSON.stringify(["you-pl-f", "they-f"]) &&
-        /Also a form for women only/.test(((screen() || document).querySelector('[data-switch="you-pl-f"]') || {}).textContent || "") &&
+        /^\s*Add a feminine form\s*$/.test(((screen() || document).querySelector('[data-switch="you-pl-f"]') || {}).textContent || "") &&
         !!(screen() && screen().querySelector('[data-person="you-pl"] [data-switch="you-pl-f"]')),
       ticks().join(" ") || "(no ticks)");
     click(screen() && screen().querySelector('[data-switch="you-pl-f"] input'));
@@ -9359,12 +9362,12 @@ const openPronounTables = async () => {
   /* The endings word set (0.851), Arabic's: written once, then words
      chosen to practise them on. */
   {
-    check("Word sets lists Endings for Arabic", !!setTile("Endings"),
+    check("Word sets lists Attached pronouns for Arabic", !!setTile("Attached pronouns"),
       setsScreen() ? (setsScreen().textContent || "").slice(0, 300) : "(no screen)");
-    click(setTile("Endings"));
+    click(setTile("Attached pronouns"));
     await sleep(400);
     const endScreen = () => /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
-      .find((sc) => /^Endings · /.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || null);
+      .find((sc) => /^Attached pronouns · /.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || null);
     const endRows = () => endScreen() ? [...endScreen().querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person")) : [];
     check("which opens a row for each ending, the singular ones and the plural ones",
       JSON.stringify(endRows()) === JSON.stringify(["me", "you-m", "you-f", "him", "her", "us", "you-pl", "them"]),
@@ -9375,7 +9378,7 @@ const openPronounTables = async () => {
     const meRow = () => /** @type {any} */ (endScreen() && endScreen().querySelector('[data-person="me"]'));
     setValue(meRow() && meRow().querySelector("input"), "ـي");
     await sleep(150);
-    click([...(endScreen() || document).querySelectorAll("button")].find((b) => /^Save 1 ending$/.test((b.textContent || "").trim())));
+    click([...(endScreen() || document).querySelectorAll("button")].find((b) => /^Save$/.test((b.textContent || "").trim()) && !b.disabled));
     await sleep(400);
     const sentEnding = savedCards[savedCards.length - 1] || {};
     check("an ending goes up as a card of its own, saying which column it is, meaning my, me",
@@ -9402,7 +9405,7 @@ const openPronounTables = async () => {
     click(picker() && picker().querySelector('[aria-label="Close"]'));
     await sleep(300);
     check("then the word is listed, 1 of 5, with the way to write its endings",
-      !!words() && /كتاب/.test(words().textContent || "") && /Write its endings/.test(words().textContent || "") &&
+      !!words() && /كتاب/.test(words().textContent || "") && /Write its attached pronouns/.test(words().textContent || "") &&
         /1 of 5/.test((endScreen() || {}).textContent || ""),
       endScreen() ? (endScreen().textContent || "").slice(0, 400) : "(no screen)");
     check("and asks for a word ending in ة, so learners see how it changes",
@@ -9411,8 +9414,8 @@ const openPronounTables = async () => {
     click([...(endScreen() || document).querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Back"));
     await sleep(300);
     check("closing it goes back to Word sets, which counts the ending written",
-      !!setsScreen() && /^1 of 8 endings written/.test(((setTile("Endings") || {}).querySelector?.(".at-deckmeta") || {}).textContent || ""),
-      setsScreen() ? ((setTile("Endings") || {}).textContent || "(no tile)") : "(not on Word sets)");
+      !!setsScreen() && /^1 of 8 attached pronouns written/.test(((setTile("Attached pronouns") || {}).querySelector?.(".at-deckmeta") || {}).textContent || ""),
+      setsScreen() ? ((setTile("Attached pronouns") || {}).textContent || "(no tile)") : "(not on Word sets)");
   }
   click(innerTab("Cards"));
   await sleep(300);
@@ -16994,7 +16997,7 @@ const openPronounTables = async () => {
   await sleep(600);
   /* The screen draws over the page, not inside the element it is mounted in. */
   const heScreen = /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
-    .find((sc) => /^Endings/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || ehost);
+    .find((sc) => /^Attached pronouns/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || ehost);
   const heLists = [...heScreen.querySelectorAll('[data-el="ending-list"]')];
   const heRows = [...heScreen.querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person"));
   const HE_COLS = ["me", "you-m", "you-f", "him", "her", "us", "you-pl", "you-pl-f", "them", "them-f"];

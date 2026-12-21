@@ -1469,7 +1469,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   set per kind and language, the first written (`schoolWordSet`), and a
   course's stored choice is no longer read.
 
-  **Endings, Arabic's third set (0.851).** The attached table is a word set
+  **Endings, Arabic's third set (0.851), called "Attached pronouns" on
+  screen since 0.854.** The attached table is a word set
   (`wordSet` on the spec): the teacher writes each ending once as a card of
   the Ending kind with `person`, no recording, and ticks words to practise
   them on (`withEndings` on the card, any teacher's word). A module holding

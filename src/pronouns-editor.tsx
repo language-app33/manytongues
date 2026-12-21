@@ -39,7 +39,7 @@ import { verbOf } from "./languages.ts";
 import { personsOf, picksOf, pronounLabel, pronounPersonsOf } from "./verbs.ts";
 import { formsOf } from "./cards.ts";
 import { beReadings } from "./variables.ts";
-import { Button, ModuleSwitch, Field, Help, Notice, PickSheet, Screen, plural, useReach } from "./shared.tsx";
+import { Button, Icon, ModuleSwitch, Field, Help, Notice, PickSheet, Screen, plural, useReach } from "./shared.tsx";
 import { RecordingScreen, ScriptInput } from "./card-editor.tsx";
 import * as API from "./courses-api.ts";
 
@@ -303,10 +303,15 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
     <Screen
       title={`Pronouns · ${lang.name}`}
       onBack={onClose}
-      className="cardform"
-      footer={
-        <Button variant="primary" wide disabled={!changed.length || saving || busy} onClick={save}>
-          {saving ? "Saving…" : changed.length ? `Save ${plural(changed.length, "pronoun")}` : "Nothing to save"}
+      /* The title wraps onto a second line rather than losing the
+         language under Save (the module's and course's way, 0.756). */
+      className="cardform named"
+      /* Save at the top right, greyed until something changes, as on the
+         other word sets (0.854, the owner's 2a). */
+      action={
+        <Button variant="primary" size="sm" disabled={!changed.length || saving || busy} onClick={save}>
+          <Icon name="save" />
+          {saving ? "Saving…" : "Save"}
         </Button>
       }
     >
@@ -430,20 +435,21 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
                 </Button>
               </div>
               {/* A women-only form, for the whole space (0.851): every verb,
-                  word and adjective gets an empty box for it. */}
+                  word and adjective gets an empty box for it. Said in four
+                  words since 0.854, set a step below Record. */}
               {onSwitch && womenOnly(p.id) ? (() => {
                 const col = womenOnly(p.id) as NonNullable<ReturnType<typeof womenOnly>>;
                 const id = (col.optional || [])[0];
                 return (
-                  <label className="at-tickrow" data-switch={id}>
+                  <label className="at-tickrow at-mt3" data-switch={id}>
                     <input
                       type="checkbox"
                       checked={switches.includes(id)}
+                      aria-label={`Add a feminine form: ${col.label}`}
                       onChange={(e) => void onSwitch(id, e.target.checked)}
                     />
                     <span className="at-tickbody">
-                      <b>Also a form for women only</b>
-                      <i>{`For the whole space: every verb, word and adjective gets a box for \u201c${col.label}\u201d. One left empty is not used about women only.`}</i>
+                      <b>Add a feminine form</b>
                     </span>
                   </label>
                 );

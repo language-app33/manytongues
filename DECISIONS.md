@@ -12131,3 +12131,22 @@ reading are each learnt in their own right, as `rec2en` and `ar2en` are.
   does, so plural pronouns wait a little longer. Not exempted: a pronoun
   not yet understood by ear is not learnt.
 
+## "Attached pronouns", and Save at the top right (0.854)
+
+The owner's 1c and 2a. The set's on-screen name is "Attached pronouns"
+for teachers and learners alike; in the code and in storage it stays
+"endings" (`category: "ending"`, `withEndings`, the server's `endings`
+set), so nothing stored changes and no migration is needed. "A word
+ending in ة" keeps its sense: that is the word's last letter, not the set.
+
+Both set screens take Save as the Screen's `action`, small and labelled
+"Save", greyed until there is a change, as Numbers' screens do. With it
+beside the title, "Attached pronouns · Modern Hebrew" was cut to
+"Attached pronoun…" on a 390-pixel phone, losing the language; the two
+screens take the `named` title, which wraps onto a second line (the
+module's and course's screens' way, 0.756).
+
+The women-only tick reads "Add a feminine form" with no line under it,
+and its row has a top margin: measured at phone width it sat 0 pixels
+under the Record button, now 10.
+

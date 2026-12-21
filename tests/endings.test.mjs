@@ -142,7 +142,7 @@ test("the practices on endings are named for endings", () => {
   const who = drillWording(EX.vwho, spec, "vwho");
   assert.equal(who.label, "Whose is it?");
   assert.equal(drillWording(EX.vshift, spec, "vshift").instruction, "Now for:");
-  assert.equal(drillWording(EX.vpattern, spec, "vpattern").instruction, "See how the ending changes the word");
+  assert.equal(drillWording(EX.vpattern, spec, "vpattern").instruction, "See how the attached pronoun changes the word");
   /* A verb keeps its own words. */
   assert.equal(drillWording(EX.vwho, null, "vwho"), EX.vwho);
 });

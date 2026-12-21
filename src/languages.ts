@@ -3057,7 +3057,7 @@ const VERB_PRACTICES = ["vpattern", "vread", "vwho", "vwhorec", "vrow", "vshift"
 /*
  * And since 0.851 a feminine plural *you* and *they* — إنتن، هن — which
  * some Palestinian dialects have and others do not. Optional: there only
- * where a teacher of the space ticked "Also a form for women only" on the
+ * where a teacher of the space ticked "Add a feminine form" on the
  * Pronouns screen (see setColumnSwitches in src/verbs.ts). A verb whose
  * box is empty is not used about women only; nothing is copied from the
  * masculine. They take a plural of women, which asks for two keys where
@@ -3182,7 +3182,7 @@ const AR_ATTACHED_TABLE: VerbSpec = {
   practices: ["vpattern", "vread", "vwho", "vwhorec", "vshift"],
   changes: "\u0629",
   drillWords: {
-    vpattern: { label: "See the pattern", instruction: "See how the ending changes the word", question: "Do you see how the ending changes the word?" },
+    vpattern: { label: "See the pattern", instruction: "See how the attached pronoun changes the word", question: "Do you see how the attached pronoun changes the word?" },
     vread: { label: "Read the forms", instruction: "Read each one, then tap to check", question: "Read each one, then tap to check" },
     vwho: { label: "Whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
     vwhorec: { label: "Listen: whose is it?", instruction: "Whose is it?", question: "Whose is it?" },

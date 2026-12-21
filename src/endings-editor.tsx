@@ -23,7 +23,7 @@ import type { Card, Lang } from "./types.ts";
 import { attachedOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { endingMeaning, endingSlotsOf, endingsWritten, endsInChange, hasPluralList } from "./endings.ts";
-import { Button, ModuleSwitch, Field, Help, Notice, Screen, plural, useReach } from "./shared.tsx";
+import { Button, Icon, ModuleSwitch, Field, Help, Notice, Screen, useReach } from "./shared.tsx";
 import { ScriptInput } from "./card-editor.tsx";
 import * as API from "./courses-api.ts";
 
@@ -140,18 +140,22 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
 
   return (
     <Screen
-      title={`Endings · ${lang.name}`}
+      title={`Attached pronouns · ${lang.name}`}
       onBack={onClose}
-      className="cardform"
-      footer={
-        <Button variant="primary" wide disabled={!changed.length || saving || busy} onClick={save}>
-          {saving ? "Saving…" : changed.length ? `Save ${plural(changed.length, "ending")}` : "Nothing to save"}
+      /* The title wraps onto a second line rather than losing the
+         language under Save (the module's and course's way, 0.756). */
+      className="cardform named"
+      /* Save at the top right, as on the other word sets (0.854). */
+      action={
+        <Button variant="primary" size="sm" disabled={!changed.length || saving || busy} onClick={save}>
+          <Icon name="save" />
+          {saving ? "Saving…" : "Save"}
         </Button>
       }
     >
       {picker}
       {sharedNote ? <Help>{sharedNote}</Help> : null}
-      <Help>Write each ending once, then choose words to practise them on.</Help>
+      <Help>Write each attached pronoun once, then choose words to practise them on.</Help>
       <Notice kind="error">{error}</Notice>
       {modules && onModule ? (
         <Field label="Modules" lede="The modules this set is in. Its words come with it.">
@@ -163,7 +167,7 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
               onToggle={(id, wasOn) => onModule(id, !wasOn)}
             />
           ) : (
-            <Help>Write and save an ending first, then the set can go in a module.</Help>
+            <Help>Write and save an attached pronoun first, then the set can go in a module.</Help>
           )}
         </Field>
       ) : null}
@@ -223,10 +227,10 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
                   <span>{meaning(c)}</span>
                 </span>
                 {done ? (
-                  <span className="at-hint">endings written</span>
+                  <span className="at-hint">attached pronouns written</span>
                 ) : (
                   <button type="button" className="at-linkbtn" onClick={() => onOpenWord && onOpenWord(c)}>
-                    Write its endings
+                    Write its attached pronouns
                   </button>
                 )}
                 {onRemoveWord ? (
