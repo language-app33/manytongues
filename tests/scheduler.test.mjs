@@ -776,6 +776,8 @@ test("the settings say which level each exercise stands on, and every one has a 
     /* A verb's tense seen on its own, and read through. */
     "vpattern", "vread",
     "ar2pick", "ar2en", "rec2en", "rec2img",
+    /* "Who is it?" heard, on a pronoun (0.853). */
+    "rec2who",
     /* What a verb's example means, with a subjunctive form in its gap. */
     "ex2en",
     /* And who one of a verb's forms is about, read or heard. */

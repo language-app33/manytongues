@@ -430,7 +430,7 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
-import { drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -2549,6 +2549,12 @@ export function verbCardsOf(items: Item[]): Map<string, Item> {
     for (const cell of cellsOf(card)) out.set(cell.id, card);
     /* And its tenses held as skills, which are about the card's cells. */
     for (const tense of tenseFormsOf(card)) out.set(tense.id, card);
+    /* And a pronoun's own word, which a question may be asked of only on
+       a pronoun (0.853) — see the `pronoun` exercises. */
+    if (String(card.category || "") === "pronoun" && card.person) {
+      const lead = leadOf(card) as Form | null;
+      if (lead && lead.id) out.set(lead.id, card);
+    }
   }
   return out;
 }
@@ -5712,6 +5718,8 @@ function availableTypes(
       /* A verb practice asks about the tense the form is in, so whether
          it can be asked is a fact about the card — see drillFits. */
       && (!EX[t].verbDrill || drillFits(verbCardOf(it), it, t, lang, isHeld(it)))
+      /* And "Who is it?" heard, only of a pronoun — see asksWhoItIs. */
+      && (!EX[t].pronoun || asksWhoItIs(verbCardOf(it), lang))
       /* Reading or spelling a word another card of the learner's has
          too is asked on that card — see siblingStateOf. */
       && !(WORD_LEFT.has(it.id) && onlyAboutWord(EX[t]))
@@ -7855,15 +7863,12 @@ export function pickChoices({
 }
 
 /*
- * "Who is it?" (0.852, the owner's 29a): the one practice of its own a
- * pronoun gets. It is the choose-the-meaning question, read on a card the
- * Pronouns screen wrote — a pronoun that is a column of the verb table, in
- * Arabic and Hebrew — and asked as who the pronoun is.
+ * "Who is it?" (0.852, the owner's 29a): the choose-the-meaning question,
+ * read on a pronoun the Pronouns screen wrote — see asksWhoItIs — and
+ * asked as who the pronoun is. Heard, it is a question of its own,
+ * rec2who (0.853), with the same wrong answers.
  */
-export function asksWhoItIs(card: Item | null | undefined, lang: Lang | null | undefined): boolean {
-  if (!card || String(card.category || "") !== "pronoun" || !card.person) return false;
-  return pronounPersonsOf(verbOf(lang)).some((p) => p.id === String(card.person));
-}
+export { asksWhoItIs };
 
 /** The choose-the-meaning question's words, on a pronoun: "Who is it?". */
 export function whoIsItWording<T extends Record<string, any> | null>(

@@ -21,7 +21,7 @@ import { EX, tablesOf, typeOf, verbOf } from "./languages.ts";
 import { ALT_SEP, splitAlternatives } from "./answers.ts";
 import { fitCase } from "./variables.ts";
 import { onPluralTable } from "./endings.ts";
-import { colOf, isCell, isCitation, ownerOf, personAt, personsOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
+import { colOf, isCell, isCitation, ownerOf, personAt, personsOf, pronounPersonsOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
 
 /** Whether a schedule key is one of the verb practices. */
 export const isVerbDrill = (key: string | null | undefined): boolean => {
@@ -420,4 +420,15 @@ export function drillWording<T extends Record<string, any> | null>(spec: T, tabl
   const out: Record<string, any> = { ...spec };
   for (const k of ["label", "instruction", "question"] as const) if (words[k]) out[k] = words[k];
   return out as T;
+}
+
+/*
+ * "Who is it?" (0.852, the owner's 29a; heard since 0.853): the practice
+ * of its own a pronoun gets, on a card the Pronouns screen wrote — a
+ * pronoun that is a column of the verb table, in Arabic and Hebrew.
+ */
+export function asksWhoItIs(card: unknown, lang: Lang | null | undefined): boolean {
+  const c = card as { category?: unknown; person?: unknown } | null | undefined;
+  if (!c || String(c.category || "") !== "pronoun" || !c.person) return false;
+  return pronounPersonsOf(verbOf(lang)).some((p) => p.id === String(c.person));
 }

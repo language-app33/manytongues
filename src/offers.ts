@@ -30,7 +30,7 @@ import { DIALOG_NEEDS, dialogNeedMet, isText, roleOf } from "./dialogs.ts";
 import { saidAnswers } from "./answers.ts";
 import { slotsOf } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
-import { drillTable } from "./verb-drills.ts";
+import { asksWhoItIs, drillTable } from "./verb-drills.ts";
 import { EX, TYPES, answerFields, derivedValue, exOf, needLabel, quizAttrOf, tablesOf } from "./languages.ts";
 import { inExamplesRow } from "./examples.ts";
 import { MIN_PAIR_MATES, MIN_PAIR_WORDS, PICK_OPTIONS } from "./chance.ts";
@@ -306,6 +306,7 @@ const NEVER_OF_TEXT = ["line", "reply", "choices", "order", "part"];
 export function offersFor({
   units,
   lang,
+  card = null,
   contextsFor = () => [],
   valuesFor = () => ({}),
   matesFor = () => 0,
@@ -315,6 +316,8 @@ export function offersFor({
 }: {
   units: { unit: Form; isSub: boolean; scene?: Placed | null }[];
   lang: Lang;
+  /** The card the units are of: whether it is a pronoun, for "Who is it?" heard. */
+  card?: unknown;
   contextsFor?: (unit: Form) => { recs?: { id: string }[]; example?: number }[];
   /** What each of a unit's variables can be filled with. */
   valuesFor?: (unit: Form) => Record<string, unknown[]>;
@@ -354,6 +357,9 @@ export function offersFor({
     /* A verb practice is about a tense, so a card with no cell of a verb
        table is not waiting for one: it is another kind of card. */
     if (spec.verbDrill && !fits.some((u) => drillTable(lang, u.unit))) continue;
+    /* And "Who is it?" heard is a pronoun's alone (0.853): any other card
+       is not waiting for anything. */
+    if (spec.pronoun && !asksWhoItIs(card, lang)) continue;
     /* And a question about a verb's example is asked only of a form in a
        row practised in examples — see canAsk — so a card with none is not
        waiting for one either. Listed on every card, it asked a Vietnamese

@@ -8,6 +8,31 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.853 — 21 December 2026
+
+**"Who is it?", heard.**
+
+For learners:
+
+- A pronoun with a recording is now also asked "Who is it?" by ear: the
+  recording plays, and you pick who it is from four, the other three the
+  pronouns most like it, as in the written version. It sits on the first
+  level, beside the written one.
+
+For teachers:
+
+- A pronoun's list of exercises shows "Listen → who is it", waiting for a
+  recording until the pronoun has one. No other card offers it.
+
+**Trade-off.** One more question on every recorded pronoun, so a pronoun
+takes a little longer to count as learnt, and the plural pronouns wait a
+little longer behind the singular ones.
+
+To check by hand, on beta:
+
+- A learner with recorded pronouns gets "Listen: who is it?" with a play
+  button and four choices; a noun with a recording never does.
+
 ## 0.852 — 21 December 2026
 
 **Endings for Hebrew, "Who is it?" for pronouns, and pronouns singular
@@ -36,7 +61,7 @@ For learners:
   pronoun already started on stays.
 
 **Trade-off.** "Who is it?" is read, not heard, for now: the app has no
-"listen and pick the meaning" question yet. Plural pronouns wait for every
+"listen and pick the meaning" question yet (added in 0.853). Plural pronouns wait for every
 singular pronoun in a learner's material, so a module with all of them
 takes longer before "we" and "they" appear. The plural-noun endings open
 only once the whole singular-noun list is learnt, which is a long wait in a

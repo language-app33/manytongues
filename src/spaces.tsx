@@ -5790,6 +5790,7 @@ function TryExercises({ card, cards, lang, onTry, back }: {
     return offersFor({
       units: unitsOf(mine).map((u) => ({ ...u, scene: scenes.get(u.unit.id) || null })),
       lang,
+      card: mine,
       contextsFor: (unit) => contexts.get(unit.id) || [],
       valuesFor: values,
       /* How many other cards could stand beside it in a matching grid —

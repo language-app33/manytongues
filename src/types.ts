@@ -170,6 +170,11 @@ export interface ExerciseSpec {
    * one form, with the rest of its tense as the company.
    */
   verbDrill?: "row" | "cell";
+  /**
+   * Asked only of a pronoun the Pronouns screen wrote — a column of the
+   * verb table, in Arabic and Hebrew (0.853). See asksWhoItIs.
+   */
+  pronoun?: boolean;
 }
 
 /* ---- a verb's table ----

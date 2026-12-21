@@ -12111,3 +12111,23 @@ The owner's 28a–32a. Choices the decisions left open:
   (`cardLearnt`). One already met stays open. Sentences need nothing of
   their own: a blank is filled only by a value that is cleared.
 
+## "Who is it?" heard is a question of its own (0.853)
+
+The owner asked for a listen-and-choose "Who is it?". It is a new type,
+`rec2who`, rather than the choose-the-meaning question with its prompt
+swapped: a type is what the scheduler keeps a state for, so hearing and
+reading are each learnt in their own right, as `rec2en` and `ar2en` are.
+
+- **Only on a pronoun the Pronouns screen wrote** (`pronoun: true` on the
+  spec, read through `asksWhoItIs`). On any other word, a meaning picked
+  out of four after a recording would be "Listen → English" made easier,
+  which nobody asked for, and it would add a question to every recorded
+  card. The learner's side finds the card through the same index as verb
+  cells (`verbCardsOf` now holds a pronoun's own word too); the teacher's
+  list is told the card (`offersFor`'s `card`).
+- **Level 1 and gentle**, beside `ar2pick` and `rec2en`: the answer is on
+  the screen. Its wrong answers are the read one's (`pronounLookAlikes`).
+- **It counts towards a pronoun being learnt**, as every question on it
+  does, so plural pronouns wait a little longer. Not exempted: a pronoun
+  not yet understood by ear is not learnt.
+

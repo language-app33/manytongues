@@ -10,7 +10,8 @@ import path from "node:path";
 import { buildOnce } from "./helpers.mjs";
 
 const built = await buildOnce(["ArabicTrainer.tsx"]);
-const { asksWhoItIs, whoIsItWording, pronounLookAlikes } = await import(path.join(built, "ArabicTrainer.js"));
+const T = await import(path.join(built, "ArabicTrainer.js"));
+const { asksWhoItIs, whoIsItWording, pronounLookAlikes } = T;
 const { LANGUAGES, exOf } = await import("../src/languages.ts");
 const ar = LANGUAGES["ar-PS"];
 const he = LANGUAGES["he-IL"];
@@ -114,4 +115,51 @@ test("a plural pronoun already met stays open, and with no singular one nothing 
   const onlyPlural = AR.filter((c) => ["we", "you-pl", "they"].includes(c.person));
   const none = quietUnits(onlyPlural, settings);
   for (const id of PLURAL) assert.ok(!none.has(id), id);
+});
+
+/*
+ * "Who is it?" heard (0.853): the recording played, who it is picked from
+ * the same four. Only on a pronoun the Pronouns screen wrote.
+ */
+const { offersFor } = await import("../src/offers.ts");
+const { typeOf } = await import("../src/languages.ts");
+const REC = [{ id: "r1", label: "", speed: "", mime: "", size: 0, dur: 0 }];
+const heard = (/** @type {any} */ card) => ({ ...card, forms: [{ ...card.forms[0], recs: REC }] });
+
+test("a recorded pronoun is asked \"Who is it?\" heard; a recorded noun is not", () => {
+  const noun = /** @type {any} */ ({
+    id: "n-book", lang: "ar-PS", kind: "word", category: "noun", tags: [], created: 1,
+    forms: [{ id: "n-book", ar: "كتاب", en: "book", lat: "", lang: "ar-PS", recs: REC, s: {} }],
+  });
+  const items = AR.map(heard).concat([noun]);
+  T.installIndexes(items, settings, []);
+  const asked = (/** @type {any} */ card) => new Set(T.laddered(card.forms[0], settings).map(typeOf));
+  assert.ok(asked(items[2]).has("rec2who"), "you (f), recorded");
+  assert.ok(asked(items[2]).has("ar2pick"), "beside the read one");
+  assert.ok(!asked(noun).has("rec2who"), "a noun is asked Listen → English instead");
+  assert.ok(asked(noun).has("rec2en"));
+  /* Without a recording it waits for one, as every listening question does. */
+  T.installIndexes(AR, settings, []);
+  assert.ok(!new Set(T.laddered(AR[2].forms[0], settings).map(typeOf)).has("rec2who"));
+});
+
+test("the teacher sees it offered on a pronoun only, waiting for a recording", () => {
+  const list = (/** @type {any} */ card, /** @type {any} */ unit) =>
+    offersFor({ units: [{ unit, isSub: false, scene: null }], lang: ar, card, matesFor: () => 7 });
+  const on = list(AR[2], lead(AR[2])).find((/** @type {any} */ o) => o.type === "rec2who");
+  assert.ok(on && !on.ready, "listed, not ready without a recording");
+  const ready = list(AR[2], { ...lead(AR[2]), recs: REC }).find((/** @type {any} */ o) => o.type === "rec2who");
+  assert.ok(ready && ready.ready);
+  const noun = { id: "n", category: "noun" };
+  assert.equal(list(noun, { id: "n", ar: "كتاب", en: "book", recs: REC }).some((/** @type {any} */ o) => o.type === "rec2who"), false);
+});
+
+test("heard, it is asked as \"Who is it?\", with the pronouns most like it to choose from", () => {
+  const spec = exOf("rec2who", ar);
+  assert.equal(spec.question, "Who is it?");
+  assert.equal(spec.promptField, "audio");
+  assert.equal(spec.picks, "meaning");
+  /* The same wrong answers the read one offers. */
+  const wrong = pronounLookAlikes(lead(AR[2]), AR[2], AR, ar, settings).map((/** @type {any} */ u) => u.ar);
+  assert.ok(wrong.includes("إنتَ") && wrong.includes("إنتو"));
 });

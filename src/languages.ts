@@ -121,7 +121,7 @@ export const TYPES = [
      examples, what the example means. A verb's tense is met first, as a
      table, before anything is asked of it. */
   "vpattern", "vread",
-  "ar2pick", "ar2en", "rec2en", "rec2img", "ex2en", "vwho", "vwhorec",
+  "ar2pick", "ar2en", "rec2en", "rec2img", "rec2who", "ex2en", "vwho", "vwhorec",
   /* 2: which one is it */
   "match", "recmatch", "recfig", "recown", "en2pick", "img2pick", "ctx2pick", "def2pick", "vrow",
   /* 3: write it from a cue */
@@ -389,6 +389,27 @@ export const EX: Record<string, ExerciseSpec> = {
     answerMode: "choice",
     picks: "image",
     gentle: true,
+  },
+  /* "Who is it?" heard (0.853): a pronoun's recording played, and who it
+     is picked from four, the other three the pronouns most like it — the
+     listening twin of the choose-the-meaning question a pronoun is asked
+     as "Who is it?". Only on a pronoun the Pronouns screen wrote: on any
+     other word it would be "Listen → English" made easy, which nobody
+     asked for. */
+  rec2who: {
+    level: 1,
+    instruction: "Listen: who is it?",
+    label: "Listen → who is it",
+    short: "L→Who",
+    needs: ["recs", "en", "mates"],
+    question: "Who is it?",
+    placeholder: "",
+    promptField: "audio",
+    answerField: "en",
+    answerMode: "choice",
+    picks: "meaning",
+    gentle: true,
+    pronoun: true,
   },
   rec2ar: {
     level: 3,

@@ -813,7 +813,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   **A pronoun is asked who it is, singular ones first (0.852).** On a card
   the Pronouns screen wrote, the choose-the-meaning question reads "Who is
   it?" and offers the other pronouns most like it (`whoIsItWording`,
-  `pronounLookAlikes`). The plural ones wait, quiet, until every singular
+  `pronounLookAlikes`); a recorded one is also asked it heard, as a
+  question of its own (`rec2who`, 0.853, asked of a pronoun only). The plural ones wait, quiet, until every singular
   one is learnt (`quietPronouns`), and the sentences they fill wait with
   them. Why: DECISIONS.md, "Hebrew's endings, 'Who is it?', pronouns
   singular first".
