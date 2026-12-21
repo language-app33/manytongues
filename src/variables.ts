@@ -105,6 +105,14 @@ export const PRONOUN_IS_SLOT = "pronoun-is";
 export const IS_PRONOUN_SLOT = "is-pronoun";
 export const READING_SLOTS = [PRONOUN_IS_SLOT, IS_PRONOUN_SLOT];
 
+/**
+ * Whether a card has a pronoun blank in it, any of the three: how the
+ * pronouns are met in a sentence. Read by the module's warning (0.855,
+ * the owner's 5a).
+ */
+export const hasPronounBlank = (card: unknown): boolean =>
+  slotsOf(card as WithSlots).some((n) => n === PRONOUN_SLOT || READING_SLOTS.includes(n));
+
 /*
  * And *this* and *these*, read the same three ways.
  *
@@ -975,7 +983,60 @@ export interface Value {
    * read. Absent on a value whose card has no name.
    */
   plain?: string;
+  /**
+   * Whether this is a pronoun or a verb's *I* whose sentence is said one
+   * way by a man and another by a woman (0.851), so the sentence says
+   * which under it: "Said by a man". See speakerVariants in review.ts.
+   */
+  speaker?: boolean;
+  /** Keeps "(f)" in its English wherever it stands: a verb's own example
+      sentence, which has no line under it to say it instead (0.851). */
+  keepsNote?: boolean;
 }
+
+/*
+ * Who a sentence is said by, to, or about, where English cannot say it
+ * (0.851). "You are tired" is the same English to a man and to a woman;
+ * the Arabic is not. A quiet line under the sentence says which, and the
+ * "(f)" that used to stand inside the English goes. Read by column id,
+ * like PERSON_ENGLISH; a test holds the ids to the packs.
+ */
+const SAID_ALWAYS: Record<string, string> = {
+  "i-f": "Said by a woman",
+  "we-f": "Said by women",
+  "you-m": "Said to a man",
+  "you-f": "Said to a woman",
+  "you-pl": "Said to several people",
+  "you-pl-f": "Said to several women",
+  "they-f": "About women",
+};
+/* Said only where the sentence has a woman's twin: a plain *I* is
+   anybody's. */
+const SAID_SPEAKER: Record<string, string> = { "i": "Said by a man", "we": "Said by men" };
+/* The twin column of each, for a verb's lone *I* — see lentBy. */
+const SPEAKER_TWIN: Record<string, string> = { "i": "i-f", "we": "we-f" };
+/* A note on whom an English word is about, as teachers and the app write
+   it: "you (f)", "you are (pl)", "you (f pl)". */
+const PERSON_NOTE = /\s*\((?:m|f|pl|sg|m pl|f pl|m sg|f sg)\)/gi;
+
+/** The column a value stands for, where it is a person: a cell's, or a
+    pronoun's. */
+export const personOfValue = (v: Value | null | undefined): string =>
+  String((v && (v.col || (v.grammar && v.grammar.person))) || "");
+
+/** The line a value adds under its sentence, or "". */
+export function saidOf(v: Value | null | undefined): string {
+  const p = personOfValue(v);
+  if (!p) return "";
+  return SAID_ALWAYS[p] || (v && v.speaker ? SAID_SPEAKER[p] || "" : "");
+}
+
+/* Whether a value's English loses its note in a sentence. */
+const saysPerson = (v: Value | null | undefined): boolean => {
+  if (v && v.keepsNote) return false;
+  const p = personOfValue(v);
+  return !!p && (p in SAID_ALWAYS || p in SAID_SPEAKER);
+};
 
 const text =(form: WithSlots | null | undefined, field: string): string => {
   const v = form ? form[field] : "";
@@ -1321,7 +1382,12 @@ export function lentBy(
     const kept = keepsCapitals(card) || speaksAsCard(at === 0 ? card : null, form as WithSlots)
       ? { ...asName, keepsCase: true }
       : asName;
-    const placed = cellEnglish(card, form as WithSlots);
+    const placed0 = cellEnglish(card, form as WithSlots);
+    /* A verb's lone *I* on a card whose *I (f)* is a different word is a
+       man's (0.851): the sentence says so. */
+    const placed = placed0.col && SPEAKER_TWIN[placed0.col] && hasTwinCell(card, form as WithSlots, SPEAKER_TWIN[placed0.col])
+      ? { ...placed0, speaker: true }
+      : placed0;
     const withPerson = person
       ? { ...kept, ...placed, grammar: { ...(kept.grammar || {}), person } }
       : { ...kept, ...placed };
@@ -1335,6 +1401,18 @@ export function lentBy(
     out.push({ form: form as WithSlots, value: named });
   });
   return out;
+}
+
+/* Whether a card has a word of its own written in `twin`'s column, in the
+   same row and table as `form`, that is not the same word as `form`'s. */
+function hasTwinCell(card: WithSlots | null | undefined, form: WithSlots, twin: string): boolean {
+  const bare = (x: unknown) => String(x || "").normalize("NFC").replace(/\p{M}/gu, "").trim();
+  const row = text(form, "row");
+  const of = text(form, "of");
+  return (formsOf(card) as WithSlots[]).some(
+    (f) => text(f, "col") === twin && text(f, "row") === row && text(f, "of") === of &&
+      !!bare(f.ar) && bare(f.ar) !== bare(form.ar),
+  );
 }
 
 /*
@@ -1618,7 +1696,12 @@ export function fillText(
     const read = base
       ? field === "en" ? verbReading(took, slot.slice(base.length + 1), (wish || {})[base] || "") : ""
       : field === "en" && took.readings ? took.readings[slot] : "";
-    const word = read || (took as unknown as Record<string, string>)[field];
+    const raw = read || (took as unknown as Record<string, string>)[field];
+    /* "you (f)" reads "you" in a sentence shown, and the line under it
+       says to whom (0.851). As written — `cased` off, which is what a
+       sentence's review fingerprint is taken from — it keeps its note, so
+       nothing a teacher approved before has to be approved again. */
+    const word = cased && field === "en" && raw && saysPerson(took) ? raw.replace(PERSON_NOTE, "") : raw;
     if (word === undefined || word === "") return whole;
     if (!cased || field === "lat") return word;
     const start = startsSentence(all.slice(0, at));
@@ -1910,5 +1993,15 @@ export function fillForm<T extends WithSlots>(
      read by the screen that names the words in a sentence's blanks. */
   const tags = Object.entries(values).filter(([, v]) => v && v.tag);
   if (tags.length) out.tags = Object.fromEntries(tags.map(([k, v]) => [k, v.tag]));
+  /* And who it is said by, to or about, where the English cannot say —
+     the line under the sentence (0.851). Only for the blanks the English
+     actually uses. */
+  const english = text(form, "en");
+  const used = new Set([...english.matchAll(SLOT)].map((m) => {
+    const slot = m[1].toLowerCase();
+    return values[slot] ? slot : verbBlankOf(slot, Object.keys(values)) || slot;
+  }));
+  const said = [...new Set(Object.entries(values).filter(([k]) => !english || used.has(k)).map(([, v]) => saidOf(v)).filter(Boolean))];
+  if (said.length) out.said = said;
   return out as T;
 }

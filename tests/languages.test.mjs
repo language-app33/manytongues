@@ -380,7 +380,7 @@ test("every exercise that stands a card beside other cards asks for company", ()
      whose words change cannot be one of them — offers.ts reads that off
      this need rather than naming the three. */
   assert.deepEqual(TYPES.filter((t) => EX[t].needs.includes("mates")).sort(),
-    ["ar2pick", "ctx2pick", "def2pick", "en2pick", "img2pick", "match", "recmatch"]);
+    ["ar2pick", "ctx2pick", "def2pick", "en2pick", "img2pick", "match", "rec2who", "recmatch"]);
 });
 
 /* --- listening exercises --- */
@@ -397,7 +397,8 @@ test("the listening exercises are exactly the ones prompted by audio, or made of
      and the "can't listen right now" button all picked it up unprompted,
      which is what deriving this from the prompt rather than a flag buys. */
   assert.deepEqual(byHelper, [
-    "rec2en", "rec2img", "vwhorec", "recmatch", "recfig", "recown", "rec2ar", "rec2attr", "rec2ctx",
+    /* rec2who: "Who is it?" heard, on a pronoun (0.853). */
+    "rec2en", "rec2img", "rec2who", "vwhorec", "recmatch", "recfig", "recown", "rec2ar", "rec2attr", "rec2ctx",
     /* And the two that play a number or a time. They were picked up by
        the quiet window and the "can't listen right now" button without
        being told, which is what deriving this from the prompt buys. */
@@ -712,6 +713,8 @@ test("the gentle types are read off the definitions, not kept beside them", () =
        the screen, and the learner says what they made of it. */
     "vpattern", "vread",
     "ar2pick", "ar2en", "rec2en", "rec2img",
+    /* And "Who is it?" heard, on a pronoun (0.853). */
+    "rec2who",
     /* And what a verb's example means, with one of its subjunctive forms
        in the gap: the first rung of a form never asked on its own. */
     "ex2en",
@@ -1590,11 +1593,14 @@ test("every attached pronoun has a possessive name for nouns", () => {
     const lang = LANGUAGES[id];
     if (!lang) continue;
     const spec = must(attachedOf(lang), `${id} attached`);
-    const owns = Object.fromEntries(spec.persons.map((p) => [p.id, p.owns]));
+    /* The eight every space has; the feminine plurals a space may switch
+       on (0.851) are named too. */
+    const owns = Object.fromEntries(spec.persons.filter((p) => !p.optional).map((p) => [p.id, p.owns]));
     assert.deepEqual(owns, {
       me: "my", "you-m": "your (m)", "you-f": "your (f)", him: "his",
       her: "her", us: "our", "you-pl": "your (pl)", them: "their",
     });
+    for (const p of spec.persons.filter((x) => x.optional)) assert.ok(p.owns, p.id);
   }
 });
 

@@ -51,8 +51,9 @@
 
 import type { Form, GrammarDim, Lang, VerbSpec } from "./types.ts";
 import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
-import { agreementOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
+import { agreementOf, attachedOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
+import { endingSlotsOf, isEndingCard } from "./endings.ts";
 import { holesOf, linesOf, namedPart, speakerName } from "./dialogs.ts";
 import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
@@ -731,9 +732,18 @@ export const CARD_FACTS: FieldRule[] = [
     shown: (value, ctx) => {
       const said = str(value);
       if (!said) return [];
-      const p = personsOf(verbOf(ctx.lang)).find((x) => x.id === said);
+      const p = personsOf(verbOf(ctx.lang)).find((x) => x.id === said)
+        || personsOf(attachedOf(ctx.lang)).find((x) => x.id === said);
       return [p ? p.label : said];
     },
+  },
+  {
+    key: "withEndings",
+    on: "card",
+    label: "Attached pronouns practised",
+    what: "Whether the word is one the teacher chose to practise the endings on (0.851): ticked on the Attached pronouns screen, and what brings the word to students with the set.",
+    reader: "teacher",
+    shown: (value) => (value === true ? ["On this word"] : []),
   },
   {
     key: "enIs",
@@ -1460,6 +1470,8 @@ export const unnamedOn = (card: Held | null | undefined): FieldOn[] =>
  * its own.
  */
 export const PRONOUN_GROUP = "pronouns:";
+/** And the endings' entry (0.851). */
+export const ENDING_GROUP = "endings:";
 
 /** The entry a language's pronouns are listed as. */
 export interface PronounGroup {
@@ -1474,11 +1486,34 @@ export interface PronounGroup {
   forms: { ar: string; en: string; lat: string }[];
   /** The cards it stands for, by id, in that same order. */
   members: string[];
+  /** Which set it is: the pronouns, or Arabic's endings (0.851), which
+      are listed the same way. Absent for the pronouns. */
+  kind?: "endings";
 }
+
+/** Whether a set's entry is the endings' (0.851) rather than the pronouns'. */
+export const isEndingGroup = (item: unknown): boolean =>
+  isPronounGroup(item) && (item as PronounGroup).kind === "endings";
+
+/** Whether a card is one of a word set's own cards — a pronoun or an ending —
+    which lists show as the set's one entry and never offer one by one. */
+export const isSetCard = (card: Held | null | undefined): boolean => isPronounCard(card) || isEndingCard(card);
 
 /** Whether a card is one the Pronouns screen wrote. */
 export const isPronounCard = (card: Held | null | undefined): boolean =>
   !!card && str(card.category) === "pronoun" && !!str(card.person);
+
+/**
+ * Whether a pronoun card is for a column whose pronoun is the same word as
+ * another's — an "I (f)" written before there was one *I* (0.851). Left out
+ * of a teacher's lists and counts; its recordings are folded into "I".
+ */
+export const isTwinPronoun = (card: Held | null | undefined): boolean => {
+  if (!isPronounCard(card)) return false;
+  const spec = verbOf(LANGUAGES[str(card && card.lang) as keyof typeof LANGUAGES]);
+  const p = personsOf(spec).find((x) => x.id === str(card && card.person));
+  return !!(p && p.samePronoun);
+};
 
 export const isPronounGroup = (item: unknown): item is PronounGroup =>
   !!item && typeof item === "object" && (item as Record<string, unknown>).pronounGroup === true;
@@ -1492,38 +1527,47 @@ export const isPronounGroup = (item: unknown): item is PronounGroup =>
  * `scope` is appended to the entry's id, for a list that is one deck's.
  */
 export function groupPronouns<T extends Held>(cards: T[], scope = ""): (T | PronounGroup)[] {
-  const byLang = new Map<string, T[]>();
+  /* By set and language: "pronoun ar-PS", "ending ar-PS". */
+  const setOf = (card: T) => (isEndingCard(card) ? "ending" : isPronounCard(card) && !isTwinPronoun(card) ? "pronoun" : "");
+  const bySet = new Map<string, T[]>();
   for (const card of cards || []) {
-    if (!isPronounCard(card)) continue;
-    const lang = str(card.lang);
-    byLang.set(lang, (byLang.get(lang) || []).concat([card]));
+    const set = setOf(card);
+    if (!set) continue;
+    const at = `${set} ${str(card.lang)}`;
+    bySet.set(at, (bySet.get(at) || []).concat([card]));
   }
-  if (!byLang.size) return cards || [];
+  if (!bySet.size) return (cards || []).filter((c) => !isTwinPronoun(c));
   const out: (T | PronounGroup)[] = [];
   const placed = new Set<string>();
   for (const card of cards) {
-    if (!isPronounCard(card)) {
+    if (isTwinPronoun(card)) continue;
+    const set = setOf(card);
+    if (!set) {
       out.push(card);
       continue;
     }
     const lang = str(card.lang);
-    if (placed.has(lang)) continue;
-    placed.add(lang);
-    const order = personsOf(verbOf(LANGUAGES[lang as keyof typeof LANGUAGES])).map((p) => p.id);
+    const key = `${set} ${lang}`;
+    if (placed.has(key)) continue;
+    placed.add(key);
+    const language = LANGUAGES[lang as keyof typeof LANGUAGES];
+    /* Each list of endings in turn — the plural nouns' after (0.852). */
+    const order = set === "ending" ? endingSlotsOf(attachedOf(language)).map((s) => s.key) : personsOf(verbOf(language)).map((p) => p.id);
     const at = (c: T) => {
       const i = order.indexOf(str(c.person));
       return i < 0 ? order.length : i;
     };
-    const members = [...(byLang.get(lang) || [])].sort((a, b) => at(a) - at(b));
+    const members = [...(bySet.get(key) || [])].sort((a, b) => at(a) - at(b));
     const word = (c: T, field: string) => (splitAlternatives(str(leadOf(c)[field]))[0] || "").trim();
     const join = (field: string, by: string) => members.map((c) => word(c, field)).filter(Boolean).join(by);
     out.push({
-      id: `${PRONOUN_GROUP}${lang}${scope ? `@${scope}` : ""}`,
+      id: `${set === "ending" ? ENDING_GROUP : PRONOUN_GROUP}${lang}${scope ? `@${scope}` : ""}`,
       lang,
       pronounGroup: true,
-      name: "Pronouns",
-      forms: [{ ar: join("ar", " \u00b7 "), en: join("en", ", "), lat: join("lat", " \u00b7 ") }],
+      name: set === "ending" ? "Attached pronouns" : "Pronouns",
+      forms: [{ ar: join("ar", " \u00b7 "), en: join("en", set === "ending" ? "; " : ", "), lat: join("lat", " \u00b7 ") }],
       members: members.map((c) => str(c.id)),
+      ...(set === "ending" ? { kind: "endings" as const } : {}),
     });
   }
   return out;

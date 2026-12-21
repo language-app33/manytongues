@@ -6878,6 +6878,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     /* And which verb column it is, where it is a pronoun: what a sentence's
        verb reads to take that column. */
     ...(card.person ? { person: String(card.person) } : null),
+    /* One of the words the endings are practised on (0.851). */
+    ...(card.withEndings === true ? { withEndings: true } : null),
     /* And what it reads as with *to be*, where the teacher wrote it: what
        the `{{pronoun-is}}` and `{{is-pronoun}}` blanks put in the English. */
     ...(card.enIs ? { enIs: String(card.enIs) } : null),
@@ -7004,7 +7006,25 @@ export type CoursesPulled = Folded & {
   /* The recordings and pictures in this material the server does not hold. */
   missingClips: string[];
   missingImages: string[];
+  /* The optional columns the learner's spaces switched on, by language
+     (0.851): Arabic's feminine plurals. */
+  columns: Record<string, string[]>;
 };
+
+/** The switched-on columns by language, whatever came (0.851). */
+export function columnsFrom(v: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [lang, ids] of Object.entries(v as Record<string, unknown>)) {
+    const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+    if (list.length) out[lang] = list;
+  }
+  return out;
+}
+
+/** Every switch id in such a map, once: what setColumnSwitches takes. */
+export const switchesOf = (cols: Record<string, string[]> | null | undefined): string[] =>
+  [...new Set(Object.values(cols || {}).flat())].sort();
 
 /* A list of ids from the server, whatever came. */
 const idsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -7135,6 +7155,7 @@ export async function pullCourses(
     teachesIn: idsOf(r.teachesIn),
     missingClips: Array.isArray(r.missingClips) ? r.missingClips.filter((h: unknown) => typeof h === "string") : [],
     missingImages: Array.isArray(r.missingImages) ? r.missingImages.filter((h: unknown) => typeof h === "string") : [],
+    columns: columnsFrom(r.columns),
   };
 }
 

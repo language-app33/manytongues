@@ -11989,3 +11989,181 @@ the song's row; and a word sung in two songs goes with the first.
 
 The list is folded only while no search and no filter is set, so a
 teacher looking for a card always finds it where it is.
+
+## One "I", and who says it on a quiet line (0.851, phase A)
+
+Arabic and Hebrew had two pronoun cards for one word, أنا, because the
+verb table has two "I" columns. The owner chose one "I" on the Pronouns
+screen (decisions 1–4, 21). What was chosen where the plan was silent:
+
+- **Which speaker, in turn.** `speakerTurn(n, combos)` is
+  `floor(n / combos) % 2`: the odometer runs through every other value of
+  the sentence first, then the speaker flips. The plan's formula picked
+  the man on every turn wherever the number of combinations was odd.
+- **The person notes come off shown English only.** `fillText` strips
+  "(m)", "(f)", "(pl)" only for cased English shown on screen. The
+  uncased fill that keys a sentence's review keeps them, so no approval a
+  teacher has already given is lost. A verb's own examples keep the note
+  (`keepsNote`), since there the English is the only place it is said.
+- **A lone "I (f)" card is turned into "I"**, not deleted, where the
+  teacher has no "I" card: the save renames it, so nothing is lost if the
+  delete that would follow fails. Where both exist, the twin's
+  recordings are merged into "I" and the twin is deleted after the save.
+- **Students stop receiving the twin at once.** The server folds twins in
+  `my-material` and `space-word-sets` (`foldTwinPronouns`), whether or not
+  the teacher has opened Pronouns since. The material version gains
+  `shape: 1` so every device refetches once.
+
+## A women-only plural, switched for a whole space (0.851, phase B)
+
+The switch is stored on the space (`org.columns[lang]`, action
+`set-space-columns`) because the owner wanted it to apply to everyone's
+cards there (decision 22). Choices where the plan was silent:
+
+- **A learner in several spaces gets the union** of the columns switched
+  on in any of them, sent with `my-material`. The stricter reading (show
+  only where all agree) would hide boxes a teacher had written.
+- **The switch is module state in `verbs.ts`** (`setColumnSwitches`),
+  set on each render by Teaching from the space and by the trainer from the
+  material, and set to "all" on the server, so tables read the same
+  everywhere without passing the switch through every call.
+- **A cell in a hidden column is quiet**, not removed: it keeps its
+  progress and comes back with the tick.
+
+## The endings word set (0.851, phase C)
+
+Arabic's attached table becomes a word set (`wordSet`, `later`,
+`practices`, `drillWords`, `changes` on the spec), with its rules in
+`src/endings.ts`. The server treats "endings" as a second card-backed set
+beside "pronouns" (`CARD_SETS`, `setKindOfRec`). Choices where the plan
+was silent or did not fit:
+
+- **The three phases went in as one commit**, not one each: their changes
+  to the pronoun table, the editors and the trainer were interleaved in the
+  same files, and each phase was checked before the next began.
+- **The verb drills only fit a chosen word** on a word-set table
+  (`drillFits` checks `withEndings`), so no other noun is asked "Whose is
+  it?". The pattern table on endings drops the quiet places and names each
+  row by what it owns ("my", "her"), so "Whose is it?" offers owners.
+- **Least seen first is a window, not a tie-break.** `mixCardsOf` and
+  `inOrder` pick new units across the whole material, and adding a
+  comparison there would reach every card. Instead, after a word's first
+  look, `quietEndings` keeps open only the next two not-yet-met endings
+  in `introOrder` across the chosen words (`ENDINGS_AT_ONCE`), so the
+  scheduler can only introduce those. A met ending is one with any
+  question but the pattern or the read-through answered.
+- **"Learnt" for an ending's own card** is its lead form cleared with two
+  passes, the same reading as the Learnt badge, worked out from its states
+  inside `quietEndings` rather than through the standings, which read the
+  quiet set and would go round in a circle. The Progress label is left
+  alone: it is read in more than two places, and the gates are what matter.
+- **Sharing the endings copies the chosen words** the space has no copy
+  of yet, matched by their written word; a word already there is left
+  with its progress.
+- **The deck warning is the one notice above a module's list.** Since
+  0.758 such notes live on tiles, but this one is about the set as a whole
+  and the owner asked for it (decision 25).
+- **The chosen words are the space's, not one teacher's.** The plan said a
+  chosen word is a card of the set's teacher. But since 0.713 a set is the
+  school's and any teacher there edits it, and most words in a space were
+  written by someone else. So the Endings screen lists every word in the
+  language ticked for it, any teacher may tick any word they can edit
+  (the same Add/Added sheet as "Add word sets"; not verbs, not a set's own
+  cards; on My space only their own), and a module holding the endings is
+  sent the words ticked by the set's teacher or by any teacher of its
+  course. The cost: two teachers on one course practise the endings on
+  each other's words too.
+
+## Hebrew's endings, "Who is it?", pronouns singular first (0.852)
+
+The owner's 28a–32a. Choices the decisions left open:
+
+- **Hebrew's second list is a prefix on the ending card's column.** An
+  ending for plural nouns is a card whose `person` is "pl_" and the column
+  ("pl_me"). The server's sets, sharing and copying all match ending cards
+  by `person`, so none of them needed to change. `plurals: true` on
+  Hebrew's attached table is what asks for the list (`endingSlotsOf`,
+  `listCells`, `onPluralTable` in `src/endings.ts`).
+- **A plural noun's endings are the cells of its plural form's table**
+  (cells with `of` naming the form whose `number` is plural). With one
+  list, as in Arabic, every cell belongs to it as before; only where there
+  are two is a cell sorted by the form it hangs off. The verb drills now
+  fit such a cell in Hebrew (`drillFits`), and lay out the plural form's
+  own table (`tenseOf` takes the owner).
+- **The plural-noun list opens as a whole** once the singular-noun list is
+  learnt through: its singular endings and then its plural ones. Inside, it
+  is gated exactly as the first list (first look, two at a time, plural
+  endings once singular ones are learnt).
+- **Hebrew's women-only columns are plain columns** (no `optional`), so
+  there is no tick and they are always shown, as on Hebrew verbs.
+- **"Who is it?" is the choose-the-meaning question renamed**, on a card
+  the Pronouns screen wrote (a pronoun that is a column of the verb
+  table), not a new exercise type. Its wrong answers are the learner's
+  other such pronouns of the language, most alike in writing first, with
+  the learner's other words only if there are fewer than three. Columns not
+  shown (Arabic's women-only ones with the tick off), and anything spelt or
+  meaning the same, are left out. Only the read version is built: there is
+  no listen-and-pick-the-meaning question to rename, and adding one is a
+  new exercise everywhere, beyond this release.
+- **Pronouns singular first is a quiet gate** (`quietPronouns`): a pronoun
+  is plural when its column's `is.number` is plural. Plural ones wait until
+  every singular one held is learnt, by the same reading as an ending card
+  (`cardLearnt`). One already met stays open. Sentences need nothing of
+  their own: a blank is filled only by a value that is cleared.
+
+## "Who is it?" heard is a question of its own (0.853)
+
+The owner asked for a listen-and-choose "Who is it?". It is a new type,
+`rec2who`, rather than the choose-the-meaning question with its prompt
+swapped: a type is what the scheduler keeps a state for, so hearing and
+reading are each learnt in their own right, as `rec2en` and `ar2en` are.
+
+- **Only on a pronoun the Pronouns screen wrote** (`pronoun: true` on the
+  spec, read through `asksWhoItIs`). On any other word, a meaning picked
+  out of four after a recording would be "Listen → English" made easier,
+  which nobody asked for, and it would add a question to every recorded
+  card. The learner's side finds the card through the same index as verb
+  cells (`verbCardsOf` now holds a pronoun's own word too); the teacher's
+  list is told the card (`offersFor`'s `card`).
+- **Level 1 and gentle**, beside `ar2pick` and `rec2en`: the answer is on
+  the screen. Its wrong answers are the read one's (`pronounLookAlikes`).
+- **It counts towards a pronoun being learnt**, as every question on it
+  does, so plural pronouns wait a little longer. Not exempted: a pronoun
+  not yet understood by ear is not learnt.
+
+## "Attached pronouns", and Save at the top right (0.854)
+
+The owner's 1c and 2a. The set's on-screen name is "Attached pronouns"
+for teachers and learners alike; in the code and in storage it stays
+"endings" (`category: "ending"`, `withEndings`, the server's `endings`
+set), so nothing stored changes and no migration is needed. "A word
+ending in ة" keeps its sense: that is the word's last letter, not the set.
+
+Both set screens take Save as the Screen's `action`, small and labelled
+"Save", greyed until there is a change, as Numbers' screens do. With it
+beside the title, "Attached pronouns · Modern Hebrew" was cut to
+"Attached pronoun…" on a 390-pixel phone, losing the language; the two
+screens take the `named` title, which wraps onto a second line (the
+module's and course's screens' way, 0.756).
+
+The women-only tick reads "Add a feminine form" with no line under it,
+and its row has a top margin: measured at phone width it sat 0 pixels
+under the Record button, now 10.
+
+## Pronouns in context: a warning on the module (0.855)
+
+The owner asked how regular pronouns are practised in context. Through
+sentences with a pronoun blank (`{{pronoun}}`, `{{pronoun-is}}`,
+`{{is-pronoun}}`), which the app fills with the learner's pronouns and
+credits them for; beside verbs; and on their own ("Who is it?"). Nothing
+made sure such sentences existed, so (the owner's 5a) a module holding
+the Pronouns set with no card that has a pronoun blank says so above its
+cards, with "Write one" opening a new card there, beside the attached
+pronouns' warning. `hasPronounBlank` in `src/variables.ts` reads it.
+
+The Pronouns set is a module's cards with `category: "pronoun"` and a
+`person`, so a Vietnamese module, whose pronouns are ordinary cards, is
+never warned. Only the module's own cards count: the warning is about
+what this module gives, and reading every module a learner might also
+hold would make it depend on who is looking.
+

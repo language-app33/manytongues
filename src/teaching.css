@@ -1423,3 +1423,12 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-songopen { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
   padding:8px 10px; margin-bottom:10px; border-radius: var(--r-sm); background: var(--jade-bg); }
 .at-songopenname { font-weight:800; min-width:0; overflow-wrap:anywhere; }
+
+/* The Endings screen's words (0.851): each word and its meaning, then
+   whether its endings are written, on one line that wraps on a phone. */
+.at-endwords { display:flex; flex-direction:column; gap:8px; }
+.at-endword { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;
+  padding:10px 12px; border:1px solid var(--line); border-radius:12px; }
+.at-endwordtext { display:flex; align-items:baseline; gap:8px; flex:1 1 140px; min-width:0; }
+.at-endwordtext b { font-size:1.15em; }
+.at-endwordtext span { color: var(--muted); overflow-wrap:anywhere; }

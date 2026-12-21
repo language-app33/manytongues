@@ -122,6 +122,10 @@ function SentenceText({ line, lang }: { line: Sentence; lang: Lang }) {
       {line.tags && Object.keys(line.tags).length > 0 && (
         <span className="at-askedsaid">{Object.values(line.tags).join(" · ")}</span>
       )}
+      {/* Who it is said by, to or about (0.851), as a student sees it. */}
+      {line.said && line.said.length > 0 && (
+        <span className="at-askedsaid">{line.said.join(" · ")}</span>
+      )}
     </span>
   );
 }

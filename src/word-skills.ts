@@ -68,6 +68,7 @@ export const WORD_SKILL_MAP: Record<string, SkillOf> = {
   /* Understand it when you hear it: sound → meaning. */
   rec2en: at("UH", "produce", "english"),
   rec2img: at("UH", "recognise", "picture"),
+  rec2who: at("UH", "recognise", "english"),
   rec2many: at("UH", "recognise", "picture", { many: true }),
   rec2def: at("UH", "recognise", "language"),
   recfig: at("UH", "recognise", "figures"),

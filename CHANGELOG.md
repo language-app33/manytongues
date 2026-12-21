@@ -8,6 +8,181 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.855 — 21 December 2026
+
+**A warning when pronouns have no sentences to be practised in.**
+
+For teachers:
+
+- A module that holds the Pronouns set but no sentence with a pronoun
+  blank now says so above its cards: "No sentence in this module has a
+  pronoun blank yet. Write one". Write one opens a new card in that module.
+  Sentences with a pronoun blank are how learners meet pronouns in
+  context: each time one is asked, the app puts in one of their pronouns
+  and makes the verb agree.
+
+**Trade-off.** A sentence with a pronoun blank in another module the
+learner also has is not counted, so the warning can show for a module
+whose learners do meet pronouns in sentences elsewhere.
+
+To check by hand, on beta:
+
+- Put the Pronouns set in a module with no such sentence: the warning
+  shows, and Write one opens a new card. Add a sentence with a pronoun
+  blank to the module: the warning goes.
+
+## 0.854 — 21 December 2026
+
+**"Attached pronouns", and Save at the top.**
+
+For teachers:
+
+- The Endings word set is now called **Attached pronouns**, everywhere:
+  its tile and screen, its count ("3 of 8 attached pronouns written"),
+  "Write its attached pronouns" on a word, the module warning, and the
+  Cards list. A set already written simply shows under the new name.
+- On Pronouns, the tick under "you (pl)" and "they" now reads **"Add a
+  feminine form"**, with no line of explanation under it, and sits a clear
+  gap below the Record button instead of touching it.
+- Pronouns and Attached pronouns have **Save at the top right**, as the
+  other word sets do: greyed out until something changes. The wide button
+  at the foot is gone. The title wraps onto a second line so the language
+  stays visible beside it.
+
+For learners:
+
+- The first look says "See how the attached pronoun changes the word".
+
+**Trade-off.** Save no longer says how many rows it will save. The title
+takes two lines on a phone.
+
+To check by hand, on beta:
+
+- Pronouns on a phone: the tick reads "Add a feminine form", a gap under
+  Record, and Save at the top right, greyed until you type.
+- Word sets lists Attached pronouns; its screen saves from the top right.
+
+## 0.853 — 21 December 2026
+
+**"Who is it?", heard.**
+
+For learners:
+
+- A pronoun with a recording is now also asked "Who is it?" by ear: the
+  recording plays, and you pick who it is from four, the other three the
+  pronouns most like it, as in the written version. It sits on the first
+  level, beside the written one.
+
+For teachers:
+
+- A pronoun's list of exercises shows "Listen → who is it", waiting for a
+  recording until the pronoun has one. No other card offers it.
+
+**Trade-off.** One more question on every recorded pronoun, so a pronoun
+takes a little longer to count as learnt, and the plural pronouns wait a
+little longer behind the singular ones.
+
+To check by hand, on beta:
+
+- A learner with recorded pronouns gets "Listen: who is it?" with a play
+  button and four choices; a noun with a recording never does.
+
+## 0.852 — 21 December 2026
+
+**Endings for Hebrew, "Who is it?" for pronouns, and pronouns singular
+first.**
+
+For teachers:
+
+- Hebrew now has the **Endings** word set too. Its screen has two lists:
+  the endings on a singular noun (ספרי, "my book") and the endings on a
+  plural noun (ספריי, "my books"). Both always include "your (f pl)" and
+  "their (f)", with no tick, as Hebrew verbs do. Pick five or more words
+  to practise them on, one ending in ה (דודה → דודתי); a word's plural
+  endings are written in its plural form's table.
+
+For learners:
+
+- Hebrew endings are met the way Arabic's are: first a look at the
+  pattern on a chosen word, then "Whose is it?" and "Change the owner",
+  singular first. The endings on plural nouns open once the endings on
+  singular nouns are all learnt.
+- A pronoun is now asked **"Who is it?"**: read أنتِ or את and pick who it
+  is, from the pronouns most like it (إنتِ beside إنتَ and إنتو). Never
+  beside one spelt the same.
+- Pronouns come singular first: we, you (pl) and they wait until every
+  singular pronoun is learnt, and so do sentences that use them. A plural
+  pronoun already started on stays.
+
+**Trade-off.** "Who is it?" is read, not heard, for now: the app has no
+"listen and pick the meaning" question yet (added in 0.853). Plural pronouns wait for every
+singular pronoun in a learner's material, so a module with all of them
+takes longer before "we" and "they" appear. The plural-noun endings open
+only once the whole singular-noun list is learnt, which is a long wait in a
+big set.
+
+To check by hand, on beta:
+
+- Hebrew → Word sets → Endings: two lists, ten rows each, no tick.
+- A Hebrew word picked for Endings: its plural's table has boxes for the
+  endings.
+- A learner with the Pronouns set: "Who is it?" on a pronoun, and no
+  "we" or "they" until the singular ones are learnt.
+
+## 0.851 — 21 December 2026
+
+**One "I", a women-only plural, and the endings as a word set.**
+
+For teachers:
+
+- The Pronouns screen for Arabic and Hebrew has one "I" (and in Hebrew one
+  "we"), since the word is the same for a man and a woman. An "I (f)"
+  pronoun written before now is folded into "I": its recordings become
+  extra recordings of "I", and the old card goes the next time you open
+  Pronouns and save. A verb still has its two "I" forms.
+- Sentences no longer show "(m)", "(f)" or "(pl)" inside the English. A
+  quiet line under the sentence says it instead: "Said by a woman",
+  "Said to several people", "About women".
+- On the Arabic Pronouns screen, a tick under "you (pl)" and under "they",
+  "Also a form for women only", adds إنتن and هن for the whole space:
+  every verb, word and adjective gets an empty box for it. A word whose
+  box is left empty is simply not used about women only. Unticking hides
+  the boxes; nothing written is lost.
+- A new word set for Arabic, **Endings**: write ـي, ـك, ـها and the rest
+  once, then pick words to practise them on ("Practised on these words",
+  five suggested, one ending in ة). A word without its endings written
+  shows "Write its endings". When a module takes the set, the chosen words
+  come with it. A module with fewer than two words ready says so, with
+  "Write more".
+
+For learners:
+
+- An "I" sentence is asked as a man and as a woman in turn, where the
+  answer changes (أنا تعبان / أنا تعبانة), with a line saying which.
+- With the Endings set: first "See the pattern" and "Read the forms" on a
+  chosen word, then the endings themselves, then "Whose is it?" and
+  "Change the owner", from word to word. The singular endings come first;
+  the plural ones open once the singular ones are learnt. Endings on other
+  nouns wait until the set has introduced them.
+
+**Trade-off.** Sentences no longer show "(f)" inside the English; the line
+under them carries it. A learner in two spaces that differ on the
+women-only plural gets the columns switched on in either, for both. An
+"I (f)" card only fully leaves a teacher's storage once they open Pronouns
+and save, though students stop receiving it at once. Hebrew has no endings
+set yet. "Learnt" on an ending's own card in Progress still means the card
+alone; the two-words rule is what opens the plural endings.
+
+To check by hand, on beta:
+
+- Arabic Pronouns: one "I", the two ticks, and a row appearing and going
+  with the tick.
+- A sentence with "I" in it shows "Said by a woman" on some turns.
+- Word sets → Endings: write an ending, add a word, see "1 of 5".
+- As a learner with the set in a module: the first endings question is
+  "See the pattern".
+- Hebrew: one "I" and one "we", nothing else changed.
+
 ## 0.850 — 11 December 2026
 
 **A song is one thing in its module.**

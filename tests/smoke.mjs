@@ -61,6 +61,8 @@ const out = await buildOnce(
     "review-sheet.tsx",
     /* And the recording screen, driven on its own at the foot (0.632). */
     "card-editor.tsx",
+    /* And Hebrew's Endings screen, driven on its own at the foot (0.852). */
+    "endings-editor.tsx",
     /* And a person's folded tile on an admin's list, driven on its own in
        the sign-in links walk (0.640). */
     "spaces.tsx",
@@ -700,6 +702,11 @@ const fakeFetch = async (input, opts = {}) => {
     /* Word sets shared with the space, and whose a course uses (0.696):
        nobody here has shared any. */
     if (action === "space-word-sets") return json({ ok: true, pronouns: [], numbers: [] });
+    /* The feminine plural, switched for the space (0.851). */
+    if (action === "set-space-columns") {
+      const body = JSON.parse(opts.body || "{}");
+      return json({ ok: true, lang: body.lang, columns: body.columns || [] });
+    }
     if (action === "course-word-sets") {
       const none = { options: [], using: "", chosen: false, reaching: [] };
       return json({ ok: true, sets: { numbers: none, pronouns: none } });
@@ -9250,8 +9257,10 @@ const openPronounTables = async () => {
   const screen = () => /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
     .find((sc) => /^Pronouns · /.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || null);
   const rows = () => screen() ? [...screen().querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person")) : [];
-  check("which lists one row for each person the verb table has",
-    JSON.stringify(rows()) === JSON.stringify(["i", "i-f", "you-m", "you-f", "he", "she", "we", "you-pl", "they"]),
+  /* One "I" since 0.851: أنا is said by a man and a woman alike, so "I
+     (f)" has no row of its own. */
+  check("which lists one row for each person that has a pronoun of its own, one I",
+    JSON.stringify(rows()) === JSON.stringify(["i", "you-m", "you-f", "he", "she", "we", "you-pl", "they"]),
     rows().join(" ") || "(no screen)");
   const setValue = (/** @type {any} */ el, /** @type {string} */ v) => {
     if (!el) return;
@@ -9266,8 +9275,11 @@ const openPronounTables = async () => {
   setValue(latBox, "ana");
   await sleep(120);
   const saveBtn = () => /** @type {any} */ ([...(screen() || document).querySelectorAll("button")]
-    .find((b) => /^Save 1 pronoun$/.test((b.textContent || "").trim())) || null);
-  check("and saving says how many it will write", !!saveBtn(),
+    .find((b) => /^Save$/.test((b.textContent || "").trim()) && !b.disabled) || null);
+  /* At the top right since 0.854, as on the other word sets: "Save", open
+     once something has changed. */
+  check("and Save, at the top right, opens once something is written",
+    !!saveBtn() && !!saveBtn().closest(".at-screenaction"),
     [...(screen() || document).querySelectorAll("button")].map((b) => (b.textContent || "").trim()).join(" | "));
   click(saveBtn());
   await sleep(400);
@@ -9276,38 +9288,37 @@ const openPronounTables = async () => {
     sent.person === "i" && sent.category === "pronoun" && sent.lang === "ar-PS" &&
       ((sent.forms || [])[0] || {}).ar === "أنا" && ((sent.forms || [])[0] || {}).lat === "ana",
     JSON.stringify(sent).slice(0, 200));
-  /* The column's label — "I (m)" since 0.261, the split having given the
-     masculine the name the single column had. */
+  /* The row's name — plain "I" since 0.851, there being one. */
   check("and the English is the person's name where none was typed",
-    ((sent.forms || [])[0] || {}).en === "I (m)", JSON.stringify((sent.forms || [])[0]));
+    ((sent.forms || [])[0] || {}).en === "I", JSON.stringify((sent.forms || [])[0]));
   const reading = (/** @type {string} */ what) => {
-    const box = iRow() && [...iRow().querySelectorAll("input")].find((i) => (i.getAttribute("aria-label") || "") === (what === "English" ? "English for I (m)" : `${what}, for I (m)`));
+    const box = iRow() && [...iRow().querySelectorAll("input")].find((i) => (i.getAttribute("aria-label") || "") === (what === "English" ? "English for I" : `${what}, for I`));
     return box ? /** @type {any} */ (box).value : "(no box)";
   };
   /* Its English is one line until Change is pressed (0.732, the owner's 3b). */
   check("a pronoun shows no English box until Change is pressed, its English on one line",
     !!iRow() && reading("With to be") === "(no box)" && reading("English") === "(no box)" &&
-      /English: “I \(m\)”, “I am \(m\)”, “am I \(m\)”/.test((iRow() || {}).textContent || "") &&
-      !!iRow().querySelector('[aria-label="Change the English for I (m)"]'),
+      /English: “I”, “I am”, “am I”/.test((iRow() || {}).textContent || "") &&
+      !!iRow().querySelector('[aria-label="Change the English for I"]'),
     ((iRow() || {}).textContent || "(no row)").slice(0, 200));
-  click(iRow() && iRow().querySelector('[aria-label="Change the English for I (m)"]'));
+  click(iRow() && iRow().querySelector('[aria-label="Change the English for I"]'));
   await sleep(150);
   check("and Change shows the three boxes, and turns to Done",
     reading("English") !== "(no box)" && reading("With to be") !== "(no box)" && reading("As a question") !== "(no box)" &&
-      !!iRow().querySelector('[aria-label="Done with the English for I (m)"]'),
+      !!iRow().querySelector('[aria-label="Done with the English for I"]'),
     `${reading("English")} | ${reading("With to be")}`);
   check("each row reads its pronoun with to be and as a question, filled in already",
-    reading("With to be") === "I am (m)" && reading("As a question") === "am I (m)",
+    reading("With to be") === "I am" && reading("As a question") === "am I",
     `${reading("With to be")} | ${reading("As a question")}`);
   check("and a reading left as it came is not stored, so it goes on following the English",
     !sent.enIs && !sent.enAsk, JSON.stringify({ enIs: sent.enIs, enAsk: sent.enAsk }));
   /* A value typed there is saved as before. */
-  setValue(iRow() && [...iRow().querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "With to be, for I (m)"), "I'm (m)");
+  setValue(iRow() && [...iRow().querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "With to be, for I"), "I'm");
   await sleep(120);
   click(saveBtn());
   await sleep(400);
   check("and a reading changed in its box is saved",
-    (savedCards[savedCards.length - 1] || {}).enIs === "I'm (m)",
+    (savedCards[savedCards.length - 1] || {}).enIs === "I'm",
     JSON.stringify({ enIs: (savedCards[savedCards.length - 1] || {}).enIs }));
   /* The long introduction is one sentence, the rest behind a button. */
   click(screen() && [...screen().querySelectorAll("button")].find((b) => /^How sentences use them$/.test((b.textContent || "").trim())));
@@ -9321,14 +9332,91 @@ const openPronounTables = async () => {
     click(how && how.querySelector('[aria-label="Close"]'));
     await sleep(150);
   }
+  /* A women-only plural, for the whole space (0.851): a tick under "you
+     (pl)" and "they", and none under anything else. */
+  {
+    const ticks = () => screen() ? [...screen().querySelectorAll("[data-switch]")].map((t) => t.getAttribute("data-switch")) : [];
+    check("the feminine plural is a tick under you (pl) and under they, and nowhere else",
+      JSON.stringify(ticks()) === JSON.stringify(["you-pl-f", "they-f"]) &&
+        /^\s*Add a feminine form\s*$/.test(((screen() || document).querySelector('[data-switch="you-pl-f"]') || {}).textContent || "") &&
+        !!(screen() && screen().querySelector('[data-person="you-pl"] [data-switch="you-pl-f"]')),
+      ticks().join(" ") || "(no ticks)");
+    click(screen() && screen().querySelector('[data-switch="you-pl-f"] input'));
+    await sleep(400);
+    check("and ticking it adds a row for it",
+      JSON.stringify(rows()) === JSON.stringify(["i", "you-m", "you-f", "he", "she", "we", "you-pl", "you-pl-f", "they"]),
+      rows().join(" "));
+    click(screen() && screen().querySelector('[data-switch="you-pl-f"] input'));
+    await sleep(400);
+    check("and unticking takes the row away again",
+      !rows().includes("you-pl-f"), rows().join(" "));
+  }
   check("once one is written, the set can be put in a deck from its own screen",
     !!screen() && [...screen().querySelectorAll("button")].some((b) => /^Add this word set to a module$/.test((b.textContent || "").trim())),
     screen() ? [...screen().querySelectorAll("button")].map((b) => (b.textContent || "").trim()).join(" | ") : "(no screen)");
   click([...(screen() || document).querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Back"));
   await sleep(300);
   check("closing the set goes back to Word sets, which counts what was written",
-    !!setsScreen() && /^1 of 9 pronouns written/.test(((setTile("Pronouns") || {}).querySelector?.(".at-deckmeta") || {}).textContent || ""),
+    !!setsScreen() && /^1 of 8 pronouns written/.test(((setTile("Pronouns") || {}).querySelector?.(".at-deckmeta") || {}).textContent || ""),
     setsScreen() ? ((setTile("Pronouns") || {}).textContent || "(no tile)") : "(not on Word sets)");
+  /* The endings word set (0.851), Arabic's: written once, then words
+     chosen to practise them on. */
+  {
+    check("Word sets lists Attached pronouns for Arabic", !!setTile("Attached pronouns"),
+      setsScreen() ? (setsScreen().textContent || "").slice(0, 300) : "(no screen)");
+    click(setTile("Attached pronouns"));
+    await sleep(400);
+    const endScreen = () => /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
+      .find((sc) => /^Attached pronouns · /.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || null);
+    const endRows = () => endScreen() ? [...endScreen().querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person")) : [];
+    check("which opens a row for each ending, the singular ones and the plural ones",
+      JSON.stringify(endRows()) === JSON.stringify(["me", "you-m", "you-f", "him", "her", "us", "you-pl", "them"]),
+      endRows().join(" ") || "(no screen)");
+    check("with no record button, a bare ending having no recording",
+      !!endScreen() && ![...endScreen().querySelectorAll("button")].some((b) => /Record|recording/.test(b.textContent || "")),
+      endScreen() ? [...endScreen().querySelectorAll("button")].map((b) => (b.textContent || "").trim()).join(" | ") : "(no screen)");
+    const meRow = () => /** @type {any} */ (endScreen() && endScreen().querySelector('[data-person="me"]'));
+    setValue(meRow() && meRow().querySelector("input"), "ـي");
+    await sleep(150);
+    click([...(endScreen() || document).querySelectorAll("button")].find((b) => /^Save$/.test((b.textContent || "").trim()) && !b.disabled));
+    await sleep(400);
+    const sentEnding = savedCards[savedCards.length - 1] || {};
+    check("an ending goes up as a card of its own, saying which column it is, meaning my, me",
+      sentEnding.category === "ending" && sentEnding.person === "me" && ((sentEnding.forms || [])[0] || {}).ar === "ـي" &&
+        ((sentEnding.forms || [])[0] || {}).en === "my, me",
+      JSON.stringify(sentEnding).slice(0, 200));
+    const words = () => /** @type {any} */ (endScreen() && endScreen().querySelector('[data-el="ending-words"]'));
+    check("the words to practise on start at 0 of 5, under Practised on these words",
+      !!endScreen() && /Practised on these words/.test(endScreen().textContent || "") && /0 of 5/.test(endScreen().textContent || ""),
+      endScreen() ? (endScreen().textContent || "").slice(0, 300) : "(no screen)");
+    click(words() && [...words().querySelectorAll("button")].find((b) => /Add a word/.test(b.textContent || "")));
+    await sleep(300);
+    /* The sheet, not the Endings screen under it, which is a dialog too. */
+    const picker = () => /** @type {any} */ ([...document.querySelectorAll(".at-sheet[role=dialog]")].find((el) => /Add a word/.test(el.textContent || "")) || null);
+    const bookPick = () => /** @type {any} */ (picker() && [...picker().querySelectorAll("button.at-deckpick")].find((b) => /كتاب/.test(b.textContent || "")));
+    check("Add a word lists the teacher's own words", !!bookPick(),
+      picker() ? (picker().textContent || "").slice(0, 300) : "(no picker)");
+    click(bookPick());
+    await sleep(400);
+    const ticked = savedCards[savedCards.length - 1] || {};
+    check("and picking one marks it for the endings, and nothing else about it",
+      ticked.id === "k111111111111" && ticked.withEndings === true && JSON.stringify(ticked).includes("كتاب"),
+      JSON.stringify(ticked).slice(0, 200));
+    click(picker() && picker().querySelector('[aria-label="Close"]'));
+    await sleep(300);
+    check("then the word is listed, 1 of 5, with the way to write its endings",
+      !!words() && /كتاب/.test(words().textContent || "") && /Write its attached pronouns/.test(words().textContent || "") &&
+        /1 of 5/.test((endScreen() || {}).textContent || ""),
+      endScreen() ? (endScreen().textContent || "").slice(0, 400) : "(no screen)");
+    check("and asks for a word ending in ة, so learners see how it changes",
+      /Add a word ending in ة, so learners see how it changes\./.test((endScreen() || {}).textContent || ""),
+      endScreen() ? (endScreen().textContent || "").slice(0, 400) : "(no screen)");
+    click([...(endScreen() || document).querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Back"));
+    await sleep(300);
+    check("closing it goes back to Word sets, which counts the ending written",
+      !!setsScreen() && /^1 of 8 attached pronouns written/.test(((setTile("Attached pronouns") || {}).querySelector?.(".at-deckmeta") || {}).textContent || ""),
+      setsScreen() ? ((setTile("Attached pronouns") || {}).textContent || "(no tile)") : "(not on Word sets)");
+  }
   click(innerTab("Cards"));
   await sleep(300);
 
@@ -16893,6 +16981,37 @@ const openPronounTables = async () => {
   vr.unmount();
   vhost.remove();
   check("nothing went wrong in a Hebrew verb's editor", errors.length === verbBefore, errors.slice(verbBefore).join("\n"));
+
+  /* Hebrew's endings (0.852, the owner's 28a and 31a), mounted on their
+     own: two lists, singular nouns and plural nouns, each with the
+     women-only "your (f pl)" and "their (f)" and no tick. */
+  const heEndBefore = errors.length;
+  const { EndingsEditor } = await import(path.join(out, "endings-editor.js"));
+  const ehost = document.createElement("div");
+  document.body.appendChild(ehost);
+  const er = createRoot(ehost);
+  er.render(React.createElement(EndingsEditor, {
+    lang: must(LANGUAGES["he-IL"], "Hebrew"), cards: [], words: [],
+    onSave: async () => {}, onClose: () => {},
+  }));
+  await sleep(600);
+  /* The screen draws over the page, not inside the element it is mounted in. */
+  const heScreen = /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
+    .find((sc) => /^Attached pronouns/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || ehost);
+  const heLists = [...heScreen.querySelectorAll('[data-el="ending-list"]')];
+  const heRows = [...heScreen.querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person"));
+  const HE_COLS = ["me", "you-m", "you-f", "him", "her", "us", "you-pl", "you-pl-f", "them", "them-f"];
+  check("Hebrew's Endings has two lists, on a singular noun and on a plural noun",
+    heLists.length === 2 && /On a singular noun/.test(heLists[0].textContent || "") && /On a plural noun/.test(heLists[1].textContent || ""),
+    heLists.map((l) => (l.textContent || "").slice(0, 60)).join(" | ") || `(no lists) ${(heScreen.textContent || "").slice(0, 200)}`);
+  check("each with all ten endings, the women-only ones included",
+    JSON.stringify(heRows) === JSON.stringify(HE_COLS.concat(HE_COLS.map((c) => `pl_${c}`))),
+    heRows.join(" ") || "(no rows)");
+  check("and no tick for the women-only ones", heScreen !== ehost && !heScreen.querySelector("[data-switch]"),
+    heScreen === ehost ? "(no screen)" : "a tick is shown");
+  er.unmount();
+  ehost.remove();
+  check("nothing went wrong on Hebrew's Endings", errors.length === heEndBefore, errors.slice(heEndBefore).join("\n"));
 
   /* Reading a card on one page (0.760, the owner's 1a–14a), mounted on its
      own: a word with three forms, three pictures, and regular and slow
