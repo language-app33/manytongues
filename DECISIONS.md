@@ -12073,3 +12073,41 @@ was silent or did not fit:
   sent the words ticked by the set's teacher or by any teacher of its
   course. The cost: two teachers on one course practise the endings on
   each other's words too.
+
+## Hebrew's endings, "Who is it?", pronouns singular first (0.852)
+
+The owner's 28a–32a. Choices the decisions left open:
+
+- **Hebrew's second list is a prefix on the ending card's column.** An
+  ending for plural nouns is a card whose `person` is "pl_" and the column
+  ("pl_me"). The server's sets, sharing and copying all match ending cards
+  by `person`, so none of them needed to change. `plurals: true` on
+  Hebrew's attached table is what asks for the list (`endingSlotsOf`,
+  `listCells`, `onPluralTable` in `src/endings.ts`).
+- **A plural noun's endings are the cells of its plural form's table**
+  (cells with `of` naming the form whose `number` is plural). With one
+  list, as in Arabic, every cell belongs to it as before; only where there
+  are two is a cell sorted by the form it hangs off. The verb drills now
+  fit such a cell in Hebrew (`drillFits`), and lay out the plural form's
+  own table (`tenseOf` takes the owner).
+- **The plural-noun list opens as a whole** once the singular-noun list is
+  learnt through: its singular endings and then its plural ones. Inside, it
+  is gated exactly as the first list (first look, two at a time, plural
+  endings once singular ones are learnt).
+- **Hebrew's women-only columns are plain columns** (no `optional`), so
+  there is no tick and they are always shown, as on Hebrew verbs.
+- **"Who is it?" is the choose-the-meaning question renamed**, on a card
+  the Pronouns screen wrote (a pronoun that is a column of the verb
+  table), not a new exercise type. Its wrong answers are the learner's
+  other such pronouns of the language, most alike in writing first, with
+  the learner's other words only if there are fewer than three. Columns not
+  shown (Arabic's women-only ones with the tick off), and anything spelt or
+  meaning the same, are left out. Only the read version is built: there is
+  no listen-and-pick-the-meaning question to rename, and adding one is a
+  new exercise everywhere, beyond this release.
+- **Pronouns singular first is a quiet gate** (`quietPronouns`): a pronoun
+  is plural when its column's `is.number` is plural. Plural ones wait until
+  every singular one held is learnt, by the same reading as an ending card
+  (`cardLearnt`). One already met stays open. Sentences need nothing of
+  their own: a blank is filled only by a value that is cleared.
+

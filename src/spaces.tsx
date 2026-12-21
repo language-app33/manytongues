@@ -103,7 +103,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import { EndingsEditor } from "./endings-editor.tsx";
-import { endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
+import { endingSlotsOf, endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { partName, partsNow, shortPartName } from "./numbers/types.ts";
 import { cardSentences, needsReview, stateFrom, toReview } from "./review.ts";
@@ -124,7 +124,7 @@ import { composerFor, timeComposerFor } from "./numbers/index.ts";
 import { emptyNumberSystem, emptyTimeSystem, readNumberSystem, readTimeSystem } from "./numbers/schema.ts";
 import { fillerCards } from "./numbers/generate.ts";
 import { rangeChecks } from "./numbers/range.ts";
-import { personsOf, pronounPersonsOf, setColumnSwitches } from "./verbs.ts";
+import { pronounPersonsOf, setColumnSwitches } from "./verbs.ts";
 import { countedNouns, withNouns } from "./numbers/nouns.ts";
 import { isOffline, noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
 import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
@@ -9610,7 +9610,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
   const pronounsLeft = (group: PronounGroup) => {
     const lang = languages[group.lang as LangId];
     const total = isEndingGroup(group)
-      ? (lang ? personsOf(attachedOf(lang)).length : 0)
+      ? (lang ? endingSlotsOf(attachedOf(lang)).length : 0)
       : lang && hasPronouns(lang) ? pronounPersonsOf(verbOf(lang)).length : 0;
     return Math.max(0, total - group.members.length);
   };
@@ -11277,7 +11277,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
         lang: langId,
         name: "Endings",
         written: own.length,
-        total: personsOf(attachedOf(lang)).length,
+        total: endingSlotsOf(attachedOf(lang)).length,
         unit: "ending",
         decks: inLang.filter((d) => holding.has(d.id)).length,
         open: () => {
@@ -11398,7 +11398,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
           /* The endings (0.851), as the pronouns below. */
           const p = spaceSets.endings.find((x) => x.lang === langId && x.owner === owner);
           if (!p || !lang) continue;
-          const total = personsOf(attachedOf(lang)).length;
+          const total = endingSlotsOf(attachedOf(lang)).length;
           const decks = new Set(p.cards.flatMap((c) => c.decks || [])).size;
           rows.push({
             key: "endings",

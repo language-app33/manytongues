@@ -3123,7 +3123,7 @@ const ATTACHED_PERSONS: VerbPerson[] = [
 /*
  * Arabic's own (0.851): the same eight, with the feminine plurals the
  * space may switch on — كتابكن, كتابهن — and the endings word set. Hebrew
- * keeps ATTACHED_TABLE as it was.
+ * has its own below (0.852).
  */
 const AR_ATTACHED_PERSONS: VerbPerson[] = [
   ...ATTACHED_PERSONS.slice(0, 7),
@@ -3167,6 +3167,32 @@ const AR_ATTACHED_TABLE: VerbSpec = {
     vwhorec: { label: "Listen: whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
     vshift: { label: "Change the owner", instruction: "Now for:", question: "Now for:" },
   },
+};
+
+/*
+ * Hebrew's own (0.852): the written language has a women-only "your" and
+ * "their" — ספרכן beside ספרכם, ספרן beside ספרם — as its verbs have a
+ * women-only "you" and "they", so they are always there, with no tick.
+ * The ids of the eight it had are kept, so nothing written moves; the two
+ * that now have a women's twin say "(m)".
+ */
+const HE_ATTACHED_PERSONS: VerbPerson[] = [
+  ...ATTACHED_PERSONS.slice(0, 6),
+  { id: "you-pl", label: "you (m pl)", owns: "your (m pl)" },
+  { id: "you-pl-f", label: "you (f pl)", owns: "your (f pl)" },
+  { id: "them", label: "them (m)", owns: "their (m)" },
+  { id: "them-f", label: "them (f)", owns: "their (f)" },
+];
+
+/* And Hebrew's endings are a word set too (0.852), with a second list for
+   plural nouns (`plurals`): ספרי is "my book" and ספריי "my books". The
+   letter that changes is ה, which becomes ת (דודה, דודתי). */
+const HE_ATTACHED_TABLE: VerbSpec = {
+  ...AR_ATTACHED_TABLE,
+  persons: HE_ATTACHED_PERSONS,
+  later: ["us", "you-pl", "you-pl-f", "them", "them-f"],
+  changes: "\u05D4",
+  plurals: true,
 };
 
 /*
@@ -4636,7 +4662,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
         practices: VERB_PRACTICES,
       },
       /* The same endings, and the same reason: ספרי is my book. */
-      attached: ATTACHED_TABLE,
+      attached: HE_ATTACHED_TABLE,
       /* An adjective agrees in number and gender at once, so the plural is
          two cells. */
       agreement: HE_AGREEMENT,

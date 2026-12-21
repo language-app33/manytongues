@@ -61,6 +61,8 @@ const out = await buildOnce(
     "review-sheet.tsx",
     /* And the recording screen, driven on its own at the foot (0.632). */
     "card-editor.tsx",
+    /* And Hebrew's Endings screen, driven on its own at the foot (0.852). */
+    "endings-editor.tsx",
     /* And a person's folded tile on an admin's list, driven on its own in
        the sign-in links walk (0.640). */
     "spaces.tsx",
@@ -16976,6 +16978,37 @@ const openPronounTables = async () => {
   vr.unmount();
   vhost.remove();
   check("nothing went wrong in a Hebrew verb's editor", errors.length === verbBefore, errors.slice(verbBefore).join("\n"));
+
+  /* Hebrew's endings (0.852, the owner's 28a and 31a), mounted on their
+     own: two lists, singular nouns and plural nouns, each with the
+     women-only "your (f pl)" and "their (f)" and no tick. */
+  const heEndBefore = errors.length;
+  const { EndingsEditor } = await import(path.join(out, "endings-editor.js"));
+  const ehost = document.createElement("div");
+  document.body.appendChild(ehost);
+  const er = createRoot(ehost);
+  er.render(React.createElement(EndingsEditor, {
+    lang: must(LANGUAGES["he-IL"], "Hebrew"), cards: [], words: [],
+    onSave: async () => {}, onClose: () => {},
+  }));
+  await sleep(600);
+  /* The screen draws over the page, not inside the element it is mounted in. */
+  const heScreen = /** @type {any} */ ([...document.querySelectorAll(".at-screen")]
+    .find((sc) => /^Endings/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim())) || ehost);
+  const heLists = [...heScreen.querySelectorAll('[data-el="ending-list"]')];
+  const heRows = [...heScreen.querySelectorAll("[data-person]")].map((r) => r.getAttribute("data-person"));
+  const HE_COLS = ["me", "you-m", "you-f", "him", "her", "us", "you-pl", "you-pl-f", "them", "them-f"];
+  check("Hebrew's Endings has two lists, on a singular noun and on a plural noun",
+    heLists.length === 2 && /On a singular noun/.test(heLists[0].textContent || "") && /On a plural noun/.test(heLists[1].textContent || ""),
+    heLists.map((l) => (l.textContent || "").slice(0, 60)).join(" | ") || `(no lists) ${(heScreen.textContent || "").slice(0, 200)}`);
+  check("each with all ten endings, the women-only ones included",
+    JSON.stringify(heRows) === JSON.stringify(HE_COLS.concat(HE_COLS.map((c) => `pl_${c}`))),
+    heRows.join(" ") || "(no rows)");
+  check("and no tick for the women-only ones", heScreen !== ehost && !heScreen.querySelector("[data-switch]"),
+    heScreen === ehost ? "(no screen)" : "a tick is shown");
+  er.unmount();
+  ehost.remove();
+  check("nothing went wrong on Hebrew's Endings", errors.length === heEndBefore, errors.slice(heEndBefore).join("\n"));
 
   /* Reading a card on one page (0.760, the owner's 1a–14a), mounted on its
      own: a word with three forms, three pictures, and regular and slow

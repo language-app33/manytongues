@@ -15,6 +15,7 @@ import { LANGUAGES, attachedOf } from "../src/languages.ts";
 import {
   endingLearnt, endingMeaning, endingsWritten, endsInChange, firstLookSeen, hasEndingsSet, introOrder,
   isEndingCard, isEndingsTable, isLater, laterOf, ownCells, pluralOpen, practisesEndings, rightAtThree,
+  endingColOf, endingSlotsOf, hasPluralList, listCells, onPluralList, onPluralTable, pluralFormOf,
 } from "../src/endings.ts";
 import { drillFits, drillTable, drillWording } from "../src/verb-drills.ts";
 import { EX } from "../src/languages.ts";
@@ -39,11 +40,11 @@ const book = (/** @type {Record<string, string>} */ cells = ENDINGS, extra = {})
   ...extra,
 });
 
-test("Arabic has the endings set and Hebrew does not", () => {
+test("Arabic and Hebrew both have the endings set (0.852)", () => {
   assert.equal(hasEndingsSet(ar), true);
-  assert.equal(hasEndingsSet(he), false);
+  assert.equal(hasEndingsSet(he), true);
   assert.equal(isEndingsTable(spec), true);
-  assert.equal(isEndingsTable(attachedOf(he)), false);
+  assert.equal(isEndingsTable(attachedOf(he)), true);
 });
 
 test("an ending is a card of the Ending kind that names its column", () => {
@@ -132,9 +133,9 @@ test("the practices on endings: on a chosen word only, and never Fill the row", 
   const plain = book();
   const its = must(plain.forms.find((/** @type {any} */ f) => f.id === "kbook-her"), "her");
   for (const type of ["vpattern", "vread", "vwho", "vshift", "vrow"]) assert.equal(drillFits(plain, its, type, ar), false, type);
-  /* Hebrew's table offers none. */
+  /* Hebrew's table offers them too (0.852). */
   const heCell = /** @type {any} */ ({ id: "h1", ar: "ספרי", row: "attached", col: "me" });
-  assert.equal(drillTable(he, heCell), null);
+  assert.equal(drillTable(he, heCell), attachedOf(he));
 });
 
 test("the practices on endings are named for endings", () => {
@@ -144,4 +145,80 @@ test("the practices on endings are named for endings", () => {
   assert.equal(drillWording(EX.vpattern, spec, "vpattern").instruction, "See how the ending changes the word");
   /* A verb keeps its own words. */
   assert.equal(drillWording(EX.vwho, null, "vwho"), EX.vwho);
+});
+
+/*
+ * Hebrew (0.852, the owner's 28a and 31a): two lists — endings on a
+ * singular noun and on a plural one — and the women-only "your (f pl)"
+ * and "their (f)" always there, with no tick.
+ */
+const heSpec = must(attachedOf(he), "Hebrew's attached table");
+/* ספר, its plural ספרים, and both tables written. */
+const HE_ONE = { me: "ספרי", "you-m": "ספרך", "you-f": "ספרך", him: "ספרו", her: "ספרה", us: "ספרנו", "you-pl": "ספרכם", "you-pl-f": "ספרכן", them: "ספרם", "them-f": "ספרן" };
+const HE_MANY = { me: "ספריי", "you-m": "ספריך", "you-f": "ספרייך", him: "ספריו", her: "ספריה", us: "ספרינו", "you-pl": "ספריכם", "you-pl-f": "ספריכן", them: "ספריהם", "them-f": "ספריהן" };
+/** @returns {any} */
+const sefer = (/** @type {Record<string, string>} */ many = HE_MANY, extra = {}) => ({
+  id: "sefer",
+  lang: "he-IL",
+  category: "noun",
+  forms: [
+    { id: "sefer", ar: "ספר", en: "book" },
+    { id: "sefer-pl", ar: "ספרים", en: "books", number: "plural" },
+    ...Object.entries(HE_ONE).map(([col, word]) => ({ id: `s1-${col}`, ar: word, row: "attached", col })),
+    ...Object.entries(many).map(([col, word]) => ({ id: `s2-${col}`, ar: word, row: "attached", col, of: "sefer-pl" })),
+  ],
+  ...extra,
+});
+
+test("Hebrew's set has a list for plural nouns, and Arabic's does not", () => {
+  assert.equal(hasPluralList(heSpec), true);
+  assert.equal(hasPluralList(spec), false);
+  const he10 = endingSlotsOf(heSpec);
+  assert.equal(he10.length, 20);
+  assert.deepEqual(he10.filter((s) => s.plural).map((s) => s.key).slice(0, 2), ["pl_me", "pl_you-m"]);
+  assert.equal(endingSlotsOf(spec).length, personsOf(spec).length);
+  assert.equal(onPluralList("pl_them-f"), true);
+  assert.equal(onPluralList("them-f"), false);
+  assert.equal(endingColOf("pl_them-f"), "them-f");
+  assert.equal(endingColOf("me"), "me");
+});
+
+test("Hebrew's women-only columns are always shown, with no tick", () => {
+  const ids = personsOf(heSpec).map((p) => p.id);
+  assert.ok(ids.includes("you-pl-f") && ids.includes("them-f"));
+  assert.equal(personsOf(heSpec).some((p) => p.optional), false);
+  assert.deepEqual([...laterOf(heSpec)], ["us", "you-pl", "you-pl-f", "them", "them-f"]);
+  assert.equal(endsInChange("דודה", heSpec), true);
+  assert.equal(endsInChange("ספר", heSpec), false);
+});
+
+test("a Hebrew word's endings are on two tables: its own and its plural's", () => {
+  const card = sefer();
+  assert.equal(must(pluralFormOf(card), "plural").id, "sefer-pl");
+  assert.equal(listCells(card, heSpec, false).length, 10);
+  assert.equal(listCells(card, heSpec, true).length, 10);
+  assert.equal(endingsWritten(card, heSpec), true);
+  /* The plural's table half written: not yet. */
+  const { them: _gone, ...fewer } = HE_MANY;
+  assert.equal(endingsWritten(sefer(fewer), heSpec), false);
+  /* A word with no plural form: its own table is enough. */
+  const alone = { ...card, forms: card.forms.filter((/** @type {any} */ f) => f.id !== "sefer-pl" && f.of !== "sefer-pl") };
+  assert.equal(endingsWritten(alone, heSpec), true);
+  assert.deepEqual(listCells(alone, heSpec, true), []);
+});
+
+test("Hebrew practises the plural's endings on a chosen word, and Arabic keeps to its own", () => {
+  const card = sefer(HE_MANY, { withEndings: true });
+  const many = must(card.forms.find((/** @type {any} */ f) => f.id === "s2-her"), "her on books");
+  const one = must(card.forms.find((/** @type {any} */ f) => f.id === "s1-her"), "her on book");
+  assert.equal(onPluralTable(card, many, heSpec), true);
+  assert.equal(onPluralTable(card, one, heSpec), false);
+  assert.equal(drillTable(he, many), heSpec);
+  for (const type of ["vpattern", "vread", "vwho", "vshift"]) {
+    assert.equal(drillFits(card, many, type, he), true, type);
+    assert.equal(drillFits(card, one, type, he), true, type);
+  }
+  assert.equal(drillFits(card, many, "vrow", he), false);
+  /* An owned cell in Arabic is not on any list. */
+  assert.equal(onPluralTable(card, many, spec), false);
 });

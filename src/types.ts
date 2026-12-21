@@ -388,6 +388,10 @@ export interface VerbSpec {
   /** A letter a word ending in changes under these endings — ة, which
       becomes ت — so a teacher is asked to choose one such word. */
   changes?: string;
+  /** Whether a plural noun takes endings of its own (0.852): Hebrew's
+      ספרי and ספריי. The set then has a second list, for plural nouns,
+      practised on the chosen words' plural forms. See src/endings.ts. */
+  plurals?: boolean;
 }
 
 /**

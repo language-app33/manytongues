@@ -22,7 +22,7 @@
  * Pure, importing only what reads a schedule key, so the trainer, the
  * teaching screens and a test all read the same answers.
  */
-import type { Lang, VerbSpec } from "./types.ts";
+import type { Lang, VerbPerson, VerbSpec } from "./types.ts";
 import { attachedOf, levelOf, typeOf } from "./languages.ts";
 import { colOf, isCell, ownerOf, personsOf, rowIdsOf } from "./verbs.ts";
 import { subFormsOf } from "./cards.ts";
@@ -57,15 +57,71 @@ export function ownCells(card: unknown, spec: VerbSpec | null | undefined): Rec[
   return subFormsOf(card).filter((f) => isCell(f) && rows.has(str((f as Rec).row)) && !ownerOf(f)) as Rec[];
 }
 
+/*
+ * Two lists (0.852). Hebrew puts different endings on a plural noun —
+ * ספרי "my book", ספריי "my books" — so its set has a second list of
+ * ending cards for plural nouns, practised on the tables of the chosen
+ * words' plural forms. An ending card of that list says so in its
+ * `person`: the column with "pl_" in front ("pl_me"). Arabic, whose
+ * plural takes the same endings, has one list as before.
+ */
+export const PLURAL_LIST = "pl_";
+
+/** Which list an ending card or slot key is on. */
+export const onPluralList = (person: unknown): boolean => str(person).startsWith(PLURAL_LIST);
+
+/** The column an ending card is for, with its list taken off: "me". */
+export const endingColOf = (person: unknown): string =>
+  onPluralList(person) ? str(person).slice(PLURAL_LIST.length) : str(person);
+
+/** Whether a table's set has the second list, for plural nouns. */
+export const hasPluralList = (spec: VerbSpec | null | undefined): boolean => !!(spec && spec.plurals);
+
+/** One row of the Endings screen: a column, on one of the lists. */
+export type EndingSlot = { key: string; person: VerbPerson; plural: boolean };
+
+/** Every row of the set: each column, and again for plural nouns where there is that list. */
+export function endingSlotsOf(spec: VerbSpec | null | undefined): EndingSlot[] {
+  const persons = personsOf(spec);
+  const one = persons.map((person) => ({ key: person.id, person, plural: false }));
+  if (!hasPluralList(spec)) return one;
+  return one.concat(persons.map((person) => ({ key: `${PLURAL_LIST}${person.id}`, person, plural: true })));
+}
+
+/** A card's plural form, where it has one: the form whose number is plural. */
+export function pluralFormOf(card: unknown): Rec | null {
+  return (subFormsOf(card).find((f) => !isCell(f) && str((f as Rec).number) === "plural") as Rec) || null;
+}
+
+/** Whether a cell is on the plural-noun list: on the table of a plural form, in a set with that list. */
+export function onPluralTable(card: unknown, cell: unknown, spec: VerbSpec | null | undefined): boolean {
+  if (!hasPluralList(spec)) return false;
+  const of = ownerOf(cell);
+  if (!of) return false;
+  const form = subFormsOf(card).find((f) => str((f as Rec).id) === of) as Rec | undefined;
+  return !!form && str(form.number) === "plural";
+}
+
+/** A word's cells on one list: its own word's, or its plural form's. */
+export function listCells(card: unknown, spec: VerbSpec | null | undefined, plural: boolean): Rec[] {
+  if (!plural) return ownCells(card, spec);
+  const form = hasPluralList(spec) ? pluralFormOf(card) : null;
+  if (!form) return [];
+  const rows = rowIdsOf(spec);
+  return subFormsOf(card).filter((f) => isCell(f) && rows.has(str((f as Rec).row)) && ownerOf(f) === str(form.id)) as Rec[];
+}
+
 /**
- * Whether a card's own word has every ending written that is shown now:
- * the word can be practised with endings.
+ * Whether a card has every ending written that is shown now, on its own
+ * word — and, where the set has a list for plural nouns and the word has a
+ * plural form, on that too: the word can be practised with endings.
  */
 export function endingsWritten(card: unknown, spec: VerbSpec | null | undefined): boolean {
   const cols = personsOf(spec).map((p) => p.id);
   if (!cols.length) return false;
-  const cells = ownCells(card, spec);
-  return cols.every((c) => cells.some((cell) => colOf(cell) === c && str(cell.ar).trim()));
+  const full = (cells: Rec[]) => cols.every((c) => cells.some((cell) => colOf(cell) === c && str(cell.ar).trim()));
+  if (!full(ownCells(card, spec))) return false;
+  return !hasPluralList(spec) || !pluralFormOf(card) || full(listCells(card, spec, true));
 }
 
 /** A state's history says it was once answered right. */

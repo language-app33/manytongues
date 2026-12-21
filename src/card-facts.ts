@@ -53,7 +53,7 @@ import type { Form, GrammarDim, Lang, VerbSpec } from "./types.ts";
 import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
 import { agreementOf, attachedOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
-import { isEndingCard } from "./endings.ts";
+import { endingSlotsOf, isEndingCard } from "./endings.ts";
 import { holesOf, linesOf, namedPart, speakerName } from "./dialogs.ts";
 import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
@@ -1551,7 +1551,8 @@ export function groupPronouns<T extends Held>(cards: T[], scope = ""): (T | Pron
     if (placed.has(key)) continue;
     placed.add(key);
     const language = LANGUAGES[lang as keyof typeof LANGUAGES];
-    const order = personsOf(set === "ending" ? attachedOf(language) : verbOf(language)).map((p) => p.id);
+    /* Each list of endings in turn — the plural nouns' after (0.852). */
+    const order = set === "ending" ? endingSlotsOf(attachedOf(language)).map((s) => s.key) : personsOf(verbOf(language)).map((p) => p.id);
     const at = (c: T) => {
       const i = order.indexOf(str(c.person));
       return i < 0 ? order.length : i;

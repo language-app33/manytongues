@@ -21,9 +21,8 @@
 import { useMemo, useRef, useState } from "react";
 import type { Card, Lang } from "./types.ts";
 import { attachedOf } from "./languages.ts";
-import { personsOf } from "./verbs.ts";
 import { formsOf, leadOf } from "./cards.ts";
-import { endingMeaning, endingsWritten, endsInChange } from "./endings.ts";
+import { endingMeaning, endingSlotsOf, endingsWritten, endsInChange, hasPluralList } from "./endings.ts";
 import { Button, ModuleSwitch, Field, Help, Notice, Screen, plural, useReach } from "./shared.tsx";
 import { ScriptInput } from "./card-editor.tsx";
 import * as API from "./courses-api.ts";
@@ -76,13 +75,15 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
   picker?: React.ReactNode;
 }) {
   const spec = attachedOf(lang);
-  const persons = useMemo(() => personsOf(spec), [spec]);
+  /* A row per column — and again for plural nouns, where the language
+     has endings of their own for them (Hebrew, 0.852). */
+  const slots = useMemo(() => endingSlotsOf(spec), [spec]);
   const held = useMemo(
-    () => Object.fromEntries(persons.map((p) => [p.id, endingCardFor(cards, lang.id, p.id)])) as Record<string, Card | undefined>,
-    [persons, cards, lang.id],
+    () => Object.fromEntries(slots.map((s) => [s.key, endingCardFor(cards, lang.id, s.key)])) as Record<string, Card | undefined>,
+    [slots, cards, lang.id],
   );
   const [rows, setRows] = useState<Record<string, Row>>(() =>
-    Object.fromEntries(persons.map((p) => [p.id, rowOf(held[p.id])])),
+    Object.fromEntries(slots.map((s) => [s.key, rowOf(held[s.key])])),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -94,25 +95,26 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
     [held],
   );
   const set = (id: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...(r[id] || EMPTY), ...patch } }));
-  const changed = persons.filter((p) => {
-    const row = rows[p.id] || EMPTY;
-    return row.ar.trim() && !same(row, rowOf(held[p.id]));
+  const changed = slots.filter((s) => {
+    const row = rows[s.key] || EMPTY;
+    return row.ar.trim() && !same(row, rowOf(held[s.key]));
   });
 
   async function save() {
     setSaving(true);
     setError("");
     try {
-      for (const p of changed) {
-        const row = rows[p.id];
-        const card = held[p.id];
+      for (const s of changed) {
+        const p = s.person;
+        const row = rows[s.key];
+        const card = held[s.key];
         await onSave(
           {
             ...(card || {}),
             id: card ? card.id : "",
             lang: lang.id,
             category: "ending",
-            person: p.id,
+            person: s.key,
             forms: [{
               ...((card && formsOf(card)[0]) || {}),
               ar: row.ar.trim(),
@@ -165,45 +167,52 @@ export function EndingsEditor({ lang, cards, words, busy, onSave, onClose, modul
           )}
         </Field>
       ) : null}
-      <div className="at-formblock at-pronouns">
-        {persons.map((p) => {
-          const row = rows[p.id] || EMPTY;
-          const means = endingMeaning(p);
-          return (
-            <div className="at-part" key={p.id} data-person={p.id}>
-              <p className="at-groupline">{means}</p>
-              <Field label={lang.scriptLabel}>
-                <ScriptInput
-                  lang={lang}
-                  value={row.ar}
-                  label={`${lang.scriptLabel} for ${means}`}
-                  onChange={(v) => set(p.id, { ar: v })}
-                />
-              </Field>
-              {lang.translitLabel ? (
-                <Field label={lang.translitLabel}>
-                  <input
-                    className="at-input"
-                    value={row.lat}
-                    aria-label={`${lang.translitLabel} for ${means}`}
-                    onChange={(e) => set(p.id, { lat: e.target.value })}
+      {(hasPluralList(spec) ? [false, true] : [false]).map((onPlural) => (
+        <div className="at-formblock at-pronouns" key={onPlural ? "plural" : "one"}>
+          {hasPluralList(spec) ? (
+            <p className="at-groupline" data-el="ending-list">{onPlural ? "On a plural noun" : "On a singular noun"}</p>
+          ) : null}
+          {slots.filter((s) => s.plural === onPlural).map((s) => {
+            const p = s.person;
+            const row = rows[s.key] || EMPTY;
+            const means = endingMeaning(p);
+            const named = onPlural ? `${means} (plural noun)` : means;
+            return (
+              <div className="at-part" key={s.key} data-person={s.key}>
+                <p className="at-groupline">{means}</p>
+                <Field label={lang.scriptLabel}>
+                  <ScriptInput
+                    lang={lang}
+                    value={row.ar}
+                    label={`${lang.scriptLabel} for ${named}`}
+                    onChange={(v) => set(s.key, { ar: v })}
                   />
                 </Field>
-              ) : null}
-              <Field label="Meaning">
-                <input
-                  className="at-input"
-                  value={row.en}
-                  placeholder={means}
-                  aria-label={`Meaning of ${means}`}
-                  onChange={(e) => set(p.id, { en: e.target.value })}
-                />
-              </Field>
-            </div>
-          );
-        })}
-      </div>
-      <Field label="Practised on these words" lede={`Nouns or prepositions. ${wordCount(words.length)}`}>
+                {lang.translitLabel ? (
+                  <Field label={lang.translitLabel}>
+                    <input
+                      className="at-input"
+                      value={row.lat}
+                      aria-label={`${lang.translitLabel} for ${named}`}
+                      onChange={(e) => set(s.key, { lat: e.target.value })}
+                    />
+                  </Field>
+                ) : null}
+                <Field label="Meaning">
+                  <input
+                    className="at-input"
+                    value={row.en}
+                    placeholder={means}
+                    aria-label={`Meaning of ${named}`}
+                    onChange={(e) => set(s.key, { en: e.target.value })}
+                  />
+                </Field>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <Field label="Practised on these words" lede={`Nouns or prepositions${hasPluralList(spec) ? ", with their plural where they have one" : ""}. ${wordCount(words.length)}`}>
         <div className="at-endwords" data-el="ending-words">
           {words.map((c) => {
             const done = endingsWritten(c, spec);

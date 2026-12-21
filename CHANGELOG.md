@@ -8,6 +8,48 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.852 — 21 December 2026
+
+**Endings for Hebrew, "Who is it?" for pronouns, and pronouns singular
+first.**
+
+For teachers:
+
+- Hebrew now has the **Endings** word set too. Its screen has two lists:
+  the endings on a singular noun (ספרי, "my book") and the endings on a
+  plural noun (ספריי, "my books"). Both always include "your (f pl)" and
+  "their (f)", with no tick, as Hebrew verbs do. Pick five or more words
+  to practise them on, one ending in ה (דודה → דודתי); a word's plural
+  endings are written in its plural form's table.
+
+For learners:
+
+- Hebrew endings are met the way Arabic's are: first a look at the
+  pattern on a chosen word, then "Whose is it?" and "Change the owner",
+  singular first. The endings on plural nouns open once the endings on
+  singular nouns are all learnt.
+- A pronoun is now asked **"Who is it?"**: read أنتِ or את and pick who it
+  is, from the pronouns most like it (إنتِ beside إنتَ and إنتو). Never
+  beside one spelt the same.
+- Pronouns come singular first: we, you (pl) and they wait until every
+  singular pronoun is learnt, and so do sentences that use them. A plural
+  pronoun already started on stays.
+
+**Trade-off.** "Who is it?" is read, not heard, for now: the app has no
+"listen and pick the meaning" question yet. Plural pronouns wait for every
+singular pronoun in a learner's material, so a module with all of them
+takes longer before "we" and "they" appear. The plural-noun endings open
+only once the whole singular-noun list is learnt, which is a long wait in a
+big set.
+
+To check by hand, on beta:
+
+- Hebrew → Word sets → Endings: two lists, ten rows each, no tick.
+- A Hebrew word picked for Endings: its plural's table has boxes for the
+  endings.
+- A learner with the Pronouns set: "Who is it?" on a pronoun, and no
+  "we" or "they" until the singular ones are learnt.
+
 ## 0.851 — 21 December 2026
 
 **One "I", a women-only plural, and the endings as a word set.**

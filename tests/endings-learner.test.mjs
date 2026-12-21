@@ -71,3 +71,54 @@ test("a learner without the set is as before", () => {
   const plain = [noun("kbook", "كتاب"), noun("khouse", "بيت")];
   assert.deepEqual([...quietUnits(items, settings)].sort(), [...quietUnits(plain, settings)].sort());
 });
+
+/*
+ * Hebrew (0.852, the owner's 28a): a second list, for plural nouns, that
+ * waits as a whole until the first list is learnt through.
+ */
+const he = { language: "he-IL" };
+const HE_COLS = { me: "י", "you-m": "ך", "you-f": "ך", him: "ו", her: "ה", us: "נו", "you-pl": "כם", "you-pl-f": "כן", them: "ם", "them-f": "ן" };
+const LATER = ["us", "you-pl", "you-pl-f", "them", "them-f"];
+/* Asked right at level three: enough for an ending on a word. */
+const WROTE = { vshift: { hist: [1, 1], right: 2, phase: "review", reps: 2 } };
+/** A Hebrew noun with both tables written; `seen` marks the first list's pattern, `wrote` every cell. */
+const heNoun = (/** @type {string} */ id, /** @type {string} */ ar, seen = false, wrote = false) => /** @type {any} */ ({
+  id, tags: [], created: 1, lang: "he-IL", kind: "word", category: "noun", withEndings: true,
+  forms: [
+    { id, ar, en: ar, lang: "he-IL", s: KNOWN },
+    { id: `${id}-pl`, ar: `${ar}ים`, en: `${ar}s`, lang: "he-IL", number: "plural", s: KNOWN },
+    ...Object.entries(HE_COLS).map(([col, end]) => ({
+      id: `${id}-${col}`, ar: `${ar}${end}`, en: "", lang: "he-IL", row: "attached", col,
+      s: wrote ? { ...WROTE, vpattern: { right: 1, phase: "review", reps: 1 } } : seen && col === "me" ? { vpattern: { right: 1, phase: "review", reps: 1 } } : {},
+    })),
+    ...Object.entries(HE_COLS).map(([col, end]) => ({
+      id: `${id}-pl-${col}`, ar: `${ar}י${end}`, en: "", lang: "he-IL", row: "attached", col, of: `${id}-pl`, s: {},
+    })),
+  ],
+});
+/* Every question on a card answered right, twice over: learnt. */
+const LEARNT = Object.fromEntries(TYPES.map((/** @type {string} */ t) => [t, { hist: [1, 1], right: 2, phase: "review", reps: 2, passes: 2 }]));
+const heEnding = (/** @type {string} */ person, learnt = false) => /** @type {any} */ ({
+  id: `he-${person}`, tags: [], created: 1, lang: "he-IL", kind: "word", category: "ending", person,
+  forms: [{ id: `he-${person}`, ar: "־י", en: person, lang: "he-IL", s: learnt ? LEARNT : {} }],
+});
+const firstList = (/** @type {boolean} */ learnt) => Object.keys(HE_COLS).map((c) => heEnding(c, learnt));
+
+test("Hebrew: the plural-noun list waits while the first list is being learnt", () => {
+  const items = [heNoun("sefer", "ספר", true), heNoun("bayit", "בית", true), ...firstList(false), heEnding("pl_me")];
+  const quiet = quietUnits(items, he);
+  assert.ok(!quiet.has("he-me"), "the first list's singular ending is asked");
+  assert.ok(quiet.has("he-pl_me"), "the plural-noun list's ending card waits");
+  assert.ok(quiet.has("sefer-pl-me"), "and so do the endings on the plural word");
+  for (const col of LATER) assert.ok(quiet.has(`he-${col}`), `the first list's ${col} waits for the singular ones`);
+});
+
+test("Hebrew: once the first list is learnt through, the plural-noun list opens the same way", () => {
+  const items = [heNoun("sefer", "ספר", true, true), heNoun("bayit", "בית", true, true), ...firstList(true), heEnding("pl_me"), heEnding("pl_us")];
+  const quiet = quietUnits(items, he);
+  assert.ok(!quiet.has("sefer-pl-me"), "a plural word's endings are there to be looked at first");
+  assert.ok(!quiet.has("bayit-pl-me"), "on each chosen word");
+  assert.ok(quiet.has("he-pl_me"), "the list's ending card waits for that first look, as the first list's did");
+  assert.ok(quiet.has("he-pl_us"), "its plural endings wait their turn");
+  assert.ok(quiet.has("sefer-pl-us"), "a plural ending on a plural word waits");
+});

@@ -20,6 +20,7 @@ import type { Form, Lang, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
 import { EX, tablesOf, typeOf, verbOf } from "./languages.ts";
 import { ALT_SEP, splitAlternatives } from "./answers.ts";
 import { fitCase } from "./variables.ts";
+import { onPluralTable } from "./endings.ts";
 import { colOf, isCell, isCitation, ownerOf, personAt, personsOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
 
 /** Whether a schedule key is one of the verb practices. */
@@ -42,13 +43,17 @@ export const isRowDrill = (key: string | null | undefined): boolean => {
  * whose language declares no practices.
  */
 export function drillTable(lang: Lang | null | undefined, cell: unknown): VerbSpec | null {
-  if (!lang || !isCell(cell) || ownerOf(cell)) return null;
+  if (!lang || !isCell(cell)) return null;
   const row = rowOf(cell);
-  return (
+  const spec =
     Object.values(tablesOf(lang)).find(
-      (spec) => !!spec && Array.isArray(spec.practices) && spec.practices.length > 0 && rowIdsOf(spec).has(row),
-    ) || null
-  );
+      (s) => !!s && Array.isArray(s.practices) && s.practices.length > 0 && rowIdsOf(s).has(row),
+    ) || null;
+  /* A form's own table is practised only where the set has a list for
+     plural nouns (0.852): Hebrew's ספריי, on the plural's table. Which
+     form it is on is the card's to say — see drillFits. */
+  if (spec && ownerOf(cell) && !spec.plurals) return null;
+  return spec;
 }
 
 /** One person of a tense and the form the teacher wrote for them. */
@@ -72,9 +77,9 @@ const written = (form: Form | null | undefined): boolean => !!form && !!String(f
  * them — including the cell a dictionary cites, which belongs on the
  * screen with its tense even though it is not asked these questions.
  */
-export function tenseOf(card: unknown, spec: VerbSpec | null | undefined, row: string): Tense | null {
+export function tenseOf(card: unknown, spec: VerbSpec | null | undefined, row: string, of = ""): Tense | null {
   if (!spec) return null;
-  const cells = tableOf(card, spec, "").filter((c) => c.row === row && written(c.form));
+  const cells = tableOf(card, spec, of).filter((c) => c.row === row && written(c.form));
   if (!cells.length) return null;
   return {
     tense: cells[0].tense,
@@ -166,8 +171,10 @@ export function drillFits(
   /* A table that is a word set — Arabic's endings — is practised only on
      the words a teacher chose for it (0.851): see endings.ts. */
   if (table.wordSet && !(card && (card as { withEndings?: unknown }).withEndings === true)) return false;
+  /* A form's own table only on a plural form, on a set with that list. */
+  if (ownerOf(cell) && !onPluralTable(card, cell, table)) return false;
   if (isCitation(table, cell) && !citedToo) return false;
-  const tense = tenseOf(card, table, rowOf(cell));
+  const tense = tenseOf(card, table, rowOf(cell), ownerOf(cell));
   if (!tense || tense.places.length < 2) return false;
   if (!tense.places.some((p) => p.form.id === cell.id)) return false;
   const others = tense.places.filter((p) => p.form.id !== cell.id);

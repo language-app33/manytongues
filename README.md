@@ -810,6 +810,14 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   back out into its cards. A pronoun saved before the screen existed
   carries no person and stays a tile of its own.
 
+  **A pronoun is asked who it is, singular ones first (0.852).** On a card
+  the Pronouns screen wrote, the choose-the-meaning question reads "Who is
+  it?" and offers the other pronouns most like it (`whoIsItWording`,
+  `pronounLookAlikes`). The plural ones wait, quiet, until every singular
+  one is learnt (`quietPronouns`), and the sentences they fill wait with
+  them. Why: DECISIONS.md, "Hebrew's endings, 'Who is it?', pronouns
+  singular first".
+
   **A blank says whether its words carry a pronoun on the end.** A noun
   with its attached pronouns written out lends every one of them, so
   "how was {{day}}?" used to be met as *day*, *my day* and *his day* in
@@ -1471,8 +1479,11 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   and `quietEndings`: a first look on a chosen word, then the ending cards,
   the plural endings once the singular ones are learnt, two new endings at
   a time from word to word, and endings on any other noun only once the
-  set has introduced them. Hebrew has none yet. Why: DECISIONS.md, "The
-  endings word set".
+  set has introduced them. Hebrew has the set too (0.852), with a second
+  list for plural nouns ("pl_" on the card's `person`, practised on the
+  plural form's own table) that opens once the first is learnt, and its
+  women-only columns always shown. Why: DECISIONS.md, "The endings word
+  set" and "Hebrew's endings".
 - **A number is built, not memorised, and so is a time.** A learner who
   knows *forty* and *seven* knows *forty-seven*, so numbers are not cards
   one at a time. A language's numbers are **one document** — the words it

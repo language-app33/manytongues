@@ -237,7 +237,11 @@ import {
   introOrder,
   isEndingCard,
   laterOf,
-  ownCells,
+  endingColOf,
+  hasPluralList,
+  listCells,
+  onPluralList,
+  onPluralTable,
   pluralOpen,
   practisesEndings,
 } from "./endings.ts";
@@ -263,6 +267,7 @@ import {
   personsOf,
   setColumnSwitches,
   twinOf,
+  pronounPersonsOf,
   waitsOnWord,
 } from "./verbs.ts";
 import { formsOf, leadOf, subFormsOf, withLead } from "./cards.ts";
@@ -3182,6 +3187,7 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
     }
   }
   quietEndings(items, settings, out);
+  quietPronouns(items, settings, out);
   return out;
 }
 
@@ -3214,90 +3220,177 @@ function quietEndings(items: Item[], settings: Settings, out: Set<string>) {
   }
   for (const lang of langs.values()) {
     const spec = attachedOf(lang) as VerbSpec;
-    const later = laterOf(spec);
     const inLang = items.filter((card) => langOf(settingsFor(settings, card)).id === lang.id);
-    const endingCards = inLang.filter(isEndingCard);
-    const chosen = inLang.filter((card) => practisesEndings(card) && !isEndingCard(card));
-    const written = (f: Form) => !!String(f.ar || "").trim();
-    /* Each chosen word's own cells, written, in a column shown now. */
-    const shown = new Set(personsOf(spec).map((p) => p.id));
-    const cellsOfWord = chosen.map((card) => ({
-      card,
-      cells: ownCells(card, spec).filter((c) => written(c as Form) && shown.has(colOf(c))) as Form[],
-    })).filter((w) => w.cells.length > 0);
-    const singularOf = (cells: Form[]) => cells.filter((c) => !later.has(colOf(c)));
-    const seenSingular = firstLookSeen(
-      cellsOfWord.flatMap((w) => singularOf(w.cells)).map((c) => ({ s: statesOf(c) })),
-    );
-    /* Whether each singular ending is learnt: its own card, and two words. */
-    const learntCard = (card: Item): boolean => {
-      const unit = leadOf(card) as Form;
-      const keys = availableTypes(unit, lang).flatMap((t) => keysFor(unit, t));
-      const st = (k: string) => statesOf(unit)[k];
-      return keys.length > 0 && cleared(keys, st) && passesMade(keys, st) >= PASSES_TO_LEARN;
-    };
-    const singularCards = endingCards.filter((c) => !later.has(String(c.person || "")));
-    const open2 = pluralOpen(
-      singularCards.map((ending) => ({
-        learnt: endingLearnt({
-          learntCard: learntCard(ending),
-          cells: cellsOfWord.flatMap((w) =>
-            w.cells
-              .filter((c) => colOf(c) === String(ending.person || ""))
-              .map((c) => ({ card: w.card.id, ar: String(c.ar || ""), s: statesOf(c) })),
-          ),
-        }),
-      })),
-    );
-    const anyChosen = cellsOfWord.length > 0;
-    /* The ending cards: after the first look, and the plural ones once
-       they open. */
-    for (const card of endingCards) {
-      const isLater = later.has(String(card.person || ""));
-      if ((anyChosen && !seenSingular) || (isLater && !open2)) {
-        for (const { unit } of unitsOf(card)) out.add(unit.id);
-      }
+    /* One list, or two where plural nouns take endings of their own
+       (Hebrew, 0.852): the plural-noun list is gated the same way within
+       itself, and opens as a whole once the first list's plural endings
+       have — the whole of the first list learnt. */
+    const lists = hasPluralList(spec) ? [false, true] : [false];
+    let firstDone = true;
+    for (const plural of lists) {
+      const quiet = (plural && !firstDone) ? "all" : "gated";
+      const done = quietList(inLang, lang, spec, plural, quiet, out);
+      if (!plural) firstDone = done;
     }
-    /* Endings on every card: singular ones after the first look, plural
-       ones once open. A chosen word's own singular cells stay open for the
-       first look itself, which patternFirst deals before anything else. */
-    const chosenIds = new Set(chosen.map((c) => c.id));
+  }
+}
+
+/*
+ * One list of the endings, as quietEndings lays it out. Returns whether
+ * the list is learnt through — its plural endings open and every one of
+ * them learnt too — which is what opens a second list. With `quiet`
+ * "all", everything on the list waits.
+ */
+function quietList(
+  inLang: Item[],
+  lang: Lang,
+  spec: VerbSpec,
+  plural: boolean,
+  quiet: "all" | "gated",
+  out: Set<string>,
+): boolean {
+  const later = laterOf(spec);
+  const two = hasPluralList(spec);
+  const endingCards = inLang.filter((c) => isEndingCard(c) && onPluralList(c.person) === plural);
+  const chosen = inLang.filter((card) => practisesEndings(card) && !isEndingCard(card));
+  const written = (f: Form) => !!String(f.ar || "").trim();
+  /* Each chosen word's cells on this list, written, in a column shown now. */
+  const shown = new Set(personsOf(spec).map((p) => p.id));
+  const cellsOfWord = chosen.map((card) => ({
+    card,
+    cells: listCells(card, spec, plural).filter((c) => written(c as Form) && shown.has(colOf(c))) as Form[],
+  })).filter((w) => w.cells.length > 0);
+  /* Which cells of any card are on this list: the own word's (and, with
+     one list, every form's), or a plural form's where there are two. */
+  const onThisList = (card: Item, cell: Form) =>
+    two ? onPluralTable(card, cell, spec) === plural : true;
+  if (quiet === "all") {
+    for (const card of endingCards) for (const { unit } of unitsOf(card)) out.add(unit.id);
     for (const card of inLang) {
       if (isEndingCard(card) || !hasCells(card, spec)) continue;
-      for (const cell of cellsIn(card, spec)) {
-        const col = colOf(cell);
-        if (later.has(col)) {
-          if (!open2) out.add(cell.id);
-          continue;
-        }
-        if (!seenSingular && anyChosen && !(chosenIds.has(card.id) && !ownerOf(cell))) out.add(cell.id);
+      for (const cell of cellsIn(card, spec)) if (onThisList(card, cell as Form)) out.add(cell.id);
+    }
+    return false;
+  }
+  const singularOf = (cells: Form[]) => cells.filter((c) => !later.has(colOf(c)));
+  const seenSingular = firstLookSeen(
+    cellsOfWord.flatMap((w) => singularOf(w.cells)).map((c) => ({ s: statesOf(c) })),
+  );
+  /* Whether an ending is learnt: its own card, and two words. */
+  const learntCard = (card: Item): boolean => cardLearnt(card, lang);
+  const learntEnding = (ending: Item) =>
+    endingLearnt({
+      learntCard: learntCard(ending),
+      cells: cellsOfWord.flatMap((w) =>
+        w.cells
+          .filter((c) => colOf(c) === endingColOf(ending.person))
+          .map((c) => ({ card: w.card.id, ar: String(c.ar || ""), s: statesOf(c) })),
+      ),
+    });
+  const singularCards = endingCards.filter((c) => !later.has(endingColOf(c.person)));
+  const laterCards = endingCards.filter((c) => later.has(endingColOf(c.person)));
+  const open2 = pluralOpen(singularCards.map((ending) => ({ learnt: learntEnding(ending) })));
+  const anyChosen = cellsOfWord.length > 0;
+  /* The ending cards: after the first look, and the plural ones once
+     they open. */
+  for (const card of endingCards) {
+    const isLater = later.has(endingColOf(card.person));
+    if ((anyChosen && !seenSingular) || (isLater && !open2)) {
+      for (const { unit } of unitsOf(card)) out.add(unit.id);
+    }
+  }
+  /* Endings on every card: singular ones after the first look, plural
+     ones once open. A chosen word's own singular cells on this list stay
+     open for the first look itself, which patternFirst deals before
+     anything else. */
+  const chosenIds = new Set(chosen.map((c) => c.id));
+  const firstLookCell = (card: Item, cell: Form) =>
+    chosenIds.has(card.id) && (two ? listCells(card, spec, plural).some((c) => c.id === cell.id) : !ownerOf(cell));
+  for (const card of inLang) {
+    if (isEndingCard(card) || !hasCells(card, spec)) continue;
+    for (const cell of cellsIn(card, spec)) {
+      if (!onThisList(card, cell as Form)) continue;
+      const col = colOf(cell);
+      if (later.has(col)) {
+        if (!open2) out.add(cell.id);
+        continue;
       }
+      if (!seenSingular && anyChosen && !firstLookCell(card, cell as Form)) out.add(cell.id);
     }
-    /* The first look on a regular word first: a word ending in ة waits
-       while another word's pattern is open and not yet seen. */
-    const lead = (card: Item) => String((leadOf(card) as Form).ar || "");
-    const unseenRegular = cellsOfWord.some(
-      (w) =>
-        !endsInChange(lead(w.card), spec) &&
-        w.cells.some((c) => !out.has(c.id)) &&
-        !firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))),
-    );
-    if (unseenRegular) {
-      for (const w of cellsOfWord) if (endsInChange(lead(w.card), spec)) for (const c of w.cells) out.add(c.id);
+  }
+  /* The first look on a regular word first: a word ending in ة (or ה)
+     waits while another word's pattern is open and not yet seen. */
+  const lead = (card: Item) => String((leadOf(card) as Form).ar || "");
+  const unseenRegular = cellsOfWord.some(
+    (w) =>
+      !endsInChange(lead(w.card), spec) &&
+      w.cells.some((c) => !out.has(c.id)) &&
+      !firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))),
+  );
+  if (unseenRegular) {
+    for (const w of cellsOfWord) if (endsInChange(lead(w.card), spec)) for (const c of w.cells) out.add(c.id);
+  }
+  /* Two new endings at a time, from word to word, on the words whose
+     pattern has been seen. Met is any question but the pattern's and the
+     read-through's, which show the whole table at once. */
+  const met = (c: Form) =>
+    Object.entries(statesOf(c)).some(([k, st]) => {
+      const t = typeOf(k);
+      return t !== "vpattern" && t !== "vread" && !!st && (st.phase !== "new" || (st.reps || 0) > 0);
+    });
+  const looking = cellsOfWord
+    .filter((w) => firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))))
+    .flatMap((w) => w.cells.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, card: w.card.id, col: colOf(c), form: c })));
+  const fresh = introOrder(looking, (c) => met(c.form));
+  for (const c of fresh.slice(ENDINGS_AT_ONCE)) out.add(c.id);
+  return open2 && laterCards.every(learntEnding);
+}
+
+/* A card learnt: every question on its word cleared, and passed twice. */
+function cardLearnt(card: Item, lang: Lang): boolean {
+  const unit = leadOf(card) as Form;
+  const keys = availableTypes(unit, lang).flatMap((t) => keysFor(unit, t));
+  const st = (k: string) => statesOf(unit)[k];
+  return keys.length > 0 && cleared(keys, st) && passesMade(keys, st) >= PASSES_TO_LEARN;
+}
+
+/*
+ * Pronouns singular first (0.852, the owner's 30a). The pronouns the
+ * Pronouns screen wrote — Arabic's and Hebrew's — come one at a time by
+ * number: *we*, *you (pl)* and *they* wait until every singular pronoun
+ * the learner holds is learnt. Quiet rather than missing, so they keep
+ * their place and open the moment the last singular one is learnt; and a
+ * sentence with a plural pronoun in its blank waits with them, since a
+ * blank is filled only by what has been cleared.
+ *
+ * A plural pronoun already met stays open: nothing a learner has started
+ * on is taken back. With no singular pronoun held, nothing waits.
+ */
+function quietPronouns(items: Item[], settings: Settings, out: Set<string>) {
+  const byLang: Map<string, { lang: Lang; cards: Item[] }> = new Map();
+  for (const card of items) {
+    if (String(card.category || "") !== "pronoun" || !card.person) continue;
+    const lang = langOf(settingsFor(settings, card));
+    if (!asksWhoItIs(card, lang)) continue;
+    const held = byLang.get(lang.id) || { lang, cards: [] };
+    held.cards.push(card);
+    byLang.set(lang.id, held);
+  }
+  for (const { lang, cards } of byLang.values()) {
+    const persons = pronounPersonsOf(verbOf(lang));
+    const plural = (card: Item) => {
+      const p = persons.find((x) => x.id === String(card.person));
+      return !!p && !!p.is && String((p.is as Record<string, unknown>).number || "") === "plural";
+    };
+    const singular = cards.filter((c) => !plural(c));
+    if (!singular.length || singular.every((c) => cardLearnt(c, lang))) continue;
+    for (const card of cards) {
+      if (!plural(card)) continue;
+      const met = Object.values(statesOf(leadOf(card) as Form)).some(
+        (st) => !!st && (st.phase !== "new" || (st.reps || 0) > 0),
+      );
+      if (!met) for (const { unit } of unitsOf(card)) out.add(unit.id);
     }
-    /* Two new endings at a time, from word to word, on the words whose
-       pattern has been seen. Met is any question but the pattern's and the
-       read-through's, which show the whole table at once. */
-    const met = (c: Form) =>
-      Object.entries(statesOf(c)).some(([k, st]) => {
-        const t = typeOf(k);
-        return t !== "vpattern" && t !== "vread" && !!st && (st.phase !== "new" || (st.reps || 0) > 0);
-      });
-    const looking = cellsOfWord
-      .filter((w) => firstLookSeen(w.cells.map((c) => ({ s: statesOf(c) }))))
-      .flatMap((w) => w.cells.filter((c) => !out.has(c.id)).map((c) => ({ id: c.id, card: w.card.id, col: colOf(c), form: c })));
-    const fresh = introOrder(looking, (c) => met(c.form));
-    for (const c of fresh.slice(ENDINGS_AT_ONCE)) out.add(c.id);
   }
 }
 
@@ -7310,7 +7403,7 @@ export function withRows(list: Question[], items: Item[]): Question[] {
     if (!isRowDrill(ex.type)) return true;
     const card = byId.get(ex.id);
     const cell = card && ex.subId ? subFormsOf(card).find((f) => f.id === ex.subId) : null;
-    const key = `${typeOf(ex.type)} ${ex.id} ${rowOf(cell) || rowOfTense(cell)}`;
+    const key = `${typeOf(ex.type)} ${ex.id} ${rowOf(cell) || rowOfTense(cell)} ${ownerOf(cell)}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -7759,6 +7852,60 @@ export function pickChoices({
     /* A made-up number is about the number asked, wherever its card is. */
     near: near ? (w) => made.includes(w) || near(w) : undefined,
   });
+}
+
+/*
+ * "Who is it?" (0.852, the owner's 29a): the one practice of its own a
+ * pronoun gets. It is the choose-the-meaning question, read on a card the
+ * Pronouns screen wrote — a pronoun that is a column of the verb table, in
+ * Arabic and Hebrew — and asked as who the pronoun is.
+ */
+export function asksWhoItIs(card: Item | null | undefined, lang: Lang | null | undefined): boolean {
+  if (!card || String(card.category || "") !== "pronoun" || !card.person) return false;
+  return pronounPersonsOf(verbOf(lang)).some((p) => p.id === String(card.person));
+}
+
+/** The choose-the-meaning question's words, on a pronoun: "Who is it?". */
+export function whoIsItWording<T extends Record<string, any> | null>(
+  spec: T,
+  card: Item | null | undefined,
+  lang: Lang | null | undefined,
+  type: string,
+): T {
+  if (!spec || typeOf(type) !== "ar2pick" || !asksWhoItIs(card, lang)) return spec;
+  return { ...spec, instruction: "Who is it?", question: "Who is it?" } as T;
+}
+
+/**
+ * The wrong answers "Who is it?" offers: the learner's other pronouns of
+ * the language, the most alike in writing first — إنتِ beside إنتَ and
+ * إنتو — so the question is the pronoun told from the ones it could be
+ * taken for. Only the columns shown (a women-only pronoun where the tick
+ * is on), never one spelt the same as the one asked, which would be a
+ * second right answer, and never one meaning the same.
+ */
+export function pronounLookAlikes(
+  item: Form,
+  card: Item | null | undefined,
+  asking: Item[],
+  lang: Lang,
+  settings: Settings,
+): Form[] {
+  if (!card || !asksWhoItIs(card, lang)) return [];
+  const shown = new Set(pronounPersonsOf(verbOf(lang)).map((p) => p.id));
+  const spelt = (u: Form) => splitAlternatives(String(u.ar || "")).map((x) => x.trim()).filter(Boolean);
+  const mine = new Set(spelt(item));
+  const out: Form[] = [];
+  for (const other of asking) {
+    if (!other || other.id === card.id || String(other.category || "") !== "pronoun") continue;
+    if (!shown.has(String(other.person || "")) || langIdOf(other, settings) !== lang.id) continue;
+    const u = leadOf(other) as Form;
+    if (!u || !String(u.ar || "").trim() || !String(u.en || "").trim()) continue;
+    if (spelt(u).some((x) => mine.has(x)) || !meansOtherThan(item, u)) continue;
+    out.push(u);
+  }
+  const like = (u: Form) => wordLikeness(String(item.ar || ""), String(u.ar || ""), lang);
+  return out.sort((a, b) => like(b) - like(a)).slice(0, PICK_OPTIONS - 1);
 }
 
 /**
@@ -16055,10 +16202,11 @@ export default function ArabicTrainer() {
   /* A verb practice asked on a table with words of its own for it — the
      endings (0.851): "Whose is it?" rather than "Who is it?". */
   const drillOn = baseSpec && baseSpec.verbDrill && item ? drillTable(qLang, item) : null;
+  /* And a pronoun's choose-the-meaning: "Who is it?" (0.852). */
   const spec = useMemo(
-    () => drillWording(baseSpec, drillOn, exercise ? exercise.type : ""),
+    () => whoIsItWording(drillWording(baseSpec, drillOn, exercise ? exercise.type : ""), parentItem, qLang, exercise ? exercise.type : ""),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [baseSpec, drillOn, exercise && exercise.type],
+    [baseSpec, drillOn, exercise && exercise.type, parentItem, qLang.id],
   );
 
   /*
@@ -16073,7 +16221,7 @@ export default function ArabicTrainer() {
   const verbTense: Tense | null = useMemo(() => {
     if (!spec || !spec.verbDrill || !item || !parentItem) return null;
     const table = drillTable(qLang, item);
-    const tense = table ? tenseOf(parentItem, table, rowOf(item)) : null;
+    const tense = table ? tenseOf(parentItem, table, rowOf(item), ownerOf(item)) : null;
     if (!tense || !table || !table.wordSet) return tense;
     /* Where fewer than two are open — a teacher trying the question, with
        nothing learnt — the singular endings, which is the first look. */
@@ -16570,6 +16718,25 @@ export default function ArabicTrainer() {
       const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
       /* The asked word as written, every meaning on it — see meansOtherThan. */
       const written = (parentItem && unitsOf(parentItem).map((u) => u.unit).find((u) => u.id === item.id)) || item;
+      /* "Who is it?": the other pronouns most like it, and the learner's
+         other words only where there are too few of them. */
+      const pronouns = pronounLookAlikes(item, parentItem, asking, qLang, settings);
+      if (pronouns.length) {
+        const ids = new Set(pronouns.map((u) => u.id));
+        return optionsFor({
+          answer: item,
+          pool: pronouns.concat(
+            wordPool(companyOf(asking, exercise), settings, qLang.id, item)
+              .filter((u) => u.en && !ids.has(u.id) && !twins.some((t) => t.id === u.id) && !ofSibling(u)
+                && meansOtherThan(written, u) && meansOtherThan(item, u))
+              .map((u) => oneOf(u, exercise ? exercise.type : "")),
+          ),
+          wanted: PICK_OPTIONS,
+          seed: `${item.id} who ${reps}`,
+          textOf: (w) => String(w.en || ""),
+          near: (w) => ids.has(w.id),
+        });
+      }
       return pickChoices({
         item,
         parentItem,
