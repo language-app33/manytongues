@@ -12150,3 +12150,20 @@ The women-only tick reads "Add a feminine form" with no line under it,
 and its row has a top margin: measured at phone width it sat 0 pixels
 under the Record button, now 10.
 
+## Pronouns in context: a warning on the module (0.855)
+
+The owner asked how regular pronouns are practised in context. Through
+sentences with a pronoun blank (`{{pronoun}}`, `{{pronoun-is}}`,
+`{{is-pronoun}}`), which the app fills with the learner's pronouns and
+credits them for; beside verbs; and on their own ("Who is it?"). Nothing
+made sure such sentences existed, so (the owner's 5a) a module holding
+the Pronouns set with no card that has a pronoun blank says so above its
+cards, with "Write one" opening a new card there, beside the attached
+pronouns' warning. `hasPronounBlank` in `src/variables.ts` reads it.
+
+The Pronouns set is a module's cards with `category: "pronoun"` and a
+`person`, so a Vietnamese module, whose pronouns are ordinary cards, is
+never warned. Only the module's own cards count: the warning is about
+what this module gives, and reading every module a learner might also
+hold would make it depend on who is looking.
+

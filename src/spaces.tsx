@@ -91,7 +91,7 @@ import type { CoursePractice, PracticeMode } from "./course-practice.ts";
 import { emptySet, pairText, readSet, setGaps } from "./sets.ts";
 import type { SetConfig } from "./sets.ts";
 import { isDialog, linesOf, sceneKindOf } from "./dialogs.ts";
-import { asMeaning, cardRef, droppedIn, fillNames, hasSlots, isSentence, MAX_FILLS, refClash, renamedIn, slotName, slotsOf, taggedIn } from "./variables.ts";
+import { asMeaning, cardRef, droppedIn, fillNames, hasPronounBlank, hasSlots, isSentence, MAX_FILLS, refClash, renamedIn, slotName, slotsOf, taggedIn } from "./variables.ts";
 import { fillersFor, groupPronouns, isEndingGroup, isPronounCard, isPronounGroup, isSetCard, isTwinPronoun, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
 import { linkReport, pairsIn } from "./context-links.ts";
@@ -13095,6 +13095,24 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                   {ready === 1 ? "Only 1 word has its attached pronouns written. " : "No word has its attached pronouns written yet. "}
                   <button type="button" className="at-linkbtn" onClick={() => { setSetOwner(whose === account.handle ? null : whose); setEnding(langId as LangId); }}>
                     Write more
+                  </button>
+                </p>
+              );
+            })()}
+            {/* And a module holding the Pronouns set with no sentence that
+                has a pronoun blank (0.855, the owner's 5a): a sentence with
+                one is how pronouns are met in context, so the teacher is
+                told, with the way to write one here. A sentence in another
+                module the learner also has is not counted. */}
+            {(() => {
+              const here = held.filter((c) => c.lang === langId);
+              const pronounsHere = here.some((c) => c.category === "pronoun" && !!(c as { person?: unknown }).person);
+              if (!pronounsHere || here.some((c) => hasPronounBlank(c))) return null;
+              return (
+                <p className="at-hint at-mb3" data-el="module-pronouns-warning">
+                  {"No sentence in this module has a pronoun blank yet. "}
+                  <button type="button" className="at-linkbtn" disabled={!!busy} onClick={newCard}>
+                    Write one
                   </button>
                 </p>
               );

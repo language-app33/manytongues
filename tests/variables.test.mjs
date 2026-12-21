@@ -1333,3 +1333,16 @@ test("a noun reads with is or are by its number, and a pronoun on its end keeps 
   assert.equal((refClash(NOUN_IS_SLOT, []) || {}).kind, "category");
   assert.equal((refClash(IS_NOUN_SLOT, []) || {}).kind, "category");
 });
+
+/* A pronoun blank, any of the three (0.855, the owner's 5a): what a module
+   holding the Pronouns set is warned to have. */
+test("a card with a pronoun blank is told apart, whichever of the three", async () => {
+  const { hasPronounBlank } = await import("../src/variables.ts");
+  const card = (/** @type {string} */ ar, /** @type {string} */ en) => ({ id: "s", forms: [{ id: "s", ar, en }] });
+  assert.equal(hasPronounBlank(card("{{pronoun}} رايح عالبيت", "{{pronoun}} going home")), true);
+  assert.equal(hasPronounBlank(card("{{pronoun-is}} تعبان", "{{pronoun-is}} tired")), true);
+  assert.equal(hasPronounBlank(card("{{is-pronoun}} تعبان؟", "{{is-pronoun}} tired?")), true);
+  assert.equal(hasPronounBlank(card("{{name}} رايح عالبيت", "{{name}} is going home")), false);
+  assert.equal(hasPronounBlank(card("أنا رايح", "I am going")), false);
+  assert.equal(hasPronounBlank(null), false);
+});

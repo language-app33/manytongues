@@ -105,6 +105,14 @@ export const PRONOUN_IS_SLOT = "pronoun-is";
 export const IS_PRONOUN_SLOT = "is-pronoun";
 export const READING_SLOTS = [PRONOUN_IS_SLOT, IS_PRONOUN_SLOT];
 
+/**
+ * Whether a card has a pronoun blank in it, any of the three: how the
+ * pronouns are met in a sentence. Read by the module's warning (0.855,
+ * the owner's 5a).
+ */
+export const hasPronounBlank = (card: unknown): boolean =>
+  slotsOf(card as WithSlots).some((n) => n === PRONOUN_SLOT || READING_SLOTS.includes(n));
+
 /*
  * And *this* and *these*, read the same three ways.
  *

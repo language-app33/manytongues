@@ -816,8 +816,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   `pronounLookAlikes`); a recorded one is also asked it heard, as a
   question of its own (`rec2who`, 0.853, asked of a pronoun only). The plural ones wait, quiet, until every singular
   one is learnt (`quietPronouns`), and the sentences they fill wait with
-  them. Why: DECISIONS.md, "Hebrew's endings, 'Who is it?', pronouns
-  singular first".
+  them. A module holding the Pronouns set with no sentence that has a
+  pronoun blank says so, with "Write one" (`hasPronounBlank`, 0.855). Why:
+  DECISIONS.md, "Hebrew's endings, 'Who is it?', pronouns singular first"
+  and "Pronouns in context".
 
   **A blank says whether its words carry a pronoun on the end.** A noun
   with its attached pronouns written out lends every one of them, so

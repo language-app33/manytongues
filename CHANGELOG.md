@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.855 — 21 December 2026
+
+**A warning when pronouns have no sentences to be practised in.**
+
+For teachers:
+
+- A module that holds the Pronouns set but no sentence with a pronoun
+  blank now says so above its cards: "No sentence in this module has a
+  pronoun blank yet. Write one". Write one opens a new card in that module.
+  Sentences with a pronoun blank are how learners meet pronouns in
+  context: each time one is asked, the app puts in one of their pronouns
+  and makes the verb agree.
+
+**Trade-off.** A sentence with a pronoun blank in another module the
+learner also has is not counted, so the warning can show for a module
+whose learners do meet pronouns in sentences elsewhere.
+
+To check by hand, on beta:
+
+- Put the Pronouns set in a module with no such sentence: the warning
+  shows, and Write one opens a new card. Add a sentence with a pronoun
+  blank to the module: the warning goes.
+
 ## 0.854 — 21 December 2026
 
 **"Attached pronouns", and Save at the top.**
