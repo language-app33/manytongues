@@ -120,6 +120,34 @@ export const pronounCardFor = (cards: Card[], langId: string, person: string): C
 export const hasPronouns = (lang: Lang | null | undefined): boolean =>
   pronounPersonsOf(verbOf(lang)).length > 1;
 
+/**
+ * The tick under a row that adds its feminine column for the whole space
+ * (0.851): on Pronouns, and since 0.856 on Attached pronouns too. One
+ * switch, wherever it is ticked, so both screens always say the same.
+ */
+export function FeminineTick({ id, label, on, onSwitch }: {
+  /** The switch: "you-pl-f". */
+  id: string;
+  /** The column it adds, for a screen reader. */
+  label: string;
+  on: boolean;
+  onSwitch: (id: string, on: boolean) => void | Promise<unknown>;
+}) {
+  return (
+    <label className="at-tickrow at-mt3" data-switch={id}>
+      <input
+        type="checkbox"
+        checked={on}
+        aria-label={`Add a feminine form: ${label}`}
+        onChange={(e) => void onSwitch(id, e.target.checked)}
+      />
+      <span className="at-tickbody">
+        <b>Add a feminine form</b>
+      </span>
+    </label>
+  );
+}
+
 export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, modules, onModule, sharedNote, switches = [], onSwitch }: {
   lang: Lang;
   /** The teacher's cards, which is where the pronouns already written are. */
@@ -208,13 +236,21 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
     [held],
   );
 
+  /* A row that came with a tick starts from its card, where one was written
+     before the column was switched off (0.856): empty, a save would have
+     taken its recordings off it. */
+  const rowAt = (r: Record<string, Row>, id: string): Row => {
+    if (r[id]) return r[id];
+    const p = persons.find((x) => x.id === id);
+    return p ? startRow(p) : EMPTY;
+  };
   const set = (id: string, patch: Partial<Row>) =>
-    setRows((r) => ({ ...r, [id]: { ...(r[id] || EMPTY), ...patch } }));
+    setRows((r) => ({ ...r, [id]: { ...rowAt(r, id), ...patch } }));
   /* The English changed: a reading nobody has touched — still what the old
      English gave — follows it, and one the teacher wrote stays theirs. */
   const setEnglish = (id: string, label: string, en: string) =>
     setRows((r) => {
-      const was = r[id] || EMPTY;
+      const was = rowAt(r, id);
       const before = beReadings(englishOf(was, label));
       const after = beReadings(en.trim() || label);
       return {
@@ -230,7 +266,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
   /* What would be saved: rows with a word in them that differ from their
      card, and every row a twin is still to be folded into. */
   const changed = persons.filter((p) => {
-    const row = rows[p.id] || EMPTY;
+    const row = rowAt(rows, p.id);
     const card = held[p.id];
     const onFile = rowOf(card, pronounLabel(p));
     return row.ar.trim() && (!same(row, onFile) || !!folding[p.id] || (!!card && card.person !== p.id));
@@ -241,7 +277,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
     setError("");
     try {
       for (const p of changed) {
-        const row = rows[p.id];
+        const row = rowAt(rows, p.id);
         const card = held[p.id];
         /* The column's own grammar where it has one — "he" is singular and
            masculine — so the pronoun agrees like any word where a sentence
@@ -288,7 +324,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
 
   if (recording) {
     const p = persons.find((x) => x.id === recording);
-    const row = rows[recording] || EMPTY;
+    const row = rowAt(rows, recording);
     return (
       <RecordingScreen
         name={row.ar || (p ? pronounLabel(p) : "")}
@@ -359,7 +395,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
         {persons.map((p0) => {
           /* Named as the row is, "I" rather than "I (m)". */
           const p = { ...p0, label: pronounLabel(p0) };
-          const row = rows[p.id] || EMPTY;
+          const row = rowAt(rows, p.id);
           const takes = row.clips.length + row.slowClips.length;
           return (
             <div className="at-part" key={p.id} data-person={p.id}>
@@ -440,19 +476,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
               {onSwitch && womenOnly(p.id) ? (() => {
                 const col = womenOnly(p.id) as NonNullable<ReturnType<typeof womenOnly>>;
                 const id = (col.optional || [])[0];
-                return (
-                  <label className="at-tickrow at-mt3" data-switch={id}>
-                    <input
-                      type="checkbox"
-                      checked={switches.includes(id)}
-                      aria-label={`Add a feminine form: ${col.label}`}
-                      onChange={(e) => void onSwitch(id, e.target.checked)}
-                    />
-                    <span className="at-tickbody">
-                      <b>Add a feminine form</b>
-                    </span>
-                  </label>
-                );
+                return <FeminineTick id={id} label={col.label} on={switches.includes(id)} onSwitch={onSwitch} />;
               })() : null}
             </div>
           );

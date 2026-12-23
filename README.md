@@ -714,7 +714,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   says it, or is spoken to, is a quiet line under the sentence ("Said by a
   woman", `said` on a fill) rather than "(f)" in the English. And a
   column can be optional (`optional` on the person): Arabic's women-only
-  plurals, switched on for a whole space from the Pronouns screen
+  plurals, switched on for a whole space from the Pronouns or Attached pronouns screen
   (`set-space-columns`, `setColumnSwitches`). Why: DECISIONS.md.
   `agreeTook` fills a blank after the one it follows, so a chain reads
   the form its partner ended up as.

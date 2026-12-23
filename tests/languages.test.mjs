@@ -92,6 +92,20 @@ test("a mark you type has to be right; a mark you leave off is forgiven", () => 
   assert.equal(checkHe("סֵפר", "סֵפֶר", { niqqud: "required" }).ok, false);
 });
 
+test("a wrong vowel on an attached pronoun on its own is wrong, though no letter is under it", () => {
+  /* ـَك is "your" to a man and ـِك to a woman. The line under the vowel is
+     dropped before comparing, and the vowel used to go with it. */
+  const either = { tashkeel: "either" };
+  assert.equal(checkAr("ـِك", "ـَك", either).reason, "harakat");
+  assert.equal(checkAr("ـَك", "ـِك", either).reason, "harakat");
+  assert.equal(checkAr("ـَه", "ـُه", either).reason, "harakat");
+  assert.equal(checkAr("ـَك", "ـَك", either).reason, "exact");
+  assert.equal(checkAr("ـَك", "ـَكْ", either).ok, true, "the right one, and one left off");
+  assert.equal(checkAr("ك", "ـَك", either).ok, true, "none at all, as everywhere");
+  /* A stray mark ahead of an ordinary word is passed over, as before. */
+  assert.equal(checkAr("َكتاب", "كِتَاب", either).ok, true);
+});
+
 test("Arabic: where the words are split is convention, not spelling", () => {
   /* الحمد لله is written joined at least as often as it is written apart,
      and the joined form was one character short of the stored one — inside

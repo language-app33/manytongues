@@ -11494,6 +11494,27 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
          Sits before the deck screen so that closing it lands back on the
          deck, the way the deck picker sits before the course. ---- */
   /* ---- a language's pronouns ---- */
+  /* A feminine column, switched for the whole space: the tick on Pronouns
+     and on Attached pronouns (0.856). None on a teacher's own space. */
+  const switchColumn = (langId: string) => (personalOnly ? undefined : (id: string, on: boolean) =>
+    run(async () => {
+      const was = columns[langId] || [];
+      const want = on ? [...new Set(was.concat([id]))] : was.filter((x) => x !== id);
+      const r = await API.setSpaceColumns(langId, want);
+      setColumns((c) => ({ ...c, [langId]: r.columns }));
+      /* And on the account this device holds, so Teaching opened
+         again before the next sign-in check shows it as it is. */
+      const held = API.loadAccount() as any;
+      if (held && held.org && typeof held.org === "object") {
+        const withCols = (o: any) => ({ ...o, columns: { ...(o.columns || {}), [langId]: r.columns } });
+        const here = String(held.org.id || "");
+        API.saveAccount({
+          ...held,
+          org: withCols(held.org),
+          ...(Array.isArray(held.orgs) ? { orgs: held.orgs.map((o: any) => (o && o.id === here ? withCols(o) : o)) } : {}),
+        });
+      }
+    }, on ? "Switched on for the whole space" : "Switched off; nothing written is lost"));
   if (pronouning) {
     const pLang = languages[pronouning];
     if (!pLang || !hasPronouns(pLang)) {
@@ -11532,25 +11553,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
           .map((d) => ({ id: d.id, title: String(d.title || ""), locked: !!d.locked, cardCount: d.cardCount || 0 }))}
         onModule={(moduleId, on) => void pronounsInModule(pronouning, moduleId, on, setCards)}
         switches={columns[pronouning] || []}
-        onSwitch={personalOnly ? undefined : (id, on) =>
-          run(async () => {
-            const was = columns[pronouning] || [];
-            const want = on ? [...new Set(was.concat([id]))] : was.filter((x) => x !== id);
-            const r = await API.setSpaceColumns(pronouning, want);
-            setColumns((c) => ({ ...c, [pronouning]: r.columns }));
-            /* And on the account this device holds, so Teaching opened
-               again before the next sign-in check shows it as it is. */
-            const held = API.loadAccount() as any;
-            if (held && held.org && typeof held.org === "object") {
-              const withCols = (o: any) => ({ ...o, columns: { ...(o.columns || {}), [pronouning]: r.columns } });
-              const here = String(held.org.id || "");
-              API.saveAccount({
-                ...held,
-                org: withCols(held.org),
-                ...(Array.isArray(held.orgs) ? { orgs: held.orgs.map((o: any) => (o && o.id === here ? withCols(o) : o)) } : {}),
-              });
-            }
-          }, on ? "Switched on for the whole space" : "Switched off; nothing written is lost")}
+        onSwitch={switchColumn(pronouning)}
         onRemove={async (gone) => {
           /* The "I (f)" card, once its recordings are on "I" (0.851). One
              that cannot go now — someone else's, or no connection — stays,
@@ -11613,6 +11616,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
           .filter((d) => ((langOfModule(d) || {}).id || d.lang) === ending)
           .map((d) => ({ id: d.id, title: String(d.title || ""), locked: !!d.locked, cardCount: d.cardCount || 0 }))}
         onModule={(moduleId, on) => void endingsInModule(ending, moduleId, on, setCards)}
+        switches={columns[ending] || []}
+        onSwitch={switchColumn(ending)}
         onAddWord={() => setEndingPick(true)}
         onRemoveWord={(card) => void tick(card, false)}
         onOpenWord={(card) => setEditing({ card, decks: card.decks || [], opened: Date.now() })}
