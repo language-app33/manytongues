@@ -1765,6 +1765,9 @@ const orgCard = (org) => ({
   /* Whether its teachers may make personal sets (0.683): off unless the
      App admin switched them on for this space. */
   sets: !!org.sets,
+  /* Whether holding the Quality tab opens Improve (0.858): on unless the
+     App admin switched it off for this space. */
+  improve: org.improve !== false,
   /* The optional columns its teachers switched on, by language (0.851):
      Arabic's feminine plurals. See set-space-columns. */
   columns: spaceColumnsOf(org),
@@ -8070,6 +8073,7 @@ async function handle(req) {
             ...(body.logo !== undefined ? { logo: /^[a-f0-9]{64}$/.test(String(body.logo || "")) ? String(body.logo) : "" } : {}),
             ...(body.colour !== undefined ? { colour: colourOf(body.colour) } : {}),
             ...(body.sets !== undefined ? { sets: !!body.sets } : {}),
+            ...(body.improve !== undefined ? { improve: !!body.improve } : {}),
             ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))] } : {}),
           };
         });

@@ -34,6 +34,9 @@ export interface OrgCard {
   /** Whether its teachers may make personal sets (0.683): the App admin's
       choice, off unless switched on. Absent from an older server: off. */
   sets?: boolean;
+  /** Whether holding a module's Quality tab opens Improve (0.858): the App
+      admin's choice, on unless switched off. Absent: on. */
+  improve?: boolean;
   /** Whether this account runs it (0.610). Only on whoami's list of yours. */
   runs?: boolean;
   /** The optional columns its teachers switched on, by language (0.851):
@@ -605,7 +608,7 @@ export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admi
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
   Promise<{ ok: true; org: OrgRow; admin: User; key: string }> =>
   call("admin-create-org", { body: { name, slug, adminName, logo, colour, selfAdmin } });
-export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean }) =>
+export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean }) =>
   call("admin-update-org", { body: { id, ...change } });
 export const orgAdmins = (id: string, change: { add?: string; remove?: string }) =>
   call("admin-org-admins", { body: { id, ...change } });

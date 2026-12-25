@@ -1,6 +1,6 @@
 /*
- * Improve (0.857): a text for an AI that would raise a module's score, and
- * the AI's answer read back into cards.
+ * Improve (0.857): a text for an LLM that would raise a module's score, and
+ * the LLM's answer read back into cards.
  *
  * The owner's answers (decision page "Improve a module"): the answer is
  * pasted in and checked before anything is saved, the teacher's own
@@ -11,14 +11,14 @@
  *
  * Three steps, each pure, so all of it can be tested without a screen:
  *
- *   * `improveText` writes what the AI is given;
+ *   * `improveText` writes what the LLM is given;
  *   * `readAnswer` and `planFrom` turn its answer into entries to tick,
  *     and say what was left out and why;
  *   * `resultOf` is what the ticked entries make: the cards as they would
  *     be. The new score is worked out from it and the save is made from it,
  *     so the two cannot disagree.
  *
- * What an AI writes is not trusted: every word of it is checked against
+ * What an LLM writes is not trusted: every word of it is checked against
  * the teacher's cards here, and nothing it says reaches a card unread.
  */
 import type { Lang } from "./types.ts";
@@ -42,7 +42,7 @@ const MAX_CHARS = 400;
 const MAX_LINES = 12;
 const MAX_SPEAKERS = 4;
 const MAX_USES = 24;
-/** The longest note a teacher may add for the AI. */
+/** The longest note a teacher may add for the LLM. */
 export const MAX_NOTE = 1000;
 /** A new card's id before it is saved. */
 export const NEW_ID = "new:";
@@ -92,7 +92,7 @@ export function codesOf(cards: Held[]): { codeOf: (id: string) => string; idOf: 
     module can be told. */
 export const moduleCode = (id: string): string => `m${shortOf(id).slice(1)}`;
 
-/* ---- the text for the AI ---- */
+/* ---- the text for the LLM ---- */
 
 export interface ImproveContext {
   lang: Lang;
@@ -121,7 +121,7 @@ const formNote = (form: Held, lang: Lang, kind: string): string => {
 };
 
 /* One card on one line: its code, what it is, its words, and what else
-   an AI needs to reuse it. */
+   an LLM needs to reuse it. */
 function cardLine(card: Held, ctx: ImproveContext, codeOf: (id: string) => string, full: boolean): string {
   const { lang } = ctx;
   const bits: string[] = [codeOf(String(card.id))];
@@ -161,7 +161,7 @@ const CHECK_NAMES: Record<string, string> = {
   repeats: "No word is on two cards", long: "No sentence is too long", scene: "Has a conversation or a text",
 };
 
-/** What the AI is given. */
+/** What the LLM is given. */
 export function improveText(ctx: ImproveContext, quality: Quality, note = ""): string {
   const { lang, held, own, known, module } = ctx;
   const all = held.concat(own);
@@ -361,7 +361,7 @@ export function readAnswer(raw: string): { items: Held[]; broken: number } {
 
 export type EntryKind = "add" | "word" | "sentence" | "scene" | "link" | "change";
 
-/** One thing the AI proposes, with a tick of its own. */
+/** One thing the LLM proposes, with a tick of its own. */
 export interface Entry {
   key: string;
   kind: EntryKind;
@@ -382,7 +382,7 @@ export interface Entry {
   unsure?: boolean;
   /** For a sentence with a blank: the words each blank is to take. */
   blanks?: Record<string, string[]>;
-  /** And every sentence it makes, with whether the AI wrote it out. */
+  /** And every sentence it makes, with whether the LLM wrote it out. */
   makes?: { key: string; ar: string; lat: string; en: string; meant: boolean }[];
 }
 
@@ -475,7 +475,7 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
       }
     }
     /* A word the teacher has, by the import's own rule: the card they
-       have stands in for it, so reusing wins even where the AI missed it. */
+       have stands in for it, so reusing wins even where the LLM missed it. */
     const twin = all.concat([...made.values()]).find((c) => isWord(c) && wordKey(c as never) === wordKey(card as never) &&
       meanings(c).some((m) => meanings(card).includes(m)));
     const code = String(x.id ?? "").trim().toLowerCase();
@@ -631,7 +631,7 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
     const now = { ar: field(x.text) || was.ar, lat: field(x.say) || was.lat, en: field(x.meaning) || was.en };
     if (now.ar === was.ar && now.lat === was.lat && now.en === was.en) return;
     if (now.ar !== was.ar) {
-      if (line === undefined && isWord(card)) return byHand("the AI would change the word itself");
+      if (line === undefined && isWord(card)) return byHand("the LLM would change the word itself");
       if (slotsIn(was.ar).length || slotsIn(now.ar).length) return byHand("it has a blank");
     }
     /* The links it has whose word is still there, in this or another of
@@ -688,7 +688,7 @@ function fillersOf(blanks: Record<string, string[]>, find: (id: string) => Held 
 }
 
 /** What is ticked to start with: everything but the changes to cards the
-    teacher has (the owner's 5a), and the made sentences the AI wrote out. */
+    teacher has (the owner's 5a), and the made sentences the LLM wrote out. */
 export function tickedAtFirst(plan: Plan): Set<string> {
   const out = new Set<string>();
   for (const e of plan.entries) {

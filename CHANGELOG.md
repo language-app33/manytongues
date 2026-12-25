@@ -8,21 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.858 — 25 December 2026
+
+**Improve can be switched off for a space, and says "LLM", not "AI".**
+
+For App admins:
+
+- In Super admin, a space's page has an Improve switch under Features, beside
+  Personal sets. It is on until you switch it off, for that space alone.
+  While it is off, pressing and holding the Quality tab does nothing; the
+  Quality tab itself, its score and its suggestions stay.
+
+For teachers:
+
+- Improve now says "LLM" wherever it said "AI".
+
+To check by hand: switch Improve off for a space, reopen the app as one of
+its teachers, and hold a unit's Quality tab.
+
 ## 0.857 — 25 December 2026
 
-**Improve: have an AI write the cards that would raise a unit's score.**
+**Improve: have an LLM write the cards that would raise a unit's score.**
 
 For teachers:
 
 - Press and hold the "Quality" tab of a unit or deck to open Improve. On a
   computer, hold the mouse button down on it. A normal tap still opens the
   Quality tab, and nothing on the tab says the rest is there.
-- Improve makes a text to give any AI, to copy or to download as a file: the
+- Improve makes a text to give any LLM, to copy or to download as a file: the
   unit's cards, what would raise its score, your other cards in the same
   language, and instructions to use what you already have before writing
   anything new. There is room for a note of your own, remembered on this
   device. Nothing about your students is in it.
-- Paste the AI's answer back and every card it proposes is listed with a
+- Paste the LLM's answer back and every card it proposes is listed with a
   tick, along with the score now and the score they would give. Nothing is
   saved until you press the button at the foot.
 - New cards come in as Ready for review, so students don't see them until
@@ -34,11 +52,11 @@ For teachers:
 - The Quality tab now also shows on a unit with words only. It says "No
   score yet" and what to add to get one.
 
-What it doesn't do: the AI can't make recordings or pictures, which are the
+What it doesn't do: the LLM can't make recordings or pictures, which are the
 last points of a score, nor new verbs, which need their whole table.
 
 To check by hand: on a phone, hold the Quality tab and see Improve open
-without the phone's own menu; then give the text to a real AI and paste its
+without the phone's own menu; then give the text to a real LLM and paste its
 answer back.
 
 ## 0.856 — 21 December 2026
@@ -9063,7 +9081,7 @@ screen's header is narrow.
   list of cards instead of replacing it. A deck that was deleted and then
   put back has to be added to its courses again.
 - With the recordings left out the file is small and easy to read, so you
-  can give it to an AI and ask what cards to make next. It starts with a
+  can give it to an LLM and ask what cards to make next. It starts with a
   short note saying what is in it.
 - Trade-off: a teacher can't bring a file back in themselves; restoring
   still takes an administrator. Numbers and the clock are not part of a

@@ -1,5 +1,5 @@
 /*
- * Improve (0.857): what the AI is given, its answer read back, and what
+ * Improve (0.857): what the LLM is given, its answer read back, and what
  * the ticked parts of it make. See src/improve.ts.
  */
 import { test } from "node:test";
@@ -146,7 +146,7 @@ const drinks = {
   blanks: { Drink: [codeOf("w-coffee"), codeOf("w-tea")] }, makes: ["بَدّي قَهوة."],
 };
 
-test("a blank lists every sentence it makes, and ticks those the AI wrote out", () => {
+test("a blank lists every sentence it makes, and ticks those the LLM wrote out", () => {
   const { p, r } = all([drinks]);
   const [e] = p.entries;
   assert.deepEqual((e.makes || []).map((m) => [m.en, m.meant]), [["I want coffee", true], ["I want tea", false]]);

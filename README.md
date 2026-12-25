@@ -1233,12 +1233,13 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   against the research, and sentences that wait for their words (0.820)".
 
   **Improve (0.857)** opens when the Quality tab is held, and nothing on
-  the tab says so: a text for an AI, holding the module, its suggestions and
+  the tab says so: a text for an LLM, holding the module, its suggestions and
   the teacher's other cards, and a box its answer is pasted into, checked
   card by card with the score they would give. New cards are saved for
   review. `src/improve.ts`, `src/improve-screen.tsx`; tests:
   `tests/improve.test.mjs`; why: DECISIONS.md, "Improve, behind a hold on
-  the Quality tab (0.857)".
+  the Quality tab (0.857)". The App admin can switch it off for a space
+  (0.858), under the space's Features.
 
 - **A course's path: units, in order (0.613).** A course holds a second
   kind of element beside its decks: the **unit**. Underneath, a unit is a
@@ -2146,7 +2147,7 @@ src/
                    ask, which kinds a picture takes turns between, the pair
                    of word and name, and the teacher's warnings. Pure, and
                    read by the server as well as the app.
-  improve.ts       the text an AI is given to raise a module's score, its
+  improve.ts       the text an LLM is given to raise a module's score, its
                    answer read back, and what the ticked parts of it make.
                    Pure.
   improve-screen.tsx  the two screens of that, behind a hold on Quality
