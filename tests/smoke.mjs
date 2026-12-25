@@ -16432,9 +16432,9 @@ const openPronounTables = async () => {
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
     /* A conversation whose line was picked from a sentence card of another
        module (0.857): its link belongs to that sentence. */
-    sentence("kqsource", "معك كتب", "you have books", [], ["dx"]),
+    sentence("kqsource", "معك كتب كمان", "you have books too", [], ["dx"]),
     { id: "kqpicked", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
-      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب", en: "you have books", who: 1, from: "kqsource", uses: [] }] },
+      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب كمان", en: "you have books too", who: 1, from: "kqsource", uses: [] }] },
     /* A verb saved with its own word, the past "he", blank (0.815): it
        goes by the form that is written, never by nothing. */
     word("kqtalk", ["", "تحكي"], "verb", ["d1"], { name: "to talk" }),
@@ -16548,7 +16548,7 @@ const openPronounTables = async () => {
     .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
   const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
   check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
-    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses كتب:/.test((words() && must(words(), "words").textContent) || "") &&
+    !!btn(words(), /^Write a sentence$/) && /You already have 2 that use كتب:/.test((words() && must(words(), "words").textContent) || "") &&
       !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
     ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
   const bookBefore = bookLine();
