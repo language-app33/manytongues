@@ -66,7 +66,12 @@ A titled block. Replaces the hand-built eyebrow-plus-lede opener.
 `tabs` is an array of `[key, label, iconName]`. Handles `role="tab"`,
 `aria-selected` and `aria-current` so you don't have to.
 
-`tabs, value, onChange, label="Section", dots, counts, dock`
+`tabs, value, onChange, label="Section", dots, counts, dock, holds, onHold`
+
+`holds` names one tab that does something else when it is held, and
+`onHold(key)` is what (0.857). It is `useHold(onHold, { enabled, mouse })`,
+the same hold a list's tiles start selecting with: spread `holdProps(what)`
+on the element, and leave its `onClick` alone when `swallowed(e)` is true.
 
 With `dock` the strip goes to the bar at the foot of the window (a space's
 sections). Without it, it is the row every page's tabs share (0.754): names alone,

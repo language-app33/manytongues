@@ -59,6 +59,7 @@ const out = await buildOnce(
     /* And the review screens, reached from a card's page and a toolbar
        button this walk does not press — driven on their own at the foot. */
     "review-sheet.tsx",
+    "improve-screen.tsx",
     /* And the recording screen, driven on its own at the foot (0.632). */
     "card-editor.tsx",
     /* And Hebrew's Endings screen, driven on its own at the foot (0.852). */
@@ -13587,6 +13588,86 @@ const openPronounTables = async () => {
   host.remove();
 }
 
+/* ---- Improve, the screen behind a hold on Quality (0.857) ----
+   Driven on its own, as the review screens are: an answer pasted in, its
+   cards ticked, and what the save is handed. */
+{
+  const { ImproveScreen } = await import(path.join(out, "improve-screen.js"));
+  const { codesOf, moduleCode } = await import(path.resolve("src/improve.ts"));
+  const { moduleQuality } = await import(path.resolve("src/module-quality.ts"));
+  const { LANGUAGES } = await import(path.resolve("src/languages.ts"));
+  const before = errors.length;
+  const lang = LANGUAGES["ar-PS"];
+  const card = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, /** @type {any} */ more = {}) => ({
+    id, lang: "ar-PS", category: "noun", uses: [], decks: ["d"], forms: [{ ar, lat: `${en}-say`, en, ask: true }], ...more,
+  });
+  const held = [card("w1", "قهوة", "coffee"), card("w2", "شاي", "tea"), card("s1", "قهوة", "a coffee", { sentence: true, category: "" })];
+  const own = [card("w3", "خبز", "bread", { decks: [] })];
+  const ctx = { lang, module: { id: "d", title: "Drinks" }, held, own, known: held, pool: held.concat(own), taughtBy: "deck", modulesOf: () => [] };
+  const { codeOf } = codesOf(held.concat(own));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  const saves = /** @type {any[]} */ ([]);
+  const said = /** @type {string[]} */ ([]);
+  let answers = ["The connection dropped.", ""];
+  r.render(React.createElement(ImproveScreen, {
+    ctx, earlier: [], quality: moduleQuality(held, { lang, pool: ctx.pool, known: held, taughtBy: "deck" }), scored: true, noteKey: "me:d",
+    onSave: async (/** @type {any} */ result, /** @type {any} */ _was, /** @type {Map<string, string>} */ done) => {
+      saves.push(result);
+      done.set("new:n1", "real");
+      return answers.shift() || "";
+    },
+    onDone: (/** @type {string} */ s) => said.push(s), onClose() {},
+  }));
+  await sleep(200);
+  const up = () => [...document.querySelectorAll(".at-screen")].pop() || host;
+  const buttonIn = (/** @type {RegExp} */ re) => [...up().querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+  const type = (/** @type {string} */ id, /** @type {string} */ value) => {
+    const box = must(up().querySelector(id), id);
+    must(must(Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value"), "value").set, "setter").call(box, value);
+    box.dispatchEvent(new w.Event("input", { bubbles: true }));
+  };
+  check("Improve is called just that", up().querySelector("h1, h2")?.textContent === "Improve", up().querySelector("h1, h2")?.textContent || "");
+  type("#improve-note", "Beginners.");
+  await sleep(30);
+  check("its note is kept on this device", localStorage.getItem("arabic-trainer:improve:me:d") === "Beginners.");
+  type("#improve-answer", "Sorry, I can't.");
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(50);
+  check("an answer with no cards in it says so", /No cards could be read/.test(up().textContent || ""));
+  type("#improve-answer", [
+    { do: "answer", module: moduleCode("d") },
+    { do: "add", card: codeOf("w3") },
+    { do: "sentence", id: "n1", text: "قهوة وشاي", say: "x", meaning: "coffee and tea", words: [codeOf("w1"), codeOf("w2")] },
+    { do: "sentence", id: "n2", text: "{{drink}} وخبز", say: "{{drink}} x", meaning: "{{drink}} and bread", words: [codeOf("w3")], blanks: { drink: [codeOf("w1"), codeOf("w2")] }, makes: ["قهوة وخبز"] },
+    { do: "change", card: codeOf("s1"), meaning: "one coffee", why: "clearer" },
+  ].map((x) => JSON.stringify(x)).join("\n"));
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(200);
+  const boxes = () => /** @type {HTMLInputElement[]} */ ([...up().querySelectorAll("input[type=checkbox]")]);
+  check("the check ticks all but what the AI didn't write and the change to a card",
+    boxes().map((b) => (b.checked ? 1 : 0)).join("") === "111100", boxes().map((b) => (b.checked ? 1 : 0)).join(""));
+  check("with the score before and after", /\d+ → \d+/.test(up().querySelector('[data-el="improve-score"]')?.textContent || ""));
+  click(boxes()[0]);
+  await sleep(50);
+  click(buttonIn(/^Add 2 cards$/));
+  await sleep(50);
+  check("a save cut short says so and holds the ticks", /The connection dropped/.test(up().textContent || "") && boxes().every((b) => b.disabled));
+  click(buttonIn(/^Add 2 cards$/));
+  await sleep(50);
+  const last = saves[1] || {};
+  check("and pressed again it sends the same: two new cards, one made sentence struck, nothing changed",
+    saves.length === 2 && last.made.length === 2 && last.changed.length === 0 && !last.touched.some((/** @type {any} */ c) => c.id === "w3") &&
+      last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
+  check("and says what was added", /^Added 2 cards\. What is new waits for your review/.test(said[0] || ""), said.join(" | "));
+  check("and nothing threw on Improve", errors.length === before, errors.slice(before, before + 3).join(" | "));
+  r.unmount();
+  host.remove();
+}
+
 /* ---- the language switch, in Teaching ----
    The switch Learning has, over what a teacher writes: a teacher with cards
    in two languages gets it above Teaching, and what it leaves off goes from
@@ -16431,7 +16512,7 @@ const openPronounTables = async () => {
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
     /* A conversation whose line was picked from a sentence card of another
-       module (0.857): its link belongs to that sentence. */
+       module (0.858): its link belongs to that sentence. */
     sentence("kqsource", "معك كتب كمان", "you have books too", [], ["dx"]),
     { id: "kqpicked", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب كمان", en: "you have books too", who: 1, from: "kqsource", uses: [] }] },

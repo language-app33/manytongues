@@ -12179,7 +12179,48 @@ in a place of its own before the first letter, and only where the stored
 word has one there, so a stray mark ahead of an ordinary word stays
 forgiven.
 
-## Links on picked lines, and the top of the window (0.857)
+## Improve, behind a hold on the Quality tab (0.857)
+
+The owner asked for a text to give an AI, so it writes the cards that raise
+a module's score as high as possible, reusing the teacher's material first.
+Settled on a decision page: the answer is pasted back and checked card by
+card with the score before and after (1a); it is hidden behind a hold on the
+Quality tab and called only "Improve" (2); copy and download (3a); one note,
+kept per module on the device (4a); changes to existing cards apart and
+never ticked (5a); sentences with blanks, each made sentence ticked on its
+own (6b); the Quality tab on a module with words only, saying "No score
+yet" rather than a low number (7a).
+
+**Its own small answer format, not the card file `imports.ts` reads.** A
+card record is long and unforgiving, and cannot say "put the card I have in
+this module" or "link this word", which are worth the most points. The
+answer is one JSON object to a line, so an answer cut short loses its last
+line and not everything, and prose round it is ignored. Cards are named by
+short codes made from their ids, the same on every export, so an answer
+pasted a week later still fits.
+
+**Links are checked, not trusted.** Most of the score is words linked to
+sentences, so a link is kept only where the word is really in the text, by
+the same reading the Quality tab uses. A word the teacher already has with
+the same meaning becomes their card. A link on a line picked from a sentence
+goes on the sentence, since the line is read from it at every save.
+
+**What it refuses**: new verbs and pronouns (whole tables), rewording a word,
+a blank, or a card that accepts several answers. Each is said under "Left
+out". A reworded sentence loses its recording, which says the old words, and
+the tick says so first.
+
+**The predicted score is the real one**: the ticked cards are run through
+`moduleQuality` as they would be saved. New cards are saved for review with
+their struck sentences recorded; linking or adding a card that exists leaves
+its status alone, as the Quality tab's own Add does. A save cut short keeps
+what went and carries on from there, so nothing is made twice.
+
+`useHold` in `src/shared.tsx` is the hold the lists already had, taken out
+so a tab can use it too. A mouse counts on the tab and not on a list, where
+a held button is somebody selecting text.
+
+## Links on picked lines, and the top of the window (0.858)
 
 A scene's line picked from a sentence card takes `uses` from that sentence
 (`PICKED_FIELDS` in `src/dialogs.ts`), and the server applies that on every
