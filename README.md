@@ -1235,8 +1235,9 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   **Improve (0.857)** opens when the Quality tab is held, and nothing on
   the tab says so: a text for an LLM, holding the module, its suggestions and
   the teacher's other cards, and a box its answer is pasted into, checked
-  card by card with the score they would give. New cards are saved for
-  review. `src/improve.ts`, `src/improve-screen.tsx`; tests:
+  card by card with the score they would give: each opens in its place in
+  the list to be accepted, edited or rejected, and only what is accepted is
+  saved, for review or published (0.860). `src/improve.ts`, `src/improve-screen.tsx`; tests:
   `tests/improve.test.mjs`; why: DECISIONS.md, "Improve, behind a hold on
   the Quality tab (0.857)". The App admin can switch it off for a space
   (0.858), under the space's Features.

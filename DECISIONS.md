@@ -12235,7 +12235,34 @@ stays, since it says something on its own.
 
 The owner also asked for "LLM" instead of "AI" everywhere.
 
-## Links on picked lines, and the top of the window (0.859)
+## Improve's cards are checked one by one (0.860)
+
+The owner's answers on the same decision page: a card opens in its place in
+the list (9c), with a word it practises opening in a bottom sheet; nothing
+is added until accepted (10a); a short edit form (11a); rejecting a word
+others use asks, with a way to cancel (12a); for review or published at the
+end (13a); a check left halfway is kept on the device (14a).
+
+**An edit rewrites the answer, not a card.** The form's fields are written
+over the answer's own item and the whole answer is planned again, so an
+edited card goes through the same checks as a pasted one, a conversation
+line picked from an edited sentence follows it, and there is one way a
+proposal becomes a card. Entries are keyed by kind and place in the answer,
+so what was decided survives an edit and a reload. What is kept is the
+answer, the decisions, the edits and what a cut-short save had sent: never
+the plan, which is worked out from the cards as they are now.
+
+**Published in the order that hides struck sentences.** A new card with a
+blank is saved for review, its struck sentences recorded, and only then
+published; the rest are saved and published in one request. A card the
+teacher already had keeps its status either way, and one not yet published
+says so when it is opened.
+
+Once part of a save has gone, what was decided holds still, and only the
+button that was pressed stays, so one check is never half for review and
+half published.
+
+## Links on picked lines, and the top of the window (0.861)
 
 A scene's line picked from a sentence card takes `uses` from that sentence
 (`PICKED_FIELDS` in `src/dialogs.ts`), and the server applies that on every

@@ -1435,5 +1435,40 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 
 /* Improve (0.857): the sentences one card with a blank makes, set in under
    it; a scene's lines, one to a row; and what a changed card says now. */
-.at-improvemakes { margin:0 0 var(--s3) var(--s3); padding-inline-start: var(--s3); border-inline-start:2px solid var(--line); }
-.at-improveline, .at-improvewas { display:block; }
+.at-improvemakes { padding-inline-start: var(--s3); border-inline-start:2px solid var(--line); }
+/* A proposed card (0.860): a row that opens in its place in the list. */
+.at-improvecard { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised); }
+.at-improvecard.ok { border-color: var(--accent); }
+.at-improvecard.no .at-improvename { opacity:.55; text-decoration: line-through; }
+.at-improvecard.open { background: var(--surface); }
+.at-improverow { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:10px 12px;
+  border:none; border-radius: var(--r-sm); background:none; color:inherit; font:inherit; text-align:start; cursor:pointer; }
+.at-improverow:focus-visible, .at-improveword:focus-visible { outline:2px solid var(--brass); outline-offset:2px; }
+.at-improvename { flex:1 1 auto; }
+.at-improverow > svg { flex:none; color: var(--muted); }
+.at-improvemark { display:inline-flex; align-items:center; gap:3px; flex:none; font-size: var(--fs-xs); font-weight:800; color: var(--muted); }
+.at-improvecard.ok .at-improvemark { color: var(--accent); }
+.at-improvecard.no .at-improvemark { color: var(--rose); }
+.at-improvebody { display:flex; flex-direction:column; gap: var(--s3); padding:0 12px 12px; }
+.at-improvebody > * { margin:0; }
+.at-improveface { display:flex; flex-direction:column; align-items:center; gap:4px; padding: var(--s4) var(--s3); text-align:center;
+  border:1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); overflow-wrap:anywhere; }
+.at-improveface > span { font-size:24px; line-height:1.5; }
+.at-improveface > i, .at-improveface > small { color: var(--muted); }
+.at-improveface.was > span { font-size:18px; }
+.at-improveface.was > b { font-weight:600; }
+.at-improveline { margin:0; }
+.at-improveline > i { display:block; font-size: var(--fs-sm); font-style:normal; color: var(--muted); }
+.at-improvelines { display:flex; flex-direction:column; gap: var(--s2); }
+.at-improvewords { display:flex; flex-wrap:wrap; gap:8px; }
+.at-improveword { min-height:40px; padding:4px 14px; border:2px solid var(--line); border-radius:999px; background: var(--surface);
+  color: var(--text); font:inherit; font-weight:700; cursor:pointer; }
+.at-improveword.on { border-color: var(--accent); background: var(--jade-bg); }
+.at-improveword > i { font-size: var(--fs-sm); font-style:normal; font-weight:500; color: var(--muted); }
+.at-improveacts { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; }
+.at-improveacts > .at-reviewmark { min-height:44px; }
+.at-improveacts > .at-reviewmark.ok:not(.on) { border-color: var(--jade); color: var(--accent); }
+.at-improveacts > .at-reviewmark.no:not(.on) { border-color: var(--rose); color: var(--rose); }
+.at-improveacts > .at-reviewmark:disabled { opacity:.5; cursor:not-allowed; }
+.at-improveask { display:flex; flex-direction:column; gap:8px; padding: var(--s3); border:2px solid var(--rose); border-radius: var(--r-sm); }
+.at-improveask > ul { margin:0; padding-inline-start:18px; color: var(--muted); }
