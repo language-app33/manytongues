@@ -2,7 +2,7 @@
  * Improve (0.857): the screen behind a hold on a module's Quality tab.
  *
  * Two steps on one screen, the owner's 1a, 3a and 4a: a text to give an
- * AI, copied or downloaded, with room for a note; and a box its answer is
+ * LLM, copied or downloaded, with room for a note; and a box its answer is
  * pasted into. Then the check: every card it proposes with a tick, the
  * score they would give, and nothing saved until the button at the foot.
  *
@@ -78,7 +78,7 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
     setErr("");
     const { items, broken } = readAnswer(answer);
     if (!items.length) {
-      setErr("No cards could be read in that. Copy the AI's whole answer, from its first line to its last, and paste it again.");
+      setErr("No cards could be read in that. Copy the LLM's whole answer, from its first line to its last, and paste it again.");
       return;
     }
     setChecking({ plan: planFrom(items, ctx), ctx, broken });
@@ -92,11 +92,11 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
   }
   return (
     <Screen title="Improve" onBack={onClose} rise>
-      <Section title="1. Give this to an AI">
+      <Section title="1. Give this to an LLM">
         <Help>
           {`It holds this module's ${plural(ctx.held.length, "card")}, ${plural(quality.fixes.length, "way")} to raise its score, your ${plural(ctx.own.length, "other card")} in ${ctx.lang.name}, and what to do with them. Nothing about your students is in it.`}
         </Help>
-        <Field className="at-mt3" label="Anything the AI should know?" optional htmlFor="improve-note">
+        <Field className="at-mt3" label="Anything the LLM should know?" optional htmlFor="improve-note">
           <textarea id="improve-note" className="at-input" rows={3} maxLength={MAX_NOTE} dir="auto" value={note}
             placeholder="e.g. Beginners, second month. Keep it about shopping."
             onChange={(e) => { setNote(e.target.value); keepNote(noteKey, e.target.value); }} />
@@ -104,7 +104,7 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
         <div className="at-row at-mt3">
           <Button variant="primary" icon="copy" onClick={async () => {
             const text = textNow();
-            setByHand((await copy(text, "Copied. Paste it to an AI.", { quietFailure: true })) ? "" : text);
+            setByHand((await copy(text, "Copied. Paste it to an LLM.", { quietFailure: true })) ? "" : text);
           }}>Copy</Button>
           <Button variant="ghost" icon="download" onClick={download}>Download as a file</Button>
         </div>
@@ -113,10 +113,10 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
             <textarea id="improve-text" className="at-input" readOnly rows={6} value={byHand} onFocus={(e) => e.target.select()} />
           </Field>
         ) : null}
-        <Help>If the AI won't take a text this long, give it the file.</Help>
+        <Help>If the LLM won't take a text this long, give it the file.</Help>
       </Section>
       <Section title="2. Bring its answer back" className="at-mt4">
-        <Field label="Paste the AI's answer" htmlFor="improve-answer">
+        <Field label="Paste the LLM's answer" htmlFor="improve-answer">
           <textarea id="improve-answer" className="at-input" rows={5} dir="auto" value={answer}
             autoCapitalize="off" autoCorrect="off" spellCheck={false}
             onChange={(e) => { setAnswer(e.target.value); setErr(""); }} />
@@ -189,7 +189,7 @@ function ImproveCheck({ plan, ctx, broken, earlier, before, onSave, onDone, onBa
   const warnings = (e: Entry): ReactNode[] => {
     const untaught = ticked.has(e.key) ? untaughtOf(e.id) : [];
     return [
-      e.unsure ? <strong>The AI isn&rsquo;t sure of this one</strong> : null,
+      e.unsure ? <strong>The LLM isn&rsquo;t sure of this one</strong> : null,
       untaught.length ? <strong>Not taught here: {untaught.map((w, i) => <span key={w}>{i ? ", " : ""}{say(w)}</span>)}</strong> : null,
     ];
   };
@@ -257,7 +257,7 @@ function ImproveCheck({ plan, ctx, broken, earlier, before, onSave, onDone, onBa
   const changes = of("change");
   const cardsOn = added.concat(fresh).filter((e) => ticked.has(e.key)).length;
   const othersOn = links.concat(changes).filter((e) => ticked.has(e.key)).length;
-  const left = plan.problems.concat(broken ? [`${plural(broken, "line")} of the answer couldn't be read. If it looks cut short, ask the AI to carry on, and paste the rest after this.`] : []);
+  const left = plan.problems.concat(broken ? [`${plural(broken, "line")} of the answer couldn't be read. If it looks cut short, ask the LLM to carry on, and paste the rest after this.`] : []);
 
   const save = async () => {
     setErr("");

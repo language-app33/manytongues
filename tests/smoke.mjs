@@ -13648,7 +13648,7 @@ const openPronounTables = async () => {
   click(buttonIn(/^Check the cards$/));
   await sleep(200);
   const boxes = () => /** @type {HTMLInputElement[]} */ ([...up().querySelectorAll("input[type=checkbox]")]);
-  check("the check ticks all but what the AI didn't write and the change to a card",
+  check("the check ticks all but what the LLM didn't write and the change to a card",
     boxes().map((b) => (b.checked ? 1 : 0)).join("") === "111100", boxes().map((b) => (b.checked ? 1 : 0)).join(""));
   check("with the score before and after", /\d+ → \d+/.test(up().querySelector('[data-el="improve-score"]')?.textContent || ""));
   click(boxes()[0]);
@@ -13663,6 +13663,24 @@ const openPronounTables = async () => {
     saves.length === 2 && last.made.length === 2 && last.changed.length === 0 && !last.touched.some((/** @type {any} */ c) => c.id === "w3") &&
       last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
   check("and says what was added", /^Added 2 cards\. What is new waits for your review/.test(said[0] || ""), said.join(" | "));
+  /* The hold itself, and a tab whose space has Improve switched off (0.858). */
+  const { Tabs } = await import(path.join(out, "shared.js"));
+  const went = /** @type {string[]} */ ([]);
+  const tabs = async (/** @type {any} */ more) => {
+    r.render(React.createElement(Tabs, { tabs: [["cards", "Cards"], ["quality", "Quality"]], value: "cards", onChange: (/** @type {string} */ k) => went.push(`tab ${k}`), ...more }));
+    await sleep(50);
+    const quality = must([...host.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Quality"), "the Quality tab");
+    quality.dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
+    await sleep(700);
+    quality.dispatchEvent(new w.Event("pointerup", { bubbles: true }));
+    click(quality);
+    await sleep(30);
+    return went.splice(0).join(", ");
+  };
+  const on = await tabs({ holds: "quality", onHold: (/** @type {string} */ k) => went.push(`held ${k}`) });
+  check("holding the Quality tab opens Improve and not the tab", on === "held quality", on);
+  const offSaid = await tabs({});
+  check("and with Improve off a hold is only a tap", offSaid === "tab quality", offSaid);
   check("and nothing threw on Improve", errors.length === before, errors.slice(before, before + 3).join(" | "));
   r.unmount();
   host.remove();
@@ -16512,7 +16530,7 @@ const openPronounTables = async () => {
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
     /* A conversation whose line was picked from a sentence card of another
-       module (0.858): its link belongs to that sentence. */
+       module (0.859): its link belongs to that sentence. */
     sentence("kqsource", "معك كتب كمان", "you have books too", [], ["dx"]),
     { id: "kqpicked", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب كمان", en: "you have books too", who: 1, from: "kqsource", uses: [] }] },

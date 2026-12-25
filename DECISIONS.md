@@ -12181,7 +12181,7 @@ forgiven.
 
 ## Improve, behind a hold on the Quality tab (0.857)
 
-The owner asked for a text to give an AI, so it writes the cards that raise
+The owner asked for a text to give an LLM, so it writes the cards that raise
 a module's score as high as possible, reusing the teacher's material first.
 Settled on a decision page: the answer is pasted back and checked card by
 card with the score before and after (1a); it is hidden behind a hold on the
@@ -12220,7 +12220,22 @@ what went and carries on from there, so nothing is made twice.
 so a tab can use it too. A mouse counts on the tab and not on a list, where
 a held button is somebody selecting text.
 
-## Links on picked lines, and the top of the window (0.858)
+## Improve is switched per space, on by default (0.858)
+
+The owner asked for an admin to be able to switch Improve off per space. It
+sits with Personal sets under the space's Features, written by
+`admin-update-org` (the App admin's alone) and read off `orgCard`. Unlike
+personal sets it is stored only as an exception: `improve` is on unless it
+is `false`, so no space lost what 0.857 had just given it, and an account
+card kept on a device from an older server reads as on. Nothing on the
+server is refused while off: Improve saves through the ordinary card
+actions, which a teacher may use anyway. Off, `Tabs` is given no `holds`,
+so a hold is a tap again. The "No score yet" tab of a words-only module
+stays, since it says something on its own.
+
+The owner also asked for "LLM" instead of "AI" everywhere.
+
+## Links on picked lines, and the top of the window (0.859)
 
 A scene's line picked from a sentence card takes `uses` from that sentence
 (`PICKED_FIELDS` in `src/dialogs.ts`), and the server applies that on every

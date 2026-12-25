@@ -1359,7 +1359,7 @@ async function buildFromManifest(manifest: any, onProgress: (done: number, total
 /**
  * A teacher's cards, decks or both, as a file in the backup's own format —
  * so an administrator's Restore puts them back as they were, and anybody
- * else (an AI asked what cards to make next, say) reads the same records a
+ * else (an LLM asked what cards to make next, say) reads the same records a
  * backup holds. The plan comes from the server, which leaves out whatever
  * is not this teacher's to take.
  *
@@ -5048,7 +5048,7 @@ function RestoreResult({ report }: { report: RestoreReport }) {
 
    A card, the cards ticked, a deck or the decks ticked, as one file. The
    same format a backup is, so the administrator's Restore takes it, and
-   with the recordings left out it is small enough to hand to an AI and
+   with the recordings left out it is small enough to hand to an LLM and
    ask what to make next. One question only, because that is the one
    choice there is.
    ------------------------------------------------------------------ */
@@ -8623,7 +8623,7 @@ function ShareModule({ module, onClose }: { module: Module; onClose: () => void 
    they were (0.851) — see TeachSpace. */
 let COLUMNS_SET: { from: string; cols: Record<string, string[]> } | null = null;
 
-export function TeachSpace({ account, spaceName: shownName, setsOn = false, columnsOn, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
+export function TeachSpace({ account, spaceName: shownName, setsOn = false, improveOn = true, columnsOn, languages, settings, langsOff, onLangChoices, onTry, onTryStudent, onInvited, firstSteps, firstStepsForced = false, onFirstSteps, onHideFirstSteps, onFirstStepsShown, resume, onResend, onClose, personalOnly = false }: {
   account: User;
   /** The name of the space on screen — for an App admin, the one at the
       address rather than their own. */
@@ -8631,6 +8631,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
   /** Whether this space offers personal sets (0.683): the App admin's
       choice, off unless they switched it on. */
   setsOn?: boolean;
+  /** Whether holding a module's Quality tab opens Improve (0.858): the App
+      admin's choice, on unless they switched it off. */
+  improveOn?: boolean;
   /** The optional columns this space switched on, by language (0.851). */
   columnsOn?: Record<string, string[]>;
   /** A learner's My space (0.545): only their own decks and cards, no courses. */
@@ -10398,7 +10401,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       : { ...card, lines: linesOf(card).map((l: any, at: number) => (at === line ? { ...l, uses: add(l.uses) } : l)) } as Card;
   };
   /* Link a word to a sentence, or to lines of a scene, wherever the link
-     lives (0.858). A line picked from a sentence card takes its words and
+     lives (0.859). A line picked from a sentence card takes its words and
      its links from that sentence every time the scene is saved, so a link
      put on the line alone was undone by the same save that wrote it. It is
      put on the sentence first, and the scene is saved after, which brings
@@ -13153,7 +13156,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
             {moduleTabs.length > 1 ? (
               <Tabs label="Cards, courses or quality" tabs={moduleTabs} value={tabNow} onChange={setModuleTab}
                 dots={noCourse ? ["courses"] : []}
-                holds="quality" onHold={() => setImproving(d.id)} />
+                {...(improveOn ? { holds: "quality", onHold: () => setImproving(d.id) } : {})} />
             ) : null}
             <TabPanels value={tabNow} render={(tabNow) => (<>
             {tabNow === "cards" && (
@@ -15214,6 +15217,21 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
             onChange={(v) => {
               if (busy || (v === "on") === !!org.sets) return;
               void run(() => API.updateOrg(org.id, { sets: v === "on" }), v === "on" ? "Personal sets switched on" : "Personal sets switched off");
+            }}
+          />
+        </Field>
+        {/* On unless switched off (0.858); off, holding the Quality tab is
+            no different from tapping it. */}
+        <Field label="Improve" lede="Teachers press and hold a module's Quality tab to get a text for an LLM, then bring back the cards it writes. While off, holding the tab does nothing.">
+          <RadioGroup
+            name={`space-improve-${org.id}`}
+            label="Improve"
+            quiet
+            value={org.improve === false ? "off" : "on"}
+            options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+            onChange={(v) => {
+              if (busy || (v === "on") === (org.improve !== false)) return;
+              void run(() => API.updateOrg(org.id, { improve: v === "on" }), v === "on" ? "Improve switched on" : "Improve switched off");
             }}
           />
         </Field>
