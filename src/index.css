@@ -502,6 +502,9 @@ button {
 .at-tabq:not(.on):hover { color: var(--text); }
 .at-tabq:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .at-tabq.on { color: var(--text); }
+/* A tab with something under a hold (0.857): the phone's own menu and text
+   selection would come up over it. */
+.at-tabq.holds { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .at-tabq.on::after { content:""; position:absolute; inset-inline:10px; bottom:0; height:2px;
   background: var(--accent); }
 .at-tabq.on:first-child::after { inset-inline-start:0; }

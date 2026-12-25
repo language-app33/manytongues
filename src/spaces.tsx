@@ -114,6 +114,9 @@ import { follow, followingOf, keepFollowing } from "./following.ts";
 import { moduleKind, moduleKindCap } from "./modules.ts";
 import type { ModuleKind } from "./modules.ts";
 import type { Quality } from "./module-quality.ts";
+import { settled } from "./improve.ts";
+import type { ImproveContext, Result as ImproveResult } from "./improve.ts";
+import { ImproveScreen } from "./improve-screen.tsx";
 import { countingCards, deleteUnitLine, drawsFrom, isLiveIn, isPathUnit, pathUnits } from "./path.ts";
 import { todoHidden, todoShown } from "./todo-list.ts";
 import { inPlayWith, langsToMakeIn, teachingChoices } from "./lang-choice.ts";
@@ -8957,6 +8960,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
   /* Which tab the open module's screen is on (0.753, the owner's 14a):
      its cards, its courses, or its quality. */
   const [moduleTab, setModuleTab] = useState("cards");
+  /* The module whose Improve screen is open (0.857). */
+  const [improving, setImproving] = useState<string | null>(null);
   /* The panel the green + opens inside a module (0.736): a new card or
      cards the teacher already has. */
   const [addingHow, setAddingHow] = useState(false);
@@ -8972,7 +8977,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
   const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
   /* Both belong to the module that was open: another module, or none,
      starts without them, however it was left. */
-  useEffect(() => { setModuleTab("cards"); setAddingHow(false); }, [openModule]);
+  useEffect(() => { setModuleTab("cards"); setAddingHow(false); setImproving(null); }, [openModule]);
   /* The picker a deck's screen opens to add
      cards the teacher already has: what is ticked, held until Done. */
   const [adding, setAdding] = useState<{ ids: string[] } | null>(null);
@@ -9351,14 +9356,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       null,
     [courses, unitCourse],
   );
-  const qualityOf = useCallback(
-    (module: Module, pending = false, swap: Card[] = []): Quality => {
-      /* `swap`: cards as they would be after a change, for the score a
-         suggestion would leave (0.816). */
-      const swapped = new Map(swap.map((c) => [String(c.id), c]));
-      const now = swap.length
-        ? cards.map((c) => swapped.get(String(c.id)) || c)
-        : cards;
+  /* What a module is judged against: its cards, what counts as taught in
+     it, the units before it, and the teacher's other cards. One answer for
+     the score and for Improve (0.857), which is handed the same. */
+  const readingOfModule = useCallback(
+    (module: Module, now: Card[] = cards) => {
       const held = now.filter((c) => (c.decks || []).includes(module.id));
       const owned = new Set(cards.map((c) => c.id));
       const linked = new Set(
@@ -9383,6 +9385,23 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       const before = onPath ? drawsFrom(onPath, allModules, module.id) : new Set<string>();
       before.delete(module.id);
       const earlier = before.size ? lendable.filter((c) => (c.decks || []).some((id) => before.has(id))) : [];
+      /* What the teacher could add (0.813): their own cards in the
+         module's language, not in it. */
+      const others = () =>
+        cards.filter((c) => !(c.decks || []).includes(module.id) && (langOfCard(c) || { id: "" }).id === (langOfModule(module) || { id: "" }).id);
+      return { held, known, earlier, taughtBy, others };
+    },
+    [cards, courses, lendable, langOfModule, langOfCard, courseOfUnit, countingFor, allModules],
+  );
+  const qualityOf = useCallback(
+    (module: Module, pending = false, swap: Card[] = []): Quality => {
+      /* `swap`: cards as they would be after a change, for the score a
+         suggestion would leave (0.816). */
+      const swapped = new Map(swap.map((c) => [String(c.id), c]));
+      const now = swap.length
+        ? cards.map((c) => swapped.get(String(c.id)) || c)
+        : cards;
+      const { held, known, earlier, taughtBy, others } = readingOfModule(module, now);
       return moduleQuality(held, {
         lang: langOfModule(module),
         pool: lendable,
@@ -9393,14 +9412,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
         pending,
         taughtBy,
         ...(pending ? { following: followingOf(module.id) } : null),
-        /* What the teacher could add (0.813): their own cards in the
-           module's language, not in it. Only for the open module. */
-        own: pending
-          ? cards.filter((c) => !(c.decks || []).includes(module.id) && (langOfCard(c) || { id: "" }).id === (langOfModule(module) || { id: "" }).id)
-          : undefined,
+        /* Only for the open module. */
+        own: pending ? others() : undefined,
       });
     },
-    [cards, courses, lendable, langOfModule, langOfCard, sentenceParts, lentById, courseOfUnit, countingFor, allModules],
+    [cards, lendable, langOfModule, sentenceParts, lentById, readingOfModule],
   );
   const qualities: Map<string, Quality> = useMemo(
     () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
@@ -10390,6 +10406,80 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       (r: any) =>
         `"${r.word.en || r.word.ar}" is now taught inside that ${r.line === null ? "phrase" : "turn"}`
     );
+  /* What Improve reads (0.857): the module as its score reads it. */
+  const improveFor = (d: Module): { ctx: ImproveContext; earlier: Card[] } => {
+    const { held, known, earlier, taughtBy, others } = readingOfModule(d);
+    const titles = new Map(modules.map((m) => [m.id, m.title]));
+    return {
+      ctx: {
+        lang: langOfModule(d) as Lang, module: { id: d.id, title: d.title }, held, own: others(), known, pool: lendable, taughtBy,
+        modulesOf: (c) => (c.decks || []).map((id: string) => titles.get(id) || "").filter(Boolean),
+      },
+      earlier,
+    };
+  };
+  /*
+   * Saves what the check screen settled, in the order that lets every card
+   * name only cards already there: new words, sentences, then scenes, and
+   * the teacher's own cards after them. What went through is remembered in
+   * `done`, so pressing again after a lost connection carries on rather
+   * than making a second of each. New cards, and changes to a card's words,
+   * wait for review as an import's do (IMPORTED_STATUS); a card the
+   * teacher already had is only linked, grouped or put in the module, and
+   * keeps its status.
+   */
+  const improveSave = (d: Module) => async (
+    result: ImproveResult, was: Map<string, Card>, done: Map<string, string>, progress: (n: number, of: number) => void,
+  ): Promise<string> => {
+    const of = result.made.length + result.touched.length + result.changed.length;
+    let n = 0;
+    const step = () => { n += 1; progress(n, of); };
+    progress(0, of);
+    try {
+      for (const card of result.made as Card[]) {
+        if (!done.has(card.id)) {
+          const { review: _review, decks: _decks, ...body } = settled(card, done) as Card & { review?: unknown };
+          const r: any = await API.saveCard({ ...body, id: "" }, [d.id], { status: IMPORTED_STATUS, personal: mineSide });
+          absorbSaved(r);
+          done.set(card.id, String(r.card.id));
+        }
+        const said = result.reviews[card.id];
+        if (said && !done.has(`review|${card.id}`)) {
+          absorbSaved(await API.reviewCard(done.get(card.id) as string, said));
+          done.set(`review|${card.id}`, "");
+        }
+        step();
+      }
+      /* Only the fields this changed are sent, so what somebody else did
+         to the card meanwhile stands. */
+      const differs = (card: Card, base: Card | undefined, fields: string[]) =>
+        fields.filter((k) => JSON.stringify((card as any)[k] ?? null) !== JSON.stringify((base as any)?.[k] ?? null));
+      const now = new Map(was);
+      for (const card of result.touched as Card[]) {
+        const base = was.get(card.id);
+        const touched = differs(card, base, ["uses", "fills", "lines", "decks"]);
+        now.set(card.id, card);
+        if (touched.length && !done.has(`touch|${card.id}`)) {
+          absorbSaved(await API.saveCard(settled(card, done), card.decks || [], { touched, decksWere: (base && base.decks) || [] }));
+          done.set(`touch|${card.id}`, "");
+        }
+        step();
+      }
+      for (const card of result.changed as Card[]) {
+        if (!done.has(`change|${card.id}`)) {
+          const touched = differs(card, now.get(card.id), ["forms", "lines", "uses"]);
+          absorbSaved(await API.saveCard(settled(card, done), card.decks || [], { touched, decksWere: card.decks || [], status: IMPORTED_STATUS }));
+          done.set(`change|${card.id}`, "");
+        }
+        step();
+      }
+      return "";
+    } catch (e) {
+      return noConnection(e)
+        ? "The connection dropped before everything was saved. Press the button again to carry on where it stopped."
+        : API.explain(e);
+    }
+  };
   /* What an Add on the Quality tab changes (0.816): the card, into the
      module; under a word, a sentence linked to that word; under a
      sentence that uses a word the course doesn't teach, the sentence
@@ -12888,7 +12978,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
     };
     /* The screen's tabs (0.753): Courses only for a module that can be in
        one, Quality only once there is something to score. */
-    const hasQuality = !!openQuality && qualityShown(openQuality);
+    /* And from its first word since 0.857 (the owner's 7a on Improve), so
+       that Improve, behind a hold on this tab, is there when a module needs
+       it most. The number itself still waits for a sentence or a recording. */
+    const hasQuality = !!openQuality && openQuality.score !== null;
     const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
     const moduleTabs: [string, string, string][] = [
       ["cards", "Cards", "cards"],
@@ -13038,7 +13131,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                 out, and with one tab there is no strip. */}
             {moduleTabs.length > 1 ? (
               <Tabs label="Cards, courses or quality" tabs={moduleTabs} value={tabNow} onChange={setModuleTab}
-                dots={noCourse ? ["courses"] : []} />
+                dots={noCourse ? ["courses"] : []}
+                holds="quality" onHold={() => setImproving(d.id)} />
             ) : null}
             <TabPanels value={tabNow} render={(tabNow) => (<>
             {tabNow === "cards" && (
@@ -13292,6 +13386,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                 and Back returns to this tab. */}
             {tabNow === "quality" && openQuality && (
               <div className="at-formblock" data-el="module-quality">
+                {qualityShown(openQuality) ? (<>
                 <Help>{QUALITY_LEDE}</Help>
                 <ModuleQuality quality={openQuality} cards={cards}
                   lang={langOfModule(d) || LANGUAGES[DEFAULT_LANGUAGE]}
@@ -13366,9 +13461,27 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                     const lead = leadOf(word);
                     void linkWord(card, { id: String(word.id), ar: lead.ar || "", en: lead.en || "" }, x.line);
                   }} />
+                </>) : (
+                  <Section title="No score yet">
+                    <Help>{`Add a sentence or a recording to see this ${kindW}'s score.`}</Help>
+                  </Section>
+                )}
               </div>
             )}
             </>)} />
+
+        {improving === d.id && openQuality && langOfModule(d) && (
+          <ImproveScreen
+            key={d.id}
+            {...improveFor(d)}
+            quality={openQuality}
+            scored={qualityShown(openQuality)}
+            noteKey={`${account.handle}:${d.id}`}
+            onSave={improveSave(d)}
+            onDone={(said) => { setImproving(null); snack(said, "good"); }}
+            onClose={() => setImproving(null)}
+          />
+        )}
 
         {sharingModule === d.id && <ShareModule module={d} onClose={() => setSharingModule(null)} />}
 

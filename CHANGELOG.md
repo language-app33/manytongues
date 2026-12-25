@@ -8,6 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.857 — 25 December 2026
+
+**Improve: have an AI write the cards that would raise a unit's score.**
+
+For teachers:
+
+- Press and hold the "Quality" tab of a unit or deck to open Improve. On a
+  computer, hold the mouse button down on it. A normal tap still opens the
+  Quality tab, and nothing on the tab says the rest is there.
+- Improve makes a text to give any AI, to copy or to download as a file: the
+  unit's cards, what would raise its score, your other cards in the same
+  language, and instructions to use what you already have before writing
+  anything new. There is room for a note of your own, remembered on this
+  device. Nothing about your students is in it.
+- Paste the AI's answer back and every card it proposes is listed with a
+  tick, along with the score now and the score they would give. Nothing is
+  saved until you press the button at the foot.
+- New cards come in as Ready for review, so students don't see them until
+  you publish them. A card of yours that is already published and is added
+  to the unit reaches its students straight away, and the screen says so.
+- A sentence with a blank lists every sentence it makes, each with its own
+  tick. Changes to cards you already have are listed apart and never ticked
+  for you.
+- The Quality tab now also shows on a unit with words only. It says "No
+  score yet" and what to add to get one.
+
+What it doesn't do: the AI can't make recordings or pictures, which are the
+last points of a score, nor new verbs, which need their whole table.
+
+To check by hand: on a phone, hold the Quality tab and see Improve open
+without the phone's own menu; then give the text to a real AI and paste its
+answer back.
+
 ## 0.856 — 21 December 2026
 
 **"Add a feminine form" on Attached pronouns, and wrong vowels caught.**

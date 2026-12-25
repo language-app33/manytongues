@@ -1169,7 +1169,7 @@ export function useBack(back: (() => void) | null | undefined, level = LEVEL_OVE
   }, [live, level]);
 }
 
-export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false }: {
+export function Tabs({ tabs, value, onChange, label = "Section", dots = [], counts, dock = false, holds, onHold }: {
   tabs: [string, string, string?][];
   value?: string;
   onChange: (key: string) => void;
@@ -1185,7 +1185,12 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
       rather than at the top of the page. Where there is no bar — the
       component gallery — they are drawn as a page's tabs. */
   dock?: boolean;
+  /** A tab that does something else when it is held (0.857), and what.
+      Nothing on the tab says so. */
+  holds?: string;
+  onHold?: (key: string) => void;
 }) {
+  const { holdProps, swallowed } = useHold<string>((k) => onHold && onHold(k), { enabled: !!onHold, mouse: true });
   const slot = useContext(DockContext);
   const docked = !!(dock && slot);
   /* From any tab of the bar at the foot but its first, a back swipe goes to
@@ -1245,10 +1250,11 @@ export function Tabs({ tabs, value, onChange, label = "Section", dots = [], coun
           key={k}
           type="button"
           role="tab"
-          className={`${docked ? "at-tab2" : "at-tabq"}${value === k ? " on" : ""}`}
+          className={`${docked ? "at-tab2" : "at-tabq"}${value === k ? " on" : ""}${holds === k ? " holds" : ""}`}
           aria-selected={value === k}
           aria-current={value === k ? "page" : undefined}
-          onClick={() => onChange(k)}
+          {...(holds === k ? holdProps(k) : {})}
+          onClick={(e) => { if (holds !== k || !swallowed(e)) onChange(k); }}
         >
           {icon && docked ? <Icon name={icon} size={18} /> : null}
           {text}
@@ -3280,6 +3286,61 @@ function SortSheet({ sort, onClose }: { sort: ListSort; onClose: () => void }) {
 const HOLD_MS = 500;
 const HOLD_SLOP = 10;
 
+/*
+ * A press held on something, as a phone's own lists read one: a tile that
+ * starts a selection (0.728), a tab that opens a screen (0.857).
+ *
+ * The click that ends the hold is swallowed, or what was held would also
+ * be tapped. The phone's own menu for a held link or picture is kept off
+ * while the hold is running and just after; the CSS keeps iOS's callout
+ * off too. A mouse counts only where `mouse` says so.
+ */
+export function useHold<T>(onHold: (what: T) => void, { enabled = true, mouse = false }: { enabled?: boolean; mouse?: boolean } = {}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const held = useRef(false);
+  const letGo = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    from.current = null;
+  };
+  useEffect(() => letGo, []);
+  const holdProps = (what: T) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      /* A fresh press: whatever the last hold left to swallow has gone. */
+      held.current = false;
+      letGo();
+      if (!enabled || (e.pointerType === "mouse" && (!mouse || e.button !== 0))) return;
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        from.current = null;
+        held.current = true;
+        onHold(what);
+      }, HOLD_MS);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const at = from.current;
+      if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > HOLD_SLOP) letGo();
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onPointerLeave: letGo,
+    onContextMenu: (e: React.MouseEvent) => {
+      if (timer.current || held.current) e.preventDefault();
+    },
+  });
+  /* The click after a hold, which is not a tap on what was held. */
+  const swallowed = (e: React.MouseEvent) => {
+    if (!held.current) return false;
+    held.current = false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  };
+  return { holdProps, swallowed };
+}
+
 /**
  * The standard list frame: one bar of controls, a quiet line under it, the
  * list, a slim bar at the foot while selecting, an empty state, and paging.
@@ -3530,55 +3591,11 @@ export function ItemList<T>({
    * — what a phone's own lists do, and the one way in that does not need
    * the three dots. Touch and pen only: a mouse has the dots in reach and
    * a held mouse button is somebody selecting text.
-   *
-   * The click that ends the hold is swallowed, or the tile would also open.
-   * The phone's own menu for a held link or picture is kept off while the
-   * hold is running and just after; the CSS keeps iOS's callout off too.
    */
-  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const holdFrom = useRef<{ x: number; y: number } | null>(null);
-  const held = useRef(false);
-  const letGo = () => {
-    if (holdTimer.current) clearTimeout(holdTimer.current);
-    holdTimer.current = null;
-    holdFrom.current = null;
-  };
-  useEffect(() => letGo, []);
-  const holdable = canSelect && !selecting;
-  const holdProps = (id: string) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      /* A fresh press: whatever the last hold left to swallow has gone. */
-      held.current = false;
-      letGo();
-      if (!holdable || e.pointerType === "mouse") return;
-      holdFrom.current = { x: e.clientX, y: e.clientY };
-      holdTimer.current = setTimeout(() => {
-        holdTimer.current = null;
-        holdFrom.current = null;
-        held.current = true;
-        if (onSelectedChange) onSelectedChange(new Set([id]));
-        setSelecting(true);
-      }, HOLD_MS);
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      const from = holdFrom.current;
-      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > HOLD_SLOP) letGo();
-    },
-    onPointerUp: letGo,
-    onPointerCancel: letGo,
-    onPointerLeave: letGo,
-    onContextMenu: (e: React.MouseEvent) => {
-      if (holdTimer.current || held.current) e.preventDefault();
-    },
-  });
-  /* The click after a hold, which is not a tap on the tile. */
-  const swallowed = (e: React.MouseEvent) => {
-    if (!held.current) return false;
-    held.current = false;
-    e.preventDefault();
-    e.stopPropagation();
-    return true;
-  };
+  const { holdProps, swallowed } = useHold<string>((id) => {
+    if (onSelectedChange) onSelectedChange(new Set([id]));
+    setSelecting(true);
+  }, { enabled: canSelect && !selecting });
 
   /*
    * Room at the end of the list for the bar that floats over it.
