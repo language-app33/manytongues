@@ -5,16 +5,17 @@
  * The owner's answers (decision page "Improve a module"): the answer is
  * pasted in and checked before anything is saved, the teacher's own
  * material is used before anything new is made, changes to cards they have
- * are listed apart and never ticked for them, and a sentence with a blank
- * lists every sentence it makes, each with its own tick. See DECISIONS.md,
+ * are listed apart and never accepted for them, and a sentence with a blank
+ * lists every sentence it makes, each with its own tick. Since 0.860 each
+ * card is accepted, edited or rejected on its own. See DECISIONS.md,
  * "Improve".
  *
  * Three steps, each pure, so all of it can be tested without a screen:
  *
  *   * `improveText` writes what the LLM is given;
- *   * `readAnswer` and `planFrom` turn its answer into entries to tick,
+ *   * `readAnswer` and `planFrom` turn its answer into entries to decide on,
  *     and say what was left out and why;
- *   * `resultOf` is what the ticked entries make: the cards as they would
+ *   * `resultOf` is what the accepted entries make: the cards as they would
  *     be. The new score is worked out from it and the save is made from it,
  *     so the two cannot disagree.
  *
@@ -363,7 +364,11 @@ export type EntryKind = "add" | "word" | "sentence" | "scene" | "link" | "change
 
 /** One thing the LLM proposes, with a tick of its own. */
 export interface Entry {
+  /** Its kind and its line of the answer, so the same answer read again
+      gives the same keys and what was decided still fits. */
   key: string;
+  /** Which of the answer's items it came from: what an edit rewrites. */
+  item: number;
   kind: EntryKind;
   /** The card it makes, or the id of the one it is about. */
   id: string;
@@ -416,7 +421,10 @@ const grouped = (card: Held, name: string): Held => {
   return fillsOf(card).includes(name) || had.length >= MAX_FILLS ? card : { ...card, fills: [...had, name] };
 };
 
-export function planFrom(items: Held[], ctx: ImproveContext): Plan {
+/** What the teacher wrote over the answer's items, by the item's place. */
+export type Edits = Record<string, Held>;
+
+export function planFrom(items: Held[], ctx: ImproveContext, edits: Edits = {}): Plan {
   const { lang, held, own, pool } = ctx;
   const all = held.concat(own);
   const { idOf } = codesOf(all);
@@ -427,6 +435,7 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
   const made = new Map<string, Held>();
   let otherModule = false;
   let at = 0;
+  let item = 0;
 
   const nameOf = (c: Held | undefined) => (c ? squeeze(splitForms(String(leadOf(c).ar || ""))[0] || leadOf(c).en || c.name) : "");
   const cardOf = (raw: unknown): Held | undefined => {
@@ -457,7 +466,7 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
     const said = String(raw ?? "").trim().toLowerCase();
     return said && !made.has(said) ? said : `x${at}`;
   };
-  const push = (e: Omit<Entry, "key">) => { entries.push({ key: `${e.kind}:${entries.length}`, ...e }); };
+  const push = (e: Omit<Entry, "key" | "item">) => { entries.push({ key: `${e.kind}:${item}`, item, ...e }); };
   const textsOf = (c: Held) => (formsOf(c) as Held[]).filter((f) => isAsked(f as never)).flatMap((f) => answersIn(f.ar));
 
   const addWord = (x: Held) => {
@@ -497,6 +506,9 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
     const card: Held = {
       ...rowToCard({ ...blankRow(), ar: noBraces(ar), en: noBraces(field(x.meaning)), lat: noBraces(field(x.say)) }, lang),
       id: `${NEW_ID}${fresh(x.id)}`, sentence: true,
+      /* A sentence is listed by its name; its meaning, until the teacher
+         writes another (0.860). */
+      name: noBraces(field(x.name) || squeeze(splitForms(field(x.meaning))[0])).slice(0, 120),
     };
     const label = squeeze(ar);
     if (!slots.length) {
@@ -652,7 +664,9 @@ export function planFrom(items: Held[], ctx: ImproveContext): Plan {
     });
   };
 
-  for (const x of items) {
+  for (const [i, written] of items.entries()) {
+    item = i;
+    const x = edits[i] || written;
     const what = String(x.do || "").trim().toLowerCase();
     if (what === "answer") otherModule = !!x.module && String(x.module).trim().toLowerCase() !== moduleCode(ctx.module.id);
     else if (what === "word") addWord(x);
@@ -687,16 +701,59 @@ function fillersOf(blanks: Record<string, string[]>, find: (id: string) => Held 
   return [...out.values()];
 }
 
-/** What is ticked to start with: everything but the changes to cards the
-    teacher has (the owner's 5a), and the made sentences the LLM wrote out. */
-export function tickedAtFirst(plan: Plan): Set<string> {
+/** What was decided on each entry, by key. One not in it is still to
+    check, and is not added (the owner's 10a). */
+export type Said = Record<string, "ok" | "no">;
+
+/** The rest accepted, all but the changes to cards the teacher has: those
+    are only ever accepted one by one (5a). */
+export function restAccepted(plan: Plan, said: Said): Said {
+  const out: Said = { ...said };
+  for (const e of plan.entries) if (e.kind !== "change" && !out[e.key]) out[e.key] = "ok";
+  return out;
+}
+
+/** Whether one of a blank's sentences is ticked: as the teacher left it, or
+    else where the LLM wrote it out. */
+export const makeOn = (e: Entry, m: { key: string; meant: boolean }, makes: Record<string, boolean>): boolean =>
+  makes[`${e.key}|${m.key}`] ?? m.meant;
+
+/** The accepted entries and the ticked sentences of theirs, for resultOf. */
+export function ticksOf(plan: Plan, said: Said, makes: Record<string, boolean> = {}): Set<string> {
   const out = new Set<string>();
   for (const e of plan.entries) {
-    if (e.kind === "change") continue;
+    if (said[e.key] !== "ok") continue;
     out.add(e.key);
-    for (const m of e.makes || []) if (m.meant) out.add(`${e.key}|${m.key}`);
+    for (const m of e.makes || []) if (makeOn(e, m, makes)) out.add(`${e.key}|${m.key}`);
   }
   return out;
+}
+
+/** The word cards an entry leans on: linked, on its lines, or in a blank. */
+export const wordsOf = (e: Entry): string[] => [...new Set([
+  ...e.words,
+  ...(((e.card && e.card.lines) || []) as Held[]).flatMap((l) => (l.uses || []) as string[]),
+  ...Object.values(e.blanks || {}).flat(),
+])];
+
+/** The other proposals that use a word, not yet rejected: what rejecting
+    it leaves with a word nobody teaches (12a). */
+export const usersOf = (plan: Plan, e: Entry, said: Said): Entry[] =>
+  plan.entries.filter((o) => o.key !== e.key && said[o.key] !== "no" && wordsOf(o).includes(e.id));
+
+/** How an answer names a card: the code it gave a new one, or an id. */
+export const refOf = (id: string): string => (isNew(id) ? id.slice(NEW_ID.length) : id);
+
+/** The word cards really in a text, of these: what an edited sentence may
+    be linked to. */
+export function wordsFound(text: string, cards: Held[], lang: Lang): Held[] {
+  const bare = text.replace(/\{\{[^{}]*\}\}/g, " ");
+  if (!squeeze(bare) || !supportsContext(lang)) return [];
+  return cards.filter((c) => {
+    if (isDialog(c) || isSentence(c) || kindOf(c, lang) !== "word") return false;
+    const forms = formsToMeet(c);
+    return !!formIn(bare, (forms.length ? forms : [{ ar: String(wordOf(c).ar || "") }]) as { ar: string }[], lang);
+  });
 }
 
 /* ---- what the ticked entries make ---- */

@@ -10427,12 +10427,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
    * the teacher's own cards after them. What went through is remembered in
    * `done`, so pressing again after a lost connection carries on rather
    * than making a second of each. New cards, and changes to a card's words,
-   * wait for review as an import's do (IMPORTED_STATUS); a card the
+   * wait for review as an import's do (IMPORTED_STATUS), or are published
+   * where the teacher pressed that (13a); a card the
    * teacher already had is only linked, grouped or put in the module, and
    * keeps its status.
    */
   const improveSave = (d: Module) => async (
-    result: ImproveResult, was: Map<string, Card>, done: Map<string, string>, progress: (n: number, of: number) => void,
+    result: ImproveResult, was: Map<string, Card>, done: Map<string, string>, publish: boolean, progress: (n: number, of: number) => void,
   ): Promise<string> => {
     const of = result.made.length + result.touched.length + result.changed.length;
     let n = 0;
@@ -10440,39 +10441,51 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     progress(0, of);
     try {
       for (const card of result.made as Card[]) {
+        const said = result.reviews[card.id];
         if (!done.has(card.id)) {
           const { review: _review, decks: _decks, ...body } = settled(card, done) as Card & { review?: unknown };
-          const r: any = await API.saveCard({ ...body, id: "" }, [d.id], { status: IMPORTED_STATUS, personal: mineSide });
+          /* One with a blank waits for its struck sentences to be recorded
+             first, so no student is ever given one. */
+          const out = publish && !said;
+          const r: any = await API.saveCard({ ...body, id: "" }, [d.id], { status: IMPORTED_STATUS, personal: mineSide, ...(out ? { publish: true } : {}) });
           absorbSaved(r);
           done.set(card.id, String(r.card.id));
+          if (out) done.set(`out|${card.id}`, "");
         }
-        const said = result.reviews[card.id];
+        const id = done.get(card.id) as string;
         if (said && !done.has(`review|${card.id}`)) {
-          absorbSaved(await API.reviewCard(done.get(card.id) as string, said));
+          absorbSaved(await API.reviewCard(id, said));
           done.set(`review|${card.id}`, "");
+        }
+        if (publish && !done.has(`out|${card.id}`)) {
+          absorbSaved(await API.cardStatus(id, "published"));
+          done.set(`out|${card.id}`, "");
         }
         step();
       }
       /* Only the fields this changed are sent, so what somebody else did
-         to the card meanwhile stands. */
+         to the card meanwhile stands. What was sent is remembered as it
+         was sent: a check carried on later may have more for the card. */
       const differs = (card: Card, base: Card | undefined, fields: string[]) =>
         fields.filter((k) => JSON.stringify((card as any)[k] ?? null) !== JSON.stringify((base as any)?.[k] ?? null));
+      const sent = (card: Card, touched: string[]) => JSON.stringify(touched.map((k) => (card as any)[k]));
       const now = new Map(was);
       for (const card of result.touched as Card[]) {
         const base = was.get(card.id);
         const touched = differs(card, base, ["uses", "fills", "lines", "decks"]);
         now.set(card.id, card);
-        if (touched.length && !done.has(`touch|${card.id}`)) {
+        if (touched.length && done.get(`touch|${card.id}`) !== sent(card, touched)) {
           absorbSaved(await API.saveCard(settled(card, done), card.decks || [], { touched, decksWere: (base && base.decks) || [] }));
-          done.set(`touch|${card.id}`, "");
+          done.set(`touch|${card.id}`, sent(card, touched));
         }
         step();
       }
       for (const card of result.changed as Card[]) {
-        if (!done.has(`change|${card.id}`)) {
-          const touched = differs(card, now.get(card.id), ["forms", "lines", "uses"]);
-          absorbSaved(await API.saveCard(settled(card, done), card.decks || [], { touched, decksWere: card.decks || [], status: IMPORTED_STATUS }));
-          done.set(`change|${card.id}`, "");
+        const touched = differs(card, now.get(card.id), ["forms", "lines", "uses"]);
+        if (done.get(`change|${card.id}`) !== sent(card, touched)) {
+          absorbSaved(await API.saveCard(settled(card, done), card.decks || [],
+            { touched, decksWere: card.decks || [], status: IMPORTED_STATUS, ...(publish ? { publish: true } : {}) }));
+          done.set(`change|${card.id}`, sent(card, touched));
         }
         step();
       }

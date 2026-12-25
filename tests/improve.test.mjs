@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { after, codesOf, improveText, moduleCode, planFrom, qualityAfter, readAnswer, resultOf, settled, tickedAtFirst } from "../src/improve.ts";
+import { after, codesOf, improveText, moduleCode, planFrom, qualityAfter, readAnswer, resultOf, restAccepted, settled, ticksOf, usersOf, wordsFound } from "../src/improve.ts";
 import { moduleQuality } from "../src/module-quality.ts";
 import { LANGUAGES } from "../src/languages.ts";
 
@@ -40,7 +40,7 @@ const plan = (items, c = ctx()) => planFrom(items, c);
 /** @param {any[]} items @param {any} [c] */
 const all = (items, c = ctx()) => {
   const p = plan(items, c);
-  return { p, r: resultOf(p, tickedAtFirst(p), c) };
+  return { p, r: resultOf(p, ticksOf(p, restAccepted(p, {})), c) };
 };
 const quality = (/** @type {any} */ c = ctx()) => moduleQuality(c.held, { lang: ar, pool: c.pool, known: c.known, own: c.own, pending: true, taughtBy: "deck" });
 
@@ -172,7 +172,7 @@ test("a change is never ticked, and takes the recording and old answers with it"
   const c = ctx({ held: [coffee, tea, market, big, heard] });
   const p = plan([{ do: "change", card: codeOf("s-near"), text: "السوق كبير", meaning: "the market is big", words: [codeOf("w-market"), codeOf("w-big")], why: "near is not taught" }], c);
   assert.equal(p.entries[0].losesRecording, true);
-  assert.equal(tickedAtFirst(p).size, 0);
+  assert.equal(ticksOf(p, restAccepted(p, {})).size, 0);
   const [card] = resultOf(p, new Set([p.entries[0].key]), c).changed;
   assert.equal(card.forms[0].ar, "السوق كبير");
   assert.deepEqual(card.forms[0].clips, []);
@@ -240,4 +240,38 @@ test("a link on a line picked from a sentence goes on the sentence", () => {
   const none = plan([{ do: "link", sentence: codesOf(c.held).codeOf("t-here"), line: 1, words: [codeOf("w-market")] }], ctx({ held: c.held, own: [], pool: c.held }));
   assert.equal(none.entries.length, 0);
   assert.match(none.problems[0], /somebody else's sentence/);
+});
+
+const near2 = { do: "word", id: "n1", text: "قريب", say: "2ariib", meaning: "near" };
+const nearToday = { do: "sentence", id: "n2", text: "السوق قريب اليوم", say: "x", meaning: "the market is near today", words: [codeOf("w-market"), "n1"] };
+
+test("nothing is added until it is accepted, and the rest never takes a change", () => {
+  const p = plan([near2, nearToday, { do: "change", card: codeOf("s-near"), meaning: "the market is close" }]);
+  assert.equal(ticksOf(p, {}).size, 0);
+  const said = restAccepted(p, { [p.entries[0].key]: "no" });
+  assert.deepEqual(p.entries.map((e) => said[e.key]), ["no", "ok", undefined]);
+  const r = resultOf(p, ticksOf(p, said), ctx());
+  assert.deepEqual(r.made.map((c) => c.uses), [["w-market"]], "a rejected word is not linked");
+});
+
+test("a new sentence is named by its meaning, or as the teacher writes", () => {
+  assert.equal(plan([nearToday]).entries[0].card?.name, "the market is near today");
+  const p = planFrom([near2, nearToday], ctx(), { 1: { ...nearToday, name: "Near", text: "السوق قريب" , words: ["n1"] } });
+  /* The words are the module's own sentence now, so it is that card. */
+  assert.deepEqual(p.entries.map((e) => [e.kind, e.id]), [["word", "new:n1"], ["link", "s-near"]]);
+  const q = planFrom([near2, nearToday], ctx(), { 1: { ...nearToday, name: "Near" } });
+  assert.equal(q.entries[1].card?.name, "Near");
+  assert.equal(q.entries[1].key, plan([near2, nearToday]).entries[1].key, "and what was decided still fits it");
+});
+
+test("a rejected word knows which cards use it", () => {
+  const items = [near2, nearToday, { do: "text", id: "n3", title: "Here", lines: [{ text: "قهوة", meaning: "coffee", words: [codeOf("w-coffee")] }, { text: "قريب", meaning: "near", words: ["n1"] }] }];
+  const p = plan(items);
+  assert.deepEqual(usersOf(p, p.entries[0], {}).map((e) => e.kind), ["sentence", "scene"]);
+  assert.deepEqual(usersOf(p, p.entries[0], { [p.entries[1].key]: "no" }).map((e) => e.kind), ["scene"]);
+});
+
+test("the words offered in an edit are those in the text", () => {
+  assert.deepEqual(wordsFound("السوق كبير", held.concat(own), ar).map((c) => c.id), ["w-market", "w-big"]);
+  assert.deepEqual(wordsFound("{{drink}}", held, ar), []);
 });

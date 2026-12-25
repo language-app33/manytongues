@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.860 — 25 December 2026
+
+**Improve: check the LLM's cards one by one, and accept, edit or reject each.**
+
+For teachers:
+
+- On "Check the cards", tap a card to open it in its place in the list: its
+  text, pronunciation and meaning, a conversation's lines, or the old and
+  new wording of a card of yours. Accept, Edit or Reject it there.
+- Tap any word a card practises to see that word's card in a sheet from the
+  bottom.
+- Nothing is accepted for you any more. A card you haven't decided on is not
+  added, and "Accept the other…" takes the rest at once, except changes to
+  your own cards, which you accept one by one.
+- Edit opens a short form with everything the LLM wrote. Saving it accepts
+  the card. Recordings, pictures and the rest are added later, from the card.
+- Rejecting a word that other proposed cards use lists them and asks:
+  reject them too, keep them, or cancel.
+- At the end, "Add for review" works as before, and "Add and publish" gives
+  the new cards to the module's students straight away.
+- If you leave partway, Improve offers to carry on where you stopped, on
+  the same device.
+- New sentences now arrive named by their meaning instead of "Untitled".
+
+To check by hand: on a phone, bring in a real answer, edit one card, reject
+a word, leave and come back, and publish.
+
 ## 0.858 — 25 December 2026
 
 **Improve can be switched off for a space, and says "LLM", not "AI".**

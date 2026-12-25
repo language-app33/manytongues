@@ -13644,22 +13644,58 @@ const openPronounTables = async () => {
   await sleep(30);
   click(buttonIn(/^Check the cards$/));
   await sleep(200);
-  const boxes = () => /** @type {HTMLInputElement[]} */ ([...up().querySelectorAll("input[type=checkbox]")]);
-  check("the check ticks all but what the LLM didn't write and the change to a card",
-    boxes().map((b) => (b.checked ? 1 : 0)).join("") === "111100", boxes().map((b) => (b.checked ? 1 : 0)).join(""));
+  /* Each card opens in its place, and is accepted, edited or rejected
+     there (0.860). */
+  const cardsOf = () => [...up().querySelectorAll('[data-el="improve-card"]')];
+  const marks = () => cardsOf().map((c) => must(c.querySelector(".at-improvemark"), "its mark").textContent).join(" ");
+  const openCard = async (/** @type {number} */ i) => { click(cardsOf()[i].querySelector(".at-improverow")); await sleep(80); };
+  check("nothing is accepted to start with", marks() === "To check To check To check To check" && !!buttonIn(/^Add and publish$/)?.hasAttribute("disabled"), marks());
   check("with the score before and after", /\d+ → \d+/.test(up().querySelector('[data-el="improve-score"]')?.textContent || ""));
-  click(boxes()[0]);
+  await openCard(0);
+  check("a card opens in its place in the list", cardsOf().length === 4 && !!cardsOf()[0].querySelector(".at-improvebody"));
+  click(buttonIn(/^Reject$/));
+  await sleep(80);
+  check("a word others use asks before it is rejected", /1 card uses this word/.test(cardsOf()[0].textContent || ""), cardsOf()[0].textContent || "");
+  click(buttonIn(/^Cancel, don.t reject$/));
+  await sleep(80);
+  check("and Cancel leaves it as it was", marks().startsWith("To check") && !!buttonIn(/^Reject$/), marks());
+  await openCard(1);
+  click(up().querySelector(".at-improvebody .at-improveword"));
+  await sleep(150);
+  const sheet = document.querySelector(".at-sheet");
+  check("a word it practises opens in a sheet", /coffee/i.test((sheet && sheet.textContent) || ""), (sheet && sheet.textContent) || "no sheet");
+  click(sheet && sheet.querySelector('button[aria-label="Close"]'));
+  await sleep(80);
+  click(buttonIn(/^Edit$/));
+  await sleep(150);
+  const nameBox = /** @type {HTMLInputElement} */ (must(up().querySelector("#improve-name"), "the name box"));
+  check("Edit names a new sentence by its meaning", nameBox.value === "coffee and tea", nameBox.value);
+  must(must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "value").set, "setter").call(nameBox, "Two drinks");
+  nameBox.dispatchEvent(new w.Event("input", { bubbles: true }));
   await sleep(50);
-  click(buttonIn(/^Add 2 cards$/));
-  await sleep(50);
-  check("a save cut short says so and holds the ticks", /The connection dropped/.test(up().textContent || "") && boxes().every((b) => b.disabled));
-  click(buttonIn(/^Add 2 cards$/));
-  await sleep(50);
+  click(buttonIn(/^Save and accept$/));
+  await sleep(150);
+  check("and saving it accepts it", marks() === "To check Edited To check To check", marks());
+  click(buttonIn(/^Accept the other 2$/));
+  await sleep(150);
+  check("the rest are accepted at once, all but a change to a card", marks() === "Accepted Edited Accepted To check", marks());
+  check("and what was decided is kept on this device", /"ok"/.test(localStorage.getItem("arabic-trainer:improve-check:me:d") || ""));
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  check("adding with one still to check asks first", /1 card still to check/.test(document.body.textContent || "") && saves.length === 0);
+  click([...document.querySelectorAll(".at-modalback button")].find((b) => b.textContent === "Add anyway") || null);
+  await sleep(100);
+  check("a save cut short says so and holds what was decided", /The connection dropped/.test(up().textContent || "") && !buttonIn(/^Add and publish$/));
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  click([...document.querySelectorAll(".at-modalback button")].find((b) => b.textContent === "Add anyway") || null);
+  await sleep(100);
   const last = saves[1] || {};
   check("and pressed again it sends the same: two new cards, one made sentence struck, nothing changed",
-    saves.length === 2 && last.made.length === 2 && last.changed.length === 0 && !last.touched.some((/** @type {any} */ c) => c.id === "w3") &&
+    saves.length === 2 && last.made.length === 2 && last.made[0].name === "Two drinks" && last.changed.length === 0 &&
       last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
-  check("and says what was added", /^Added 2 cards\. What is new waits for your review/.test(said[0] || ""), said.join(" | "));
+  check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
+    !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));
   /* The hold itself, and a tab whose space has Improve switched off (0.858). */
   const { Tabs } = await import(path.join(out, "shared.js"));
   const went = /** @type {string[]} */ ([]);
