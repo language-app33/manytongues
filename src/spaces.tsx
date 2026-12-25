@@ -90,7 +90,7 @@ import type { CoursePractice, PracticeMode } from "./course-practice.ts";
 /* Personal sets (0.632): the teacher's section reads and checks the set. */
 import { emptySet, pairText, readSet, setGaps } from "./sets.ts";
 import type { SetConfig } from "./sets.ts";
-import { isDialog, linesOf, sceneKindOf } from "./dialogs.ts";
+import { isDialog, linesOf, pickedFrom, sceneKindOf } from "./dialogs.ts";
 import { asMeaning, cardRef, droppedIn, fillNames, hasPronounBlank, hasSlots, isSentence, MAX_FILLS, refClash, renamedIn, slotName, slotsOf, taggedIn } from "./variables.ts";
 import { fillersFor, groupPronouns, isEndingGroup, isPronounCard, isPronounGroup, isSetCard, isTwinPronoun, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
@@ -10381,10 +10381,30 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       ? { ...card, uses: add(card.uses) }
       : { ...card, lines: linesOf(card).map((l: any, at: number) => (at === line ? { ...l, uses: add(l.uses) } : l)) } as Card;
   };
+  /* Link a word to a sentence, or to lines of a scene, wherever the link
+     lives (0.857). A line picked from a sentence card takes its words and
+     its links from that sentence every time the scene is saved, so a link
+     put on the line alone was undone by the same save that wrote it. It is
+     put on the sentence first, and the scene is saved after, which brings
+     its line up to date. Every "this sentence practises that word" goes
+     through here. */
+  const saveLinks = async (card: Card, wordId: string, at: (number | null | undefined)[]) => {
+    const picked = at.filter((n): n is number => typeof n === "number" && !!pickedFrom(linesOf(card)[n]));
+    for (const from of new Set(picked.map((n) => pickedFrom(linesOf(card)[n])))) {
+      const source = cardsNow.current.find((c) => String(c.id) === from);
+      if (!source || (source.uses || []).includes(wordId)) continue;
+      absorbSaved(await saveNamed(withUse(source, wordId, null), source.decks || []));
+    }
+    const r = await saveNamed(at.reduce((c: Card, n) => withUse(c, wordId, n), card), card.decks || []);
+    absorbSaved(r);
+    /* A sentence of somebody else's, which this screen does not hold: the
+       link did not stay, and saying it did would be worse than saying why. */
+    if (r && r.card && picked.some((n) => !((linesOf(r.card)[n] || {}).uses || []).includes(wordId))) throw new Error("not-yours");
+  };
   const linkWord = (card: Card, word: { id: string, ar: string, en: string }, line: number | null) =>
     run(
       async () => {
-        absorbSaved(await saveNamed(withUse(card, word.id, line), card.decks || []));
+        await saveLinks(card, word.id, [line]);
         return { word, line };
       },
       (r: any) =>
@@ -10404,6 +10424,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
       card: forWord ? { ...card, uses: [...new Set((card.uses || []).concat([forWord]))] } : card,
       decks: [...new Set((card.decks || []).concat([d.id]))],
       sentence: sentence ? withUse(sentence, String(card.id), into && into.line) : null,
+      /* The sentence as it stands, for saveLinks to link. */
+      linkTo: sentence || null,
     };
   };
   const sendOrKeep = useCallback(async (given0: Partial<Card>, modules: string[], given: API.SaveExtra = {}) => {
@@ -10987,8 +11009,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                 for (const sid of new Set(into.map((x) => x.id))) {
                   const one = pool.get(sid);
                   if (!one) continue;
-                  const linked = into.filter((x) => x.id === sid).reduce((c, x) => withUse(c, String(saved0.id), x.line), one);
-                  absorbSaved(await saveNamed(linked, one.decks || []));
+                  await saveLinks(one, String(saved0.id), into.filter((x) => x.id === sid).map((x) => x.line));
                 }
               }
               /*
@@ -13310,7 +13331,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                     void run(
                       async () => {
                         absorbSaved(await saveNamed(plan.card, plan.decks));
-                        if (plan.sentence) absorbSaved(await saveNamed(plan.sentence, plan.sentence.decks || []));
+                        if (plan.linkTo) await saveLinks(plan.linkTo, id, [into && into.line]);
                       },
                       () => (plan.sentence ? `Added to ${d.title}, linked to this sentence` : `Added to ${d.title}`),
                     );
@@ -13348,8 +13369,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, colu
                         for (const sid of new Set(into.map((x) => x.id))) {
                           const sentence = cards.find((c) => String(c.id) === sid);
                           if (!sentence) continue;
-                          const linked = into.filter((x) => x.id === sid).reduce((c, x) => withUse(c, id, x.line), sentence);
-                          absorbSaved(await saveNamed(linked, sentence.decks || []));
+                          await saveLinks(sentence, id, into.filter((x) => x.id === sid).map((x) => x.line));
                         }
                       },
                       () => (into.length ? `Added to ${d.title}, linked to ${into.length === 1 ? "its sentence" : "its sentences"}` : `Added to ${d.title}`),

@@ -12178,3 +12178,22 @@ A mark with no letter under it (ـَك once its tatweel is dropped) is compared
 in a place of its own before the first letter, and only where the stored
 word has one there, so a stray mark ahead of an ordinary word stays
 forgiven.
+
+## Links on picked lines, and the top of the window (0.857)
+
+A scene's line picked from a sentence card takes `uses` from that sentence
+(`PICKED_FIELDS` in `src/dialogs.ts`), and the server applies that on every
+save. Confirming a word on such a line wrote the link and lost it in the
+same request, with a message saying it had worked. `saveLinks` in
+`src/spaces.tsx` links the sentence first and then saves the scene; every
+place that links a word to a sentence goes through it. Making the link the
+line's own was the alternative, but the sentence would then say one thing
+and the line another. If the sentence is not this teacher's to change, the
+save now says so.
+
+The body's padding keeps the page clear of the status bar, but does not
+reach what is `position: fixed` or sticky, so every `.at-screen` began at
+0. Measured with a 32px inset imitated: the space switcher ran from 12 to
+52, half of it under the status bar. `--top-clear` is the one name for what
+the top of the window has taken (status bar or band), and those all use it.
+Not reproduced on a real iPad.

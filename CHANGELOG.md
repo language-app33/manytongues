@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.857 — 25 December 2026
+
+**Confirming a word works on lines picked from a sentence, and the space
+switcher can be tapped in the installed app on an iPad.**
+
+For teachers:
+
+- Fixed: on a module's Quality tab, **Yes** beside a word found in a
+  conversation or text did nothing when the line had been picked from a
+  sentence card. The buttons greyed for a moment and the row stayed. It now
+  confirms the word on that sentence, so it counts there and in every
+  conversation that uses it. The same goes for "It does" on In context, and
+  for adding a word that such a line was found to use.
+
+For everyone:
+
+- Fixed: with the app installed on an iPad, the top of each screen sat
+  under the iPad's status bar, which took the taps meant for the space
+  switcher and for Back. Screens now start below it.
+
+To check by hand: on an iPad, open the installed app and tap the space
+switcher, at the top of a page and after scrolling down it.
+
 ## 0.856 — 21 December 2026
 
 **"Add a feminine form" on Attached pronouns, and wrong vowels caught.**
