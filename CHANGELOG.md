@@ -8,6 +8,18 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.861 — 26 December 2026
+
+**Improve shows how high the score could still go.**
+
+For teachers:
+
+- On "Check the cards", a smaller line under the score says what it would be
+  if you accepted every card still to check. It changes as you accept and
+  reject, and goes once every card is checked.
+
+To check by hand: on a phone, reject a card and see the smaller score drop.
+
 ## 0.860 — 25 December 2026
 
 **Improve: check the LLM's cards one by one, and accept, edit or reject each.**

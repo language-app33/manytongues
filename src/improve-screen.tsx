@@ -238,6 +238,14 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
      big module is never slow to show. */
   const settledTicks = useDeferredValue(ticked);
   const quality = useMemo(() => qualityAfter(resultOf(plan, settledTicks, ctx), ctx, earlier), [plan, settledTicks, ctx, earlier]);
+  /* And were every card still to check accepted as well, the changes among
+     them: what there is left to gain (0.861). */
+  const settledSaid = useDeferredValue(said);
+  const couldBe = useMemo(() => {
+    const all: Said = { ...settledSaid };
+    for (const e of plan.entries) if (!all[e.key]) all[e.key] = "ok";
+    return qualityAfter(resultOf(plan, ticksOf(plan, all, makes), ctx), ctx, earlier).score ?? 0;
+  }, [plan, settledSaid, makes, ctx, earlier]);
   /* What the open card would say were it accepted, with the new words not
      yet decided on taken as accepted: they are only waiting. */
   const ifOpen = useMemo(() => {
@@ -476,6 +484,11 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       <p className="at-qualityscore good at-mt2" data-el="improve-score" aria-live="polite">
         <span>Score</span> <b>{before === null ? quality.score ?? 0 : `${before} → ${quality.score ?? 0}`}</b>
       </p>
+      {toCheck ? (
+        <p className="at-improvecould" data-el="improve-could">
+          <b>{before === null ? couldBe : `${before} → ${couldBe}`}</b> {toCheck === 1 ? "if you accept the one still to check" : `if you accept all ${toCheck} still to check`}
+        </p>
+      ) : null}
       <Notice kind="error">{err}</Notice>
       {plan.entries.length ? (
         <Help>{`${checked} of ${plan.entries.length} checked. Tap a card to open it.`}</Help>

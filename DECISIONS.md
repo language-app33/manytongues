@@ -12261,3 +12261,8 @@ says so when it is opened.
 Once part of a save has gone, what was decided holds still, and only the
 button that was pressed stays, so one check is never half for review and
 half published.
+
+The smaller score under the large one (0.861, the owner's ask) counts every
+card still to check as accepted, changes to the teacher's own cards among
+them, though "Accept the other…" leaves those out: it says what is there to
+gain, not what that button does.

@@ -13651,6 +13651,10 @@ const openPronounTables = async () => {
   const openCard = async (/** @type {number} */ i) => { click(cardsOf()[i].querySelector(".at-improverow")); await sleep(80); };
   check("nothing is accepted to start with", marks() === "To check To check To check To check" && !!buttonIn(/^Add and publish$/)?.hasAttribute("disabled"), marks());
   check("with the score before and after", /\d+ → \d+/.test(up().querySelector('[data-el="improve-score"]')?.textContent || ""));
+  const could = () => (up().querySelector('[data-el="improve-could"]')?.textContent || "");
+  const scoreNow = () => Number(/→ (\d+)/.exec(up().querySelector('[data-el="improve-score"]')?.textContent || "")?.[1]);
+  const atMost = Number(/→ (\d+) if you accept all 4 still to check/.exec(could())?.[1]);
+  check("and, smaller, the score were every card still to check accepted", atMost > scoreNow(), `${scoreNow()} now; ${could()}`);
   await openCard(0);
   check("a card opens in its place in the list", cardsOf().length === 4 && !!cardsOf()[0].querySelector(".at-improvebody"));
   click(buttonIn(/^Reject$/));
@@ -13679,6 +13683,7 @@ const openPronounTables = async () => {
   click(buttonIn(/^Accept the other 2$/));
   await sleep(150);
   check("the rest are accepted at once, all but a change to a card", marks() === "Accepted Edited Accepted To check", marks());
+  check("the potential counts down to the one left", /if you accept the one still to check$/.test(could()), could());
   check("and what was decided is kept on this device", /"ok"/.test(localStorage.getItem("arabic-trainer:improve-check:me:d") || ""));
   click(buttonIn(/^Add for review$/));
   await sleep(100);

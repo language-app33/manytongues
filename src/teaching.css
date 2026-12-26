@@ -1436,6 +1436,9 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 /* Improve (0.857): the sentences one card with a blank makes, set in under
    it; a scene's lines, one to a row; and what a changed card says now. */
 .at-improvemakes { padding-inline-start: var(--s3); border-inline-start:2px solid var(--line); }
+/* What the cards still to check could add, smaller, under the score. */
+.at-improvecould { margin:2px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.at-improvecould > b { font-size:18px; font-weight:800; color: var(--text-soft); }
 /* A proposed card (0.860): a row that opens in its place in the list. */
 .at-improvecard { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised); }
 .at-improvecard.ok { border-color: var(--accent); }
