@@ -10500,6 +10500,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         }
         step();
       }
+      /* A card of theirs that was a draft, or waiting for review, goes out
+         with the rest: they accepted it and pressed publish (0.863). */
+      for (const id of publish ? result.added : []) {
+        const status = was.get(id)?.status;
+        if (!status || status === "published" || done.has(`out|${id}`)) continue;
+        absorbSaved(await API.cardStatus(id, "published"));
+        done.set(`out|${id}`, "");
+      }
       for (const card of result.changed as Card[]) {
         const touched = differs(card, now.get(card.id), ["forms", "lines", "uses"]);
         if (done.get(`change|${card.id}`) !== sent(card, touched)) {

@@ -765,6 +765,9 @@ export interface Result {
   /** Cards the teacher has, linked, grouped or put in the module: their
       words untouched. */
   touched: Held[];
+  /** Which of those were accepted into the module, by id: what is published
+      with the new cards where it isn't already (0.863). */
+  added: string[];
   /** And those whose words change, as they would be. */
   changed: Held[];
   /** Which made sentences are approved and which struck, by card. */
@@ -846,7 +849,7 @@ export function resultOf(plan: Plan, ticked: Set<string>, ctx: ImproveContext): 
       ? { ...card, lines: (linesOf(card) as Held[]).map((l, i) => (i === e.line ? { ...patch(l), ...(reworded ? { uses: uses([], e.words) } : {}) } : l)) }
       : { ...card, forms: (formsOf(card) as Held[]).map((f, i) => (i === e.form ? patch(f) : f)), ...(reworded ? { uses: uses([], e.words) } : {}) });
   }
-  return { made: [...made.values()], touched: [...touched.values()], changed: [...changed.values()], reviews };
+  return { made: [...made.values()], touched: [...touched.values()], added: on.filter((e) => e.kind === "add").map((e) => e.id), changed: [...changed.values()], reviews };
 }
 
 /** The module and the pool as the result would leave them. */

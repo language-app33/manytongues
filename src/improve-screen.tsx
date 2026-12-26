@@ -309,7 +309,6 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
     const untaught = [...new Set(ifOpen.untaught.filter((u) => u.id === e.id).flatMap((u) => u.words))];
     const users = asking === e.key ? usersOf(plan, e, said) : [];
     const noneOn = !!e.makes && !e.makes.some((m) => makeOn(e, m, makes));
-    const status = e.kind === "add" ? ((cardOf(e.id) as Card).status || "published") : "published";
     return (
       <div className="at-improvebody">
         {e.was ? (
@@ -319,7 +318,6 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
           <div className="at-improveface">{e.was ? <small>It would say</small> : null}{say(f.ar)}<i>{f.lat}</i><b>{f.en}</b></div>
         )}
         {e.why ? <Help>{e.why}</Help> : null}
-        {status !== "published" ? <Help>You haven&rsquo;t published this card yet, so students won&rsquo;t see it here until you do.</Help> : null}
         {e.unsure ? <Notice kind="warn">The LLM isn&rsquo;t sure of this one.</Notice> : null}
         {e.losesRecording ? <Notice kind="warn">Its recording will be taken off, since the words change.</Notice> : null}
         {untaught.length ? <Notice kind="warn">Not taught here: {untaught.map((w, i) => <span key={w}>{i ? ", " : ""}{say(w)}</span>)}</Notice> : null}
@@ -404,8 +402,11 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
   const checked = plan.entries.filter((e) => said[e.key]).length;
   const toCheck = plan.entries.length - checked;
   const rest = plan.entries.filter((e) => e.kind !== "change" && !said[e.key]).length;
-  /* Only new cards and changed words have a review to skip. */
-  const reviewed = fresh.concat(changes).some(on);
+  /* What there is to publish: new cards, changed words, and a card of
+     theirs that is still a draft or waiting for review. */
+  const unpublished = (e: Entry) => ((cardOf(e.id) as Card).status || "published") !== "published";
+  const isNews = fresh.concat(changes).some(on);
+  const reviewed = isNews || added.some((e) => on(e) && unpublished(e));
   const left = plan.problems.concat(broken ? [`${plural(broken, "line")} of the answer couldn't be read. If it looks cut short, ask the LLM to carry on, and paste the rest after this.`] : []);
 
   const save = async (how: "review" | "publish") => {
@@ -425,8 +426,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       return;
     }
     onKeep(null);
-    onDone(`${cardsOn ? `Added ${plural(cardsOn, "card")}.` : "Saved."}${!reviewed ? "" : how === "publish"
-      ? " What is new is published." : " What is new waits for your review: students don't see it until you publish it."}`);
+    onDone(`${cardsOn ? `Added ${plural(cardsOn, "card")}.` : "Saved."}${how === "publish" ? (!reviewed ? "" : cardsOn > 1 ? " They are published." : cardsOn ? " It is published." : " What changed is published.") : !isNews ? "" : " What is new waits for your review: students don't see it until you publish it."}`);
   };
   const press = (how: "review" | "publish") => (toCheck ? setLeaving(how) : void save(how));
 
@@ -495,7 +495,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       ) : <Help>There is nothing in this answer to add.</Help>}
       {added.length ? (
         <Section title={`Already in your material · ${added.length}`} className="at-mt4">
-          {listed(added, "Put in this module as they are. Any that is already published reaches this module's students straight away.")}
+          {listed(added, "Put in this module as they are. Those already published reach this module's students straight away; \u201cAdd and publish\u201d publishes the rest too.")}
         </Section>
       ) : null}
       {fresh.length ? (

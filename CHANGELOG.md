@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.863 — 26 December 2026
+
+**Improve's "Add and publish" publishes your own unpublished cards too.**
+
+For teachers:
+
+- A card you already had that is a draft or waiting for review is now
+  published along with the new ones when you accept it and press "Add and
+  publish". Before, it went into the unit but students still didn't see it.
+  "Add for review" leaves its status as it is.
+
+To check by hand: accept a draft of yours in Improve, press "Add and
+publish", and see that the card is published.
+
 ## 0.862 — 26 December 2026
 
 **Improve shows how high the score could still go.**

@@ -13602,7 +13602,7 @@ const openPronounTables = async () => {
     id, lang: "ar-PS", category: "noun", uses: [], decks: ["d"], forms: [{ ar, lat: `${en}-say`, en, ask: true }], ...more,
   });
   const held = [card("w1", "قهوة", "coffee"), card("w2", "شاي", "tea"), card("s1", "قهوة", "a coffee", { sentence: true, category: "" })];
-  const own = [card("w3", "خبز", "bread", { decks: [] })];
+  const own = [card("w3", "خبز", "bread", { decks: [], status: "draft" })];
   const ctx = { lang, module: { id: "d", title: "Drinks" }, held, own, known: held, pool: held.concat(own), taughtBy: "deck", modulesOf: () => [] };
   const { codeOf } = codesOf(held.concat(own));
   const host = document.createElement("div");
@@ -13700,7 +13700,7 @@ const openPronounTables = async () => {
   await sleep(100);
   const last = saves[1] || {};
   check("and pressed again it sends the same: two new cards, one made sentence struck, nothing changed",
-    saves.length === 2 && last.made.length === 2 && last.made[0].name === "Two drinks" && last.changed.length === 0 &&
+    saves.length === 2 && last.made.length === 2 && last.made[0].name === "Two drinks" && last.added.join() === "w3" && last.changed.length === 0 &&
       last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
   check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
     !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));

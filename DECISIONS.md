@@ -12255,8 +12255,10 @@ the plan, which is worked out from the cards as they are now.
 **Published in the order that hides struck sentences.** A new card with a
 blank is saved for review, its struck sentences recorded, and only then
 published; the rest are saved and published in one request. A card the
-teacher already had keeps its status either way, and one not yet published
-says so when it is opened.
+teacher already had kept its status either way until 0.863; since then an
+accepted one that is a draft or waiting for review is published with the
+rest (the owner's yes). One that is only linked, or fills a blank, keeps its
+status: accepting a link is not a say on the whole card.
 
 Once part of a save has gone, what was decided holds still, and only the
 button that was pressed stays, so one check is never half for review and
