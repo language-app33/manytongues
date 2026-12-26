@@ -31,7 +31,7 @@ export type ImproveSave = (
 
 /* The note is kept on this device, for this person and module. */
 const NOTE_PREFIX = "arabic-trainer:improve:";
-/* And what is asked for (0.864): the limits until the check is finished,
+/* And what is asked for (0.865): the limits until the check is finished,
    so each use starts from none and ten again (15a, 16a); the topic for
    good, once it says more than the module's title. */
 const ASK_PREFIX = "arabic-trainer:improve-ask:";

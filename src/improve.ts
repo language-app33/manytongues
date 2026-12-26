@@ -7,7 +7,7 @@
  * material is used before anything new is made, changes to cards they have
  * are listed apart and never accepted for them, and a sentence with a blank
  * lists every sentence it makes, each with its own tick. Since 0.860 each
- * card is accepted, edited or rejected on its own. Since 0.864 the teacher
+ * card is accepted, edited or rejected on its own. Since 0.865 the teacher
  * says what the module is about and how much may be added, and what comes
  * back beyond that is set apart. See DECISIONS.md, "Improve".
  *
@@ -50,7 +50,7 @@ export const MAX_NOTE = 1000;
 /** The longest line on what a module is about. */
 export const MAX_TOPIC = 200;
 
-/** What the teacher asks for (0.864, the owner's 15a, 16a and 17a): the
+/** What the teacher asks for (0.865, the owner's 15a, 16a and 17a): the
     module's topic, and how many new words and cards may come in at most;
     null is no limit. */
 export interface Ask { topic: string; words: number | null; cards: number | null }
@@ -188,7 +188,7 @@ export function improveText(ctx: ImproveContext, quality: Quality, note = "", as
   const taught = own.filter((c) => knownIds.has(String(c.id)) && !isDialog(c) && !isSentence(c) && kindOf(c, lang) === "word");
   const taughtIds = new Set(taught.map((c) => String(c.id)));
   /* With no new words asked for, the other words are of no use to it, and
-     listing them invites them in (0.864). */
+     listing them invites them in (0.865). */
   const newWords = ask.words !== 0;
   const isWordCard = (c: Held) => !isDialog(c) && !isSentence(c) && kindOf(c, lang) === "word";
   const rest = own.filter((c) => !taughtIds.has(String(c.id)) && (newWords || !isWordCard(c)));
@@ -657,7 +657,7 @@ export function planFrom(items: Held[], ctx: ImproveContext, edits: Edits = {}):
     push({ kind: "add", id: String(card.id), words, ...(isWord(card) ? { isWord: true } : {}) });
   };
 
-  /* Out of this module only, and one by one (0.864, 19a). A word set's
+  /* Out of this module only, and one by one (0.865, 19a). A word set's
      cards come and go as the set. */
   const addRemove = (x: Held) => {
     const card = cardOf(x.card);
@@ -760,7 +760,7 @@ export function restAccepted(plan: Plan, said: Said, extra: Set<string> = new Se
 }
 
 /**
- * What the answer holds beyond what was asked for (0.864), by key: words
+ * What the answer holds beyond what was asked for (0.865), by key: words
  * past the limit on words, cards past the limit on cards, and any card
  * that uses a word so left over. In the answer's order, which the text asks
  * to be the most useful first. Only counted, never judged: whether a card

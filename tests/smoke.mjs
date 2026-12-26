@@ -2350,7 +2350,39 @@ if (/Build a session/.test(document.body.textContent)) {
     !!tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin") && !tileNamed(/^Thursday's verbs$/),
     [...document.querySelectorAll(".at-screen.training .at-savedtile")].map((t) => t.textContent).join("|") || "no tiles");
 
-  /* And off Home again. */
+  /* A press held on it on Home unpins it there (0.864). */
+  await leaveTraining();
+  const holdHome = async (/** @type {number} */ ms) => {
+    const go = homePin()[0]?.querySelector(".at-savedtilego");
+    const press = (/** @type {string} */ type) => {
+      const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5, button: 0 });
+      Object.defineProperty(e, "pointerType", { value: "touch" });
+      go?.dispatchEvent(e);
+    };
+    press("pointerdown");
+    await sleep(ms);
+    press("pointerup");
+    click(go);
+    await sleep(150);
+  };
+  await holdHome(650);
+  const held = [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
+  check("holding a pinned tile on Home offers to unpin it, and does not start it",
+    held.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Unpin from Home" &&
+      !document.querySelector(".at-instruction"),
+    held.map((b) => b.textContent).join("|") || "no panel");
+  click(held[0]);
+  await sleep(200);
+  check("and unpinning there takes it off Home", homePin().length === 0 && !document.querySelector(".at-savedsheet"),
+    homePin().map((t) => t.textContent).join("|"));
+  await toTraining();
+  check("and leaves it in Focused training", !!tileNamed(/^Friday's verbs$/) && !tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin"),
+    "the tile went, or kept its pin");
+  acts = await panelFor("Friday's verbs");
+  click(actNamed(acts, /^Pin to Home$/));
+  await sleep(200);
+
+  /* And off Home again, from its dots. */
   acts = await panelFor("Friday's verbs");
   click(actNamed(acts, /^Unpin from Home$/));
   await sleep(200);
@@ -13629,7 +13661,7 @@ const openPronounTables = async () => {
     box.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
   check("Improve is called just that", up().querySelector("h1, h2")?.textContent === "Improve", up().querySelector("h1, h2")?.textContent || "");
-  /* What is asked for (0.864): the topic from the title, no new words, ten cards. */
+  /* What is asked for (0.865): the topic from the title, no new words, ten cards. */
   const chosen = () => [...up().querySelectorAll(".at-seg.on")].map((b) => b.textContent).join(" ");
   check("it starts from the title, no new words and ten cards",
     /** @type {HTMLInputElement} */ (must(up().querySelector("#improve-topic"), "the topic box")).value === "Drinks" && chosen() === "None 10", chosen());
@@ -13712,7 +13744,7 @@ const openPronounTables = async () => {
   check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
     !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));
   /* With no new words asked for, what brings one in is set apart; and a
-     card to take out is only ever accepted by itself (0.864). */
+     card to take out is only ever accepted by itself (0.865). */
   check("a finished check puts the limits back", !localStorage.getItem("arabic-trainer:improve-ask:me:d"));
   answers = [""];
   r.render(React.createElement(ImproveScreen, {

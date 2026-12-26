@@ -1239,7 +1239,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   the list to be accepted, edited or rejected, and only what is accepted is
   saved, for review or published (0.860). The teacher says what the module is
   about and how many words and cards may come in; what is over is set apart,
-  and cards off the topic can be suggested for taking out (0.864). `src/improve.ts`, `src/improve-screen.tsx`; tests:
+  and cards off the topic can be suggested for taking out (0.865). `src/improve.ts`, `src/improve-screen.tsx`; tests:
   `tests/improve.test.mjs`; why: DECISIONS.md, "Improve, behind a hold on
   the Quality tab (0.857)". The App admin can switch it off for a space
   (0.858), under the space's Features.

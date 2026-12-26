@@ -50,6 +50,7 @@ import {
   DockContext,
   PlaceContext,
   PickSheet,
+  useHold,
   SheetAction,
   Stat,
   StickyFoot,
@@ -15407,9 +15408,7 @@ export default function ArabicTrainer() {
     setSetting("savedSessions", savedSessions.filter((x) => x.id !== id));
   }
 
-  /* On Home or off it (0.680). The limit is the menu's to keep: it greys
-     the line out once PIN_LIMIT are pinned, rather than this quietly
-     unpinning another. */
+  /* On Home or off it (0.680), as many as somebody likes (0.864). */
   function pinSession(id: string, on: boolean) {
     setSetting("savedSessions", savedSessions.map((x) => (x.id === id ? { ...x, pinned: on } : x)));
     const s = savedSessions.find((x) => x.id === id);
@@ -18967,8 +18966,8 @@ export default function ArabicTrainer() {
                   {/* The saved sessions pinned to Home (0.680), under
                       Practice: the rows of Focused training (0.804) with a
                       play mark for their dots, so pressing one starts it
-                      and that is all (the owner's 5a), and no heading over
-                      them (4a). Shown
+                      (the owner's 5a) and holding one offers to unpin it
+                      (0.864), and no heading over them (4a). Shown
                       whatever else Home leaves off, a prep's included (the
                       owner's 6a): they were put here on purpose. */}
                   {pinnedHere.length > 0 && (
@@ -18978,6 +18977,7 @@ export default function ArabicTrainer() {
                       items={shown}
                       settings={settings}
                       onStart={startSaved}
+                      onPin={pinSession}
                     />
                   )}
                   {/* The songs heard so far (0.846, the owner's 2a): one
@@ -21166,11 +21166,6 @@ function Climb({ items, settings, target = "learnt" }: { items: Item[]; settings
   );
 }
 
-/* How many saved sessions can be on Home at once (0.680, the owner's 3b):
-   two fill one row of tiles on a phone, and Home was cleared of clutter
-   not long before. */
-const PIN_LIMIT = 2;
-
 /* A saved session's row starts with a small ring of how much of its cards
    is learnt (0.800, the owner's 1a), drawn as Home's ring is so the two
    read as one measure. A Catch up has how many are due in its place, in
@@ -21240,8 +21235,10 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * since 0.680, the owner's 9c, where it was a menu hanging from the dots:
  * a phone's thumb reaches it, and a tile at the foot of the screen cannot
  * cut it off). A pinned one has a pin by its name there. On Home the same
- * tile has no dots (`onEdit` and the rest left out): changing what is on
- * Home is Focused training's to do.
+ * tile has no dots (`onEdit` and `onDelete` left out): a press held on it
+ * opens the same panel with the one thing to do from there, taking it off
+ * Home (0.864, the owner's ask). A panel rather than unpinning at once, so
+ * a hold by accident changes nothing.
  *
  * Except a Catch up, which carries how many of its cards are due instead
  * (0.604, the owner's 1a). Catch up only asks Cleared and Learnt cards, so
@@ -21257,11 +21254,11 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   items: Item[];
   settings: Settings;
   onStart: (session: SavedSession) => void;
-  /** With these three, each tile has its dots and its panel; without
-      them it is Home's: the tile alone. */
+  /** With these two, each tile has its dots and its panel; without them
+      it is Home's: the tile, and a hold on it to unpin it. */
   onEdit?: (session: SavedSession) => void;
   onDelete?: (id: string) => void;
-  onPin?: (id: string, on: boolean) => void;
+  onPin: (id: string, on: boolean) => void;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -21283,7 +21280,9 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
      before it is deleted. */
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
-  const menus = !!(onEdit && onDelete && onPin);
+  const menus = !!(onEdit && onDelete);
+  /* A mouse as well as a finger: on Home there are no dots to go to. */
+  const { holdProps, swallowed } = useHold<SavedSession>(setPanelFor, { enabled: !menus, mouse: true });
   /* A saved session's name, after a pin where it is on Home, and the line
      saying what it is: the same on a tile and a row. */
   const savedName = (s: SavedSession) => {
@@ -21308,7 +21307,6 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
       </span>
     );
   };
-  const pinnedCount = sessions.filter((x) => x.pinned).length;
 
   if (!tiles.length) return null;
   const open = panelFor ? tiles.find((t) => t.s.id === panelFor.id) : undefined;
@@ -21334,7 +21332,10 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
                 : `Start ${s.name}, ${pct}% learnt${menus && s.pinned ? ", pinned to Home" : ""}`
             }
             aria-describedby={`saved-${s.id}-line`}
-            onClick={() => onStart(s)}
+            {...holdProps(s)}
+            onClick={(e) => {
+              if (!swallowed(e)) onStart(s);
+            }}
           >
             <SavedRing due={due} pct={pct} />
             <span className="tx">
@@ -21392,21 +21393,16 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
                 label="Unpin from Home"
                 onClick={() => {
                   close();
-                  onPin!(panelFor.id, false);
+                  onPin(panelFor.id, false);
                 }}
               />
             ) : (
-              /* Greyed out once Home has its two, with the reason under
-                 it, rather than unpinning another behind the learner's
-                 back (the owner's 8a). */
               <SheetAction
                 icon="pin"
                 label="Pin to Home"
-                disabled={pinnedCount >= PIN_LIMIT}
-                note={pinnedCount >= PIN_LIMIT ? `Home has ${PIN_LIMIT} already. Unpin one first.` : undefined}
                 onClick={() => {
                   close();
-                  onPin!(panelFor.id, true);
+                  onPin(panelFor.id, true);
                 }}
               />
             )}
@@ -21417,6 +21413,22 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               onClick={() => {
                 close();
                 setAsking(panelFor);
+              }}
+            />
+          </div>
+        </PickSheet>
+      )}
+      {/* Home's, from a hold on the tile (0.864). */}
+      {!menus && panelFor && open && (
+        <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
+          <div className="at-sheetacts">
+            <SheetAction
+              icon="pinOff"
+              label="Unpin from Home"
+              note="It stays in Focused training"
+              onClick={() => {
+                close();
+                onPin(panelFor.id, false);
               }}
             />
           </div>
