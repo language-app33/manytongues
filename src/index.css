@@ -47,6 +47,11 @@ body {
   padding-top: max(env(safe-area-inset-top), var(--banner-h, 0px));
   overscroll-behavior-y: none;
 }
+/* What the top of the window is not ours to use (0.861): the installed app's
+   status bar, or the band across the top where that is taller. Whatever is
+   fixed or pinned to the top starts below it — the body's padding does not
+   reach those, and on an iPad the status bar takes every tap on it. */
+html { --top-clear: max(env(safe-area-inset-top, 0px), var(--banner-h, 0px)); }
 /* Stop iOS zooming when you focus a text field. */
 input,
 textarea,
@@ -525,7 +530,7 @@ button {
 .at-tab2.on > svg { color: var(--accent); }
 .at-tabcount { font-size:13px; letter-spacing:0; font-variant-numeric: tabular-nums; }
 
-.at-mode { position:fixed; top:calc(12px + var(--banner-h, 0px)); left:12px; }
+.at-mode { position:fixed; top:calc(12px + var(--top-clear, 0px)); left:12px; }
 /* The dialect-map mark: overlapping zones with no hard borders, the way
    a language actually spreads. It carries its own dark tile, so it reads
    the same in the light and dark themes. */
@@ -897,7 +902,7 @@ span.at-picture { display:flex; align-items:center; justify-content:center; colo
    enough apart made the editor look like two different screens
    stapled together.
    ------------------------------------------------------------------ */
-.at-screen.cardform { background: var(--surface); }
+.at-screen.cardform { background-color: var(--surface); }
 /* The first section brings its own room below the head; anything else that
    opens the screen — the offline line — keeps the body's. */
 .at-screen.cardform .at-screenbody { padding-top:0; }
@@ -1901,7 +1906,13 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .at-cver.stale b, .at-cver.stale i { color: var(--brass); }
 .at-cvernew { font-weight:800; }
+/* Its content starts below the status bar (0.861), with the bar's strip
+   painted as the heading under it is. */
 .at-screen { position:fixed; inset:0; top: var(--banner-h, 0px); z-index: var(--z-screen); background: var(--bg);
+  --strip: calc(var(--top-clear, 0px) - var(--banner-h, 0px));
+  padding-top: var(--strip);
+  background-image: linear-gradient(var(--surface), var(--surface));
+  background-size: 100% var(--strip); background-repeat: no-repeat;
   display:flex; flex-direction:column; }
 /* A screen opened to do one small thing and come straight back comes up
    from the foot of the window. 140ms is deliberately shorter than a screen
@@ -3112,7 +3123,7 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
    it (0.555): the app's mark on its left and a rule beneath, out to the
    gutters. Learning scrolls the window, under any banner; a space frame
    scrolls inside itself, already below the banner. */
-.at-pagetitle { position:sticky; top: var(--banner-h, 0px); z-index:5;
+.at-pagetitle { position:sticky; top: var(--top-clear, 0px); z-index:5;
   display:flex; align-items:center; gap:10px;
   margin:0 -16px 16px; padding:12px 16px;
   background: var(--surface);
@@ -3122,7 +3133,8 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
      Shadows, not a wider box, so nothing can scroll sideways; the clip
      keeps them to the bar's own height plus the 1px line beneath. */
   box-shadow: 0 0 0 100vmax var(--surface), 0 1px 0 100vmax var(--line);
-  clip-path: inset(0 -100vmax -1px); }
+  /* And up behind the status bar, so the page is not seen scrolling there. */
+  clip-path: inset(calc(-1 * var(--top-clear, 0px)) -100vmax -1px); }
 .at-screen .at-pagetitle { top:0; }
 .at-pagetitle .at-sectionhead, .at-section > .at-sectiontop > .at-eyebrow,
 .at-section > .at-sectiontop > .at-sectionhead { margin:0; }
@@ -4468,7 +4480,7 @@ p.at-pathhome { cursor:default; font-weight:700; }
 
 /* Try it as a student (0.787): a slim strip over the whole trial, held at
    the top as the question scrolls, saying what this is and how to stop. */
-.at-trialstrip { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px;
+.at-trialstrip { position:sticky; top: var(--top-clear, 0px); z-index:5; display:flex; align-items:center; gap:10px;
   margin:-6px 0 14px; padding:6px 6px 6px 12px; border-radius:999px;
   background: var(--tag-bg); border:1.5px solid var(--tag-line); }
 .at-trialstriptext { flex:1; min-width:0; font-family: var(--ui); font-size:13px; font-weight:700;

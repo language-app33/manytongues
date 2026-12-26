@@ -645,6 +645,9 @@ const fakeFetch = async (input, opts = {}) => {
       qualitySaves.push(body);
       const was = qualityCards.find((c) => c.id === (body.card || {}).id);
       const saved = { ...(was || {}), ...(body.card || {}), id: (body.card && body.card.id) || `kq-${qualitySaves.length}`, decks: body.decks || [] };
+      /* A picked line's links are its sentence's, as the server has it. */
+      if (saved.lines) saved.lines = saved.lines.map((/** @type {any} */ l) => (l.from
+        ? { ...l, uses: ((qualityCards.find((/** @type {any} */ c) => c.id === l.from) || {}).uses || []) } : l));
       qualityCards = qualityCards.filter((c) => c.id !== saved.id).concat([saved]);
       return json({ ok: true, card: saved, decks: [] });
     }
@@ -16567,6 +16570,11 @@ const openPronounTables = async () => {
     { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
+    /* A conversation whose line was picked from a sentence card of another
+       module (0.861): its link belongs to that sentence. */
+    sentence("kqsource", "معك كتب كمان", "you have books too", [], ["dx"]),
+    { id: "kqpicked", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
+      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب كمان", en: "you have books too", who: 1, from: "kqsource", uses: [] }] },
     /* A verb saved with its own word, the past "he", blank (0.815): it
        goes by the form that is written, never by nothing. */
     word("kqtalk", ["", "تحكي"], "verb", ["d1"], { name: "to talk" }),
@@ -16680,7 +16688,7 @@ const openPronounTables = async () => {
     .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
   const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
   check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
-    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses كتب:/.test((words() && must(words(), "words").textContent) || "") &&
+    !!btn(words(), /^Write a sentence$/) && /You already have 2 that use كتب:/.test((words() && must(words(), "words").textContent) || "") &&
       !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
     ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
   const bookBefore = bookLine();
@@ -16742,6 +16750,16 @@ const openPronounTables = async () => {
     JSON.stringify({ id: (yes.card || {}).id, touched: yes.touched, lines: yesLines.map((/** @type {any} */ l) => l.uses || []) }));
   await openFix("confirm");
   check("and the row goes", !spotOf(/^كتب كتير/), spots().map((x) => (x.textContent || "").trim()).join(" | "));
+  /* A line picked from a sentence card takes its links from that sentence
+     on every save, so Yes links the sentence, then saves the scene. */
+  const pickedAt = qualitySaves.length;
+  click(btn(spotOf(/^معك كتب/), /^Yes$/));
+  await sleep(900);
+  await openFix("confirm");
+  const pickedSaves = qualitySaves.slice(pickedAt).map((x) => (x.card || {}).id);
+  check("Yes on a line picked from a sentence card links that sentence, and the row goes",
+    pickedSaves.join() === "kqsource,kqpicked" && ((qualitySaves[pickedAt].card || {}).uses || []).includes("kqbook") && !spotOf(/^معك كتب/),
+    `${pickedSaves.join()} · ${spots().map((x) => (x.textContent || "").trim()).join(" | ")}`);
   /* The book had all it needs already, so that link added nothing; the
      verb has no sentence yet, and one does. */
   const scoreMid = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";

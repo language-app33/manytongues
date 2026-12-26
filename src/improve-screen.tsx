@@ -239,7 +239,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
   const settledTicks = useDeferredValue(ticked);
   const quality = useMemo(() => qualityAfter(resultOf(plan, settledTicks, ctx), ctx, earlier), [plan, settledTicks, ctx, earlier]);
   /* And were every card still to check accepted as well, the changes among
-     them: what there is left to gain (0.861). */
+     them: what there is left to gain (0.862). */
   const settledSaid = useDeferredValue(said);
   const couldBe = useMemo(() => {
     const all: Said = { ...settledSaid };
