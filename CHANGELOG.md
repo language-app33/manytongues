@@ -8,6 +8,133 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.863 — 26 December 2026
+
+**Improve's "Add and publish" publishes your own unpublished cards too.**
+
+For teachers:
+
+- A card you already had that is a draft or waiting for review is now
+  published along with the new ones when you accept it and press "Add and
+  publish". Before, it went into the unit but students still didn't see it.
+  "Add for review" leaves its status as it is.
+
+To check by hand: accept a draft of yours in Improve, press "Add and
+publish", and see that the card is published.
+
+## 0.862 — 26 December 2026
+
+**Improve shows how high the score could still go.**
+
+For teachers:
+
+- On "Check the cards", a smaller line under the score says what it would be
+  if you accepted every card still to check. It changes as you accept and
+  reject, and goes once every card is checked.
+
+To check by hand: on a phone, reject a card and see the smaller score drop.
+
+## 0.861 — 25 December 2026
+
+**Confirming a word works on lines picked from a sentence, and the space
+switcher can be tapped in the installed app on an iPad.**
+
+For teachers:
+
+- Fixed: on a module's Quality tab, **Yes** beside a word found in a
+  conversation or text did nothing when the line had been picked from a
+  sentence card. The buttons greyed for a moment and the row stayed. It now
+  confirms the word on that sentence, so it counts there and in every
+  conversation that uses it. The same goes for "It does" on In context, and
+  for adding a word that such a line was found to use.
+
+For everyone:
+
+- Fixed: with the app installed on an iPad, the top of each screen sat
+  under the iPad's status bar, which took the taps meant for the space
+  switcher and for Back. Screens now start below it.
+
+To check by hand: on an iPad, open the installed app and tap the space
+switcher, at the top of a page and after scrolling down it.
+
+## 0.860 — 25 December 2026
+
+**Improve: check the LLM's cards one by one, and accept, edit or reject each.**
+
+For teachers:
+
+- On "Check the cards", tap a card to open it in its place in the list: its
+  text, pronunciation and meaning, a conversation's lines, or the old and
+  new wording of a card of yours. Accept, Edit or Reject it there.
+- Tap any word a card practises to see that word's card in a sheet from the
+  bottom.
+- Nothing is accepted for you any more. A card you haven't decided on is not
+  added, and "Accept the other…" takes the rest at once, except changes to
+  your own cards, which you accept one by one.
+- Edit opens a short form with everything the LLM wrote. Saving it accepts
+  the card. Recordings, pictures and the rest are added later, from the card.
+- Rejecting a word that other proposed cards use lists them and asks:
+  reject them too, keep them, or cancel.
+- At the end, "Add for review" works as before, and "Add and publish" gives
+  the new cards to the module's students straight away.
+- If you leave partway, Improve offers to carry on where you stopped, on
+  the same device.
+- New sentences now arrive named by their meaning instead of "Untitled".
+
+To check by hand: on a phone, bring in a real answer, edit one card, reject
+a word, leave and come back, and publish.
+
+## 0.858 — 25 December 2026
+
+**Improve can be switched off for a space, and says "LLM", not "AI".**
+
+For App admins:
+
+- In Super admin, a space's page has an Improve switch under Features, beside
+  Personal sets. It is on until you switch it off, for that space alone.
+  While it is off, pressing and holding the Quality tab does nothing; the
+  Quality tab itself, its score and its suggestions stay.
+
+For teachers:
+
+- Improve now says "LLM" wherever it said "AI".
+
+To check by hand: switch Improve off for a space, reopen the app as one of
+its teachers, and hold a unit's Quality tab.
+
+## 0.857 — 25 December 2026
+
+**Improve: have an LLM write the cards that would raise a unit's score.**
+
+For teachers:
+
+- Press and hold the "Quality" tab of a unit or deck to open Improve. On a
+  computer, hold the mouse button down on it. A normal tap still opens the
+  Quality tab, and nothing on the tab says the rest is there.
+- Improve makes a text to give any LLM, to copy or to download as a file: the
+  unit's cards, what would raise its score, your other cards in the same
+  language, and instructions to use what you already have before writing
+  anything new. There is room for a note of your own, remembered on this
+  device. Nothing about your students is in it.
+- Paste the LLM's answer back and every card it proposes is listed with a
+  tick, along with the score now and the score they would give. Nothing is
+  saved until you press the button at the foot.
+- New cards come in as Ready for review, so students don't see them until
+  you publish them. A card of yours that is already published and is added
+  to the unit reaches its students straight away, and the screen says so.
+- A sentence with a blank lists every sentence it makes, each with its own
+  tick. Changes to cards you already have are listed apart and never ticked
+  for you.
+- The Quality tab now also shows on a unit with words only. It says "No
+  score yet" and what to add to get one.
+
+What it doesn't do: the LLM can't make recordings or pictures, which are the
+last points of a score, nor new verbs, which need their whole table.
+
+To check by hand: on a phone, hold the Quality tab and see Improve open
+without the phone's own menu; then give the text to a real LLM and paste its
+answer back.
+
 ## 0.856 — 21 December 2026
 
 **"Add a feminine form" on Attached pronouns, and wrong vowels caught.**
@@ -9030,7 +9157,7 @@ screen's header is narrow.
   list of cards instead of replacing it. A deck that was deleted and then
   put back has to be added to its courses again.
 - With the recordings left out the file is small and easy to read, so you
-  can give it to an AI and ask what cards to make next. It starts with a
+  can give it to an LLM and ask what cards to make next. It starts with a
   short note saying what is in it.
 - Trade-off: a teacher can't bring a file back in themselves; restoring
   still takes an administrator. Numbers and the clock are not part of a

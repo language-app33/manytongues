@@ -12178,3 +12178,112 @@ A mark with no letter under it (ـَك once its tatweel is dropped) is compared
 in a place of its own before the first letter, and only where the stored
 word has one there, so a stray mark ahead of an ordinary word stays
 forgiven.
+
+## Improve, behind a hold on the Quality tab (0.857)
+
+The owner asked for a text to give an LLM, so it writes the cards that raise
+a module's score as high as possible, reusing the teacher's material first.
+Settled on a decision page: the answer is pasted back and checked card by
+card with the score before and after (1a); it is hidden behind a hold on the
+Quality tab and called only "Improve" (2); copy and download (3a); one note,
+kept per module on the device (4a); changes to existing cards apart and
+never ticked (5a); sentences with blanks, each made sentence ticked on its
+own (6b); the Quality tab on a module with words only, saying "No score
+yet" rather than a low number (7a).
+
+**Its own small answer format, not the card file `imports.ts` reads.** A
+card record is long and unforgiving, and cannot say "put the card I have in
+this module" or "link this word", which are worth the most points. The
+answer is one JSON object to a line, so an answer cut short loses its last
+line and not everything, and prose round it is ignored. Cards are named by
+short codes made from their ids, the same on every export, so an answer
+pasted a week later still fits.
+
+**Links are checked, not trusted.** Most of the score is words linked to
+sentences, so a link is kept only where the word is really in the text, by
+the same reading the Quality tab uses. A word the teacher already has with
+the same meaning becomes their card. A link on a line picked from a sentence
+goes on the sentence, since the line is read from it at every save.
+
+**What it refuses**: new verbs and pronouns (whole tables), rewording a word,
+a blank, or a card that accepts several answers. Each is said under "Left
+out". A reworded sentence loses its recording, which says the old words, and
+the tick says so first.
+
+**The predicted score is the real one**: the ticked cards are run through
+`moduleQuality` as they would be saved. New cards are saved for review with
+their struck sentences recorded; linking or adding a card that exists leaves
+its status alone, as the Quality tab's own Add does. A save cut short keeps
+what went and carries on from there, so nothing is made twice.
+
+`useHold` in `src/shared.tsx` is the hold the lists already had, taken out
+so a tab can use it too. A mouse counts on the tab and not on a list, where
+a held button is somebody selecting text.
+
+## Improve is switched per space, on by default (0.858)
+
+The owner asked for an admin to be able to switch Improve off per space. It
+sits with Personal sets under the space's Features, written by
+`admin-update-org` (the App admin's alone) and read off `orgCard`. Unlike
+personal sets it is stored only as an exception: `improve` is on unless it
+is `false`, so no space lost what 0.857 had just given it, and an account
+card kept on a device from an older server reads as on. Nothing on the
+server is refused while off: Improve saves through the ordinary card
+actions, which a teacher may use anyway. Off, `Tabs` is given no `holds`,
+so a hold is a tap again. The "No score yet" tab of a words-only module
+stays, since it says something on its own.
+
+The owner also asked for "LLM" instead of "AI" everywhere.
+
+## Improve's cards are checked one by one (0.860)
+
+The owner's answers on the same decision page: a card opens in its place in
+the list (9c), with a word it practises opening in a bottom sheet; nothing
+is added until accepted (10a); a short edit form (11a); rejecting a word
+others use asks, with a way to cancel (12a); for review or published at the
+end (13a); a check left halfway is kept on the device (14a).
+
+**An edit rewrites the answer, not a card.** The form's fields are written
+over the answer's own item and the whole answer is planned again, so an
+edited card goes through the same checks as a pasted one, a conversation
+line picked from an edited sentence follows it, and there is one way a
+proposal becomes a card. Entries are keyed by kind and place in the answer,
+so what was decided survives an edit and a reload. What is kept is the
+answer, the decisions, the edits and what a cut-short save had sent: never
+the plan, which is worked out from the cards as they are now.
+
+**Published in the order that hides struck sentences.** A new card with a
+blank is saved for review, its struck sentences recorded, and only then
+published; the rest are saved and published in one request. A card the
+teacher already had kept its status either way until 0.863; since then an
+accepted one that is a draft or waiting for review is published with the
+rest (the owner's yes). One that is only linked, or fills a blank, keeps its
+status: accepting a link is not a say on the whole card.
+
+Once part of a save has gone, what was decided holds still, and only the
+button that was pressed stays, so one check is never half for review and
+half published.
+
+The smaller score under the large one (0.862, the owner's ask) counts every
+card still to check as accepted, changes to the teacher's own cards among
+them, though "Accept the other…" leaves those out: it says what is there to
+gain, not what that button does.
+
+## Links on picked lines, and the top of the window (0.861)
+
+A scene's line picked from a sentence card takes `uses` from that sentence
+(`PICKED_FIELDS` in `src/dialogs.ts`), and the server applies that on every
+save. Confirming a word on such a line wrote the link and lost it in the
+same request, with a message saying it had worked. `saveLinks` in
+`src/spaces.tsx` links the sentence first and then saves the scene; every
+place that links a word to a sentence goes through it. Making the link the
+line's own was the alternative, but the sentence would then say one thing
+and the line another. If the sentence is not this teacher's to change, the
+save now says so.
+
+The body's padding keeps the page clear of the status bar, but does not
+reach what is `position: fixed` or sticky, so every `.at-screen` began at
+0. Measured with a 32px inset imitated: the space switcher ran from 12 to
+52, half of it under the status bar. `--top-clear` is the one name for what
+the top of the window has taken (status bar or band), and those all use it.
+Not reproduced on a real iPad.

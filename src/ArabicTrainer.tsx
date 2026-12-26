@@ -20600,6 +20600,7 @@ export default function ArabicTrainer() {
               account={account}
               spaceName={shownSpace && shownSpace.name}
               setsOn={!!(shownSpace && typeof shownSpace === "object" && shownSpace.sets)}
+              improveOn={!(shownSpace && typeof shownSpace === "object" && (shownSpace as API.OrgCard).improve === false)}
               columnsOn={shownSpace && typeof shownSpace === "object" ? (shownSpace as API.OrgCard).columns : undefined}
               languages={LANGUAGES}
               settings={settings}

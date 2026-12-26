@@ -83,6 +83,23 @@ test("a space offers no personal sets until the App admin switches them on", asy
   assert.equal((await card()).sets, true);
 });
 
+/* Improve is the other way round (0.858): on until the App admin switches
+   it off, in that space alone. */
+test("a space has Improve until the App admin switches it off", async () => {
+  const card = async () => (await raw("/api/courses?action=whoami", { key: teacher.key })).json.user.org;
+  assert.equal((await card()).improve, true, "on by default");
+  assert.equal((await post("admin-update-org", teacher.key, { id: "main", improve: false })).status, 403, "a teacher cannot switch it");
+  const sets = (await card()).sets;
+  const off = await post("admin-update-org", owner.key, { id: "main", improve: false });
+  assert.equal(off.status, 200, off.text);
+  assert.equal((await card()).improve, false);
+  assert.equal((await card()).sets, sets, "and nothing else moves");
+  await post("admin-update-org", owner.key, { id: "main", name: "Main" });
+  assert.equal((await card()).improve, false, "nor does another change switch it back");
+  await post("admin-update-org", owner.key, { id: "main", improve: true });
+  assert.equal((await card()).improve, true);
+});
+
 test("a teacher saves a set on a deck, and a student of the course receives it", async () => {
   const r = await post("save-set", teacher.key, { deckId: family.id, set: SET });
   assert.equal(r.status, 200, r.text);

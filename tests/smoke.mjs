@@ -59,6 +59,7 @@ const out = await buildOnce(
     /* And the review screens, reached from a card's page and a toolbar
        button this walk does not press — driven on their own at the foot. */
     "review-sheet.tsx",
+    "improve-screen.tsx",
     /* And the recording screen, driven on its own at the foot (0.632). */
     "card-editor.tsx",
     /* And Hebrew's Endings screen, driven on its own at the foot (0.852). */
@@ -644,6 +645,9 @@ const fakeFetch = async (input, opts = {}) => {
       qualitySaves.push(body);
       const was = qualityCards.find((c) => c.id === (body.card || {}).id);
       const saved = { ...(was || {}), ...(body.card || {}), id: (body.card && body.card.id) || `kq-${qualitySaves.length}`, decks: body.decks || [] };
+      /* A picked line's links are its sentence's, as the server has it. */
+      if (saved.lines) saved.lines = saved.lines.map((/** @type {any} */ l) => (l.from
+        ? { ...l, uses: ((qualityCards.find((/** @type {any} */ c) => c.id === l.from) || {}).uses || []) } : l));
       qualityCards = qualityCards.filter((c) => c.id !== saved.id).concat([saved]);
       return json({ ok: true, card: saved, decks: [] });
     }
@@ -13584,6 +13588,145 @@ const openPronounTables = async () => {
   host.remove();
 }
 
+/* ---- Improve, the screen behind a hold on Quality (0.857) ----
+   Driven on its own, as the review screens are: an answer pasted in, its
+   cards ticked, and what the save is handed. */
+{
+  const { ImproveScreen } = await import(path.join(out, "improve-screen.js"));
+  const { codesOf, moduleCode } = await import(path.resolve("src/improve.ts"));
+  const { moduleQuality } = await import(path.resolve("src/module-quality.ts"));
+  const { LANGUAGES } = await import(path.resolve("src/languages.ts"));
+  const before = errors.length;
+  const lang = LANGUAGES["ar-PS"];
+  const card = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, /** @type {any} */ more = {}) => ({
+    id, lang: "ar-PS", category: "noun", uses: [], decks: ["d"], forms: [{ ar, lat: `${en}-say`, en, ask: true }], ...more,
+  });
+  const held = [card("w1", "قهوة", "coffee"), card("w2", "شاي", "tea"), card("s1", "قهوة", "a coffee", { sentence: true, category: "" })];
+  const own = [card("w3", "خبز", "bread", { decks: [], status: "draft" })];
+  const ctx = { lang, module: { id: "d", title: "Drinks" }, held, own, known: held, pool: held.concat(own), taughtBy: "deck", modulesOf: () => [] };
+  const { codeOf } = codesOf(held.concat(own));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const r = createRoot(host);
+  const saves = /** @type {any[]} */ ([]);
+  const said = /** @type {string[]} */ ([]);
+  let answers = ["The connection dropped.", ""];
+  r.render(React.createElement(ImproveScreen, {
+    ctx, earlier: [], quality: moduleQuality(held, { lang, pool: ctx.pool, known: held, taughtBy: "deck" }), scored: true, noteKey: "me:d",
+    onSave: async (/** @type {any} */ result, /** @type {any} */ _was, /** @type {Map<string, string>} */ done) => {
+      saves.push(result);
+      done.set("new:n1", "real");
+      return answers.shift() || "";
+    },
+    onDone: (/** @type {string} */ s) => said.push(s), onClose() {},
+  }));
+  await sleep(200);
+  const up = () => [...document.querySelectorAll(".at-screen")].pop() || host;
+  const buttonIn = (/** @type {RegExp} */ re) => [...up().querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
+  const type = (/** @type {string} */ id, /** @type {string} */ value) => {
+    const box = must(up().querySelector(id), id);
+    must(must(Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value"), "value").set, "setter").call(box, value);
+    box.dispatchEvent(new w.Event("input", { bubbles: true }));
+  };
+  check("Improve is called just that", up().querySelector("h1, h2")?.textContent === "Improve", up().querySelector("h1, h2")?.textContent || "");
+  type("#improve-note", "Beginners.");
+  await sleep(30);
+  check("its note is kept on this device", localStorage.getItem("arabic-trainer:improve:me:d") === "Beginners.");
+  type("#improve-answer", "Sorry, I can't.");
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(50);
+  check("an answer with no cards in it says so", /No cards could be read/.test(up().textContent || ""));
+  type("#improve-answer", [
+    { do: "answer", module: moduleCode("d") },
+    { do: "add", card: codeOf("w3") },
+    { do: "sentence", id: "n1", text: "قهوة وشاي", say: "x", meaning: "coffee and tea", words: [codeOf("w1"), codeOf("w2")] },
+    { do: "sentence", id: "n2", text: "{{drink}} وخبز", say: "{{drink}} x", meaning: "{{drink}} and bread", words: [codeOf("w3")], blanks: { drink: [codeOf("w1"), codeOf("w2")] }, makes: ["قهوة وخبز"] },
+    { do: "change", card: codeOf("s1"), meaning: "one coffee", why: "clearer" },
+  ].map((x) => JSON.stringify(x)).join("\n"));
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(200);
+  /* Each card opens in its place, and is accepted, edited or rejected
+     there (0.860). */
+  const cardsOf = () => [...up().querySelectorAll('[data-el="improve-card"]')];
+  const marks = () => cardsOf().map((c) => must(c.querySelector(".at-improvemark"), "its mark").textContent).join(" ");
+  const openCard = async (/** @type {number} */ i) => { click(cardsOf()[i].querySelector(".at-improverow")); await sleep(80); };
+  check("nothing is accepted to start with", marks() === "To check To check To check To check" && !!buttonIn(/^Add and publish$/)?.hasAttribute("disabled"), marks());
+  check("with the score before and after", /\d+ → \d+/.test(up().querySelector('[data-el="improve-score"]')?.textContent || ""));
+  const could = () => (up().querySelector('[data-el="improve-could"]')?.textContent || "");
+  const scoreNow = () => Number(/→ (\d+)/.exec(up().querySelector('[data-el="improve-score"]')?.textContent || "")?.[1]);
+  const atMost = Number(/→ (\d+) if you accept all 4 still to check/.exec(could())?.[1]);
+  check("and, smaller, the score were every card still to check accepted", atMost > scoreNow(), `${scoreNow()} now; ${could()}`);
+  await openCard(0);
+  check("a card opens in its place in the list", cardsOf().length === 4 && !!cardsOf()[0].querySelector(".at-improvebody"));
+  click(buttonIn(/^Reject$/));
+  await sleep(80);
+  check("a word others use asks before it is rejected", /1 card uses this word/.test(cardsOf()[0].textContent || ""), cardsOf()[0].textContent || "");
+  click(buttonIn(/^Cancel, don.t reject$/));
+  await sleep(80);
+  check("and Cancel leaves it as it was", marks().startsWith("To check") && !!buttonIn(/^Reject$/), marks());
+  await openCard(1);
+  click(up().querySelector(".at-improvebody .at-improveword"));
+  await sleep(150);
+  const sheet = document.querySelector(".at-sheet");
+  check("a word it practises opens in a sheet", /coffee/i.test((sheet && sheet.textContent) || ""), (sheet && sheet.textContent) || "no sheet");
+  click(sheet && sheet.querySelector('button[aria-label="Close"]'));
+  await sleep(80);
+  click(buttonIn(/^Edit$/));
+  await sleep(150);
+  const nameBox = /** @type {HTMLInputElement} */ (must(up().querySelector("#improve-name"), "the name box"));
+  check("Edit names a new sentence by its meaning", nameBox.value === "coffee and tea", nameBox.value);
+  must(must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "value").set, "setter").call(nameBox, "Two drinks");
+  nameBox.dispatchEvent(new w.Event("input", { bubbles: true }));
+  await sleep(50);
+  click(buttonIn(/^Save and accept$/));
+  await sleep(150);
+  check("and saving it accepts it", marks() === "To check Edited To check To check", marks());
+  click(buttonIn(/^Accept the other 2$/));
+  await sleep(150);
+  check("the rest are accepted at once, all but a change to a card", marks() === "Accepted Edited Accepted To check", marks());
+  check("the potential counts down to the one left", /if you accept the one still to check$/.test(could()), could());
+  check("and what was decided is kept on this device", /"ok"/.test(localStorage.getItem("arabic-trainer:improve-check:me:d") || ""));
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  check("adding with one still to check asks first", /1 card still to check/.test(document.body.textContent || "") && saves.length === 0);
+  click([...document.querySelectorAll(".at-modalback button")].find((b) => b.textContent === "Add anyway") || null);
+  await sleep(100);
+  check("a save cut short says so and holds what was decided", /The connection dropped/.test(up().textContent || "") && !buttonIn(/^Add and publish$/));
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  click([...document.querySelectorAll(".at-modalback button")].find((b) => b.textContent === "Add anyway") || null);
+  await sleep(100);
+  const last = saves[1] || {};
+  check("and pressed again it sends the same: two new cards, one made sentence struck, nothing changed",
+    saves.length === 2 && last.made.length === 2 && last.made[0].name === "Two drinks" && last.added.join() === "w3" && last.changed.length === 0 &&
+      last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
+  check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
+    !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));
+  /* The hold itself, and a tab whose space has Improve switched off (0.858). */
+  const { Tabs } = await import(path.join(out, "shared.js"));
+  const went = /** @type {string[]} */ ([]);
+  const tabs = async (/** @type {any} */ more) => {
+    r.render(React.createElement(Tabs, { tabs: [["cards", "Cards"], ["quality", "Quality"]], value: "cards", onChange: (/** @type {string} */ k) => went.push(`tab ${k}`), ...more }));
+    await sleep(50);
+    const quality = must([...host.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Quality"), "the Quality tab");
+    quality.dispatchEvent(new w.Event("pointerdown", { bubbles: true }));
+    await sleep(700);
+    quality.dispatchEvent(new w.Event("pointerup", { bubbles: true }));
+    click(quality);
+    await sleep(30);
+    return went.splice(0).join(", ");
+  };
+  const on = await tabs({ holds: "quality", onHold: (/** @type {string} */ k) => went.push(`held ${k}`) });
+  check("holding the Quality tab opens Improve and not the tab", on === "held quality", on);
+  const offSaid = await tabs({});
+  check("and with Improve off a hold is only a tap", offSaid === "tab quality", offSaid);
+  check("and nothing threw on Improve", errors.length === before, errors.slice(before, before + 3).join(" | "));
+  r.unmount();
+  host.remove();
+}
+
 /* ---- the language switch, in Teaching ----
    The switch Learning has, over what a teacher writes: a teacher with cards
    in two languages gets it above Teaching, and what it leaves off goes from
@@ -16427,6 +16570,11 @@ const openPronounTables = async () => {
     { id: "kqscene", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
       lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "كتب كتير", en: "many books", who: 1 }] },
     sentence("kqsaw", "شفت كتاب", "I saw a book", [], ["d1"]),
+    /* A conversation whose line was picked from a sentence card of another
+       module (0.861): its link belongs to that sentence. */
+    sentence("kqsource", "معك كتب كمان", "you have books too", [], ["dx"]),
+    { id: "kqpicked", owner: account.handle, lang: "ar-PS", rev: 1, updated: 1, decks: ["d1"], status: "published", speakers: ["A", "B"],
+      lines: [{ ar: "مرحبا", en: "hello", who: 0 }, { ar: "معك كتب كمان", en: "you have books too", who: 1, from: "kqsource", uses: [] }] },
     /* A verb saved with its own word, the past "he", blank (0.815): it
        goes by the form that is written, never by nothing. */
     word("kqtalk", ["", "تحكي"], "verb", ["d1"], { name: "to talk" }),
@@ -16540,7 +16688,7 @@ const openPronounTables = async () => {
     .find((x) => ((x.querySelector(".at-qrowmain b") || {}).textContent || "").trim() === "كتاب") || null : null);
   const bookLine = () => ((bookRow() && must(bookRow(), "book").querySelector(".at-qrowmain small")) || {}).textContent || "";
   check("a word short of sentences has Write a sentence, and the teacher's sentence that would count, with Add",
-    !!btn(words(), /^Write a sentence$/) && /You already have 1 that uses كتب:/.test((words() && must(words(), "words").textContent) || "") &&
+    !!btn(words(), /^Write a sentence$/) && /You already have 2 that use كتب:/.test((words() && must(words(), "words").textContent) || "") &&
       !!(words() && must(words(), "words").querySelector(".at-qready .at-qrow")) && /عندي كتب/.test(((words() && must(words(), "words").querySelector(".at-qready")) || {}).textContent || ""),
     ((words() && must(words(), "words").textContent) || "(no words suggestion)").slice(0, 200));
   const bookBefore = bookLine();
@@ -16602,6 +16750,16 @@ const openPronounTables = async () => {
     JSON.stringify({ id: (yes.card || {}).id, touched: yes.touched, lines: yesLines.map((/** @type {any} */ l) => l.uses || []) }));
   await openFix("confirm");
   check("and the row goes", !spotOf(/^كتب كتير/), spots().map((x) => (x.textContent || "").trim()).join(" | "));
+  /* A line picked from a sentence card takes its links from that sentence
+     on every save, so Yes links the sentence, then saves the scene. */
+  const pickedAt = qualitySaves.length;
+  click(btn(spotOf(/^معك كتب/), /^Yes$/));
+  await sleep(900);
+  await openFix("confirm");
+  const pickedSaves = qualitySaves.slice(pickedAt).map((x) => (x.card || {}).id);
+  check("Yes on a line picked from a sentence card links that sentence, and the row goes",
+    pickedSaves.join() === "kqsource,kqpicked" && ((qualitySaves[pickedAt].card || {}).uses || []).includes("kqbook") && !spotOf(/^معك كتب/),
+    `${pickedSaves.join()} · ${spots().map((x) => (x.textContent || "").trim()).join(" | ")}`);
   /* The book had all it needs already, so that link added nothing; the
      verb has no sentence yet, and one does. */
   const scoreMid = ((q() && must(q(), "quality").querySelector(".at-qualityscore b")) || {}).textContent || "";
