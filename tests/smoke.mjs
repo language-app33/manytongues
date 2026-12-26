@@ -13629,6 +13629,13 @@ const openPronounTables = async () => {
     box.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
   check("Improve is called just that", up().querySelector("h1, h2")?.textContent === "Improve", up().querySelector("h1, h2")?.textContent || "");
+  /* What is asked for (0.864): the topic from the title, no new words, ten cards. */
+  const chosen = () => [...up().querySelectorAll(".at-seg.on")].map((b) => b.textContent).join(" ");
+  check("it starts from the title, no new words and ten cards",
+    /** @type {HTMLInputElement} */ (must(up().querySelector("#improve-topic"), "the topic box")).value === "Drinks" && chosen() === "None 10", chosen());
+  click(buttonIn(/^Up to 3$/));
+  await sleep(30);
+  check("and another limit can be chosen, and is kept", chosen() === "Up to 3 10" && /"words":3/.test(localStorage.getItem("arabic-trainer:improve-ask:me:d") || ""), chosen());
   type("#improve-note", "Beginners.");
   await sleep(30);
   check("its note is kept on this device", localStorage.getItem("arabic-trainer:improve:me:d") === "Beginners.");
@@ -13704,6 +13711,38 @@ const openPronounTables = async () => {
       last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
   check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
     !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));
+  /* With no new words asked for, what brings one in is set apart; and a
+     card to take out is only ever accepted by itself (0.864). */
+  check("a finished check puts the limits back", !localStorage.getItem("arabic-trainer:improve-ask:me:d"));
+  answers = [""];
+  r.render(React.createElement(ImproveScreen, {
+    key: "again", ctx, earlier: [], quality: moduleQuality(held, { lang, pool: ctx.pool, known: held, taughtBy: "deck" }), scored: true, noteKey: "me:d",
+    onSave: async (/** @type {any} */ result) => { saves.push(result); return ""; },
+    onDone: (/** @type {string} */ s) => said.push(s), onClose() {},
+  }));
+  await sleep(150);
+  type("#improve-answer", [
+    { do: "answer", module: moduleCode("d") },
+    { do: "add", card: codeOf("w3") },
+    { do: "sentence", id: "n1", text: "قهوة وشاي", say: "x", meaning: "coffee and tea", words: [codeOf("w1"), codeOf("w2")] },
+    { do: "remove", card: codeOf("w2"), why: "not about coffee" },
+  ].map((x) => JSON.stringify(x)).join("\n"));
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(150);
+  check("what is more than was asked for is set apart", /More than you asked for · 1/.test(up().textContent || "") && /0 of 2 checked/.test(up().textContent || ""), (up().textContent || "").slice(0, 300));
+  click(buttonIn(/^Accept all 1$/));
+  await sleep(100);
+  check("and neither it nor a card to take out is accepted with the rest", marks() === "Accepted To check To check", marks());
+  await openCard(1);
+  check("a card to take out says why, and can't be edited", /not about coffee/.test(cardsOf()[1].textContent || "") && !buttonIn(/^Edit$/));
+  click(buttonIn(/^Accept$/));
+  await sleep(100);
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  const cut = saves[2] || {};
+  check("accepted, it leaves the module and nothing else does", saves.length === 3 && cut.removed.join() === "w2" && cut.added.length === 0 && cut.touched[0].decks.length === 0, JSON.stringify(cut).slice(0, 300));
+  check("and that is said", /1 card taken out of this module\.$/.test(said[1] || ""), said[1]);
   /* The hold itself, and a tab whose space has Improve switched off (0.858). */
   const { Tabs } = await import(path.join(out, "shared.js"));
   const went = /** @type {string[]} */ ([]);

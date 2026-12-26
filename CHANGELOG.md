@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.864 — 26 December 2026
+
+**Improve keeps a small module small, and on its topic.**
+
+For teachers:
+
+- Improve now asks what the module is about. It starts with the module's
+  title; write a line of your own where the title says little. The LLM is
+  told that keeping to it matters more than the score.
+- You choose how many new words it may bring in: none, up to 3, or up to 10.
+  It starts at none each time. With none, a sentence that uses a word your
+  students haven't learnt gets a suggested rewording instead.
+- You choose how many cards it may add: 5, 10, 20 or no limit, starting at
+  10. Use Improve again for the next ones.
+- If the LLM sends more than that, the extra cards are listed apart at the
+  end. "Accept the other…" leaves them alone, and so does the possible score.
+- Improve can also suggest cards to take out of a module that has grown too
+  broad. You accept each one yourself, and nothing is deleted: the card
+  stays in your material.
+
+Trade-off: a module with many words now takes a few rounds to reach a high
+score.
+
+To check by hand: with a real LLM, use Improve on a small module and see
+that it stays on its topic; then on one that is too broad, and see what it
+suggests taking out.
+
 ## 0.863 — 26 December 2026
 
 **Improve's "Add and publish" publishes your own unpublished cards too.**

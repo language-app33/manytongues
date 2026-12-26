@@ -12269,6 +12269,35 @@ card still to check as accepted, changes to the teacher's own cards among
 them, though "Accept the other…" leaves those out: it says what is there to
 gain, not what that button does.
 
+## Improve asks for less, and on one topic (0.864)
+
+The owner found that Improve made a small, themed module broad. The text
+told the LLM to raise the score as high as it could and never to stop, set
+no limit, and named no topic; and every new word asks for three sentences,
+which bring in more words. The owner's answers (15a to 19a on the decision
+page): new words chosen each time, starting at none; cards chosen, starting
+at ten; the topic in a line that starts as the title; what is over the
+limits set apart; and cards to take out suggested, each accepted by itself.
+
+**The app counts, and does not judge.** `extrasOf` takes the answer in its
+own order and sets apart words past the limit, cards past the limit, and
+any card that uses a word so set apart. Whether a card is on the topic it
+cannot know, and says nothing about.
+
+**With no new words, the text leaves the other words out.** They were its
+longest list and an invitation. Words taught by earlier units stay, since a
+sentence may use them without their joining the module.
+
+**The limits last until the check is finished.** The app may be reloaded
+between copying the text and pasting the answer, so they are kept on the
+device, and put back to none and ten once the cards are in. A check left
+halfway before this release has no limits.
+
+**A card taken out stops counting as taught,** unless another module that
+counts here holds it too (`elsewhere`), so the score shown is the one the
+module will have. A word set's cards are never offered: they come and go as
+the set.
+
 ## Links on picked lines, and the top of the window (0.861)
 
 A scene's line picked from a sentence card takes `uses` from that sentence
