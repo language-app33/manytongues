@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.864 — 26 December 2026
+
+**Pin as many saved sessions to Home as you like, and unpin them there.**
+
+- The limit of two pinned sessions is gone. Each takes a row on Home, under
+  Practice, newest first.
+- **Hold a pinned session on Home** to open a panel with **Unpin from
+  Home**. The session itself stays in Focused training. A short press still
+  starts it.
+- The trade-off: many pinned sessions make Home longer, and what is under
+  them moves down.
+
+To check by hand, on a phone: pin three or more, hold one on Home until the
+panel opens, let go, and see that the session does not start. Then unpin it.
+
 ## 0.863 — 26 December 2026
 
 **Improve's "Add and publish" publishes your own unpublished cards too.**

@@ -2973,6 +2973,9 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
   color: var(--jade); background: color-mix(in srgb, var(--jade) 14%, transparent); }
 /* On Home, under Practice. */
 .at-homepins { margin-top:12px; }
+/* A hold on one opens its panel (0.864): the phone's own menu and text
+   selection would come up over it. */
+.at-savedtile.bare .at-savedtilego { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 /* A panel of things to do (0.680, see SheetAction): one row each, drawn
    like a row of "Where you are" — a rounded outline, its icon in a round
    well, its name in bold — with a line under the name where it cannot be

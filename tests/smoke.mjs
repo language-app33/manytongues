@@ -2350,7 +2350,39 @@ if (/Build a session/.test(document.body.textContent)) {
     !!tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin") && !tileNamed(/^Thursday's verbs$/),
     [...document.querySelectorAll(".at-screen.training .at-savedtile")].map((t) => t.textContent).join("|") || "no tiles");
 
-  /* And off Home again. */
+  /* A press held on it on Home unpins it there (0.864). */
+  await leaveTraining();
+  const holdHome = async (/** @type {number} */ ms) => {
+    const go = homePin()[0]?.querySelector(".at-savedtilego");
+    const press = (/** @type {string} */ type) => {
+      const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5, button: 0 });
+      Object.defineProperty(e, "pointerType", { value: "touch" });
+      go?.dispatchEvent(e);
+    };
+    press("pointerdown");
+    await sleep(ms);
+    press("pointerup");
+    click(go);
+    await sleep(150);
+  };
+  await holdHome(650);
+  const held = [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
+  check("holding a pinned tile on Home offers to unpin it, and does not start it",
+    held.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Unpin from Home" &&
+      !document.querySelector(".at-instruction"),
+    held.map((b) => b.textContent).join("|") || "no panel");
+  click(held[0]);
+  await sleep(200);
+  check("and unpinning there takes it off Home", homePin().length === 0 && !document.querySelector(".at-savedsheet"),
+    homePin().map((t) => t.textContent).join("|"));
+  await toTraining();
+  check("and leaves it in Focused training", !!tileNamed(/^Friday's verbs$/) && !tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin"),
+    "the tile went, or kept its pin");
+  acts = await panelFor("Friday's verbs");
+  click(actNamed(acts, /^Pin to Home$/));
+  await sleep(200);
+
+  /* And off Home again, from its dots. */
   acts = await panelFor("Friday's verbs");
   click(actNamed(acts, /^Unpin from Home$/));
   await sleep(200);

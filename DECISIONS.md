@@ -12287,3 +12287,13 @@ reach what is `position: fixed` or sticky, so every `.at-screen` began at
 52, half of it under the status bar. `--top-clear` is the one name for what
 the top of the window has taken (status bar or band), and those all use it.
 Not reproduced on a real iPad.
+
+## Any number of pinned sessions, and a hold to unpin (0.864)
+
+`PIN_LIMIT` (two, 0.680) went at the owner's ask: two filled one row when
+they were tiles two abreast, and since 0.804 each is a row of its own. Home
+scrolls. A hold on a pinned row opens the sheet the dots open on Focused
+training, with Unpin alone in it, rather than unpinning on the spot: a hold
+happens by accident, and there is no undo on Home. Start is the tap, and
+Edit and Delete stay on Focused training. The hold is `useHold`, as on the
+Quality tab.
