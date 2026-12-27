@@ -177,7 +177,7 @@ test("a card with two names is met as both, one at a time", () => {
   assert.equal(at(3), "Raphael", "and round again");
   assert.equal(at(-2), "Sarah", "however the count arrives");
 
-  /* Two holes turn like an odometer rather than in lockstep: with two
+  /* Two holes both turn each time (0.869), but not in lockstep: with two
      variables of two values each, sharing an index would only ever show two
      of the four sentences the card can make. */
   const pair = {
@@ -188,8 +188,22 @@ test("a card with two names is met as both, one at a time", () => {
     const took = valuesForTurn(["who", "what"], pair, n) || {};
     return `${(took.who || {}).en} ${(took.what || {}).en}`;
   });
-  assert.deepEqual(seen, ["Ann tea", "Ben tea", "Ann milk", "Ben milk"]);
+  assert.deepEqual(seen, ["Ann tea", "Ben milk", "Ann milk", "Ben tea"]);
   assert.equal(new Set(seen).size, 4, "every combination before any repeat");
+
+  /* However many holes, of whatever sizes. */
+  for (const sizes of [[4, 3], [3, 3], [6, 4], [2, 2, 2], [3, 4, 6], [5, 1, 2], [1, 3]]) {
+    const slots = sizes.map((_, i) => `s${i}`);
+    const lists = Object.fromEntries(sizes.map((n, i) => [`s${i}`, Array.from({ length: n }, (_, v) => valueOf(value(`${i}-${v}`, `${i}-${v}`)))]));
+    const all = sizes.reduce((a, b) => a * b, 1);
+    const walk = Array.from({ length: all * 2 }, (_, n) => slots.map((s) => (valuesForTurn(slots, lists, n) || {})[s].en));
+    assert.equal(new Set(walk.slice(0, all).map(String)).size, all, `${sizes}: every combination before any repeat`);
+    assert.deepEqual(walk.slice(all), walk.slice(0, all), `${sizes}: and round again`);
+  }
+  const foods = { food: ["bread", "coffee", "tea", "cheese"].map((w) => valueOf(value(w, w))), quality: ["good", "dear", "new"].map((w) => valueOf(value(w, w))) };
+  const first = [0, 1, 2, 3].map((n) => valuesForTurn(["food", "quality"], foods, n) || {});
+  assert.equal(new Set(first.map((t) => t.food.en)).size, 4);
+  assert.equal(new Set(first.map((t) => t.quality.en)).size, 3, "both change from the start");
 
   /* Nothing at all where a hole has nothing to put in it. */
   assert.equal(valuesForTurn(["name"], { name: [] }, 0), null);

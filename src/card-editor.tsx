@@ -47,7 +47,7 @@ import {
   untoldMeanings,
   hasMarks,
   hasArticle,
-  plainWordOf,
+  plainWordOf, agreementOf,
 } from "./languages.ts";
 import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
@@ -10207,7 +10207,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
                 </>
               );
             })()}
-            <Help>One card, met as a sentence for every word that fills it.</Help>
+            <Help>One card, met as a sentence for every word that fills it. {locked ? null : <BlanksGuide lang={lang} />}</Help>
           </>
         )}
 
@@ -11212,6 +11212,34 @@ function NounEditor({ word, lang, allCards, selfId }: {
 }
 
 /*
+ * What a blank does to a card, for the teacher writing one (0.869, 21a):
+ * a link, and the sheet it opens. The points are the practice's own rules,
+ * so a change to one of those changes what is said here.
+ */
+export function BlanksGuide({ lang }: { lang: Lang }) {
+  const [open, setOpen] = useState(false);
+  const agrees = categoriesOf(lang).some((c) => agreementOf(lang, c.id));
+  const points: [string, string][] = [
+    ["One card, many sentences.", "4 foods and 3 describing words make 12."],
+    ["One progress for them all.", "Each right answer brings a different sentence, with every blank changed. Students usually meet about 4 before the card counts as learnt, and the rest in reviews."],
+    ["About 6 is a good size.", "For example 3 words in one blank and 2 in the other. To practise more, make a second card."],
+    ["You approve each sentence.", "Students never see one you haven\u2019t approved."],
+    ["Words come first.", "A word goes in a blank only once a student has practised it by itself."],
+    ...(agrees ? [["Gender and number match by themselves,", "if they are filled in on the words\u2019 own cards."] as [string, string]] : []),
+  ];
+  return (
+    <>
+      <button type="button" className="at-linkbtn" data-el="blanks-guide" onClick={() => setOpen(true)}>How blanks work ›</button>
+      {open ? (
+        <PickSheet title="How blanks work" onClose={() => setOpen(false)}>
+          {points.map(([head, text]) => <Help key={head} className="at-mt3"><b>{head}</b> {text}</Help>)}
+        </PickSheet>
+      ) : null}
+    </>
+  );
+}
+
+/*
  * A sentence: what it says, and the blanks other cards fill in it.
  *
  * "{{noun}} is heavy" is a sentence somebody can say about anything heavy,
@@ -11295,6 +11323,16 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
           blanks={wiring}
         />
       ))}
+      {!locked && word.holes.length > 1 ? (
+        <Notice>
+          {/* One run of text: the notice lays its children side by side. */}
+          <span>
+          <b>{word.combos ? `${plural(word.holes.length, "blank")} · ${plural(word.combos, "sentence")}, one progress.` : `${plural(word.holes.length, "blank")}, one progress.`}</b>{" "}
+          {word.combos > 4 ? "Students usually meet about 4 before it\u2019s learnt. " : ""}
+          <BlanksGuide lang={lang} />
+          </span>
+        </Notice>
+      ) : null}
       {changing && (
         <BlankScreen
           lang={lang}

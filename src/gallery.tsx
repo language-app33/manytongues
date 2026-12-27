@@ -244,6 +244,7 @@ const PLACES: Record<string, [string, string]> = {
   BlanksBlock: [TEACH, "Editing a card · the In sentences tab (Blanks on a sentence): its groups, its exact name, a sentence's blanks"],
   BlankChip: [TEACH, "Editing a card · one blank, and the words that fill it"],
   BlankBar: [TEACH, "Editing a card · putting a blank into a field"],
+  BlanksGuide: [TEACH, "Editing a card \u00b7 how blanks work, under a sentence with two of them"],
   BlankScreen: [TEACH, "Editing a card · choosing which blank to put in"],
   RangeTicks: [TEACH, "Editing a card · choosing which number ranges a blank covers"],
   IdBox: [TEACH, "Editing a card · the ID it answers to"],

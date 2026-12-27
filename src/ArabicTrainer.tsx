@@ -9364,7 +9364,7 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
     note(c, { freq: 190, to: 140, at: 0.15, dur: 0.26, type: "triangle", peak: 0.062 });
   },
   /* A tile in a matching grid picked up, put against its other half, or
-     freed, and a form put beside its person or taken back (0.869). The lightest thing here, because a grid of five is ten of
+     freed, and a form put beside its person or taken back (0.870). The lightest thing here, because a grid of five is ten of
      these in a row: a soft tap that says the tile heard you, and nothing
      about whether the pair is right — the grid is only marked once it is
      checked. Triangle rather than sine so it is not lost the way a lone

@@ -339,3 +339,41 @@ test("a word set's card is not taken out alone", () => {
   assert.equal(p.entries.length, 0);
   assert.match(p.problems[0], /part of a word set/);
 });
+
+test("sentences with two blanks are asked for first, small, and with agreement left to the app", () => {
+  const text = improveText(ctx(), quality());
+  assert.match(text, /Prefer sentences with blanks/);
+  assert.match(text, /about 6 sentences and never more than 12/);
+  assert.match(text, /a word of kind adjective/);
+  assert.match(text, /"gender":"feminine"/);
+  const vi = LANGUAGES.vi;
+  const c = { ...ctx({ held: [], own: [], known: [], pool: [] }), lang: vi };
+  const plain = improveText(c, moduleQuality([], { lang: vi, pool: [], known: [], taughtBy: "deck" }));
+  assert.match(plain, /Prefer sentences with blanks/);
+  assert.doesNotMatch(plain, /Agreement is done for you|"gender":"feminine"/);
+});
+
+/** @param {string} id @param {string} m @param {string} f @param {string} en @returns {any} */
+const agreeing = (id, m, f, en) => ({
+  id, lang: "ar-PS", category: "adjective", uses: [], decks: [M],
+  forms: [{ id, ar: m, lat: en, en, ask: true }, { id: `${id}-f`, ar: f, lat: en, en, ask: true, row: "agreement", col: "feminine" }],
+});
+
+test("two blanks agree, and a gender nobody wrote can be suggested", () => {
+  const bread2 = { ...bread, decks: [M], forms: [{ ...bread.forms[0], gender: "masculine", number: "singular", human: "thing" }] };
+  const bare = { ...coffee, forms: [{ ...coffee.forms[0], number: "singular", human: "thing" }] };
+  const good = agreeing("w-good", "طيب", "طيبة", "good");
+  const c = ctx({ held: [bread2, bare, good], own: [], known: [], pool: [bread2, bare, good] });
+  const code = codesOf(c.held).codeOf;
+  const two = { do: "sentence", id: "n1", text: "{{food}} {{quality}}", say: "{{food}} {{quality}}", meaning: "{{food}} is {{quality}}", blanks: { food: [code("w-bread"), code("w-coffee")], quality: [code("w-good")] }, makes: ["خبز طيب", "قهوة طيبة"] };
+  const said = (/** @type {any} */ cx) => (planFrom([two], cx).entries[0].makes || []).map((m) => m.ar);
+  assert.deepEqual(said(c), ["خبز طيب"], "a noun with no gender makes none");
+  const p = planFrom([{ do: "change", card: code("w-coffee"), gender: "feminine" }, { do: "change", card: code("w-bread"), gender: "feminine" }], c);
+  assert.equal(p.entries.length, 1, "one already written is never changed");
+  assert.deepEqual(restAccepted(p, {}), {}, "and it is accepted by itself");
+  const [changed] = resultOf(p, new Set([p.entries[0].key]), c).changed;
+  assert.equal(changed.forms[0].gender, "feminine");
+  assert.equal(changed.forms[0].ar, "قهوة");
+  const held2 = [bread2, changed, good];
+  assert.deepEqual(said({ ...c, held: held2, pool: held2 }), ["خبز طيب", "قهوة طيبة"]);
+});

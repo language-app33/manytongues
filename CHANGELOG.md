@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.869 — 27 December 2026
+## 0.870 — 27 December 2026
 
 **Tapping forms in "Put each form beside its person" makes the soft tap
 sound of the matching exercises.** It sounds when you place a form, take one
@@ -16,6 +16,35 @@ back, or choose another place, and says nothing about whether it is right.
 It follows your sound setting, and is silent on Off.
 
 To check by hand: on a phone, place and take back a few forms with sound on.
+
+## 0.869 — 27 December 2026
+
+**Sentences with two blanks do more: every blank changes each time, and
+Improve asks for them first.**
+
+For learners:
+
+- In a sentence with two or more blanks, all the blanks change from one
+  time to the next. Before, only the first did, so "The bread is good" was
+  followed by three more good things before anything was expensive. Every
+  sentence is still met before one comes back. Progress stays as it is, and
+  sentences with one blank, conversations and texts are unchanged.
+
+For teachers:
+
+- Improve asks the LLM for sentences with two blanks first, about 6
+  sentences a card, then one blank, then a few ordinary sentences. It says
+  that gender and number match by themselves, so each word is listed once.
+- Improve can suggest the gender of a noun that has none. Like every change
+  to a card you have, it waits for you to accept it.
+- Under a sentence with two or more blanks, the Content tab says how many
+  sentences it makes and that they share one progress. "How blanks work"
+  opens the rest; it is on the Blanks tab too.
+
+The trade-off: a learner partway through a card with two blanks may meet
+one sentence a second time sooner than before, because the order is new.
+
+To check by hand: a real LLM's answer to the new text.
 
 ## 0.868 — 27 December 2026
 
