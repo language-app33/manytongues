@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { after, codesOf, improveText, moduleCode, planFrom, qualityAfter, readAnswer, resultOf, restAccepted, settled, ticksOf, usersOf, wordsFound } from "../src/improve.ts";
+import { after, codesOf, extrasOf, FIRST_ASK, improveText, moduleCode, planFrom, qualityAfter, readAnswer, resultOf, restAccepted, settled, ticksOf, usersOf, wordsFound } from "../src/improve.ts";
 import { moduleQuality } from "../src/module-quality.ts";
 import { LANGUAGES } from "../src/languages.ts";
 
@@ -45,7 +45,7 @@ const all = (items, c = ctx()) => {
 const quality = (/** @type {any} */ c = ctx()) => moduleQuality(c.held, { lang: ar, pool: c.pool, known: c.known, own: c.own, pending: true, taughtBy: "deck" });
 
 test("the text holds the module, the score, the other material and the instructions", () => {
-  const text = improveText(ctx(), quality(), "Beginners.");
+  const text = improveText(ctx(), quality(), "Beginners.", { ...FIRST_ASK, words: 3 });
   for (const c of held.concat(own)) assert.ok(text.includes(codeOf(c.id)), c.id);
   assert.match(text, /Reuse before you create/);
   assert.match(text, /Score now: \d+ out of 100/);
@@ -274,4 +274,68 @@ test("a rejected word knows which cards use it", () => {
 test("the words offered in an edit are those in the text", () => {
   assert.deepEqual(wordsFound("السوق كبير", held.concat(own), ar).map((c) => c.id), ["w-market", "w-big"]);
   assert.deepEqual(wordsFound("{{drink}}", held, ar), []);
+});
+
+test("the text says what the module is about, and how much may be added", () => {
+  const text = improveText(ctx(), quality());
+  assert.match(text, /This module is about: "At the market"/, "its title, until the teacher says more");
+  assert.match(text, /Add 10 cards at most/);
+  assert.match(text, /Bring no new words into this module/);
+  assert.doesNotMatch(text, /"do":"word"|as high as you can|undefined/);
+  assert.ok(!text.includes(codeOf("w-bread")), "a word it may not add is not offered");
+  assert.ok(text.includes(codeOf("s-bigmarket")), "a sentence it may add is");
+  const more = improveText(ctx(), quality(), "", { topic: "Buying drinks", words: 3, cards: null });
+  assert.match(more, /This module is about: "Buying drinks"/);
+  assert.match(more, /3 new words at most/);
+  assert.match(more, /"do":"word"/);
+  assert.doesNotMatch(more, /cards at most/);
+});
+
+test("what is past the limits is set apart, with the cards that use it", () => {
+  const p = plan([near2, nearToday,
+    { do: "sentence", id: "n3", text: "قهوة وشاي", meaning: "coffee and tea", words: [codeOf("w-coffee"), codeOf("w-tea")] },
+    { do: "add", card: codeOf("s-bigmarket"), words: [codeOf("w-market")] },
+    { do: "add", card: codeOf("w-bread") },
+    { do: "link", sentence: codeOf("s-near"), words: [codeOf("w-market")] }]);
+  const over = (/** @type {number | null} */ words, /** @type {number | null} */ cards) => {
+    const extra = extrasOf(p, { topic: "", words, cards });
+    return p.entries.map((e, i) => (extra.has(e.key) ? i : -1)).filter((i) => i >= 0);
+  };
+  assert.deepEqual(over(null, null), []);
+  assert.deepEqual(over(0, null), [0, 1, 4], "both words, and the sentence that needs one");
+  assert.deepEqual(over(1, null), [4]);
+  assert.deepEqual(over(0, 1), [0, 1, 3, 4], "the first card that fits is kept, and a link is never counted");
+  assert.deepEqual(over(null, 2), [2, 3, 4]);
+  const extra = extrasOf(p, FIRST_ASK);
+  const said = restAccepted(p, {}, extra);
+  assert.deepEqual(p.entries.map((e) => said[e.key]), [undefined, undefined, "ok", "ok", undefined, "ok"]);
+});
+
+test("a word named after the sentence that uses it still takes it along", () => {
+  const p = plan([{ do: "sentence", id: "n1", text: "خبز وشاي", meaning: "bread and tea", words: [codeOf("w-bread"), codeOf("w-tea")] }, { do: "add", card: codeOf("w-bread") }]);
+  assert.equal(extrasOf(p, { topic: "", words: null, cards: 1 }).size, 2);
+});
+
+test("a card is taken out of the module only by itself, and is no longer taught here", () => {
+  const items = [{ do: "remove", card: codeOf("w-tea"), why: "not about the market" }, { do: "remove", card: codeOf("w-tea") }, { do: "remove", card: codeOf("w-bread") }];
+  const p = plan(items);
+  assert.deepEqual(p.entries.map((e) => [e.kind, e.why]), [["remove", "not about the market"]]);
+  assert.match(p.problems[0], /isn't in this module/);
+  assert.deepEqual(restAccepted(p, {}), {});
+  const r = resultOf(p, new Set([p.entries[0].key]), ctx());
+  assert.deepEqual(r.removed, ["w-tea"]);
+  assert.deepEqual(r.touched.map((c) => c.decks), [[]]);
+  assert.deepEqual(tea.decks, [M], "the teacher's card itself is untouched");
+  const gone = after(r, ctx());
+  assert.ok(!gone.held.some((c) => c.id === "w-tea") && !gone.known.some((c) => c.id === "w-tea"));
+  const kept = after(r, ctx({ elsewhere: new Set(["w-tea"]) }));
+  assert.ok(!kept.held.some((c) => c.id === "w-tea") && kept.known.some((c) => c.id === "w-tea"), "taught by another module still");
+});
+
+test("a word set's card is not taken out alone", () => {
+  const he = { ...word("w-he", "هو", "he", "pronoun"), person: "he" };
+  const c = ctx({ held: held.concat([he]) });
+  const p = plan([{ do: "remove", card: codesOf(c.held.concat(own)).codeOf("w-he") }], c);
+  assert.equal(p.entries.length, 0);
+  assert.match(p.problems[0], /part of a word set/);
 });

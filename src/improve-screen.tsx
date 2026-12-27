@@ -18,10 +18,10 @@ import { leadOf } from "./cards.ts";
 import { scriptVars, splitForms } from "./languages.ts";
 import type { Quality } from "./module-quality.ts";
 import {
-  improveText, isNew, makeOn, MAX_NOTE, planFrom, qualityAfter, readAnswer, refOf, restAccepted, resultOf, ticksOf, usersOf, wordsFound, wordsOf,
+  byItself, CARD_LIMITS, extrasOf, FIRST_ASK, improveText, isNew, makeOn, MAX_NOTE, MAX_TOPIC, planFrom, qualityAfter, readAnswer, refOf, restAccepted, resultOf, ticksOf, usersOf, wordsFound, wordsOf, WORD_LIMITS,
 } from "./improve.ts";
-import type { Edits, Entry, ImproveContext, Plan, Result, Said } from "./improve.ts";
-import { Button, CardReadout, CheckList, ConfirmModal, Field, Help, Icon, Notice, PickSheet, Screen, Section, plural, useCopy } from "./shared.tsx";
+import type { Ask, Edits, Entry, ImproveContext, Plan, Result, Said } from "./improve.ts";
+import { Button, CardReadout, CheckList, ConfirmModal, Field, Help, Icon, Notice, PickSheet, Screen, Section, Segmented, plural, useCopy } from "./shared.tsx";
 
 /** Saves what is accepted, for review or published; answers "" or why it
     stopped. */
@@ -31,6 +31,10 @@ export type ImproveSave = (
 
 /* The note is kept on this device, for this person and module. */
 const NOTE_PREFIX = "arabic-trainer:improve:";
+/* And what is asked for (0.865): the limits until the check is finished,
+   so each use starts from none and ten again (15a, 16a); the topic for
+   good, once it says more than the module's title. */
+const ASK_PREFIX = "arabic-trainer:improve-ask:";
 /* And so is a check not finished (14a): the answer, and what was decided. */
 const CHECK_PREFIX = "arabic-trainer:improve-check:";
 const readKept = (key: string): string => {
@@ -50,20 +54,38 @@ const keep = (key: string, text: string) => {
   }
 };
 
+const readAsk = (key: string): Ask => {
+  try {
+    const kept = JSON.parse(readKept(ASK_PREFIX + key) || "null") || {};
+    const one = <T,>(of: T[], v: unknown, first: T): T => (of.includes(v as T) ? (v as T) : first);
+    return {
+      topic: typeof kept.topic === "string" ? kept.topic : "",
+      words: one<number | null>(WORD_LIMITS, kept.words, FIRST_ASK.words),
+      cards: one(CARD_LIMITS, kept.cards, FIRST_ASK.cards),
+    };
+  } catch {
+    return FIRST_ASK;
+  }
+};
+/* A check begun before there were limits had none. */
+const NO_LIMITS: Ask = { topic: "", words: null, cards: null };
+
 /** A check under way. */
 interface Check {
   answer: string;
+  /** What was asked for when it was opened. */
+  ask: Ask;
   said: Said;
   makes: Record<string, boolean>;
   edits: Edits;
   /** What a save cut short had already sent. */
   done: [string, string][];
 }
-const newCheck = (answer: string): Check => ({ answer, said: {}, makes: {}, edits: {}, done: [] });
+const newCheck = (answer: string, ask: Ask): Check => ({ answer, ask, said: {}, makes: {}, edits: {}, done: [] });
 const readCheck = (key: string): Check | null => {
   try {
     const kept = JSON.parse(readKept(CHECK_PREFIX + key) || "null");
-    return kept && typeof kept.answer === "string" ? { ...newCheck(""), ...kept } : null;
+    return kept && typeof kept.answer === "string" ? { ...newCheck("", NO_LIMITS), ...kept } : null;
   } catch {
     return null;
   }
@@ -82,6 +104,12 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
   onClose: () => void;
 }) {
   const [note, setNote] = useState(() => readKept(NOTE_PREFIX + noteKey));
+  const [ask, setAsk] = useState(() => readAsk(noteKey));
+  const askFor = (more: Partial<Ask>) => {
+    const next = { ...ask, ...more };
+    setAsk(next);
+    keep(ASK_PREFIX + noteKey, JSON.stringify(next));
+  };
   const [answer, setAnswer] = useState("");
   const [err, setErr] = useState("");
   const [byHand, setByHand] = useState("");
@@ -92,8 +120,10 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
   /* The check as it stands, for a browser that keeps nothing. */
   const latest = useRef<Check | null>(null);
   const [startingOver, setStartingOver] = useState(false);
+  /* The title stands in the topic's box until something is written. */
+  const [topicBase, setTopicBase] = useState(ctx.module.title);
   const copy = useCopy();
-  const textNow = () => improveText(ctx, quality, note);
+  const textNow = () => improveText(ctx, quality, note, ask);
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([textNow()], { type: "text/plain;charset=utf-8" }));
@@ -109,13 +139,17 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
       setErr("No cards could be read in that. Copy the LLM's whole answer, from its first line to its last, and paste it again.");
       return;
     }
-    setChecking({ check: newCheck(answer), ctx });
+    setChecking({ check: newCheck(answer, ask), ctx });
   };
 
   if (checking) {
     return (
       <ImproveCheck {...checking} earlier={earlier} before={scored ? quality.score : null}
-        onKeep={(c) => { latest.current = c; keep(CHECK_PREFIX + noteKey, c ? JSON.stringify(c) : ""); }}
+        onKeep={(c) => {
+          latest.current = c;
+          keep(CHECK_PREFIX + noteKey, c ? JSON.stringify(c) : "");
+          if (!c) keep(ASK_PREFIX + noteKey, ask.topic.trim() ? JSON.stringify({ topic: ask.topic }) : "");
+        }}
         onSave={onSave} onDone={onDone}
         onBack={() => { setKept(latest.current); setAnswer(""); setChecking(null); }} />
     );
@@ -151,9 +185,24 @@ export function ImproveScreen({ ctx, earlier, quality, scored, noteKey, onSave, 
         <Help>
           {`It holds this module's ${plural(ctx.held.length, "card")}, ${plural(quality.fixes.length, "way")} to raise its score, your ${plural(ctx.own.length, "other card")} in ${ctx.lang.name}, and what to do with them. Nothing about your students is in it.`}
         </Help>
+        <Field className="at-mt3" label="What is this module about?" htmlFor="improve-topic">
+          <input id="improve-topic" className="at-input" dir="auto" maxLength={MAX_TOPIC} value={ask.topic || topicBase}
+            onChange={(e) => { setTopicBase(""); askFor({ topic: e.target.value }); }}
+            onBlur={() => { if (!ask.topic.trim()) { setTopicBase(ctx.module.title); askFor({ topic: "" }); } }} />
+        </Field>
+        <Field className="at-mt3" label="New words" lede={ask.words
+          ? "Words this module doesn't have yet, new or from your other material. Each one needs sentences of its own."
+          : "Sentences use only this module's words and ones already taught."}>
+          <Segmented label="New words" value={ask.words} onChange={(words) => askFor({ words })}
+            options={WORD_LIMITS.map((n) => ({ value: n, label: n ? `Up to ${n}` : "None" }))} />
+        </Field>
+        <Field className="at-mt3" label="Cards to add, at most" lede="The ones that raise the score most come first. Use Improve again for more.">
+          <Segmented label="Cards to add, at most" value={ask.cards} onChange={(cards) => askFor({ cards })}
+            options={CARD_LIMITS.map((n) => ({ value: n, label: n === null ? "No limit" : String(n) }))} />
+        </Field>
         <Field className="at-mt3" label="Anything the LLM should know?" optional htmlFor="improve-note">
           <textarea id="improve-note" className="at-input" rows={3} maxLength={MAX_NOTE} dir="auto" value={note}
-            placeholder="e.g. Beginners, second month. Keep it about shopping."
+            placeholder="e.g. Beginners, second month."
             onChange={(e) => { setNote(e.target.value); keep(NOTE_PREFIX + noteKey, e.target.value); }} />
         </Field>
         <div className="at-row at-mt3">
@@ -228,24 +277,27 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
   const done = useRef(new Map<string, string>(check.done));
   const [begun, setBegun] = useState(done.current.size > 0);
   const mode = done.current.get("mode") || "";
-  const keepNow = () => onKeep({ answer: check.answer, said, makes, edits, done: [...done.current] });
+  const keepNow = () => onKeep({ answer: check.answer, ask: check.ask, said, makes, edits, done: [...done.current] });
   useEffect(keepNow, [said, makes, edits]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const old = useMemo(() => new Map(ctx.held.concat(ctx.own).map((c) => [String(c.id), c as Card])), [ctx]);
   const news = useMemo(() => new Map(plan.entries.filter((e) => e.card).map((e) => [e.id, e.card as Card])), [plan]);
   const ticked = useMemo(() => ticksOf(plan, said, makes), [plan, said, makes]);
+  /* More than was asked for (18a): set apart, and only ever accepted by
+     itself. */
+  const extra = useMemo(() => extrasOf(plan, check.ask), [plan, check.ask]);
   /* The score follows what is decided a moment behind it, so a press on a
      big module is never slow to show. */
   const settledTicks = useDeferredValue(ticked);
   const quality = useMemo(() => qualityAfter(resultOf(plan, settledTicks, ctx), ctx, earlier), [plan, settledTicks, ctx, earlier]);
   /* And were every card still to check accepted as well, the changes among
-     them: what there is left to gain (0.862). */
+     them but not the extra ones: what there is left to gain (0.862). */
   const settledSaid = useDeferredValue(said);
   const couldBe = useMemo(() => {
     const all: Said = { ...settledSaid };
-    for (const e of plan.entries) if (!all[e.key]) all[e.key] = "ok";
+    for (const e of plan.entries) if (!all[e.key] && !extra.has(e.key)) all[e.key] = "ok";
     return qualityAfter(resultOf(plan, ticksOf(plan, all, makes), ctx), ctx, earlier).score ?? 0;
-  }, [plan, settledSaid, makes, ctx, earlier]);
+  }, [plan, extra, settledSaid, makes, ctx, earlier]);
   /* What the open card would say were it accepted, with the new words not
      yet decided on taken as accepted: they are only waiting. */
   const ifOpen = useMemo(() => {
@@ -308,6 +360,9 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
     const words = wordsOf(e).filter((id) => cardOf(id));
     const untaught = [...new Set(ifOpen.untaught.filter((u) => u.id === e.id).flatMap((u) => u.words))];
     const users = asking === e.key ? usersOf(plan, e, said) : [];
+    /* A card to take out that others here still practise. */
+    const usedBy = e.kind !== "remove" ? 0 : ctx.held.filter((c) => c.id !== e.id && !plan.entries.some((o) => o.kind === "remove" && o.id === c.id && said[o.key] === "ok") &&
+      (c.uses || []).concat((linesOf(c as never) as Record<string, any>[]).flatMap((l) => l.uses || [])).includes(e.id)).length;
     const noneOn = !!e.makes && !e.makes.some((m) => makeOn(e, m, makes));
     return (
       <div className="at-improvebody">
@@ -321,6 +376,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
         {e.unsure ? <Notice kind="warn">The LLM isn&rsquo;t sure of this one.</Notice> : null}
         {e.losesRecording ? <Notice kind="warn">Its recording will be taken off, since the words change.</Notice> : null}
         {untaught.length ? <Notice kind="warn">Not taught here: {untaught.map((w, i) => <span key={w}>{i ? ", " : ""}{say(w)}</span>)}</Notice> : null}
+        {usedBy ? <Notice kind="warn">{`${plural(usedBy, "other card")} in this module ${usedBy === 1 ? "uses" : "use"} this word.`}</Notice> : null}
         {e.makes ? (
           <div className="at-improvemakes">
             <Help>{`This one card makes ${plural(e.makes.length, "sentence")}. Tick those that read right; students never see the others.`}</Help>
@@ -368,7 +424,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
   };
   /* A word the teacher already has goes in as it is; everything else holds
      something the LLM wrote. */
-  const canEdit = (e: Entry) => !(e.kind === "add" && !e.words.length);
+  const canEdit = (e: Entry) => e.kind !== "remove" && !(e.kind === "add" && !e.words.length);
 
   const listed = (entries: Entry[], lede: string) => (
     <div className="at-ticklist">
@@ -391,22 +447,26 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
     </div>
   );
 
-  const of = (...kinds: Entry["kind"][]) => plan.entries.filter((e) => kinds.includes(e.kind));
+  const of = (...kinds: Entry["kind"][]) => plan.entries.filter((e) => kinds.includes(e.kind) && !extra.has(e.key));
   const added = of("add");
   const fresh = of("word", "sentence", "scene");
   const links = of("link");
   const changes = of("change");
+  const leaves = of("remove");
+  const over = plan.entries.filter((e) => extra.has(e.key));
+  const asked = plan.entries.filter((e) => !extra.has(e.key));
   const on = (e: Entry) => said[e.key] === "ok";
-  const cardsOn = added.concat(fresh).filter(on).length;
+  const cardsOn = added.concat(fresh, over).filter(on).length;
+  const outOn = leaves.filter(on).length;
   const allOn = plan.entries.filter(on).length;
-  const checked = plan.entries.filter((e) => said[e.key]).length;
-  const toCheck = plan.entries.length - checked;
-  const rest = plan.entries.filter((e) => e.kind !== "change" && !said[e.key]).length;
+  const checked = asked.filter((e) => said[e.key]).length;
+  const toCheck = asked.length - checked;
+  const rest = asked.filter((e) => !byItself(e, extra) && !said[e.key]).length;
   /* What there is to publish: new cards, changed words, and a card of
      theirs that is still a draft or waiting for review. */
   const unpublished = (e: Entry) => ((cardOf(e.id) as Card).status || "published") !== "published";
-  const isNews = fresh.concat(changes).some(on);
-  const reviewed = isNews || added.some((e) => on(e) && unpublished(e));
+  const isNews = fresh.concat(changes, over.filter((e) => e.kind !== "add")).some(on);
+  const reviewed = isNews || added.concat(over.filter((e) => e.kind === "add")).some((e) => on(e) && unpublished(e));
   const left = plan.problems.concat(broken ? [`${plural(broken, "line")} of the answer couldn't be read. If it looks cut short, ask the LLM to carry on, and paste the rest after this.`] : []);
 
   const save = async (how: "review" | "publish") => {
@@ -426,7 +486,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       return;
     }
     onKeep(null);
-    onDone(`${cardsOn ? `Added ${plural(cardsOn, "card")}.` : "Saved."}${how === "publish" ? (!reviewed ? "" : cardsOn > 1 ? " They are published." : cardsOn ? " It is published." : " What changed is published.") : !isNews ? "" : " What is new waits for your review: students don't see it until you publish it."}`);
+    onDone(`${cardsOn ? `Added ${plural(cardsOn, "card")}.` : outOn ? "" : "Saved."}${how === "publish" ? (!reviewed ? "" : cardsOn > 1 ? " They are published." : cardsOn ? " It is published." : " What changed is published.") : !isNews ? "" : " What is new waits for your review: students don't see it until you publish it."}${outOn ? ` ${plural(outOn, "card")} taken out of this module.` : ""}`.trim());
   };
   const press = (how: "review" | "publish") => (toCheck ? setLeaving(how) : void save(how));
 
@@ -491,7 +551,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       ) : null}
       <Notice kind="error">{err}</Notice>
       {plan.entries.length ? (
-        <Help>{`${checked} of ${plan.entries.length} checked. Tap a card to open it.`}</Help>
+        <Help>{`${checked} of ${asked.length} checked. Tap a card to open it.`}</Help>
       ) : <Help>There is nothing in this answer to add.</Help>}
       {added.length ? (
         <Section title={`Already in your material · ${added.length}`} className="at-mt4">
@@ -513,6 +573,11 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
           {listed(changes, "Each is made only if you accept it yourself. Students keep the old version until the change is published.")}
         </Section>
       ) : null}
+      {leaves.length ? (
+        <Section title={`Take out of this module · ${leaves.length}`} className="at-mt4">
+          {listed(leaves, "Not about its topic, the LLM thinks. Each is taken out only if you accept it yourself. Nothing is deleted: the card stays in your material and in its other modules.")}
+        </Section>
+      ) : null}
       {left.length ? (
         <Section title={`Left out · ${left.length}`} className="at-mt4">
           {left.map((p) => <Help key={p}>{p}</Help>)}
@@ -520,10 +585,15 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
       ) : null}
       {rest ? (
         <div className="at-row at-mt4">
-          <Button variant="ghost" wide disabled={!!saving} onClick={() => { setSaid(restAccepted(plan, said)); setOpen(""); setAsking(""); }}>
+          <Button variant="ghost" wide disabled={!!saving} onClick={() => { setSaid(restAccepted(plan, said, extra)); setOpen(""); setAsking(""); }}>
             {checked ? `Accept the other ${rest}` : `Accept all ${rest}`}
           </Button>
         </div>
+      ) : null}
+      {over.length ? (
+        <Section title={`More than you asked for · ${over.length}`} className="at-mt4">
+          {listed(over, `You asked for ${[check.ask.cards === null ? "" : `at most ${check.ask.cards} cards`, check.ask.words === null ? "" : check.ask.words ? `at most ${check.ask.words} new words` : "no new words"].filter(Boolean).join(", and ")}. These are added only if you accept each one yourself.`)}
+        </Section>
       ) : null}
       {word ? (
         <PickSheet title={shown(leadOf(word).ar)} onClose={() => setLooking("")}

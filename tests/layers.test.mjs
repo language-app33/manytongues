@@ -308,7 +308,7 @@ test("the verdict is one size, and a large one", () => {
     "the verdict is not capped by --verdict and fitted to the screen");
   assert.match(rule(".at-shout"), /white-space:\s*nowrap/, "the verdict may still wrap");
   /* But for the ones longer than that — "Not all of them — …" — which ran
-     off the edge of a phone (0.865): the same size, on two lines. */
+     off the edge of a phone (0.866): the same size, on two lines. */
   assert.match(rule(".at-shout.long"), /white-space:\s*normal/, "a long verdict runs off the screen");
   assert.doesNotMatch(rule(".at-shout.long"), /font-size/, "a long verdict is another size");
   const sizes = [...css.matchAll(/--verdict:\s*(\d+)px/g)].map((m) => Number(m[1]));
