@@ -496,6 +496,24 @@ test("a sentence's blanks come back saying which blank each agrees with", async 
   assert.equal("agrees" in lead(open.json.card), false, "no empty map on a sentence that links nothing");
 });
 
+test("a verb keeps the examples of its other tenses, and only loses them when told to", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rami" } });
+  const key = made.json.key;
+  const word = carded({ ar: "كتب", en: "he wrote", lat: "katab" }, [{ id: "p1", ar: "بتكتب", en: "she writes", lat: "", row: "present", col: "she" }], { category: "verb", name: "to write" });
+  const one = { row: "present", ar: "{{pronoun}} {{verb}} رسالة", en: "{{verb-who}} {{verb}} a letter", as: "she" };
+  const verb = await api("/api/courses?action=save-card", {
+    method: "POST", key,
+    body: { card: { ...word, tenseExamples: [{ ...one, row: " Present ", alt: "1", as: "She" }, one, one, one, { row: "", ar: "x", en: "y" }, { ...one, row: "past" }] }, decks: [] },
+  });
+  assert.equal(verb.status, 200, verb.text);
+  assert.deepEqual(verb.json.card.tenseExamples, [{ ...one, alt: 1 }, one, one, { ...one, row: "past" }], "three a tense, each with its row");
+  /* A build from before them says nothing about them, and keeps them. */
+  const old = await api("/api/courses?action=save-card", { method: "POST", key, body: { card: { ...word, id: verb.json.card.id }, decks: [] } });
+  assert.equal(old.json.card.tenseExamples.length, 4);
+  const bare = await api("/api/courses?action=save-card", { method: "POST", key, body: { card: { ...word, id: verb.json.card.id, tenseExamples: [] }, decks: [] } });
+  assert.equal("tenseExamples" in bare.json.card, false);
+});
+
 test("a verb comes back with its subjunctive examples, and a sentence with whose wish it is", async () => {
   const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rami" } });
   const key = made.json.key;

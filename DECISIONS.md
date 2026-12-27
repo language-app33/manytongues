@@ -12422,3 +12422,45 @@ the table back. Attached pronouns, whose table is not a tense, are as before.
 **Choices the owner made.** Of: only when struggling with that tense; never;
 when struggling and never in a session with "Put each form beside its
 person"; as it was. The first.
+
+## A verb's other tenses are practised in examples too (0.872)
+
+Asked what to improve about verbs, the owner chose using them in sentences.
+On the running app, a sentence with a verb blank is not asked until the
+whole tense is cleared, and then only as a sentence to translate; the
+subjunctive alone had examples from the start. The owner chose, on a page:
+
+- **5a, 8c** the present, past and command take examples on the verb's card,
+  written by hand. Every one is optional.
+- **6b** the pronoun is always written.
+- **7a** once two tenses are known the wrong answers mix them.
+- **9b** a finished tense does not reopen.
+- **10a** one blank beside the verb, for a thing or a place, filled only
+  with words the learner knows.
+
+**A field of its own.** `tenseExamples`, not more `examples`: an older build
+reads `examples` as the subjunctive's and would ask the present inside
+them. The server keeps the field when a save says nothing about it, so an
+older editor cannot take the sentences off a card.
+
+**The English is the table's.** These rows have an English for each person,
+so the sentence uses it, with its subject written apart, rather than being
+built from the bare verb. Where the table says it two ways (*writes*, *is
+writing*), the one the teacher used is kept as `alt`.
+
+**A command has no pronoun**, against 6b's letter: it isn't said with one.
+Its English names whom it is said to, or its forms could not be told apart.
+
+**The mixing is in the gap only** (`ctx2pick`). In "what does this mean" the
+other tense would be a sentence nobody taught, and a time word in the
+example would make nonsense of it. Never the command or the subjunctive.
+
+**A blank's word is part of the context's id** (`withWordIn`), so the word
+stays put between question and answer, and the same sentence can be found
+for the other persons. The words follow the rule a sentence's blank does.
+The bundle a learner downloads includes the pronouns and the blank's words,
+as it does for a sentence that asks for them.
+
+**Finished** is every person right on the top level with no example ever
+asked (`finishedWithoutExamples`). Read from the states, so nothing had to
+be stored or migrated.

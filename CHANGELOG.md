@@ -8,6 +8,44 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.872 — 27 December 2026
+
+**A verb's present, past and command can be practised in sentences, from
+the first questions on.**
+
+For teachers:
+
+- On a verb's card, each tense has "Add an example". Write one sentence for
+  any one person, such as هي بتكتب رسالة, "She writes a letter". The app
+  writes it out for every other person and shows you a few of them. Up to
+  three for each tense, all optional.
+- The pronoun is always in the sentence. Leave it out and the app puts it
+  in, from your Pronouns screen, so the pronouns have to be written there.
+  A command has none, since nobody says "you write!": its English says who
+  it is said to, as in "You (f): write a letter!".
+- A sentence may have one blank beside the verb, for a thing or a place,
+  filled from a group or kind of word you choose.
+- The "must" tense keeps its examples as they were. They are still needed
+  there.
+
+For learners:
+
+- Such a tense is also asked in its sentences: what one means, which form is
+  missing, and writing it. Before, a verb met a sentence only once its whole
+  tense was learnt.
+- Once you know another tense of the verb, one of the wrong answers for the
+  missing form is the same person in that tense.
+- A blank only ever shows words you already know. Until you know one, that
+  sentence isn't asked.
+- A tense you had finished stays finished. A tense without sentences is
+  practised as before.
+
+The trade-off: a tense you are part of the way through gets its new, easier
+questions first when a teacher adds sentences to it.
+
+To check by hand: on a phone, add a sentence to a verb you are still
+teaching, publish it, and practise the verb as a student.
+
 ## 0.871 — 27 December 2026
 
 **"See how this verb changes" is shown once, and comes back only when the

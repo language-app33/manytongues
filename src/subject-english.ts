@@ -85,3 +85,21 @@ export function withSubject(meaning: string | null | undefined, col: string | nu
   const verb = agreeing(words[0], who.toLowerCase());
   return [who, verb, ...words.slice(1)].join(" ");
 }
+
+/**
+ * A verb's meaning as it stands after its subject: *he wrote* is *wrote*,
+ * *you (m) write* is *write*. A meaning written without its person is made
+ * to agree with the column where `agree` says the row is one that agrees —
+ * *write* under *she* is *writes* — and *to be* always is. For a verb's
+ * example, whose subject is written apart from it.
+ */
+export function verbAfterSubject(meaning: string | null | undefined, col: string | null | undefined, agree: boolean): string {
+  const text = String(meaning || "").trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const [first = "", ...rest] = text.split(/\s+/);
+  if (SUBJECTS.has(first.toLowerCase())) return rest.join(" ").replace(/^\([^)]*\)\s*/, "").trim();
+  const person = personEnglish(col);
+  if (!first || first.toLowerCase() === "to" || !person) return "";
+  const who = person.who.split(" ")[0].toLowerCase();
+  const verb = agree || /^(is|am|are|was|were|isn't|aren't|wasn't|weren't)$/i.test(first) ? agreeing(first, who) : first;
+  return [verb, ...rest].join(" ");
+}

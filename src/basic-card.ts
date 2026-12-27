@@ -69,7 +69,7 @@ export function opensAdvanced(card: Card | null | undefined): boolean {
   if (!card) return false;
   if (isDialog(card as any) || isSentence(card)) return true;
   const c = card as Record<string, any>;
-  return formsOf(card).length > 1 || hasGrammar(formsOf(card)[0]) || some(c.category) || some(c.examples) || some(c.fills) ||
+  return formsOf(card).length > 1 || hasGrammar(formsOf(card)[0]) || some(c.category) || some(c.examples) || some(c.tenseExamples) || some(c.fills) ||
     some(c.ref) || some(c.uses) || some(c.clue);
 }
 
@@ -86,6 +86,7 @@ export function basicCard<T extends { forms: unknown[] }>(card: T, main: Record<
     category: "",
     sentence: false,
     examples: [],
+    tenseExamples: [],
     uses: [],
     fills: [],
     ref: "",
@@ -99,7 +100,7 @@ export function basicCard<T extends { forms: unknown[] }>(card: T, main: Record<
 /* What saving a basic card would drop from what is written in the draft,
    in the teacher's words, for the line under the box. */
 export function droppedByBasic(
-  word: { forms: Record<string, any>[]; tableCells?: Record<string, any>[]; category?: string; fills?: string[]; refName?: string; uses?: string[]; writtenExamples?: unknown[] },
+  word: { forms: Record<string, any>[]; tableCells?: Record<string, any>[]; category?: string; fills?: string[]; refName?: string; uses?: string[]; writtenExamples?: unknown[]; writtenTenseExamples?: unknown[] },
   clue: string,
   picked: Shape,
 ): string[] {
@@ -111,7 +112,7 @@ export function droppedByBasic(
   if (hasGrammar(word.forms[0])) out.push("the grammar");
   if ((word.tableCells || []).some((c) => some(c.ar) || some(c.en))) out.push("the table");
   if (some(word.category)) out.push("the kind of word");
-  if (some(word.writtenExamples)) out.push("the examples");
+  if (some(word.writtenExamples) || some(word.writtenTenseExamples)) out.push("the examples");
   if (some(word.fills) || some(word.refName)) out.push("the blanks it fills");
   if (some(word.uses)) out.push("the words it teaches");
   if (some(clue)) out.push("the clue for its other meanings");

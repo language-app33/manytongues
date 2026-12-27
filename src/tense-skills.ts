@@ -47,6 +47,11 @@ import { hash } from "./chance.ts";
 /** Seeing the pattern: the one answer that is the learner's word for the whole table. */
 export const PATTERN = "vpattern";
 
+/** The first question asked in a verb's example, and the level a tense is
+    finished on. */
+const EXAMPLE_MEANING = "ex2en";
+const TOP_LEVEL = 4;
+
 /* ---- the table: seen once, and again when the tense is not sticking ---- */
 
 /** Mistakes running on a tense that bring its table back. */
@@ -275,6 +280,22 @@ export function rightAt(cell: Form | null | undefined, level: number): boolean {
  */
 export const coveredAt = (tense: Tense, place: TensePlace, level: number, lang: Lang | null | undefined): boolean =>
   tense.places.some((q) => (q.form.id === place.form.id || sameLetters(q.form, place.form, lang)) && rightAt(q.form, level));
+
+/**
+ * Whether a tense was finished before it had examples of its own (0.872,
+ * the owner's decision): every person answered right on the top level, and
+ * nothing about it ever asked in an example. Such a tense is left as it
+ * was when a teacher writes examples for it, rather than reopened by new
+ * questions at the bottom.
+ */
+export function finishedWithoutExamples(card: unknown, spec: VerbSpec | null | undefined, row: string, lang: Lang | null | undefined): boolean {
+  const form = tenseFormAt(card, row);
+  const tense = placesOfTense(card, spec, form);
+  if (!form || !tense) return false;
+  const met = (f: Form): boolean => !isFresh((f.s || {})[EXAMPLE_MEANING]);
+  if (met(form) || tense.places.some((p) => met(p.form))) return false;
+  return tense.places.every((p) => coveredAt(tense, p, TOP_LEVEL, lang));
+}
 
 /**
  * The level a tense is held on until every person of it has been answered

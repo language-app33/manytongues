@@ -630,6 +630,8 @@ export function renamedIn<T extends WithSlots>(card: T, from: string, to: string
     if (lead !== card) for (const field of FILLED_FIELDS) out[field] = lead[field];
   }
   if (Array.isArray(card.lines)) out.lines = (card.lines as WithSlots[]).map(rewrite);
+  /* A verb's examples of its tenses may hold one blank beside the verb. */
+  if (Array.isArray(card.tenseExamples)) out.tenseExamples = (card.tenseExamples as WithSlots[]).map(rewrite);
   const tags = fillNames(card);
   if (tags.includes(was)) {
     const swapped: string[] = [];

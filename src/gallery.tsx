@@ -322,6 +322,7 @@ const PLACES: Record<string, [string, string]> = {
   FormsSection: [TEACH, "Editing a card · the section its forms live in"],
   CellFields: [TEACH, "Editing a card · one cell of a table, in the fewest boxes"],
   ExampleFields: [TEACH, "Editing a verb · the examples its subjunctive is practised in"],
+  TenseExampleFields: [TEACH, "Editing a verb · the examples its other tenses are practised in"],
   SubjunctiveEnglish: [TEACH, "Editing a sentence · the English for a verb blank that takes the subjunctive"],
   ReferenceField: [TEACH, "Editing a card · what is kept about a word and never asked"],
   PracticeList: [TEACH, "Editing a card · Exercises · what is practised, form by form"],

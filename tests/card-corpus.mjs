@@ -140,6 +140,7 @@ const verb = {
     { id: "v5", ar: "ياكل", en: "", lat: "yaakul", row: "subjunctive", col: "he" },
   ],
   examples: [{ ar: "لازم {{verb}}", lat: "laazim {{verb}}", en: "{{verb-who}} must {{verb-plain}}" }],
+  tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "he" }],
 };
 
 /* A sentence: a frame with two holes in it, which fills nothing itself. */

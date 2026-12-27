@@ -21,7 +21,11 @@ import type { Form, Item, Lang } from "./types.ts";
 import { answerFields, bestWordIn, contextTokens, findWordSpan, guessKind, kindOf, splitForms, supportsContext, tensedOf } from "./languages.ts";
 import { answersOf, withAnswer } from "./answers.ts";
 import { exampleCells, filledExample, verbExamplesOf } from "./examples.ts";
+import { filledTense, extraBlank, pronounWordsOf, rowCells, tenseExampleRows, tenseExamplesOf } from "./tense-examples.ts";
+import { finishedWithoutExamples, skillTableOf } from "./tense-skills.ts";
 import { unitsOf } from "./scheduler.ts";
+import { fillText, refOf } from "./variables.ts";
+import type { Value } from "./variables.ts";
 import { leadOf, wordOf } from "./cards.ts";
 import { dialogPhrases } from "./dialogs.ts";
 
@@ -65,6 +69,11 @@ export interface Context {
       {{language}}" — the card, so whoever shows the phrase can fill them
       the way the card's own questions do. Never shown as written. */
   frame?: Item;
+  /** Where it is a tense's example with a blank beside the verb: the
+      blank's name, the script as far as the verb, and where this form
+      starts among the words. Whoever knows the learner's words makes one
+      context of it per word — see withWordIn. Never shown as written. */
+  blank?: { slot: string; before: string; turn: number; lang: string };
 }
 
 /* What this reads of a phrase, which is all of what it reads. A card has
@@ -199,7 +208,74 @@ export function buildContextIndex(items: Item[], lang: Lang): Map<string, Contex
       });
     }
   }
+  /* And the examples of its other tenses (0.872), for every person written
+     — see tense-examples.ts. Each person starts on another of them, so a
+     tense asked person by person is not the same sentence every time. A
+     tense finished before it had any is left as it was. */
+  const spec = skillTableOf(lang);
+  const rows = tenseExampleRows(spec);
+  if (!rows.length) return index;
+  const pronouns = pronounWordsOf(items);
+  for (const card of items) {
+    const all = tenseExamplesOf(card);
+    if (!all.length || tensedOf(lang, card.category) !== spec) continue;
+    for (const row of rows) {
+      const examples = all.filter((ex) => ex.row === row);
+      if (!examples.length || finishedWithoutExamples(card, spec, row, lang)) continue;
+      const cells = rowCells(card, row, spec);
+      cells.forEach((cell, nth) => {
+        const several = answerWords(cell).length > 1;
+        const word = (answerWords(cell)[0] || { text: "" }).text;
+        examples.forEach((_, i) => {
+          const at = (i + nth) % examples.length;
+          const ex = examples[at];
+          const filled = filledTense(cell, ex, cells, spec, pronouns);
+          if (!filled || !word) return;
+          const slot = extraBlank(ex);
+          const span = placeOfVerb(filled.before, filled.ar, word, lang);
+          if (!span) return;
+          const list = index.get(cell.id) || [];
+          list.push({
+            id: `${card.id}~${row}${at}`,
+            ar: filled.ar,
+            en: filled.en,
+            ...(filled.lat ? { lat: filled.lat } : {}),
+            recs: [],
+            slot: span.at,
+            span: span.len,
+            example: at,
+            word,
+            ...(several ? { answer: 0 } : {}),
+            ...(slot ? { blank: { slot, before: filled.before, turn: nth, lang: lang.id } } : {}),
+          });
+          index.set(cell.id, list);
+        });
+      });
+    }
+  }
   return index;
+}
+
+/**
+ * A tense's example with one word in its blank, or null where the verb
+ * cannot be found in it. The word is part of the id, so a question keeps
+ * the word it was dealt with, and the same sentence can be found for the
+ * verb's other persons.
+ */
+export function withWordIn(c: Context, value: Value, lang: Lang): Context | null {
+  if (!c.blank) return c;
+  const { slot, before } = c.blank;
+  /* A word written two ways stands as the first of them. */
+  const one = (text: string): string => (splitForms(String(text || ""))[0] || "").trim();
+  const values = { [slot]: { ...value, ar: one(value.ar), en: one(value.en), lat: one(value.lat || "") } };
+  const ar = fillText(c.ar, values, "ar");
+  const en = fillText(c.en, values, "en");
+  if (!value.ar || !value.en) return null;
+  const span = placeOfVerb(fillText(before, values, "ar"), ar, c.word || "", lang);
+  if (!span) return null;
+  const { blank: _blank, lat, ...rest } = c;
+  const said = lat && value.lat ? fillText(lat, values, "lat") : "";
+  return { ...rest, id: `${c.id}~${refOf(value)}`, ar, en, ...(said ? { lat: said } : {}), slot: span.at, span: span.len };
 }
 
 /*
@@ -208,7 +284,11 @@ export function buildContextIndex(items: Item[], lang: Lang): Map<string, Contex
  * and, where the tokens do not line up, wherever the form is found.
  */
 function gapIn(written: string, filled: string, word: string, lang: Lang): { at: number; len: number } | null {
-  const before = String(written || "").split(/\{\{\s*verb\s*\}\}/i)[0];
+  return placeOfVerb(String(written || "").split(/\{\{\s*verb\s*\}\}/i)[0], filled, word, lang);
+}
+
+/* The same, given the words that come before the verb. */
+function placeOfVerb(before: string, filled: string, word: string, lang: Lang): { at: number; len: number } | null {
   const at = before.trim() ? contextTokens(before, lang).length : 0;
   const len = contextTokens(word, lang).length;
   const tokens = contextTokens(filled, lang);

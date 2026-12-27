@@ -69,6 +69,7 @@ import {
   answerFields, bestWordIn, contextTokens, findWordSpan, isFunctionWord, kindOf, splitForms, supportsContext, tensedOf,
 } from "./languages.ts";
 import { exampleCells, verbExamplesOf } from "./examples.ts";
+import { rowCells, tenseExamplesOf } from "./tense-examples.ts";
 import { isAsked } from "./scheduler.ts";
 import { hasSlots, isSentence } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
@@ -77,6 +78,10 @@ import type { PartSentences } from "./review.ts";
 import { longSentenceOf, wordCount } from "./sentence-words.ts";
 
 type Held = Record<string, any>;
+
+/* A verb's examples are numbered to be told apart: the subjunctive's from
+   nought, and those of its other tenses from here. */
+const TENSE_EXAMPLE_AT = 100;
 
 /* ---- the weights ---- */
 
@@ -574,6 +579,15 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
       for (const cell of cells) credit(String(card.id), trim(cell.ar), `${card.id}@${n}`);
     });
   }
+  /* And those of its other tenses (0.872): one sentence for every person
+     of the tense it is for. */
+  for (const card of words) {
+    tenseExamplesOf(card).forEach((ex, n) => {
+      for (const cell of rowCells(card, ex.row, tensedOf(lang, card.category))) {
+        credit(String(card.id), trim(cell.ar), `${card.id}@${TENSE_EXAMPLE_AT + n}`);
+      }
+    });
+  }
 
   /* ---- 1. words met in sentences ---- */
   const rowsFrom = (found: typeof met) => words.map((card) => {
@@ -600,7 +614,10 @@ export function moduleQuality(cards: Held[], options: QualityOptions): Quality {
   /* A verb's own examples are sentences a student is shown too (0.820),
      read for untaught words though they are no sentence of the deck for
      the other checks: the verb's place in them is a blank. */
-  const examples: Said[] = words.flatMap((card) => verbExamplesOf(card).map((ex, n) => ({
+  const examples: Said[] = words.flatMap((card) => [
+    ...verbExamplesOf(card).map((ex, n) => ({ ex, n })),
+    ...tenseExamplesOf(card).map((ex, n) => ({ ex, n: TENSE_EXAMPLE_AT + n })),
+  ].map(({ ex, n }) => ({
     key: `${card.id}@${n}`, card, texts: answersIn(ex.ar), uses: [String(card.id)], holed: true, units: [],
   }))).filter((x) => x.texts.length);
   const read = said.length + examples.length;

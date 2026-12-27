@@ -464,6 +464,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   {{object}}` — and the form that stands there is the one whatever filled
   the subject calls for, read off the number and gender its card already
   carries. See `src/verbs.ts`.
+- **A verb's tenses are practised in examples of its own.** The subjunctive
+  only ever there (`src/examples.ts`); the others also there, where the
+  teacher wrote some (`tenseExamples`, `src/tense-examples.ts`): up to three
+  a tense, written for one person and asked of each, the pronoun always
+  written, with at most one blank beside the verb. They reach the exercises
+  through `buildContextIndex`, as a phrase does.
 - **A verb's tense is also practised as a whole.** Every question above
   holds up one form, so a verb was thirty unrelated words: nothing showed
   a tense laid out by person, or put the forms that look alike side by

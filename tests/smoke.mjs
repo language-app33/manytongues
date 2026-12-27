@@ -12291,6 +12291,7 @@ const openPronounTables = async () => {
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
       picks: 0, pickRight: 0, pickOptions: /** @type {string[]} */ ([]), cueShown: false, bare: 0,
+      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "",
     };
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
       const prompt = ((host.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
@@ -12299,6 +12300,10 @@ const openPronounTables = async () => {
       const said = tiles.map((b) => (b.textContent || "").trim());
       const word = Object.keys(meaning).find((w) => prompt === `لازم ${w}`);
       if (Object.keys(meaning).includes(prompt)) met.bare += 1;
+      if (/_+ خبز$/.test(prompt) && tiles.length) {
+        met.tenseGaps.push([prompt, ...said]);
+        met.tenseCue = ((host.querySelector('[data-el="question-context-meaning"]') || {}).textContent || "").trim();
+      }
       if (word && tiles.length) {
         met.meanings += 1;
         met.meaningOptions = said;
@@ -12350,6 +12355,35 @@ const openPronounTables = async () => {
   check("and the right one is marked right", fresh.meaningRight > 0, JSON.stringify(fresh));
   check("and the form is never asked on its own", fresh.bare === 0, JSON.stringify(fresh));
   const known = await walk([verbCard({ ex2en: { ...solid } }), ...others]);
+  /* And the present, in an example of its own (0.872): the pronoun written,
+     and one of the wrong answers the same person in the past, which is
+     known. */
+  const settledTo = (/** @type {number} */ level) => Object.fromEntries(
+    ["ar2pick", "ar2en", "vpattern", "vread", "vwho", "vwhorec", "rec2en", "rec2img", "ex2en",
+      ...(level > 1 ? ["match", "recmatch", "en2pick", "img2pick", "ctx2pick", "vrow", "tr2ar", "rec2ar", "rec2attr", "vshift", "en2ar", "own2ar", "ctx2ar", "rec2ctx"] : [])]
+      .map((k) => [k, { ...solid }]));
+  /** @type {[string, string, string, string][]} */
+  const people = [["i", "أنا", "باكل", "أكلت"], ["he", "هو", "بياكل", "أكل"], ["she", "هي", "بتاكل", "أكلت"], ["we", "إحنا", "مناكل", "أكلنا"]];
+  const tenses = await walk([{
+    ...verbCard({}), examples: [],
+    forms: [
+      { id: "eatx", ar: "أكل", en: "he ate", lat: "akal", s: settledTo(4) },
+      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "x", row: "present", col, s: settledTo(1) })),
+      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "x", row: "past", col, s: settledTo(4) })),
+    ],
+    tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "she" }],
+  }, ...people.map(([col, ar]) => ({
+    id: `who-${col}`, kind: "word", tags: ["Lesson 1"], created: 1, updated: Date.now(), lang: "ar-PS", category: "pronoun", person: col,
+    forms: [{ id: `who-${col}`, ar, en: col, lat: "x", s: settledTo(4) }],
+  })), ...others.map((o) => ({ ...o, forms: o.forms.map((f) => ({ ...f, s: settledTo(4) })) }))]);
+  check("a form of the present is picked out of its example, with the pronoun written and the English up",
+    tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p]) => people.some(([, who]) => p.startsWith(who))) && /eats? bread/i.test(tenses.tenseCue),
+    JSON.stringify([tenses.tenseGaps, tenses.tenseCue]));
+  check("and one wrong answer is the same person in the past, once that is known",
+    tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p, ...tiles]) => {
+      const person = people.find(([, who]) => p.startsWith(who));
+      return !!person && tiles.includes(person[2]) && tiles.filter((t) => people.some((q) => q[3] === t)).join() === person[3];
+    }), JSON.stringify(tenses.tenseGaps));
   materialQuiet = false;
   check("known that far, it is asked to pick the form out of the example's gap",
     known.picks > 0, JSON.stringify(known));
