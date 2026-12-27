@@ -1995,6 +1995,10 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-clipplay:hover { background: var(--raised-hover); }
 .at-clipname { flex:1; min-width:0; background:none; border:0; color: var(--text);
   font-family: var(--ui); font-size:13px; padding:2px 0; }
+/* The pencil beside a recording: as light as the cross next to it, and not
+   grown to share the row the way an icon button is by default. */
+.at-clip > .at-icon { flex:0 0 auto; width:40px; min-height:36px; padding:0; border:0;
+  background:transparent; color: var(--muted); }
 .at-clipname:focus { outline:none; border-bottom:1px solid var(--brass); }
 .at-clipmeta { font-family: var(--mono); font-size:9px; color: var(--muted); white-space:nowrap; }
 .at-playbig { display:inline-flex; align-items:center; justify-content:center; gap:12px;

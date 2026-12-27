@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.887 — 27 December 2026
+
+**Say who is speaking on a recording you already made.**
+
+For teachers:
+
+- **Each recording has a pencil.** Press it, type who is speaking or tap a
+  name already used on that word, then Done. Empty the box to take the name
+  off. Save the card as usual.
+- **It works on verb tables and pronouns too**, which never asked who was
+  speaking before. Numbers and times still have no names.
+- **Fixed: names went missing.** Opening a card and saving it again dropped
+  the names on its main word. They now stay.
+
+For learners: a named recording says "Recorded by" and the name, now on
+conversation lines too.
+
+Names already lost to that fault cannot be brought back; add them again
+with the pencil.
+
 ## 0.886 — 27 December 2026
 
 **A saved session has a Progress screen, with charts of how far its cards

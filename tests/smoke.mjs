@@ -17180,6 +17180,25 @@ const openPronounTables = async () => {
   check("one made with the box empty is saved with no name, and the first keeps its own",
     !!secondHash && second.voices && !(secondHash in second.voices) && second.voices[firstHash] === "Layla", JSON.stringify(second));
   check("and the list says who recorded the first", /Recorded by Layla/.test(scr().textContent || ""), (scr().textContent || "").slice(0, 300));
+  /* And named after the fact (0.887): the pencil beside a recording. */
+  const nameIt = async (/** @type {string} */ pencil, /** @type {string} */ name) => {
+    click(/** @type {any} */ (scr().querySelector(`button[aria-label="${pencil}"]`)));
+    await sleep(200);
+    const said = /** @type {HTMLInputElement | null} */ (document.querySelector('input[aria-label="Who is speaking on this recording?"]'));
+    if (!said) return false;
+    must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(said, name);
+    said.dispatchEvent(new w.Event("input", { bubbles: true }));
+    await sleep(100);
+    const sheet = said.closest(".at-sheet");
+    click(/** @type {any} */ ([...(sheet ? sheet.querySelectorAll("button") : [])].find((b) => b.textContent === "Done")));
+    await sleep(200);
+    return true;
+  };
+  const asked = await nameIt("Add who is speaking", "Sami");
+  check("a recording already made can be given its speaker, and the other keeps its own",
+    asked && voices[secondHash] === "Sami" && voices[firstHash] === "Layla" && form.clips.length === 2, JSON.stringify(voices));
+  await nameIt("Change who is speaking", "");
+  check("and an empty name takes it off again", !(firstHash in voices) && voices[secondHash] === "Sami", JSON.stringify(voices));
   r.unmount();
   host.remove();
   /** @type {any} */ (globalThis).FileReader = hadReader;

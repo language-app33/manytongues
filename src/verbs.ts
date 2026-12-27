@@ -483,6 +483,10 @@ export function foldJoined<T extends Record<string, any>>(
     const had = heard.get(mate) || mate;
     const lend = (k: string) => (!clips(had, k).length && clips(copy, k).length ? { [k]: clips(copy, k).slice() } : null);
     const next = { ...had, ...lend("clips"), ...lend("slowClips") } as T;
+    /* The names of who is speaking go with the recordings (0.887). */
+    if ((next.clips !== had.clips || next.slowClips !== had.slowClips) && copy.voices) {
+      Object.assign(next, { voices: { ...copy.voices, ...had.voices } });
+    }
     if (next.clips !== had.clips || next.slowClips !== had.slowClips) heard.set(mate, next);
   }
   return {
@@ -589,6 +593,7 @@ export function citedWord<T extends Record<string, unknown>>(own: T, cell: unkno
     lat: str(field(cell, "lat")),
     clips: field(cell, "clips") || [],
     slowClips: field(cell, "slowClips") || [],
+    voices: field(cell, "voices"),
   };
 }
 

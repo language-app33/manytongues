@@ -12704,3 +12704,25 @@ it held as many cards. Joining a second language does not empty the chart.
 **Deleting and resetting date the record instead of removing it** (`since`),
 or the next sync would hand the old one back. A flag whose moment came before
 the history has no day, so it is not drawn.
+
+## Naming a recording after it was made (0.887)
+
+**27 December 2026** · `RecordingScreen`, `initialForms`, `seedCited` in
+`src/card-editor.tsx`; `ClipList` in `src/shared.tsx`; `foldJoined`,
+`citedWord` in `src/verbs.ts`; `WORD_FIELDS` in `src/meanings.ts`;
+`src/pronouns-editor.tsx`; `tests/recording-names.test.mjs`
+
+The owner asked to rename a recording afterwards, to add who is speaking.
+A recording has no title of its own: its name is its take number and the
+speaker in `voices` (0.629), so the pencil edits that and nothing new is
+stored. It opens a sheet rather than reusing the "Who is speaking?" box
+above, which is about the recordings still to be made.
+
+`initialForms` copies the card's own word field by field and had never
+copied `voices`, so every save after the first dropped them. The same gap
+was closed wherever clips are moved from one form to another. `voices` is
+also a word field now, so a name follows the recording to a card holding
+the same word with another meaning, through the question already asked.
+
+Numbers and times keep recordings as bare lists with nowhere for a name;
+left alone until somebody asks.

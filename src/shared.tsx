@@ -330,11 +330,15 @@ export function iconNode(name: string, size = 20): SVGSVGElement | null {
 /* One recording, wherever it comes from. The teaching space holds server
    hashes; the learning space holds local ids that may need fetching. Passing
    the loader in means one player rather than three. */
-function ClipRow({ hash, label, index, onRemove, load }: {
+function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
   hash: string;
   label?: string | null;
   index: number;
   onRemove?: () => void;
+  /** Opens the question of who is speaking on it (0.887). */
+  onName?: () => void;
+  /** Whether it has a name already, which is what the pencil says. */
+  named?: boolean;
   load?: (hash: string) => Promise<string | null>;
 }) {
   const [state, setState] = useState("idle"); // idle | loading | playing
@@ -415,6 +419,9 @@ function ClipRow({ hash, label, index, onRemove, load }: {
         {label || `Voice ${index + 1}`}
         {error ? ` — ${error}` : ""}
       </span>
+      {onName && (
+        <IconButton icon="edit" ghost label={named ? "Change who is speaking" : "Add who is speaking"} onClick={onName} />
+      )}
       {onRemove && (
         <button
           className="at-x"
@@ -2505,9 +2512,11 @@ export function PlayButton({ state, onClick, className = "", label = "Play" }: {
 /**
  * @param props  Read-only lists — a card's own recordings — pass no loader.
  */
-export function ClipList({ clips, onChange, load }: {
-  clips?: (string | { id: string, label?: string })[];
+export function ClipList({ clips, onChange, onName, load }: {
+  clips?: (string | { id: string, label?: string, named?: boolean })[];
   onChange?: (clips: (string | { id: string, label?: string })[]) => void;
+  /** Puts a pencil on each, for saying who is speaking on it (0.887). */
+  onName?: (id: string) => void;
   load?: (hash: string) => Promise<string | null>;
 }) {
   const list = clips || [];
@@ -2524,6 +2533,8 @@ export function ClipList({ clips, onChange, load }: {
               label={label}
               index={i}
               load={load}
+              onName={onName ? () => onName(id) : undefined}
+              named={typeof clip !== "string" && !!clip.named}
               onRemove={
                 onChange
                   ? () =>
@@ -6897,6 +6908,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     ...(card.sceneKind === "text" && songOf(card) && cleanMarks(ln.at).length ? { at: cleanMarks(ln.at) } : null),
     lang: card.lang,
     recs: recsOf(ln),
+    /* And who is speaking on each, as on a form (0.887). */
+    ...(ln.voices && typeof ln.voices === "object" ? { voices: { ...ln.voices } } : null),
     created: Date.now(),
     updated: Date.now(),
     s: freshStates(),
