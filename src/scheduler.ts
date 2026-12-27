@@ -370,6 +370,39 @@ export function cameRound(s: ExerciseState, clock: Clock = REAL_CLOCK): boolean 
   return s.phase === "review" && !!s.due && s.due <= timeOf(clock);
 }
 
+/*
+ * Every third review by ear (0.878, the owner's 2a).
+ *
+ * A Cleared word is asked by writing it from its meaning and nothing else,
+ * so a word kept for months was hardly ever heard again. Once it is Learnt,
+ * after two reviews in writing, the next is given by ear: hear it, write
+ * what it means.
+ *
+ * Learnt itself is still earned in writing, so nothing is heard instead
+ * before the two passes are made. A word already Learnt when this arrived
+ * has no `heardAt`: it starts somewhere in the round by its own count of
+ * right answers, so a large collection does not all turn to listening in
+ * the same week.
+ */
+export const WRITTEN_BETWEEN_EARS = 2;
+export function earTurn(s: ExerciseState | null | undefined): boolean {
+  if (!s || (s.passes || 0) < PASSES_TO_LEARN) return false;
+  const right = s.right || 0;
+  if (s.heardAt == null) return right % (WRITTEN_BETWEEN_EARS + 1) === WRITTEN_BETWEEN_EARS;
+  return right - s.heardAt >= WRITTEN_BETWEEN_EARS;
+}
+
+/*
+ * The writing question's record after its review was given by ear and
+ * answered right: put off by the gap it already had, no longer. Hearing a
+ * word and knowing it is not evidence that it can be written, so the gap
+ * does not grow, no pass is made and the count of right answers stands.
+ */
+export function heardInstead(s: ExerciseState, clock: Clock = REAL_CLOCK): ExerciseState {
+  const at = timeOf(clock);
+  return { ...s, heardAt: s.right || 0, due: at + Math.max(1, s.interval || 0) * DAY, updated: at };
+}
+
 /* A state with no record yet has never been asked and so is ready by
    definition. In memory every state should exist; this is the guard for
    the render that happens before a lift catches up. */

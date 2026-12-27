@@ -12500,6 +12500,138 @@ far) has none to be ordered by, and goes last whichever way the list runs.
 At the top of "Lowest first" it would read as the worst module, when it is
 only an unfinished one, and would push the ones to improve down the list.
 
+## A climbed word goes on being heard (0.878)
+
+From a review of the teaching method against published research. A climbed
+word is asked its top level alone (0.453), which is writing, so it was
+hardly heard again: in the simulation half of Cleared words had gone 55
+days without a listening question. Three of the owner's choices, together.
+
+**The recording plays once an answer is checked** (1a). Under the answer
+and not in Learn more, at the ordinary speed, after the answer's own short
+sound. Not after a listening question, whose player is still on screen, nor
+under a grid or a whole tense. `settings.hearAfter`, absent meaning on.
+
+**Every third review by ear** (2a). `earTurn` in the scheduler: two reviews
+in writing, then one of *Listen → English* in the writing question's place
+(`standsFor` on the question). Learnt is earned by writing alone, so none is
+given before the two passes. Heard and right, the writing question is put
+off by the gap it already had: knowing a word by ear does not show it can
+be written, so the gap does not grow. Heard and wrong, it stays due, and
+the miss is the listening question's own; two running take the word back to
+level one, as a slip on that level does anywhere. Not for a course that
+hides English, since the question is answered in it.
+
+A word Learnt before this has no `heardAt`, and starts at a point of the
+round set by its count of right answers. Starting them all at "now by ear"
+would have made a large collection's reviews listening for weeks.
+
+**Voices take turns** (3a). `src/takes.ts`: by person where the teacher said
+who is speaking, so three takes of one person are one turn of two. It turns
+on a right answer, so a missed question comes back in the same voice. The
+cost was put to the owner: a take a teacher recorded over and left on the
+card is heard too.
+
+## A look at the harakat is free until Cleared (0.879)
+
+The owner's 8a, from the teaching review. Since 0.608 putting a word's
+marks back made a right answer a near miss, from the second level on. A
+near miss does not count towards the two in a row that open a level, so a
+learner who looked was held back, and one who guessed was not. Help that
+fades as a word is learnt does better than help that is charged for from the
+start, so the charge now begins when the word is Cleared (`marksFree`),
+read off the form the question is scheduled on, a sentence by its own card.
+In a grid the first word decides; a Cleared word is not dealt into one.
+
+The other hints (transliteration, a meaning behind a tap, a word from
+another module) cost what they did: each hands over part of the answer.
+
+## The letters that change stand out in a verb's table (0.879)
+
+The owner's 7c, and a change of mind: until now nothing in "See how this
+verb changes" was coloured, on the ground that the table is the pattern.
+A line of explanation (7a, 7b) was offered and not chosen: someone would
+have to write it for every tense.
+
+`src/changing-letters.ts` finds the longest run of letters all the persons
+share, in order, and in the fewest pieces; the rest is coloured. It knows no
+language. Vowel marks are not compared, since a letter's mark shifts for
+reasons that say nothing about the person. Fewer than two shared letters
+colours nothing. Letters that join are cut with a zero-width joiner on each
+side, because a browser may not join across two colours. "Read the forms"
+stays plain: there the word is to be read whole.
+
+## Words are said out loud, and move nothing (0.880)
+
+The owner's 4a, from the teaching review: nothing in the app asked a learner
+to speak. Recording and comparing (4b) needs the microphone, and a phone
+judging Palestinian Arabic (4c) would be wrong too often.
+
+**It is not one of a card's exercises.** `sayit` is defined in EX and left
+out of TYPES, as `dlgread` is, so no ladder, standing, offer or teacher's
+list knows of it. People judge themselves kindly, so letting it count would
+make Learnt mean less. It is in the day's count of questions, nothing more.
+
+**Where it goes** (`src/say-aloud.ts`). On top of the session's length, as a
+scene's read-through is, so no review is given up for it. Three questions or
+more after the last one about that word, and never before one: hearing the
+word gives its answer away. In regular, Ultimate and new-word sessions only;
+Weak spots, Catch up and Get started each have one purpose.
+
+**Which words.** Those that could be asked "Listen → English" here and now
+and have their meaning learnt. That one test covers the recording being on
+the device, the course's English switch and "can't listen right now".
+
+"Can't speak now" lasts two hours, longer than listening's quarter of an
+hour: earphones settle that one and nothing settles this.
+
+## Finished texts are read again from Home (0.881)
+
+The owner's 5a, from the teaching review: a text was read whole once and
+then rarely again, though its words are by then known. Finished means every
+line cleared (and, for a conversation, the whole of it too). A line since
+slipped still counts by its passes, so a text does not come and go from
+Home with one bad answer. Nothing new is stored. Home shows the three last
+practised, the rest behind "Show all". A text with a song is not listed
+twice: it is under Your songs.
+
+## The quick round (0.881)
+
+The owner's 6a. Speed is trained on Learnt words alone: hurrying a word
+still being learnt trains guessing. So it moves no schedule, is in no count
+of the day, and keeps one number, the best score (`settings.quickBest`),
+on the account like any setting. A wrong tap costs the second it takes to
+read the right meaning, which is enough to make guessing slower than
+listening. Two words with one meaning are never both in it. The clock stops
+while the app is out of sight. The deal is in `src/quick-round.ts`.
+
+## Practice days, and one quiet reminder (0.882)
+
+The owner's 9a, from the teaching review: of the ways to keep people
+practising, the best supported is a plan the learner makes, tied to
+something they already do. So the learner names days, a time and what it
+follows, and hears it back in their own words. No streak and no count of
+days kept, because the plan is theirs and missing one is not a failing.
+
+**The push carries nothing.** It wakes the service worker, which shows words
+left on the device when the reminder was saved. Nothing about anybody passes
+through Apple's or Google's servers, and there is no payload to encrypt, so
+the server still has no dependency. The price is that the notification
+cannot say how many words are waiting (the mock-up said "12 words are
+ready"): that is worked out on the device, not on the server.
+
+The server makes its own key pair the first time and keeps it with the
+data. Replacing it would silence every reminder already set.
+
+The server calls only the addresses of the browsers' own push services: it
+is given the address by whoever saves, and would otherwise call anywhere.
+
+One device each. A late one goes for half an hour (a restart, a service
+that was down) and not after. A device that is gone answers so, and is
+forgotten. "Already practised" is the moment the app already tells the
+server for the teacher's list, so practice done offline is not known, and a
+reminder may come that day.
+
 ## A hold on Home opens the whole panel (0.877)
 
 0.864 gave the hold Unpin alone, with Edit and Delete left to Focused
@@ -12511,3 +12643,4 @@ On an emulated phone the click from lifting the finger landed on the panel
 the hold had just opened, and pressed Unpin. `useHold` swallowed that click
 only on the thing held. It is now caught at the window, once, until the next
 press or 400ms after the finger lifts, so it covers every use of `useHold`.
+

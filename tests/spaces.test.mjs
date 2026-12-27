@@ -320,6 +320,7 @@ const PLACED = {
     "module-share",
   ],
   own: [
+    "reminder", "reminder-save", "reminder-move", "reminder-drop",
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",
     "my-systems", "save-system", "sign-system", "delete-system",
     "clip", "image", "put-clip", "put-image", "media-sizes",

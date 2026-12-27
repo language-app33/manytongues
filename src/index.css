@@ -338,14 +338,6 @@ button {
    than as a pair with its other half missing. */
 .at-alsorow.single { grid-template-columns:minmax(0, calc((100% - 12px) / 2));
   justify-content:center; text-align:center; }
-/* A recording in half the row: the button keeps its shape and its label,
-   one size down again, centred in its half of the row. Two
-   speeds that no longer fit beside each other go one under the other. */
-.at-alsorow .at-playrow { justify-content:center; flex-wrap:wrap; gap:6px; }
-.at-alsobox .at-alsorow .at-playbig { min-width:0; padding:7px 12px; gap:6px; font-size:13px; }
-.at-alsobox .at-alsorow .at-playbig .at-ic { width:20px; height:20px; }
-.at-alsobox .at-alsorow .at-playbig.twin { flex:1 1 auto; padding-inline:10px; }
-.at-alsobox .at-alsorow .at-playbig.quiet .at-ic { width:18px; height:18px; }
 /* The related words under their label sit as close to it as every other
    block's value does to its own. */
 .at-alsorow .at-pairs .at-hint { margin-top:4px; }
@@ -2038,15 +2030,11 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-playbig.quiet .dot { color: var(--muted); }
 .at-playbig.quiet:hover { background: var(--raised); color: var(--text); }
 .at-playbig.quiet:hover .dot { color: var(--brass); }
-/* Inside Learn more the recording is a thing to look up, not the question,
-   so its button steps down a size: the big one there outweighed the words
-   it sat beside. The icon's size is set on the element, so it is
-   overridden here rather than passed in. */
-.at-alsobox .at-playbig { min-width:130px; padding:10px 20px; gap:8px; font-size:15px; }
-.at-alsobox .at-playbig .at-ic { width:26px; height:26px; }
-.at-alsobox .at-playbig.twin { min-width:0; padding-inline:8px; font-size:14px; }
-.at-alsobox .at-playbig.quiet { font-size:13px; }
-.at-alsobox .at-playbig.quiet .at-ic { width:20px; height:20px; }
+/* The recording under an answer, played by itself and here to play again. */
+.at-said { text-align:center; }
+.at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
+.at-heardagain { margin-top:10px; }
+.at-heardagain .at-playrow.compact { justify-content:center; }
 .at-grouphead { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
   margin:0 0 12px; }
 .at-grouphead span:first-child { font-family: var(--mono); font-size:10px; letter-spacing:.14em;
@@ -2261,7 +2249,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 .at-newwordbody .at-arabic { margin:0; }
 .at-newworden { margin:0; font-size:19px; font-weight:700; color: var(--text); }
 .at-newwordbody .at-hint { margin:6px 0 0; }
-.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-md, 12px); margin-top:8px; object-fit:contain; }
+.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-sm); margin-top:8px; object-fit:contain; }
 .at-latin { font-family: var(--ui); font-size:calc(19px * var(--lscale, 1)); font-weight:600; color: var(--muted); margin:8px 0; word-break:break-word; }
 /* A hint is the same kind of thing whichever field it comes from — a look
    at part of the answer before committing — so it is set at one size. Left
@@ -3676,6 +3664,7 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    tense asked for the English pronouns, which were there in small grey
    and went unseen (0.586). */
 .at-vperson { color: var(--text); font-size: var(--fs-md); font-weight:600; }
+.at-changes { color: var(--brass); }
 .at-vform { font-size: calc(var(--ask) * .7); line-height:1.3; text-align:end; }
 .at-vsaid { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:flex-end;
   font-size: var(--fs-sm); color: var(--text-soft); }
@@ -4584,7 +4573,24 @@ p.at-pathhome { cursor:default; font-weight:700; }
 
 /* The songs heard so far, on Home under Practice (0.846): a small heading
    and one row each, a tap to listen again. */
-.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); }
+.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); margin-top: var(--s3); }
 .at-homesongslabel { margin:0; font-size: var(--fs-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; color: var(--muted); }
 .at-homesong { justify-content:flex-start; text-align:start; }
+.at-hometext { flex-wrap:wrap; gap:0 10px; justify-content:space-between; }
+.at-hometext small { font-size:13px; font-weight:600; color: var(--muted); }
+.at-readall { margin:0 0 12px; }
+/* The quick round (0.881). */
+.at-quick { display:flex; flex-direction:column; gap: var(--s4); text-align:center; padding-top: var(--s4); }
+.at-quicksay { margin:0; font-size:17px; line-height:1.4; }
+.at-quickbest { margin:0; font-size:15px; font-weight:700; color: var(--muted); }
+.at-quicktime { margin:0; font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+.at-quick .at-reply.en { font-size:18px; padding-block:14px; }
 .at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }
+
+/* Practice days (0.882): the seven days in one row, and the notification
+   as it will read. */
+.at-daypick { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+.at-daybtn { min-height:44px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-soft); font:inherit; font-weight:800; cursor:pointer; }
+.at-daybtn.on { border-color: var(--jade); background: var(--jade-bg); color: var(--text); }
+.at-daybtn:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+.at-reminderlook { display:flex; flex-direction:column; gap:2px; margin:0; padding:12px 14px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size:15px; line-height:1.4; }

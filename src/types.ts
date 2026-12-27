@@ -706,6 +706,11 @@ export interface Lang {
    */
   longSentence?: number;
   /**
+   * Which letters do not join to the next, and which not to the one before,
+   * in a script whose letters join. Absent where they stand apart.
+   */
+  joins?: { notAfter: string; notBefore: string };
+  /**
    * Whether a sentence may leave its subject pronoun out, because the verb
    * already says who it is: احنا لازم نشرب and لازم نشرب. Absent means it
    * may not, and a sentence without its pronoun is wrong. See
@@ -1626,6 +1631,13 @@ export interface ExerciseState {
    * got again (0.871) — see countSlips in tense-skills.ts.
    */
   slips?: number;
+  /**
+   * On a word's writing question: how many right answers it had when its
+   * review was last given by ear instead (0.878). What makes that every
+   * third review — see earTurn in the scheduler. Absent on a word never
+   * reviewed by ear.
+   */
+  heardAt?: number;
   updated: Millis;
 }
 
@@ -1716,6 +1728,13 @@ export interface Question {
    * oneNewTable and behindItsTable in the trainer.
    */
   follows?: boolean;
+  /**
+   * On a review given by ear: the writing question it was dealt in place of
+   * (0.878). A right answer puts that question's own review off by the gap
+   * it already had; where the recording can't be played after all, it is
+   * what is asked instead.
+   */
+  standsFor?: string;
 }
 
 /**
