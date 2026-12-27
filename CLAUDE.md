@@ -60,6 +60,11 @@ it now carries, not only what it was opened with:
 Do not report the work as delivered until the pull request says what it
 carries.
 
+**This is part of every push to `beta`, not an extra** (the owner asked for
+it as a rule, December 2026): the pull request into `main` is updated in
+the same piece of work, and the closing message says so with its link. If
+none is open, the message says that instead.
+
 ## How to talk about the work
 
 **Plans, proposals and summaries of what was done are written for the
@@ -74,6 +79,21 @@ section at the end, clearly marked as such.
 This applies to every plan presented for approval, every proposal offered
 in conversation, and every summary of actions taken at the end of a piece
 of work.
+
+### The message after a push to beta
+
+**Once the work is on `beta`, the closing message is very short** (the
+owner's rule, December 2026). It holds only:
+
+- the release number, and what changed for the people using the app, one
+  short line for each change;
+- the link to the pull request into `main` that now carries it;
+- anything else important: something the owner has to do or check, a
+  trade-off they would notice, a check that failed or was skipped.
+
+Nothing about how it was built or tested unless it matters to them. The
+details are in the changelog and the pull request. This message is the one
+exception to "one sentence and the link" below, which is for pages.
 
 ## How to ask clarifying questions
 
