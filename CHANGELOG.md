@@ -8,6 +8,37 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.873 — 27 December 2026
+
+**Three problems learners reported: a pronoun left out, a female dog, and
+two lines that contradicted each other.**
+
+For learners:
+
+- **A sentence is right with or without its pronoun**, where the language
+  allows it. "We should drink coffee" takes لازم نشرب قهوة as well as احنا
+  لازم نشرب قهوة, and the other wording is shown under your answer. It
+  works the other way too: a pronoun you add is right if it is the right
+  one. Only when writing from the English, not from a recording.
+- In Arabic this needs a verb that says who it is, so هو stays in "He is a
+  teacher". In Hebrew it is only for *I*, *we* and *you* in the past and
+  the future, with a verb that is on one of your cards. Vietnamese always
+  keeps its pronouns.
+- **A picture says "female" or "male" whenever the card has both**, even
+  if the teacher left the other form's gender or number empty.
+- **"More than one answer for this" is gone where "feminine" is already
+  shown.** If you write another card's word for the same meaning, you are
+  still asked again and nothing is marked.
+
+For the admin: the text copied with learners' reports now asks for a
+proposal page rather than a short list.
+
+The trade-off: learners practise writing pronouns a little less, and now
+and then get one extra try where two words fit.
+
+To check by hand: the dog card, for a gender on كلبة itself. Without one
+the app cannot say "female".
+
 ## 0.871 — 27 December 2026
 
 **"See how this verb changes" is shown once, and comes back only when the

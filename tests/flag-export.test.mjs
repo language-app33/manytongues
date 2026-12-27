@@ -184,8 +184,9 @@ test("the head counts the thin ones rather than tarring the whole export", () =>
  * at the top asks for the plan first, and it has to be at the *top*: an
  * instruction under the thing it governs is an instruction read second.
  */
-test("the export opens by asking for a plan in plain words, not for fixes", () => {
+test("the export opens by asking for a proposal page in plain words, not for fixes", () => {
   const out = text([flag()], {});
+  assert.match(out, /proposal page/);
   assert.match(out, /Do not start fixing anything/);
   assert.match(out, /no file names, no code, no jargon/);
   assert.match(out, /Wait for me to say go/);

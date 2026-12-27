@@ -12422,3 +12422,30 @@ the table back. Attached pronouns, whose table is not a tense, are as before.
 **Choices the owner made.** Of: only when struggling with that tense; never;
 when struggling and never in a session with "Put each form beside its
 person"; as it was. The first.
+
+## A sentence with or without its pronoun (0.873)
+
+Two reports of لازم نشرب marked wrong for احنا لازم نشرب. The owner chose to
+accept it and show the whole sentence, and asked that it be language
+agnostic and only where leaving the pronoun out is grammatical.
+
+**Who decides.** `Lang.dropsSubject` in the pack; absent means never. The
+engine (`src/dropped-pronoun.ts`) knows no language. A pronoun is what the
+Pronouns screen says one is, by person, with the pack's common spellings
+beside it for a learner without those cards.
+
+**When it is spare.** The sentence opens with it, the English opens with the
+same person, and the verb says who. The verb is read from the learner's own
+verb cards. Arabic may also go by the English (`byMeaning`): any verb but
+*am / is / are*. Hebrew may not: its present does not show the person and
+the English does not say which tense the Hebrew is in, so without a card
+the answer stays wrong. Too strict there rather than wrong.
+
+**Both ways round.** A card without the pronoun takes one put in, since the
+complaint was that the app wanted it at some times and not at others. A
+*you* put in must match a verb on a card: the English does not say which.
+
+**The line about other answers** goes wherever the form is named, not only
+where the other card's gender differs (the owner's 3a): a card with no
+gender would have kept both lines. Another card's answer is asked again
+unmarked, so the cost is one try.

@@ -621,6 +621,27 @@ export interface LangKeys {
  * A language pack. Everything language-specific lives here, so that
  * divergent copies of a grader or an editor cannot exist.
  */
+export interface DropsSubject {
+  /**
+   * How each person's pronoun is commonly written, by the id of the verb
+   * table's column. The space's own Pronouns screen is read as well; these
+   * are for a learner whose cards do not hold it, and for spellings a
+   * teacher did not list.
+   */
+  words: Record<string, string[]>;
+  /**
+   * The tenses, by row id, whose verb says who it is, and the persons it
+   * says it for. Absent means every form of every tense does.
+   */
+  rows?: Record<string, string[]>;
+  /**
+   * Whether the English may stand for the verb, where the verb is on no
+   * card the learner has: "We should drink" has a verb that agrees with
+   * *we* in this language whatever its tense, "We are from" may not.
+   */
+  byMeaning?: boolean;
+}
+
 export interface Lang {
   id: LangId;
   name: string;
@@ -684,6 +705,13 @@ export interface Lang {
    * apart counts more words for the same sentence. See sentence-words.ts.
    */
   longSentence?: number;
+  /**
+   * Whether a sentence may leave its subject pronoun out, because the verb
+   * already says who it is: احنا لازم نشرب and لازم نشرب. Absent means it
+   * may not, and a sentence without its pronoun is wrong. See
+   * dropped-pronoun.ts, which reads it.
+   */
+  dropsSubject?: DropsSubject;
   /**
    * The line under a card's Forms heading, saying what a form is in this
    * language: a plural or a feminine in Arabic, who it is said to in Vietnamese.

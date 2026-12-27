@@ -1584,6 +1584,15 @@ test("a picture names the count and the gender where the card has others", () =>
   assert.equal(pictureLabel(dog, dog, ar), "singular, male");
   assert.equal(pictureLabel(dog.subs[3], dog, ar), "dual, female", "two female dogs beside two male ones");
   assert.equal(pictureLabel(dog.subs[2], dog, ar), "plural", "no female plural beside it: only the count");
+  /* Its other form with no gender, or no number, filled in (0.873): the
+     same picture of a dog, reported again. */
+  const half = (/** @type {any} */ masc) => {
+    const card = { ...f("k", "كَلب", "Dog", "", ""), ...masc, category: "noun", subs: [f("k-f0", "كَلبة", "Dog", "singular", "feminine")] };
+    return pictureLabel(card.subs[0], card, ar);
+  };
+  assert.equal(half({ number: "singular" }), "female", "no gender on the other");
+  assert.equal(half({ gender: "masculine" }), "female", "no number on the other");
+  assert.equal(half({}), "female", "neither");
   const plant = { ...f("p", "نَبتِة", "Plant", "singular", "feminine"), category: "noun",
     subs: [f("p-f0", "نباتات", "plants", "plural", "feminine"), f("p-f1", "نَبتِتين", "Two plants", "dual", "feminine")] };
   assert.equal(askLabel(plant.subs[1], plant, ar), "dual", "said beside the answer, as before");

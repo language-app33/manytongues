@@ -185,6 +185,7 @@ import {
   dimValues,
   contextTokens,
   splitForms,
+  AR_RANK,
   EASY_TYPES,
   exOf,
   findWordSpan,
@@ -431,6 +432,8 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
+import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
+import type { PronounAsk, VerbWord } from "./dropped-pronoun.ts";
 import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
@@ -16640,7 +16643,6 @@ export default function ArabicTrainer() {
   const siblingCards = useMemo(() => siblings.map((sb) => sb.card.id), [siblings]);
   const ofSibling = (u: Form) =>
     siblingCards.some((id) => u.id === id || String(u.id || "").startsWith(`${id}-`));
-  const siblingClue = spec && !spec.picks ? clueFor(parentItem, siblings, spec.answerField || "", item) : "";
 
   const choices = useMemo(() => {
     if (!spec || !spec.picks) return [];
@@ -17134,6 +17136,40 @@ export default function ArabicTrainer() {
     lent: lentLines.length > 0,
     promptField: (spec && spec.promptField) || "",
   });
+  /* Which card it means, where the form's own name has not said enough. */
+  const siblingClue = spec && !spec.picks
+    ? clueFor(parentItem, siblings, spec.answerField || "", item, tagsAt.question && !!(pictured || formTagText))
+    : "";
+  /*
+   * What a sentence's pronoun is read from: every way the space's Pronouns
+   * screen writes each person, and the verb forms on the learner's cards.
+   * Gathered when an answer is sent, not while it is typed. See
+   * dropped-pronoun.ts, and Lang.dropsSubject for which languages may.
+   */
+  const pronounAsk = (): PronounAsk | null => {
+    if (!spec || !item || !parentItem || !qLang.dropsSubject) return null;
+    if (spec.picks || spec.promptField !== "en" || spec.answerMode !== "ar" || spec.answerField !== "ar") return null;
+    if (kindOf(parentItem, qLang) === "word") return null;
+    const words: Record<string, string[]> = {};
+    const verbs: VerbWord[] = [];
+    for (const it of items as any[]) {
+      if (!it || langIdOf(it, settings) !== qLang.id) continue;
+      if (String(it.category || "") === "pronoun" && it.person) {
+        const lead: any = leadOf(it) || it;
+        (words[String(it.person)] ||= []).push(...splitForms(String(lead.ar || "")));
+      }
+      for (const cell of cellsOf(it)) {
+        if (!isVerbCell(cell, qLang)) continue;
+        for (const ar of splitForms(String(cell.ar || ""))) verbs.push({ ar, row: rowOf(cell), col: colOf(cell) });
+      }
+    }
+    return { item, lang: qLang, words, verbs, check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
+  };
+  const withoutPronoun = (): string[] => {
+    const ask = pronounAsk();
+    return ask ? droppedOf(ask) : [];
+  };
+
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
      line would go, whether or not that one has anything to say. */
@@ -17209,7 +17245,8 @@ export default function ArabicTrainer() {
        learner was reaching for, and the one spellRuns marks against. */
     const accepted = answersOf(item, answerFields())
       .map((a) => a.text)
-      .filter(Boolean);
+      .filter(Boolean)
+      .concat(withoutPronoun());
     const marked = spellRuns(typed, accepted, (ch) => fold(ch, qSettings));
     if (!marked.wrong) return null;
     return marked;
@@ -17385,7 +17422,8 @@ export default function ArabicTrainer() {
     const accepted = [item, ...twins]
       .flatMap((u) => answersOf(u, answerFields()))
       .map((a) => a.text)
-      .filter(Boolean);
+      .filter(Boolean)
+      .concat(withoutPronoun());
     return typoed(typed, accepted, (ch) => fold(ch, qSettings));
   };
 
@@ -17433,6 +17471,13 @@ export default function ArabicTrainer() {
           break;
         }
       }
+    }
+    /* The sentence without the pronoun its verb already says, or with one
+       the card leaves out (0.873, the owner's 1a). */
+    if (!result.ok && !verbOwn) {
+      const ask = pronounAsk();
+      const said = ask ? pronounAnswer(typed, ask) : null;
+      if (said && (said.ok || (AR_RANK[said.reason] || 0) > (AR_RANK[result.reason] || 0))) result = said;
     }
     /* Another form of this card, where the question named the one it
        wanted: the word is known and the form is not. */
@@ -19917,6 +19962,16 @@ export default function ArabicTrainer() {
                             {checked.shown}
                           </span>
                           .
+                        </Help>
+                      )}
+                      {/* Right without its pronoun (0.873): the whole
+                          sentence, so the pronoun is still met. */}
+                      {checked.ok && (checked.reason === "pronounLeft" || checked.reason === "pronounAdded") && (
+                        <Help data-el="verdict-pronoun">
+                          {checked.reason === "pronounLeft" ? "Also said with the pronoun:" : "Also said without the pronoun:"}
+                          <span lang={qLang.id} dir={qLang.direction} style={{ fontFamily: qLang.fontStack, display: "block", fontSize: "1.6em" }}>
+                            {checked.shown}
+                          </span>
                         </Help>
                       )}
                       {checked.ok && checked.usual && (
