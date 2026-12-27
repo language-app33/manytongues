@@ -3301,12 +3301,44 @@ function SortSheet({ sort, onClose }: { sort: ListSort; onClose: () => void }) {
 const HOLD_MS = 500;
 const HOLD_SLOP = 10;
 
+/* How long after the finger lifts its click can still arrive. */
+const RELEASE_MS = 400;
+
+/* Drops the one click that letting go of a hold makes, whatever it lands
+   on. Over at that click, at the next press, or shortly after the finger
+   lifts without one, so no later tap is lost. */
+function swallowRelease(done: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    clearTimeout(timer);
+    window.removeEventListener("click", drop, true);
+    window.removeEventListener("pointerdown", end, true);
+    window.removeEventListener("pointerup", lifted, true);
+    window.removeEventListener("pointercancel", lifted, true);
+    done();
+  };
+  const drop = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    end();
+  };
+  const lifted = () => {
+    clearTimeout(timer);
+    timer = setTimeout(end, RELEASE_MS);
+  };
+  window.addEventListener("click", drop, true);
+  window.addEventListener("pointerdown", end, true);
+  window.addEventListener("pointerup", lifted, true);
+  window.addEventListener("pointercancel", lifted, true);
+}
+
 /*
  * A press held on something, as a phone's own lists read one: a tile that
  * starts a selection (0.728), a tab that opens a screen (0.857).
  *
  * The click that ends the hold is swallowed, or what was held would also
- * be tapped. The phone's own menu for a held link or picture is kept off
+ * be tapped. Wherever it lands (0.877): a panel the hold opened can be under
+ * the finger by the time it lifts, and its button would take the click. The phone's own menu for a held link or picture is kept off
  * while the hold is running and just after; the CSS keeps iOS's callout
  * off too. A mouse counts only where `mouse` says so.
  */
@@ -3331,6 +3363,7 @@ export function useHold<T>(onHold: (what: T) => void, { enabled = true, mouse = 
         timer.current = null;
         from.current = null;
         held.current = true;
+        swallowRelease(() => { held.current = false; });
         onHold(what);
       }, HOLD_MS);
     },

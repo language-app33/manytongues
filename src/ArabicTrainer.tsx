@@ -19476,8 +19476,8 @@ export default function ArabicTrainer() {
                   {/* The saved sessions pinned to Home (0.680), under
                       Practice: the rows of Focused training (0.804) with a
                       play mark for their dots, so pressing one starts it
-                      (the owner's 5a) and holding one offers to unpin it
-                      (0.864), and no heading over them (4a). Shown
+                      (the owner's 5a) and holding one opens the panel its
+                      dots open there, and no heading over them (4a). Shown
                       whatever else Home leaves off, a prep's included (the
                       owner's 6a): they were put here on purpose. */}
                   {pinnedHere.length > 0 && (
@@ -19487,7 +19487,10 @@ export default function ArabicTrainer() {
                       items={shown}
                       settings={settings}
                       onStart={startSaved}
+                      onEdit={setEditingSaved}
+                      onDelete={dropSession}
                       onPin={pinSession}
+                      onHome
                     />
                   )}
                   {/* The songs heard so far (0.846, the owner's 2a): one
@@ -21154,7 +21157,7 @@ export default function ArabicTrainer() {
 
         {/* The Build screen again, opened on what was kept, from a tile's
             menu on Focused training (0.675; the list it was opened from
-            before went in 0.680). Saving goes back there. */}
+            before went in 0.680) or on Home. Saving goes back there. */}
         {editingSaved && (
           <ManualSessionSheet
             items={shown}
@@ -21837,11 +21840,11 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * pin or unpin, and delete it (0.675; a panel from the foot of the screen
  * since 0.680, the owner's 9c, where it was a menu hanging from the dots:
  * a phone's thumb reaches it, and a tile at the foot of the screen cannot
- * cut it off). A pinned one has a pin by its name there. On Home the same
- * tile has no dots (`onEdit` and `onDelete` left out): a press held on it
- * opens the same panel with the one thing to do from there, taking it off
- * Home (0.864, the owner's ask). A panel rather than unpinning at once, so
- * a hold by accident changes nothing.
+ * cut it off). A pinned one has a pin by its name there. On Home (`onHome`)
+ * the same tile has no dots: a press held on it opens the same panel, with
+ * everything the dots offer (0.877, the owner's ask; from 0.864 it had
+ * Unpin alone). A panel rather than acting at once, so a hold by accident
+ * changes nothing.
  *
  * Except a Catch up, which carries how many of its cards are due instead
  * (0.604, the owner's 1a). Catch up only asks Cleared and Learnt cards, so
@@ -21852,16 +21855,16 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * due it carries a tick at full strength rather than being dimmed (0.804,
  * the owner's 3b), and still says so when pressed.
  */
-function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, className = "" }: {
+function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, onHome = false, className = "" }: {
   sessions: SavedSession[];
   items: Item[];
   settings: Settings;
   onStart: (session: SavedSession) => void;
-  /** With these two, each tile has its dots and its panel; without them
-      it is Home's: the tile, and a hold on it to unpin it. */
-  onEdit?: (session: SavedSession) => void;
-  onDelete?: (id: string) => void;
+  onEdit: (session: SavedSession) => void;
+  onDelete: (id: string) => void;
   onPin: (id: string, on: boolean) => void;
+  /** Home's tiles: a play mark for the dots, and a hold opens the panel. */
+  onHome?: boolean;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -21883,7 +21886,7 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
      before it is deleted. */
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
-  const menus = !!(onEdit && onDelete);
+  const menus = !onHome;
   /* A mouse as well as a finger: on Home there are no dots to go to. */
   const { holdProps, swallowed } = useHold<SavedSession>(setPanelFor, { enabled: !menus, mouse: true });
   /* A saved session's name, after a pin where it is on Home, and the line
@@ -21968,8 +21971,9 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
       ))}
       {/* The panel, from the foot of the screen on a phone and in the
           middle of a wide one: the sheet "Where you are" and "Join a
-          course" open in, named for the session it acts on. */}
-      {menus && panelFor && open && (
+          course" open in, named for the session it acts on. The dots open
+          it, and on Home a hold on the tile. */}
+      {panelFor && open && (
         <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
           <div className="at-sheetacts">
             <SheetAction
@@ -21987,7 +21991,7 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               label="Edit"
               onClick={() => {
                 close();
-                onEdit!(panelFor);
+                onEdit(panelFor);
               }}
             />
             {panelFor.pinned ? (
@@ -22021,24 +22025,8 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
           </div>
         </PickSheet>
       )}
-      {/* Home's, from a hold on the tile (0.864). */}
-      {!menus && panelFor && open && (
-        <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
-          <div className="at-sheetacts">
-            <SheetAction
-              icon="pinOff"
-              label="Unpin from Home"
-              note="It stays in Focused training"
-              onClick={() => {
-                close();
-                onPin(panelFor.id, false);
-              }}
-            />
-          </div>
-        </PickSheet>
-      )}
       {/* Asked first: there is no undo (the owner's 1a). */}
-      {asking && onDelete && (
+      {asking && (
         <ConfirmModal
           title={`Delete ${asking.name}?`}
           body={<p>The session is forgotten{asking.pinned ? ", and comes off Home" : ""}. Its cards and what you have learnt of them stay as they are.</p>}
