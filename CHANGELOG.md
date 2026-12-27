@@ -8,6 +8,15 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.869 — 27 December 2026
+
+**Tapping forms in "Put each form beside its person" makes the soft tap
+sound of the matching exercises.** It sounds when you place a form, take one
+back, or choose another place, and says nothing about whether it is right.
+It follows your sound setting, and is silent on Off.
+
+To check by hand: on a phone, place and take back a few forms with sound on.
+
 ## 0.868 — 27 December 2026
 
 **The app's icon is the earlier one again, and the beta app's says BETA.**
