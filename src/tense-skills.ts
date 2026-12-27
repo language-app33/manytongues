@@ -47,6 +47,49 @@ import { hash } from "./chance.ts";
 /** Seeing the pattern: the one answer that is the learner's word for the whole table. */
 export const PATTERN = "vpattern";
 
+/* ---- the table: seen once, and again when the tense is not sticking ---- */
+
+/** Mistakes running on a tense that bring its table back. */
+export const SLIPS_FOR_TABLE = 2;
+
+const gotTable = (form: unknown): boolean => {
+  const st = isTenseForm(form) ? ((form as Form).s || {})[PATTERN] : null;
+  return !!st && (st.right || 0) > 0;
+};
+
+/**
+ * The keys a tense climbs with: once its table has been got, all but the
+ * table. "I get it" is said once and is not a question to be reviewed; what
+ * brings the table back is `needsTableAgain`. Any other form's keys, and
+ * those of a tense with nothing else to ask, come back as they are.
+ */
+export function withoutGotTable(form: unknown, keys: string[]): string[] {
+  if (!gotTable(form)) return keys;
+  const rest = keys.filter((k) => typeOf(k) !== PATTERN);
+  return rest.length ? rest : keys;
+}
+
+/** Whether a tense whose table was got has since gone wrong twice running. */
+export const needsTableAgain = (form: unknown): boolean =>
+  gotTable(form) && (((form as Form).s || {})[PATTERN].slips || 0) >= SLIPS_FOR_TABLE;
+
+/**
+ * The table's record after an answer to another question on its tense, or
+ * null where it does not change.
+ *
+ * A miss counts one and a right answer starts the count again. Once at two
+ * it stays: a missed question is asked again in the same session until it is
+ * right, so a count that fell back would nearly always be gone by the next
+ * one. The table falls due at once, so that the tense is not left waiting.
+ */
+export function countSlips(form: unknown, right: boolean, at: number): ExerciseState | null {
+  if (!gotTable(form) || needsTableAgain(form)) return null;
+  const st = ((form as Form).s || {})[PATTERN];
+  const slips = right ? 0 : (st.slips || 0) + 1;
+  if (slips === (st.slips || 0)) return null;
+  return { ...st, slips, updated: at, ...(slips >= SLIPS_FOR_TABLE ? { due: at } : null) };
+}
+
 /**
  * The verb table whose tenses are skills, where the language has one: the
  * one that offers the practices of a tense as a whole.

@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.870 — 27 December 2026
+
+**"See how this verb changes" is shown once, and comes back only when the
+tense isn't sticking.**
+
+For learners:
+
+- After you tap "I get it", the table for that tense no longer keeps
+  returning while you learn it. Before, most of the tables shown were ones
+  you had already passed, often in the same session as "Put each form
+  beside its person".
+- If you make two mistakes in a row on that tense, the table comes back in
+  your next session, before anything else is asked about the tense.
+- As before, nothing about a tense is asked until you have tapped "I get
+  it" on its table once, and a session shows one table at most.
+
+The trade-off: you can still meet the table for a new verb in the same
+session as "Put each form beside its person" for a verb you know.
+
+To check by hand: tap "I get it" on a verb's table, then practise a few
+more sessions. The table should not return unless you get that tense wrong
+twice in a row.
+
 ## 0.869 — 27 December 2026
 
 **Sentences with two blanks do more: every blank changes each time, and

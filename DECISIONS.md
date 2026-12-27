@@ -12398,3 +12398,27 @@ only where none is written.
 **The editor says it, and does not warn** (21a, 22b). The line appears with
 the second blank. A card that makes many sentences only shows the number:
 the owner did not want a warning.
+
+## A verb's table is shown once, and again after two mistakes running (0.870)
+
+The owner met "Put each form beside its person" and "See how this verb
+changes" in one session and asked whether the first should wait for the
+second. It does, per tense, and held in every simulated session. But the
+table was an ordinary level-one question, so it came back for review; and a
+tense is capped for nearly its whole climb (`capOf`), which deals it every
+level up to the cap, so 0.833's "working level only" never stopped it. In a
+replay about four tables in five were repeats.
+
+**What changed.** Once got, `vpattern` leaves the tense's ladder
+(`withoutGotTable`, in `laddered` and the two gates that read the keys
+themselves). `slips` on its record counts mistakes running on any question
+of the tense, and stays at two until the table is got again: a missed
+question is re-asked until right in the same sitting, so a count that fell
+back would never survive to the next one. At two, the next session deals
+that tense its table alone (`planOf`), with the usual "Who is it?" after it.
+Questions already in the session stay. Catch up and Weak spots do not bring
+the table back. Attached pronouns, whose table is not a tense, are as before.
+
+**Choices the owner made.** Of: only when struggling with that tense; never;
+when struggling and never in a session with "Put each form beside its
+person"; as it was. The first.

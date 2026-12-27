@@ -435,7 +435,7 @@ import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf a
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
-import { capOf, coveredAt, drawPerson, heldByTense, isTenseForm, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
+import { capOf, coveredAt, drawPerson, heldByTense, isTenseForm, needsTableAgain, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, withoutGotTable, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
 import type { Run } from "./spelling.ts";
 
 /*
@@ -3425,7 +3425,7 @@ function quietTenses(card: Item, spec: VerbSpec, lang: Lang, out: Set<string>) {
     }
     /* Read through availableTypes rather than laddered, for the reason the
        cells' gate gives below: laddered asks this very set. */
-    const keys = availableTypes(form, lang).flatMap((t) => keysFor(form, t));
+    const keys = withoutGotTable(form, availableTypes(form, lang).flatMap((t) => keysFor(form, t)));
     if (!keys.length) continue;
     const supports = (cell: Form) => availableTypes(cell, lang);
     open = cleared(keys, (k) => statesOf(form)[k]) && capOf(tense, keys, supports, lang) == null;
@@ -3650,7 +3650,7 @@ function heldStands(card: Item, form: Form, settings: Settings): boolean {
   const tenseForm = cell ? tenseFormAt(card, rowOf(cell)) : null;
   const tense = tenseForm ? placesOfTense(card, spec, tenseForm) : null;
   if (!cell || !tenseForm || !tense) return false;
-  const keys = availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t));
+  const keys = withoutGotTable(tenseForm, availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t)));
   if (!keys.length || !cleared(keys, (k) => statesOf(tenseForm)[k])) return false;
   if (capOf(tense, keys, (c) => availableTypes(c, lang), lang) != null) return false;
   return !shaky(cell);
@@ -5937,10 +5937,10 @@ function ladderedOnceOpen(it: Form, settings: Settings): string[] {
      word the learner can already write — see easedUnits. Said here because
      this is the list everything downstream reads, so what is dealt, what
      the progress screen shows and when the cell is done all narrow
-     together. */
+     together. And without a tense's table once it has been got (0.870). */
   return easedTo(
     it,
-    availableTypes(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t)),
+    withoutGotTable(it, availableTypes(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t))),
   );
 }
 
@@ -5995,7 +5995,17 @@ function reachedTypes(it: Form, settings: Settings): string[] {
    only `enabledTypes` — which decides whether a card counts as drillable
    at all — left the card in the session and the silent question in it. */
 function openTypes(it: Form, settings: Settings): string[] {
-  return patternFirst(it, openPastPattern(it, settings));
+  const keys = patternFirst(it, openPastPattern(it, settings));
+  /* And the table again, for a tense gone wrong twice running (0.870).
+     Beside the rest rather than instead of them, so a question already in
+     the session stays askable; a new session deals the table alone — see
+     planOf. */
+  return keys.length && !keys.includes(PATTERN_KEY) && tableIsBack(it, settings) ? [PATTERN_KEY, ...keys] : keys;
+}
+
+/** Whether a tense's table is to be shown again, and can be. */
+function tableIsBack(it: Form, settings: Settings): boolean {
+  return needsTableAgain(it) && availableTypes(it, langOf(settingsFor(settings, it))).includes(PATTERN_KEY);
 }
 
 /* What openTypes would say once the tense's table has been got: the one
@@ -6882,7 +6892,9 @@ export function buildSession({
     mode !== "started" || (EASY_TYPES.includes(typeOf(t)) && typeAllowedNow(t, unit));
   const typesOf = (unit: Form): string[] => {
     const open = askableTypes(unit, settings).filter((t) => allowed(t, unit));
-    if (mode === "catchup") return open.filter((t) => dueToCatchUp(stateOf(unit, t)));
+    /* A table that is back waits for another session: Catch up is what was
+       due already, and would otherwise be held up by it. */
+    if (mode === "catchup") return open.filter((t) => dueToCatchUp(stateOf(unit, t)) && !(typeOf(t) === PATTERN_KEY && needsTableAgain(unit)));
     if (mode !== "weak") return open;
     return inOrder(open.filter((t) => weakness(stateOf(unit, t)) > 0), (t) => -weakness(stateOf(unit, t)));
   };
@@ -6973,6 +6985,11 @@ export function buildSession({
       : formOf().slice(0, MAX_UNITS_PER_FAMILY);
     return take.map(({ unit, isSub }) => {
       const own = typesOf(unit);
+      /* A tense gone wrong twice running is shown its table before anything
+         else is asked of it, as it was the first time. */
+      if (own.includes(PATTERN_KEY) && needsTableAgain(unit)) {
+        return { id: it.id, subId: isSub ? unit.id : null, unit, types: [PATTERN_KEY], more: [], range: false };
+      }
       const offered = (mode === "weak" || catchUp ? own : pickableTypes(unit, settings).filter((t) => own.includes(t)))
         .filter((t) => !onlyNumbers || !borrowsPhrase(t));
       /* A form on its top is asked the top questions that are due, and

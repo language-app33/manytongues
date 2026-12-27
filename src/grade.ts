@@ -36,6 +36,7 @@ import { levelOf, typeOf } from "./languages.ts";
 import { WORD_SKILL_MAP } from "./word-skills.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { linesOf } from "./dialogs.ts";
+import { PATTERN, countSlips } from "./tense-skills.ts";
 import { noteMet } from "./variables.ts";
 
 /**
@@ -484,6 +485,13 @@ export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] 
         ? withTally(keys, key, !!mark.correct, (k) => (k === key ? before : target.s && target.s[k]), after, now(asking.clock))
         : { [key]: after };
     const { [key]: state, ...others } = tallied;
+    /* And on a tense, the mistakes running that bring its table back. */
+    if (typeOf(key) === PATTERN) {
+      if (mark.correct && state.slips) state.slips = 0;
+    } else if (!runKept) {
+      const table = countSlips(target, !!mark.correct, now(asking.clock));
+      if (table) others[PATTERN] = { ...others[PATTERN], ...table };
+    }
     out[idx] = withMark(item, mark.subId, state, { ...asking, type: key }, mark.filled, others);
     any = true;
   }

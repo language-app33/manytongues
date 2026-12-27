@@ -7075,7 +7075,7 @@ const openPronounTables = async () => {
     await sleep(200);
     check("a second blank says they share one progress, and one blank alone does not",
       !one && /one progress/.test(noted()), `${one || "nothing"} / ${noted() || "nothing"}`);
-    const guide = document.querySelector('.at-notice [data-el="blanks-guide"]');
+    const guide = /** @type {HTMLElement | null} */ (document.querySelector('.at-notice [data-el="blanks-guide"]'));
     if (guide) guide.click();
     await sleep(200);
     const sheet = [...document.querySelectorAll('[role="dialog"]')].find((d) => /One progress for them all/.test(d.textContent || ""));
