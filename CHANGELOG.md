@@ -8,6 +8,15 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.874 — 27 December 2026
+
+**Modules can be sorted by quality score.**
+
+For teachers, in Material's Modules: the Sort panel has a fourth choice,
+**Quality score**, highest or lowest first. It goes by the score shown on
+each module. Modules with no score yet are always at the end, so "Lowest
+first" starts with the modules that need the most work.
+
 ## 0.873 — 27 December 2026
 
 **Three problems learners reported: a pronoun left out, a female dog, and

@@ -12491,3 +12491,11 @@ complaint was that the app wanted it at some times and not at others. A
 where the other card's gender differs (the owner's 3a): a card with no
 gender would have kept both lines. Another card's answer is asked again
 unmarked, so the cost is one try.
+
+## Modules sort by the score on their tile (0.874)
+
+The Modules tab's Sort panel gained Quality score. It orders by exactly
+what the tile shows, so a module whose tile shows no score (only words so
+far) has none to be ordered by, and goes last whichever way the list runs.
+At the top of "Lowest first" it would read as the worst module, when it is
+only an unfinished one, and would push the ones to improve down the list.

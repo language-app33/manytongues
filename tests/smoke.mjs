@@ -12291,7 +12291,7 @@ const openPronounTables = async () => {
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
       picks: 0, pickRight: 0, pickOptions: /** @type {string[]} */ ([]), cueShown: false, bare: 0,
-      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "",
+      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "", asked: /** @type {string[]} */ ([]),
     };
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
       const prompt = ((host.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
@@ -12299,6 +12299,7 @@ const openPronounTables = async () => {
       const tiles = choices ? [...choices.querySelectorAll("button")] : [];
       const said = tiles.map((b) => (b.textContent || "").trim());
       const word = Object.keys(meaning).find((w) => prompt === `لازم ${w}`);
+      met.asked.push(`${(host.querySelector('.at-instruction') || {}).textContent}: ${prompt}`);
       if (Object.keys(meaning).includes(prompt)) met.bare += 1;
       if (/_+ خبز$/.test(prompt) && tiles.length) {
         met.tenseGaps.push([prompt, ...said]);
@@ -12357,19 +12358,28 @@ const openPronounTables = async () => {
   const known = await walk([verbCard({ ex2en: { ...solid } }), ...others]);
   /* And the present, in an example of its own (0.872): the pronoun written,
      and one of the wrong answers the same person in the past, which is
-     known. */
+     known. No form says how it is said, or "Read each form" may be dealt,
+     which this walk has no answer for and would stand on to the end. */
   const settledTo = (/** @type {number} */ level) => Object.fromEntries(
     ["ar2pick", "ar2en", "vpattern", "vread", "vwho", "vwhorec", "rec2en", "rec2img", "ex2en",
       ...(level > 1 ? ["match", "recmatch", "en2pick", "img2pick", "ctx2pick", "vrow", "tr2ar", "rec2ar", "rec2attr", "vshift", "en2ar", "own2ar", "ctx2ar", "rec2ctx"] : [])]
       .map((k) => [k, { ...solid }]));
+  /* Everything up to the gap's level settled but the gap itself, so that
+     it is what the session has left to ask of the tense, whatever else the
+     draw brings. */
+  const gapLeft = () => {
+    const s = { ...settledTo(1) };
+    for (const k of ["match", "recmatch", "en2pick", "img2pick", "vrow"]) s[k] = { ...solid };
+    return s;
+  };
   /** @type {[string, string, string, string][]} */
   const people = [["i", "أنا", "باكل", "أكلت"], ["he", "هو", "بياكل", "أكل"], ["she", "هي", "بتاكل", "أكلت"], ["we", "إحنا", "مناكل", "أكلنا"]];
   const tenses = await walk([{
     ...verbCard({}), examples: [],
     forms: [
       { id: "eatx", ar: "أكل", en: "he ate", lat: "akal", s: settledTo(4) },
-      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "x", row: "present", col, s: settledTo(1) })),
-      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "x", row: "past", col, s: settledTo(4) })),
+      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "", row: "present", col, s: gapLeft() })),
+      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "", row: "past", col, s: settledTo(4) })),
     ],
     tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "she" }],
   }, ...people.map(([col, ar]) => ({
@@ -12378,7 +12388,7 @@ const openPronounTables = async () => {
   })), ...others.map((o) => ({ ...o, forms: o.forms.map((f) => ({ ...f, s: settledTo(4) })) }))]);
   check("a form of the present is picked out of its example, with the pronoun written and the English up",
     tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p]) => people.some(([, who]) => p.startsWith(who))) && /eats? bread/i.test(tenses.tenseCue),
-    JSON.stringify([tenses.tenseGaps, tenses.tenseCue]));
+    JSON.stringify([tenses.tenseGaps, tenses.tenseCue, tenses.asked]));
   check("and one wrong answer is the same person in the past, once that is known",
     tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p, ...tiles]) => {
       const person = people.find(([, who]) => p.startsWith(who));
@@ -16016,6 +16026,42 @@ const openPronounTables = async () => {
       lines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
+  }
+  /* The list ordered by the score its tiles show (0.874): highest or
+     lowest first, and a module with no score last either way. */
+  {
+    const press = (/** @type {RegExp} */ re, /** @type {string} */ within) =>
+      click([...document.querySelectorAll(`.at-sortsheet ${within}`)].find((b) => re.test((b.textContent || "").trim())) || null);
+    const orderBtn = () => [...document.querySelectorAll(".at-listline .at-sortbtn")].pop() || null;
+    const shownScores = () => [...document.querySelectorAll(".at-deckcard")].map((t) => {
+      const said = /score: (\d+)/.exec((t.querySelector('[data-el="module-score"]') || {}).textContent || "");
+      return said ? Number(said[1]) : null;
+    });
+    const inOrder = (/** @type {(number | null)[]} */ got, /** @type {number} */ dir) => {
+      const scored = /** @type {number[]} */ (got.filter((n) => n !== null));
+      return scored.length > 0 && scored.length < got.length &&
+        got.slice(0, scored.length).every((n) => n !== null) &&
+        scored.every((n, i) => !i || (n - scored[i - 1]) * dir >= 0);
+    };
+    const sortBy = async (/** @type {RegExp} */ what, /** @type {RegExp} */ way) => {
+      click(orderBtn());
+      await sleep(150);
+      press(what, ".at-tickrow");
+      await sleep(50);
+      press(way, ".at-seg");
+      await sleep(50);
+      press(/^Apply$/, "button");
+      await sleep(300);
+    };
+    await sortBy(/^Quality score$/, /^Highest first$/);
+    check("modules sort by quality score, highest first, those with no score last",
+      ((orderBtn() || {}).textContent || "").trim() === "Highest quality" && inOrder(shownScores(), -1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Quality score$/, /^Lowest first$/);
+    check("and lowest first, those with no score still last",
+      ((orderBtn() || {}).textContent || "").trim() === "Lowest quality" && inOrder(shownScores(), 1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Added$/, /^Oldest first$/);
   }
   /* Material's line over the list shows only under five items (0.740):
      here there are five modules, so it is gone. */
