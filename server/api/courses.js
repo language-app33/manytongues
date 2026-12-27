@@ -1845,6 +1845,7 @@ function ensureMain(store) {
 const RESERVED_SLUGS = new Set([
   "api", "assets", "main", "admin", "new", "join", "www", "app", "static", "index",
   "favicon", "logo", "apple-touch-icon", "icon-192", "icon-512", "icon-512-maskable",
+  "app-icon-180", "app-icon-192", "app-icon-512",
   "manifest", "manifest.webmanifest", "sw", "registersw", "workbox",
 ]);
 /** @param {string} slug */

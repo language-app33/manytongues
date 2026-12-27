@@ -12345,3 +12345,17 @@ behind the hint: both, because إنتَ and إنتِ are one word without their
 marks. So the pronoun is never shown bare. A mistake is crossed out in its
 own row rather than on a line under it, which made the table grow. Long
 verdicts wrap (`.at-shout.long`); the one-line rule stays for the rest.
+
+## The app icon's loops fill it, and its files have new names (0.867)
+
+The Android icon's drawing reached 25% of the width from the centre, where
+a phone's crop leaves 40% clear; it now reaches 39%, so one 512px file
+serves as both the plain and the maskable icon. The lines are the browser
+tab's, a little thicker, without the dot. The owner chose it over the same
+loops thin, filled loops, a speech bubble and a letter M, and the dark
+green over the app's dark blue, white and the button green.
+
+The files are `app-icon-*.png`, drawn from `docs/app-icon.svg`. The names
+had to change: Chrome takes an icon's address as never changing and does
+not look again at one it knows. The next change of drawing needs new names
+too, and each name goes in `RESERVED_SLUGS`.

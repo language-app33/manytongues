@@ -51,7 +51,7 @@ export default defineConfig({
     emitVersion(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon-512.png", "favicon.svg", "logo.svg", "logo-loops.svg", "apple-touch-icon.png"],
+      includeAssets: ["app-icon-512.png", "favicon.svg", "logo.svg", "logo-loops.svg", "app-icon-180.png"],
       manifest: {
         name: "ManyTongues",
         short_name: "ManyTongues",
@@ -62,11 +62,14 @@ export default defineConfig({
         orientation: "portrait",
         start_url: ".",
         scope: ".",
+        // A changed drawing needs a new file name: Chrome never looks again
+        // at an address it knows. One 512 serves both purposes, its drawing
+        // being inside the circle a phone may crop to (docs/app-icon.svg).
         icons: [
-          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "app-icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "app-icon-512.png", sizes: "512x512", type: "image/png" },
           {
-            src: "icon-512-maskable.png",
+            src: "app-icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

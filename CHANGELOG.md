@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.867 — 27 December 2026
+
+**The installed app has a bigger, bolder icon.** On an Android phone the
+four loops filled less than half of the icon, in thin lines, and looked
+small and faint beside other apps. They now fill it, in thicker lines, on
+the same dark green. The small dot in the middle is gone, as it already is
+from the browser tab. The logo inside the app is unchanged.
+
+- **On Android, with the app installed from Chrome**, the new icon arrives
+  by itself, though it can take a while. Chrome may ask you to accept it,
+  under "Review app update" in its menu.
+- **On an iPad or iPhone**, an installed icon never changes by itself. To
+  see the new one, let the app sync, remove it and add it again, then sign
+  in.
+
+To check by hand: the new icon on a real Android phone and an iPad.
+
 ## 0.866 — 27 December 2026
 
 **"Put each form beside its person" fits the screen, and shows the pronouns
