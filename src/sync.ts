@@ -3,6 +3,7 @@ import { mergeMet } from "./variables.ts";
 import { formsOf } from "./cards.ts";
 import { isTenseForm } from "./tense-skills.ts";
 import { mergeReached } from "./path.ts";
+import { mergeSavedLog } from "./saved-history.ts";
 /*
  * Sync client.
  *
@@ -293,6 +294,9 @@ export function mergeData(local: Doc, remote: WireDoc | null, now: number = Date
     };
   }
 
+  /* --- where the saved sessions stood: the later line of a day wins --- */
+  const savedLog = mergeSavedLog(local.savedLog, remote.savedLog);
+
   /* --- settings: whichever was changed last --- */
   const settings =
     (local.settingsUpdated || 0) >= (remote.settingsUpdated || 0)
@@ -316,6 +320,7 @@ export function mergeData(local: Doc, remote: WireDoc | null, now: number = Date
     log,
     prepLog,
     moves,
+    savedLog,
     settings: { ...local.settings, ...settings, ...reachedNow },
     settingsUpdated: Math.max(local.settingsUpdated || 0, remote.settingsUpdated || 0),
   };
@@ -443,6 +448,7 @@ function forWire(data: Doc): Doc {
     log: data.log || {},
     prepLog: data.prepLog || {},
     moves: data.moves || {},
+    savedLog: data.savedLog || {},
     settings: data.settings,
     settingsUpdated: data.settingsUpdated || 0,
   };

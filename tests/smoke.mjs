@@ -2265,8 +2265,8 @@ if (/Build a session/.test(document.body.textContent)) {
   };
   const actNamed = (/** @type {Element[]} */ acts, /** @type {RegExp} */ re) => acts.find((b) => re.test(((b.querySelector("b") || {}).textContent || "")));
   let acts = await panelFor("Thursday's verbs");
-  check("its dots open a panel, named for it, to start, edit, pin or delete it",
-    acts.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Edit|Pin to Home|Delete" &&
+  check("its dots open a panel, named for it, to start, see its progress, edit, pin or delete it",
+    acts.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Progress|Edit|Pin to Home|Delete" &&
       ((document.querySelector(".at-savedsheet .at-modaltitle") || {}).textContent || "") === "Thursday's verbs",
     acts.map((b) => b.textContent).join("|") || "no panel");
   click(actNamed(acts, /^Delete$/));
@@ -2280,6 +2280,28 @@ if (/Build a session/.test(document.body.textContent)) {
 
   /* Pinned to Home: a pin on its tile here, and the tile on Home under
      Practice, without its dots. */
+  /* Its Progress screen (0.886): the cards by group and the percentage on
+     its ring, over days, weeks or months. */
+  const ringSaid = ((tileNamed(/^Thursday's verbs$/)?.querySelector(".pc") || {}).textContent || "").trim();
+  acts = await panelFor("Thursday's verbs");
+  click(actNamed(acts, /^Progress$/));
+  await sleep(250);
+  const chartScreen = () => document.querySelector(".at-screen.savedprogress");
+  const chartBy = () => (chartScreen()?.querySelector('[aria-label="Show by"] [aria-pressed="true"]')?.textContent || "").trim();
+  check("Progress in the panel opens the session's own chart, by days while it is new",
+    !!chartScreen() && /Thursday's verbs/.test(chartScreen()?.textContent || "") && chartBy() === "Days" &&
+      (chartScreen()?.querySelectorAll(".at-chartcol").length || 0) >= 1,
+    (chartScreen()?.textContent || "no screen").slice(0, 160));
+  check("and its percentage is the one on the session's ring",
+    !!ringSaid && chartScreen()?.querySelector('[data-el="overall"]')?.textContent === ringSaid,
+    `${chartScreen()?.querySelector('[data-el="overall"]')?.textContent} · ${ringSaid}`);
+  click([...(chartScreen()?.querySelectorAll('[aria-label="Show by"] button') || [])].find((b) => /^Weeks$/.test((b.textContent || "").trim())));
+  await sleep(150);
+  check("and it turns to weeks", chartBy() === "Weeks", chartBy());
+  click(chartScreen()?.querySelector('button[aria-label="Back"]'));
+  await sleep(200);
+  check("and Back returns to Focused training", !chartScreen() && !!tileNamed(/^Thursday's verbs$/), "not back");
+
   acts = await panelFor("Thursday's verbs");
   click(actNamed(acts, /^Pin to Home$/));
   await sleep(200);
@@ -2362,10 +2384,10 @@ if (/Build a session/.test(document.body.textContent)) {
   };
   /* The finger lifts over the panel the hold opened, and its click lands
      on a button there rather than on the tile (0.877). */
-  await holdHome(650, () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")][2]);
+  await holdHome(650, () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")][3]);
   const heldActs = () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
   check("holding a pinned tile on Home opens the same panel as its dots, and lifting the finger over it presses nothing",
-    heldActs().map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Edit|Unpin from Home|Delete" &&
+    heldActs().map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Progress|Edit|Unpin from Home|Delete" &&
       !document.querySelector(".at-instruction") && homePin().length === 1,
     heldActs().map((b) => b.textContent).join("|") || "no panel");
   click(actNamed(heldActs(), /^Edit$/));

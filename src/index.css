@@ -4594,3 +4594,47 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-daybtn.on { border-color: var(--jade); background: var(--jade-bg); color: var(--text); }
 .at-daybtn:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
 .at-reminderlook { display:flex; flex-direction:column; gap:2px; margin:0; padding:12px 14px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size:15px; line-height:1.4; }
+
+/* A saved session's Progress (0.886): cards by group in columns, and the
+   ring's percentage as a line under the same dates. The columns are
+   buttons that read their numbers out below; they grow in as it opens. */
+.at-comeline { margin: var(--s3) 0 var(--s4); font-size: var(--fs-lg); line-height:1.35; font-weight:700; color: var(--text); }
+.at-comeline b { font-weight:800; color: var(--jade); }
+.at-chart { position:relative; margin-top: var(--s5); }
+.at-chartcols { display:grid; height:150px; border-bottom:1.5px solid var(--faint); }
+.at-chartcol { display:flex; flex-direction:column; justify-content:flex-end; gap:2px; height:100%; min-width:0; min-height:0;
+  padding:0 8%; border:0; background:transparent; cursor:pointer; transform-origin:bottom; animation: at-chartgrow .5s cubic-bezier(.2,.9,.3,1) backwards; }
+.at-chartcol > span { display:block; min-height:2px; }
+.at-chartcol > span:first-child { border-radius:4px 4px 0 0; }
+.at-chartcol.on { background: var(--well-deep); }
+.at-chartcol:focus-visible { outline:3px solid var(--accent); outline-offset:-1px; }
+@keyframes at-chartgrow { from { transform:scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .at-chartcol { animation:none; } }
+.at-chartflag { position:absolute; bottom:0; border-left:1.5px dashed var(--text); z-index:1; pointer-events:none; }
+.at-chartflag b { position:absolute; left:-1px; top:0; padding:2px 7px; border-radius:0 5px 5px 0; white-space:nowrap;
+  background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight:800; line-height:16px; }
+.at-chartflag.left b { left:auto; right:0; border-radius:5px 0 0 5px; }
+.at-chartaxis { display:flex; justify-content:space-between; gap: var(--s2); margin-top: var(--s1);
+  font-size: var(--fs-xs); font-weight:600; color: var(--muted); min-height:16px; }
+.at-chartaxis b { color: var(--text); font-weight:800; }
+.at-chartkey { display:flex; flex-wrap:wrap; justify-content:space-between; gap: var(--s1) var(--s3); margin-top: var(--s3);
+  font-size: var(--fs-sm); font-weight:600; color: var(--text-soft); }
+.at-chartkey span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.at-chartkey i { width:11px; height:11px; border-radius:3px; }
+.at-chartkey b { color: var(--text); font-size: var(--fs-md); font-weight:800; font-variant-numeric: tabular-nums; }
+@media (max-width:374px) { .at-chartkey { font-size: var(--fs-xs); gap: var(--s1); } }
+.at-chartpart { margin-top: var(--s5); padding-top: var(--s5); border-top:1px solid var(--line); }
+.at-chartparthead { display:flex; justify-content:space-between; align-items:baseline; }
+.at-chartparthead b { font-size: var(--fs-xl); font-weight:800; color: var(--jade); font-variant-numeric: tabular-nums; }
+.at-chartline { position:relative; height:110px; margin-top: var(--s5); border-bottom:1.5px solid var(--faint); }
+.at-chartline svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.at-chartline polyline { fill:none; stroke: var(--jade); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.at-chartgrid { position:absolute; left:0; right:0; border-top:1px solid var(--line); font-size: var(--fs-xs); font-weight:600;
+  color: var(--muted); line-height:1; text-align:left; padding-top:3px; }
+.at-chartdot { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background: var(--jade); border:2px solid var(--bg); }
+.at-chartnote { position:absolute; transform:translate(-4px, 9px); font-size: var(--fs-xs); font-weight:700; color: var(--muted); white-space:nowrap; }
+.at-chartnote.above { transform:translate(-4px, calc(-100% - 12px)); }
+.at-chartnote.before { transform:translate(calc(-100% + 4px), calc(-100% - 9px)); }
+.at-hardest { display:flex; align-items:center; gap: var(--s5); font-size: var(--fs-sm); color: var(--text-soft); }
+.at-hardest .at-arabic { flex:none; max-width:50%; margin:0; font-size:calc(32px * var(--sscale, 1)); }
+.at-hardest span b { display:block; font-size: var(--fs-md); color: var(--text); }

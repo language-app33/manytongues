@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.886 — 27 December 2026
+
+**A saved session has a Progress screen, with charts of how far its cards
+have come.**
+
+For learners:
+
+- **Open it from the session's panel**: the three dots beside it in Focused
+  training, or a hold on its tile on Home, then Progress.
+- **A sentence says how far you have come**, such as "8 weeks ago you knew
+  none of these. Now you know 19."
+- **Columns show where the cards stood**, as Learning, Almost there and
+  Learnt, by days, weeks or months. Tap one for its numbers. Flags mark the
+  first card learnt, a quarter, half and all of them.
+- **A line under them shows the overall percentage**, the same one as on
+  the session's ring. It says where cards were added, since that can make
+  it dip.
+- **The word you missed most before learning it** is named at the foot, once
+  there is one you missed at least three times.
+
+A card counts wherever you practised it, not only in that session.
+
+**The history starts with this release.** The app did not keep where cards
+stood before, so a session begins with one column and fills in from there.
+Resetting your scheduling starts it again.
+
 ## 0.885 — 27 December 2026
 
 **In a session with a time limit, missed questions come back before the

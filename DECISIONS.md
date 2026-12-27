@@ -12673,3 +12673,34 @@ too fresh for that when time is up is what the button is for.
 **The button's session is a new one with no clock**, and its questions are
 no longer marked as second askings, so its score counts them. It carries
 the timed session's recipe, so Keep going there means what it did before.
+
+## A saved session's progress over time (0.886)
+
+The owner asked for charts with custom sessions and chose, over three
+rounds: a Progress row in the session's panel, stacked columns by days,
+weeks or months, a sentence on top, flags at the big moments, the
+hardest-won word, columns that grow in, and the percentage as a line of its
+own. Not chosen: anything on the end screen, a dot for each card.
+
+**Counts are written down, not card histories.** Nothing on a card says when
+it moved, and `moves` is one tally for everything. A line per session and
+day (`savedLog`) is five numbers, against a dated history on every form of
+every card in a document with a size limit. The price: a session changed to
+hold other cards keeps the old cards' columns, which is what "cards added"
+says on the line. And there is nothing from before 0.886 to show.
+
+**The percentage is the ring's** (12a), where a card part of the way counts
+in part, so it does not equal Learnt over the number of cards. The owner was
+shown both. The sentence counts cards fully learnt.
+
+**Two charts, not two scales on one.** Cards and a percentage on one pair of
+axes would cross wherever the scales happened to be set.
+
+**One record for each set of cards on screen.** With a language or space
+switched off, an Everything session is a different set of cards, so it is
+filed under its own key (`savedKeyOf`); a new key takes the old record where
+it held as many cards. Joining a second language does not empty the chart.
+
+**Deleting and resetting date the record instead of removing it** (`since`),
+or the next sync would hand the old one back. A flag whose moment came before
+the history has no day, so it is not drawn.

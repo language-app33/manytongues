@@ -181,6 +181,8 @@ const ICONS: Record<string, string> = {
   verify:
     "M14 10H2v2h12v-2zm0-4H2v2h12V6zM2 16h8v-2H2v2zm19.5-4.5L23 13l-6.99 7-4.51-4.5L13 14l3.01 3 5.49-5.5z",
   play: "M8 5v14l11-7z",
+  /* A column chart: a saved session's Progress (0.886). */
+  chart: "M4 9h4v11H4zm6-5h4v16h-4zm6 9h4v7h-4z",
   /* The same triangle inside a circle drawn as a broken line: play, but not
      at the speed the solid one runs at. It is what every video player uses
      for slow motion, so it is not a private symbol this app invented. */

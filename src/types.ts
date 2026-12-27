@@ -2106,10 +2106,28 @@ export interface Doc {
    * reads as no prep practice yet.
    */
   prepLog?: Record<string, number>;
+  /**
+   * Where each saved session's cards stood, a line for every day it
+   * changed (0.886) — see saved-history.ts. Filed by the session's id.
+   * Absent before it existed, which reads as a history that starts today.
+   */
+  savedLog?: SavedLog;
   /** Every document has them; EMPTY is where the defaults live. */
   settings: Settings;
   settingsUpdated?: Millis;
 }
+
+/** One day of a saved session: cards learning, almost there and learnt,
+    the ring's percentage, and when the line was written. */
+export type SavedDay = [learning: number, almost: number, learnt: number, pct: number, at: Millis];
+
+export interface SavedHistory {
+  /** When it was last begun again; nought where it never was. */
+  since: Millis;
+  days: Record<string, SavedDay>;
+}
+
+export type SavedLog = Record<string, SavedHistory>;
 
 /**
  * One day's movement on the ladder.

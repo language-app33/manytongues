@@ -3,7 +3,7 @@ import type { OnboardingPlace } from "./spaces.tsx";
 import type { Gap } from "./dialogs.ts";
 import type {
   Course, DayMoves, Module, Doc, ExerciseSpec, ExerciseState, FlagKind, FlagVerdict, Form, Item,
-  Lang, LangId, Millis, Question, SavedSession, Settings, User,
+  Lang, LangId, Millis, Question, SavedLog, SavedSession, Settings, User,
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
@@ -429,6 +429,9 @@ import { takeTurns } from "./takes.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { QUICK_WORDS, quickPool } from "./quick-round.ts";
 import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
+import { SavedProgress } from "./saved-progress-screen.tsx";
+import { hardestWon, recordDay, restartHistory } from "./saved-history.ts";
+import type { ChartBy, SavedCounts } from "./saved-history.ts";
 import { PracticeDaysScreen } from "./practice-days-screen.tsx";
 import { forgetReminderHere, keepReminder } from "./reminder.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
@@ -15802,6 +15805,31 @@ export default function ArabicTrainer() {
     [savedSessions, drillable]
   );
 
+  /*
+   * Which record a saved session's history is in (0.886).
+   *
+   * Its own id, whenever every card it holds is on screen. Where the
+   * language or space switch hides some, what is left is counted on its
+   * own: the same session is one set of cards under Arabic and another
+   * under Hebrew, and one chart fed by both would jump at every switch.
+   */
+  const savedKeyOf = useCallback(
+    (s: SavedSession): string => {
+      const all = cardsOfSaved(s, items).filter((it) => !setIndex.out.has(it.id));
+      const here = cardsOfSaved(s, shown);
+      if (all.length === here.length) return s.id;
+      const langs = [...new Set(here.map((it) => langIdOf(it, settings)))].sort().join("+");
+      return `${s.id}|${langs}|${spaceNow}`;
+    },
+    [items, shown, setIndex, settings, spaceNow],
+  );
+  const savedPast: SavedPast = {
+    log: data.savedLog || {},
+    keyOf: savedKeyOf,
+    chosen: settings.chartBy,
+    onChoose: (by) => setSetting("chartBy", by),
+  };
+
   /* The ones pinned to Home (0.680) that can run here. */
   const pinnedHere = useMemo(() => savedHere.filter((s) => s.pinned), [savedHere]);
   /* The songs heard so far, to play again from Home (0.846). */
@@ -15827,6 +15855,7 @@ export default function ArabicTrainer() {
 
   function dropSession(id: string) {
     setSetting("savedSessions", savedSessions.filter((x) => x.id !== id));
+    persist((cur) => ({ ...cur, savedLog: restartHistory(cur.savedLog, now(), id) }));
   }
 
   /* On Home or off it (0.680), as many as somebody likes (0.864). */
@@ -16521,7 +16550,7 @@ export default function ArabicTrainer() {
       reset: at,
       updated: at,
     }));
-    persist({ ...data, items: cleared, log: {}, prepLog: {} });
+    persist({ ...data, items: cleared, log: {}, prepLog: {}, savedLog: restartHistory(data.savedLog, at) });
     setSession(null);
     flash("Scheduling reset — nothing is due until you practice it");
   }
@@ -16550,6 +16579,29 @@ export default function ArabicTrainer() {
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
+
+  /*
+   * Where each saved session stands today, written down when it changes.
+   *
+   * After a session rather than after every answer: it reads every card of
+   * every saved session, and a day keeps one line anyway. The end screen
+   * counts as after. What a session cut short left is caught when it is
+   * left, or the next time the app is opened.
+   */
+  const between = !session || !exercise;
+  useEffect(() => {
+    if (!ready || TRYING || !between || (session && session.trial) || !savedHere.length) return undefined;
+    const wait = setTimeout(() => {
+      const stands = savedHere.map((s) => ({ s, key: savedKeyOf(s), counts: savedCounts(cardsOfSaved(s, shown), settings, shown) }));
+      persist((cur) => {
+        let log = cur.savedLog;
+        for (const { s, key, counts } of stands) log = recordDay(log, key, dayKey(), counts, now(), s.id) || log;
+        return log === cur.savedLog ? null : { ...cur, savedLog: log };
+      });
+    }, 400);
+    return () => clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, between, savedHere, savedKeyOf, shown, settings, persist]);
   /* Where they are, as a step a report can tell (0.838): the space and
      tab, or which question of a session and whether its answer is up.
      Screens opened over these note themselves (Screen). */
@@ -19532,6 +19584,7 @@ export default function ArabicTrainer() {
                       sessions={pinnedHere}
                       items={shown}
                       settings={settings}
+                      past={savedPast}
                       onStart={startSaved}
                       onEdit={setEditingSaved}
                       onDelete={dropSession}
@@ -21166,6 +21219,7 @@ export default function ArabicTrainer() {
             saved={savedHere}
             items={shown}
             settings={settings}
+            past={savedPast}
             onStartSaved={startSaved}
             onEditSaved={setEditingSaved}
             onDeleteSaved={dropSession}
@@ -21674,6 +21728,7 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
   const spread = [0, 0, 0, 0, 0];
   let n = 0;
   let learnt = 0;
+  let almost = 0;
   let got = 0;
   /* A verb whose tenses are skills counts once for each — see asCounted. */
   for (const it of asCounted(cards)) {
@@ -21685,6 +21740,7 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
     const toward = towardsLearnt(it, settings, all);
     if (!toward) continue;
     n++;
+    if (toward.at.status === "cleared") almost++;
     /* Aiming at Cleared, the top row counts once it is cleared: the passes
        are the part of the climb a prep for Cleared leaves out. */
     got += target === "cleared" && toward.at.status === "cleared" ? toward.reach : toward.share;
@@ -21693,7 +21749,33 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
       spread[4]++;
     } else spread[toward.at.level - 1]++;
   }
-  return { n, learnt, pct: modulePercent({ n, learnt, got }), spread };
+  return { n, learnt, almost, pct: modulePercent({ n, learnt, got }), spread };
+}
+
+/** Where a saved session's cards stand, for its history and its Progress
+    screen: the Progress tab's three groups, and the ring's percentage. */
+export function savedCounts(cards: Item[], settings: Settings, all: Item[]): SavedCounts {
+  const { n, learnt, almost, pct } = climbOf(cards, settings, all);
+  return { learning: n - almost - learnt, almost, learnt, pct };
+}
+
+/* Each card of a session with how often it was missed, in every question
+   it has, and whether it is learnt now — for the hardest-won word. */
+function missesOf(cards: Item[], settings: Settings, all: Item[]) {
+  return asCounted(cards).map((it) => {
+    const toward = towardsLearnt(it, settings, all);
+    let missed = 0;
+    for (const { unit } of unitsOf(it)) for (const st of Object.values(unit.s || {})) missed += (st && st.wrong) || 0;
+    return { it, missed, learnt: !!toward && toward.at.status === "done" };
+  });
+}
+
+/** What a saved session's Progress screen needs from the app. */
+interface SavedPast {
+  log: SavedLog;
+  keyOf: (s: SavedSession) => string;
+  chosen: unknown;
+  onChoose: (by: ChartBy) => void;
 }
 
 /*
@@ -21913,7 +21995,8 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * due it carries a tick at full strength rather than being dimmed (0.804,
  * the owner's 3b), and still says so when pressed.
  */
-function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, onHome = false, className = "" }: {
+function SavedTiles({ sessions, items, settings, past, onStart, onEdit, onDelete, onPin, onHome = false, className = "" }: {
+  past: SavedPast;
   sessions: SavedSession[];
   items: Item[];
   settings: Settings;
@@ -21944,6 +22027,21 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
      before it is deleted. */
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
+  /* And the one whose Progress screen is open (0.886). */
+  const [chartFor, setChartFor] = useState("");
+  const charted = chartFor ? tiles.find((t) => t.s.id === chartFor) : undefined;
+  const chart = useMemo(() => {
+    if (!charted) return null;
+    const cards = cardsOfSaved(charted.s, items);
+    const won = hardestWon(missesOf(cards, settings, items));
+    const lead = won ? firstOfEach(leadOf(won.it)) : null;
+    return {
+      live: savedCounts(cards, settings, items),
+      hardest: won && lead && lead.ar && lead.en
+        ? { word: <Arabic text={lead.ar} lang={langOf(settingsFor(settings, won.it))} finds={false} />, meaning: asMeaning(lead.en), missed: won.missed }
+        : null,
+    };
+  }, [charted, items, settings]);
   const menus = !onHome;
   /* A mouse as well as a finger: on Home there are no dots to go to. */
   const { holdProps, swallowed } = useHold<SavedSession>(setPanelFor, { enabled: !menus, mouse: true });
@@ -22045,6 +22143,15 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               }}
             />
             <SheetAction
+              icon="chart"
+              label="Progress"
+              disabled={!open.alive}
+              onClick={() => {
+                close();
+                setChartFor(panelFor.id);
+              }}
+            />
+            <SheetAction
               icon="edit"
               label="Edit"
               onClick={() => {
@@ -22082,6 +22189,19 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
             />
           </div>
         </PickSheet>
+      )}
+      {charted && chart && (
+        <SavedProgress
+          name={charted.s.name}
+          line={charted.line}
+          history={past.log[past.keyOf(charted.s)] || null}
+          live={chart.live}
+          today={dayKey()}
+          chosen={past.chosen}
+          onChoose={past.onChoose}
+          hardest={chart.hardest}
+          onClose={() => setChartFor("")}
+        />
       )}
       {/* Asked first: there is no undo (the owner's 1a). */}
       {asking && (
@@ -22561,7 +22681,7 @@ const TIME_CHOICES = [2, 5, 10, 15, 30];
    ------------------------------------------------------------------ */
 
 function FocusedTrainingSheet({
-  weakCount, onWeak, unseenCount, onUnseen, quickBest, quickOff, onQuick, canBuild, onBuild, prep, onPrep, saved, items, settings, onStartSaved,
+  weakCount, onWeak, unseenCount, onUnseen, quickBest, quickOff, onQuick, canBuild, onBuild, prep, onPrep, saved, items, settings, past, onStartSaved,
   onEditSaved, onDeleteSaved, onPinSaved, onClose,
 }: {
   weakCount: number;
@@ -22576,6 +22696,7 @@ function FocusedTrainingSheet({
   onBuild: () => void;
   prep: Prep | null;
   onPrep: () => void;
+  past: SavedPast;
   saved: SavedSession[];
   items: Item[];
   settings: Settings;
@@ -22670,6 +22791,7 @@ function FocusedTrainingSheet({
               sessions={saved}
               items={items}
               settings={settings}
+              past={past}
               onStart={onStartSaved}
               onEdit={onEditSaved}
               onDelete={onDeleteSaved}

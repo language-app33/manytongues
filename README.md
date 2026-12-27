@@ -420,6 +420,13 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   counted off those cards, so what is held against it is too, whichever
   kind of session asked them. Read off the whole log, practice on another
   deck filled today's sessions and moved the prep nowhere.
+- **A saved session keeps a history, and draws it.** Progress in its panel
+  opens `saved-progress-screen.tsx`: its cards in the Progress tab's three
+  groups and the ring's percentage, by days, weeks or months. A card says
+  only where it stands now, so `savedLog` in the document takes one line a
+  day for each saved session, written between sessions and only on a day it
+  changed; a missing day reads as the one before it. The rules are in
+  `saved-history.ts`. The view last chosen is the setting `chartBy`.
 - **A deck says when it could all be learnt — an estimate, by
   arithmetic.** A deck's tile under Progress opens the deck on a screen of
   its own: how far it has got, every card in it by where it stands, and two
