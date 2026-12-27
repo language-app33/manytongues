@@ -12499,3 +12499,31 @@ what the tile shows, so a module whose tile shows no score (only words so
 far) has none to be ordered by, and goes last whichever way the list runs.
 At the top of "Lowest first" it would read as the worst module, when it is
 only an unfinished one, and would push the ones to improve down the list.
+
+## A timed session goes back to its misses before the clock does (0.878)
+
+A miss goes to the back of the queue, and a timed queue is dealt at six
+questions a minute. Anybody slower than ten seconds a question ran out of
+time in front of their misses: in a simulation with one question in five
+missed, 88% came back at eight seconds a question and none at twelve. The
+owner chose the last part of the time over a fixed few questions later
+(1a), and a button for the rest (2a).
+
+**The switch is read off the learner, not the clock alone.** At each
+Continue, `lastCall` compares the time left with the misses waiting times
+this session's own average. Until then nothing moves, so the gap is as
+long as the session allows. New misses count too, so it can go back to
+them again, and someone who speeds up gets new questions after.
+
+**Not a fixed gap.** Re-asking a few questions later was thrown away in
+September because a struggling learner ground through the same first cards.
+Here each miss costs one place, late on, after the new material. In the
+simulation it also brought back more of them (72% against 66% at sixteen
+seconds), with a longer gap.
+
+**Three questions still stand between** a miss and its second asking. One
+too fresh for that when time is up is what the button is for.
+
+**The button's session is a new one with no clock**, and its questions are
+no longer marked as second askings, so its score counts them. It carries
+the timed session's recipe, so Keep going there means what it did before.

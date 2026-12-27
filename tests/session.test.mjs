@@ -22,7 +22,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
    in. React is left external, and node resolves that from node_modules
    relative to the file doing the importing. */
 const built = await buildOnce(["ArabicTrainer.tsx"]);
-const { lentTags, varyTypes, requeueMissed, isUrgent, buildSession, buildManualSession, installIndexes,
+const { lentTags, varyTypes, requeueMissed, lastCall, missesLeft, isUrgent, buildSession, buildManualSession, installIndexes,
   fillersIn, buildWeakSession, weakness, isWeak, modeOfSaved, movesAmong, mergeMoves, movedNews,
   saidMoves, sumMoves, laddered, castQuestion, mixCardsOf, sessionCount, scoreAnswer, NO_SCORE } = await import(path.join(built, "ArabicTrainer.js"));
 const langs = await import(path.join(here, "..", "src", "languages.ts"));
@@ -201,6 +201,38 @@ test("missing the last question of a session still asks it again", () => {
   const list = [q("a", "ar2en"), q("b", "ar2en"), q("z", "ar2en")];
   const got = requeueMissed(list, 3, list[2]);
   assert.deepEqual(ids(got), "a b z z");
+});
+
+/* A timed session's queue: `m` marks a miss waiting to be asked again. */
+const timed = (/** @type {string} */ s) =>
+  s.split(" ").map((x, i) => ({ ...q(x[0], i % 2 ? "ar2en" : "en2ar"), ...(x[1] ? { retry: true } : null) }));
+
+test("a timed session leaves its misses at the back while there is time", () => {
+  const list = timed("a b c d e f a* b*");
+  assert.equal(lastCall(list, 3, 60000, 10000), list, "the same list, untouched");
+});
+
+test("and asks them next once the time left is only enough for them", () => {
+  const list = timed("a b c d e f g h a* b*");
+  const got = lastCall(list, 5, 25000, 10000);
+  assert.deepEqual(got.slice(5, 7).map((/** @type {any} */ x) => x.id).sort(), ["a", "b"], ids(got));
+  assert.equal(got.length, list.length, "nothing dropped");
+});
+
+test("a miss of a moment ago still waits three questions", () => {
+  const list = timed("a b c d e f g h a* d*");
+  const got = lastCall(list, 4, 20000, 10000);
+  assert.deepEqual(ids(got.slice(0, 4)), "a b c d");
+  assert.equal(got[4].id, "a", "the older miss first");
+  const at = got.findIndex((/** @type {any} */ x, /** @type {number} */ i) => i > 3 && x.id === "d");
+  assert.ok(at - 3 > 3, `three between: ${ids(got)}`);
+});
+
+test("what the clock beat is kept for the end, as questions in their own right", () => {
+  const got = missesLeft(timed("a b c d a* b*"), 3);
+  assert.deepEqual(ids(got), "a b");
+  assert.ok(got.every((/** @type {any} */ x) => !x.retry), "so the score of the short session counts them");
+  assert.deepEqual(missesLeft(timed("a b c"), 1), []);
 });
 
 test("what is already answered is never moved", () => {

@@ -8,6 +8,28 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.878 — 27 December 2026
+
+**In a session with a time limit, missed questions come back before the
+time runs out.**
+
+For learners:
+
+- **The last part of the time is for what you missed.** When the time left
+  is only about enough for your missed questions, at your own speed, they
+  come next instead of new ones. Before, they waited behind every other
+  question, so anyone slower than about ten seconds a question never saw
+  them again.
+- **Any still left when the time is up can be tried straight away.** The
+  end of the session has a button, "Try the 2 you missed", which asks just
+  those with no clock. Keep going and Done are under it, and the button is
+  only there when something is left.
+
+Sessions with a number of questions have not changed: they already bring
+back everything you miss.
+
+The trade-off: about two fewer new questions in a five-minute session.
+
 ## 0.874 — 27 December 2026
 
 **Modules can be sorted by quality score.**

@@ -338,11 +338,13 @@ import {
   cutAtLength,
   varyTypes,
   requeueMissed,
+  lastCall,
+  missesLeft,
   mayFollow,
   fillSession,
   cardsIn,
 } from "./session-layout.ts";
-export { varyTypes, requeueMissed, mayFollow } from "./session-layout.ts";
+export { varyTypes, requeueMissed, mayFollow, lastCall, missesLeft } from "./session-layout.ts";
 import { PAIR_WORDS, PICK_OPTIONS, lookAlikes, matchGroups, matchSet, optionsFor, shuffledBy } from "./chance.ts";
 import {
   EMPTY_SIBLINGS,
@@ -6506,6 +6508,8 @@ interface Session {
      the queue, so the count at the top takes them off both sides: a miss
      is a question not yet answered, not a question more. */
   missed?: number;
+  /* The misses a timed session ran out of time for, offered at its end. */
+  left?: Question[];
   /* The cards the session was dealt from — the deck chosen on the home
      screen, a prep's decks, the cards picked by hand — where that is less
      than everything held. A question's wrong answers come from these first:
@@ -15664,6 +15668,27 @@ export default function ArabicTrainer() {
     else beginManual(a);
   }
 
+  /* The misses a timed session had no time for, asked with no clock. Its
+     own end offers Keep going as the timed one's would have. */
+  function tryMissed() {
+    if (!session || !session.left) return;
+    setSession({
+      exercises: session.left,
+      reason: null,
+      backups: session.backups,
+      from: session.from,
+      manual: session.manual,
+      practice: false,
+      startedAt: now(),
+      endsAt: 0,
+      again: session.again,
+    });
+    setQi(0);
+    setTally(NO_SCORE);
+    setMoved([]);
+    resetExercise();
+  }
+
   /* A session assembled by hand on the Build screen. */
   function beginManual({ ids, mode, count, minutes }: {
     ids: Set<string> | string[];
@@ -16302,6 +16327,7 @@ export default function ArabicTrainer() {
      ask anything: worked out once, when the end screen opens, and the
      button that offers it left off when it would not. */
   const endedAgain: Again | null = session && !exercise && session.again ? session.again : null;
+  const missedLeft: number = session && !exercise && session.left ? session.left.length : 0;
   const canKeepGoing = useMemo(
     () => !!endedAgain && buildAgain(endedAgain).exercises.length > 0,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -18076,7 +18102,7 @@ export default function ArabicTrainer() {
    */
   const settledAt = useRef<{ q: Question; at: number } | null>(null);
   const settledHere = () => !!settledAt.current && settledAt.current.q === exercise && settledAt.current.at === qi;
-  function settle(requeue: boolean = true): { correct: boolean } | null {
+  function settle(requeue: boolean = true): { correct: boolean; again?: Question } | null {
     if (!item || !parentItem || !exercise || !checked) return null;
     if (session && session.trial) return null;
     if (settledHere()) return null;
@@ -18191,6 +18217,7 @@ export default function ArabicTrainer() {
         exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, again), qi + 1) : s2.exercises,
         missed: (s2.missed || 0) + 1,
       }));
+      return { correct: false, again };
     }
     return { correct: !!correct };
   }
@@ -18241,6 +18268,16 @@ export default function ArabicTrainer() {
     }
     const done = settle();
     const correct = done ? done.correct : !!(checked.ok || overridden);
+    /* Against the clock: the misses come next once the time left is only
+       about enough for them (see lastCall). */
+    if (session && session.endsAt) {
+      const at = now();
+      setSession((s: any) => {
+        if (!s) return s;
+        const next = lastCall(s.exercises, qi + 1, s.endsAt - at, (at - s.startedAt) / (qi + 1));
+        return next === s.exercises ? s : { ...s, exercises: behindItsTable(next, qi + 1) };
+      });
+    }
     setQi((i) => i + 1);
     resetExercise();
     // The last card of a session earns a different feel from the rest — and
@@ -18531,7 +18568,14 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (session && session.endsAt && timeLeft === 0 && exercise) {
       /* The answer on screen counts (0.771): it was given in time. */
-      settle(false);
+      const done = settle(false);
+      /* What was missed and not asked again, for the button at the end:
+         those still queued, the one on screen if it was not answered, and
+         the one just got wrong. */
+      const waiting = session.exercises.slice(checked ? qi + 1 : qi);
+      if (done && done.again) waiting.push({ ...done.again, retry: true });
+      const left = missesLeft(waiting, 0);
+      if (left.length) setSession((s: any) => (s ? { ...s, left } : s));
       setQi(session.exercises.length); // out of time — jump to the summary
     }
   /* `settle` is this render's, which is the one holding the verdict; it
@@ -20585,6 +20629,13 @@ export default function ArabicTrainer() {
                   said={
                     practice
                       ? ["Extra practice. Your schedule hasn't changed, apart from anything you marked Again.", "Your schedule hasn't changed."]
+                      : missedLeft && tally.asked - tally.first > missedLeft
+                      ? [
+                          `You missed ${tally.asked - tally.first}, and got ${tally.asked - tally.first - missedLeft} of them right since.`,
+                          `${missedLeft} still to try again.`,
+                        ]
+                      : missedLeft
+                      ? [`${missedLeft} to try again. They will come back soon.`, `${missedLeft} to try again soon.`]
                       : session.due === 0
                       ? ["None of these were due yet, so they will come back when planned. The practice still counts.", "None were due yet."]
                       : session.items && session.due && session.due < session.items
@@ -20604,8 +20655,13 @@ export default function ArabicTrainer() {
                   </div>
                 ) : (
                 <div className="at-stack">
+                  {missedLeft > 0 && (
+                    <Button variant="primary" data-el="try-missed-button" onClick={tryMissed}>
+                      {missedLeft === 1 ? "Try the one you missed" : `Try the ${missedLeft} you missed`}
+                    </Button>
+                  )}
                   {canKeepGoing && (
-                    <Button variant="primary" data-el="keep-going-button" onClick={() => startAgain(session.again)}>
+                    <Button variant={missedLeft ? "ghost" : "primary"} data-el="keep-going-button" onClick={() => startAgain(session.again)}>
                       Keep going
                     </Button>
                   )}

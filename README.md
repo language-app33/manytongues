@@ -1755,7 +1755,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   of one question from ending the moment it is missed, and is Ultimate's
   promise to repeat what you miss until you have it right. The count at the
   top does not grow for it: a miss is a question not yet answered, not a
-  question more (`sessionCount`).
+  question more (`sessionCount`). In a timed session the misses come
+  forward once the time left is only about enough for them at the
+  learner's own pace (`lastCall`), and any the clock still beat are
+  offered at the end as a short session with no clock (`missesLeft`).
 - **A session keeps its length when sound or the connection goes.** A
   question that can no longer be asked is asked another way about the same
   card, or, where the card has no other way, replaced by one of the
