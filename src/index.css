@@ -3701,8 +3701,12 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vpronoun { text-align:start; font-size: calc(var(--ask) * .6); line-height:1.2; overflow-wrap:anywhere; }
 .at-vslot { min-height:38px; width:100%; min-width:0; border:2px dashed var(--line); border-radius: var(--r-sm);
   background: var(--well); color: var(--text); font-size: calc(var(--ask) * .6); line-height:1.2; cursor:pointer; padding:0 8px; }
-.at-vslot.on, .at-vslot.right { border-style:solid; border-color: var(--jade-soft); }
-.at-vslot.wrong { border-style:solid; border-color: var(--rose-soft); }
+/* The place a form goes to next: the full green, filled and ringed, since
+   the soft one was hard to find among the others in either theme. */
+.at-vslot.on { border-style:solid; border-color: var(--jade); background: var(--jade-bg);
+  box-shadow: 0 0 0 2px var(--jade); }
+.at-vslot.right { border-style:solid; border-color: var(--jade); }
+.at-vslot.wrong { border-style:solid; border-color: var(--rose); }
 .at-vslot:disabled { cursor:default; }
 /* The right form, and what was put there crossed out beside it. */
 .at-vplaced { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:10px; }
@@ -3714,7 +3718,10 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
   background: var(--bg); border-top:1px solid var(--line); }
 .at-vtile { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface);
   color: var(--text); padding:2px 12px; font-size: calc(var(--ask) * .6); line-height:1.3; cursor:pointer; min-height:44px; }
-.at-vtile:hover, .at-reply:hover:not(:disabled) { border-color: var(--muted); }
+.at-reply:hover:not(:disabled) { border-color: var(--muted); }
+/* Only where there is a pointer to hover with: on a phone the last tap goes
+   on hovering, and the tile that moved under it looked chosen. */
+@media (hover: hover) { .at-vtile:hover { border-color: var(--muted); } }
 .at-answerperson { font-size: var(--fs-lg); margin:6px 0 0; }
 
 /* The replies on offer, one under the other. */

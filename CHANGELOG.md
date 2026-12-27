@@ -23,6 +23,9 @@ in the language too.**
   English alone.
 - **After a mistake, the right form is in its place**, with what you put
   there crossed out beside it, so the correct tense can be read whole.
+- **The place a form goes to next stands out**, with a strong green outline
+  and a tint, in light and dark. On a phone, a form you haven't tapped no
+  longer looks chosen after you tap the one before it.
 - The line "Tap a word to see its harakat" is gone from this exercise,
   where a tap places a form. The question-mark button still shows them.
 - **"Not all of them…" no longer runs off the edge of a phone**, here and
