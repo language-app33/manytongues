@@ -1932,19 +1932,14 @@ if (/Build a session/.test(document.body.textContent)) {
     check("and every short block sits in a row, the related words included",
       rowsIn.every((e) => ["also-row", "also-context"].includes(e.getAttribute("data-el") || "")),
       rowsIn.map((e) => e.getAttribute("data-el")).join(" "));
-    const hintRow = alsoBox && alsoBox.querySelector('[data-el="also-hint"]');
-    const audioRow = alsoBox && alsoBox.querySelector('[data-el="also-audio"]');
-    check("how it's pronounced and how it sounds share a row",
-      !hintRow || !audioRow || hintRow.parentElement === audioRow.parentElement, "");
-    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "also-audio", "related-words"];
+    /* Heard by itself, out in the open under the answer (0.878), and no
+       longer a block of the box. */
+    const audioRow = document.querySelector('[data-el="answer-audio"]');
+    check("how it sounds is under the answer, outside the box",
+      !audioRow || (!alsoBox || !alsoBox.contains(audioRow)), "");
+    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "related-words"];
     check("and everything in it is one of the blocks that were loose on the page",
       inBox.length > 0 && inBox.every((n) => FAMILY.includes(n || "")), inBox.join(" ") || "empty");
-    /* It used to sit three blocks below its own siblings, under the notes. */
-    const shortIn = inBox.filter((n) => n !== "also-context");
-    const heard = shortIn.indexOf("also-audio");
-    check("how it sounds sits with its siblings, not below the notes",
-      heard === -1 || heard === shortIn.length - 1 || shortIn.indexOf("related-words") > heard,
-      inBox.join(" "));
     /* The phrase it turned up in closes the box, under the short blocks. */
     check("where it turned up is the last thing in the box",
       !inBox.includes("also-context") || inBox[inBox.length - 1] === "also-context",
@@ -2205,7 +2200,7 @@ if (/Build a session/.test(document.body.textContent)) {
        that whatever turned up is one of the named blocks, not that a
        particular one did. */
     check("the blocks that hold the extras after an answer are named",
-      ["also-hint", "also-context", "also-script", "also-audio", "related-words"].some((n) => all.has(n)),
+      ["also-hint", "also-context", "also-script", "answer-audio", "related-words"].some((n) => all.has(n)),
       [...all].filter((n) => (n || "").startsWith("also") || n === "related-words").join(" ") || "none on this card");
 
     click(buttonNamed(/Continue|Next/));
@@ -3412,12 +3407,14 @@ const beforeAnswer = schedules();
     !!weakBtn && /got wrong lately/.test(weakBtn.textContent || "") && !/slipping/.test(weakBtn.textContent || ""),
     weakBtn ? (weakBtn.textContent || "").replace(/\s+/g, " ") : "no button");
   /* The four choices (0.671): two side by side, then two more side by
-     side (0.681), each with its line and its icon on its name's line. */
+     side (0.681), each with its line and its icon on its name's line. The
+     quick round has a row of its own under them (0.881). */
   const choices = [...document.querySelectorAll(".at-screen.training .at-trainchoice")];
-  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side",
-    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal" &&
-      choices.every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
+  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side, then Quick round",
+    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal|Quick round" &&
+      choices.slice(0, 4).every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
       choices[0]?.parentElement !== choices[2]?.parentElement && choices[2]?.parentElement === choices[3]?.parentElement &&
+      !choices[4]?.parentElement?.classList.contains("at-trainpair") &&
       choices.every((b) => !!b.querySelector(".at-trainchoicenote")?.textContent),
     choices.map((b) => b.getAttribute("aria-label")).join("|"));
   check("each with its icon on the same line as its name",
@@ -14995,7 +14992,7 @@ const openPronounTables = async () => {
    Five words written with their harakat. New, a word is asked with them
    on: its meaning is still being learnt. Once that is done the same word
    is shown bare — on the prompt, the options and the tiles — and "Show
-   the harakat" puts them back on the options, at the cost of a near miss.
+   the harakat" puts them back on the options, free while it is learnt.
    On their own document, at the end, like the walks above. */
 {
   const before = errors.length;
@@ -15029,7 +15026,7 @@ const openPronounTables = async () => {
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, tip: false, tapped: false, tappedShows: false,
-      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, nearMiss: false, nearVerdict: "",
+      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, lookedAndRight: false, nearVerdict: "", freeSaid: "",
       afterMarked: false, tilesBare: false, asked: /** @type {string[]} */ ([]),
       gridHintTried: false, gridNoReveal: false, gridHintShows: false, gridHintHides: false,
     };
@@ -15065,9 +15062,10 @@ const openPronounTables = async () => {
         const ask = text(promptEl).toLowerCase();
         const want = (words.find((w) => new RegExp(`\\b${w[1]}\\b`).test(ask)) || [""])[0];
         met.asked.push(ask);
-        if (reveal && want && !met.nearMiss) {
+        if (reveal && want && !met.lookedAndRight) {
           click(reveal);
           await sleep(60);
+          met.freeSaid = text(host.querySelector('[data-el="question-marks-free"]'));
           met.revealed = HARAKA.test(text(host.querySelector('[data-el="answer-choices"]')));
           const unmark = (/** @type {string} */ t) => t.replace(/[\u064B-\u0652]/g, "");
           const right = [...host.querySelectorAll('[data-el="answer-choices"] button')].find((b) => unmark(text(b)) === unmark(want));
@@ -15076,7 +15074,7 @@ const openPronounTables = async () => {
           click(host.querySelector('[data-el="check-button"]'));
           await sleep(250);
           met.nearVerdict = text(host.querySelector('[data-el="verdict-marks-lent"]'));
-          met.nearMiss = !!met.nearVerdict;
+          met.lookedAndRight = true;
         } else {
           click(choices.querySelector("button"));
         }
@@ -15145,8 +15143,9 @@ const openPronounTables = async () => {
     known.choiceSets > 0 && known.choicesBare > 0, JSON.stringify(known));
   check("with the hint button, which puts them back on every option",
     known.revealButton && known.revealed, JSON.stringify(known));
-  check("which makes a right answer a near miss, and says so",
-    known.nearMiss && /near miss/.test(known.nearVerdict), JSON.stringify(known));
+  /* Free until the word is Cleared (0.879), which none of these is. */
+  check("which costs nothing while the word is being learnt, and says so",
+    known.lookedAndRight && !known.nearVerdict && /free while you're learning this word/.test(known.freeSaid), JSON.stringify(known));
   check("a bare matching grid puts its harakat back from the hint button, and away again",
     known.gridHintTried && known.gridNoReveal && known.gridHintShows && known.gridHintHides, JSON.stringify(known));
   if (known.promptsBare > 0) {

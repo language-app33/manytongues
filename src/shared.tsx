@@ -248,6 +248,8 @@ const ICONS: Record<string, string> = {
      sessions kept. Material's glyphs, like every other icon here. */
   target:
     "M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10 10-4.49 10-10S17.51 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3-8c0 1.66-1.34 3-3 3s-3-1.34-3-3 1.34-3 3-3 3 1.34 3 3z",
+  timer:
+    "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z",
   history:
     "M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
   event:
@@ -2234,7 +2236,7 @@ const defaultClipSrc = async (id: string) => (await API.getClip(id)).data;
 
 /* A recording to listen to, at one speed or both — the player a practice
    question opens with, and a teacher's card being read. */
-export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, compact = false }: {
+export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", after, load, compact = false }: {
   /** Where a recording's playable address comes from: this device's copy
       in a session, the server's on a teacher's card. */
   load?: (id: string) => Promise<string | null>;
@@ -2243,6 +2245,8 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
   compact?: boolean;
   recs?: any[];
   autoPlay?: boolean;
+  /** How long to wait before it plays by itself, in milliseconds. */
+  autoPlayIn?: number;
   lead?: "regular" | "slow";
   /**
    * Recordings to play straight after the one that was started.
@@ -2263,6 +2267,10 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
      the state because the browser reports the gap between two clips as a
      pause, and a pause between them is not the player stopping. */
   const chaining = useRef(false);
+  /* Which showing of the player this is, moved on when it goes: a clip
+     still being fetched when the learner has gone on to the next question
+     must not start over it. */
+  const showing = useRef(0);
   const list = recs || NO_PROMPT_RECS;
   /* Which recordings this is showing, as one string, so the reset below
      fires when any of them changes and not only the first. */
@@ -2318,7 +2326,9 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
       const rec = list[i];
       if (!rec) return;
       setState("loading");
+      const mine = showing.current;
       const url = await (load || defaultClipSrc)(rec.id);
+      if (mine !== showing.current) return;
       if (!url) {
         setState("missing");
         return;
@@ -2339,6 +2349,7 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
         }
         chaining.current = true;
         const nextUrl = await (load || defaultClipSrc)(next);
+        if (mine !== showing.current) return;
         if (!nextUrl) {
           chaining.current = false;
           setState("idle");
@@ -2388,8 +2399,11 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
     setState("idle");
     /* The ordinary speed is what plays by itself: the slow one is a thing
        to reach for, not the question as it is asked. */
-    if (autoPlay) play(opens);
+    const wait = autoPlay && autoPlayIn > 0 ? window.setTimeout(() => play(opens), autoPlayIn) : 0;
+    if (autoPlay && !wait) play(opens);
     return () => {
+      showing.current += 1;
+      if (wait) window.clearTimeout(wait);
       if (audioRef.current) audioRef.current.pause();
       releaseUrl();
     };
