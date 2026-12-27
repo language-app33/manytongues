@@ -12297,3 +12297,22 @@ training, with Unpin alone in it, rather than unpinning on the spot: a hold
 happens by accident, and there is no undo on Home. Start is the tap, and
 Edit and Delete stay on Focused training. The hold is `useHold`, as on the
 Quality tab.
+
+## The row's tiles are sticky, not in the foot (0.865)
+
+"Fill the row" with eight persons began its tiles below a phone's screen
+(687px down on one 664 tall), and reaching them scrolled the places away.
+The owner chose tiles held at the foot over two columns of persons (too
+narrow for both pronouns) and one person at a time (loses the tense).
+
+`.at-vtiles` is `position: sticky` just above the answer bar rather than a
+part of `.at-foot`: the page's reserved room under a question is a fixed
+number, and the tiles are one to three lines and shrink as they are used.
+Sticky needs no measuring, and on a tall screen the tiles sit right under
+the table. The place to fill next is scrolled clear of them.
+
+Of both languages, the language alone, and the language with the English
+behind the hint: both, because إنتَ and إنتِ are one word without their
+marks. So the pronoun is never shown bare. A mistake is crossed out in its
+own row rather than on a line under it, which made the table grow. Long
+verdicts wrap (`.at-shout.long`); the one-line rule stays for the rest.

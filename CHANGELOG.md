@@ -8,6 +8,30 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.865 — 26 December 2026
+
+**"Put each form beside its person" fits the screen, and shows the pronouns
+in the language too.**
+
+- **The forms to place stay at the foot of the screen**, and the rows are
+  lower. Eight persons and their forms fit on most phones without
+  scrolling. With more persons, or on a small phone, the list moves by
+  itself to the next empty place.
+- **Each person is shown in both languages**: the English on the left, the
+  pronoun on the right (هي), always with its harakat. The pronouns are the
+  ones on the space's Pronouns screen; a person with none there shows the
+  English alone.
+- **After a mistake, the right form is in its place**, with what you put
+  there crossed out beside it, so the correct tense can be read whole.
+- The line "Tap a word to see its harakat" is gone from this exercise,
+  where a tap places a form. The question-mark button still shows them.
+- **"Not all of them…" no longer runs off the edge of a phone**, here and
+  on the matching grids and texts with missing words. It takes two lines.
+- The trade-off: the rows are a little closer together to tap.
+
+To check by hand, on a phone: a verb with eight persons, that the forms sit
+just above the buttons and nothing jumps as you place them.
+
 ## 0.864 — 26 December 2026
 
 **Pin as many saved sessions to Home as you like, and unpin them there.**

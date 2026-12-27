@@ -441,6 +441,10 @@ button {
    column there, and further inside it on anything wider. */
 .at-shout.alone {
   font-size: min(var(--verdict-alone), calc((100vw - 36px) / 7)); }
+/* The verdicts that say where to look — "Not all of them — the right forms
+   are shown." — are half as long again as the one the size is taken from,
+   and ran off the edge of a phone. The same size, on two lines. */
+.at-shout.long { white-space:normal; text-wrap:balance; line-height:1.25; }
 .at-after { margin-top:6px; }
 
 /* A card in a list you are scanning, not a page you are reading: the word,
@@ -3686,17 +3690,30 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vreadbefore { grid-column: 1 / -1; justify-self:end; font-size: var(--fs-sm); color: var(--text-soft); }
 .at-vnow { margin-top:10px; }
 
-/* Fill the row: an empty place a person, and the forms as tiles under it. */
-.at-vfill { display:flex; flex-direction:column; gap:14px; width:100%; }
-.at-vslot { min-height:44px; width:100%; border:2px dashed var(--line); border-radius: var(--r-sm);
-  background: var(--well); color: var(--text); font-size: calc(var(--ask) * .6); cursor:pointer; padding:4px 10px; }
+/* Fill the row: an empty place a person, and the forms as tiles under it.
+   Low rows, so a tense of eight persons and its tiles share a phone's
+   screen: the person, the place, and the pronoun in the language. */
+.at-vfill { display:flex; flex-direction:column; gap:8px; width:100%; }
+.at-vfill .at-vtense { gap:2px; }
+.at-vfill .at-vrow { grid-template-columns: minmax(66px, 22%) minmax(0, 1fr); column-gap:8px; padding:1px 8px; }
+.at-vfill .at-vrow.paired { grid-template-columns: minmax(66px, 22%) minmax(0, 1fr) minmax(48px, 18%); }
+.at-vfill .at-vperson { text-align:start; line-height:1.15; }
+.at-vpronoun { text-align:start; font-size: calc(var(--ask) * .6); line-height:1.2; overflow-wrap:anywhere; }
+.at-vslot { min-height:38px; width:100%; min-width:0; border:2px dashed var(--line); border-radius: var(--r-sm);
+  background: var(--well); color: var(--text); font-size: calc(var(--ask) * .6); line-height:1.2; cursor:pointer; padding:0 8px; }
 .at-vslot.on, .at-vslot.right { border-style:solid; border-color: var(--jade-soft); }
 .at-vslot.wrong { border-style:solid; border-color: var(--rose-soft); }
 .at-vslot:disabled { cursor:default; }
-.at-vfix { grid-column: 2; }
-.at-vtiles { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+/* The right form, and what was put there crossed out beside it. */
+.at-vplaced { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:10px; }
+.at-vplaced s { font-size:.75em; color: var(--rose); }
+/* The tiles hold just above the answer bar while the table passes behind
+   them: 69px of bar, and what the phone keeps under it. */
+.at-vtiles { position:sticky; z-index:1; bottom: calc(68px + env(safe-area-inset-bottom)); margin:0 -18px; padding:8px 12px;
+  display:flex; flex-wrap:wrap; gap:6px; justify-content:center;
+  background: var(--bg); border-top:1px solid var(--line); }
 .at-vtile { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface);
-  color: var(--text); padding:6px 12px; font-size: calc(var(--ask) * .6); cursor:pointer; min-height:44px; }
+  color: var(--text); padding:2px 12px; font-size: calc(var(--ask) * .6); line-height:1.3; cursor:pointer; min-height:44px; }
 .at-vtile:hover, .at-reply:hover:not(:disabled) { border-color: var(--muted); }
 .at-answerperson { font-size: var(--fs-lg); margin:6px 0 0; }
 

@@ -12400,7 +12400,7 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean }} [opts] the rows marked Misread on the first reading; "I don't get it" the first time the table is up */
+  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up */
   const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -12427,6 +12427,8 @@ const openPronounTables = async () => {
       readHeard: 0, readMarks: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
       readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
+      /* The row's pronouns by person, and each place once it is checked. */
+      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false,
     };
     const btn = (/** @type {RegExp} */ re) => [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
@@ -12441,11 +12443,16 @@ const openPronounTables = async () => {
         kind = "row";
         met.row += 1;
         met.tiles = tiles.querySelectorAll("button").length;
+        met.rowTip = !!host.querySelector('[data-el="question-marks-tip"]');
+        met.rowPronouns = [...table.querySelectorAll("li")].map((li) => [
+          ((li.querySelector(".at-vperson") || {}).textContent || "").trim(),
+          ((li.querySelector('[data-el="verb-row-pronoun"]') || {}).textContent || "").trim(),
+        ]);
         /* Place by place, in the table's order: the next empty place is
            chosen for you once a tile is put down. */
         for (const li of [...table.querySelectorAll("li")]) {
           const label = ((li.querySelector(".at-vperson") || {}).textContent || "").trim();
-          const want = formOf[label];
+          const want = formOf[opts.swap && label === "he" ? "they" : opts.swap && label === "they" ? "he" : label];
           const tile = [...host.querySelectorAll('[data-el="verb-tiles"] button')].find((b) => (b.textContent || "").trim() === want);
           click(tile);
           await sleep(30);
@@ -12536,6 +12543,13 @@ const openPronounTables = async () => {
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
       if (kind === "row" && ok) met.rowRight += 1;
+      if (kind === "row" && !met.rowPlaces.length && table) {
+        met.rowPlaces = [...table.querySelectorAll("li")].map((li) => [
+          ((li.querySelector(".at-vperson") || {}).textContent || "").trim(),
+          ((li.querySelector('[data-el="verb-fix"]') || {}).textContent || "").trim(),
+          ((li.querySelector(".at-vslot s") || {}).textContent || "").trim(),
+        ]);
+      }
       if (kind === "shift" && ok) met.shiftRight += 1;
       click(btn(/^Continue$/));
       await sleep(200);
@@ -12670,6 +12684,19 @@ const openPronounTables = async () => {
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
   check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
+
+  check("a space with no pronouns written shows its persons in English alone", filling.met.rowPronouns.length === 6 &&
+    filling.met.rowPronouns.every(([en, own]) => en && !own), JSON.stringify(filling.met.rowPronouns));
+  /* Since 0.865: each person in both languages, and a mistake crossed out
+     beside the right form, in its place. */
+  const swapped = await walk([verbCard(settled(2, ["vrow"])), ...others, ...pronouns], { swap: true });
+  const said = Object.fromEntries(swapped.met.rowPronouns);
+  check("each person of the row has its pronoun beside the English", said.I === "انا" && said.she === "هي" && said.they === "",
+    JSON.stringify(swapped.met.rowPronouns));
+  check("and a wrong place holds the right form, with the mistake crossed out",
+    JSON.stringify(swapped.met.rowPlaces.filter(([, fix]) => fix)) ===
+      JSON.stringify([["he", "بيكتب", "بيكتبوا"], ["they", "بيكتبوا", "بيكتب"]]), JSON.stringify(swapped.met.rowPlaces));
+  check("and the row never says to tap a word for its harakat", !swapped.met.rowTip && !filling.met.rowTip);
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));

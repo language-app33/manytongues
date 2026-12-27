@@ -12139,12 +12139,25 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
  *
  * Tap a person to choose the place, then a tile to put there; the next
  * empty place is chosen for you. Tapping a filled place takes its tile
- * back. Once checked, each place says whether it was right, and the right
- * form stands beside any that was not.
+ * back. Once checked, each place says whether it was right, and one that
+ * was not holds the right form with what was put there crossed out beside
+ * it, so the tense can be read whole and no row grows.
+ *
+ * Each row is said in both languages: the English on the left and the
+ * space's own pronoun on the right, so the pronoun and the form read as
+ * one phrase. The pronoun keeps its harakat always — bare, إنتَ and إنتِ
+ * are one word. A person with no pronoun card has the English alone.
+ *
+ * The tiles hold to the foot of the screen while the table scrolls behind
+ * them, so the places and the forms are always in view together. Where the
+ * table is longer than the room above them, the place a tile goes to next
+ * is brought into it.
  */
-function VerbRowFill({ tense, lang, tiles, placed, at, onAt, onPlace, checked }: {
+function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, checked }: {
   tense: Tense;
   lang: Lang;
+  /** This language's pronoun for each person, by the person's id. */
+  pronouns: Record<string, { ar: string; lat: string }>;
   /** The forms as tiles, in the order they are shown. */
   tiles: string[];
   /** Each person's place against the index of the tile put there. */
@@ -12157,40 +12170,73 @@ function VerbRowFill({ tense, lang, tiles, placed, at, onAt, onPlace, checked }:
 }) {
   const script = { fontFamily: lang.fontStack, direction: lang.direction } as React.CSSProperties;
   const used = new Set(Object.values(placed));
+  const nextRow = useRef<HTMLLIElement | null>(null);
+  const tray = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (checked || !nextRow.current || !tray.current) return;
+    const row = nextRow.current.getBoundingClientRect();
+    const under = row.bottom - tray.current.getBoundingClientRect().top;
+    const by = under > 0 ? under + 4 : row.top < 0 ? row.top - 4 : 0;
+    if (!by) return;
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
+  }, [at, checked]);
+  /* Where two persons say one pronoun — Hebrew's "I (m)" and "I (f)" — only
+     the first has a card for it, and it is the second's too. */
+  const pronounOf = (person: Tense["places"][number]["person"]) =>
+    pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+  const paired = tense.places.some((p) => pronounOf(p.person));
   return (
     <div className="at-vfill">
       <ol className="at-vtense" data-el="verb-tense" aria-label={tense.tense.label || "The tense"}>
         {tense.places.map(({ person, form }) => {
           const tile = placed[person.id];
           const text = typeof tile === "number" ? tiles[tile] : "";
-          const right = checked && text.trim() === String(form.ar || "").trim();
+          const answer = String(form.ar || "").trim();
+          const right = checked && text.trim() === answer;
+          const missed = checked && !right;
+          const next = at === person.id && !checked;
+          const pronoun = pronounOf(person);
           return (
-            <li key={form.id} className="at-vrow">
+            <li key={form.id} ref={next ? nextRow : undefined} className={`at-vrow${paired ? " paired" : ""}`}>
               <span className="at-vperson">{person.label}</span>
               <button
                 type="button"
-                className={`at-vslot${at === person.id && !checked ? " on" : ""}${
-                  checked ? (right ? " right" : " wrong") : ""
-                }`}
+                className={`at-vslot${next ? " on" : ""}${checked ? (right ? " right" : " wrong") : ""}`}
                 disabled={checked}
-                aria-label={text ? `${person.label}: ${text}` : `${person.label}: empty`}
+                aria-label={
+                  missed
+                    ? `${person.label}: ${answer}${text ? `, not ${text}` : ""}`
+                    : text
+                    ? `${person.label}: ${text}`
+                    : `${person.label}: empty`
+                }
                 onClick={() => (typeof tile === "number" ? onPlace(person.id, null) : onAt(person.id))}
               >
-                <span lang={lang.id} dir={lang.direction} style={script}>
-                  {text ? <Marked text={text} lang={lang} inChoice /> : "—"}
+                <span className="at-vplaced" lang={lang.id} dir={lang.direction} style={script}>
+                  {missed ? (
+                    <>
+                      <span data-el="verb-fix">{answer}</span>
+                      {text ? <s>{text}</s> : null}
+                    </>
+                  ) : text ? (
+                    <Marked text={text} lang={lang} inChoice />
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </button>
-              {checked && !right && (
-                <span className="at-vform at-vfix" lang={lang.id} dir={lang.direction} style={script}>
-                  {String(form.ar || "")}
+              {paired && (
+                <span className="at-vpronoun" data-el="verb-row-pronoun" lang={lang.id} dir={lang.direction} style={script}>
+                  {pronoun ? pronoun.ar : ""}
                 </span>
               )}
             </li>
           );
         })}
       </ol>
-      {!checked && (
-        <div className="at-vtiles" data-el="verb-tiles">
+      {!checked && used.size < tiles.length && (
+        <div ref={tray} className="at-vtiles" data-el="verb-tiles">
           {tiles.map((text, i) =>
             used.has(i) ? null : (
               <button
@@ -16939,6 +16985,8 @@ export default function ArabicTrainer() {
      the heading already says to tap. */
   const promptBareNow =
     !!qLang.marks && !marksTell && !checked && !sceneTapHint &&
+    /* A tap on "Fill the row" puts a form down; it shows no marks. */
+    !(spec && spec.answerMode === "vrow") &&
     (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
   /* The tip under it, in the learner's first few sessions with a bare word
      and not after (1b): counted once a session, the first time one shows. */
@@ -19154,6 +19202,7 @@ export default function ArabicTrainer() {
                             key={`${(item && item.id) || ""}-${qi}`}
                             tense={verbTense}
                             lang={qLang}
+                            pronouns={verbPronouns}
                             tiles={verbTiles}
                             placed={verbAt.placed}
                             at={verbAt.at || (verbTense.places[0] ? verbTense.places[0].person.id : "")}
@@ -19796,6 +19845,13 @@ export default function ArabicTrainer() {
                     <>
                       <p
                         className={`at-shout ${verdictAlone ? "alone " : ""}${
+                          /* These say where to look, and run longer than one
+                             line of a phone holds. */
+                          !(checked.ok || overridden) &&
+                          (spec.verbDrill === "row" || spec.picks === "pair" || spec.answerMode === "holes" || spec.answerMode === "holesTyped")
+                            ? "long "
+                            : ""
+                        }${
                           checked.ok || overridden ? "ok" : skipped ? "skip" : "no"
                         }`}
                         data-el="verdict"
