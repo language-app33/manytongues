@@ -1932,7 +1932,7 @@ if (/Build a session/.test(document.body.textContent)) {
     check("and every short block sits in a row, the related words included",
       rowsIn.every((e) => ["also-row", "also-context"].includes(e.getAttribute("data-el") || "")),
       rowsIn.map((e) => e.getAttribute("data-el")).join(" "));
-    /* Heard by itself, out in the open under the answer (0.875), and no
+    /* Heard by itself, out in the open under the answer (0.878), and no
        longer a block of the box. */
     const audioRow = document.querySelector('[data-el="answer-audio"]');
     check("how it sounds is under the answer, outside the box",
@@ -15123,7 +15123,7 @@ const openPronounTables = async () => {
     known.choiceSets > 0 && known.choicesBare > 0, JSON.stringify(known));
   check("with the hint button, which puts them back on every option",
     known.revealButton && known.revealed, JSON.stringify(known));
-  /* Free until the word is Cleared (0.876), which none of these is. */
+  /* Free until the word is Cleared (0.879), which none of these is. */
   check("which costs nothing while the word is being learnt, and says so",
     known.lookedAndRight && !known.nearVerdict && /free while you're learning this word/.test(known.freeSaid), JSON.stringify(known));
   check("a bare matching grid puts its harakat back from the hint button, and away again",

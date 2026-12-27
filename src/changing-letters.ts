@@ -1,5 +1,5 @@
 /*
- * Which letters of a verb's tense change from person to person (0.876, the
+ * Which letters of a verb's tense change from person to person (0.879, the
  * owner's 7c), so the table a learner is shown can colour them.
  *
  * Worked out from the forms themselves and nothing else, so it needs

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.879 — 27 December 2026
+## 0.882 — 27 December 2026
 
 **Learners can choose their practice days and get one quiet reminder.**
 
@@ -24,7 +24,7 @@ For learners:
 - **On an iPhone or iPad it works only once the app is on the home screen**,
   and the screen says how to do that.
 
-## 0.878 — 27 December 2026
+## 0.881 — 27 December 2026
 
 **Finished texts can be read again, and a one-minute round for speed.**
 
@@ -38,7 +38,7 @@ For learners:
   it means, as many as you can in a minute. The score is against your own
   best. It moves no reviews. It needs eight learnt words with recordings.
 
-## 0.877 — 27 December 2026
+## 0.880 — 27 December 2026
 
 **Some words are said out loud.**
 
@@ -57,7 +57,7 @@ For learners:
 They come on top of the session's length: about one for every ten
 questions, three at most.
 
-## 0.876 — 27 December 2026
+## 0.879 — 27 December 2026
 
 **Looking at the harakat is free while a word is being learnt, and a verb's
 table shows what changes.**
@@ -80,7 +80,7 @@ Reading without them is still needed after that.
 To check by hand: that the coloured letters stay joined to the rest of the
 word on an iPhone.
 
-## 0.875 — 27 December 2026
+## 0.878 — 27 December 2026
 
 **Words are heard far more often.**
 

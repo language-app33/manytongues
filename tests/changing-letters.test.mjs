@@ -1,4 +1,4 @@
-/* The letters of a tense that change from person to person (0.876). */
+/* The letters of a tense that change from person to person (0.879). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";

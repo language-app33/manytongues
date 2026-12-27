@@ -1,5 +1,5 @@
 /*
- * Which of a card's recordings is heard this time (0.875, the owner's 3a).
+ * Which of a card's recordings is heard this time (0.878, the owner's 3a).
  *
  * A card may hold several: more than one person, or one person twice. A
  * question used to play the first of each speed and never the rest, so a

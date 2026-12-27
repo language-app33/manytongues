@@ -1,4 +1,4 @@
-/* Finished texts to read again, and the quick round (0.878). */
+/* Finished texts to read again, and the quick round (0.881). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildOnce } from "./helpers.mjs";

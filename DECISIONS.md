@@ -12500,7 +12500,7 @@ far) has none to be ordered by, and goes last whichever way the list runs.
 At the top of "Lowest first" it would read as the worst module, when it is
 only an unfinished one, and would push the ones to improve down the list.
 
-## A climbed word goes on being heard (0.875)
+## A climbed word goes on being heard (0.878)
 
 From a review of the teaching method against published research. A climbed
 word is asked its top level alone (0.453), which is writing, so it was
@@ -12532,7 +12532,7 @@ on a right answer, so a missed question comes back in the same voice. The
 cost was put to the owner: a take a teacher recorded over and left on the
 card is heard too.
 
-## A look at the harakat is free until Cleared (0.876)
+## A look at the harakat is free until Cleared (0.879)
 
 The owner's 8a, from the teaching review. Since 0.608 putting a word's
 marks back made a right answer a near miss, from the second level on. A
@@ -12546,7 +12546,7 @@ In a grid the first word decides; a Cleared word is not dealt into one.
 The other hints (transliteration, a meaning behind a tap, a word from
 another module) cost what they did: each hands over part of the answer.
 
-## The letters that change stand out in a verb's table (0.876)
+## The letters that change stand out in a verb's table (0.879)
 
 The owner's 7c, and a change of mind: until now nothing in "See how this
 verb changes" was coloured, on the ground that the table is the pattern.
@@ -12561,7 +12561,7 @@ colours nothing. Letters that join are cut with a zero-width joiner on each
 side, because a browser may not join across two colours. "Read the forms"
 stays plain: there the word is to be read whole.
 
-## Words are said out loud, and move nothing (0.877)
+## Words are said out loud, and move nothing (0.880)
 
 The owner's 4a, from the teaching review: nothing in the app asked a learner
 to speak. Recording and comparing (4b) needs the microphone, and a phone
@@ -12585,7 +12585,7 @@ the device, the course's English switch and "can't listen right now".
 "Can't speak now" lasts two hours, longer than listening's quarter of an
 hour: earphones settle that one and nothing settles this.
 
-## Finished texts are read again from Home (0.878)
+## Finished texts are read again from Home (0.881)
 
 The owner's 5a, from the teaching review: a text was read whole once and
 then rarely again, though its words are by then known. Finished means every
@@ -12595,7 +12595,7 @@ Home with one bad answer. Nothing new is stored. Home shows the three last
 practised, the rest behind "Show all". A text with a song is not listed
 twice: it is under Your songs.
 
-## The quick round (0.878)
+## The quick round (0.881)
 
 The owner's 6a. Speed is trained on Learnt words alone: hurrying a word
 still being learnt trains guessing. So it moves no schedule, is in no count
@@ -12605,7 +12605,7 @@ read the right meaning, which is enough to make guessing slower than
 listening. Two words with one meaning are never both in it. The clock stops
 while the app is out of sight. The deal is in `src/quick-round.ts`.
 
-## Practice days, and one quiet reminder (0.879)
+## Practice days, and one quiet reminder (0.882)
 
 The owner's 9a, from the teaching review: of the ways to keep people
 practising, the best supported is a plan the learner makes, tied to

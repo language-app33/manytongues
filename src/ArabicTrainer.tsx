@@ -5335,7 +5335,7 @@ function speakingIsOff(): boolean {
 }
 
 /*
- * Whether a form can be put to the learner to say out loud (0.877): spoken
+ * Whether a form can be put to the learner to say out loud (0.880): spoken
  * exercises on, its recording playable here and now, its meaning in English
  * asked for by its courses, and its meaning already learnt, so there is
  * something to say. Nothing with a number, a person or a word drawn into it.
@@ -6192,7 +6192,7 @@ function atItsTop(it: Form, settings: Settings): boolean {
 
 /*
  * Which of the questions a form is about to be asked is to be given by ear
- * instead, or null (0.875). Only a word on its top level, Cleared, with a
+ * instead, or null (0.878). Only a word on its top level, Cleared, with a
  * recording that can be played here and now and an English meaning its
  * courses ask for; and only where that question is due and its turn has
  * come — see earTurn. A pictured personal set, a tense and a number part
@@ -7298,7 +7298,7 @@ export function buildSession({
     items,
     settings
   );
-  /* And a word or two to say out loud (0.877), in the sessions that are
+  /* And a word or two to say out loud (0.880), in the sessions that are
      practice in general. Weak spots, Catch up and Get started each have one
      purpose, and nothing is added to them. */
   const spoken = !everything && (mode === "regular" || mode === "ultimate" || mode === "unseen");
@@ -8278,7 +8278,7 @@ export function marksForAnswer({
          none of them was filled with anything. */
       filled: (item as Record<string, any>).filled as Record<string, string> | undefined,
       /* A review given by ear and right the first time counts for the
-         writing question it stood in for (0.875). */
+         writing question it stood in for (0.878). */
       ...(exercise.standsFor && !exercise.retry ? { insteadOf: exercise.standsFor } : null),
     });
     /* And the person, where it was a tense's question about one. */
@@ -11657,7 +11657,7 @@ function SongScreen({ card, settings, onBack }: { card: Item; settings: Settings
 }
 
 /*
- * The texts and conversations a learner has finished (0.878, the owner's
+ * The texts and conversations a learner has finished (0.881, the owner's
  * 5a), to read again from Home: every line of one cleared, once. Cleared
  * and since slipped still counts, by its passes, so one does not come and
  * go from Home with a single bad answer. A text with a song is under Your
@@ -11711,7 +11711,7 @@ function ReadAgainRow({ texts, onOpen }: { texts: Item[]; onOpen: (id: string) =
   );
 }
 
-/* One of them, opened from Home (0.878): the whole of it, each line's
+/* One of them, opened from Home (0.881): the whole of it, each line's
    pronunciation and meaning a tap away as on its first reading, its
    recordings, and nothing to answer. */
 function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Settings; onBack: () => void }) {
@@ -11758,7 +11758,7 @@ function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Set
 }
 
 /*
- * The words a quick round can ask (0.878): Learnt, with a recording that is
+ * The words a quick round can ask (0.881): Learnt, with a recording that is
  * on this device and an English meaning its courses ask for.
  */
 export function quickWordsOf(items: Item[], settings: Settings): HeardWord[] {
@@ -12350,7 +12350,7 @@ const NO_KEYS: string[] = [];
    unless the teacher recorded both.
 
    Shown to be read and not asked ("See how this verb changes"), the letters
-   that change from person to person are coloured (0.876). In "Read the
+   that change from person to person are coloured (0.879). In "Read the
    forms" they are not: there the learner reads the word whole. */
 function VerbTable({ tense, lang, reading, checked, pronouns }: {
   tense: Tense;
@@ -13521,7 +13521,7 @@ export default function ArabicTrainer() {
     tabAccount.current = accountKey || "";
     if (accountKey) clearedHere.current = false;
   }, [accountKey]);
-  /* The practice reminder, kept to where the learner is (0.879). */
+  /* The practice reminder, kept to where the learner is (0.882). */
   useEffect(() => {
     if (accountKey) keepReminder();
   }, [accountKey]);
@@ -14762,7 +14762,7 @@ export default function ArabicTrainer() {
        hearing the empty document while the old account was still on the
        device merged its own copy back in and wrote it (0.779). */
     API.clearAccount();
-    /* And no reminder for the next person (0.879). */
+    /* And no reminder for the next person (0.882). */
     forgetReminderHere();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
@@ -15802,7 +15802,7 @@ export default function ArabicTrainer() {
   const pinnedHere = useMemo(() => savedHere.filter((s) => s.pinned), [savedHere]);
   /* The songs heard so far, to play again from Home (0.846). */
   const heardSongs = useMemo(() => songsHeard(shown, settings), [shown, settings]);
-  /* And the texts and conversations finished, to read again (0.878). */
+  /* And the texts and conversations finished, to read again (0.881). */
   const finishedTexts = useMemo(() => textsFinished(shown, settings), [shown, settings]);
   /* The words a quick round would draw on, worked out when it could be asked for. */
   const quickWords = useMemo(
@@ -17232,7 +17232,7 @@ export default function ArabicTrainer() {
    * - Tapping a bare word puts its marks back for this question, and
    *   "Show the harakat" does it for every option at once, which cannot be
    *   tapped a word at a time. Until the word is Cleared that costs
-   *   nothing (0.876, the owner's 8a); afterwards the question counts as a
+   *   nothing (0.879, the owner's 8a); afterwards the question counts as a
    *   near miss — `marksLent`, folded into `leaned` below.
    */
   const lentKeys = lentFor.ex === exercise ? lentFor.keys : NO_KEYS;
@@ -18017,7 +18017,7 @@ export default function ArabicTrainer() {
   }
 
   /*
-   * A word said out loud, judged by whoever said it (0.877). A question
+   * A word said out loud, judged by whoever said it (0.880). A question
    * answered, so it is in the day's count, and nothing else: no schedule
    * moves on it. "Not yet" brings it back once before the end.
    */
@@ -19505,7 +19505,7 @@ export default function ArabicTrainer() {
                       ))}
                     </div>
                   )}
-                  {/* And the texts and conversations finished (0.878), the
+                  {/* And the texts and conversations finished (0.881), the
                       same way: no questions, only to be read again. */}
                   {finishedTexts.length > 0 && <ReadAgainRow texts={finishedTexts} onOpen={setTextOpen} />}
                   {/* The warning that sat here — "No card here has two
@@ -20023,7 +20023,7 @@ export default function ArabicTrainer() {
                         Tap a word to see its {qLang.marks.name}
                       </p>
                     )}
-                    {/* What a look costs, said once it is taken (0.876). */}
+                    {/* What a look costs, said once it is taken (0.879). */}
                     {marksLent && marksFree && !checked && !selfReadScene && !marksAway && qLang.marks && (
                       <p className="at-asktag" data-el="question-marks-free">
                         {qLang.marks.name[0].toUpperCase() + qLang.marks.name.slice(1)} shown · free while you're learning this {item.kind && item.kind !== "word" ? item.kind : "word"}
@@ -20577,7 +20577,7 @@ export default function ArabicTrainer() {
                           the forms" (0.805). */}
                       {/* How it sounds, played by itself once the answer is
                           checked, with the button to hear it again in view
-                          under the answer (0.875, the owner's 1a). It was a
+                          under the answer (0.878, the owner's 1a). It was a
                           block of Learn more, where a word learnt by
                           writing was hardly ever heard. Said at the
                           ordinary speed, after the sound the answer makes;
@@ -20840,7 +20840,7 @@ export default function ArabicTrainer() {
                             }}
                           />
                         )}
-                        {/* Said, then heard, then judged (0.877). */}
+                        {/* Said, then heard, then judged (0.880). */}
                         {spec.answerMode === "say" && !said && (
                           <Button variant="primary" icon="play" data-el="say-hear" onClick={() => setSaid(true)}>
                             I've said it
@@ -21033,7 +21033,7 @@ export default function ArabicTrainer() {
           return card ? <SongScreen card={card} settings={settings} onBack={() => setSongOpen(null)} /> : null;
         })()}
 
-        {/* A finished text or conversation, opened from Home (0.878). */}
+        {/* A finished text or conversation, opened from Home (0.881). */}
         {textOpen && (() => {
           const card = shown.find((it) => it.id === textOpen);
           return card ? <ReadAgainScreen card={card} settings={settings} onBack={() => setTextOpen(null)} /> : null;
@@ -21113,7 +21113,7 @@ export default function ArabicTrainer() {
           />
         )}
 
-        {/* Over Focused training, and back to it (0.878). */}
+        {/* Over Focused training, and back to it (0.881). */}
         {training && quickOpen && !session && (
           <QuickRound
             pool={quickOpen}
@@ -22603,7 +22603,7 @@ function FocusedTrainingSheet({
             dialog
           />
         </div>
-        {/* A minute against the clock, on Learnt words alone (0.878). */}
+        {/* A minute against the clock, on Learnt words alone (0.881). */}
         <TrainingChoice
           title="Quick round"
           icon="timer"

@@ -1,5 +1,5 @@
 /*
- * The practice reminder (0.879; the teaching review, the owner's 9a).
+ * The practice reminder (0.882; the teaching review, the owner's 9a).
  *
  * A learner picks the days they practise, a time, and what it follows
  * ("morning coffee"). On those days, at that time where they are, their

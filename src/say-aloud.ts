@@ -1,5 +1,5 @@
 /*
- * Saying words out loud (0.877, the owner's 4a).
+ * Saying words out loud (0.880, the owner's 4a).
  *
  * Nothing in the app asked a learner to speak. Now a session has a word or
  * two to say: the meaning is shown, the learner says it, hears the

@@ -1,5 +1,5 @@
 /*
- * Every third review by ear, and several voices in turn (0.875).
+ * Every third review by ear, and several voices in turn (0.878).
  *
  * A Learnt word was asked by writing alone, so it was hardly heard again.
  * After two reviews in writing the next is heard; it takes the place of a

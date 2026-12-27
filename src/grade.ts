@@ -497,7 +497,7 @@ export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] 
       const table = countSlips(target, !!mark.correct, now(asking.clock));
       if (table) others[PATTERN] = { ...others[PATTERN], ...table };
     }
-    /* And the writing question this one stood in for (0.875). */
+    /* And the writing question this one stood in for (0.878). */
     const written = mark.insteadOf && mark.correct && mark.advance ? target.s && target.s[mark.insteadOf] : null;
     if (mark.insteadOf && written) others[mark.insteadOf] = heardInstead(written, asking.clock);
     out[idx] = withMark(item, mark.subId, state, { ...asking, type: key }, mark.filled, others);

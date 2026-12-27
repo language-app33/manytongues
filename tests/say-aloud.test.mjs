@@ -1,4 +1,4 @@
-/* Words to say out loud, put into a session (0.877). */
+/* Words to say out loud, put into a session (0.880). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildOnce } from "./helpers.mjs";

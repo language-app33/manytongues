@@ -1,5 +1,5 @@
 /*
- * The quick round (0.878, the owner's 6a): a minute of hearing words the
+ * The quick round (0.881, the owner's 6a): a minute of hearing words the
  * learner has Learnt and tapping what each means, as many as they can.
  *
  * Speed is trained on words already known and on nothing else: on a word

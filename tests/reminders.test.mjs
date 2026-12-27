@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * The practice reminder (0.879): who may set one, when it goes, what is
+ * The practice reminder (0.882): who may set one, when it goes, what is
  * sent, and that it stops by itself.
  */
 import { test, after } from "node:test";

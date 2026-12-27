@@ -1,5 +1,5 @@
 /*
- * The practice reminder, on this device (0.879): whether it can be shown
+ * The practice reminder, on this device (0.882): whether it can be shown
  * here, asking the browser for it, and the words it will say.
  *
  * The server knows the days, the time and the address to wake

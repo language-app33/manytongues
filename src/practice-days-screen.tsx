@@ -1,5 +1,5 @@
 /*
- * Practice days (0.879): the learner's own plan — which days, at what time,
+ * Practice days (0.882): the learner's own plan — which days, at what time,
  * after what — and one quiet notification to keep it. See reminder.ts for
  * the device's half and server/reminders.js for the server's.
  *

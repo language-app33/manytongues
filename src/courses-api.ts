@@ -330,7 +330,7 @@ export const rename = (displayName: string) => call("rename", { body: { displayN
    else — what was practiced and how it went are in the device's own
    document, which never passes through here. */
 export const practiced = (orgs?: string[]) => call("practiced", { body: orgs ? { orgs } : {} });
-/* ---- the practice reminder (0.879) ---- */
+/* ---- the practice reminder (0.882) ---- */
 export const reminder = (): Promise<{
   publicKey: string;
   reminder: { days: number[]; time: string; after: string; endpoint: string } | null;

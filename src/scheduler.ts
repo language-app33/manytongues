@@ -371,7 +371,7 @@ export function cameRound(s: ExerciseState, clock: Clock = REAL_CLOCK): boolean 
 }
 
 /*
- * Every third review by ear (0.875, the owner's 2a).
+ * Every third review by ear (0.878, the owner's 2a).
  *
  * A Cleared word is asked by writing it from its meaning and nothing else,
  * so a word kept for months was hardly ever heard again. Once it is Learnt,

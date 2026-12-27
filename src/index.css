@@ -4579,7 +4579,7 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-hometext { flex-wrap:wrap; gap:0 10px; justify-content:space-between; }
 .at-hometext small { font-size:13px; font-weight:600; color: var(--muted); }
 .at-readall { margin:0 0 12px; }
-/* The quick round (0.878). */
+/* The quick round (0.881). */
 .at-quick { display:flex; flex-direction:column; gap: var(--s4); text-align:center; padding-top: var(--s4); }
 .at-quicksay { margin:0; font-size:17px; line-height:1.4; }
 .at-quickbest { margin:0; font-size:15px; font-weight:700; color: var(--muted); }
@@ -4587,7 +4587,7 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-quick .at-reply.en { font-size:18px; padding-block:14px; }
 .at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }
 
-/* Practice days (0.879): the seven days in one row, and the notification
+/* Practice days (0.882): the seven days in one row, and the notification
    as it will read. */
 .at-daypick { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
 .at-daybtn { min-height:44px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-soft); font:inherit; font-weight:800; cursor:pointer; }

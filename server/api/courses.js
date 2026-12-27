@@ -2746,7 +2746,7 @@ async function handle(req) {
       return json({ ok: true });
     }
 
-    /* The practice reminder (0.879): your own, and nobody else's to see. */
+    /* The practice reminder (0.882): your own, and nobody else's to see. */
     if (action === "reminder") {
       const held = await reminderOf(mine);
       return json({

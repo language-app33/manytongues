@@ -100,7 +100,7 @@ export default defineConfig({
         // The other app's icons are never shown here, so not kept offline.
         globIgnores: ["**/node_modules/**/*", "reminder-sw.js", ...Object.values(BETA ? PLAIN_ICONS : BETA_ICONS)],
         cleanupOutdatedCaches: true,
-        // The practice reminder (0.879): shown by the worker, app shut.
+        // The practice reminder (0.882): shown by the worker, app shut.
         importScripts: ["reminder-sw.js"],
         // Never let the offline shell answer a sync request.
         navigateFallbackDenylist: [/^\/api\//],

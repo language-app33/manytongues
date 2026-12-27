@@ -1101,7 +1101,7 @@ export const EX: Record<string, ExerciseSpec> = {
      nothing marks it. It is put in front of the first question a scene
      asks in a session, because a dialog should never open with a blank. */
   /* A word said out loud, and judged by the learner against its recording
-     (0.877). Not in TYPES: it moves nothing, so no card climbs it. See
+     (0.880). Not in TYPES: it moves nothing, so no card climbs it. See
      say-aloud.ts. */
   sayit: {
     level: 4,

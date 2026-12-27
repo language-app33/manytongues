@@ -1,5 +1,5 @@
 /*
- * The practice reminder, on the device (0.879). Read into the service
+ * The practice reminder, on the device (0.882). Read into the service
  * worker the build makes (vite.config.js).
  *
  * The push carries nothing: the words were left here when the reminder was

@@ -1633,7 +1633,7 @@ export interface ExerciseState {
   slips?: number;
   /**
    * On a word's writing question: how many right answers it had when its
-   * review was last given by ear instead (0.875). What makes that every
+   * review was last given by ear instead (0.878). What makes that every
    * third review — see earTurn in the scheduler. Absent on a word never
    * reviewed by ear.
    */
@@ -1730,7 +1730,7 @@ export interface Question {
   follows?: boolean;
   /**
    * On a review given by ear: the writing question it was dealt in place of
-   * (0.875). A right answer puts that question's own review off by the gap
+   * (0.878). A right answer puts that question's own review off by the gap
    * it already had; where the recording can't be played after all, it is
    * what is asked instead.
    */
