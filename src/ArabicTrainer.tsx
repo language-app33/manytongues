@@ -50,6 +50,7 @@ import {
   DockContext,
   PlaceContext,
   PickSheet,
+  useHold,
   SheetAction,
   Stat,
   StickyFoot,
@@ -184,6 +185,7 @@ import {
   dimValues,
   contextTokens,
   splitForms,
+  AR_RANK,
   EASY_TYPES,
   exOf,
   findWordSpan,
@@ -354,7 +356,9 @@ import {
   sideOf as promptSide,
 } from "./meanings.ts";
 import type { Sibling, SiblingIndex } from "./meanings.ts";
-import { buildContextIndex } from "./context-index.ts";
+import { buildContextIndex, withWordIn } from "./context-index.ts";
+import { examplesRowOf } from "./examples.ts";
+import { COMMAND_ROW, rowCells, tenseExampleRows } from "./tense-examples.ts";
 import { sentenceWords } from "./sentence-words.ts";
 import { canAsk, isFigureForm } from "./offers.ts";
 import { isOffline, noConnection, noteReached, SAVED_FOR_LATER, watchReached } from "./net.ts";
@@ -430,11 +434,13 @@ import type { Review } from "./review.ts";
 import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
-import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
+import type { PronounAsk, VerbWord } from "./dropped-pronoun.ts";
+import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
-import { capOf, coveredAt, drawPerson, heldByTense, isTenseForm, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
+import { capOf, coveredAt, drawPerson, heldByTense, isTenseForm, needsTableAgain, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, withoutGotTable, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
 import type { Run } from "./spelling.ts";
 
 /*
@@ -1340,7 +1346,12 @@ function setListenOffUntil(until: number) {
 
 let CONTEXT_INDEX = new Map();
 
-function setContextIndex(map: Map<string, any[]>) {
+/* Whether a teacher is trying their own cards out, when every word may stand
+   in an example's blank: nothing there is this device's progress. */
+let CONTEXTS_TRIED = false;
+
+function setContextIndex(map: Map<string, any[]>, tried = false) {
+  CONTEXTS_TRIED = tried;
   CONTEXT_INDEX = map || new Map();
   forgetTypes();
 }
@@ -3424,7 +3435,7 @@ function quietTenses(card: Item, spec: VerbSpec, lang: Lang, out: Set<string>) {
     }
     /* Read through availableTypes rather than laddered, for the reason the
        cells' gate gives below: laddered asks this very set. */
-    const keys = availableTypes(form, lang).flatMap((t) => keysFor(form, t));
+    const keys = withoutGotTable(form, availableTypes(form, lang).flatMap((t) => keysFor(form, t)));
     if (!keys.length) continue;
     const supports = (cell: Form) => availableTypes(cell, lang);
     open = cleared(keys, (k) => statesOf(form)[k]) && capOf(tense, keys, supports, lang) == null;
@@ -3644,15 +3655,41 @@ export function valueIndexOf(items: Item[], settings: Settings): Map<string, Val
 function heldStands(card: Item, form: Form, settings: Settings): boolean {
   const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
   if (!spec) return false;
-  const lang = langOf(settingsFor(settings, form));
   const cell = form.id === leadOf(card).id ? citedCell(card, spec) : form;
-  const tenseForm = cell ? tenseFormAt(card, rowOf(cell)) : null;
+  return !!cell && tenseKnown(card, rowOf(cell), settings) && !shaky(cell);
+}
+
+/* Whether a verb's tense is cleared: up every level, every person of it
+   answered right on each. */
+function tenseKnown(card: Item, row: string, settings: Settings): boolean {
+  const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
+  const tenseForm = spec ? tenseFormAt(card, row) : null;
   const tense = tenseForm ? placesOfTense(card, spec, tenseForm) : null;
-  if (!cell || !tenseForm || !tense) return false;
-  const keys = availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t));
+  if (!tenseForm || !tense) return false;
+  const lang = langOf(settingsFor(settings, tenseForm));
+  const keys = withoutGotTable(tenseForm, availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t)));
   if (!keys.length || !cleared(keys, (k) => statesOf(tenseForm)[k])) return false;
-  if (capOf(tense, keys, (c) => availableTypes(c, lang), lang) != null) return false;
-  return !shaky(cell);
+  return capOf(tense, keys, (c) => availableTypes(c, lang), lang) == null;
+}
+
+/*
+ * The same person in another tense the learner knows, to stand among the
+ * wrong answers of a gap in a tense's example (0.872, the owner's decision):
+ * *she writes a letter* beside هي كتبت once the past is known too. Null
+ * where no other tense is known, or where the other form would be as right:
+ * spelt the same, or English saying the same for both, as *put* does.
+ *
+ * Never the command or the subjunctive, which stand in no such sentence.
+ */
+function otherTenseOf(card: Item, cell: Form, settings: Settings, turn: number): Form | null {
+  const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
+  const lang = langOf(settingsFor(settings, cell));
+  const said = (f: Form) => (splitAlternatives(String(f.en || ""))[0] || "").trim().toLowerCase();
+  const known = tenseExampleRows(spec)
+    .filter((row) => row !== COMMAND_ROW && row !== rowOf(cell) && tenseKnown(card, row, settings))
+    .map((row) => rowCells(card, row, spec).find((c) => colOf(c) === colOf(cell)))
+    .filter((f): f is Form => !!f && !sameLetters(f, cell, lang) && (!said(f) || said(f) !== said(cell)));
+  return known.length ? known[turn % known.length] : null;
 }
 
 export function valueReachOf(
@@ -4101,7 +4138,45 @@ function replyPool(items: Item[], settings: Settings, langId: LangId) {
 function contextsFor(unitId: string): any[] {
   const list = CONTEXT_INDEX.get(unitId) || [];
   if (!list.some(holdsBlank)) return list;
-  return list.map(filledContext).filter(Boolean);
+  const out: any[] = [];
+  /* A tense's examples with a blank, each as one sentence per word, taken in
+     turn so that every example comes round as often as the others. */
+  const own: any[][] = [];
+  for (const c of list) {
+    if (c.blank) own.push(wordedContexts(c));
+    else if (typeof c.example === "number") own.push([c]);
+    else {
+      const said = filledContext(c);
+      if (said) out.push(said);
+    }
+  }
+  const some = own.filter((l) => l.length);
+  const rounds = Math.max(0, ...some.map((l) => l.length));
+  for (let i = 0; i < rounds; i++) for (const l of some) out.push(l[i % l.length]);
+  return out;
+}
+
+/* The most words one example's blank is practised with. */
+const WORDS_IN_EXAMPLE = 12;
+
+/*
+ * A tense's example, once for each word its blank may hold: the words of
+ * the group the learner knows, by the rule a sentence's blank is filled by.
+ * None known yet is no example yet. Kept until the cards next change, as
+ * filledContext's are.
+ */
+function wordedContexts(c: any): any[] {
+  const kept = CONTEXT_FILLS.get(c);
+  if (kept) return kept;
+  const lang = LANGUAGES[c.blank.lang] || activeLang();
+  const known = (VALUE_INDEX.get(valueKey(lang.id, c.blank.slot)) || [])
+    .filter((v) => CONTEXTS_TRIED || clearedOfValue(v) !== false)
+    .slice(0, WORDS_IN_EXAMPLE);
+  const out = known
+    .map((_, i) => withWordIn(c, known[(i + c.blank.turn) % known.length], lang))
+    .filter(Boolean);
+  CONTEXT_FILLS.set(c, out);
+  return out;
 }
 
 /*
@@ -5936,10 +6011,10 @@ function ladderedOnceOpen(it: Form, settings: Settings): string[] {
      word the learner can already write — see easedUnits. Said here because
      this is the list everything downstream reads, so what is dealt, what
      the progress screen shows and when the cell is done all narrow
-     together. */
+     together. And without a tense's table once it has been got (0.871). */
   return easedTo(
     it,
-    availableTypes(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t)),
+    withoutGotTable(it, availableTypes(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t))),
   );
 }
 
@@ -5994,7 +6069,17 @@ function reachedTypes(it: Form, settings: Settings): string[] {
    only `enabledTypes` — which decides whether a card counts as drillable
    at all — left the card in the session and the silent question in it. */
 function openTypes(it: Form, settings: Settings): string[] {
-  return patternFirst(it, openPastPattern(it, settings));
+  const keys = patternFirst(it, openPastPattern(it, settings));
+  /* And the table again, for a tense gone wrong twice running (0.871).
+     Beside the rest rather than instead of them, so a question already in
+     the session stays askable; a new session deals the table alone — see
+     planOf. */
+  return keys.length && !keys.includes(PATTERN_KEY) && tableIsBack(it, settings) ? [PATTERN_KEY, ...keys] : keys;
+}
+
+/** Whether a tense's table is to be shown again, and can be. */
+function tableIsBack(it: Form, settings: Settings): boolean {
+  return needsTableAgain(it) && availableTypes(it, langOf(settingsFor(settings, it))).includes(PATTERN_KEY);
 }
 
 /* What openTypes would say once the tense's table has been got: the one
@@ -6881,7 +6966,9 @@ export function buildSession({
     mode !== "started" || (EASY_TYPES.includes(typeOf(t)) && typeAllowedNow(t, unit));
   const typesOf = (unit: Form): string[] => {
     const open = askableTypes(unit, settings).filter((t) => allowed(t, unit));
-    if (mode === "catchup") return open.filter((t) => dueToCatchUp(stateOf(unit, t)));
+    /* A table that is back waits for another session: Catch up is what was
+       due already, and would otherwise be held up by it. */
+    if (mode === "catchup") return open.filter((t) => dueToCatchUp(stateOf(unit, t)) && !(typeOf(t) === PATTERN_KEY && needsTableAgain(unit)));
     if (mode !== "weak") return open;
     return inOrder(open.filter((t) => weakness(stateOf(unit, t)) > 0), (t) => -weakness(stateOf(unit, t)));
   };
@@ -6972,6 +7059,11 @@ export function buildSession({
       : formOf().slice(0, MAX_UNITS_PER_FAMILY);
     return take.map(({ unit, isSub }) => {
       const own = typesOf(unit);
+      /* A tense gone wrong twice running is shown its table before anything
+         else is asked of it, as it was the first time. */
+      if (own.includes(PATTERN_KEY) && needsTableAgain(unit)) {
+        return { id: it.id, subId: isSub ? unit.id : null, unit, types: [PATTERN_KEY], more: [], range: false };
+      }
       const offered = (mode === "weak" || catchUp ? own : pickableTypes(unit, settings).filter((t) => own.includes(t)))
         .filter((t) => !onlyNumbers || !borrowsPhrase(t));
       /* A form on its top is asked the top questions that are due, and
@@ -8974,7 +9066,7 @@ function liftAnswers(form: Record<string, any>): Record<string, any> {
 const CARD_ONLY = new Set([
   "kind", "tags", "locked", "flags", "source", "fills", "ref", "name", "category",
   "drill", "uses", "note", "lines", "speakers", "you", "subs", "forms", "sceneKind",
-  "capitals", "examples",
+  "capitals", "examples", "tenseExamples",
 ]);
 
 /* One of a stored card's forms, with nothing of the card left on it. */
@@ -9363,7 +9455,7 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
     note(c, { freq: 190, to: 140, at: 0.15, dur: 0.26, type: "triangle", peak: 0.062 });
   },
   /* A tile in a matching grid picked up, put against its other half, or
-     freed. The lightest thing here, because a grid of five is ten of
+     freed, and a form put beside its person or taken back (0.870). The lightest thing here, because a grid of five is ten of
      these in a row: a soft tap that says the tile heard you, and nothing
      about whether the pair is right — the grid is only marked once it is
      checked. Triangle rather than sine so it is not lost the way a lone
@@ -12138,12 +12230,26 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
  *
  * Tap a person to choose the place, then a tile to put there; the next
  * empty place is chosen for you. Tapping a filled place takes its tile
- * back. Once checked, each place says whether it was right, and the right
- * form stands beside any that was not.
+ * back. Each of those taps makes the matching grid's soft sound. Once
+ * checked, each place says whether it was right, and one that
+ * was not holds the right form with what was put there crossed out beside
+ * it, so the tense can be read whole and no row grows.
+ *
+ * Each row is said in both languages: the English on the left and the
+ * space's own pronoun on the right, so the pronoun and the form read as
+ * one phrase. The pronoun keeps its harakat always — bare, إنتَ and إنتِ
+ * are one word. A person with no pronoun card has the English alone.
+ *
+ * The tiles hold to the foot of the screen while the table scrolls behind
+ * them, so the places and the forms are always in view together. Where the
+ * table is longer than the room above them, the place a tile goes to next
+ * is brought into it.
  */
-function VerbRowFill({ tense, lang, tiles, placed, at, onAt, onPlace, checked }: {
+function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, checked }: {
   tense: Tense;
   lang: Lang;
+  /** This language's pronoun for each person, by the person's id. */
+  pronouns: Record<string, { ar: string; lat: string }>;
   /** The forms as tiles, in the order they are shown. */
   tiles: string[];
   /** Each person's place against the index of the tile put there. */
@@ -12156,40 +12262,77 @@ function VerbRowFill({ tense, lang, tiles, placed, at, onAt, onPlace, checked }:
 }) {
   const script = { fontFamily: lang.fontStack, direction: lang.direction } as React.CSSProperties;
   const used = new Set(Object.values(placed));
+  const nextRow = useRef<HTMLLIElement | null>(null);
+  const tray = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (checked || !nextRow.current || !tray.current) return;
+    const row = nextRow.current.getBoundingClientRect();
+    const under = row.bottom - tray.current.getBoundingClientRect().top;
+    const by = under > 0 ? under + 4 : row.top < 0 ? row.top - 4 : 0;
+    if (!by) return;
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
+  }, [at, checked]);
+  /* Where two persons say one pronoun — Hebrew's "I (m)" and "I (f)" — only
+     the first has a card for it, and it is the second's too. */
+  const pronounOf = (person: Tense["places"][number]["person"]) =>
+    pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+  const paired = tense.places.some((p) => pronounOf(p.person));
   return (
     <div className="at-vfill">
       <ol className="at-vtense" data-el="verb-tense" aria-label={tense.tense.label || "The tense"}>
         {tense.places.map(({ person, form }) => {
           const tile = placed[person.id];
           const text = typeof tile === "number" ? tiles[tile] : "";
-          const right = checked && text.trim() === String(form.ar || "").trim();
+          const answer = String(form.ar || "").trim();
+          const right = checked && text.trim() === answer;
+          const missed = checked && !right;
+          const next = at === person.id && !checked;
+          const pronoun = pronounOf(person);
           return (
-            <li key={form.id} className="at-vrow">
+            <li key={form.id} ref={next ? nextRow : undefined} className={`at-vrow${paired ? " paired" : ""}`}>
               <span className="at-vperson">{person.label}</span>
               <button
                 type="button"
-                className={`at-vslot${at === person.id && !checked ? " on" : ""}${
-                  checked ? (right ? " right" : " wrong") : ""
-                }`}
+                className={`at-vslot${next ? " on" : ""}${checked ? (right ? " right" : " wrong") : ""}`}
                 disabled={checked}
-                aria-label={text ? `${person.label}: ${text}` : `${person.label}: empty`}
-                onClick={() => (typeof tile === "number" ? onPlace(person.id, null) : onAt(person.id))}
+                aria-label={
+                  missed
+                    ? `${person.label}: ${answer}${text ? `, not ${text}` : ""}`
+                    : text
+                    ? `${person.label}: ${text}`
+                    : `${person.label}: empty`
+                }
+                onClick={() => {
+                  sfx("select");
+                  if (typeof tile === "number") onPlace(person.id, null);
+                  else onAt(person.id);
+                }}
               >
-                <span lang={lang.id} dir={lang.direction} style={script}>
-                  {text ? <Marked text={text} lang={lang} inChoice /> : "—"}
+                <span className="at-vplaced" lang={lang.id} dir={lang.direction} style={script}>
+                  {missed ? (
+                    <>
+                      <span data-el="verb-fix">{answer}</span>
+                      {text ? <s>{text}</s> : null}
+                    </>
+                  ) : text ? (
+                    <Marked text={text} lang={lang} inChoice />
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </button>
-              {checked && !right && (
-                <span className="at-vform at-vfix" lang={lang.id} dir={lang.direction} style={script}>
-                  {String(form.ar || "")}
+              {paired && (
+                <span className="at-vpronoun" data-el="verb-row-pronoun" lang={lang.id} dir={lang.direction} style={script}>
+                  {pronoun ? pronoun.ar : ""}
                 </span>
               )}
             </li>
           );
         })}
       </ol>
-      {!checked && (
-        <div className="at-vtiles" data-el="verb-tiles">
+      {!checked && used.size < tiles.length && (
+        <div ref={tray} className="at-vtiles" data-el="verb-tiles">
           {tiles.map((text, i) =>
             used.has(i) ? null : (
               <button
@@ -12199,7 +12342,10 @@ function VerbRowFill({ tense, lang, tiles, placed, at, onAt, onPlace, checked }:
                 lang={lang.id}
                 dir={lang.direction}
                 style={script}
-                onClick={() => onPlace(at, i)}
+                onClick={() => {
+                  sfx("select");
+                  onPlace(at, i);
+                }}
               >
                 <Marked text={text} lang={lang} inChoice />
               </button>
@@ -14713,7 +14859,7 @@ export default function ArabicTrainer() {
     () => (trying ? contextIndex : knownContexts(contextIndex, asking, settings)),
     [trying, contextIndex, asking, settings],
   );
-  setContextIndex(shownContexts);
+  setContextIndex(shownContexts, trying);
   const quietCells = useMemo(() => quietUnits(asking, settings), [asking, settings]);
   setQuietUnits(quietCells);
   /* And a face that counts things with nothing yet to count — see
@@ -15407,9 +15553,7 @@ export default function ArabicTrainer() {
     setSetting("savedSessions", savedSessions.filter((x) => x.id !== id));
   }
 
-  /* On Home or off it (0.680). The limit is the menu's to keep: it greys
-     the line out once PIN_LIMIT are pinned, rather than this quietly
-     unpinning another. */
+  /* On Home or off it (0.680), as many as somebody likes (0.864). */
   function pinSession(id: string, on: boolean) {
     setSetting("savedSessions", savedSessions.map((x) => (x.id === id ? { ...x, pinned: on } : x)));
     const s = savedSessions.find((x) => x.id === id);
@@ -16570,7 +16714,6 @@ export default function ArabicTrainer() {
   const siblingCards = useMemo(() => siblings.map((sb) => sb.card.id), [siblings]);
   const ofSibling = (u: Form) =>
     siblingCards.some((id) => u.id === id || String(u.id || "").startsWith(`${id}-`));
-  const siblingClue = spec && !spec.picks ? clueFor(parentItem, siblings, spec.answerField || "", item) : "";
 
   const choices = useMemo(() => {
     if (!spec || !spec.picks) return [];
@@ -16671,12 +16814,17 @@ export default function ArabicTrainer() {
         return optionsFor({ answer: item, pool, wanted: PICK_OPTIONS, seed, textOf: (w) => String(w.en || "") });
       }
       if (others.length) {
+        /* And in a tense's example, the same person in another tense the
+           learner knows — see otherTenseOf. */
+        const reps = (statesOf(item)[exercise.type] || {}).reps || 0;
+        const other = rowOf(own) === examplesRowOf(skillTableOf(qLang)) ? null : otherTenseOf(parentItem, own, settings, reps);
         return optionsFor({
           answer: item,
-          pool: others.map((u) => oneOf(u, exercise ? exercise.type : "")),
+          pool: others.concat(other ? [other] : []).map((u) => oneOf(u, exercise ? exercise.type : "")),
           wanted: PICK_OPTIONS,
           seed,
           textOf: (w) => String(w.ar || ""),
+          ...(other ? { near: (u: { id: string }) => u.id === other.id } : {}),
         });
       }
     }
@@ -16940,6 +17088,8 @@ export default function ArabicTrainer() {
      the heading already says to tap. */
   const promptBareNow =
     !!qLang.marks && !marksTell && !checked && !sceneTapHint &&
+    /* A tap on "Fill the row" puts a form down; it shows no marks. */
+    !(spec && spec.answerMode === "vrow") &&
     (promptSentence || (promptWord && wordsBare)) && hasMarks(promptText, qLang);
   /* The tip under it, in the learner's first few sessions with a bare word
      and not after (1b): counted once a session, the first time one shows. */
@@ -17062,6 +17212,40 @@ export default function ArabicTrainer() {
     lent: lentLines.length > 0,
     promptField: (spec && spec.promptField) || "",
   });
+  /* Which card it means, where the form's own name has not said enough. */
+  const siblingClue = spec && !spec.picks
+    ? clueFor(parentItem, siblings, spec.answerField || "", item, tagsAt.question && !!(pictured || formTagText))
+    : "";
+  /*
+   * What a sentence's pronoun is read from: every way the space's Pronouns
+   * screen writes each person, and the verb forms on the learner's cards.
+   * Gathered when an answer is sent, not while it is typed. See
+   * dropped-pronoun.ts, and Lang.dropsSubject for which languages may.
+   */
+  const pronounAsk = (): PronounAsk | null => {
+    if (!spec || !item || !parentItem || !qLang.dropsSubject) return null;
+    if (spec.picks || spec.promptField !== "en" || spec.answerMode !== "ar" || spec.answerField !== "ar") return null;
+    if (kindOf(parentItem, qLang) === "word") return null;
+    const words: Record<string, string[]> = {};
+    const verbs: VerbWord[] = [];
+    for (const it of items as any[]) {
+      if (!it || langIdOf(it, settings) !== qLang.id) continue;
+      if (String(it.category || "") === "pronoun" && it.person) {
+        const lead: any = leadOf(it) || it;
+        (words[String(it.person)] ||= []).push(...splitForms(String(lead.ar || "")));
+      }
+      for (const cell of cellsOf(it)) {
+        if (!isVerbCell(cell, qLang)) continue;
+        for (const ar of splitForms(String(cell.ar || ""))) verbs.push({ ar, row: rowOf(cell), col: colOf(cell) });
+      }
+    }
+    return { item, lang: qLang, words, verbs, check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
+  };
+  const withoutPronoun = (): string[] => {
+    const ask = pronounAsk();
+    return ask ? droppedOf(ask) : [];
+  };
+
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
      line would go, whether or not that one has anything to say. */
@@ -17137,7 +17321,8 @@ export default function ArabicTrainer() {
        learner was reaching for, and the one spellRuns marks against. */
     const accepted = answersOf(item, answerFields())
       .map((a) => a.text)
-      .filter(Boolean);
+      .filter(Boolean)
+      .concat(withoutPronoun());
     const marked = spellRuns(typed, accepted, (ch) => fold(ch, qSettings));
     if (!marked.wrong) return null;
     return marked;
@@ -17313,7 +17498,8 @@ export default function ArabicTrainer() {
     const accepted = [item, ...twins]
       .flatMap((u) => answersOf(u, answerFields()))
       .map((a) => a.text)
-      .filter(Boolean);
+      .filter(Boolean)
+      .concat(withoutPronoun());
     return typoed(typed, accepted, (ch) => fold(ch, qSettings));
   };
 
@@ -17361,6 +17547,13 @@ export default function ArabicTrainer() {
           break;
         }
       }
+    }
+    /* The sentence without the pronoun its verb already says, or with one
+       the card leaves out (0.873, the owner's 1a). */
+    if (!result.ok && !verbOwn) {
+      const ask = pronounAsk();
+      const said = ask ? pronounAnswer(typed, ask) : null;
+      if (said && (said.ok || (AR_RANK[said.reason] || 0) > (AR_RANK[result.reason] || 0))) result = said;
     }
     /* Another form of this card, where the question named the one it
        wanted: the word is known and the form is not. */
@@ -18967,8 +19160,8 @@ export default function ArabicTrainer() {
                   {/* The saved sessions pinned to Home (0.680), under
                       Practice: the rows of Focused training (0.804) with a
                       play mark for their dots, so pressing one starts it
-                      and that is all (the owner's 5a), and no heading over
-                      them (4a). Shown
+                      (the owner's 5a) and holding one offers to unpin it
+                      (0.864), and no heading over them (4a). Shown
                       whatever else Home leaves off, a prep's included (the
                       owner's 6a): they were put here on purpose. */}
                   {pinnedHere.length > 0 && (
@@ -18978,6 +19171,7 @@ export default function ArabicTrainer() {
                       items={shown}
                       settings={settings}
                       onStart={startSaved}
+                      onPin={pinSession}
                     />
                   )}
                   {/* The songs heard so far (0.846, the owner's 2a): one
@@ -19154,6 +19348,7 @@ export default function ArabicTrainer() {
                             key={`${(item && item.id) || ""}-${qi}`}
                             tense={verbTense}
                             lang={qLang}
+                            pronouns={verbPronouns}
                             tiles={verbTiles}
                             placed={verbAt.placed}
                             at={verbAt.at || (verbTense.places[0] ? verbTense.places[0].person.id : "")}
@@ -19796,6 +19991,13 @@ export default function ArabicTrainer() {
                     <>
                       <p
                         className={`at-shout ${verdictAlone ? "alone " : ""}${
+                          /* These say where to look, and run longer than one
+                             line of a phone holds. */
+                          !(checked.ok || overridden) &&
+                          (spec.verbDrill === "row" || spec.picks === "pair" || spec.answerMode === "holes" || spec.answerMode === "holesTyped")
+                            ? "long "
+                            : ""
+                        }${
                           checked.ok || overridden ? "ok" : skipped ? "skip" : "no"
                         }`}
                         data-el="verdict"
@@ -19836,6 +20038,16 @@ export default function ArabicTrainer() {
                             {checked.shown}
                           </span>
                           .
+                        </Help>
+                      )}
+                      {/* Right without its pronoun (0.873): the whole
+                          sentence, so the pronoun is still met. */}
+                      {checked.ok && (checked.reason === "pronounLeft" || checked.reason === "pronounAdded") && (
+                        <Help data-el="verdict-pronoun">
+                          {checked.reason === "pronounLeft" ? "Also said with the pronoun:" : "Also said without the pronoun:"}
+                          <span lang={qLang.id} dir={qLang.direction} style={{ fontFamily: qLang.fontStack, display: "block", fontSize: "1.6em" }}>
+                            {checked.shown}
+                          </span>
                         </Help>
                       )}
                       {checked.ok && checked.usual && (
@@ -21166,11 +21378,6 @@ function Climb({ items, settings, target = "learnt" }: { items: Item[]; settings
   );
 }
 
-/* How many saved sessions can be on Home at once (0.680, the owner's 3b):
-   two fill one row of tiles on a phone, and Home was cleared of clutter
-   not long before. */
-const PIN_LIMIT = 2;
-
 /* A saved session's row starts with a small ring of how much of its cards
    is learnt (0.800, the owner's 1a), drawn as Home's ring is so the two
    read as one measure. A Catch up has how many are due in its place, in
@@ -21240,8 +21447,10 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * since 0.680, the owner's 9c, where it was a menu hanging from the dots:
  * a phone's thumb reaches it, and a tile at the foot of the screen cannot
  * cut it off). A pinned one has a pin by its name there. On Home the same
- * tile has no dots (`onEdit` and the rest left out): changing what is on
- * Home is Focused training's to do.
+ * tile has no dots (`onEdit` and `onDelete` left out): a press held on it
+ * opens the same panel with the one thing to do from there, taking it off
+ * Home (0.864, the owner's ask). A panel rather than unpinning at once, so
+ * a hold by accident changes nothing.
  *
  * Except a Catch up, which carries how many of its cards are due instead
  * (0.604, the owner's 1a). Catch up only asks Cleared and Learnt cards, so
@@ -21257,11 +21466,11 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
   items: Item[];
   settings: Settings;
   onStart: (session: SavedSession) => void;
-  /** With these three, each tile has its dots and its panel; without
-      them it is Home's: the tile alone. */
+  /** With these two, each tile has its dots and its panel; without them
+      it is Home's: the tile, and a hold on it to unpin it. */
   onEdit?: (session: SavedSession) => void;
   onDelete?: (id: string) => void;
-  onPin?: (id: string, on: boolean) => void;
+  onPin: (id: string, on: boolean) => void;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -21283,7 +21492,9 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
      before it is deleted. */
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
-  const menus = !!(onEdit && onDelete && onPin);
+  const menus = !!(onEdit && onDelete);
+  /* A mouse as well as a finger: on Home there are no dots to go to. */
+  const { holdProps, swallowed } = useHold<SavedSession>(setPanelFor, { enabled: !menus, mouse: true });
   /* A saved session's name, after a pin where it is on Home, and the line
      saying what it is: the same on a tile and a row. */
   const savedName = (s: SavedSession) => {
@@ -21308,7 +21519,6 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
       </span>
     );
   };
-  const pinnedCount = sessions.filter((x) => x.pinned).length;
 
   if (!tiles.length) return null;
   const open = panelFor ? tiles.find((t) => t.s.id === panelFor.id) : undefined;
@@ -21334,7 +21544,10 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
                 : `Start ${s.name}, ${pct}% learnt${menus && s.pinned ? ", pinned to Home" : ""}`
             }
             aria-describedby={`saved-${s.id}-line`}
-            onClick={() => onStart(s)}
+            {...holdProps(s)}
+            onClick={(e) => {
+              if (!swallowed(e)) onStart(s);
+            }}
           >
             <SavedRing due={due} pct={pct} />
             <span className="tx">
@@ -21392,21 +21605,16 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
                 label="Unpin from Home"
                 onClick={() => {
                   close();
-                  onPin!(panelFor.id, false);
+                  onPin(panelFor.id, false);
                 }}
               />
             ) : (
-              /* Greyed out once Home has its two, with the reason under
-                 it, rather than unpinning another behind the learner's
-                 back (the owner's 8a). */
               <SheetAction
                 icon="pin"
                 label="Pin to Home"
-                disabled={pinnedCount >= PIN_LIMIT}
-                note={pinnedCount >= PIN_LIMIT ? `Home has ${PIN_LIMIT} already. Unpin one first.` : undefined}
                 onClick={() => {
                   close();
-                  onPin!(panelFor.id, true);
+                  onPin(panelFor.id, true);
                 }}
               />
             )}
@@ -21417,6 +21625,22 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               onClick={() => {
                 close();
                 setAsking(panelFor);
+              }}
+            />
+          </div>
+        </PickSheet>
+      )}
+      {/* Home's, from a hold on the tile (0.864). */}
+      {!menus && panelFor && open && (
+        <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
+          <div className="at-sheetacts">
+            <SheetAction
+              icon="pinOff"
+              label="Unpin from Home"
+              note="It stays in Focused training"
+              onClick={() => {
+                close();
+                onPin(panelFor.id, false);
               }}
             />
           </div>

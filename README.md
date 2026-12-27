@@ -464,6 +464,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   {{object}}` — and the form that stands there is the one whatever filled
   the subject calls for, read off the number and gender its card already
   carries. See `src/verbs.ts`.
+- **A verb's tenses are practised in examples of its own.** The subjunctive
+  only ever there (`src/examples.ts`); the others also there, where the
+  teacher wrote some (`tenseExamples`, `src/tense-examples.ts`): up to three
+  a tense, written for one person and asked of each, the pronoun always
+  written, with at most one blank beside the verb. They reach the exercises
+  through `buildContextIndex`, as a phrase does.
 - **A verb's tense is also practised as a whole.** Every question above
   holds up one form, so a verb was thirty unrelated words: nothing showed
   a tense laid out by person, or put the forms that look alike side by
@@ -477,7 +483,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   | `vpattern` | the tense on its own, "I get it" or "I don't get it" | 1 |
   | `vread` | the tense with each pronunciation blurred: read, uncover, say whether you read it right | 1 |
   | `vwho`, `vwhorec` | one form, read or heard: who is it about? | 1 |
-  | `vrow` | the tense with its forms taken out and put back from tiles | 2 |
+  | `vrow` | the tense with its forms taken out and put back from tiles, each person in both languages | 2 |
   | `vshift` | a form already met, written for another person | 3 |
 
   The three asked of the whole tense (`verbDrill: "row"`) are dealt once
@@ -691,6 +697,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   is the count a learner meets; a verb beside no other blank takes every
   cell in turn as it always did, and so does one in a language whose
   table has one column.
+
+  **Every blank changes each time (0.869).** `valuesForTurn` in
+  `src/variables.ts` moves all of a sentence's blanks on each right answer,
+  and still reaches every combination before repeating one. The editor
+  tells a teacher what several blanks do to a card, in one line and a sheet
+  (`BlanksGuide`).
 
   **And a blank can be told which other blank it agrees with.** The first
   other blank is right for "{{noun}} {{adjective}}" and wrong for
@@ -1237,7 +1249,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   the teacher's other cards, and a box its answer is pasted into, checked
   card by card with the score they would give: each opens in its place in
   the list to be accepted, edited or rejected, and only what is accepted is
-  saved, for review or published (0.860). `src/improve.ts`, `src/improve-screen.tsx`; tests:
+  saved, for review or published (0.860). The teacher says what the module is
+  about and how many words and cards may come in; what is over is set apart,
+  and cards off the topic can be suggested for taking out (0.865). It asks
+  for sentences with two blanks first, about six sentences a card (0.869). `src/improve.ts`, `src/improve-screen.tsx`; tests:
   `tests/improve.test.mjs`; why: DECISIONS.md, "Improve, behind a hold on
   the Quality tab (0.857)". The App admin can switch it off for a space
   (0.858), under the space's Features.

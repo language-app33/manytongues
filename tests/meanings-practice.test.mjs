@@ -100,3 +100,15 @@ test("asked to write 'my birthday', another card's answer sharing a word with it
   const other = siblingsAsked(yamin, lead(yamin), EX.en2ar, settings);
   assert.equal(clueFor(yamin, other, "ar", lead(yamin)), "More than one answer for this — not صح");
 });
+
+test("where the form is named, the line about other answers is not there too", () => {
+  /* "feminine" and "More than one answer for this" under one word read as a
+     contradiction (0.873). The teacher's own clue stays. */
+  const darling = card("darling", "حَبيبِة", "darling", 10);
+  const other = card("other", "حَبيبي", "darling", 11);
+  installIndexes([darling, other], settings);
+  const sibs = siblingsAsked(darling, lead(darling), EX.en2ar, settings);
+  assert.equal(clueFor(darling, sibs, "ar", lead(darling), false), "More than one answer for this — not حَبيبي");
+  assert.equal(clueFor(darling, sibs, "ar", lead(darling), true), "");
+  assert.equal(clueFor({ ...darling, clue: "to a woman" }, sibs, "ar", lead(darling), true), "to a woman");
+});

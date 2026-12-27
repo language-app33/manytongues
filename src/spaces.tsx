@@ -128,6 +128,7 @@ import { emptyNumberSystem, emptyTimeSystem, readNumberSystem, readTimeSystem } 
 import { fillerCards } from "./numbers/generate.ts";
 import { rangeChecks } from "./numbers/range.ts";
 import { pronounPersonsOf, setColumnSwitches } from "./verbs.ts";
+import { extraBlank, tenseExamplesOf } from "./tense-examples.ts";
 import { countedNouns, withNouns } from "./numbers/nouns.ts";
 import { isOffline, noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
 import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
@@ -7568,6 +7569,8 @@ export function blanksInUse(cards: Card[]): { name: string; leaves: number; fill
   };
   for (const c of cards) {
     for (const name of slotsOf(c)) row(name).leaves += 1;
+    /* And the one blank a verb's own example may have (0.872). */
+    for (const name of new Set(tenseExamplesOf(c).map(extraBlank).filter(Boolean))) row(name).leaves += 1;
     for (const name of fillNames(c)) row(name).fills += 1;
   }
   /* A card's own ID fills the blank of that name too — but it is not a
@@ -9387,12 +9390,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
          back (0.820): none for a deck, or for the first unit. */
       const before = onPath ? drawsFrom(onPath, allModules, module.id) : new Set<string>();
       before.delete(module.id);
+      /* Its cards that another module counted here teaches too. */
+      const elsewhere = new Set(held
+        .filter((c) => (c.decks || []).some((id) => id !== module.id && (onPath ? before : linked).has(id)))
+        .map((c) => String(c.id)));
       const earlier = before.size ? lendable.filter((c) => (c.decks || []).some((id) => before.has(id))) : [];
       /* What the teacher could add (0.813): their own cards in the
          module's language, not in it. */
       const others = () =>
         cards.filter((c) => !(c.decks || []).includes(module.id) && (langOfCard(c) || { id: "" }).id === (langOfModule(module) || { id: "" }).id);
-      return { held, known, earlier, taughtBy, others };
+      return { held, known, earlier, taughtBy, others, elsewhere };
     },
     [cards, courses, lendable, langOfModule, langOfCard, courseOfUnit, countingFor, allModules],
   );
@@ -10431,11 +10438,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     );
   /* What Improve reads (0.857): the module as its score reads it. */
   const improveFor = (d: Module): { ctx: ImproveContext; earlier: Card[] } => {
-    const { held, known, earlier, taughtBy, others } = readingOfModule(d);
+    const { held, known, earlier, taughtBy, others, elsewhere } = readingOfModule(d);
     const titles = new Map(modules.map((m) => [m.id, m.title]));
     return {
       ctx: {
-        lang: langOfModule(d) as Lang, module: { id: d.id, title: d.title }, held, own: others(), known, pool: lendable, taughtBy,
+        lang: langOfModule(d) as Lang, module: { id: d.id, title: d.title }, held, own: others(), known, pool: lendable, taughtBy, elsewhere,
         modulesOf: (c) => (c.decks || []).map((id: string) => titles.get(id) || "").filter(Boolean),
       },
       earlier,
@@ -10449,7 +10456,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
    * than making a second of each. New cards, and changes to a card's words,
    * wait for review as an import's do (IMPORTED_STATUS), or are published
    * where the teacher pressed that (13a); a card the
-   * teacher already had is only linked, grouped or put in the module, and
+   * teacher already had is only linked, grouped, or put in or taken out of the module, and
    * keeps its status.
    */
   const improveSave = (d: Module) => async (
@@ -10931,7 +10938,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
              card opened from a list is, or to edit where this one was. */
           setEditing({ card: other, decks: other.decks || [], lang: other.lang || (editLang || {}).id || "", opened: Date.now(), locked: !!editing.locked })
         }
-        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
+        onSave={({ forms, note, name, examples, tenseExamples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
           run(
             async () => {
               const [main, ...subs] = forms;
@@ -11003,6 +11010,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                            practised in. Said every time, so a verb whose
                            examples were all taken off loses them. */
                         examples,
+                        tenseExamples,
                         /* And what the teacher says the word is — a noun, a
                            verb, a name. Which table the editor offers
                            follows from it; nothing about how the card is

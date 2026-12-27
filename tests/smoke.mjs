@@ -2350,7 +2350,39 @@ if (/Build a session/.test(document.body.textContent)) {
     !!tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin") && !tileNamed(/^Thursday's verbs$/),
     [...document.querySelectorAll(".at-screen.training .at-savedtile")].map((t) => t.textContent).join("|") || "no tiles");
 
-  /* And off Home again. */
+  /* A press held on it on Home unpins it there (0.864). */
+  await leaveTraining();
+  const holdHome = async (/** @type {number} */ ms) => {
+    const go = homePin()[0]?.querySelector(".at-savedtilego");
+    const press = (/** @type {string} */ type) => {
+      const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5, button: 0 });
+      Object.defineProperty(e, "pointerType", { value: "touch" });
+      go?.dispatchEvent(e);
+    };
+    press("pointerdown");
+    await sleep(ms);
+    press("pointerup");
+    click(go);
+    await sleep(150);
+  };
+  await holdHome(650);
+  const held = [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
+  check("holding a pinned tile on Home offers to unpin it, and does not start it",
+    held.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Unpin from Home" &&
+      !document.querySelector(".at-instruction"),
+    held.map((b) => b.textContent).join("|") || "no panel");
+  click(held[0]);
+  await sleep(200);
+  check("and unpinning there takes it off Home", homePin().length === 0 && !document.querySelector(".at-savedsheet"),
+    homePin().map((t) => t.textContent).join("|"));
+  await toTraining();
+  check("and leaves it in Focused training", !!tileNamed(/^Friday's verbs$/) && !tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin"),
+    "the tile went, or kept its pin");
+  acts = await panelFor("Friday's verbs");
+  click(actNamed(acts, /^Pin to Home$/));
+  await sleep(200);
+
+  /* And off Home again, from its dots. */
   acts = await panelFor("Friday's verbs");
   click(actNamed(acts, /^Unpin from Home$/));
   await sleep(200);
@@ -3601,7 +3633,13 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const open = modalRow && [...modalRow.querySelectorAll("button")]
       .find((b) => b.textContent === "Show the modal");
     click(open);
-    await sleep(60);
+    /* Drawn once in place and again at the app's root, so it is waited for
+       there: on a busy machine 60ms caught it between the two. */
+    for (let t = 0; t < 40; t++) {
+      await sleep(50);
+      const drawn = document.querySelector(".at-modalback");
+      if (drawn && !host.contains(drawn)) break;
+    }
 
     const back = document.querySelector(".at-modalback");
     check("a confirmation appears when one is asked", !!back && /A confirm modal/.test(back.textContent),
@@ -7033,6 +7071,28 @@ const openPronounTables = async () => {
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
       panelOf(headedBlock(/^Blanks other cards fill$/)) === "sentences",
     `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks other cards fill$/)) || "none"}`);
+  /* What two blanks do to a card, said where the second is put (0.869). */
+  {
+    const noted = () => [...document.querySelectorAll(".at-notice")].map((n) => n.textContent || "").find((t) => /2 blanks/.test(t)) || "";
+    typeInto(fieldNamed(/^English$/), "{{friend}} is here");
+    await sleep(200);
+    const one = noted();
+    typeInto(fieldNamed(/^English$/), "{{friend}} is {{quality}}");
+    await sleep(200);
+    check("a second blank says they share one progress, and one blank alone does not",
+      !one && /one progress/.test(noted()), `${one || "nothing"} / ${noted() || "nothing"}`);
+    const guide = document.querySelector('.at-notice [data-el="blanks-guide"]');
+    click(guide);
+    await sleep(200);
+    const sheet = [...document.querySelectorAll('[role="dialog"]')].find((d) => /One progress for them all/.test(d.textContent || ""));
+    check("and How blanks work opens the rest in a sheet",
+      !!sheet && /About 6 is a good size/.test(sheet.textContent || ""), sheet ? "open" : "(no sheet)");
+    const shut = sheet && [...sheet.querySelectorAll("button")].find((b) => /close/i.test(b.getAttribute("aria-label") || b.textContent || ""));
+    if (shut) shut.click();
+    await sleep(300);
+    check("and closing it leaves the sentence as it was",
+      ![...document.querySelectorAll('[role="dialog"]')].some((d) => /One progress for them all/.test(d.textContent || "")) && !!noted());
+  }
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");
@@ -12231,6 +12291,7 @@ const openPronounTables = async () => {
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
       picks: 0, pickRight: 0, pickOptions: /** @type {string[]} */ ([]), cueShown: false, bare: 0,
+      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "",
     };
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
       const prompt = ((host.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
@@ -12239,6 +12300,10 @@ const openPronounTables = async () => {
       const said = tiles.map((b) => (b.textContent || "").trim());
       const word = Object.keys(meaning).find((w) => prompt === `لازم ${w}`);
       if (Object.keys(meaning).includes(prompt)) met.bare += 1;
+      if (/_+ خبز$/.test(prompt) && tiles.length) {
+        met.tenseGaps.push([prompt, ...said]);
+        met.tenseCue = ((host.querySelector('[data-el="question-context-meaning"]') || {}).textContent || "").trim();
+      }
       if (word && tiles.length) {
         met.meanings += 1;
         met.meaningOptions = said;
@@ -12290,6 +12355,35 @@ const openPronounTables = async () => {
   check("and the right one is marked right", fresh.meaningRight > 0, JSON.stringify(fresh));
   check("and the form is never asked on its own", fresh.bare === 0, JSON.stringify(fresh));
   const known = await walk([verbCard({ ex2en: { ...solid } }), ...others]);
+  /* And the present, in an example of its own (0.872): the pronoun written,
+     and one of the wrong answers the same person in the past, which is
+     known. */
+  const settledTo = (/** @type {number} */ level) => Object.fromEntries(
+    ["ar2pick", "ar2en", "vpattern", "vread", "vwho", "vwhorec", "rec2en", "rec2img", "ex2en",
+      ...(level > 1 ? ["match", "recmatch", "en2pick", "img2pick", "ctx2pick", "vrow", "tr2ar", "rec2ar", "rec2attr", "vshift", "en2ar", "own2ar", "ctx2ar", "rec2ctx"] : [])]
+      .map((k) => [k, { ...solid }]));
+  /** @type {[string, string, string, string][]} */
+  const people = [["i", "أنا", "باكل", "أكلت"], ["he", "هو", "بياكل", "أكل"], ["she", "هي", "بتاكل", "أكلت"], ["we", "إحنا", "مناكل", "أكلنا"]];
+  const tenses = await walk([{
+    ...verbCard({}), examples: [],
+    forms: [
+      { id: "eatx", ar: "أكل", en: "he ate", lat: "akal", s: settledTo(4) },
+      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "x", row: "present", col, s: settledTo(1) })),
+      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "x", row: "past", col, s: settledTo(4) })),
+    ],
+    tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "she" }],
+  }, ...people.map(([col, ar]) => ({
+    id: `who-${col}`, kind: "word", tags: ["Lesson 1"], created: 1, updated: Date.now(), lang: "ar-PS", category: "pronoun", person: col,
+    forms: [{ id: `who-${col}`, ar, en: col, lat: "x", s: settledTo(4) }],
+  })), ...others.map((o) => ({ ...o, forms: o.forms.map((f) => ({ ...f, s: settledTo(4) })) }))]);
+  check("a form of the present is picked out of its example, with the pronoun written and the English up",
+    tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p]) => people.some(([, who]) => p.startsWith(who))) && /eats? bread/i.test(tenses.tenseCue),
+    JSON.stringify([tenses.tenseGaps, tenses.tenseCue]));
+  check("and one wrong answer is the same person in the past, once that is known",
+    tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p, ...tiles]) => {
+      const person = people.find(([, who]) => p.startsWith(who));
+      return !!person && tiles.includes(person[2]) && tiles.filter((t) => people.some((q) => q[3] === t)).join() === person[3];
+    }), JSON.stringify(tenses.tenseGaps));
   materialQuiet = false;
   check("known that far, it is asked to pick the form out of the example's gap",
     known.picks > 0, JSON.stringify(known));
@@ -12368,7 +12462,7 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean }} [opts] the rows marked Misread on the first reading; "I don't get it" the first time the table is up */
+  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up */
   const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -12395,6 +12489,8 @@ const openPronounTables = async () => {
       readHeard: 0, readMarks: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
       readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
+      /* The row's pronouns by person, and each place once it is checked. */
+      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false,
     };
     const btn = (/** @type {RegExp} */ re) => [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
@@ -12409,11 +12505,16 @@ const openPronounTables = async () => {
         kind = "row";
         met.row += 1;
         met.tiles = tiles.querySelectorAll("button").length;
+        met.rowTip = !!host.querySelector('[data-el="question-marks-tip"]');
+        met.rowPronouns = [...table.querySelectorAll("li")].map((li) => [
+          ((li.querySelector(".at-vperson") || {}).textContent || "").trim(),
+          ((li.querySelector('[data-el="verb-row-pronoun"]') || {}).textContent || "").trim(),
+        ]);
         /* Place by place, in the table's order: the next empty place is
            chosen for you once a tile is put down. */
         for (const li of [...table.querySelectorAll("li")]) {
           const label = ((li.querySelector(".at-vperson") || {}).textContent || "").trim();
-          const want = formOf[label];
+          const want = formOf[opts.swap && label === "he" ? "they" : opts.swap && label === "they" ? "he" : label];
           const tile = [...host.querySelectorAll('[data-el="verb-tiles"] button')].find((b) => (b.textContent || "").trim() === want);
           click(tile);
           await sleep(30);
@@ -12504,6 +12605,13 @@ const openPronounTables = async () => {
       if (kind === "read" && ok) met.readRight += 1;
       if (kind === "who" && ok) met.whoRight += 1;
       if (kind === "row" && ok) met.rowRight += 1;
+      if (kind === "row" && !met.rowPlaces.length && table) {
+        met.rowPlaces = [...table.querySelectorAll("li")].map((li) => [
+          ((li.querySelector(".at-vperson") || {}).textContent || "").trim(),
+          ((li.querySelector('[data-el="verb-fix"]') || {}).textContent || "").trim(),
+          ((li.querySelector(".at-vslot s") || {}).textContent || "").trim(),
+        ]);
+      }
       if (kind === "shift" && ok) met.shiftRight += 1;
       click(btn(/^Continue$/));
       await sleep(200);
@@ -12638,6 +12746,19 @@ const openPronounTables = async () => {
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
   check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
+
+  check("a space with no pronouns written shows its persons in English alone", filling.met.rowPronouns.length === 6 &&
+    filling.met.rowPronouns.every(([en, own]) => en && !own), JSON.stringify(filling.met.rowPronouns));
+  /* Since 0.866: each person in both languages, and a mistake crossed out
+     beside the right form, in its place. */
+  const swapped = await walk([verbCard(settled(2, ["vrow"])), ...others, ...pronouns], { swap: true });
+  const said = Object.fromEntries(swapped.met.rowPronouns);
+  check("each person of the row has its pronoun beside the English", said.I === "انا" && said.she === "هي" && said.they === "",
+    JSON.stringify(swapped.met.rowPronouns));
+  check("and a wrong place holds the right form, with the mistake crossed out",
+    JSON.stringify(swapped.met.rowPlaces.filter(([, fix]) => fix)) ===
+      JSON.stringify([["he", "بيكتب", "بيكتبوا"], ["they", "بيكتبوا", "بيكتب"]]), JSON.stringify(swapped.met.rowPlaces));
+  check("and the row never says to tap a word for its harakat", !swapped.met.rowTip && !filling.met.rowTip);
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));
@@ -13629,6 +13750,13 @@ const openPronounTables = async () => {
     box.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
   check("Improve is called just that", up().querySelector("h1, h2")?.textContent === "Improve", up().querySelector("h1, h2")?.textContent || "");
+  /* What is asked for (0.865): the topic from the title, no new words, ten cards. */
+  const chosen = () => [...up().querySelectorAll(".at-seg.on")].map((b) => b.textContent).join(" ");
+  check("it starts from the title, no new words and ten cards",
+    /** @type {HTMLInputElement} */ (must(up().querySelector("#improve-topic"), "the topic box")).value === "Drinks" && chosen() === "None 10", chosen());
+  click(buttonIn(/^Up to 3$/));
+  await sleep(30);
+  check("and another limit can be chosen, and is kept", chosen() === "Up to 3 10" && /"words":3/.test(localStorage.getItem("arabic-trainer:improve-ask:me:d") || ""), chosen());
   type("#improve-note", "Beginners.");
   await sleep(30);
   check("its note is kept on this device", localStorage.getItem("arabic-trainer:improve:me:d") === "Beginners.");
@@ -13704,6 +13832,38 @@ const openPronounTables = async () => {
       last.reviews["new:n2"].ok.length === 1 && last.reviews["new:n2"].no.length === 1, JSON.stringify(last).slice(0, 300));
   check("and says what was added, and forgets the check", /^Added 3 cards\. What is new waits for your review/.test(said[0] || "") &&
     !localStorage.getItem("arabic-trainer:improve-check:me:d"), said.join(" | "));
+  /* With no new words asked for, what brings one in is set apart; and a
+     card to take out is only ever accepted by itself (0.865). */
+  check("a finished check puts the limits back", !localStorage.getItem("arabic-trainer:improve-ask:me:d"));
+  answers = [""];
+  r.render(React.createElement(ImproveScreen, {
+    key: "again", ctx, earlier: [], quality: moduleQuality(held, { lang, pool: ctx.pool, known: held, taughtBy: "deck" }), scored: true, noteKey: "me:d",
+    onSave: async (/** @type {any} */ result) => { saves.push(result); return ""; },
+    onDone: (/** @type {string} */ s) => said.push(s), onClose() {},
+  }));
+  await sleep(150);
+  type("#improve-answer", [
+    { do: "answer", module: moduleCode("d") },
+    { do: "add", card: codeOf("w3") },
+    { do: "sentence", id: "n1", text: "قهوة وشاي", say: "x", meaning: "coffee and tea", words: [codeOf("w1"), codeOf("w2")] },
+    { do: "remove", card: codeOf("w2"), why: "not about coffee" },
+  ].map((x) => JSON.stringify(x)).join("\n"));
+  await sleep(30);
+  click(buttonIn(/^Check the cards$/));
+  await sleep(150);
+  check("what is more than was asked for is set apart", /More than you asked for · 1/.test(up().textContent || "") && /0 of 2 checked/.test(up().textContent || ""), (up().textContent || "").slice(0, 300));
+  click(buttonIn(/^Accept all 1$/));
+  await sleep(100);
+  check("and neither it nor a card to take out is accepted with the rest", marks() === "Accepted To check To check", marks());
+  await openCard(1);
+  check("a card to take out says why, and can't be edited", /not about coffee/.test(cardsOf()[1].textContent || "") && !buttonIn(/^Edit$/));
+  click(buttonIn(/^Accept$/));
+  await sleep(100);
+  click(buttonIn(/^Add for review$/));
+  await sleep(100);
+  const cut = saves[2] || {};
+  check("accepted, it leaves the module and nothing else does", saves.length === 3 && cut.removed.join() === "w2" && cut.added.length === 0 && cut.touched[0].decks.length === 0, JSON.stringify(cut).slice(0, 300));
+  check("and that is said", /1 card taken out of this module\.$/.test(said[1] || ""), said[1]);
   /* The hold itself, and a tab whose space has Improve switched off (0.858). */
   const { Tabs } = await import(path.join(out, "shared.js"));
   const went = /** @type {string[]} */ ([]);

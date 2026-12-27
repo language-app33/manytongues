@@ -156,6 +156,14 @@ Follow-up questions go in **a new version of the same page**, not a new
 page and not the chat: the earlier decisions stay on it, shown as settled
 with the owner's notes, and the new questions carry on the numbering.
 
+**Problems reported by users always get a page.** Every time the owner
+shares reports from people using the app, answer with a decision page
+holding the changes proposed for them, each with its options and mock-ups,
+even where the reports' own text asks for a short list in the chat (asked
+for by the owner, December 2026). Check each report against the latest
+`beta` first, say on the page which reports are not worth acting on and
+why, and change nothing until the owner answers.
+
 **No long text in the chat. Whenever a page is shared or updated, the
 reply in the chat is one very short sentence and the link to the page,
 and nothing else.** This holds every time: for the first version, and for

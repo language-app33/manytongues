@@ -47,6 +47,54 @@ import { hash } from "./chance.ts";
 /** Seeing the pattern: the one answer that is the learner's word for the whole table. */
 export const PATTERN = "vpattern";
 
+/** The first question asked in a verb's example, and the level a tense is
+    finished on. */
+const EXAMPLE_MEANING = "ex2en";
+const TOP_LEVEL = 4;
+
+/* ---- the table: seen once, and again when the tense is not sticking ---- */
+
+/** Mistakes running on a tense that bring its table back. */
+export const SLIPS_FOR_TABLE = 2;
+
+const gotTable = (form: unknown): boolean => {
+  const st = isTenseForm(form) ? ((form as Form).s || {})[PATTERN] : null;
+  return !!st && (st.right || 0) > 0;
+};
+
+/**
+ * The keys a tense climbs with: once its table has been got, all but the
+ * table. "I get it" is said once and is not a question to be reviewed; what
+ * brings the table back is `needsTableAgain`. Any other form's keys, and
+ * those of a tense with nothing else to ask, come back as they are.
+ */
+export function withoutGotTable(form: unknown, keys: string[]): string[] {
+  if (!gotTable(form)) return keys;
+  const rest = keys.filter((k) => typeOf(k) !== PATTERN);
+  return rest.length ? rest : keys;
+}
+
+/** Whether a tense whose table was got has since gone wrong twice running. */
+export const needsTableAgain = (form: unknown): boolean =>
+  gotTable(form) && (((form as Form).s || {})[PATTERN].slips || 0) >= SLIPS_FOR_TABLE;
+
+/**
+ * The table's record after an answer to another question on its tense, or
+ * null where it does not change.
+ *
+ * A miss counts one and a right answer starts the count again. Once at two
+ * it stays: a missed question is asked again in the same session until it is
+ * right, so a count that fell back would nearly always be gone by the next
+ * one. The table falls due at once, so that the tense is not left waiting.
+ */
+export function countSlips(form: unknown, right: boolean, at: number): ExerciseState | null {
+  if (!gotTable(form) || needsTableAgain(form)) return null;
+  const st = ((form as Form).s || {})[PATTERN];
+  const slips = right ? 0 : (st.slips || 0) + 1;
+  if (slips === (st.slips || 0)) return null;
+  return { ...st, slips, updated: at, ...(slips >= SLIPS_FOR_TABLE ? { due: at } : null) };
+}
+
 /**
  * The verb table whose tenses are skills, where the language has one: the
  * one that offers the practices of a tense as a whole.
@@ -232,6 +280,22 @@ export function rightAt(cell: Form | null | undefined, level: number): boolean {
  */
 export const coveredAt = (tense: Tense, place: TensePlace, level: number, lang: Lang | null | undefined): boolean =>
   tense.places.some((q) => (q.form.id === place.form.id || sameLetters(q.form, place.form, lang)) && rightAt(q.form, level));
+
+/**
+ * Whether a tense was finished before it had examples of its own (0.872,
+ * the owner's decision): every person answered right on the top level, and
+ * nothing about it ever asked in an example. Such a tense is left as it
+ * was when a teacher writes examples for it, rather than reopened by new
+ * questions at the bottom.
+ */
+export function finishedWithoutExamples(card: unknown, spec: VerbSpec | null | undefined, row: string, lang: Lang | null | undefined): boolean {
+  const form = tenseFormAt(card, row);
+  const tense = placesOfTense(card, spec, form);
+  if (!form || !tense) return false;
+  const met = (f: Form): boolean => !isFresh((f.s || {})[EXAMPLE_MEANING]);
+  if (met(form) || tense.places.some((p) => met(p.form))) return false;
+  return tense.places.every((p) => coveredAt(tense, p, TOP_LEVEL, lang));
+}
 
 /**
  * The level a tense is held on until every person of it has been answered

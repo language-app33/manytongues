@@ -69,6 +69,16 @@ function fromPackage() {
   }
 }
 
+/*
+ * Is this the beta app? Then its icon says so. The host names both the
+ * environment and the branch during a build; either is enough, so the same
+ * code merged to main builds the main app with the plain icon.
+ */
+export function isBeta(env = process.env) {
+  return [env.RAILWAY_ENVIRONMENT_NAME, env.RAILWAY_GIT_BRANCH]
+    .some((name) => String(name || "").trim().toLowerCase() === "beta");
+}
+
 export function appVersion(env = process.env, now = new Date(), version = fromPackage()) {
   const commit = short(env.RAILWAY_GIT_COMMIT_SHA) || short(env.GIT_COMMIT_SHA) || fromGit();
   return {

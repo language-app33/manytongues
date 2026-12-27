@@ -8,6 +8,236 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.873 — 27 December 2026
+
+**Three problems learners reported: a pronoun left out, a female dog, and
+two lines that contradicted each other.**
+
+For learners:
+
+- **A sentence is right with or without its pronoun**, where the language
+  allows it. "We should drink coffee" takes لازم نشرب قهوة as well as احنا
+  لازم نشرب قهوة, and the other wording is shown under your answer. It
+  works the other way too: a pronoun you add is right if it is the right
+  one. Only when writing from the English, not from a recording.
+- In Arabic this needs a verb that says who it is, so هو stays in "He is a
+  teacher". In Hebrew it is only for *I*, *we* and *you* in the past and
+  the future, with a verb that is on one of your cards. Vietnamese always
+  keeps its pronouns.
+- **A picture says "female" or "male" whenever the card has both**, even
+  if the teacher left the other form's gender or number empty.
+- **"More than one answer for this" is gone where "feminine" is already
+  shown.** If you write another card's word for the same meaning, you are
+  still asked again and nothing is marked.
+
+For the admin: the text copied with learners' reports now asks for a
+proposal page rather than a short list.
+
+The trade-off: learners practise writing pronouns a little less, and now
+and then get one extra try where two words fit.
+
+To check by hand: the dog card, for a gender on كلبة itself. Without one
+the app cannot say "female".
+
+## 0.872 — 27 December 2026
+
+**A verb's present, past and command can be practised in sentences, from
+the first questions on.**
+
+For teachers:
+
+- On a verb's card, each tense has "Add an example". Write one sentence for
+  any one person, such as هي بتكتب رسالة, "She writes a letter". The app
+  writes it out for every other person and shows you a few of them. Up to
+  three for each tense, all optional.
+- The pronoun is always in the sentence. Leave it out and the app puts it
+  in, from your Pronouns screen, so the pronouns have to be written there.
+  A command has none, since nobody says "you write!": its English says who
+  it is said to, as in "You (f): write a letter!".
+- A sentence may have one blank beside the verb, for a thing or a place,
+  filled from a group or kind of word you choose.
+- The "must" tense keeps its examples as they were. They are still needed
+  there.
+
+For learners:
+
+- Such a tense is also asked in its sentences: what one means, which form is
+  missing, and writing it. Before, a verb met a sentence only once its whole
+  tense was learnt.
+- Once you know another tense of the verb, one of the wrong answers for the
+  missing form is the same person in that tense.
+- A blank only ever shows words you already know. Until you know one, that
+  sentence isn't asked.
+- A tense you had finished stays finished. A tense without sentences is
+  practised as before.
+
+The trade-off: a tense you are part of the way through gets its new, easier
+questions first when a teacher adds sentences to it.
+
+To check by hand: on a phone, add a sentence to a verb you are still
+teaching, publish it, and practise the verb as a student.
+
+## 0.871 — 27 December 2026
+
+**"See how this verb changes" is shown once, and comes back only when the
+tense isn't sticking.**
+
+For learners:
+
+- After you tap "I get it", the table for that tense no longer keeps
+  returning while you learn it. Before, most of the tables shown were ones
+  you had already passed, often in the same session as "Put each form
+  beside its person".
+- If you make two mistakes in a row on that tense, the table comes back in
+  your next session, before anything else is asked about the tense.
+- As before, nothing about a tense is asked until you have tapped "I get
+  it" on its table once, and a session shows one table at most.
+
+The trade-off: you can still meet the table for a new verb in the same
+session as "Put each form beside its person" for a verb you know.
+
+To check by hand: tap "I get it" on a verb's table, then practise a few
+more sessions. The table should not return unless you get that tense wrong
+twice in a row.
+
+## 0.870 — 27 December 2026
+
+**Tapping forms in "Put each form beside its person" makes the soft tap
+sound of the matching exercises.** It sounds when you place a form, take one
+back, or choose another place, and says nothing about whether it is right.
+It follows your sound setting, and is silent on Off.
+
+To check by hand: on a phone, place and take back a few forms with sound on.
+
+## 0.869 — 27 December 2026
+
+**Sentences with two blanks do more: every blank changes each time, and
+Improve asks for them first.**
+
+For learners:
+
+- In a sentence with two or more blanks, all the blanks change from one
+  time to the next. Before, only the first did, so "The bread is good" was
+  followed by three more good things before anything was expensive. Every
+  sentence is still met before one comes back. Progress stays as it is, and
+  sentences with one blank, conversations and texts are unchanged.
+
+For teachers:
+
+- Improve asks the LLM for sentences with two blanks first, about 6
+  sentences a card, then one blank, then a few ordinary sentences. It says
+  that gender and number match by themselves, so each word is listed once.
+- Improve can suggest the gender of a noun that has none. Like every change
+  to a card you have, it waits for you to accept it.
+- Under a sentence with two or more blanks, the Content tab says how many
+  sentences it makes and that they share one progress. "How blanks work"
+  opens the rest; it is on the Blanks tab too.
+
+The trade-off: a learner partway through a card with two blanks may meet
+one sentence a second time sooner than before, because the order is new.
+
+To check by hand: a real LLM's answer to the new text.
+
+## 0.868 — 27 December 2026
+
+**The app's icon is the earlier one again, and the beta app's says BETA.**
+The bigger, bolder drawing of 0.867 is gone; the thin loops with their
+small dot are back, exactly as they were. On the beta app only, a yellow
+band across the foot of the icon says BETA, so the two apps can be told
+apart on a home screen. The main app never shows it.
+
+An installed icon changes as described under 0.867: by itself on Android
+with Chrome, perhaps after you accept it; on an iPad or iPhone, only by
+removing the app and adding it again.
+
+To check by hand: the band on a real Android phone and an iPad.
+
+## 0.867 — 27 December 2026
+
+**The installed app has a bigger, bolder icon.** On an Android phone the
+four loops filled less than half of the icon, in thin lines, and looked
+small and faint beside other apps. They now fill it, in thicker lines, on
+the same dark green. The small dot in the middle is gone, as it already is
+from the browser tab. The logo inside the app is unchanged.
+
+- **On Android, with the app installed from Chrome**, the new icon arrives
+  by itself, though it can take a while. Chrome may ask you to accept it,
+  under "Review app update" in its menu.
+- **On an iPad or iPhone**, an installed icon never changes by itself. To
+  see the new one, let the app sync, remove it and add it again, then sign
+  in.
+
+To check by hand: the new icon on a real Android phone and an iPad.
+
+## 0.866 — 27 December 2026
+
+**"Put each form beside its person" fits the screen, and shows the pronouns
+in the language too.**
+
+- **The forms to place stay at the foot of the screen**, and the rows are
+  lower. Eight persons and their forms fit on most phones without
+  scrolling. With more persons, or on a small phone, the list moves by
+  itself to the next empty place.
+- **Each person is shown in both languages**: the English on the left, the
+  pronoun on the right (هي), always with its harakat. The pronouns are the
+  ones on the space's Pronouns screen; a person with none there shows the
+  English alone.
+- **After a mistake, the right form is in its place**, with what you put
+  there crossed out beside it, so the correct tense can be read whole.
+- **The place a form goes to next stands out**, with a strong green outline
+  and a tint, in light and dark. On a phone, a form you haven't tapped no
+  longer looks chosen after you tap the one before it.
+- The line "Tap a word to see its harakat" is gone from this exercise,
+  where a tap places a form. The question-mark button still shows them.
+- **"Not all of them…" no longer runs off the edge of a phone**, here and
+  on the matching grids and texts with missing words. It takes two lines.
+- The trade-off: the rows are a little closer together to tap.
+
+To check by hand, on a phone: a verb with eight persons, that the forms sit
+just above the buttons and nothing jumps as you place them.
+
+## 0.865 — 26 December 2026
+
+**Improve keeps a small module small, and on its topic.**
+
+For teachers:
+
+- Improve now asks what the module is about. It starts with the module's
+  title; write a line of your own where the title says little. The LLM is
+  told that keeping to it matters more than the score.
+- You choose how many new words it may bring in: none, up to 3, or up to 10.
+  It starts at none each time. With none, a sentence that uses a word your
+  students haven't learnt gets a suggested rewording instead.
+- You choose how many cards it may add: 5, 10, 20 or no limit, starting at
+  10. Use Improve again for the next ones.
+- If the LLM sends more than that, the extra cards are listed apart at the
+  end. "Accept the other…" leaves them alone, and so does the possible score.
+- Improve can also suggest cards to take out of a module that has grown too
+  broad. You accept each one yourself, and nothing is deleted: the card
+  stays in your material.
+
+Trade-off: a module with many words now takes a few rounds to reach a high
+score.
+
+To check by hand: with a real LLM, use Improve on a small module and see
+that it stays on its topic; then on one that is too broad, and see what it
+suggests taking out.
+
+## 0.864 — 26 December 2026
+
+**Pin as many saved sessions to Home as you like, and unpin them there.**
+
+- The limit of two pinned sessions is gone. Each takes a row on Home, under
+  Practice, newest first.
+- **Hold a pinned session on Home** to open a panel with **Unpin from
+  Home**. The session itself stays in Focused training. A short press still
+  starts it.
+- The trade-off: many pinned sessions make Home longer, and what is under
+  them moves down.
+
+To check by hand, on a phone: pin three or more, hold one on Home until the
+panel opens, let go, and see that the session does not start. Then unpin it.
+
 ## 0.863 — 26 December 2026
 
 **Improve's "Add and publish" publishes your own unpublished cards too.**

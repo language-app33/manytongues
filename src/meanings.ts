@@ -217,10 +217,15 @@ export function answersAlike(a: Form, b: Form, answerField: string): boolean {
  * other meanings; answered in the language, the prompt is the meaning
  * and the siblings are its other words.
  */
-export function clueFor(card: Item | null | undefined, siblings: Sibling[], answerField: string, asked?: Form | null): string {
+export function clueFor(card: Item | null | undefined, siblings: Sibling[], answerField: string, asked?: Form | null, told?: boolean): string {
   if (!siblings.length) return "";
   const written = String((card && card.clue) || "").trim();
   if (written) return written;
+  /* Where "feminine" is under the prompt already (`told`), nothing more
+     (0.873, the owner's 3a): "More than one answer for this" beside it read
+     as a contradiction, and a learner said so. The other card's answer is
+     still never marked wrong; it is asked again. */
+  if (told) return "";
   const others = siblings.map((s) => firstIn(s.unit, answerField)).filter(Boolean);
   const unique = others.filter((x, i) => others.indexOf(x) === i);
   if (!unique.length) return "";

@@ -389,7 +389,7 @@ const RETIRED_CARD_FIELDS = Object.fromEntries(
 
 /** The fields a version holds. Everything else on a card is shared. */
 const VERSIONED_KEYS = [
-  "name", "category", "person", "enIs", "enAsk", "clue", "examples", "capitals",
+  "name", "category", "person", "enIs", "enAsk", "clue", "examples", "tenseExamples", "capitals",
   "splitFrom", "together", "note", "sentence", "drill", "forms", "uses",
   "speakers", "you", "sceneKind", "lines",
   /* A text's song (0.843): a version's, so students get it on Publish. */
@@ -1845,6 +1845,7 @@ function ensureMain(store) {
 const RESERVED_SLUGS = new Set([
   "api", "assets", "main", "admin", "new", "join", "www", "app", "static", "index",
   "favicon", "logo", "apple-touch-icon", "icon-192", "icon-512", "icon-512-maskable",
+  "icon-beta-180", "icon-beta-192", "icon-beta-512", "icon-beta-512-maskable",
   "manifest", "manifest.webmanifest", "sw", "registersw", "workbox",
 ]);
 /** @param {string} slug */
@@ -3847,6 +3848,9 @@ async function handle(req) {
              out, because this object is spread over the card as it stood
              and a verb whose examples were all taken away must lose them. */
           examples: storedExamples(card.examples),
+          /* And those of its other tenses (0.872). A build that does not
+             know them says nothing, and must not take them off a card. */
+          ...(card.tenseExamples === undefined ? {} : { tenseExamples: storedTenseExamples(card.tenseExamples) }),
           /* Whether its English keeps the capitals it was typed with — the
              teacher's tick. Kept as false as well as true, because an
              answer of no is what stops the one-time tick (see capitals.ts)
@@ -4329,6 +4333,30 @@ async function handle(req) {
           const as = idish(ex.as);
           out.push({ ar, ...(lat ? { lat } : {}), en, ...(wish ? { wish } : {}), ...(as ? { as } : {}) });
           if (out.length >= 3) break;
+        }
+        return out.length ? out : undefined;
+      }
+
+      /* A verb's examples of its other tenses: the same words, each with
+         the row it is for, at most three a row. See TenseExample. */
+      /** @param {unknown} list */
+      function storedTenseExamples(list) {
+        if (!Array.isArray(list)) return undefined;
+        /** @type {Record<string, number>} */
+        const count = {};
+        const out = [];
+        for (const one of list.slice(0, 60)) {
+          if (!one || typeof one !== "object") continue;
+          const ex = /** @type {Record<string, unknown>} */ (one);
+          const row = idish(ex.row);
+          const ar = String(ex.ar || "").trim().slice(0, 400);
+          const lat = String(ex.lat || "").trim().slice(0, 400);
+          const en = String(ex.en || "").trim().slice(0, 400);
+          if (!row || !ar || !en || (count[row] || 0) >= 3) continue;
+          count[row] = (count[row] || 0) + 1;
+          const alt = Math.min(20, Math.max(0, Math.round(Number(ex.alt) || 0)));
+          const as = idish(ex.as);
+          out.push({ row, ar, ...(lat ? { lat } : {}), en, ...(alt ? { alt } : {}), ...(as ? { as } : {}) });
         }
         return out.length ? out : undefined;
       }
@@ -6613,7 +6641,12 @@ async function handle(req) {
           own.flatMap((/** @type {any} */ c) =>
             formsOf(c)
               .flatMap((/** @type {any} */ f) => slotsOf(f))
-              .concat(linesOf(c).flatMap((l) => slotsOf(l))),
+              .concat(linesOf(c).flatMap((l) => slotsOf(l)))
+              /* A verb's own examples (0.872): the pronoun each is said
+                 with, and the one blank beside the verb. */
+              .concat(Array.isArray(c.tenseExamples)
+                ? c.tenseExamples.flatMap((/** @type {any} */ ex) => slotsOf(ex)).filter((/** @type {string} */ s) => s !== "verb")
+                : []),
           )
         );
         if (!wanted.size) {

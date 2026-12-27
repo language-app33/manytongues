@@ -12269,6 +12269,35 @@ card still to check as accepted, changes to the teacher's own cards among
 them, though "Accept the other…" leaves those out: it says what is there to
 gain, not what that button does.
 
+## Improve asks for less, and on one topic (0.865)
+
+The owner found that Improve made a small, themed module broad. The text
+told the LLM to raise the score as high as it could and never to stop, set
+no limit, and named no topic; and every new word asks for three sentences,
+which bring in more words. The owner's answers (15a to 19a on the decision
+page): new words chosen each time, starting at none; cards chosen, starting
+at ten; the topic in a line that starts as the title; what is over the
+limits set apart; and cards to take out suggested, each accepted by itself.
+
+**The app counts, and does not judge.** `extrasOf` takes the answer in its
+own order and sets apart words past the limit, cards past the limit, and
+any card that uses a word so set apart. Whether a card is on the topic it
+cannot know, and says nothing about.
+
+**With no new words, the text leaves the other words out.** They were its
+longest list and an invitation. Words taught by earlier units stay, since a
+sentence may use them without their joining the module.
+
+**The limits last until the check is finished.** The app may be reloaded
+between copying the text and pasting the answer, so they are kept on the
+device, and put back to none and ten once the cards are in. A check left
+halfway before this release has no limits.
+
+**A card taken out stops counting as taught,** unless another module that
+counts here holds it too (`elsewhere`), so the score shown is the one the
+module will have. A word set's cards are never offered: they come and go as
+the set.
+
 ## Links on picked lines, and the top of the window (0.861)
 
 A scene's line picked from a sentence card takes `uses` from that sentence
@@ -12287,3 +12316,178 @@ reach what is `position: fixed` or sticky, so every `.at-screen` began at
 52, half of it under the status bar. `--top-clear` is the one name for what
 the top of the window has taken (status bar or band), and those all use it.
 Not reproduced on a real iPad.
+
+## Any number of pinned sessions, and a hold to unpin (0.864)
+
+`PIN_LIMIT` (two, 0.680) went at the owner's ask: two filled one row when
+they were tiles two abreast, and since 0.804 each is a row of its own. Home
+scrolls. A hold on a pinned row opens the sheet the dots open on Focused
+training, with Unpin alone in it, rather than unpinning on the spot: a hold
+happens by accident, and there is no undo on Home. Start is the tap, and
+Edit and Delete stay on Focused training. The hold is `useHold`, as on the
+Quality tab.
+
+## The row's tiles are sticky, not in the foot (0.866)
+
+"Fill the row" with eight persons began its tiles below a phone's screen
+(687px down on one 664 tall), and reaching them scrolled the places away.
+The owner chose tiles held at the foot over two columns of persons (too
+narrow for both pronouns) and one person at a time (loses the tense).
+
+`.at-vtiles` is `position: sticky` just above the answer bar rather than a
+part of `.at-foot`: the page's reserved room under a question is a fixed
+number, and the tiles are one to three lines and shrink as they are used.
+Sticky needs no measuring, and on a tall screen the tiles sit right under
+the table. The place to fill next is scrolled clear of them.
+
+Of both languages, the language alone, and the language with the English
+behind the hint: both, because إنتَ and إنتِ are one word without their
+marks. So the pronoun is never shown bare. A mistake is crossed out in its
+own row rather than on a line under it, which made the table grow. Long
+verdicts wrap (`.at-shout.long`); the one-line rule stays for the rest.
+
+## The app icon's loops fill it, and its files have new names (0.867)
+
+The Android icon's drawing reached 25% of the width from the centre, where
+a phone's crop leaves 40% clear; it now reaches 39%, so one 512px file
+serves as both the plain and the maskable icon. The lines are the browser
+tab's, a little thicker, without the dot. The owner chose it over the same
+loops thin, filled loops, a speech bubble and a letter M, and the dark
+green over the app's dark blue, white and the button green.
+
+The files are `app-icon-*.png`, drawn from `docs/app-icon.svg`. The names
+had to change: Chrome takes an icon's address as never changing and does
+not look again at one it knows. The next change of drawing needs new names
+too, and each name goes in `RESERVED_SLUGS`.
+
+## The earlier icon back, with a BETA foot on the beta app (0.868)
+
+The owner saw 0.867's bolder icon on a phone and preferred the one before,
+so its files are back unchanged, under their old names: the main app never
+had 0.867, and sees no change at all. The beta app has its own four files,
+`icon-beta-*.png`, the same drawings with a yellow foot.
+
+Which app is being built is read from the host (`isBeta` in
+`scripts/version.mjs`: the environment or the branch is called beta), not
+from a file on the branch, because beta is merged into main and the band
+would go with it. A build anywhere else gets the plain icon. On Android the
+word sits inside the circle a phone may crop to. The browser tab's icon and
+the app's name are the same in both.
+
+## Every blank changes each time, and Improve asks for two (0.869)
+
+A card with blanks has one progress and is learnt after about four right
+answers. Walked as an odometer, those four held one word in the second
+blank, so a card with two blanks was learnt on a quarter of what it was
+for. `valuesForTurn` now moves every blank each turn. The walk has to stay
+a permutation of all the combinations, the same for the same count:
+`speakerTurn` changes who speaks after a full round, and the teacher's list
+is read off the same walk. Moving all the blanks together repeats early
+when their lengths share a factor, so the later one is pushed on by one
+each time they come back to where they began. A count part-way round now
+names another combination, so one may be met twice before the round ends;
+converting the counts was not worth that.
+
+**Improve asks for two blanks, then one, then none** (the owner's 20a). In
+a trial with eight words, three such cards gave as good a score as twelve
+plain sentences. About six sentences a card, since four are met before it
+is learnt. What agrees is listed once and written agreed in `makes`; a noun
+with no gender makes no sentence there, so its gender can be suggested,
+only where none is written.
+
+**The editor says it, and does not warn** (21a, 22b). The line appears with
+the second blank. A card that makes many sentences only shows the number:
+the owner did not want a warning.
+
+## A verb's table is shown once, and again after two mistakes running (0.871)
+
+The owner met "Put each form beside its person" and "See how this verb
+changes" in one session and asked whether the first should wait for the
+second. It does, per tense, and held in every simulated session. But the
+table was an ordinary level-one question, so it came back for review; and a
+tense is capped for nearly its whole climb (`capOf`), which deals it every
+level up to the cap, so 0.833's "working level only" never stopped it. In a
+replay about four tables in five were repeats.
+
+**What changed.** Once got, `vpattern` leaves the tense's ladder
+(`withoutGotTable`, in `laddered` and the two gates that read the keys
+themselves). `slips` on its record counts mistakes running on any question
+of the tense, and stays at two until the table is got again: a missed
+question is re-asked until right in the same sitting, so a count that fell
+back would never survive to the next one. At two, the next session deals
+that tense its table alone (`planOf`), with the usual "Who is it?" after it.
+Questions already in the session stay. Catch up and Weak spots do not bring
+the table back. Attached pronouns, whose table is not a tense, are as before.
+
+**Choices the owner made.** Of: only when struggling with that tense; never;
+when struggling and never in a session with "Put each form beside its
+person"; as it was. The first.
+
+## A verb's other tenses are practised in examples too (0.872)
+
+Asked what to improve about verbs, the owner chose using them in sentences.
+On the running app, a sentence with a verb blank is not asked until the
+whole tense is cleared, and then only as a sentence to translate; the
+subjunctive alone had examples from the start. The owner chose, on a page:
+
+- **5a, 8c** the present, past and command take examples on the verb's card,
+  written by hand. Every one is optional.
+- **6b** the pronoun is always written.
+- **7a** once two tenses are known the wrong answers mix them.
+- **9b** a finished tense does not reopen.
+- **10a** one blank beside the verb, for a thing or a place, filled only
+  with words the learner knows.
+
+**A field of its own.** `tenseExamples`, not more `examples`: an older build
+reads `examples` as the subjunctive's and would ask the present inside
+them. The server keeps the field when a save says nothing about it, so an
+older editor cannot take the sentences off a card.
+
+**The English is the table's.** These rows have an English for each person,
+so the sentence uses it, with its subject written apart, rather than being
+built from the bare verb. Where the table says it two ways (*writes*, *is
+writing*), the one the teacher used is kept as `alt`.
+
+**A command has no pronoun**, against 6b's letter: it isn't said with one.
+Its English names whom it is said to, or its forms could not be told apart.
+
+**The mixing is in the gap only** (`ctx2pick`). In "what does this mean" the
+other tense would be a sentence nobody taught, and a time word in the
+example would make nonsense of it. Never the command or the subjunctive.
+
+**A blank's word is part of the context's id** (`withWordIn`), so the word
+stays put between question and answer, and the same sentence can be found
+for the other persons. The words follow the rule a sentence's blank does.
+The bundle a learner downloads includes the pronouns and the blank's words,
+as it does for a sentence that asks for them.
+
+**Finished** is every person right on the top level with no example ever
+asked (`finishedWithoutExamples`). Read from the states, so nothing had to
+be stored or migrated.
+
+## A sentence with or without its pronoun (0.873)
+
+Two reports of لازم نشرب marked wrong for احنا لازم نشرب. The owner chose to
+accept it and show the whole sentence, and asked that it be language
+agnostic and only where leaving the pronoun out is grammatical.
+
+**Who decides.** `Lang.dropsSubject` in the pack; absent means never. The
+engine (`src/dropped-pronoun.ts`) knows no language. A pronoun is what the
+Pronouns screen says one is, by person, with the pack's common spellings
+beside it for a learner without those cards.
+
+**When it is spare.** The sentence opens with it, the English opens with the
+same person, and the verb says who. The verb is read from the learner's own
+verb cards. Arabic may also go by the English (`byMeaning`): any verb but
+*am / is / are*. Hebrew may not: its present does not show the person and
+the English does not say which tense the Hebrew is in, so without a card
+the answer stays wrong. Too strict there rather than wrong.
+
+**Both ways round.** A card without the pronoun takes one put in, since the
+complaint was that the app wanted it at some times and not at others. A
+*you* put in must match a verb on a card: the English does not say which.
+
+**The line about other answers** goes wherever the form is named, not only
+where the other card's gender differs (the owner's 3a): a card with no
+gender would have kept both lines. Another card's answer is asked again
+unmarked, so the cost is one try.

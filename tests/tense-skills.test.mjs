@@ -251,6 +251,41 @@ test("'I get it' marks the tense alone", () => {
   assert.deepEqual(marks.map((/** @type {any} */ m) => m.subId), [PRESENT]);
 });
 
+/* ---- the table, once and again ---- */
+
+test("a tense's table is asked once, and comes back only after two misses running", () => {
+  /** @param {any[]} cards @param {string} type @param {boolean} ok */
+  const answer = (cards, type, ok) => {
+    installIndexes(cards);
+    const ex = { id: "v1", subId: PRESENT, type, person: "p-she" };
+    const r = must(T.resolveQuestion(cards, ex, false, []), "resolved");
+    const marks = T.marksForAnswer({ exercise: ex, item: r.unit, parentItem: r.parent, asking: cards, settings, systems: [], correct: ok, rating: ok ? "good" : "again", practice: false, grid: null });
+    return must(gradeInto(cards, marks, { ...T.gradingFor(ex, settings), how: {} }), "written");
+  };
+  /** @param {any[]} cards */
+  const asked = (cards) => {
+    installIndexes(cards);
+    return T.buildSession({ items: cards, settings, inModule: () => true }).exercises.filter((/** @type {any} */ e) => e.id === "v1");
+  };
+  const tables = (/** @type {any[]} */ list) => list.filter((e) => e.type === "vpattern").length;
+
+  let cards = [withTenses(verb(), AR)].concat(words(3));
+  assert.equal(tables(asked(cards)), 1, "met first");
+  cards = answer(cards, "vpattern", true);
+  assert.ok(!T.laddered(formOf(cards[0], PRESENT), settings).includes("vpattern"), "got: off the ladder");
+  assert.equal(tables(asked(cards)), 0, "and not dealt");
+  cards = answer(answer(answer(cards, "vwho", false), "vread", true), "vwho", false);
+  assert.equal(tables(asked(cards)), 0, "two misses, not running");
+  cards = answer(cards, "ar2en", false);
+  /* The missed question put right in the same sitting does not undo it. */
+  cards = answer(cards, "ar2en", true);
+  const back = asked(cards);
+  assert.equal(back[0].type, "vpattern", "two running, on two exercises: the table first");
+  assert.ok(back.slice(1).every((/** @type {any} */ e) => e.follows), "and nothing else but its practice");
+  cards = answer(cards, "vpattern", true);
+  assert.equal(tables(asked(cards)), 0, "got again: gone again");
+});
+
 /* ---- in somebody else's sentence ---- */
 
 /** "I want to ___", a sentence whose blank any verb fills. */

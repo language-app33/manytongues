@@ -621,6 +621,27 @@ export interface LangKeys {
  * A language pack. Everything language-specific lives here, so that
  * divergent copies of a grader or an editor cannot exist.
  */
+export interface DropsSubject {
+  /**
+   * How each person's pronoun is commonly written, by the id of the verb
+   * table's column. The space's own Pronouns screen is read as well; these
+   * are for a learner whose cards do not hold it, and for spellings a
+   * teacher did not list.
+   */
+  words: Record<string, string[]>;
+  /**
+   * The tenses, by row id, whose verb says who it is, and the persons it
+   * says it for. Absent means every form of every tense does.
+   */
+  rows?: Record<string, string[]>;
+  /**
+   * Whether the English may stand for the verb, where the verb is on no
+   * card the learner has: "We should drink" has a verb that agrees with
+   * *we* in this language whatever its tense, "We are from" may not.
+   */
+  byMeaning?: boolean;
+}
+
 export interface Lang {
   id: LangId;
   name: string;
@@ -684,6 +705,13 @@ export interface Lang {
    * apart counts more words for the same sentence. See sentence-words.ts.
    */
   longSentence?: number;
+  /**
+   * Whether a sentence may leave its subject pronoun out, because the verb
+   * already says who it is: احنا لازم نشرب and لازم نشرب. Absent means it
+   * may not, and a sentence without its pronoun is wrong. See
+   * dropped-pronoun.ts, which reads it.
+   */
+  dropsSubject?: DropsSubject;
   /**
    * The line under a card's Forms heading, saying what a form is in this
    * language: a plural or a feminine in Arabic, who it is said to in Vietnamese.
@@ -876,7 +904,7 @@ export interface SavedSession {
   minutes: number;
   created: Millis;
   /**
-   * On Home as a tile, under Practice (0.680). At most PIN_LIMIT are; it
+   * On Home as a tile, under Practice (0.680), as many as are pinned; it
    * rides in settings with the rest of the session, so it syncs.
    */
   pinned?: boolean;
@@ -1122,6 +1150,30 @@ export interface VerbExample {
 }
 
 /**
+ * One example a tense of a verb is practised in — the present, the past or
+ * a command — on the verb's own card: "{{pronoun}} {{verb}} رسالة",
+ * *{{verb-who}} {{verb}} a letter* (0.872).
+ *
+ * Kept apart from VerbExample, which is the subjunctive's: the person is
+ * always written, in the script as in the English, and the verb's English
+ * is the table's own for that person rather than the bare verb. A command
+ * names nobody, so its script has no pronoun and its English no person.
+ * See src/tense-examples.ts.
+ */
+export interface TenseExample {
+  /** Which row of the table it is for. */
+  row: string;
+  ar: string;
+  lat?: string;
+  en: string;
+  /** Which of the ways the table says the verb's English this one uses —
+      *writes / is writing* — where it is not the first. */
+  alt?: number;
+  /** The column it was written for. */
+  as?: string;
+}
+
+/**
  * A card, as the server stores it.
  *
  * The grammatical axes a language declares (number, gender, addressee, a
@@ -1235,6 +1287,9 @@ export type Card = {
    * Absent on every other card.
    */
   examples?: VerbExample[];
+  /** The examples its other tenses are practised in, up to three a tense
+      and all optional — see TenseExample. */
+  tenseExamples?: TenseExample[];
   /**
    * Which column of the verb table this card is, where it is a pronoun the
    * Pronouns screen wrote — "i", "you-m", "she". What lets a sentence's
@@ -1564,6 +1619,13 @@ export interface ExerciseState {
    * since 0.434. See carryToSentences in the trainer.
    */
   carried?: boolean;
+  /**
+   * On a tense's "See how this verb changes", and nowhere else: how many
+   * times running the tense has been answered wrong since its table was last
+   * got. At two the table comes back, and it stays at two until the table is
+   * got again (0.871) — see countSlips in tense-skills.ts.
+   */
+  slips?: number;
   updated: Millis;
 }
 

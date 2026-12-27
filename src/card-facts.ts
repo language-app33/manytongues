@@ -50,6 +50,8 @@
  */
 
 import type { Form, GrammarDim, Lang, VerbSpec } from "./types.ts";
+import { pronounWordsOf, rowCells, tenseExamplesOf, tenseSentence } from "./tense-examples.ts";
+import { skillTableOf } from "./tense-skills.ts";
 import { answersOf, shownAlternatives, splitAlternatives } from "./answers.ts";
 import { agreementOf, attachedOf, answerFields, BARE_ROW, blankAdmits, categoryLabel, endRowsOf, GRAMMAR, kindOf, LANGUAGES, lendsForm, lendsInto, tablesOf, tensedOf, verbOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
@@ -862,6 +864,22 @@ export const CARD_FACTS: FieldRule[] = [
     shown: (value) => (Array.isArray(value) ? value : [])
       .map((ex) => (ex && typeof ex === "object" ? `${str((ex as Record<string, unknown>).ar)} — ${str((ex as Record<string, unknown>).en)}` : ""))
       .filter((line) => line.replace(/[\s—]/g, "")),
+  },
+  {
+    key: "tenseExamples",
+    on: "card",
+    label: "Sentences its other tenses are practised in",
+    what: "Up to three short examples for each of a verb's other tenses — the present, the past, a command — written once and asked of every person, with the person's pronoun. Every one is optional.",
+    reader: "both",
+    /* Said for the person each was written for, as the screens say it. */
+    shown: (_value, { lang, card, cards }) => {
+      const spec = skillTableOf(lang);
+      const pronouns = pronounWordsOf(cards || []);
+      return tenseExamplesOf(card).map((ex) => {
+        const said = tenseSentence(ex, rowCells(card, ex.row, spec), spec, pronouns);
+        return `${said.ar} — ${said.en}`;
+      });
+    },
   },
   {
     key: "note",

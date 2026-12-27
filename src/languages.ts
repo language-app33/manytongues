@@ -2015,8 +2015,12 @@ export function pictureLabel(
     && others.some((o) => COUNTS.includes(String(o.number || "")) && String(o.number) !== count);
   const dim = dimsOf(lang).find((d) => d.field === "gender" && !d.retired);
   const gender = String(mine.gender || "");
+  /* A form whose gender or count nobody filled in counts as one it could
+     be mistaken for (0.873): كلب with no gender beside كلبة said nothing
+     under the picture, and a learner reported it again. */
+  const sameCount = (o: Record<string, string>) => !o.number || !count || String(o.number) === count;
   const told = !!dim && !!gender && gender !== "na" && others.some((o) =>
-    String(o.number || "") === count && !!o.gender && o.gender !== "na" && o.gender !== gender);
+    sameCount(o) && o.gender !== "na" && String(o.gender || "") !== gender);
   const PICTURED: Record<string, string> = { feminine: "female", masculine: "male" };
   const opt = dim && dim.options.find(([v]) => v === gender);
   const sex = told ? PICTURED[gender] || (opt ? opt[1] : gender) : "";
@@ -4429,6 +4433,23 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* A romanisation of an Arabic word is a different rendering of it, so
        going between the two is a real exercise. */
     translitDrilled: true,
+    /* The verb says who it is in every tense, and so does لازم نشرب; the
+       pronoun is said for weight. See dropped-pronoun.ts. */
+    dropsSubject: {
+      words: {
+        i: ["أنا"],
+        "you-m": ["إنت", "أنت", "إنته"],
+        "you-f": ["إنتي", "إنت", "أنت", "أنتي"],
+        he: ["هو", "هوه", "هوي"],
+        she: ["هي", "هيه"],
+        we: ["إحنا", "نحنا", "نحن"],
+        "you-pl": ["إنتو", "إنتوا", "أنتم"],
+        "you-pl-f": ["إنتن"],
+        they: ["هم", "همه", "هني", "هنه"],
+        "they-f": ["هن", "هنه"],
+      },
+      byMeaning: true,
+    },
     formsNote: "A form is one shape of the word, such as its plural or its feminine.",
     fontStack:
       '"Noto Naskh Arabic", "Amiri", "Scheherazade New", "Traditional Arabic", "Geeza Pro", "Al Bayan", serif',
@@ -4721,6 +4742,25 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* A romanisation of a Hebrew word is a different rendering of it, so
        going between the two is a real exercise. */
     translitDrilled: true,
+    /* Only where the verb itself says who: *I*, *we* and *you* in the past
+       and the future. The present says gender and number and not the
+       person, and *he*, *she* and *they* keep their pronoun. So never from
+       the English alone, which does not say which tense the Hebrew is in.
+       See dropped-pronoun.ts. */
+    dropsSubject: {
+      words: {
+        i: ["אני"],
+        "you-m": ["אתה"],
+        "you-f": ["את"],
+        we: ["אנחנו", "אנו"],
+        "you-pl": ["אתם"],
+        "you-pl-f": ["אתן"],
+      },
+      rows: {
+        past: ["i", "i-f", "you-m", "you-f", "we", "we-f", "you-pl", "you-pl-f"],
+        future: ["i", "i-f", "you-m", "you-f", "we", "we-f", "you-pl", "you-pl-f"],
+      },
+    },
     formsNote: "A form is one shape of the word, such as its plural or its feminine.",
     fontStack:
       '"Noto Serif Hebrew", "Noto Sans Hebrew", "Frank Ruehl CLM", "David CLM", "David", "Arial Hebrew", "Times New Roman", serif',
