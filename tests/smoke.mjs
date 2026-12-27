@@ -3407,12 +3407,14 @@ const beforeAnswer = schedules();
     !!weakBtn && /got wrong lately/.test(weakBtn.textContent || "") && !/slipping/.test(weakBtn.textContent || ""),
     weakBtn ? (weakBtn.textContent || "").replace(/\s+/g, " ") : "no button");
   /* The four choices (0.671): two side by side, then two more side by
-     side (0.681), each with its line and its icon on its name's line. */
+     side (0.681), each with its line and its icon on its name's line. The
+     quick round has a row of its own under them (0.881). */
   const choices = [...document.querySelectorAll(".at-screen.training .at-trainchoice")];
-  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side",
-    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal" &&
-      choices.every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
+  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side, then Quick round",
+    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal|Quick round" &&
+      choices.slice(0, 4).every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
       choices[0]?.parentElement !== choices[2]?.parentElement && choices[2]?.parentElement === choices[3]?.parentElement &&
+      !choices[4]?.parentElement?.classList.contains("at-trainpair") &&
       choices.every((b) => !!b.querySelector(".at-trainchoicenote")?.textContent),
     choices.map((b) => b.getAttribute("aria-label")).join("|"));
   check("each with its icon on the same line as its name",
