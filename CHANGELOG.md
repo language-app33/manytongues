@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.878 — 27 December 2026
+
+**Finished texts can be read again, and a one-minute round for speed.**
+
+For learners:
+
+- **"Read again" on Home** lists the texts and conversations you've
+  finished. No questions: the whole of it, its recordings from start to
+  end, and a tap for how it sounds and what it means. The row is there only
+  once something is finished. Songs stay under "Your songs".
+- **"Quick round" in Focused training**: hear a word you've learnt, tap what
+  it means, as many as you can in a minute. The score is against your own
+  best. It moves no reviews. It needs eight learnt words with recordings.
+
 ## 0.877 — 27 December 2026
 
 **Some words are said out loud.**

@@ -4573,7 +4573,16 @@ p.at-pathhome { cursor:default; font-weight:700; }
 
 /* The songs heard so far, on Home under Practice (0.846): a small heading
    and one row each, a tap to listen again. */
-.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); }
+.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); margin-top: var(--s3); }
 .at-homesongslabel { margin:0; font-size: var(--fs-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; color: var(--muted); }
 .at-homesong { justify-content:flex-start; text-align:start; }
+.at-hometext { flex-wrap:wrap; gap:0 10px; justify-content:space-between; }
+.at-hometext small { font-size:13px; font-weight:600; color: var(--muted); }
+.at-readall { margin:0 0 12px; }
+/* The quick round (0.878). */
+.at-quick { display:flex; flex-direction:column; gap: var(--s4); text-align:center; padding-top: var(--s4); }
+.at-quicksay { margin:0; font-size:17px; line-height:1.4; }
+.at-quickbest { margin:0; font-size:15px; font-weight:700; color: var(--muted); }
+.at-quicktime { margin:0; font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+.at-quick .at-reply.en { font-size:18px; padding-block:14px; }
 .at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }

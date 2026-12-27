@@ -17,7 +17,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SCREEN_ELEMENTS } from "../src/screen-elements.ts";
 
-const source = readFileSync(new URL("../src/ArabicTrainer.tsx", import.meta.url), "utf8");
+const source = ["ArabicTrainer.tsx", "quick-round-screen.tsx"]
+  .map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))
+  .join("\n");
 
 const inCode = new Set([
   ...[...source.matchAll(/data-el="([a-z-]+)"/g)].map((m) => m[1]),

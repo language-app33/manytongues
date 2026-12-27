@@ -425,6 +425,8 @@ import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
+import { QUICK_WORDS, quickPool } from "./quick-round.ts";
+import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
@@ -11652,6 +11654,129 @@ function SongScreen({ card, settings, onBack }: { card: Item; settings: Settings
   );
 }
 
+/*
+ * The texts and conversations a learner has finished (0.878, the owner's
+ * 5a), to read again from Home: every line of one cleared, once. Cleared
+ * and since slipped still counts, by its passes, so one does not come and
+ * go from Home with a single bad answer. A text with a song is under Your
+ * songs already. The one practised most recently comes first.
+ */
+export function textsFinished(items: Item[], settings: Settings): Item[] {
+  const done = (unit: Form, lang: Lang): boolean => {
+    if (!isAsked(unit)) return true;
+    const types = availableTypes(unit, lang);
+    const st = statesOf(unit);
+    return !types.length || cleared(types, (t) => st[t]) || types.some((t) => ((st[t] && st[t].passes) || 0) > 0);
+  };
+  const lastOf = (it: Item) =>
+    Math.max(0, ...unitsOf(it).flatMap(({ unit }) => Object.values(statesOf(unit)).map((s) => (s as ExerciseState).updated || 0)));
+  return items
+    .filter((it) => {
+      if (!isDialog(it) || songOf(it) || sceneUnmet(it, settings)) return false;
+      const lang = langOf(settingsFor(settings, it));
+      return linesOf(it).length > 0 && linesOf(it).every((l) => done(l, lang)) && (isText(it) || done(leadOf(it), lang));
+    })
+    .map((it) => ({ it, last: lastOf(it) }))
+    .sort((a, b) => b.last - a.last)
+    .map(({ it }) => it);
+}
+
+/* What a finished text is, under its name. */
+const readAgainNote = (it: Item): string =>
+  isText(it) ? `Text · ${plural(linesOf(it).length, "sentence")}` : `Conversation · ${plural(linesOf(it).length, "line")}`;
+
+/* How many of them Home shows before "Show all". */
+const READ_AGAIN_SHOWN = 3;
+
+function ReadAgainRow({ texts, onOpen }: { texts: Item[]; onOpen: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? texts : texts.slice(0, READ_AGAIN_SHOWN);
+  return (
+    <div className="at-homesongs" data-el="home-texts">
+      <p className="at-homesongslabel">Read again</p>
+      {shown.map((t) => (
+        <Button key={t.id} variant="ghost" className="at-homesong at-hometext" data-el="home-text" onClick={() => onOpen(t.id)}>
+          <span className="at-hometextname">{asMeaning(String(leadOf(t).en || "")).trim() || (isText(t) ? "Text" : "Conversation")}</span>
+          <small>{readAgainNote(t)}</small>
+        </Button>
+      ))}
+      {texts.length > shown.length && (
+        <Button variant="ghost" size="sm" data-el="home-texts-all" onClick={() => setAll(true)}>
+          {`Show all ${texts.length}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* One of them, opened from Home (0.878): the whole of it, each line's
+   pronunciation and meaning a tap away as on its first reading, its
+   recordings, and nothing to answer. */
+function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Settings; onBack: () => void }) {
+  const lang = langOf(settingsFor(settings, card));
+  const [stages, setStages] = useState<Map<string, number>>(new Map());
+  const lines = linesOf(card);
+  /* Read from start to end: the ordinary take of each line in turn. */
+  const takes = lines
+    .map((l) => takeTurns(recsHere(l.recs || []), l.voices, voiceTurnOf(l))[0])
+    .filter(Boolean);
+  const english = englishModeFor(card.id) !== "hidden" && lines.some((l) => l.en);
+  const said = lines.some((l) => l.lat);
+  const what = isText(card) ? "the text" : "a line";
+  /* A text is one paragraph, so its recordings are the one player above it;
+     a conversation keeps each line's beside the line. */
+  const drawn = isText(card) && takes.length ? { ...card, lines: lines.map((l) => ({ ...l, recs: [] })) } : card;
+  return (
+    <Screen title={asMeaning(String(leadOf(card).en || "")).trim() || (isText(card) ? "Text" : "Conversation")} onBack={onBack}>
+      <div className="at-songscreen" data-el="text-screen">
+        {takes.length > 0 && (
+          <div className="at-readall" data-el="text-play-all">
+            <AudioPrompt recs={takes.slice(0, 1)} after={takes.slice(1).map((r) => r.id)} />
+          </div>
+        )}
+        {(said || english) && (
+          <p className="at-scenehint" data-el="text-hint">
+            {said && english ? `Tap ${what} once for how it sounds, again for what it means` : `Tap ${what} to see ${english ? "what it means" : "how it sounds"}`}
+          </p>
+        )}
+        <Scene
+          card={drawn}
+          lang={lang}
+          lines={linesOf(drawn)}
+          stages={stages}
+          onStage={(ids, stage) => setStages((was) => {
+            const next = new Map(was);
+            for (const id of ids) next.set(id, stage);
+            return next;
+          })}
+        />
+      </div>
+    </Screen>
+  );
+}
+
+/*
+ * The words a quick round can ask (0.878): Learnt, with a recording that is
+ * on this device and an English meaning its courses ask for.
+ */
+export function quickWordsOf(items: Item[], settings: Settings): HeardWord[] {
+  const out: HeardWord[] = [];
+  for (const it of items) {
+    if (isDialog(it) || it.range) continue;
+    const lang = langOf(settingsFor(settings, it));
+    if (kindOf(it, lang) !== "word") continue;
+    for (const { unit } of unitsOf(it)) {
+      if (tenseHeld(unit) || setEntryOfUnit(unit) !== undefined || !(unit.recs || []).length) continue;
+      if (!learnt(standingKeys(unit, settings), (k) => statesOf(unit)[k])) continue;
+      if (!availableTypes(unit, lang).includes(EAR_KEY) || !canHearHere(unit)) continue;
+      const en = asMeaning(splitAlternatives(String(unit.en || "")).find(Boolean) || "").trim();
+      /* A different voice each time, where there are several. */
+      if (en) out.push({ id: unit.id, en, recs: () => takeTurns(recsHere(unit.recs || []), unit.voices, Math.floor(Math.random() * 60)) });
+    }
+  }
+  return quickPool(out);
+}
+
 function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
   const said = String(given || "").split(ORDER_SEP);
   const settings = { language: lang.id } as Settings;
@@ -13613,6 +13738,9 @@ export default function ArabicTrainer() {
   const [unitOpen, setUnitOpen] = useState<{ courseId: string; deckId: string } | null>(null);
   /* A song opened from Home to listen to again (0.846). */
   const [songOpen, setSongOpen] = useState<string | null>(null);
+  const [textOpen, setTextOpen] = useState<string | null>(null);
+  /* The quick round's words, held for as long as it is open. */
+  const [quickOpen, setQuickOpen] = useState<HeardWord[] | null>(null);
   /* A unit opened by a teacher's shared link (0.848): practiced even while
      locked, on this visit to its page. */
   const [sentUnit, setSentUnit] = useState("");
@@ -15666,6 +15794,14 @@ export default function ArabicTrainer() {
   const pinnedHere = useMemo(() => savedHere.filter((s) => s.pinned), [savedHere]);
   /* The songs heard so far, to play again from Home (0.846). */
   const heardSongs = useMemo(() => songsHeard(shown, settings), [shown, settings]);
+  /* And the texts and conversations finished, to read again (0.878). */
+  const finishedTexts = useMemo(() => textsFinished(shown, settings), [shown, settings]);
+  /* The words a quick round would draw on, worked out when it could be asked for. */
+  const quickWords = useMemo(
+    () => (training ? quickWordsOf(shown, settings) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [training, shown, settings, audible],
+  );
 
   function keepSession(session: Omit<SavedSession, "id" | "created">) {
     const kept: SavedSession = {
@@ -19361,6 +19497,9 @@ export default function ArabicTrainer() {
                       ))}
                     </div>
                   )}
+                  {/* And the texts and conversations finished (0.878), the
+                      same way: no questions, only to be read again. */}
+                  {finishedTexts.length > 0 && <ReadAgainRow texts={finishedTexts} onOpen={setTextOpen} />}
                   {/* The warning that sat here — "No card here has two
                       usable exercise types" — was written for a teacher and
                       shown to learners. With nothing to practise the home
@@ -20886,6 +21025,12 @@ export default function ArabicTrainer() {
           return card ? <SongScreen card={card} settings={settings} onBack={() => setSongOpen(null)} /> : null;
         })()}
 
+        {/* A finished text or conversation, opened from Home (0.878). */}
+        {textOpen && (() => {
+          const card = shown.find((it) => it.id === textOpen);
+          return card ? <ReadAgainScreen card={card} settings={settings} onBack={() => setTextOpen(null)} /> : null;
+        })()}
+
         {/* A unit's page, opened from Home or Progress (0.617). */}
         {unitOpen && (() => {
           const line = pathLines.find((p) => p.courseId === unitOpen.courseId);
@@ -20938,6 +21083,13 @@ export default function ArabicTrainer() {
             onUnseen={() =>
               unseenCount ? beginUnseen() : flash("Nothing left behind — you've practised everything in the last few days")
             }
+            quickBest={Number(settings.quickBest) || 0}
+            quickOff={quickWords.length < QUICK_WORDS}
+            onQuick={() =>
+              quickWords.length < QUICK_WORDS
+                ? flash(`This needs ${QUICK_WORDS} learnt words with recordings. You have ${quickWords.length}.`)
+                : setQuickOpen(quickWords)
+            }
             canBuild={drillable.length > 0}
             onBuild={() => setBuilding(true)}
             prep={prepOf(settings)}
@@ -20950,6 +21102,18 @@ export default function ArabicTrainer() {
             onDeleteSaved={dropSession}
             onPinSaved={pinSession}
             onClose={() => setTraining(false)}
+          />
+        )}
+
+        {/* Over Focused training, and back to it (0.878). */}
+        {training && quickOpen && !session && (
+          <QuickRound
+            pool={quickOpen}
+            best={Number(settings.quickBest) || 0}
+            onBest={(n) => setSetting("quickBest", n)}
+            sound={sfx}
+            load={clipUrl}
+            onClose={() => setQuickOpen(null)}
           />
         )}
 
@@ -22343,13 +22507,17 @@ const TIME_CHOICES = [2, 5, 10, 15, 30];
    ------------------------------------------------------------------ */
 
 function FocusedTrainingSheet({
-  weakCount, onWeak, unseenCount, onUnseen, canBuild, onBuild, prep, onPrep, saved, items, settings, onStartSaved,
+  weakCount, onWeak, unseenCount, onUnseen, quickBest, quickOff, onQuick, canBuild, onBuild, prep, onPrep, saved, items, settings, onStartSaved,
   onEditSaved, onDeleteSaved, onPinSaved, onClose,
 }: {
   weakCount: number;
   onWeak: () => void;
   unseenCount: number;
   onUnseen: () => void;
+  /** The best quick round so far, nought before the first. */
+  quickBest: number;
+  quickOff: boolean;
+  onQuick: () => void;
   canBuild: boolean;
   onBuild: () => void;
   prep: Prep | null;
@@ -22427,6 +22595,15 @@ function FocusedTrainingSheet({
             dialog
           />
         </div>
+        {/* A minute against the clock, on Learnt words alone (0.878). */}
+        <TrainingChoice
+          title="Quick round"
+          icon="timer"
+          note="One minute: hear a word you've learnt, tap what it means."
+          status={quickBest ? `Your best: ${quickBest}` : ""}
+          off={quickOff}
+          onClick={onQuick}
+        />
         {/* The sessions kept, under a rule and a heading of their own
             (0.680). There was a Saved sessions button here, opening a
             screen that listed them with Start, Edit and Delete; once each

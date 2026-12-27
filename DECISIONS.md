@@ -12584,3 +12584,23 @@ the device, the course's English switch and "can't listen right now".
 
 "Can't speak now" lasts two hours, longer than listening's quarter of an
 hour: earphones settle that one and nothing settles this.
+
+## Finished texts are read again from Home (0.878)
+
+The owner's 5a, from the teaching review: a text was read whole once and
+then rarely again, though its words are by then known. Finished means every
+line cleared (and, for a conversation, the whole of it too). A line since
+slipped still counts by its passes, so a text does not come and go from
+Home with one bad answer. Nothing new is stored. Home shows the three last
+practised, the rest behind "Show all". A text with a song is not listed
+twice: it is under Your songs.
+
+## The quick round (0.878)
+
+The owner's 6a. Speed is trained on Learnt words alone: hurrying a word
+still being learnt trains guessing. So it moves no schedule, is in no count
+of the day, and keeps one number, the best score (`settings.quickBest`),
+on the account like any setting. A wrong tap costs the second it takes to
+read the right meaning, which is enough to make guessing slower than
+listening. Two words with one meaning are never both in it. The clock stops
+while the app is out of sight. The deal is in `src/quick-round.ts`.
