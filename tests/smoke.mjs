@@ -3633,7 +3633,13 @@ check("no console errors during the session", errors.length === 0, errors.slice(
     const open = modalRow && [...modalRow.querySelectorAll("button")]
       .find((b) => b.textContent === "Show the modal");
     click(open);
-    await sleep(60);
+    /* Drawn once in place and again at the app's root, so it is waited for
+       there: on a busy machine 60ms caught it between the two. */
+    for (let t = 0; t < 40; t++) {
+      await sleep(50);
+      const drawn = document.querySelector(".at-modalback");
+      if (drawn && !host.contains(drawn)) break;
+    }
 
     const back = document.querySelector(".at-modalback");
     check("a confirmation appears when one is asked", !!back && /A confirm modal/.test(back.textContent),
@@ -7075,8 +7081,8 @@ const openPronounTables = async () => {
     await sleep(200);
     check("a second blank says they share one progress, and one blank alone does not",
       !one && /one progress/.test(noted()), `${one || "nothing"} / ${noted() || "nothing"}`);
-    const guide = /** @type {HTMLElement | null} */ (document.querySelector('.at-notice [data-el="blanks-guide"]'));
-    if (guide) guide.click();
+    const guide = document.querySelector('.at-notice [data-el="blanks-guide"]');
+    click(guide);
     await sleep(200);
     const sheet = [...document.querySelectorAll('[role="dialog"]')].find((d) => /One progress for them all/.test(d.textContent || ""));
     check("and How blanks work opens the rest in a sheet",

@@ -1568,7 +1568,7 @@ export interface ExerciseState {
    * On a tense's "See how this verb changes", and nowhere else: how many
    * times running the tense has been answered wrong since its table was last
    * got. At two the table comes back, and it stays at two until the table is
-   * got again (0.870) — see countSlips in tense-skills.ts.
+   * got again (0.871) — see countSlips in tense-skills.ts.
    */
   slips?: number;
   updated: Millis;

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.870 — 27 December 2026
+## 0.871 — 27 December 2026
 
 **"See how this verb changes" is shown once, and comes back only when the
 tense isn't sticking.**
@@ -30,6 +30,15 @@ session as "Put each form beside its person" for a verb you know.
 To check by hand: tap "I get it" on a verb's table, then practise a few
 more sessions. The table should not return unless you get that tense wrong
 twice in a row.
+
+## 0.870 — 27 December 2026
+
+**Tapping forms in "Put each form beside its person" makes the soft tap
+sound of the matching exercises.** It sounds when you place a form, take one
+back, or choose another place, and says nothing about whether it is right.
+It follows your sound setting, and is silent on Off.
+
+To check by hand: on a phone, place and take back a few forms with sound on.
 
 ## 0.869 — 27 December 2026
 

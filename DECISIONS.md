@@ -12399,7 +12399,7 @@ only where none is written.
 the second blank. A card that makes many sentences only shows the number:
 the owner did not want a warning.
 
-## A verb's table is shown once, and again after two mistakes running (0.870)
+## A verb's table is shown once, and again after two mistakes running (0.871)
 
 The owner met "Put each form beside its person" and "See how this verb
 changes" in one session and asked whether the first should wait for the

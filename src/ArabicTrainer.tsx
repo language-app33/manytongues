@@ -5937,7 +5937,7 @@ function ladderedOnceOpen(it: Form, settings: Settings): string[] {
      word the learner can already write — see easedUnits. Said here because
      this is the list everything downstream reads, so what is dealt, what
      the progress screen shows and when the cell is done all narrow
-     together. And without a tense's table once it has been got (0.870). */
+     together. And without a tense's table once it has been got (0.871). */
   return easedTo(
     it,
     withoutGotTable(it, availableTypes(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t))),
@@ -5996,7 +5996,7 @@ function reachedTypes(it: Form, settings: Settings): string[] {
    at all — left the card in the session and the silent question in it. */
 function openTypes(it: Form, settings: Settings): string[] {
   const keys = patternFirst(it, openPastPattern(it, settings));
-  /* And the table again, for a tense gone wrong twice running (0.870).
+  /* And the table again, for a tense gone wrong twice running (0.871).
      Beside the rest rather than instead of them, so a question already in
      the session stays askable; a new session deals the table alone — see
      planOf. */
@@ -9381,7 +9381,7 @@ export const SOUNDS: Record<string, (c: AudioContext) => void> = {
     note(c, { freq: 190, to: 140, at: 0.15, dur: 0.26, type: "triangle", peak: 0.062 });
   },
   /* A tile in a matching grid picked up, put against its other half, or
-     freed. The lightest thing here, because a grid of five is ten of
+     freed, and a form put beside its person or taken back (0.870). The lightest thing here, because a grid of five is ten of
      these in a row: a soft tap that says the tile heard you, and nothing
      about whether the pair is right — the grid is only marked once it is
      checked. Triangle rather than sine so it is not lost the way a lone
@@ -12156,7 +12156,8 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
  *
  * Tap a person to choose the place, then a tile to put there; the next
  * empty place is chosen for you. Tapping a filled place takes its tile
- * back. Once checked, each place says whether it was right, and one that
+ * back. Each of those taps makes the matching grid's soft sound. Once
+ * checked, each place says whether it was right, and one that
  * was not holds the right form with what was put there crossed out beside
  * it, so the tense can be read whole and no row grows.
  *
@@ -12228,7 +12229,11 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
                     ? `${person.label}: ${text}`
                     : `${person.label}: empty`
                 }
-                onClick={() => (typeof tile === "number" ? onPlace(person.id, null) : onAt(person.id))}
+                onClick={() => {
+                  sfx("select");
+                  if (typeof tile === "number") onPlace(person.id, null);
+                  else onAt(person.id);
+                }}
               >
                 <span className="at-vplaced" lang={lang.id} dir={lang.direction} style={script}>
                   {missed ? (
@@ -12263,7 +12268,10 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
                 lang={lang.id}
                 dir={lang.direction}
                 style={script}
-                onClick={() => onPlace(at, i)}
+                onClick={() => {
+                  sfx("select");
+                  onPlace(at, i);
+                }}
               >
                 <Marked text={text} lang={lang} inChoice />
               </button>
