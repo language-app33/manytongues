@@ -18890,7 +18890,9 @@ export default function ArabicTrainer() {
          the one just got wrong. */
       const waiting = session.exercises.slice(checked ? qi + 1 : qi);
       if (done && done.again) waiting.push({ ...done.again, retry: true });
-      const left = missesLeft(waiting, 0);
+      /* A word said out loud is judged by whoever said it and counts for
+         no score, so it is not one to make up. */
+      const left = missesLeft(waiting.filter((q: Question) => q.type !== SAY_KEY), 0);
       if (left.length) setSession((s: any) => (s ? { ...s, left } : s));
       setQi(session.exercises.length); // out of time — jump to the summary
     }
