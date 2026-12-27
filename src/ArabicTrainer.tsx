@@ -427,6 +427,8 @@ import { takeTurns } from "./takes.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { QUICK_WORDS, quickPool } from "./quick-round.ts";
 import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
+import { PracticeDaysScreen } from "./practice-days-screen.tsx";
+import { forgetReminderHere, keepReminder } from "./reminder.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
@@ -13519,6 +13521,10 @@ export default function ArabicTrainer() {
     tabAccount.current = accountKey || "";
     if (accountKey) clearedHere.current = false;
   }, [accountKey]);
+  /* The practice reminder, kept to where the learner is (0.879). */
+  useEffect(() => {
+    if (accountKey) keepReminder();
+  }, [accountKey]);
   const accountSync = account && account.syncToken;
   const accountHandle = account && account.handle;
   /* A sign-in link opened on a device that is signed in (0.638). The same
@@ -14756,6 +14762,8 @@ export default function ArabicTrainer() {
        hearing the empty document while the old account was still on the
        device merged its own copy back in and wrote it (0.779). */
     API.clearAccount();
+    /* And no reminder for the next person (0.879). */
+    forgetReminderHere();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
       syncTimer.current = null;
@@ -26303,6 +26311,7 @@ function AppPreferences({ settings, setSetting, media }: {
   /** Recordings and pictures on this device, drawn under the sounds. */
   media?: React.ReactNode;
 }) {
+  const [daysOpen, setDaysOpen] = useState(false);
   const appearance = (
     <div className="at-formblock">
       <div className="at-formhead">
@@ -26395,6 +26404,13 @@ function AppPreferences({ settings, setSetting, media }: {
             value={settings.sayAloud === false ? "off" : "on"}
             onChange={(v) => setSetting("sayAloud", v === "on")}
           />
+        </FormField>
+        <FormField
+          label="Practice days"
+          lede="Choose the days you'll practise and get one quiet reminder. Off unless you set it."
+        >
+          <Button variant="ghost" size="sm" onClick={() => setDaysOpen(true)}>Choose your days</Button>
+          {daysOpen && <PracticeDaysScreen onClose={() => setDaysOpen(false)} />}
         </FormField>
         {media}
       </div>

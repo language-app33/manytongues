@@ -2249,7 +2249,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 .at-newwordbody .at-arabic { margin:0; }
 .at-newworden { margin:0; font-size:19px; font-weight:700; color: var(--text); }
 .at-newwordbody .at-hint { margin:6px 0 0; }
-.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-md, 12px); margin-top:8px; object-fit:contain; }
+.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-sm); margin-top:8px; object-fit:contain; }
 .at-latin { font-family: var(--ui); font-size:calc(19px * var(--lscale, 1)); font-weight:600; color: var(--muted); margin:8px 0; word-break:break-word; }
 /* A hint is the same kind of thing whichever field it comes from — a look
    at part of the answer before committing — so it is set at one size. Left
@@ -4586,3 +4586,11 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-quicktime { margin:0; font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
 .at-quick .at-reply.en { font-size:18px; padding-block:14px; }
 .at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }
+
+/* Practice days (0.879): the seven days in one row, and the notification
+   as it will read. */
+.at-daypick { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+.at-daybtn { min-height:44px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-soft); font:inherit; font-weight:800; cursor:pointer; }
+.at-daybtn.on { border-color: var(--jade); background: var(--jade-bg); color: var(--text); }
+.at-daybtn:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+.at-reminderlook { display:flex; flex-direction:column; gap:2px; margin:0; padding:12px 14px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size:15px; line-height:1.4; }

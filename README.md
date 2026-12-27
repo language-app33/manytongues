@@ -344,6 +344,13 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   meaning, then the recording, and the learner judges. It moves no
   schedule and is on no card's ladder. See `src/say-aloud.ts`.
 
+- **A learner can choose practice days and get one quiet reminder** (since
+  0.879). Web push with nothing in it: the server knows when and wakes the
+  service worker, which shows words left on the device. It signs with a key
+  pair it makes for itself under `DATA_DIR/reminders`, so there is nothing
+  to configure. See `server/reminders.js`, `src/reminder.ts` and
+  `public/reminder-sw.js`.
+
 - **Finished texts are on Home, and Focused training has a quick round**
   (since 0.878). Both ask nothing of the schedule. See `textsFinished` and
   `src/quick-round.ts`.

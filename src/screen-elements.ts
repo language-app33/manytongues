@@ -205,6 +205,8 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["text-screen", "A finished text or conversation opened from Home (0.878), whole, with nothing to answer.", ""],
     ["text-play-all", "Plays it from start to end, where its lines have recordings.", ""],
     ["text-hint", "What a tap on it shows.", "Tap the text once for how it sounds, again for what it means"],
+    ["practice-days", "Settings, Practice days (0.879): the days the learner means to practise, as seven buttons.", ""],
+    ["reminder-words", "The notification as it will read, on the Practice days screen.", "After morning coffee: time for a little practice."],
     ["quick-round", "The quick round (0.878): a minute of hearing Learnt words and tapping what they mean.", ""],
     ["quick-intro", "What the round is, before it starts.", ""],
     ["quick-start", "Starts it, and starts it again at the end.", "Start"],

@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.879 — 27 December 2026
+
+**Learners can choose their practice days and get one quiet reminder.**
+
+For learners:
+
+- **Settings, "Practice days"**: pick the days, a time, and what practice
+  follows ("morning coffee"). On those days, one silent notification says
+  "After morning coffee: time for a little practice."
+- **Off unless you set it.** None comes on a day you've already practised,
+  and nothing is said about a day missed. There are no streaks.
+- It shows on one device, the one it was last saved on, and follows you to
+  another time zone. Signing out stops it.
+- **On an iPhone or iPad it works only once the app is on the home screen**,
+  and the screen says how to do that.
+
 ## 0.878 — 27 December 2026
 
 **Finished texts can be read again, and a one-minute round for speed.**

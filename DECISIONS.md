@@ -12604,3 +12604,30 @@ on the account like any setting. A wrong tap costs the second it takes to
 read the right meaning, which is enough to make guessing slower than
 listening. Two words with one meaning are never both in it. The clock stops
 while the app is out of sight. The deal is in `src/quick-round.ts`.
+
+## Practice days, and one quiet reminder (0.879)
+
+The owner's 9a, from the teaching review: of the ways to keep people
+practising, the best supported is a plan the learner makes, tied to
+something they already do. So the learner names days, a time and what it
+follows, and hears it back in their own words. No streak and no count of
+days kept, because the plan is theirs and missing one is not a failing.
+
+**The push carries nothing.** It wakes the service worker, which shows words
+left on the device when the reminder was saved. Nothing about anybody passes
+through Apple's or Google's servers, and there is no payload to encrypt, so
+the server still has no dependency. The price is that the notification
+cannot say how many words are waiting (the mock-up said "12 words are
+ready"): that is worked out on the device, not on the server.
+
+The server makes its own key pair the first time and keeps it with the
+data. Replacing it would silence every reminder already set.
+
+The server calls only the addresses of the browsers' own push services: it
+is given the address by whoever saves, and would otherwise call anywhere.
+
+One device each. A late one goes for half an hour (a restart, a service
+that was down) and not after. A device that is gone answers so, and is
+forgotten. "Already practised" is the moment the app already tells the
+server for the teacher's list, so practice done offline is not known, and a
+reminder may come that day.

@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SCREEN_ELEMENTS } from "../src/screen-elements.ts";
 
-const source = ["ArabicTrainer.tsx", "quick-round-screen.tsx"]
+const source = ["ArabicTrainer.tsx", "quick-round-screen.tsx", "practice-days-screen.tsx"]
   .map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))
   .join("\n");
 

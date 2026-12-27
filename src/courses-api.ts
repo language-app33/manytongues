@@ -330,6 +330,15 @@ export const rename = (displayName: string) => call("rename", { body: { displayN
    else — what was practiced and how it went are in the device's own
    document, which never passes through here. */
 export const practiced = (orgs?: string[]) => call("practiced", { body: orgs ? { orgs } : {} });
+/* ---- the practice reminder (0.879) ---- */
+export const reminder = (): Promise<{
+  publicKey: string;
+  reminder: { days: number[]; time: string; after: string; endpoint: string } | null;
+}> => call("reminder");
+export const reminderSave = (r: { days: number[]; time: string; after: string; tz: string; endpoint: string }) =>
+  call("reminder-save", { body: r });
+export const reminderMove = (r: { was: string; endpoint: string; tz: string }) => call("reminder-move", { body: r });
+export const reminderDrop = () => call("reminder-drop", { body: {} });
 export const claimAdmin = (adminKey: string) => call("claim-admin", { body: { adminKey } });
 
 /* ---- flags ----
@@ -820,6 +829,9 @@ export function explain(err: unknown): string {
       "bad-flag": "That isn't a kind of problem this app reports.",
       "note-required": "Say what went wrong and it can be looked into.",
       "name-required": "A name is needed.",
+      "bad-reminder": "This browser's reminders can't be used here.",
+      "reminder-refused": "Notifications weren't allowed, so there is no reminder. You can allow them in your phone's or browser's settings.",
+      "reminder-unready": "This browser couldn't set the reminder up. Close the app, open it again, and try once more.",
       "title-required": "A title is needed.",
       "too-large": "That is too big to store.",
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",

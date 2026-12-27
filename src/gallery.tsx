@@ -274,6 +274,7 @@ const PLACES: Record<string, [string, string]> = {
   SongScreen: [LEARN, "A song the learner has heard, to listen to again with each line's meaning · Home, under Your songs"],
   ReadAgainRow: [LEARN, "Home · Read again, the texts and conversations finished"],
   ReadAgainScreen: [LEARN, "A finished text or conversation, to read again · Home, under Read again"],
+  PracticeDaysScreen: [LEARN, "Settings · Practice days, and the one quiet reminder"],
   QuickRound: [LEARN, "Focused training · Quick round: a minute of hearing learnt words"],
   SongField: [TEACH, "A text's song, to add, hear, replace or remove · Add cards, A text, and the text's editor"],
   TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],
