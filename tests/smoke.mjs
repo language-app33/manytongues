@@ -7065,6 +7065,28 @@ const openPronounTables = async () => {
     tabNames().join("|") === "Basic|Content|Blanks|Exercises" &&
       panelOf(headedBlock(/^Blanks other cards fill$/)) === "sentences",
     `${tabNames().join("|")} · blanks on ${panelOf(headedBlock(/^Blanks other cards fill$/)) || "none"}`);
+  /* What two blanks do to a card, said where the second is put (0.869). */
+  {
+    const noted = () => [...document.querySelectorAll(".at-notice")].map((n) => n.textContent || "").find((t) => /2 blanks/.test(t)) || "";
+    typeInto(fieldNamed(/^English$/), "{{friend}} is here");
+    await sleep(200);
+    const one = noted();
+    typeInto(fieldNamed(/^English$/), "{{friend}} is {{quality}}");
+    await sleep(200);
+    check("a second blank says they share one progress, and one blank alone does not",
+      !one && /one progress/.test(noted()), `${one || "nothing"} / ${noted() || "nothing"}`);
+    const guide = document.querySelector('.at-notice [data-el="blanks-guide"]');
+    if (guide) guide.click();
+    await sleep(200);
+    const sheet = [...document.querySelectorAll('[role="dialog"]')].find((d) => /One progress for them all/.test(d.textContent || ""));
+    check("and How blanks work opens the rest in a sheet",
+      !!sheet && /About 6 is a good size/.test(sheet.textContent || ""), sheet ? "open" : "(no sheet)");
+    const shut = sheet && [...sheet.querySelectorAll("button")].find((b) => /close/i.test(b.getAttribute("aria-label") || b.textContent || ""));
+    if (shut) shut.click();
+    await sleep(300);
+    check("and closing it leaves the sentence as it was",
+      ![...document.querySelectorAll('[role="dialog"]')].some((d) => /One progress for them all/.test(d.textContent || "")) && !!noted());
+  }
   typeInto(fieldNamed(/^Arabic$/i), "ismi");
   await sleep(80);
   typeInto(fieldNamed(/^English$/), "My name is {{friend}}");

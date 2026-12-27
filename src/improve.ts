@@ -26,7 +26,7 @@
 import type { Lang } from "./types.ts";
 import { formsOf, leadOf, wordOf } from "./cards.ts";
 import { answersOf } from "./answers.ts";
-import { answerFields, categoriesOf, dimsFor, kindOf, splitForms, supportsContext } from "./languages.ts";
+import { agreementOf, answerFields, categoriesOf, dimsFor, kindOf, splitForms, supportsContext } from "./languages.ts";
 import { isDialog, isText, linesOf, pickedFrom, withPickedLines } from "./dialogs.ts";
 import { isAsked } from "./scheduler.ts";
 import { fillNames, fillsOf, isSentence, MAX_FILLS, RESERVED_READINGS, slotName, slotsIn, slotsOf, WORD_SLOT, cardRef } from "./variables.ts";
@@ -177,6 +177,11 @@ const CHECK_NAMES: Record<string, string> = {
   repeats: "No word is on two cards", long: "No sentence is too long", scene: "Has a conversation or a text",
 };
 
+/** How many sentences one card with blanks is asked to make, and at most
+    (0.869, 20a): a student meets about four before the card is learnt. */
+export const BLANK_MAKES = 6;
+export const BLANK_MOST = 12;
+
 /** What the LLM is given. */
 export function improveText(ctx: ImproveContext, quality: Quality, note = "", ask: Ask = FIRST_ASK): string {
   const { lang, held, own, known, module } = ctx;
@@ -240,6 +245,9 @@ export function improveText(ctx: ImproveContext, quality: Quality, note = "", as
     for (const [word, ids] of ready) score.push(`- ${codeOf(word)}: ${ids.slice(0, 8).map(codeOf).join(", ")}`);
   }
 
+  /* The kinds of word whose card holds a form for what they stand beside. */
+  const agreeing = categoriesOf(lang).filter((c) => agreementOf(lang, c.id)).map((c) => `a word of kind ${c.id}`);
+  const nounGender = dimsFor(lang, "noun").some((d) => d.field === "gender");
   const rules = [
     `This module is about: ${q(topic)}. It is small and focused on purpose. Keeping it on that topic matters more than the score: never add a card that isn't about it, even one that would win points.`,
     `Within that, raise the score. ${ask.cards === null ? "Add only the cards the score needs" : `Add ${ask.cards} cards at most in this answer, counting every \`word\`, \`sentence\`, \`conversation\`, \`text\` and \`add\` line. The teacher can ask again for more`}. Put the ones worth most points first, each word just before the first card that uses it. Fewer cards are better than weak ones. \`link\`, \`change\` and \`remove\` lines aren't counted.`,
@@ -253,7 +261,13 @@ export function improveText(ctx: ImproveContext, quality: Quality, note = "", as
     `Keep every sentence to ${longSentenceOf(lang)} words or fewer, and natural in ${lang.name} exactly: not another dialect, and not a more formal version of the language. No filler, and no near copies of one sentence.`,
     `If the module has no conversation or text, write one from its words, ${MAX_LINES} lines at most.`,
     `Give every card its meaning in English and its ${say}, spelled the way the teacher's cards spell them.`,
-    "A sentence with a blank suits a pattern several words fit. List only words that read correctly in it, and write out every sentence it should make: the teacher approves each one, and those you did not write are left out.",
+    `Prefer sentences with blanks: one card then practises many words, so the module stays small. Use two blanks where a pattern allows it ("{{food}} is {{quality}}"), one where it doesn't, never more than two. Each card should make about ${BLANK_MAKES} sentences and never more than ${BLANK_MOST}: 3 words in one blank and 2 in the other, not 8 and 5. For more words, write another card with a different pattern, so that a word is met in different ways.`,
+    "In a blank, list only words that make a natural sentence with every word of the other blank. Write out every sentence the card should make: the teacher approves each one, and those you did not write are left out.",
+    "A blank's name is a group its words belong to, shared by every card: all the words of that name fill every blank of that name. So use a new name whenever the set of words differs.",
+    ...(agreeing.length ? [
+      `Agreement is done for you: ${agreeing.join(", ")} in a blank takes the form its card has for the word in the other blank. Name the card once, and write the form that agrees in \`makes\`. It works only if the noun's gender is written on its card and the other card has that form; where one is missing, use that word in an ordinary sentence instead.${nounGender ? " If a noun here has no gender after its meaning, suggest it with a `change` line." : ""}`,
+    ] : []),
+    "Don't write only blanks: add an ordinary sentence or two for words that fit no blank, and for variety.",
     "Never make a second card for a word that has one with the same meaning.",
     "Do not make verb cards: a verb needs a whole table, which the teacher writes. Use the verbs that are here.",
     "Link a sentence only to cards whose word is really in it.",
@@ -271,11 +285,12 @@ export function improveText(ctx: ImproveContext, quality: Quality, note = "", as
     `{"do":"add","card":"c555555","words":["c222222"]}`,
     ...(newWords ? [`{"do":"word","id":"n1","text":"…","say":"…","meaning":"…","kind":"noun"}`] : []),
     `{"do":"sentence","id":"n2","text":"…","say":"…","meaning":"…","words":["c222222","${n1}"]}`,
-    `{"do":"sentence","id":"n3","text":"… {{drink}}","say":"… {{drink}}","meaning":"I want {{drink}}","words":["c333333"],"blanks":{"drink":["c222222","${n1}"]},"makes":["…","…"]}`,
+    `{"do":"sentence","id":"n3","text":"{{food}} {{quality}}","say":"{{food}} {{quality}}","meaning":"{{food}} is {{quality}}","words":[],"blanks":{"food":["c222222","c333333","${n1}"],"quality":["c444444","c555555"]},"makes":["…","…","…","…","…","…"]}`,
     `{"do":"conversation","id":"n4","title":"…","speakers":["…","…"],"lines":[{"who":1,"text":"…","say":"…","meaning":"…","words":["${n1}"]},{"who":2,"sentence":"n2"}]}`,
     `{"do":"text","id":"n5","title":"…","lines":[{"text":"…","say":"…","meaning":"…","words":["${n1}"]}]}`,
     `{"do":"change","card":"c111111","text":"…","say":"…","meaning":"…","words":["c222222"],"why":"…"}`,
     `{"do":"change","card":"c222222","form":2,"say":"…","why":"the pronunciation was missing"}`,
+    ...(nounGender ? [`{"do":"change","card":"c222222","gender":"feminine","why":"its gender was missing"}`] : []),
     `{"do":"remove","card":"c888888","why":"…"}`,
   ];
 
@@ -305,7 +320,7 @@ export function improveText(ctx: ImproveContext, quality: Quality, note = "", as
     ...(newWords ? [`- ${kindsLine} A noun may also say ${nounDims.length ? nounDims.map((d) => `"${d.field}" (${d.options.map((o) => o[0]).filter((v) => v !== "na").join(", ")})`).join(", ") : "nothing more"}.`] : []),
     "- `blanks` names, for each {{blank}}, the word cards that may fill it. The blank's name is a short English word, small letters. If a group listed on the cards already fits, use its name. The blank must be in `text`, `say` and `meaning`.",
     "- `makes` is every sentence the blank should make, written out in full.",
-    "- `change` rewords a sentence the teacher already has, or fills in a missing pronunciation or meaning. Leave out what stays the same. Use `form` or `line` for a card with several. Only change what wins points.",
+    "- `change` rewords a sentence the teacher already has, or fills in a missing pronunciation, meaning or gender. Leave out what stays the same. Use `form` or `line` for a card with several. Only change what wins points.",
     "- `remove` takes a card out of this module. It is not deleted.",
     "",
     "## The score",
@@ -411,7 +426,7 @@ export interface Entry {
   words: string[];
   /** For a change: what it says now, and what it would say. */
   was?: { ar: string; lat: string; en: string };
-  now?: { ar: string; lat: string; en: string };
+  now?: { ar: string; lat: string; en: string; gender?: string };
   why?: string;
   /** Whether a recording is of words that would change. */
   losesRecording?: boolean;
@@ -679,10 +694,15 @@ export function planFrom(items: Held[], ctx: ImproveContext, edits: Edits = {}):
     const part = (line !== undefined ? (linesOf(card) as Held[])[line] : (formsOf(card) as Held[])[form as number]) as Held | undefined;
     if (!part) return void problems.push(`${name}: a change named a form it doesn't have, so it was left out.`);
     if (line !== undefined && pickedFrom(part)) return byHand("that line is a sentence card of its own");
-    if (answersOf(part, answerFields()).length > 1) return byHand("it accepts several answers");
+    /* A noun's gender, only where nobody has written one (0.869). */
+    const genders = line === undefined && !part.gender && isWord(card) ? dimsFor(lang, String(card.category || "")).find((d) => d.field === "gender") : undefined;
+    const gender = genders && genders.options.map((o) => o[0]).find((v) => v !== "na" && v === String(x.gender || "").trim().toLowerCase());
     const was = { ar: squeeze(part.ar), lat: squeeze(part.lat), en: squeeze(part.en) };
-    const now = { ar: field(x.text) || was.ar, lat: field(x.say) || was.lat, en: field(x.meaning) || was.en };
-    if (now.ar === was.ar && now.lat === was.lat && now.en === was.en) return;
+    const now: NonNullable<Entry["now"]> = { ar: field(x.text) || was.ar, lat: field(x.say) || was.lat, en: field(x.meaning) || was.en };
+    const sameWords = now.ar === was.ar && now.lat === was.lat && now.en === was.en;
+    if (sameWords && !gender) return;
+    if (!sameWords && answersOf(part, answerFields()).length > 1) return byHand("it accepts several answers");
+    if (gender) now.gender = gender;
     if (now.ar !== was.ar) {
       if (line === undefined && isWord(card)) return byHand("the LLM would change the word itself");
       if (slotsIn(was.ar).length || slotsIn(now.ar).length) return byHand("it has a blank");
@@ -915,7 +935,9 @@ export function resultOf(plan: Plan, ticked: Set<string>, ctx: ImproveContext): 
          is of the words that were there. */
       const { answers, voices, ...rest } = part;
       if (!reworded) {
-        const kept = Array.isArray(answers) && answers.length === 1 ? { answers: [{ ...answers[0], lat: e.now!.lat }] } : {};
+        const one = Array.isArray(answers) && answers.length === 1;
+        /* Several answers are only here for a gender: they stay. */
+        const kept = one ? { answers: [{ ...answers[0], lat: e.now!.lat }] } : Array.isArray(answers) && answers.length ? { answers } : {};
         return { ...rest, ...(voices ? { voices } : {}), ...kept, ...e.now };
       }
       return { ...rest, ...e.now, clips: [], slowClips: [], ...(part.recs ? { recs: [] } : {}) };

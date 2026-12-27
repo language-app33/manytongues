@@ -12373,3 +12373,28 @@ from a file on the branch, because beta is merged into main and the band
 would go with it. A build anywhere else gets the plain icon. On Android the
 word sits inside the circle a phone may crop to. The browser tab's icon and
 the app's name are the same in both.
+
+## Every blank changes each time, and Improve asks for two (0.869)
+
+A card with blanks has one progress and is learnt after about four right
+answers. Walked as an odometer, those four held one word in the second
+blank, so a card with two blanks was learnt on a quarter of what it was
+for. `valuesForTurn` now moves every blank each turn. The walk has to stay
+a permutation of all the combinations, the same for the same count:
+`speakerTurn` changes who speaks after a full round, and the teacher's list
+is read off the same walk. Moving all the blanks together repeats early
+when their lengths share a factor, so the later one is pushed on by one
+each time they come back to where they began. A count part-way round now
+names another combination, so one may be met twice before the round ends;
+converting the counts was not worth that.
+
+**Improve asks for two blanks, then one, then none** (the owner's 20a). In
+a trial with eight words, three such cards gave as good a score as twelve
+plain sentences. About six sentences a card, since four are met before it
+is learnt. What agrees is listed once and written agreed in `makes`; a noun
+with no gender makes no sentence there, so its gender can be suggested,
+only where none is written.
+
+**The editor says it, and does not warn** (21a, 22b). The line appears with
+the second blank. A card that makes many sentences only shows the number:
+the owner did not want a warning.

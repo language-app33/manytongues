@@ -372,6 +372,7 @@ function ImproveCheck({ check, ctx, earlier, before, onKeep, onSave, onDone, onB
         {f.title ? <div className="at-improvelines">{linesShown(e)}</div> : (
           <div className="at-improveface">{e.was ? <small>It would say</small> : null}{say(f.ar)}<i>{f.lat}</i><b>{f.en}</b></div>
         )}
+        {e.now && e.now.gender ? <Help>Its gender would be {e.now.gender}.</Help> : null}
         {e.why ? <Help>{e.why}</Help> : null}
         {e.unsure ? <Notice kind="warn">The LLM isn&rsquo;t sure of this one.</Notice> : null}
         {e.losesRecording ? <Notice kind="warn">Its recording will be taken off, since the words change.</Notice> : null}

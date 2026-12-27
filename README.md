@@ -692,6 +692,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   cell in turn as it always did, and so does one in a language whose
   table has one column.
 
+  **Every blank changes each time (0.869).** `valuesForTurn` in
+  `src/variables.ts` moves all of a sentence's blanks on each right answer,
+  and still reaches every combination before repeating one. The editor
+  tells a teacher what several blanks do to a card, in one line and a sheet
+  (`BlanksGuide`).
+
   **And a blank can be told which other blank it agrees with.** The first
   other blank is right for "{{noun}} {{adjective}}" and wrong for
   Palestinian Arabic's عطشان، بدي مي, which drops the pronoun: there the
@@ -1239,7 +1245,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   the list to be accepted, edited or rejected, and only what is accepted is
   saved, for review or published (0.860). The teacher says what the module is
   about and how many words and cards may come in; what is over is set apart,
-  and cards off the topic can be suggested for taking out (0.865). `src/improve.ts`, `src/improve-screen.tsx`; tests:
+  and cards off the topic can be suggested for taking out (0.865). It asks
+  for sentences with two blanks first, about six sentences a card (0.869). `src/improve.ts`, `src/improve-screen.tsx`; tests:
   `tests/improve.test.mjs`; why: DECISIONS.md, "Improve, behind a hold on
   the Quality tab (0.857)". The App admin can switch it off for a space
   (0.858), under the space's Features.

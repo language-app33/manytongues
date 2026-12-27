@@ -1510,14 +1510,21 @@ export function valueOf(card: WithSlots | null | undefined, fields: string[] = [
   };
 }
 
+/** The greatest number both divide by. */
+const commonOf = (a: number, b: number): number => (b ? commonOf(b, a % b) : a);
+
 /*
  * Which value each slot takes, this time round.
  *
- * An odometer rather than one index shared by every slot: with two slots of
- * three values each, sharing an index would only ever show three of the
- * nine sentences the card can make. The first slot turns every time, the
- * second every time the first comes round, and every combination is reached
- * before any is repeated.
+ * Every slot moves each time (0.869): the first four sentences of a card
+ * with four foods and three describing words change both. As an odometer,
+ * where the second moved only once the first had come round, a student met
+ * all four foods with one describing word, and learnt the card on those.
+ *
+ * One index shared by every slot is not enough: with two slots of three
+ * values it shows three of the nine sentences. So each time the slots have
+ * all come back to where they began together, the later one is pushed on by
+ * one, and every combination is still reached before any is repeated.
  *
  * Nothing is drawn. `turn` is a count the caller keeps — how often this
  * exercise has been answered right, in the app — so the same count is the
@@ -1533,14 +1540,17 @@ export function valuesForTurn(
 ): Record<string, Value> | null {
   const at = Math.abs(Math.round(Number(turn) || 0));
   const out: Record<string, Value> = {};
-  let rolled = at;
+  /* How many combinations the slots before this one make. */
+  let before = 1;
   for (const slot of slots) {
     /* A number blank over several stretches takes them in turn — see
        mixed. */
     const list = mixed(slot, (have && have[slot]) || []);
     if (!list.length) return null;
-    out[slot] = list[rolled % list.length];
-    rolled = Math.floor(rolled / list.length);
+    const turned = at % (before * list.length);
+    const together = (before * list.length) / commonOf(before, list.length);
+    out[slot] = list[(turned + Math.floor(turned / together)) % list.length];
+    before *= list.length;
   }
   return out;
 }
