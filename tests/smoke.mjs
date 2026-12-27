@@ -16027,6 +16027,42 @@ const openPronounTables = async () => {
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
   }
+  /* The list ordered by the score its tiles show (0.874): highest or
+     lowest first, and a module with no score last either way. */
+  {
+    const press = (/** @type {RegExp} */ re, /** @type {string} */ within) =>
+      click([...document.querySelectorAll(`.at-sortsheet ${within}`)].find((b) => re.test((b.textContent || "").trim())) || null);
+    const orderBtn = () => [...document.querySelectorAll(".at-listline .at-sortbtn")].pop() || null;
+    const shownScores = () => [...document.querySelectorAll(".at-deckcard")].map((t) => {
+      const said = /score: (\d+)/.exec((t.querySelector('[data-el="module-score"]') || {}).textContent || "");
+      return said ? Number(said[1]) : null;
+    });
+    const inOrder = (/** @type {(number | null)[]} */ got, /** @type {number} */ dir) => {
+      const scored = /** @type {number[]} */ (got.filter((n) => n !== null));
+      return scored.length > 0 && scored.length < got.length &&
+        got.slice(0, scored.length).every((n) => n !== null) &&
+        scored.every((n, i) => !i || (n - scored[i - 1]) * dir >= 0);
+    };
+    const sortBy = async (/** @type {RegExp} */ what, /** @type {RegExp} */ way) => {
+      click(orderBtn());
+      await sleep(150);
+      press(what, ".at-tickrow");
+      await sleep(50);
+      press(way, ".at-seg");
+      await sleep(50);
+      press(/^Apply$/, "button");
+      await sleep(300);
+    };
+    await sortBy(/^Quality score$/, /^Highest first$/);
+    check("modules sort by quality score, highest first, those with no score last",
+      ((orderBtn() || {}).textContent || "").trim() === "Highest quality" && inOrder(shownScores(), -1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Quality score$/, /^Lowest first$/);
+    check("and lowest first, those with no score still last",
+      ((orderBtn() || {}).textContent || "").trim() === "Lowest quality" && inOrder(shownScores(), 1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Added$/, /^Oldest first$/);
+  }
   /* Material's line over the list shows only under five items (0.740):
      here there are five modules, so it is gone. */
   check("with five modules, Material's line of explanation is gone",
