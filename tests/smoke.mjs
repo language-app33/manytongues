@@ -14972,7 +14972,7 @@ const openPronounTables = async () => {
    Five words written with their harakat. New, a word is asked with them
    on: its meaning is still being learnt. Once that is done the same word
    is shown bare — on the prompt, the options and the tiles — and "Show
-   the harakat" puts them back on the options, at the cost of a near miss.
+   the harakat" puts them back on the options, free while it is learnt.
    On their own document, at the end, like the walks above. */
 {
   const before = errors.length;
@@ -15006,7 +15006,7 @@ const openPronounTables = async () => {
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, tip: false, tapped: false, tappedShows: false,
-      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, nearMiss: false, nearVerdict: "",
+      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, lookedAndRight: false, nearVerdict: "", freeSaid: "",
       afterMarked: false, tilesBare: false, asked: /** @type {string[]} */ ([]),
       gridHintTried: false, gridNoReveal: false, gridHintShows: false, gridHintHides: false,
     };
@@ -15042,9 +15042,10 @@ const openPronounTables = async () => {
         const ask = text(promptEl).toLowerCase();
         const want = (words.find((w) => new RegExp(`\\b${w[1]}\\b`).test(ask)) || [""])[0];
         met.asked.push(ask);
-        if (reveal && want && !met.nearMiss) {
+        if (reveal && want && !met.lookedAndRight) {
           click(reveal);
           await sleep(60);
+          met.freeSaid = text(host.querySelector('[data-el="question-marks-free"]'));
           met.revealed = HARAKA.test(text(host.querySelector('[data-el="answer-choices"]')));
           const unmark = (/** @type {string} */ t) => t.replace(/[\u064B-\u0652]/g, "");
           const right = [...host.querySelectorAll('[data-el="answer-choices"] button')].find((b) => unmark(text(b)) === unmark(want));
@@ -15053,7 +15054,7 @@ const openPronounTables = async () => {
           click(host.querySelector('[data-el="check-button"]'));
           await sleep(250);
           met.nearVerdict = text(host.querySelector('[data-el="verdict-marks-lent"]'));
-          met.nearMiss = !!met.nearVerdict;
+          met.lookedAndRight = true;
         } else {
           click(choices.querySelector("button"));
         }
@@ -15122,8 +15123,9 @@ const openPronounTables = async () => {
     known.choiceSets > 0 && known.choicesBare > 0, JSON.stringify(known));
   check("with the hint button, which puts them back on every option",
     known.revealButton && known.revealed, JSON.stringify(known));
-  check("which makes a right answer a near miss, and says so",
-    known.nearMiss && /near miss/.test(known.nearVerdict), JSON.stringify(known));
+  /* Free until the word is Cleared (0.876), which none of these is. */
+  check("which costs nothing while the word is being learnt, and says so",
+    known.lookedAndRight && !known.nearVerdict && /free while you're learning this word/.test(known.freeSaid), JSON.stringify(known));
   check("a bare matching grid puts its harakat back from the hint button, and away again",
     known.gridHintTried && known.gridNoReveal && known.gridHintShows && known.gridHintHides, JSON.stringify(known));
   if (known.promptsBare > 0) {

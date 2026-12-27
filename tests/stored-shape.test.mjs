@@ -78,7 +78,7 @@ test("D3: the learner's settings are read by the names they were, and the retire
     for (const m of readFileSync(file, "utf8").matchAll(/\bsettings\??\.([a-zA-Z_]+)/g)) names.add(m[1]);
   }
   assert.deepEqual([...names].sort(), [
-    "foldFinals", "ignoreHamza", "keyboard", "kinds", "langsOff", "language", "niqqud", "pathReached",
+    "foldFinals", "hearAfter", "ignoreHamza", "keyboard", "kinds", "langsOff", "language", "niqqud", "pathReached",
     "savedSessions", "sounds", "tashkeel", "teachLangsOff", "theme", "tones",
   ]);
   const got = T.merge({ settings: { types: { x: 1 }, kinds: ["word"], skills: { a: 1 }, language: "ar-PS" } }).settings;

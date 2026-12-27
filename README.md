@@ -331,9 +331,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   word while its meaning is being learnt and off from the second level of
   its ladder (`readsBare` in the scheduler); a sentence never has them.
   A learner taps a bare word to have its marks back for that question, or
-  presses "Show the harakat" over options, and the question counts as a
-  near miss; a line saying so is under a bare prompt in the learner's
-  first three sessions with one. The answer screen puts a word's marks back. Display only: the
+  presses "Show the harakat" over options. That is free until the word is
+  Cleared, and says so; after that the question counts as a near miss
+  (since 0.876). A line saying a word can be tapped is under a bare prompt
+  in the learner's first three sessions with one. The answer screen puts a word's marks back. Display only: the
   stored card, the marking and the typing are unchanged. One exception:
   where the marks are all that tells two spellings on the question apart —
   two of the learner's words, two options, two persons of a verb — they
@@ -508,7 +509,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   opens; where they are skills, it is one person of the past and is asked
   them like the rest. They are on the ladder
   for everybody, so a verb learnt before them goes back to learning until
-  they are answered. Nothing is coloured: the table is the pattern. See
+  they are answered. On the table shown first, the letters that change from
+  person to person are coloured (`src/changing-letters.ts`, 0.876). See
   `src/verb-drills.ts`, and `drillFits` for when a cell can be asked one.
 - **A tense is learnt as one thing.** Where a language offers the
   practices of a tense — Arabic and Hebrew; Vietnamese's verb is one form for

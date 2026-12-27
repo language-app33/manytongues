@@ -424,6 +424,7 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
+import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
@@ -10530,12 +10531,28 @@ export function newWordFinder(items: Item[], settings: Settings, lang: Lang, exc
   };
 }
 
-function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: boolean, finds = false): Node {
+function useMarked(
+  text: string,
+  L: Lang,
+  run: "word" | "sentence",
+  inChoice: boolean,
+  finds = false,
+  /* Which letters of each piece are coloured — see changing-letters.ts. */
+  changes: boolean[][] | null = null,
+): Node {
+  const drawn = (piece: string, i: number): Node =>
+    changes && (changes[i] || []).some(Boolean)
+      ? colouredRuns(piece, changes[i], L.joins).map((r, n) => (
+          <span key={n} className={r.changes ? "at-changes" : undefined} data-el={r.changes ? "verb-changing" : undefined}>
+            {r.text}
+          </span>
+        ))
+      : piece;
   const view = useContext(MarksShown);
   const fresh = useContext(NewWords);
   const taking = !!view.lang && view.lang.id === L.id && (run === "sentence" || view.words) && hasMarks(text, L);
   const finding = finds && !inChoice && !!fresh.lang && fresh.lang.id === L.id && !!fresh.open;
-  if (!taking && !finding) return text;
+  if (!taking && !finding) return changes ? piecesOf(text, L).map((p, i) => <React.Fragment key={i}>{drawn(p.text, i)}</React.Fragment>) : text;
   if (inChoice) return view.lent.has(CHOICES_LENT) ? text : withoutMarks(text, L);
   return piecesOf(text, L).map((p, i) => {
     const card = finding && /\S/.test(p.text) ? fresh.find(p.text) : null;
@@ -10561,15 +10578,15 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
         </span>
       );
     }
-    if (!taking || !p.key) return <React.Fragment key={i}>{p.text}</React.Fragment>;
+    if (!taking || !p.key) return <React.Fragment key={i}>{drawn(p.text, i)}</React.Fragment>;
     if (view.lent.has(p.key)) {
       return (
         <span key={i} className="at-lentword" data-el="word-marks-lent">
-          {p.text}
+          {drawn(p.text, i)}
         </span>
       );
     }
-    if (!view.lend) return <React.Fragment key={i}>{p.bare}</React.Fragment>;
+    if (!view.lend) return <React.Fragment key={i}>{drawn(p.bare, i)}</React.Fragment>;
     const lend = view.lend;
     return (
       <span
@@ -10586,7 +10603,7 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
           lend(p.key);
         }}
       >
-        {p.bare}
+        {drawn(p.bare, i)}
       </span>
     );
   });
@@ -10594,13 +10611,15 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
 
 /* The same, inline, for a piece of script set in a line of its own
    making — a verb's table, the tiles of its row. */
-function Marked({ text, lang, run = "word", inChoice = false }: {
+function Marked({ text, lang, run = "word", inChoice = false, changes }: {
+  /** Which of its letters are coloured, piece by piece. */
+  changes?: boolean[][] | null;
   text: string;
   lang: Lang;
   run?: "word" | "sentence";
   inChoice?: boolean;
 }) {
-  return <>{useMarked(text, lang, run, inChoice)}</>;
+  return <>{useMarked(text, lang, run, inChoice, false, changes)}</>;
 }
 
 /* The target language's own script, however it is written. */
@@ -12146,7 +12165,11 @@ const NO_KEYS: string[] = [];
    with a recording has a play button once it is uncovered, and one with a
    recording and no transliteration is asked too, uncovered by playing it.
    The recording is the form's own, so it is the verb without the pronoun
-   unless the teacher recorded both. */
+   unless the teacher recorded both.
+
+   Shown to be read and not asked ("See how this verb changes"), the letters
+   that change from person to person are coloured (0.876). In "Read the
+   forms" they are not: there the learner reads the word whole. */
 function VerbTable({ tense, lang, reading, checked, pronouns }: {
   tense: Tense;
   lang: Lang;
@@ -12168,12 +12191,16 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
   const script = { fontFamily: lang.fontStack, direction: lang.direction } as React.CSSProperties;
   const said = String(lang.translitLabel || "pronunciation").toLowerCase();
   const persons = tense.places.map((p) => p.person);
+  const changing = useMemo(
+    () => (reading ? null : changingLetters(tense.places.map((p) => String(p.form.ar || "")))),
+    [tense, reading],
+  );
   /* The form just uncovered by playing it, which plays straight away;
      nothing else in the table starts on its own. */
   const [justHeard, setJustHeard] = useState("");
   return (
     <ol className="at-vtense" data-el="verb-tense" aria-label={tense.tense.label || "The tense"}>
-      {tense.places.map(({ person, form }) => {
+      {tense.places.map(({ person, form }, at) => {
         const asked = !!reading && reading.asked.has(form.id) && saysHow(form);
         const shown = !reading || !asked || checked || reading.revealed.has(form.id);
         const mark = reading ? reading.marks[form.id] : undefined;
@@ -12195,7 +12222,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
                     <Marked text={pronoun.ar} lang={lang} />{" "}
                   </>
                 ) : null}
-                <Marked text={String(form.ar || "")} lang={lang} />
+                <Marked text={String(form.ar || "")} lang={lang} changes={changing && changing[at]} />
               </span>
               {lat || heard.length ? (
                 <span className="at-vsaid">
@@ -17002,8 +17029,9 @@ export default function ArabicTrainer() {
    *   check how the word is said. A sentence stays bare.
    * - Tapping a bare word puts its marks back for this question, and
    *   "Show the harakat" does it for every option at once, which cannot be
-   *   tapped a word at a time. Either way the question counts as a near
-   *   miss — `marksLent`, folded into `leaned` below.
+   *   tapped a word at a time. Until the word is Cleared that costs
+   *   nothing (0.876, the owner's 8a); afterwards the question counts as a
+   *   near miss — `marksLent`, folded into `leaned` below.
    */
   const lentKeys = lentFor.ex === exercise ? lentFor.keys : NO_KEYS;
   /* Reading a scene through for yourself: a tap on a line opens its
@@ -17016,7 +17044,17 @@ export default function ArabicTrainer() {
   /* Right, but with something on the screen that did part of it: the
      transliteration that spelt the word, or the marks put back on a word
      that was being read bare. Either is marked as a near miss. */
-  const marksLeaned = marksLent && answerStands && !toldAnswer && !selfReadScene;
+  /* Free while it is still being learnt: a learner afraid to look guesses
+     instead. Read off the form the question is scheduled on, and held for as
+     long as the question is up, so an answer that clears the word is not
+     charged for on the way. */
+  const marksFree = useMemo(() => {
+    const own = exercise ? resolveUnit(asking, exercise) : null;
+    if (!own) return true;
+    return !cleared(standingKeys(own.unit, settings), (k) => statesOf(own.unit)[k]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercise, qi]);
+  const marksLeaned = marksLent && !marksFree && answerStands && !toldAnswer && !selfReadScene;
   /* And how much English this card's courses let a question show — see
      course-practice.ts. Opened behind its tap, it leans the same way. */
   const englishMode = englishModeFor(exercise ? String(exercise.id || "") : "");
@@ -19751,6 +19789,12 @@ export default function ArabicTrainer() {
                     {promptBare && qLang.marks && (
                       <p className="at-asktag" data-el="question-marks-tip">
                         Tap a word to see its {qLang.marks.name}
+                      </p>
+                    )}
+                    {/* What a look costs, said once it is taken (0.876). */}
+                    {marksLent && marksFree && !checked && !selfReadScene && !marksAway && qLang.marks && (
+                      <p className="at-asktag" data-el="question-marks-free">
+                        {qLang.marks.name[0].toUpperCase() + qLang.marks.name.slice(1)} shown · free while you're learning this {item.kind && item.kind !== "word" ? item.kind : "word"}
                       </p>
                     )}
                   </div>

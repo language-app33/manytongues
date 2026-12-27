@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.876 — 27 December 2026
+
+**Looking at the harakat is free while a word is being learnt, and a verb's
+table shows what changes.**
+
+For learners:
+
+- **Putting the harakat back costs nothing until the word is Cleared.** It
+  used to turn a right answer into a near miss from the start, which made
+  guessing safer than looking. A line now says "Harakat shown · free while
+  you're learning this word". Once the word is Cleared, a look counts as a
+  near miss, as before. The same goes for sentences.
+- **"See how this verb changes" colours the letters that change** from one
+  person to the next, so the pattern stands out. It works in every
+  language and teachers have nothing to write. An irregular verb whose
+  forms share too little is shown plain.
+
+The trade-off: a learner can now climb a word's levels with the harakat on.
+Reading without them is still needed after that.
+
+To check by hand: that the coloured letters stay joined to the rest of the
+word on an iPhone.
+
 ## 0.875 — 27 December 2026
 
 **Words are heard far more often.**

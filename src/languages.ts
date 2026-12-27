@@ -975,7 +975,7 @@ export const EX: Record<string, ExerciseSpec> = {
      tense at once and mark every form in it from one answer.
 
      `promptField: "tense"` is the tense itself on the screen, drawn as a
-     table of its persons. Nothing is coloured: the table is the pattern. */
+     table of its persons, the letters that change coloured on the first. */
 
   /* The tense with no question asked, and the learner's own word on
      whether they see how it goes. Met first: nothing else about a tense
@@ -4433,6 +4433,9 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* A romanisation of an Arabic word is a different rendering of it, so
        going between the two is a real exercise. */
     translitDrilled: true,
+    /* The letters that do not join to the one after them, and the one that
+       does not join to the one before. See changing-letters.ts. */
+    joins: { notAfter: "اأإآٱءؤدذرزوةى", notBefore: "ء" },
     /* The verb says who it is in every tense, and so does لازم نشرب; the
        pronoun is said for weight. See dropped-pronoun.ts. */
     dropsSubject: {
@@ -4500,7 +4503,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       "Invisible characters that Arabic keyboards insert — right-to-left marks and zero-width joiners — are stripped before comparing, so an answer that looks correct is treated as correct.",
       "Words with several forms — plurals, feminines — are held on one card as separate forms. Each is learnt in its own right, and the card is not counted as learnt until all of them are.",
       "The on-screen keyboard follows the standard Arabic layout, with a separate row for harakat.",
-      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question, which then counts as a near miss. Where the harakat are the only thing telling two of the student's words apart, they stay.",
+      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question. That is free until the word is cleared; after that the question counts as a near miss. Where the harakat are the only thing telling two of the student's words apart, they stay.",
     ],
   },
 

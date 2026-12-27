@@ -12531,3 +12531,32 @@ who is speaking, so three takes of one person are one turn of two. It turns
 on a right answer, so a missed question comes back in the same voice. The
 cost was put to the owner: a take a teacher recorded over and left on the
 card is heard too.
+
+## A look at the harakat is free until Cleared (0.876)
+
+The owner's 8a, from the teaching review. Since 0.608 putting a word's
+marks back made a right answer a near miss, from the second level on. A
+near miss does not count towards the two in a row that open a level, so a
+learner who looked was held back, and one who guessed was not. Help that
+fades as a word is learnt does better than help that is charged for from the
+start, so the charge now begins when the word is Cleared (`marksFree`),
+read off the form the question is scheduled on, a sentence by its own card.
+In a grid the first word decides; a Cleared word is not dealt into one.
+
+The other hints (transliteration, a meaning behind a tap, a word from
+another module) cost what they did: each hands over part of the answer.
+
+## The letters that change stand out in a verb's table (0.876)
+
+The owner's 7c, and a change of mind: until now nothing in "See how this
+verb changes" was coloured, on the ground that the table is the pattern.
+A line of explanation (7a, 7b) was offered and not chosen: someone would
+have to write it for every tense.
+
+`src/changing-letters.ts` finds the longest run of letters all the persons
+share, in order, and in the fewest pieces; the rest is coloured. It knows no
+language. Vowel marks are not compared, since a letter's mark shifts for
+reasons that say nothing about the person. Fewer than two shared letters
+colours nothing. Letters that join are cut with a zero-width joiner on each
+side, because a browser may not join across two colours. "Read the forms"
+stays plain: there the word is to be read whole.

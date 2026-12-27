@@ -706,6 +706,11 @@ export interface Lang {
    */
   longSentence?: number;
   /**
+   * Which letters do not join to the next, and which not to the one before,
+   * in a script whose letters join. Absent where they stand apart.
+   */
+  joins?: { notAfter: string; notBefore: string };
+  /**
    * Whether a sentence may leave its subject pronoun out, because the verb
    * already says who it is: احنا لازم نشرب and لازم نشرب. Absent means it
    * may not, and a sentence without its pronoun is wrong. See
