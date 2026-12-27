@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.883 — 27 December 2026
+## 0.884 — 27 December 2026
 
 **A shorter instruction for writing a number in Eastern Arabic numerals.**
 
