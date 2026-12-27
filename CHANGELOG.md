@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.877 — 27 December 2026
+
+**Holding a saved session on Home opens its whole menu.**
+
+- Hold a session pinned to Home and you get the same menu as its three dots
+  in Focused training: **Start, Edit, Unpin from Home and Delete**. It had
+  only Unpin. Delete still asks first, and Edit comes back to Home.
+- **Lifting your finger no longer presses the menu.** The menu could open
+  under the finger, and letting go then pressed whichever button was there.
+  The same goes for everything else in the app that is held.
+
+To check by hand, on a phone: hold a pinned session low on the screen until
+the menu opens, let go, and see that the menu stays open.
+
 ## 0.874 — 27 December 2026
 
 **Modules can be sorted by quality score.**

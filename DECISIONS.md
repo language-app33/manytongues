@@ -12499,3 +12499,15 @@ what the tile shows, so a module whose tile shows no score (only words so
 far) has none to be ordered by, and goes last whichever way the list runs.
 At the top of "Lowest first" it would read as the worst module, when it is
 only an unfinished one, and would push the ones to improve down the list.
+
+## A hold on Home opens the whole panel (0.877)
+
+0.864 gave the hold Unpin alone, with Edit and Delete left to Focused
+training. The owner asked for the same menu in both places, so there is one
+panel in `SavedTiles` and `onHome` only decides how it is reached. A hold
+by accident still changes nothing, and Delete asks.
+
+On an emulated phone the click from lifting the finger landed on the panel
+the hold had just opened, and pressed Unpin. `useHold` swallowed that click
+only on the thing held. It is now caught at the window, once, until the next
+press or 400ms after the finger lifts, so it covers every use of `useHold`.

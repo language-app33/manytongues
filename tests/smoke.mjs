@@ -2350,9 +2350,9 @@ if (/Build a session/.test(document.body.textContent)) {
     !!tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin") && !tileNamed(/^Thursday's verbs$/),
     [...document.querySelectorAll(".at-screen.training .at-savedtile")].map((t) => t.textContent).join("|") || "no tiles");
 
-  /* A press held on it on Home unpins it there (0.864). */
+  /* A press held on it on Home opens the panel its dots open (0.877). */
   await leaveTraining();
-  const holdHome = async (/** @type {number} */ ms) => {
+  const holdHome = async (/** @type {number} */ ms, /** @type {() => Element | null | undefined} */ under = () => null) => {
     const go = homePin()[0]?.querySelector(".at-savedtilego");
     const press = (/** @type {string} */ type) => {
       const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5, button: 0 });
@@ -2362,16 +2362,34 @@ if (/Build a session/.test(document.body.textContent)) {
     press("pointerdown");
     await sleep(ms);
     press("pointerup");
-    click(go);
+    click(under() || go);
     await sleep(150);
   };
+  /* The finger lifts over the panel the hold opened, and its click lands
+     on a button there rather than on the tile (0.877). */
+  await holdHome(650, () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")][2]);
+  const heldActs = () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
+  check("holding a pinned tile on Home opens the same panel as its dots, and lifting the finger over it presses nothing",
+    heldActs().map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Edit|Unpin from Home|Delete" &&
+      !document.querySelector(".at-instruction") && homePin().length === 1,
+    heldActs().map((b) => b.textContent).join("|") || "no panel");
+  click(actNamed(heldActs(), /^Edit$/));
+  await sleep(250);
+  check("Edit there opens the Build screen on it", /Regular/.test(sessionModeSaid()), sessionModeSaid() || "no Build screen");
+  clickNamed(/^Save$/);
+  await sleep(250);
+  check("and saving goes back to Home, with it still pinned",
+    homePin().length === 1 && !document.querySelector(".at-screen"),
+    homePin().map((t) => t.textContent).join("|") || "no pinned tile on Home");
   await holdHome(650);
-  const held = [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
-  check("holding a pinned tile on Home offers to unpin it, and does not start it",
-    held.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Unpin from Home" &&
-      !document.querySelector(".at-instruction"),
-    held.map((b) => b.textContent).join("|") || "no panel");
-  click(held[0]);
+  click(actNamed(heldActs(), /^Delete$/));
+  await sleep(150);
+  check("Delete there asks first", /Delete Friday's verbs\?/.test(document.body.textContent || "") && homePin().length === 1,
+    homePin().map((t) => t.textContent).join("|"));
+  clickNamed(/^Cancel$/);
+  await sleep(150);
+  await holdHome(650);
+  click(actNamed(heldActs(), /^Unpin from Home$/));
   await sleep(200);
   check("and unpinning there takes it off Home", homePin().length === 0 && !document.querySelector(".at-savedsheet"),
     homePin().map((t) => t.textContent).join("|"));
