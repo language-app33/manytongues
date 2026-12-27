@@ -424,6 +424,7 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
+import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
@@ -5304,6 +5305,44 @@ function reportLearning(account: User | null, orgs?: string[]) {
   });
 }
 
+/* How long "Can't speak now" lasts: the train, the office, the waiting
+   room. Longer than listening's quarter of an hour, since earphones settle
+   that one and nothing settles this. */
+const SPEAK_OFF_MS = 2 * 60 * 60 * 1000;
+const SPEAK_OFF_KEY = "arabic-trainer-speak-off";
+let speakOffUntil: number | null = null;
+export function setSpeakOffUntil(until: number) {
+  speakOffUntil = until || 0;
+  try {
+    localStorage.setItem(SPEAK_OFF_KEY, String(speakOffUntil));
+  } catch (e) {
+    /* private browsing; it lasts as long as the app is open */
+  }
+}
+function speakingIsOff(): boolean {
+  if (speakOffUntil === null) {
+    try {
+      speakOffUntil = Number(localStorage.getItem(SPEAK_OFF_KEY)) || 0;
+    } catch (e) {
+      speakOffUntil = 0;
+    }
+  }
+  return speakOffUntil > Date.now();
+}
+
+/*
+ * Whether a form can be put to the learner to say out loud (0.877): spoken
+ * exercises on, its recording playable here and now, its meaning in English
+ * asked for by its courses, and its meaning already learnt, so there is
+ * something to say. Nothing with a number, a person or a word drawn into it.
+ */
+export function canSayNow(unit: Form, settings: Settings): boolean {
+  if (settings.sayAloud === false || speakingIsOff()) return false;
+  if (tenseHeld(unit) || setEntryOfUnit(unit) !== undefined || !unit.en || !unit.ar) return false;
+  const lang = langOf(settingsFor(settings, unit));
+  return availableTypes(unit, lang).includes(EAR_KEY) && typeAllowedNow(EAR_KEY, unit) && levelGate(unit, lang, 2);
+}
+
 /*
  * Take out of what is left of a queue anything that can no longer be asked.
  *
@@ -5384,6 +5423,12 @@ export function requeueUnaskable(
        is as unaskable as a recording that never downloaded, and reading
        the ladder alone left it in the queue to be drawn with its holes
        empty. */
+    /* A word to say out loud is on no ladder: it stands while it may be
+       said and heard, and goes with nothing in its place, being extra. */
+    if (ex.type === SAY_KEY) {
+      if (canSayNow(resolved.unit, settings)) tail.push(ex);
+      continue;
+    }
     const open = askableTypes(resolved.unit, settings);
     /* Still askable: left exactly as it is, cursor and all. A question
        following a table is waiting on the table, not unaskable. */
@@ -7244,11 +7289,21 @@ export function buildSession({
     if (at >= 0) cut = Math.max(cut, at + 1);
   }
 
-  const exercises = withReadThroughs(
+  const met = withReadThroughs(
     withPersons(oneNewTable(afterItsUse(questions.slice(0, cut), items, settings, sets), questions.slice(cut), items, settings), items),
     items,
     settings
   );
+  /* And a word or two to say out loud (0.877), in the sessions that are
+     practice in general. Weak spots, Catch up and Get started each have one
+     purpose, and nothing is added to them. */
+  const spoken = !everything && (mode === "regular" || mode === "ultimate" || mode === "unseen");
+  const exercises = !spoken ? met : withSpeaking(met, (q) => {
+    const it = byId.get(q.id);
+    if (!it || it.range || isDialog(it) || q.person || q.ask) return false;
+    const r = resolveUnit(items, q);
+    return !!r && !(r.unit as Record<string, any>).countedAt && canSayNow(r.unit, settings);
+  });
   const from = items.filter(inModule).map((it) => it.id);
   return {
     exercises,
@@ -13772,6 +13827,8 @@ export default function ArabicTrainer() {
      away again (0.653), on this question. Putting them away does not undo
      the near miss: they were on the screen. */
   const [marksAwayFor, setMarksAwayFor] = useState<unknown>(null);
+  /* A word to be said out loud has been: its recording and the word show. */
+  const [said, setSaid] = useState(false);
   /* The question whose English the learner opened on the answer, in a
      Little translation course (0.627): a right answer then counts as a
      near miss, as one written with the marks put back does. */
@@ -16320,6 +16377,7 @@ export default function ArabicTrainer() {
     setHintOpen(null);
     setHintUsed(false);
     setHintAtAnswer(false);
+    setSaid(false);
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
@@ -17812,6 +17870,33 @@ export default function ArabicTrainer() {
     sfx("tick");
     setQi((i) => i + 1);
     resetExercise();
+  }
+
+  /*
+   * A word said out loud, judged by whoever said it (0.877). A question
+   * answered, so it is in the day's count, and nothing else: no schedule
+   * moves on it. "Not yet" brings it back once before the end.
+   */
+  function judgeSaid(ok: boolean) {
+    if (!exercise) return;
+    if (!(session && session.trial)) persist((cur) => ({ ...cur, ...tallyAnswer(cur, dayKey(), false) }));
+    sfx("tick");
+    if (!ok && !exercise.retry) {
+      setSession((s: any) => (s ? { ...s, exercises: requeueMissed(s.exercises, qi + 1, exercise), missed: (s.missed || 0) + 1 } : s));
+    }
+    setQi((i) => i + 1);
+    resetExercise();
+  }
+
+  /* "Can't speak now": this one and the rest of the session's, and none
+     dealt for the next two hours. */
+  function goSilent() {
+    setSpeakOffUntil(now() + SPEAK_OFF_MS);
+    const next = session ? requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups) : [];
+    setSession((s: Session | null) => (s ? withQueue(s, next) : s));
+    resetExercise();
+    sfx("tick");
+    flash("Nothing to say out loud for the next 2 hours", "good");
   }
 
   function giveUp() {
@@ -19883,6 +19968,19 @@ export default function ArabicTrainer() {
                           typing={spec.answerMode === "holesTyped"}
                         />
                       )
+                    ) : spec.answerMode === "say" ? (
+                      said ? (
+                        <div className="at-said" data-el="say-answer">
+                          <Field value={item.ar} field="ar" kind={item.kind} name="say-answer-text" />
+                          <AudioPrompt
+                            key={`${exercise.id}-${qi}`}
+                            recs={audibleOf(item, voiceTurn)}
+                            compact
+                            autoPlay
+                          />
+                          <p className="at-asktag" data-el="say-question">{spec.question}</p>
+                        </div>
+                      ) : null
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
                          the only honest marking is theirs. The two answers
@@ -20531,6 +20629,11 @@ export default function ArabicTrainer() {
                               <Icon name="soundOff" size={16} />
                               Can't listen right now
                             </button>
+                          ) : spec.answerMode === "say" ? (
+                            <button type="button" className="at-quietbtn" data-el="speak-off-button" onClick={goSilent}>
+                              <Icon name="soundOff" size={16} />
+                              Can't speak now
+                            </button>
                           ) : null
                         }
                       >
@@ -20590,7 +20693,19 @@ export default function ArabicTrainer() {
                             }}
                           />
                         )}
-                        {!spec.intro && spec.answerMode !== "self" && !(spec.verbDrill && spec.answerMode === "vread") && (
+                        {/* Said, then heard, then judged (0.877). */}
+                        {spec.answerMode === "say" && !said && (
+                          <Button variant="primary" icon="play" data-el="say-hear" onClick={() => setSaid(true)}>
+                            I've said it
+                          </Button>
+                        )}
+                        {spec.answerMode === "say" && said && (
+                          <>
+                            <Button data-el="say-not-yet" onClick={() => judgeSaid(false)}>Not yet</Button>
+                            <Button variant="primary" data-el="say-yes" onClick={() => judgeSaid(true)}>Yes</Button>
+                          </>
+                        )}
+                        {!spec.intro && spec.answerMode !== "self" && spec.answerMode !== "say" && !(spec.verbDrill && spec.answerMode === "vread") && (
                           <Button variant="ghost" data-el="dont-know-button" onClick={giveUp}>
                             I don't know
                           </Button>
@@ -20624,7 +20739,7 @@ export default function ArabicTrainer() {
                                 : "Not all of it"}
                             </Button>
                           ))}
-                        {spec.answerMode !== "self" && (
+                        {spec.answerMode !== "self" && spec.answerMode !== "say" && (
                           <Button
                             variant="primary"
                             data-el="check-button"
@@ -26091,6 +26206,17 @@ function AppPreferences({ settings, setSetting, media }: {
             options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
             value={settings.hearAfter === false ? "off" : "on"}
             onChange={(v) => setSetting("hearAfter", v === "on")}
+          />
+        </FormField>
+        <FormField
+          label="Say words out loud"
+          lede="A word or two in a session to say yourself and check against the recording. No microphone is used."
+        >
+          <Segmented
+            label="Say words out loud"
+            options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+            value={settings.sayAloud === false ? "off" : "on"}
+            onChange={(v) => setSetting("sayAloud", v === "on")}
           />
         </FormField>
         {media}

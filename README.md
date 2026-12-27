@@ -340,6 +340,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   two of the learner's words, two options, two persons of a verb — they
   stay. See DECISIONS.md, "Students learn to read without harakat".
 
+- **A session has a word or two to say out loud** (since 0.877): the
+  meaning, then the recording, and the learner judges. It moves no
+  schedule and is on no card's ladder. See `src/say-aloud.ts`.
+
 - **What keeps going wrong can be practised on its own.** *Weak spots*,
   on Focused training behind the dumbbell on Home, and a mode of the Build
   screen over the cards picked (0.671), deals nothing but the exercises

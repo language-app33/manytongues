@@ -1100,6 +1100,21 @@ export const EX: Record<string, ExerciseSpec> = {
   /* Not in TYPES, and deliberately: nothing schedules a read-through and
      nothing marks it. It is put in front of the first question a scene
      asks in a session, because a dialog should never open with a blank. */
+  /* A word said out loud, and judged by the learner against its recording
+     (0.877). Not in TYPES: it moves nothing, so no card climbs it. See
+     say-aloud.ts. */
+  sayit: {
+    level: 4,
+    instruction: "Say it out loud in {script}",
+    label: "Say it out loud",
+    short: "Say",
+    needs: ["en", "recs"],
+    question: "Did yours sound like this?",
+    placeholder: "",
+    promptField: "en",
+    answerField: "ar",
+    answerMode: "say",
+  },
   dlgread: {
     level: 1,
     instruction: "Read the scene",

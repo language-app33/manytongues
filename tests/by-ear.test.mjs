@@ -22,7 +22,8 @@ const { earTurn, heardInstead } = await src("scheduler.ts");
 const { gradeInto } = await src("grade.ts");
 const { takeTurns } = await src("takes.ts");
 
-const settings = { language: "ar-PS" };
+/* Nothing to say out loud: that is say-aloud.test.mjs. */
+const settings = { language: "ar-PS", sayAloud: false };
 const DAY = 86400000;
 const state = (/** @type {Record<string, any>} */ over = {}) => ({
   phase: "review", step: 0, ease: 2.5, interval: 10, due: Date.now() - DAY,

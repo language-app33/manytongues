@@ -8,6 +8,25 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.877 — 27 December 2026
+
+**Some words are said out loud.**
+
+For learners:
+
+- **A session now has a word or two to say.** You see the meaning, say the
+  word, then hear the recording and judge: "Did yours sound like this?" Not
+  yet, or Yes. "Not yet" brings it back once before the end.
+- It is practice only. No review date moves and no word gets closer to
+  Learnt, whatever you answer. No microphone is used.
+- **"Can't speak now"** skips it, and there is nothing to say for the next
+  two hours. To stop it for good: Settings, When you practise, "Say words
+  out loud", Off.
+- Only words whose meaning you already know, and that have a recording.
+
+They come on top of the session's length: about one for every ten
+questions, three at most.
+
 ## 0.876 — 27 December 2026
 
 **Looking at the harakat is free while a word is being learnt, and a verb's

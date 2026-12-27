@@ -12560,3 +12560,27 @@ reasons that say nothing about the person. Fewer than two shared letters
 colours nothing. Letters that join are cut with a zero-width joiner on each
 side, because a browser may not join across two colours. "Read the forms"
 stays plain: there the word is to be read whole.
+
+## Words are said out loud, and move nothing (0.877)
+
+The owner's 4a, from the teaching review: nothing in the app asked a learner
+to speak. Recording and comparing (4b) needs the microphone, and a phone
+judging Palestinian Arabic (4c) would be wrong too often.
+
+**It is not one of a card's exercises.** `sayit` is defined in EX and left
+out of TYPES, as `dlgread` is, so no ladder, standing, offer or teacher's
+list knows of it. People judge themselves kindly, so letting it count would
+make Learnt mean less. It is in the day's count of questions, nothing more.
+
+**Where it goes** (`src/say-aloud.ts`). On top of the session's length, as a
+scene's read-through is, so no review is given up for it. Three questions or
+more after the last one about that word, and never before one: hearing the
+word gives its answer away. In regular, Ultimate and new-word sessions only;
+Weak spots, Catch up and Get started each have one purpose.
+
+**Which words.** Those that could be asked "Listen → English" here and now
+and have their meaning learnt. That one test covers the recording being on
+the device, the course's English switch and "can't listen right now".
+
+"Can't speak now" lasts two hours, longer than listening's quarter of an
+hour: earphones settle that one and nothing settles this.
