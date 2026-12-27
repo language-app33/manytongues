@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.875 — 27 December 2026
+
+**Words are heard far more often.**
+
+For learners:
+
+- **The recording plays by itself once an answer is checked**, with a
+  button under the answer to hear it again. It used to be inside Learn
+  more. Practising somewhere quiet? Settings, When you practise, "Hear the
+  word after you answer", Off. "Can't listen right now" stops it too.
+- **Every third review of a Learnt word is by ear**: hear it, write what it
+  means. It takes the place of a writing question, so a session is no
+  longer than before. Learnt is still earned by writing. Words without a
+  recording stay as they were.
+- **When several people recorded a word, they take turns**, and the slow
+  recording is by the same person.
+
+For teachers: every recording on a card is now heard by students. If an old
+one was meant to be replaced, delete it.
+
+In a simulated 90 days, half of the Cleared words had gone 55 days or more
+without a listening question. That is now 24.
+
+To check by hand: that the recording plays by itself after Check on an
+iPhone, in the installed app.
+
 ## 0.874 — 27 December 2026
 
 **Modules can be sorted by quality score.**

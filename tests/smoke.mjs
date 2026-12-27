@@ -1932,19 +1932,14 @@ if (/Build a session/.test(document.body.textContent)) {
     check("and every short block sits in a row, the related words included",
       rowsIn.every((e) => ["also-row", "also-context"].includes(e.getAttribute("data-el") || "")),
       rowsIn.map((e) => e.getAttribute("data-el")).join(" "));
-    const hintRow = alsoBox && alsoBox.querySelector('[data-el="also-hint"]');
-    const audioRow = alsoBox && alsoBox.querySelector('[data-el="also-audio"]');
-    check("how it's pronounced and how it sounds share a row",
-      !hintRow || !audioRow || hintRow.parentElement === audioRow.parentElement, "");
-    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "also-audio", "related-words"];
+    /* Heard by itself, out in the open under the answer (0.875), and no
+       longer a block of the box. */
+    const audioRow = document.querySelector('[data-el="answer-audio"]');
+    check("how it sounds is under the answer, outside the box",
+      !audioRow || (!alsoBox || !alsoBox.contains(audioRow)), "");
+    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "related-words"];
     check("and everything in it is one of the blocks that were loose on the page",
       inBox.length > 0 && inBox.every((n) => FAMILY.includes(n || "")), inBox.join(" ") || "empty");
-    /* It used to sit three blocks below its own siblings, under the notes. */
-    const shortIn = inBox.filter((n) => n !== "also-context");
-    const heard = shortIn.indexOf("also-audio");
-    check("how it sounds sits with its siblings, not below the notes",
-      heard === -1 || heard === shortIn.length - 1 || shortIn.indexOf("related-words") > heard,
-      inBox.join(" "));
     /* The phrase it turned up in closes the box, under the short blocks. */
     check("where it turned up is the last thing in the box",
       !inBox.includes("also-context") || inBox[inBox.length - 1] === "also-context",
@@ -2205,7 +2200,7 @@ if (/Build a session/.test(document.body.textContent)) {
        that whatever turned up is one of the named blocks, not that a
        particular one did. */
     check("the blocks that hold the extras after an answer are named",
-      ["also-hint", "also-context", "also-script", "also-audio", "related-words"].some((n) => all.has(n)),
+      ["also-hint", "also-context", "also-script", "answer-audio", "related-words"].some((n) => all.has(n)),
       [...all].filter((n) => (n || "").startsWith("also") || n === "related-words").join(" ") || "none on this card");
 
     click(buttonNamed(/Continue|Next/));

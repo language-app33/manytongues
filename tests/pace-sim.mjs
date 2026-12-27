@@ -273,7 +273,7 @@ function sitDown(
        in one is a minute's gap rather than none. */
     const asked = at + nth * 60000;
     const ok = !learner || learner.answer(ex.id, ex.subId || null, asked);
-    const marks = [{ id: ex.id, subId: ex.subId || null, rating: ok ? "good" : "again", correct: ok, advance: true }];
+    const marks = [{ id: ex.id, subId: ex.subId || null, rating: ok ? "good" : "again", correct: ok, advance: true, ...(ex.standsFor && !ex.retry ? { insteadOf: ex.standsFor } : null) }];
     /* A grid is a question about every word in it, and the app marks each
        of them — moving a word's schedule only where its own question was
        due. Marking the first word alone, as this did until 0.281, had every

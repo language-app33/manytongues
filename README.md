@@ -135,8 +135,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     practice — it is asked its top questions regardless.
   - *A slip.* A top question missed twice running takes the card off
     Learnt and keeps it on its top level until that question is right
-    again. The easier questions do not come back; nothing below the top
-    can be missed, because nothing below it is asked.
+    again. The easier questions do not come back; the one thing below the
+    top that can be missed is a review by ear, below.
+  - *By ear.* Once Learnt, every third review is *Listen → English* in
+    the writing question's place (since 0.875), where the card has a
+    recording and its courses ask in English. Right, the writing question
+    waits the gap it had; wrong, it stays due (`earTurn`, `byEarNow`).
   - *Everywhere.* Every kind of session, the "ready to practise" count,
     and the matching grid: such a card is not used as an extra tile in
     another word's grid, since every tile there is marked.
@@ -144,8 +148,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     earned (two passes on every top question), and the review date kept
     per question rather than per card — so a slip on one question brings
     back that question alone.
-  - *Costs, accepted.* A word with no recorded phrase is never asked to be
-    heard again once climbed. Get started, which asks recognition only,
+  - *Costs, accepted.* Get started, which asks recognition only,
     has nothing to ask such a card, so on a mostly climbed deck it comes
     out short. A climbed card takes one place where it took two, so a
     learner practising many times a day meets it in more sittings, one

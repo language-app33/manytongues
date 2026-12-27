@@ -31,7 +31,7 @@
  */
 
 import type { Clock, ExerciseState, Form, Item } from "./types.ts";
-import { PASSES_TO_LEARN, cameRound, cleared, freshState, missedTwice, reschedule, topLevelOf, withTally } from "./scheduler.ts";
+import { PASSES_TO_LEARN, cameRound, cleared, freshState, heardInstead, missedTwice, reschedule, topLevelOf, withTally } from "./scheduler.ts";
 import { levelOf, typeOf } from "./languages.ts";
 import { WORD_SKILL_MAP } from "./word-skills.ts";
 import { formsOf, leadOf } from "./cards.ts";
@@ -176,6 +176,11 @@ export interface Mark {
    * Absent on nearly every mark, which is filed under the question.
    */
   under?: string;
+  /**
+   * On a review given by ear and answered right: the writing question it
+   * was given in place of, whose own review is put off — see heardInstead.
+   */
+  insteadOf?: string;
 }
 
 /**
@@ -492,6 +497,9 @@ export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] 
       const table = countSlips(target, !!mark.correct, now(asking.clock));
       if (table) others[PATTERN] = { ...others[PATTERN], ...table };
     }
+    /* And the writing question this one stood in for (0.875). */
+    const written = mark.insteadOf && mark.correct && mark.advance ? target.s && target.s[mark.insteadOf] : null;
+    if (mark.insteadOf && written) others[mark.insteadOf] = heardInstead(written, asking.clock);
     out[idx] = withMark(item, mark.subId, state, { ...asking, type: key }, mark.filled, others);
     any = true;
   }

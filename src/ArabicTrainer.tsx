@@ -318,6 +318,7 @@ import {
   standing,
   standings as standingsOf,
   stateReady,
+  earTurn,
   turnOf,
   unitsOf,
   dayKey,
@@ -422,6 +423,7 @@ import type { Value } from "./variables.ts";
 import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
+import { takeTurns } from "./takes.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
@@ -1325,7 +1327,7 @@ export function drillableUnits(item: Item, settings: Settings) {
    plain functions called from anywhere, not hooks. It is set during render
    from the state that owns it. */
 let listenOffUntil = 0;
-function setListenOffUntil(until: number) {
+export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
 
@@ -5385,7 +5387,10 @@ export function requeueUnaskable(
     /* Still askable: left exactly as it is, cursor and all. A question
        following a table is waiting on the table, not unaskable. */
     const waiting = !!ex.follows && openPastPattern(resolved.unit, settings).includes(ex.type);
-    if (open.includes(ex.type) || waiting) {
+    /* And a review given by ear stands for the writing question the ladder
+       names, so it is still askable while that one is and it can be heard. */
+    const byEar = !!ex.standsFor && open.includes(ex.standsFor) && typeAllowedNow(ex.type, resolved.unit);
+    if (open.includes(ex.type) || waiting || byEar) {
       tail.push(ex);
       continue;
     }
@@ -5411,7 +5416,7 @@ export function requeueUnaskable(
        new one — a spoken context may have no written place to stand, and a
        question that needs no context must not carry one. Decided fresh. */
     const ctx = specOf(pick).needs.includes("contexts") ? pickContext(resolved.unit, pick) : null;
-    const { ctx: _dropped, ...rest } = ex;
+    const { ctx: _dropped, standsFor: _heard, ...rest } = ex;
     tail.push({ ...rest, type: pick, ...(ctx ? { ctx: ctx.id } : null) });
     swapped = true;
   }
@@ -6133,6 +6138,28 @@ function atItsTop(it: Form, settings: Settings): boolean {
     const s = statesOf(it)[k];
     return !!s && solid(s);
   });
+}
+
+/*
+ * Which of the questions a form is about to be asked is to be given by ear
+ * instead, or null (0.875). Only a word on its top level, Cleared, with a
+ * recording that can be played here and now and an English meaning its
+ * courses ask for; and only where that question is due and its turn has
+ * come — see earTurn. A pictured personal set, a tense and a number part
+ * have questions of their own and are left to them.
+ */
+export const EAR_KEY = "rec2en";
+export function byEarNow(unit: Form, asked: string[], settings: Settings): string | null {
+  if (!atItsTop(unit, settings) || tenseHeld(unit)) return null;
+  if (onSkillRules(unit, langOf(settingsFor(settings, unit)))) return null;
+  const ladder = laddered(unit, settings);
+  const top = topLevelOf(ladder);
+  if (!ladder.includes(EAR_KEY) || levelOf(EAR_KEY) === top || !typeAllowedNow(EAR_KEY, unit)) return null;
+  if (!cleared(ladder, (k) => statesOf(unit)[k])) return null;
+  return asked.find((k) => {
+    const s = statesOf(unit)[k];
+    return levelOf(k) === top && !isListening(k) && stateReady(s) && earTurn(s);
+  }) || null;
 }
 
 /*
@@ -7033,7 +7060,7 @@ export function buildSession({
   /* --- how much of each card: a form is asked two ways, and a card takes
          at most two of its forms (a scene two of its lines) --- */
   type Card = (typeof cards)[number];
-  type Plan = { id: string; subId: string | null; unit: Form; types: string[]; more: string[]; range: boolean };
+  type Plan = { id: string; subId: string | null; unit: Form; types: string[]; more: string[]; range: boolean; standsFor?: string };
   const planOf = (c: Card): Plan[] => {
     const { it } = c.card;
     const parent = c.card.units.filter((u) => !u.isSub);
@@ -7078,8 +7105,11 @@ export function buildSession({
          the order they come in is not. What went wrong is asked worst
          first instead. */
       if (mode !== "weak") picked.sort((x, y) => TYPES.indexOf(typeOf(x)) - TYPES.indexOf(typeOf(y)));
+      const heard = everything || mode === "weak" || mode === "started" ? null : byEarNow(unit, picked, settings);
       return {
-        id: it.id, subId: isSub ? unit.id : null, unit, types: picked,
+        id: it.id, subId: isSub ? unit.id : null, unit,
+        types: heard ? picked.map((t) => (t === heard ? EAR_KEY : t)) : picked,
+        ...(heard ? { standsFor: heard } : null),
         /* What else is open, for a session the cards in it cannot fill. */
         more: ordered.filter((t) => !picked.includes(t)),
         range: !!it.range,
@@ -7125,6 +7155,7 @@ export function buildSession({
             ...(person ? { person: person.id } : null),
             ...(ctx ? { ctx: ctx.id } : null),
             ...drawn,
+            ...(p.standsFor && type === EAR_KEY ? { standsFor: p.standsFor } : null),
             ...(onlyNumbers ? { within: "numbers" as const } : null),
           });
         }
@@ -8186,6 +8217,9 @@ export function marksForAnswer({
          on the mark, because the words it borrowed are marked too and
          none of them was filled with anything. */
       filled: (item as Record<string, any>).filled as Record<string, string> | undefined,
+      /* A review given by ear and right the first time counts for the
+         writing question it stood in for (0.875). */
+      ...(exercise.standsFor && !exercise.retry ? { insteadOf: exercise.standsFor } : null),
     });
     /* And the person, where it was a tense's question about one. */
     if (personId) {
@@ -8845,17 +8879,13 @@ export function praiseFor(n: number) {
    Renders nothing — not even the heading — when there is nothing to put
    in it, so "Learn more" is never a promise the box cannot keep.
 
-   The short blocks share a row two at a time — how it is pronounced beside
-   how it sounds — so the box is half as tall and Continue half as far
-   down. Only the phrase it turned up in keeps the width to itself, and it
+   The short blocks share a row two at a time, so the box is half as tall
+   and Continue half as far down. Only the phrase it turned up in keeps the width to itself, and it
    comes last, under the short blocks — until 0.445 it opened the box. The
-   related words are a short block like the rest. The pronunciation and
-   the recording are always the pair, when both are there; the others pair
-   up in order, and one left over takes half a row like everything else,
-   so no short block is ever drawn wider than its neighbours. That half is
+   related words are a short block like the rest. They pair up in order,
+   and one left over takes half a row like everything else, so no short block is ever drawn wider than its neighbours. That half is
    the middle one, not the left: a block alone on its row sits centred
    under the pairs above it rather than leaving a hole beside it. */
-const ALSO_PAIR = ["also-hint", "also-audio"];
 function alsoName(el: any): string {
   return el.type === RelatedWords ? "related-words" : el.props["data-el"] || "";
 }
@@ -8875,10 +8905,7 @@ function AlsoBox({ children }: { children?: Node }) {
   const rows: any[] = [];
   const wide = (el: any) => alsoName(el) === "also-context" || alsoName(el) === "also-phrase-said";
   const short = shown.filter((el) => !wide(el));
-  const pair = short.filter((el) => ALSO_PAIR.includes(alsoName(el)));
-  const rest = pair.length === 2 ? short.filter((el) => !pair.includes(el)) : short;
-  if (pair.length === 2) rows.push(row(pair));
-  for (let i = 0; i < rest.length; i += 2) rows.push(row(rest.slice(i, i + 2)));
+  for (let i = 0; i < short.length; i += 2) rows.push(row(short.slice(i, i + 2)));
   rows.push(...shown.filter(wide));
   return (
     <>
@@ -10773,9 +10800,15 @@ export function leadSpeed(unit: Form, type?: string): "regular" | "slow" {
  * exception: it is said as its hour and then its minutes, so the first
  * group is what the button starts and the rest follow it.
  */
-function audibleOf(unit: Form): any[] {
+/* Of several recordings, the one whose turn it is — see takes.ts. Chosen
+   among those on this device, so a turn is never spent on one that cannot
+   be played. A personal set takes its voices in turn itself. */
+function audibleOf(unit: Form, turn = 0): any[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
-  if (!seq || !seq.length) return unit.recs || NO_RECS;
+  if (!seq || !seq.length) {
+    if ((unit as Record<string, any>).setVoices) return unit.recs || NO_RECS;
+    return unit.recs && unit.recs.length > 1 ? takeTurns(recsHere(unit.recs), unit.voices, turn) : unit.recs || NO_RECS;
+  }
   const first = (seq[0] || [])[0];
   return first ? [{ id: first, label: "", speed: "" }] : NO_RECS;
 }
@@ -10783,21 +10816,32 @@ function audibleOf(unit: Form): any[] {
 /* Who is speaking on what a question plays, where the teacher said: a
    personal set's pair names one voice or two; any other card, the voice of
    the recording it starts with (0.631). */
-export function voiceLineOf(unit: Form): string {
+export function voiceLineOf(unit: Form, turn = 0): string {
   const set = (unit as Record<string, any>).setVoices as string[] | undefined;
   const names = set && set.length ? set : (() => {
-    const first = audibleOf(unit)[0];
+    const first = audibleOf(unit, turn)[0];
     const v = first && unit.voices ? unit.voices[first.id] : "";
     return v ? [v] : [];
   })();
   return names.length ? `Recorded by ${names.join(" and ")}` : "";
 }
 
+/** How many right answers a form has had in all: whose turn it is to speak. */
+const voiceTurnOf = (unit: Form): number =>
+  Object.values(statesOf(unit)).reduce((n, s) => n + turnOf(s as ExerciseState), 0);
+
 function chainOf(unit: Form): string[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
   if (!seq || seq.length < 2) return [];
   return seq.slice(1).map((group) => (group || [])[0]).filter(Boolean);
 }
+
+/* How long after an answer is checked its recording starts: past the short
+   sound the check makes, so the two are not heard at once. */
+const AFTER_SOUND_MS = 450;
+/** Whether the recording plays by itself once the answer is checked. */
+export const playsAfter = (settings: Settings, unit: Form): boolean =>
+  settings.hearAfter !== false && listenOffUntil <= Date.now() && canHearHere(unit);
 
 /* The player itself is shared — see AudioPrompt in shared.tsx — and reads
    this device's copies of the recordings. */
@@ -16333,6 +16377,11 @@ export default function ArabicTrainer() {
   );
   const item = resolved ? resolved.unit : null; // the form being drilled
   const parentItem = resolved ? resolved.parent : null;
+  /* Whose turn it is to say the word, held for as long as the question is
+     up: an answer saved while it is still on screen (see awayGrade) moves
+     the count, and must not start another voice. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const voiceTurn = useMemo(() => (item ? voiceTurnOf(item) : 0), [exercise, qi, item && item.id]);
   /*
    * The language of the question on screen, which is the card's rather than
    * the app's. In a session drawn from one language they are the same
@@ -19502,13 +19551,13 @@ export default function ArabicTrainer() {
                          dialect lives. */
                       <>
                         <AudioPrompt
-                          recs={context ? context.recs : audibleOf(item)}
+                          recs={context ? takeTurns(recsHere(context.recs), context.voices, voiceTurn) : audibleOf(item, voiceTurn)}
                           after={context ? [] : chainOf(item)}
                           autoPlay
                           lead={leadSpeed(item, exercise.type)}
                         />
                         {/* Who is speaking, where the teacher said (0.631). */}
-                        {!context && voiceLineOf(item) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item)}</p> : null}
+                        {!context && voiceLineOf(item, voiceTurn) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item, voiceTurn)}</p> : null}
                       </>
                     ) : spec.promptField === "holes" ? (
                       /* The text is in the answer box, holes and all, as a
@@ -20237,6 +20286,29 @@ export default function ArabicTrainer() {
                           about one of its forms, the one the drill was
                           scheduled on. A learner reported it under "Read
                           the forms" (0.805). */}
+                      {/* How it sounds, played by itself once the answer is
+                          checked, with the button to hear it again in view
+                          under the answer (0.875, the owner's 1a). It was a
+                          block of Learn more, where a word learnt by
+                          writing was hardly ever heard. Said at the
+                          ordinary speed, after the sound the answer makes;
+                          not by itself with the setting off, on "can't
+                          listen right now", or with the clip not here. A
+                          time is its hour and its minutes, one after the
+                          other — see audibleOf. */}
+                      {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
+                        audibleOf(item, voiceTurn).length > 0 && (
+                        <div className="at-heardagain" data-el="answer-audio">
+                          <AudioPrompt
+                            key={`${exercise.id}-${qi}`}
+                            recs={audibleOf(item, voiceTurn)}
+                            after={chainOf(item)}
+                            compact
+                            autoPlay={playsAfter(settings, item)}
+                            autoPlayIn={AFTER_SOUND_MS}
+                          />
+                        </div>
+                      )}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
                         {/* The phrase it appeared in, whole, and what it
@@ -20367,18 +20439,6 @@ export default function ArabicTrainer() {
                                 name="also-hint-text"
                               />
                             )}
-                          </div>
-                        )}
-                        {/* Was below the notes, which put it three blocks
-                            away from its own siblings. It belongs with
-                            them. A time is its hour and its minutes, one
-                            after the other — see audibleOf. */}
-                        {spec.promptField !== "audio" && audibleOf(item).length > 0 && (
-                          <div className="at-answeralso" data-el="also-audio">
-                            <p className="at-alsolabel" data-el="also-audio-label">
-                              How it sounds
-                            </p>
-                            <AudioPrompt recs={audibleOf(item)} after={chainOf(item)} lead={leadSpeed(item)} />
                           </div>
                         )}
                         {/* Asked here rather than inside RelatedWords: an
@@ -25977,6 +26037,17 @@ function AppPreferences({ settings, setSetting, media }: {
               Test
             </Button>
           </div>
+        </FormField>
+        <FormField
+          label="Hear the word after you answer"
+          lede="Where there is a recording, it plays by itself once an answer is checked. Off, the button to play it is still there."
+        >
+          <Segmented
+            label="Hear the word after you answer"
+            options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+            value={settings.hearAfter === false ? "off" : "on"}
+            onChange={(v) => setSetting("hearAfter", v === "on")}
+          />
         </FormField>
         {media}
       </div>

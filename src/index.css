@@ -338,14 +338,6 @@ button {
    than as a pair with its other half missing. */
 .at-alsorow.single { grid-template-columns:minmax(0, calc((100% - 12px) / 2));
   justify-content:center; text-align:center; }
-/* A recording in half the row: the button keeps its shape and its label,
-   one size down again, centred in its half of the row. Two
-   speeds that no longer fit beside each other go one under the other. */
-.at-alsorow .at-playrow { justify-content:center; flex-wrap:wrap; gap:6px; }
-.at-alsobox .at-alsorow .at-playbig { min-width:0; padding:7px 12px; gap:6px; font-size:13px; }
-.at-alsobox .at-alsorow .at-playbig .at-ic { width:20px; height:20px; }
-.at-alsobox .at-alsorow .at-playbig.twin { flex:1 1 auto; padding-inline:10px; }
-.at-alsobox .at-alsorow .at-playbig.quiet .at-ic { width:18px; height:18px; }
 /* The related words under their label sit as close to it as every other
    block's value does to its own. */
 .at-alsorow .at-pairs .at-hint { margin-top:4px; }
@@ -2038,15 +2030,9 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-playbig.quiet .dot { color: var(--muted); }
 .at-playbig.quiet:hover { background: var(--raised); color: var(--text); }
 .at-playbig.quiet:hover .dot { color: var(--brass); }
-/* Inside Learn more the recording is a thing to look up, not the question,
-   so its button steps down a size: the big one there outweighed the words
-   it sat beside. The icon's size is set on the element, so it is
-   overridden here rather than passed in. */
-.at-alsobox .at-playbig { min-width:130px; padding:10px 20px; gap:8px; font-size:15px; }
-.at-alsobox .at-playbig .at-ic { width:26px; height:26px; }
-.at-alsobox .at-playbig.twin { min-width:0; padding-inline:8px; font-size:14px; }
-.at-alsobox .at-playbig.quiet { font-size:13px; }
-.at-alsobox .at-playbig.quiet .at-ic { width:20px; height:20px; }
+/* The recording under an answer, played by itself and here to play again. */
+.at-heardagain { margin-top:10px; }
+.at-heardagain .at-playrow.compact { justify-content:center; }
 .at-grouphead { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
   margin:0 0 12px; }
 .at-grouphead span:first-child { font-family: var(--mono); font-size:10px; letter-spacing:.14em;

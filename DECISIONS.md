@@ -12499,3 +12499,35 @@ what the tile shows, so a module whose tile shows no score (only words so
 far) has none to be ordered by, and goes last whichever way the list runs.
 At the top of "Lowest first" it would read as the worst module, when it is
 only an unfinished one, and would push the ones to improve down the list.
+
+## A climbed word goes on being heard (0.875)
+
+From a review of the teaching method against published research. A climbed
+word is asked its top level alone (0.453), which is writing, so it was
+hardly heard again: in the simulation half of Cleared words had gone 55
+days without a listening question. Three of the owner's choices, together.
+
+**The recording plays once an answer is checked** (1a). Under the answer
+and not in Learn more, at the ordinary speed, after the answer's own short
+sound. Not after a listening question, whose player is still on screen, nor
+under a grid or a whole tense. `settings.hearAfter`, absent meaning on.
+
+**Every third review by ear** (2a). `earTurn` in the scheduler: two reviews
+in writing, then one of *Listen → English* in the writing question's place
+(`standsFor` on the question). Learnt is earned by writing alone, so none is
+given before the two passes. Heard and right, the writing question is put
+off by the gap it already had: knowing a word by ear does not show it can
+be written, so the gap does not grow. Heard and wrong, it stays due, and
+the miss is the listening question's own; two running take the word back to
+level one, as a slip on that level does anywhere. Not for a course that
+hides English, since the question is answered in it.
+
+A word Learnt before this has no `heardAt`, and starts at a point of the
+round set by its count of right answers. Starting them all at "now by ear"
+would have made a large collection's reviews listening for weeks.
+
+**Voices take turns** (3a). `src/takes.ts`: by person where the teacher said
+who is speaking, so three takes of one person are one turn of two. It turns
+on a right answer, so a missed question comes back in the same voice. The
+cost was put to the owner: a take a teacher recorded over and left on the
+card is heard too.
