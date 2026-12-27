@@ -8,6 +8,14 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.878 — 27 December 2026
+
+**A shorter instruction for writing a number in Eastern Arabic numerals.**
+
+When a question shows a number in words and asks for its figures, it now
+says "Write the number in Eastern Arabic numerals (١٢٣)". It said "Read the
+number, then write it in Eastern Arabic numerals (١٢٣)".
+
 ## 0.877 — 27 December 2026
 
 **Holding a saved session on Home opens its whole menu.**
