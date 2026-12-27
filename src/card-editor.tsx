@@ -12,8 +12,10 @@
  */
 import React, { createContext, useContext, useState, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import * as API from "./courses-api.ts";
-import type { Card, Module, Form, GrammarDim, Item, Lang, VerbExample, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
+import type { Card, Module, Form, GrammarDim, Item, Lang, TenseExample, VerbExample, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
 import type { ExampleSentence } from "./examples.ts";
+import { blankFits, extraBlank, pronounWordsOf, readTenseExample, rowCells, tenseExampleRows, tenseExamplesOf, tenseOthers, tenseSentence, COMMAND_ROW } from "./tense-examples.ts";
+import type { PronounWords } from "./tense-examples.ts";
 import { MAX_EXAMPLES, blankSentence, exampleCells, examplesRowOf, filledExample, othersOf, readExample, sentenceOf, verbExamplesOf, wishOf } from "./examples.ts";
 import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
@@ -2526,7 +2528,7 @@ export function writeCell(
   return had ? cells.map((c) => (c === had ? next : c)) : cells.concat([next]);
 }
 
-function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, mint, onChange, onRecord, pronouns, examples, exampleReads = [], exampleForms = [], onExamples, verbName = "" }: {
+function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, mint, onChange, onRecord, pronouns, examples, exampleReads = [], exampleForms = [], onExamples, verbName = "", tenseExamples }: {
   lang: Lang;
   spec: VerbSpec;
   /** The verb's examples, where its table has a row practised in them —
@@ -2538,6 +2540,9 @@ function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, m
   onExamples?: (next: ExampleDraft[]) => void;
   /** The verb's name, which the examples' English is found by. */
   verbName?: string;
+  /** What each other tense's own examples need, where the table takes them
+      (0.872) — see TenseExampleFields. */
+  tenseExamples?: TenseExampleWiring;
   /** The pronoun written for each column, where the language has them —
       shown beside the column's name. Only a verb's table: its columns are
       who does it, which is what a pronoun is. */
@@ -2779,6 +2784,9 @@ function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, m
                   saysHow={saysHow}
                 />
               )}
+              {tenseExamples && tenseExamples.rows.includes(tense.id) && (
+                <TenseExampleFields lang={lang} spec={spec} tense={tense} wiring={tenseExamples} saysHow={saysHow} />
+              )}
             </div>
           );
         })}
@@ -2818,6 +2826,9 @@ function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, m
               cells={exampleForms}
               saysHow={saysHow}
             />
+          )}
+          {tenseExamples && tenseExamples.rows.includes(tense.id) && (
+            <TenseExampleFields lang={lang} spec={spec} tense={tense} wiring={tenseExamples} saysHow={saysHow} />
           )}
         </div>
       ))}
@@ -2961,6 +2972,196 @@ function ExampleFields({ lang, spec, sample, examples, reads, onChange, verbName
         <Button variant="ghost" size="sm" icon="add" className="at-mt3" onClick={() => onChange(drafts.concat([{ said: { ...NO_SENTENCE } }]))}>
           Add an example
         </Button>
+      )}
+    </div>
+  );
+}
+
+/** One example of a tense on the screen: as stored until it is changed,
+    then as it is being written — as ExampleDraft is. */
+type TenseDraft = { row: string } & ({ kept: TenseExample } | { said: ExampleSentence });
+type TenseRead = ReturnType<typeof readTenseExample>;
+
+/** What the examples of a verb's tenses are written with. */
+interface TenseExampleWiring {
+  /** The rows that take them — see tenseExampleRows. */
+  rows: string[];
+  drafts: TenseDraft[];
+  /** What each was read as, beside `drafts`. */
+  reads: TenseRead[];
+  onChange: (next: TenseDraft[]) => void;
+  cellsOf: (row: string) => Form[];
+  pronouns: PronounWords;
+  /** What a blank beside the verb may be, and how many words are behind a
+      name — the sentence's own list, without persons, verbs and numbers. */
+  offers: BlankOffer[];
+  behindOf: (name: string) => number;
+}
+
+/* The blanks a tense's example may have, off a sentence's list: a noun is
+   put in as it is, with no question after it. */
+const exampleBlanks = (offers: BlankOffer[]): BlankOffer[] =>
+  offers
+    .filter((o) => (o.kind === "category" || o.kind === "group" || o.kind === "card") && blankFits(o.name))
+    .map(({ readings: _readings, ...o }) => o);
+
+const saidOf = (d: TenseDraft): ExampleSentence | null => ("kept" in d ? null : d.said);
+
+/*
+ * The examples one of a verb's other tenses is practised in, under its
+ * forms (0.872): the present, the past, a command.
+ *
+ * Every one is optional, so with none there is only the button. Written as
+ * the subjunctive's are, for any one person; the pronoun is written by the
+ * app where the teacher left it out, and the line under the boxes shows the
+ * example as it will read. One blank may stand beside the verb, for a thing
+ * or a place.
+ */
+function TenseExampleFields({ lang, spec, tense, wiring, saysHow }: {
+  lang: Lang;
+  spec: VerbSpec;
+  tense: VerbTense;
+  wiring: TenseExampleWiring;
+  saysHow: boolean;
+}) {
+  const locked = useContext(Locked);
+  const [putting, setPutting] = useState<{ put: (name: string) => void } | null>(null);
+  const { drafts, reads, onChange, pronouns } = wiring;
+  const cells = wiring.cellsOf(tense.id);
+  const mine = drafts.map((d, i) => ({ d, i })).filter(({ d }) => d.row === tense.id);
+  const command = tense.id === COMMAND_ROW;
+  const shownOf = (d: TenseDraft): ExampleSentence => saidOf(d) || tenseSentence((d as { kept: TenseExample }).kept, cells, spec, pronouns);
+  const write = (at: number, patch: Partial<ExampleSentence>) =>
+    onChange(drafts.map((d, i) => (i === at ? { row: d.row, said: { ...shownOf(d), ...patch } } : d)));
+  const add = () => onChange(drafts.concat([{ row: tense.id, said: { ...NO_SENTENCE } }]));
+  const heading = <p className="at-groupline">Sentences the {tense.label} is practised in</p>;
+  /* A blank in a line that only shows: its name, where its word will go. */
+  const named = (text: string) => text.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, name) => `(${blankLabel(name)})`);
+  const line = (p: ExampleSentence, key: number) => (
+    <li key={key}>
+      <span lang={lang.id} dir={lang.direction}>{named(p.ar)}</span> — {named(p.en)}
+    </li>
+  );
+  if (locked) {
+    if (!mine.length) return null;
+    return (
+      <div className="at-part at-mt4" data-el="editor-tense-examples">
+        {heading}
+        <ul className="at-hint at-examplekeys">{mine.map(({ d }, n) => line(shownOf(d), n))}</ul>
+      </div>
+    );
+  }
+  if (!mine.length) {
+    return (
+      <Button variant="ghost" size="sm" icon="add" className="at-mt3" data-el="editor-tense-example-add" onClick={add}>
+        Add an example of the {tense.label}
+      </Button>
+    );
+  }
+  /* The words an example starts from, off a form written above: *she*
+     where she is, who reads plainest. */
+  const start = cells.find((c) => c.col === "she") || cells[0];
+  const begun = start ? tenseSentence({ row: tense.id, ar: command ? "{{verb}} …" : "{{pronoun}} {{verb}} …", en: command ? "{{verb}} …" : "{{verb-who}} {{verb}} …", as: String(start.col || "") }, cells, spec, pronouns) : null;
+  return (
+    <div className="at-part at-mt4" data-el="editor-tense-examples">
+      {heading}
+      <p className="at-hint">
+        Optional. Write each one for any one person, with one of the forms above in it
+        {begun ? <>, such as <span lang={lang.id} dir={lang.direction}>{begun.ar}</span> — {begun.en}</> : "."}
+        {command
+          ? " The app writes it out for everyone it can be said to."
+          : " The app writes it out for every other person, with their pronoun."}
+        {" "}One blank may take the place of a thing or a place; students see only words they know in it.
+      </p>
+      {!cells.length && <p className="at-hint">Fill in the forms above first.</p>}
+      {mine.map(({ d, i }, n) => {
+        const ex = shownOf(d);
+        const read: TenseRead = reads[i] || { ok: null, trouble: "" };
+        const which = `${tense.label} example ${n + 1}`;
+        const hole = extraBlank(ex) || slotsIn(ex.lat || "")[0] || "";
+        const blanks: BlankWiring = {
+          names: hole ? [hole] : [],
+          ...(hole ? {} : { onNew: (put) => setPutting({ put }) }),
+        };
+        const removeBlank = (name: string) =>
+          write(i, { ar: withoutSlot(ex.ar, name), lat: withoutSlot(ex.lat || "", name), en: withoutSlot(ex.en, name) });
+        const shown = read.ok
+          ? [tenseSentence(read.ok, cells, spec, pronouns), ...tenseOthers(read.ok, cells, spec, pronouns)]
+          : [];
+        return (
+          <div className="at-part" key={i} data-el="editor-tense-example">
+            <div className="at-examplehead">
+              <p className="at-groupline">{`Example ${n + 1}`}</p>
+              <Button variant="ghost" size="sm" icon="delete" onClick={() => onChange(drafts.filter((_, j) => j !== i))}>
+                Remove
+              </Button>
+            </div>
+            <Field label={lang.scriptLabel}>
+              <BlankField wiring={blanks} value={ex.ar} onChange={(v) => write(i, { ar: v })} label={`${lang.scriptLabel} for ${which}`} lang={lang} script>
+                {(box) => (
+                  <ScriptInput
+                    lang={lang}
+                    label={`${lang.scriptLabel} for ${which}`}
+                    value={ex.ar}
+                    onChange={(v) => write(i, { ar: v })}
+                    box={box}
+                    onRemoveBlank={removeBlank}
+                  />
+                )}
+              </BlankField>
+            </Field>
+            {saysHow && (
+              <Field label={lang.translitLabel}>
+                <BlankField wiring={blanks} value={ex.lat || ""} onChange={(v) => write(i, { lat: v })} label={`${lang.translitLabel} for ${which}`} lang={lang}>
+                  {(box) => (
+                    <BlankText
+                      box={box}
+                      className="at-input"
+                      label={`${lang.translitLabel} for ${which}`}
+                      placeholder={translitHint(lang)}
+                      value={ex.lat || ""}
+                      onChange={(v) => write(i, { lat: v })}
+                      onRemove={removeBlank}
+                    />
+                  )}
+                </BlankField>
+              </Field>
+            )}
+            <Field label="English">
+              <BlankField wiring={blanks} value={ex.en} onChange={(v) => write(i, { en: v })} label={`English for ${which}`} lang={lang}>
+                {(box) => (
+                  <BlankText
+                    box={box}
+                    className="at-input"
+                    label={`English for ${which}`}
+                    placeholder={englishHint(lang)}
+                    value={ex.en}
+                    onChange={(v) => write(i, { en: v })}
+                    onRemove={removeBlank}
+                  />
+                )}
+              </BlankField>
+            </Field>
+            {read.trouble && <p className="at-formneed unmet">{read.trouble}</p>}
+            {shown.length > 0 && (
+              <ul className="at-hint at-examplekeys" data-el="editor-tense-example-preview">{shown.map(line)}</ul>
+            )}
+          </div>
+        );
+      })}
+      {mine.length < MAX_EXAMPLES && (
+        <Button variant="ghost" size="sm" icon="add" className="at-mt3" onClick={add}>
+          Add an example
+        </Button>
+      )}
+      {putting && (
+        <BlankScreen
+          lang={lang}
+          offers={wiring.offers}
+          behindOf={wiring.behindOf}
+          onPick={(name) => putting.put(name)}
+          onClose={() => setPutting(null)}
+        />
       )}
     </div>
   );
@@ -5247,6 +5448,8 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
      and ExampleDraft. Held as typed, blank ones included, and tidied on
      the way out. */
   const [examples, setExamples] = useState<ExampleDraft[]>(() => verbExamplesOf(card).map((kept) => ({ kept })));
+  /* And those of its other tenses (0.872) — see TenseExample. */
+  const [tenseDrafts, setTenseDrafts] = useState<TenseDraft[]>(() => tenseExamplesOf(card).map((kept) => ({ row: kept.row, kept })));
   /*
    * On the way in to a table that cites a cell — a verb's — the card's own
    * word moves into the cell about to hold it, rather than being left
@@ -5658,6 +5861,16 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   );
   const needsExamples = subjunctiveWritten && !examples.some((d) => !blankDraft(d));
   const examplesWrong = !!exampleRow && exampleReads.some((r) => !!r.trouble);
+  /* The other tenses' examples, which nothing requires; only one that
+     cannot be read holds the save. */
+  const tenseRows = standsIn && !shownSpec?.perForm ? tenseExampleRows(shownSpec) : [];
+  const pronounsSaid = useMemo(() => pronounWordsOf((allCards || []).filter((c) => c && c.lang === lang.id)), [allCards, lang.id]);
+  const tenseCellsOf = (row: string): Form[] => rowCells({ forms: [{}, ...cells] }, row, shownSpec);
+  const tenseReads = tenseDrafts.map((d): TenseRead => ("kept" in d
+    ? { ok: d.kept, trouble: "" }
+    : readTenseExample(d.said, d.row, tenseCellsOf(d.row), shownSpec, pronounsSaid, lang.scriptLabel)));
+  const writtenTenseExamples = tenseReads.flatMap((r) => (r.ok && tenseRows.includes(r.ok.row) ? [r.ok] : []));
+  const tenseExamplesWrong = tenseReads.some((r, i) => !!r.trouble && tenseRows.includes(tenseDrafts[i].row));
   /* A form of that row counts as written with its meaning once there is an
      example to mean it in: it has no English box of its own. */
   const meant = (c: { row?: string; en?: string }) =>
@@ -6463,7 +6676,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     (c) => String(c.ar || "").trim() && meant(c),
   );
   const canSave = (standsIn ? canSaveVerb(name, tableCells, trouble, meant) : canSaveWord(main, trouble, ownForms.length === 1))
-    && !needsName && refOk && !strayHoles.length && !needsExamples && !examplesWrong;
+    && !needsName && refOk && !strayHoles.length && !needsExamples && !examplesWrong && !tenseExamplesWrong;
 
   /* Another form, named so that its own cells can point at it. No number
      override beyond the name: blankForm takes the language's declared
@@ -6646,6 +6859,17 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     exampleForms,
     exampleReads,
     writtenExamples,
+    writtenTenseExamples,
+    tenseExamples: {
+      rows: tenseRows,
+      drafts: tenseDrafts,
+      reads: tenseReads,
+      onChange: setTenseDrafts,
+      cellsOf: tenseCellsOf,
+      pronouns: pronounsSaid,
+      offers: exampleBlanks(blankOffer),
+      behindOf: (name: string) => behind.get(name) || 0,
+    } as TenseExampleWiring,
     needsExamples,
     fills,
     setFills,
@@ -8059,6 +8283,7 @@ function TableBlock({ word, lang }: { word: WordDraft; lang: Lang }) {
           exampleForms={exampleForms}
           onExamples={exampleRow ? setExamples : undefined}
           verbName={name}
+          tenseExamples={word.tenseExamples}
         />
         {/* The one thing a subjunctive form cannot be saved without: an
             example to be asked in. Only while it is true. */}
@@ -10689,7 +10914,7 @@ export function writtenCard({ word, talk, shape, chosen }: {
   chosen: string[];
 }) {
   const scene = shape === "scene";
-  const { shownSpec, ownForms, tableCells, keptFrames = [], forms, note, name, uses, fills, category, refName, spread, stripped, writtenExamples = [] } = word;
+  const { shownSpec, ownForms, tableCells, keptFrames = [], forms, note, name, uses, fills, category, refName, spread, stripped, writtenExamples = [], writtenTenseExamples = [] } = word;
   /* And the verb's own sentences back on the end, exactly as they were
      found: this screen does not write them, so the whole of what it owes
      them is not to lose them — see initialFrames. */
@@ -10726,6 +10951,8 @@ export function writtenCard({ word, talk, shape, chosen }: {
         ...(String(ex.as || "").trim() ? { as: String(ex.as).trim() } : {}),
       };
     }) : [],
+    /* And those of its other tenses, as each was read. */
+    tenseExamples: shape === "word" ? writtenTenseExamples as TenseExample[] : [],
     decks: chosen,
     uses,
     fills,
@@ -12556,7 +12783,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
  * off the forms and counted on their own tab.
  */
 export function byTab(written: ReturnType<typeof writtenCard>, clue: string, capitals: boolean | null, advanced = true): Record<CardTab, string> {
-  const { forms, name, category, decks: modules, examples, uses, sentence, note, stripped, drill, fills, ref, spread, scene } = written;
+  const { forms, name, category, decks: modules, examples, tenseExamples, uses, sentence, note, stripped, drill, fills, ref, spread, scene } = written;
   const marksNotNeeded = !!(written as Record<string, any>).marksNotNeeded;
   const all = forms as Record<string, any>[];
   const elsewhere = ["ask", "lend", "tenses", "agrees", "wish", DESC, DESC_EN];
@@ -12571,7 +12798,7 @@ export function byTab(written: ReturnType<typeof writtenCard>, clue: string, cap
   const { sceneKind, ...sceneRest } = scene || ({} as Record<string, any>);
   return {
     overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described, ...(marksNotNeeded ? ["no marks"] : [])]),
-    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, uses, sentence, note, scene ? sceneRest : null]),
+    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, tenseExamples, uses, sentence, note, scene ? sceneRest : null]),
     sentences: JSON.stringify([fills, ref, spread, stripped, blanks, capitals]),
     more: JSON.stringify([clue, advanced ? described : null]),
     exercises: JSON.stringify([practice, drill]),
@@ -12717,7 +12944,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       Resolves to the deck made, or nothing where it could not be. */
   onCreateModule?: (title: string) => Promise<Module | null | undefined>;
   allCards: Card[];
-  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, song?: Song | null, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
+  onSave: (written: { forms: any, note: string, name: string, examples: VerbExample[], tenseExamples?: TenseExample[], category: string, sentence: boolean, decks: string[], uses: string[], fills: string[], ref: string, spread: { from: string, to: string }[], stripped: string[], drill: boolean, scene: { title: string, sceneKind: SceneKind, song?: Song | null, speakers: string[], you: number | null, lines: any[] } | null, clue: string, capitals?: boolean, carry: { ids: string[], changes: WordChange[] } | null, next: "meaning" | "word" | null, exit: boolean, publish: boolean }) => void;
   /** Open another of the teacher's cards in place of this one — the
       cards the Meanings block names. */
   onOpenCard?: (card: Card) => void;

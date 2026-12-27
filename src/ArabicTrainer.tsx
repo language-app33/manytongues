@@ -356,7 +356,9 @@ import {
   sideOf as promptSide,
 } from "./meanings.ts";
 import type { Sibling, SiblingIndex } from "./meanings.ts";
-import { buildContextIndex } from "./context-index.ts";
+import { buildContextIndex, withWordIn } from "./context-index.ts";
+import { examplesRowOf } from "./examples.ts";
+import { COMMAND_ROW, rowCells, tenseExampleRows } from "./tense-examples.ts";
 import { sentenceWords } from "./sentence-words.ts";
 import { canAsk, isFigureForm } from "./offers.ts";
 import { isOffline, noConnection, noteReached, SAVED_FOR_LATER, watchReached } from "./net.ts";
@@ -434,7 +436,7 @@ import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
 import type { PronounAsk, VerbWord } from "./dropped-pronoun.ts";
-import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -1344,7 +1346,12 @@ function setListenOffUntil(until: number) {
 
 let CONTEXT_INDEX = new Map();
 
-function setContextIndex(map: Map<string, any[]>) {
+/* Whether a teacher is trying their own cards out, when every word may stand
+   in an example's blank: nothing there is this device's progress. */
+let CONTEXTS_TRIED = false;
+
+function setContextIndex(map: Map<string, any[]>, tried = false) {
+  CONTEXTS_TRIED = tried;
   CONTEXT_INDEX = map || new Map();
   forgetTypes();
 }
@@ -3648,15 +3655,41 @@ export function valueIndexOf(items: Item[], settings: Settings): Map<string, Val
 function heldStands(card: Item, form: Form, settings: Settings): boolean {
   const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
   if (!spec) return false;
-  const lang = langOf(settingsFor(settings, form));
   const cell = form.id === leadOf(card).id ? citedCell(card, spec) : form;
-  const tenseForm = cell ? tenseFormAt(card, rowOf(cell)) : null;
+  return !!cell && tenseKnown(card, rowOf(cell), settings) && !shaky(cell);
+}
+
+/* Whether a verb's tense is cleared: up every level, every person of it
+   answered right on each. */
+function tenseKnown(card: Item, row: string, settings: Settings): boolean {
+  const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
+  const tenseForm = spec ? tenseFormAt(card, row) : null;
   const tense = tenseForm ? placesOfTense(card, spec, tenseForm) : null;
-  if (!cell || !tenseForm || !tense) return false;
+  if (!tenseForm || !tense) return false;
+  const lang = langOf(settingsFor(settings, tenseForm));
   const keys = withoutGotTable(tenseForm, availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t)));
   if (!keys.length || !cleared(keys, (k) => statesOf(tenseForm)[k])) return false;
-  if (capOf(tense, keys, (c) => availableTypes(c, lang), lang) != null) return false;
-  return !shaky(cell);
+  return capOf(tense, keys, (c) => availableTypes(c, lang), lang) == null;
+}
+
+/*
+ * The same person in another tense the learner knows, to stand among the
+ * wrong answers of a gap in a tense's example (0.872, the owner's decision):
+ * *she writes a letter* beside هي كتبت once the past is known too. Null
+ * where no other tense is known, or where the other form would be as right:
+ * spelt the same, or English saying the same for both, as *put* does.
+ *
+ * Never the command or the subjunctive, which stand in no such sentence.
+ */
+function otherTenseOf(card: Item, cell: Form, settings: Settings, turn: number): Form | null {
+  const spec = skillTableOf(LANGUAGES[String(card.lang || "")] || null);
+  const lang = langOf(settingsFor(settings, cell));
+  const said = (f: Form) => (splitAlternatives(String(f.en || ""))[0] || "").trim().toLowerCase();
+  const known = tenseExampleRows(spec)
+    .filter((row) => row !== COMMAND_ROW && row !== rowOf(cell) && tenseKnown(card, row, settings))
+    .map((row) => rowCells(card, row, spec).find((c) => colOf(c) === colOf(cell)))
+    .filter((f): f is Form => !!f && !sameLetters(f, cell, lang) && (!said(f) || said(f) !== said(cell)));
+  return known.length ? known[turn % known.length] : null;
 }
 
 export function valueReachOf(
@@ -4105,7 +4138,45 @@ function replyPool(items: Item[], settings: Settings, langId: LangId) {
 function contextsFor(unitId: string): any[] {
   const list = CONTEXT_INDEX.get(unitId) || [];
   if (!list.some(holdsBlank)) return list;
-  return list.map(filledContext).filter(Boolean);
+  const out: any[] = [];
+  /* A tense's examples with a blank, each as one sentence per word, taken in
+     turn so that every example comes round as often as the others. */
+  const own: any[][] = [];
+  for (const c of list) {
+    if (c.blank) own.push(wordedContexts(c));
+    else if (typeof c.example === "number") own.push([c]);
+    else {
+      const said = filledContext(c);
+      if (said) out.push(said);
+    }
+  }
+  const some = own.filter((l) => l.length);
+  const rounds = Math.max(0, ...some.map((l) => l.length));
+  for (let i = 0; i < rounds; i++) for (const l of some) out.push(l[i % l.length]);
+  return out;
+}
+
+/* The most words one example's blank is practised with. */
+const WORDS_IN_EXAMPLE = 12;
+
+/*
+ * A tense's example, once for each word its blank may hold: the words of
+ * the group the learner knows, by the rule a sentence's blank is filled by.
+ * None known yet is no example yet. Kept until the cards next change, as
+ * filledContext's are.
+ */
+function wordedContexts(c: any): any[] {
+  const kept = CONTEXT_FILLS.get(c);
+  if (kept) return kept;
+  const lang = LANGUAGES[c.blank.lang] || activeLang();
+  const known = (VALUE_INDEX.get(valueKey(lang.id, c.blank.slot)) || [])
+    .filter((v) => CONTEXTS_TRIED || clearedOfValue(v) !== false)
+    .slice(0, WORDS_IN_EXAMPLE);
+  const out = known
+    .map((_, i) => withWordIn(c, known[(i + c.blank.turn) % known.length], lang))
+    .filter(Boolean);
+  CONTEXT_FILLS.set(c, out);
+  return out;
 }
 
 /*
@@ -8995,7 +9066,7 @@ function liftAnswers(form: Record<string, any>): Record<string, any> {
 const CARD_ONLY = new Set([
   "kind", "tags", "locked", "flags", "source", "fills", "ref", "name", "category",
   "drill", "uses", "note", "lines", "speakers", "you", "subs", "forms", "sceneKind",
-  "capitals", "examples",
+  "capitals", "examples", "tenseExamples",
 ]);
 
 /* One of a stored card's forms, with nothing of the card left on it. */
@@ -14788,7 +14859,7 @@ export default function ArabicTrainer() {
     () => (trying ? contextIndex : knownContexts(contextIndex, asking, settings)),
     [trying, contextIndex, asking, settings],
   );
-  setContextIndex(shownContexts);
+  setContextIndex(shownContexts, trying);
   const quietCells = useMemo(() => quietUnits(asking, settings), [asking, settings]);
   setQuietUnits(quietCells);
   /* And a face that counts things with nothing yet to count — see
@@ -16743,12 +16814,17 @@ export default function ArabicTrainer() {
         return optionsFor({ answer: item, pool, wanted: PICK_OPTIONS, seed, textOf: (w) => String(w.en || "") });
       }
       if (others.length) {
+        /* And in a tense's example, the same person in another tense the
+           learner knows — see otherTenseOf. */
+        const reps = (statesOf(item)[exercise.type] || {}).reps || 0;
+        const other = rowOf(own) === examplesRowOf(skillTableOf(qLang)) ? null : otherTenseOf(parentItem, own, settings, reps);
         return optionsFor({
           answer: item,
-          pool: others.map((u) => oneOf(u, exercise ? exercise.type : "")),
+          pool: others.concat(other ? [other] : []).map((u) => oneOf(u, exercise ? exercise.type : "")),
           wanted: PICK_OPTIONS,
           seed,
           textOf: (w) => String(w.ar || ""),
+          ...(other ? { near: (u: { id: string }) => u.id === other.id } : {}),
         });
       }
     }

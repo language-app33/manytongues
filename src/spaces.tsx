@@ -128,6 +128,7 @@ import { emptyNumberSystem, emptyTimeSystem, readNumberSystem, readTimeSystem } 
 import { fillerCards } from "./numbers/generate.ts";
 import { rangeChecks } from "./numbers/range.ts";
 import { pronounPersonsOf, setColumnSwitches } from "./verbs.ts";
+import { extraBlank, tenseExamplesOf } from "./tense-examples.ts";
 import { countedNouns, withNouns } from "./numbers/nouns.ts";
 import { isOffline, noConnection, SAVED_FOR_LATER, watchNet } from "./net.ts";
 import { CARD_OUTBOX, keep as keepPending } from "./outbox.ts";
@@ -7568,6 +7569,8 @@ export function blanksInUse(cards: Card[]): { name: string; leaves: number; fill
   };
   for (const c of cards) {
     for (const name of slotsOf(c)) row(name).leaves += 1;
+    /* And the one blank a verb's own example may have (0.872). */
+    for (const name of new Set(tenseExamplesOf(c).map(extraBlank).filter(Boolean))) row(name).leaves += 1;
     for (const name of fillNames(c)) row(name).fills += 1;
   }
   /* A card's own ID fills the blank of that name too — but it is not a
@@ -10935,7 +10938,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
              card opened from a list is, or to edit where this one was. */
           setEditing({ card: other, decks: other.decks || [], lang: other.lang || (editLang || {}).id || "", opened: Date.now(), locked: !!editing.locked })
         }
-        onSave={({ forms, note, name, examples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
+        onSave={({ forms, note, name, examples, tenseExamples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
           run(
             async () => {
               const [main, ...subs] = forms;
@@ -11007,6 +11010,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                            practised in. Said every time, so a verb whose
                            examples were all taken off loses them. */
                         examples,
+                        tenseExamples,
                         /* And what the teacher says the word is — a noun, a
                            verb, a name. Which table the editor offers
                            follows from it; nothing about how the card is

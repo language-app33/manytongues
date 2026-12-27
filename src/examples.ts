@@ -233,7 +233,7 @@ function wordsIn(text: string): { at: number; end: number; key: string }[] {
  * every place, so a verb written twice can be told from a verb written
  * once.
  */
-function spansOf(text: string, spellings: string[]): { at: number; end: number }[] {
+export function spansOf(text: string, spellings: string[]): { at: number; end: number }[] {
   const words = wordsIn(text);
   const out: { at: number; end: number }[] = [];
   for (const spelling of spellings) {
@@ -248,8 +248,8 @@ function spansOf(text: string, spellings: string[]): { at: number; end: number }
   return out;
 }
 
-const spellingsOf = (text: unknown): string[] => splitAlternatives(str(text)).map((s) => s.trim()).filter(Boolean);
-const swap = (text: string, at: number, end: number, put: string): string => text.slice(0, at) + put + text.slice(end);
+export const spellingsOf = (text: unknown): string[] => splitAlternatives(str(text)).map((s) => s.trim()).filter(Boolean);
+export const swap = (text: string, at: number, end: number, put: string): string => text.slice(0, at) + put + text.slice(end);
 
 /* The pronouns English names the table's persons with, as the words
    stand: "you (f)" with its note, or "you" without. */
@@ -257,8 +257,8 @@ const swap = (text: string, at: number, end: number, put: string): string => tex
    back at (0.730): Safari before 16.4 cannot read a look-behind, and a
    pattern it cannot read stopped the whole app from starting there. */
 const PRONOUN = /(^|[^\p{L}\p{N}'’])(i|you|he|she|we|they|me|him|her|us|them)(\s*\((?:m|f|pl|f pl)\))?(?![\p{L}\p{N}'’])/giu;
-interface Pronoun { at: number; end: number; said: string; word: string; noted: boolean }
-const pronounsIn = (en: string): Pronoun[] =>
+export interface Pronoun { at: number; end: number; said: string; word: string; noted: boolean }
+export const pronounsIn = (en: string): Pronoun[] =>
   [...en.matchAll(PRONOUN)].map((m) => {
     const at = (m.index || 0) + m[1].length;
     return {
@@ -276,7 +276,7 @@ const bare = (said: string): string => said.replace(/\s*\(.*\)\s*$/, "").toLower
 /* The columns one pronoun can name, as a subject (`who`) or after a
    verb (`whom`), in the order the table lists them. "you" is any of the
    yous; "you (f)" is the one. */
-function colsOf(p: Pronoun, role: "who" | "whom", spec: VerbSpec | null | undefined): string[] {
+export function colsOf(p: Pronoun, role: "who" | "whom", spec: VerbSpec | null | undefined): string[] {
   return personsOf(spec).map((q) => q.id).filter((col) => {
     const english = personEnglish(col);
     if (!english) return false;
@@ -286,11 +286,11 @@ function colsOf(p: Pronoun, role: "who" | "whom", spec: VerbSpec | null | undefi
 
 /* What one person is called in a line for the teacher: the subject's
    English, notes and all. */
-const whoOf = (col: string): string => (personEnglish(col) || { who: col }).who;
-const whoList = (cols: string[]): string => [...new Set(cols.map(whoOf))].map((w) => `“${w}”`).join(" or ");
+export const whoOf = (col: string): string => (personEnglish(col) || { who: col }).who;
+export const whoList = (cols: string[]): string => [...new Set(cols.map(whoOf))].map((w) => `“${w}”`).join(" or ");
 /* Where the words stand in the English as whole words, or null. Stepped
    over rather than looked back at, as PRONOUN is. */
-const spelt = (en: string, words: string): { at: number; end: number } | null => {
+export const spelt = (en: string, words: string): { at: number; end: number } | null => {
   const m = en.match(
     new RegExp(`(^|[^\\p{L}\\p{N}'’])(${words.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")})(?![\\p{L}\\p{N}'’])`, "iu"),
   );
@@ -299,7 +299,7 @@ const spelt = (en: string, words: string): { at: number; end: number } | null =>
   return { at, end: at + m[2].length };
 };
 
-type Read<T> = { ok: T; trouble: "" } | { ok: null; trouble: string };
+export type Read<T> = { ok: T; trouble: "" } | { ok: null; trouble: string };
 
 /*
  * The English of a sentence, read: where it says who and where it says

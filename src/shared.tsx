@@ -27,7 +27,8 @@ import { isOffline, watchNet } from "./net.ts";
 import { BACK, LEVEL_OVER, LEVEL_TAB } from "./back-swipe.ts";
 import { dismissReach, holdReach, isUnreachable, reachState, releaseReach, retryReach, showReach, watchReach } from "./reach.ts";
 import type { ReachState } from "./reach.ts";
-import { isTenseForm, withTenses } from "./tense-skills.ts";
+import { isTenseForm, skillTableOf, withTenses } from "./tense-skills.ts";
+import { pronounWordsOf, rowCells, tenseExamplesOf, tenseSentence } from "./tense-examples.ts";
 /* A teacher's numbers and their clock, which arrive with the material and
    become cards on the way in. Reached through the registry, never by
    naming a language — see src/numbers/. */
@@ -4689,6 +4690,8 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
 
       <ReadExamples card={card} lang={L} />
 
+      <ReadTenseExamples card={card} lang={L} cards={cards} />
+
       <ReadBlanks card={card} lang={L} cards={cards} />
 
       <ReadTaught of={card} cards={cards} label="Words this teaches" panel />
@@ -4788,6 +4791,42 @@ function ReadExamples({ card, lang }: { card: Record<string, any>; lang: Lang })
         </ReadRow>
       ))}
     </section>
+  );
+}
+
+/**
+ * The examples a verb's other tenses are practised in (0.872), each as it
+ * reads for the person it was written for: the pronoun and the form are the
+ * app's to write, so the pattern itself would be nobody's wording.
+ */
+function ReadTenseExamples({ card, lang, cards }: { card: Record<string, any>; lang: Lang; cards?: Record<string, any>[] }) {
+  const spec = skillTableOf(lang);
+  const written = tenseExamplesOf(card);
+  const pronouns = useMemo(() => pronounWordsOf((cards || []).filter((c) => c && (!c.lang || c.lang === lang.id))), [cards, lang.id]);
+  if (!spec || !written.length) return null;
+  return (
+    <>
+      {tensesOf(spec).map((tense) => {
+        const mine = written.filter((ex) => ex.row === tense.id);
+        if (!mine.length) return null;
+        const cells = rowCells(card, tense.id, spec);
+        return (
+          <section className="at-panel" data-el="readout-tense-examples" key={tense.id}>
+            <p className="at-eyebrow">Sentences the {tense.label} is practised in</p>
+            {mine.map((ex, i) => {
+              const said = tenseSentence(ex, cells, spec, pronouns);
+              return (
+                <ReadRow key={i} label={`Example ${i + 1}`}>
+                  <span lang={lang.id} dir={lang.direction}>{said.ar}</span>
+                  {" — "}
+                  {said.en}
+                </ReadRow>
+              );
+            })}
+          </section>
+        );
+      })}
+    </>
   );
 }
 

@@ -201,7 +201,6 @@ export function canAsk(
   if (askedInstead(spec, on.unit)) return false;
   if (on.unit.countedAt && !COUNTED_FACE_TYPES.includes(type)) return false;
   if (inExamples(on.unit, lang) && !EXAMPLE_TYPES.includes(type)) return false;
-  if (!inExamples(on.unit, lang) && EX[type].needs.includes("examples")) return false;
   return unmetNeeds(on.unit, spec, on.scene, on.contexts, on.values || {}, on.mates || 0, on.pictured || 0, on.heard || 0, on.heardFigures || 0).length === 0;
 }
 
@@ -361,11 +360,12 @@ export function offersFor({
        is not waiting for anything. */
     if (spec.pronoun && !asksWhoItIs(card, lang)) continue;
     /* And a question about a verb's example is asked only of a form in a
-       row practised in examples — see canAsk — so a card with none is not
+       row practised in examples, or one that has an example — the other
+       tenses' are optional (0.872) — so a card with none is not
        waiting for one either. Listed on every card, it asked a Vietnamese
        teacher for "an example on the verb card", which no Vietnamese verb
        has anywhere to write. */
-    if (spec.needs.includes("examples") && !fits.some((u) => inExamples(u.unit, lang))) continue;
+    if (spec.needs.includes("examples") && !fits.some((u) => inExamples(u.unit, lang) || u.contexts.some((c) => typeof c.example === "number"))) continue;
     if (fits.every((u) => askedInstead(spec, u.unit))) continue;
     /* And the questions only a number system's own cards can carry: what
        they need is made by the app, so a card without it is not waiting for
