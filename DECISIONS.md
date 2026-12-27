@@ -12359,3 +12359,17 @@ The files are `app-icon-*.png`, drawn from `docs/app-icon.svg`. The names
 had to change: Chrome takes an icon's address as never changing and does
 not look again at one it knows. The next change of drawing needs new names
 too, and each name goes in `RESERVED_SLUGS`.
+
+## The earlier icon back, with a BETA foot on the beta app (0.868)
+
+The owner saw 0.867's bolder icon on a phone and preferred the one before,
+so its files are back unchanged, under their old names: the main app never
+had 0.867, and sees no change at all. The beta app has its own four files,
+`icon-beta-*.png`, the same drawings with a yellow foot.
+
+Which app is being built is read from the host (`isBeta` in
+`scripts/version.mjs`: the environment or the branch is called beta), not
+from a file on the branch, because beta is merged into main and the band
+would go with it. A build anywhere else gets the plain icon. On Android the
+word sits inside the circle a phone may crop to. The browser tab's icon and
+the app's name are the same in both.

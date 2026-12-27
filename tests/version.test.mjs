@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appVersion, formatRelease } from "../scripts/version.mjs";
+import { appVersion, formatRelease, isBeta } from "../scripts/version.mjs";
 
 const PKG = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -95,4 +95,13 @@ test("package.json keeps to the scheme", () => {
   /* Guards the numbering itself: two digits that count, a reserved 1.0,
      and the trailing zero npm insists on. */
   assert.match(PKG.version, /^0\.\d+\.0$/);
+});
+
+test("only the beta app is the beta app", () => {
+  /* Its icon says BETA; the main app's must never. */
+  assert.equal(isBeta({ RAILWAY_ENVIRONMENT_NAME: "beta", RAILWAY_GIT_BRANCH: "beta" }), true);
+  assert.equal(isBeta({ RAILWAY_ENVIRONMENT_NAME: "beta" }), true);
+  assert.equal(isBeta({ RAILWAY_GIT_BRANCH: "beta" }), true);
+  assert.equal(isBeta({ RAILWAY_ENVIRONMENT_NAME: "production", RAILWAY_GIT_BRANCH: "main" }), false);
+  assert.equal(isBeta({}), false);
 });

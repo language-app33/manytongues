@@ -2,10 +2,30 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { appVersion } from "./scripts/version.mjs";
+import { appVersion, isBeta } from "./scripts/version.mjs";
 
 /* Read once, so every part of one build agrees about which build it is. */
 const VERSION = appVersion();
+
+/*
+ * The installed app's icon: the beta app's carries a BETA foot. A changed
+ * drawing needs a new file name, because Chrome never looks again at an
+ * icon address it knows.
+ */
+const PLAIN_ICONS = { apple: "apple-touch-icon.png", small: "icon-192.png", large: "icon-512.png", maskable: "icon-512-maskable.png" };
+const BETA_ICONS = { apple: "icon-beta-180.png", small: "icon-beta-192.png", large: "icon-beta-512.png", maskable: "icon-beta-512-maskable.png" };
+const BETA = isBeta();
+const ICONS = BETA ? BETA_ICONS : PLAIN_ICONS;
+
+/** index.html names the plain icons. @returns {import("vite").Plugin} */
+function iconLinks() {
+  return {
+    name: "manytongues-icons",
+    transformIndexHtml: (html) => html
+      .replace(`/${PLAIN_ICONS.apple}`, `/${ICONS.apple}`)
+      .replace(`/${PLAIN_ICONS.small}`, `/${ICONS.small}`),
+  };
+}
 
 /*
  * The same facts in two places, deliberately.
@@ -49,9 +69,10 @@ export default defineConfig({
   plugins: [
     react(),
     emitVersion(),
+    iconLinks(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["app-icon-512.png", "favicon.svg", "logo.svg", "logo-loops.svg", "app-icon-180.png"],
+      includeAssets: [ICONS.large, "favicon.svg", "logo.svg", "logo-loops.svg", ICONS.apple],
       manifest: {
         name: "ManyTongues",
         short_name: "ManyTongues",
@@ -62,14 +83,11 @@ export default defineConfig({
         orientation: "portrait",
         start_url: ".",
         scope: ".",
-        // A changed drawing needs a new file name: Chrome never looks again
-        // at an address it knows. One 512 serves both purposes, its drawing
-        // being inside the circle a phone may crop to (docs/app-icon.svg).
         icons: [
-          { src: "app-icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "app-icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: ICONS.small, sizes: "192x192", type: "image/png" },
+          { src: ICONS.large, sizes: "512x512", type: "image/png" },
           {
-            src: "app-icon-512.png",
+            src: ICONS.maskable,
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
@@ -79,6 +97,8 @@ export default defineConfig({
       workbox: {
         // Everything is static, so cache the lot and run fully offline.
         globPatterns: ["**/*.{js,css,html,png,svg,woff2}"],
+        // The other app's icons are never shown here, so not kept offline.
+        globIgnores: ["**/node_modules/**/*", ...Object.values(BETA ? PLAIN_ICONS : BETA_ICONS)],
         cleanupOutdatedCaches: true,
         // Never let the offline shell answer a sync request.
         navigateFallbackDenylist: [/^\/api\//],

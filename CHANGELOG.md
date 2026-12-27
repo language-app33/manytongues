@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.868 — 27 December 2026
+
+**The app's icon is the earlier one again, and the beta app's says BETA.**
+The bigger, bolder drawing of 0.867 is gone; the thin loops with their
+small dot are back, exactly as they were. On the beta app only, a yellow
+band across the foot of the icon says BETA, so the two apps can be told
+apart on a home screen. The main app never shows it.
+
+An installed icon changes as described under 0.867: by itself on Android
+with Chrome, perhaps after you accept it; on an iPad or iPhone, only by
+removing the app and adding it again.
+
+To check by hand: the band on a real Android phone and an iPad.
+
 ## 0.867 — 27 December 2026
 
 **The installed app has a bigger, bolder icon.** On an Android phone the
