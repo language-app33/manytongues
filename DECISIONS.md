@@ -12646,7 +12646,7 @@ press or 400ms after the finger lifts, so it covers every use of `useHold`.
 
 
 
-## A timed session goes back to its misses before the clock does (0.883)
+## A timed session goes back to its misses before the clock does (0.885)
 
 A miss goes to the back of the queue, and a timed queue is dealt at six
 questions a minute. Anybody slower than ten seconds a question ran out of

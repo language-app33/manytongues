@@ -758,7 +758,7 @@ export const EX: Record<string, ExerciseSpec> = {
   },
   ar2own: {
     level: 3,
-    instruction: "Read the number, then write it in {ownEg}",
+    instruction: "Write the number in {ownEg}",
     label: "{Script} → {own}",
     short: "{S}→{O}",
     needs: ["rangeNumbers", "rangeFigures"],

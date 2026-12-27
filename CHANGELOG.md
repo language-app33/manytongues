@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.883 — 27 December 2026
+## 0.885 — 27 December 2026
 
 **In a session with a time limit, missed questions come back before the
 time runs out.**
@@ -29,6 +29,14 @@ Sessions with a number of questions have not changed: they already bring
 back everything you miss.
 
 The trade-off: about two fewer new questions in a five-minute session.
+
+## 0.884 — 27 December 2026
+
+**A shorter instruction for writing a number in Eastern Arabic numerals.**
+
+When a question shows a number in words and asks for its figures, it now
+says "Write the number in Eastern Arabic numerals (١٢٣)". It said "Read the
+number, then write it in Eastern Arabic numerals (١٢٣)".
 
 ## 0.882 — 27 December 2026
 
