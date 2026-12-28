@@ -33,6 +33,14 @@ test("said well after the last question about it, and never before one", () => {
   }
 });
 
+test("two drawn too near the end to fit together give way to one that does", () => {
+  /* Twenty different words, the last two that could be said drawn first:
+     one in twenty sessions came out a word short. */
+  const each = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, subId: null, type: "en2ar" }));
+  let r = 1;
+  assert.equal(said(withSpeaking(each, () => true, () => (r -= 0.01))).length, 2);
+});
+
 const settings = { language: "ar-PS" };
 const DAY = 86400000;
 const solid = () => ({
