@@ -182,7 +182,10 @@ holding the changes proposed for them, each with its options and mock-ups,
 even where the reports' own text asks for a short list in the chat (asked
 for by the owner, December 2026). Check each report against the latest
 `beta` first, say on the page which reports are not worth acting on and
-why, and change nothing until the owner answers.
+why, and change nothing until the owner answers. **Every fix on that page is
+a numbered question the owner decides**, small ones and those with only one
+sensible way to do them included, each with "leave it as it is" among its
+options; never a list of fixes that will be made anyway (28 December 2026).
 
 **No long text in the chat. Whenever a page is shared or updated, the
 reply in the chat is one very short sentence and the link to the page,

@@ -8,6 +8,17 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.889 — 28 December 2026
+
+**Copied problem reports now ask for every fix to be put to you.**
+
+For admins: the instructions at the top of the copied reports ask for a
+proposal page where you decide on each fix, one by one. That includes small
+fixes and those with only one sensible way to do them. Before, those could
+be listed as already settled.
+
+Nothing changes for learners or teachers.
+
 ## 0.888 — 28 December 2026
 
 **A word like grapes and the word for one grape now go on a single card.**

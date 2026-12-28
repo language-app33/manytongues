@@ -168,7 +168,9 @@ function pictureHead(numbers: ShotNumbers | undefined): string[] {
 const BRIEF = [
   "CLAUDE — READ THIS FIRST. Do not start fixing anything.",
   "Read all the reports and check each on the latest version, then make me a",
-  "proposal page of the changes you would make: options to choose from, with a",
+  "proposal page where I decide on every fix, one by one. Nothing is settled for",
+  "me: a small fix, or one with only one sensible way to do it, is still a",
+  "question I can say no to. Give each one options to choose from, with a",
   "picture of each, no file names, no code, no jargon. Say on it which reports",
   "you think are not worth acting on, and why, in the same plain terms.",
   "Wait for me to say go before you change a single thing.",
