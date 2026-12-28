@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.889 — 28 December 2026
+## 0.890 — 28 December 2026
 
 **Copied problem reports now ask for every fix to be put to you.**
 
@@ -18,6 +18,18 @@ fixes and those with only one sensible way to do them. Before, those could
 be listed as already settled.
 
 Nothing changes for learners or teachers.
+
+## 0.889 — 28 December 2026
+
+**After "Can't listen right now", answers no longer show their recordings.**
+
+- **The play button under an answer is gone** for the fifteen minutes that
+  "Can't listen right now" lasts, and nothing plays by itself. The same goes
+  for the recordings in a verb's table, beside the lines of a conversation
+  put in order, and a text's song once its missing words are filled in.
+- **"Read the forms" leaves out a form that only has a recording** to check
+  it by. It is shown, and not asked, until you can listen again.
+- Everything comes back once the fifteen minutes are up.
 
 ## 0.888 — 28 December 2026
 

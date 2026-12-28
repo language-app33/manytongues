@@ -12748,6 +12748,16 @@ const openPronounTables = async () => {
     JSON.stringify(heardWalk.met));
   check("and once uncovered each recorded form can be played", heardWalk.met.readHeard === 2, JSON.stringify(heardWalk.met));
   check("and a form with neither is shown and not asked", heardWalk.met.readMarks === 5, JSON.stringify(heardWalk.met));
+  /* On "can't listen right now" the table puts its recordings away, and the
+     form with nothing else to check it by is shown and not asked (0.889). */
+  localStorage.setItem("arabic-trainer-listen-off", String(Date.now() + 600000));
+  const quietWalk = await walk([verbCard(settled(1, ["vread"]), {
+    i: { recs: rec("c") }, "you-m": { lat: "", recs: rec("d") }, "you-f": { lat: "" },
+  }), ...others]);
+  localStorage.removeItem("arabic-trainer-listen-off");
+  check("with sound off no form is asked by playing it, nor shows a recording",
+    quietWalk.met.read > 0 && quietWalk.met.playToCheck === 0 && quietWalk.met.readHeard === 0 && quietWalk.met.readMarks === 4,
+    JSON.stringify(quietWalk.met));
   const heardMarks = (heardWalk.verb && heardWalk.verb.forms || []).filter((/** @type {any} */ f) => f.row === "present" && f.s && f.s.vread);
   check("and the five asked are marked, the recording-only one included",
     heardMarks.length === 5 && heardMarks.some((/** @type {any} */ f) => f.col === "you-m") && !heardMarks.some((/** @type {any} */ f) => f.col === "you-f"),

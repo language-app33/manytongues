@@ -12765,3 +12765,22 @@ and عنبة differing in gender says nothing a learner can use.
 
 **Revisit if** a language makes the pair for people, or if teachers ask for
 their two old cards to be joined for them.
+
+
+## "Can't listen right now" puts an answer's recordings away (0.889)
+
+**28 December 2026** · `answerRecs`, `listeningOff`, `typeAllowedNow` in `src/ArabicTrainer.tsx`; `tests/by-ear.test.mjs`
+
+The window stopped listening questions and the recording that plays after an
+answer, but the player stayed under every answer, to be pressed by mistake.
+The owner asked for it to be hidden. `answerRecs` hands an answer no
+recordings while the window lasts: the answer's player, a verb table's rows,
+a conversation put in order, a text's song after its holes are filled.
+
+**A form with a recording and no transliteration** has nothing left to check
+a reading against, so "Read the forms" shows it and does not ask it, and is
+not dealt where no form of the tense can be checked.
+
+**Left as they were**: players over a conversation or text still being read,
+which are the question's and never start alone; and the quick round and Your
+songs, which are opened to listen. The window is still fifteen minutes.

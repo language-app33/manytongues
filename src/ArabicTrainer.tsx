@@ -1341,6 +1341,8 @@ let listenOffUntil = 0;
 export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
+/** Whether "can't listen right now" is on. */
+const listeningOff = (): boolean => listenOffUntil > Date.now();
 
 /* ------------------------------------------------------------------
    Where a word turns up
@@ -5106,8 +5108,11 @@ function typeAllowedNow(type: string, unit?: Form) {
      offline means the picture is on this device — the same rule the
      recordings follow below, for the same reason. */
   if (isPictured(type) && !canSeeHere(unit)) return false;
+  /* A form checked by its recording alone cannot be read and checked
+     without sound, the recordings being put away with it (0.889). */
+  if (unit && typeOf(type) === "vread" && listeningOff() && !String(unit.lat || "").trim()) return false;
   if (!isListening(type)) return true;
-  if (listenOffUntil > Date.now()) return false;
+  if (listeningOff()) return false;
   return canHearHere(unit);
 }
 
@@ -10935,7 +10940,10 @@ function chainOf(unit: Form): string[] {
 const AFTER_SOUND_MS = 450;
 /** Whether the recording plays by itself once the answer is checked. */
 export const playsAfter = (settings: Settings, unit: Form): boolean =>
-  settings.hearAfter !== false && listenOffUntil <= Date.now() && canHearHere(unit);
+  settings.hearAfter !== false && !listeningOff() && canHearHere(unit);
+/** The recordings an answer offers: none on "can't listen right now", so
+    there is no player to press by mistake where it can't be heard (0.889). */
+export const answerRecs = <R,>(recs: R[]): R[] => (listeningOff() ? [] : recs);
 
 /* The player itself is shared — see AudioPrompt in shared.tsx — and reads
    this device's copies of the recordings. */
@@ -12407,7 +12415,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         /* How the whole right side is said: the pronoun's reading with the
            verb's, where both are written; the verb's alone otherwise. */
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
-        const heard = audibleOf(form);
+        const heard = answerRecs(audibleOf(form));
         return (
           <li key={form.id} className="at-vrow at-vpair">
             <span className="at-vperson" data-el="verb-row-english">
@@ -16772,7 +16780,7 @@ export default function ArabicTrainer() {
     const again = exercise.reread ? new Set(exercise.reread) : null;
     return new Set(
       verbTense.places
-        .filter((p) => availableTypes(p.form, qLang).includes(type) && (!again || again.has(p.form.id)))
+        .filter((p) => availableTypes(p.form, qLang).includes(type) && typeAllowedNow(type, p.form) && (!again || again.has(p.form.id)))
         .map((p) => p.form.id),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -20212,7 +20220,7 @@ export default function ArabicTrainer() {
                       checked ? (
                         /* The song once it is answered (0.843), not before:
                            the words are sung. */
-                        <MaybeSong card={dialog} on keyed={`${item.id}-${qi}`}>
+                        <MaybeSong card={dialog} on={!listeningOff()} keyed={`${item.id}-${qi}`}>
                           <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
                         </MaybeSong>
                       ) : (
@@ -20576,7 +20584,7 @@ export default function ArabicTrainer() {
                             <Scene
                               card={dialog}
                               lang={qLang}
-                              lines={linesOf(dialog)}
+                              lines={linesOf(dialog).map((l) => ({ ...l, recs: answerRecs(l.recs || []) }))}
                               numbers={Object.fromEntries(
                                 linesOf(dialog).map((l, i) => [l.id, i + 1])
                               )}
@@ -20692,12 +20700,13 @@ export default function ArabicTrainer() {
                           block of Learn more, where a word learnt by
                           writing was hardly ever heard. Said at the
                           ordinary speed, after the sound the answer makes;
-                          not by itself with the setting off, on "can't
-                          listen right now", or with the clip not here. A
+                          not by itself with the setting off or with the
+                          clip not here, and not shown at all on "can't
+                          listen right now" (0.889). A
                           time is its hour and its minutes, one after the
                           other — see audibleOf. */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
-                        audibleOf(item, voiceTurn).length > 0 && (
+                        answerRecs(audibleOf(item, voiceTurn)).length > 0 && (
                         <div className="at-heardagain" data-el="answer-audio">
                           <AudioPrompt
                             key={`${exercise.id}-${qi}`}
