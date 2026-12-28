@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.893 — 28 December 2026
+## 0.894 — 28 December 2026
 
 **Two changes from a learner's report about ليمون, "Lemons".**
 
@@ -20,6 +20,22 @@ and moves once per batch of work you would notice, not once per commit.
   both, the line under the answer reads "plural" or "singular", not
   "masculine" or "feminine". Questions change the same way. Where only the
   gender tells two words apart, it still says the gender.
+
+## 0.893 — 28 December 2026
+
+**"Can't listen right now" now covers the whole session, and every play
+button in it.**
+
+- **It lasts to the end of the session you tap it in**, and for at least
+  fifteen minutes. Before, it ran out after fifteen minutes even in the
+  middle of a session: play buttons came back under answers and recordings
+  played by themselves again.
+- **Conversations and texts lose their play buttons too**, beside each line
+  and above a text with a song, while you read them and after you answer.
+- **Questions about a line of a song are put aside** like the other
+  listening questions, and have the "Can't listen right now" button.
+- To listen again sooner, leave the session; recordings are back once the
+  fifteen minutes are up.
 
 ## 0.892 — 28 December 2026
 

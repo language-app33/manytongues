@@ -193,6 +193,7 @@ import {
   guessKind,
   kindOf,
   isListening,
+  needsSound,
   holdsKind,
   isGrid,
   groupAttrOf,
@@ -1344,7 +1345,8 @@ let listenOffUntil = 0;
 export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
-/** Whether "can't listen right now" is on. */
+/** Whether "can't listen right now" is on: for its quarter of an hour, and
+    to the end of the session it was tapped in (0.893). */
 const listeningOff = (): boolean => listenOffUntil > Date.now();
 
 /* ------------------------------------------------------------------
@@ -5114,8 +5116,8 @@ function typeAllowedNow(type: string, unit?: Form) {
   /* A form checked by its recording alone cannot be read and checked
      without sound, the recordings being put away with it (0.889). */
   if (unit && typeOf(type) === "vread" && listeningOff() && !String(unit.lat || "").trim()) return false;
+  if (listeningOff() && needsSound(type)) return false;
   if (!isListening(type)) return true;
-  if (listeningOff()) return false;
   return canHearHere(unit);
 }
 
@@ -5475,7 +5477,7 @@ export function requeueUnaskable(
     /* And nothing standing the word in a sentence from another deck, in a
        session kept to the numbers. */
     const options = open.filter(
-      (t) => !isListening(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
+      (t) => !needsSound(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
     );
     if (!options.length) {
       standIn();
@@ -6601,6 +6603,9 @@ interface Session {
      so the session keeps its length. Never listening, so the reasons that
      take a question away do not take its stand-in too. See backupsFor. */
   backups?: Question[];
+  /** "Can't listen right now" was tapped in it: no sound to its end, however
+      long that is (0.893). */
+  soundOff?: boolean;
   /* Answers got wrong so far. Each one put its question back at the end of
      the queue, so the count at the top takes them off both sides: a miss
      is a question not yet answered, not a question more. */
@@ -7750,7 +7755,7 @@ function backupsFor(
       if (unit.countedAt) continue;
       const own = typesOf(unit);
       const type = pickableTypes(unit, settings).find(
-        (t) => own.includes(t) && !isListening(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
+        (t) => own.includes(t) && !needsSound(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
       );
       if (!type) continue;
       /* A tense held as a skill is asked of a person, whose phrase it is. */
@@ -10950,6 +10955,10 @@ const AFTER_SOUND_MS = 450;
 /** Whether the recording plays by itself once the answer is checked. */
 export const playsAfter = (settings: Settings, unit: Form): boolean =>
   settings.hearAfter !== false && !listeningOff() && canHearHere(unit);
+/** A scene's lines as a session shows them, their recordings put away with
+    the rest on "can't listen right now" (0.893). */
+export const withoutRecs = <L extends { recs?: any[] }>(lines: L[]): L[] =>
+  listeningOff() ? lines.map((l) => ({ ...l, recs: [] })) : lines;
 /** The recordings an answer offers: none on "can't listen right now", so
     there is no player to press by mistake where it can't be heard (0.889). */
 export const answerRecs = <R,>(recs: R[]): R[] => (listeningOff() ? [] : recs);
@@ -13668,7 +13677,7 @@ export default function ArabicTrainer() {
   /* Pushed into the module flag here and not further down beside setSounds:
      the memos that decide what is drillable run below this line and go
      through enabledTypes, so the flag has to be true before they do. */
-  setListenOffUntil(listenOff);
+  setListenOffUntil(session && session.soundOff ? Infinity : listenOff);
   /* Whether there is a connection, as a piece of state so that everything
      showing it re-renders when it changes. */
   const offline = useOffline();
@@ -16945,10 +16954,10 @@ export default function ArabicTrainer() {
   const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
   /* A text with a song, met first (0.845, the owner's 3a): it is a song
      to listen to, and the screen says so. */
-  const listenFirst = wholeFirst && !!songOf(dialog);
+  const listenFirst = wholeFirst && !!songOf(dialog) && !listeningOff();
   /* The first round of a song's missing words, put back by ear (0.846):
      tiles, a third of the words, and the song to listen to. */
-  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !!item && (() => {
+  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !listeningOff() && !!item && (() => {
     const st = statesOf(item as Form)[exercise.type];
     return !st || (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) === 0;
   })();
@@ -18122,7 +18131,7 @@ export default function ArabicTrainer() {
     }
     /* The answer on screen filed first, if it had a verdict (0.771). */
     settle(false);
-    setSession((s: Session | null) => (s ? withQueue(s, next) : s));
+    setSession((s: Session | null) => (s ? { ...withQueue(s, next), soundOff: true } : s));
     /* The question at this index is a different one now, so nothing typed
        against the old one should survive. */
     resetExercise();
@@ -18131,7 +18140,7 @@ export default function ArabicTrainer() {
        outlives this session — so say it here rather than leaving someone to
        wonder whether it stuck. */
     flash(
-      `No listening exercises for ${Math.round(LISTEN_OFF_MS / 60000)} minutes`,
+      "No recordings for the rest of this session",
       "good"
     );
   }
@@ -19907,13 +19916,13 @@ export default function ArabicTrainer() {
                           )}
                           {/* A text's song above it, where the whole text
                               is read (0.843); never over one sentence. */}
-                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog) && !listeningOff()} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
                             <Scene
                               card={dialog}
                               lang={qLang}
                               /* A text's sentence, met before it is first
                                  asked, is that sentence alone. */
-                              lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
+                              lines={withoutRecs(sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar)}
                               blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
                               /* Where the whole scene is read — meeting it,
                                  or reading it through for yourself — how a
@@ -20608,7 +20617,7 @@ export default function ArabicTrainer() {
                             <Scene
                               card={dialog}
                               lang={qLang}
-                              lines={linesOf(dialog).map((l) => ({ ...l, recs: answerRecs(l.recs || []) }))}
+                              lines={withoutRecs(linesOf(dialog))}
                               numbers={Object.fromEntries(
                                 linesOf(dialog).map((l, i) => [l.id, i + 1])
                               )}
@@ -20924,7 +20933,7 @@ export default function ArabicTrainer() {
                            the page, which read as a fourth thing to do
                            with the question rather than a way past it. */
                         above={
-                          isListening(exercise.type) && !checked ? (
+                          needsSound(exercise.type) && !checked ? (
                             <button
                               type="button"
                               className="at-quietbtn"
@@ -23395,7 +23404,7 @@ const PROMPT_SHOWS_FORM = ["ar", "lat", "audio"];
  * Into the script, for the general word and for one: "lemon" and "lemons"
  * differ by a letter a learner reads past (0.891). Into English, heard or
  * read, for the general word alone: ليمون is "Lemons", and a learner who
- * wrote "Lemon" reported that nothing said so (0.893, the owner's choice).
+ * wrote "Lemon" reported that nothing said so (0.894, the owner's choice).
  * The word for one stays unnamed there, since "just one" is its answer.
  */
 export function kindNamed(

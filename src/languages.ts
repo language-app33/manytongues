@@ -1510,6 +1510,14 @@ export const isListening = (key?: string | null): boolean => {
   return !!spec && (spec.promptField === "audio" || spec.tiles === "audio");
 };
 
+/** Whether a question cannot be answered in silence: the listening ones, and
+    a line of a song heard (0.893), which plays the song and not a card's own
+    recording and so is not one of them anywhere else. */
+export const needsSound = (key?: string | null): boolean => {
+  const spec = key ? EX[typeOf(key)] : null;
+  return isListening(key) || (!!spec && spec.promptField === "sungLine");
+};
+
 /* A matching grid, of either kind: dealt when the session is built, several
    words to a screen, and never conjured on its own for one word. */
 export const isGrid = (key?: string | null): boolean => {
@@ -1805,7 +1813,7 @@ export function formLabel(
    - Only what tells this form from the card's others. A lone noun says
      nothing; a card with both genders says "masculine" and "feminine";
      "singular" appears only where a plural or dual stands beside it, and
-     is said rather than the gender where either would do (0.893).
+     is said rather than the gender where either would do (0.894).
    - A verb's cell names its person, spelt out — "you (feminine)" — and
      its tense, "past · you (feminine)", where another cell of the card
      reads the same in English and differs in that.
@@ -1869,7 +1877,7 @@ export function spelledGrammar(
      else tells the form apart that is what is said. Where nothing else
      does, it is still said: it is all there is. */
   const little = (dim: GrammarDim) => !!(dim.saysLittle && dim.saysLittle.includes(mine[dim.field]));
-  /* How many is tried before the gender (0.893, the owner's choice): a
+  /* How many is tried before the gender (0.894, the owner's choice): a
      learner who wrote "Lemon" for the plural ليمون was told it was
      "masculine", which it is beside a feminine ليمونة, and not that it was
      plural. Where the gender alone tells two forms apart it is still what

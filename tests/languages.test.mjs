@@ -51,6 +51,7 @@ import {
   TYPES,
   EX,
   isListening,
+  needsSound,
 } from "../src/languages.ts";
 import { fillsOf } from "../src/variables.ts";
 
@@ -420,6 +421,12 @@ test("the listening exercises are exactly the ones prompted by audio, or made of
        being told, which is what deriving this from the prompt buys. */
     "rec2fig", "rec2dial",
   ]);
+});
+
+test("a heard line of a song needs sound as the listening exercises do", () => {
+  const sung = TYPES.filter((t) => EX[t].promptField === "sungLine");
+  assert.equal(sung.length, 4);
+  assert.deepEqual(TYPES.filter(needsSound), TYPES.filter((t) => isListening(t) || sung.includes(t)));
 });
 
 test("reading and writing exercises are not listening ones", () => {
@@ -1373,7 +1380,7 @@ test("an exercise names grammar one way on every kind of card", () => {
   /* Gender before number, where it takes both to tell it apart. */
   const both = { ...teacher, subs: teacher.subs.concat([{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }]) };
   assert.equal(askLabel(both.subs[2], both, ar), "feminine plural");
-  /* And one alone where one is enough: how many, before the gender (0.893). */
+  /* And one alone where one is enough: how many, before the gender (0.894). */
   const pair = { ...teacher, subs: [{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }] };
   assert.equal(askLabel(pair.subs[0], pair, ar), "plural");
   assert.equal(askLabel(pair, pair, ar), "singular");
