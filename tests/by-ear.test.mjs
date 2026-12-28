@@ -118,6 +118,18 @@ test("the recording after an answer obeys the setting and can't listen right now
   T.setListenOffUntil(0);
 });
 
+test("an answer shows no recordings on can't listen right now", () => {
+  const recs = [{ id: "a1" }];
+  assert.deepEqual(T.answerRecs(recs), recs);
+  T.setListenOffUntil(Date.now() + 60000);
+  try {
+    assert.deepEqual(T.answerRecs(recs), []);
+  } finally {
+    T.setListenOffUntil(0);
+  }
+  assert.deepEqual(T.answerRecs(recs), recs, "and they come back when it ends");
+});
+
 test("several people take turns, each once before anyone is heard again", () => {
   const recs = [{ id: "m1" }, { id: "m2" }, { id: "t1" }, { id: "ms", speed: "slow" }, { id: "ts", speed: "slow" }];
   const voices = { m1: "Mai", m2: "Mai", ms: "Mai", t1: "Tuan", ts: "Tuan" };
