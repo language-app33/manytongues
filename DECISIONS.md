@@ -12784,3 +12784,37 @@ not dealt where no form of the tense can be checked.
 **Left as they were**: players over a conversation or text still being read,
 which are the question's and never start alone; and the quick round and Your
 songs, which are opened to listen. The window is still fifteen minutes.
+
+
+## A written sentence says which "you" it is, by reading itself (0.891)
+
+**28 December 2026** · `src/said-to.ts`, `saidTo` on a card, `ListenerRow` in `src/card-editor.tsx`; `tests/said-to.test.mjs`
+
+Learners were marked wrong for the wrong *you* under an English that has only
+one. A sentence made of blanks has said "Said to a woman" since 0.851; one
+written out whole knew nothing about itself. Asking teachers to fill it in on
+every card would have left all the existing ones silent, so the app reads the
+verb against the verb tables on the learner's own cards, then the pronouns.
+The teacher's pick beats both.
+
+**It says nothing unless one person is left.** A form shared by *you* and
+*she* counts only where the English has no *she*, and two forms spelt alike
+are parted by their marks where those are written. A wrong line would cost
+more than a missing one. It also means two learners can see different things
+on one card, since it depends on which verbs each has; the editor tells the
+teacher so, and picking settles it for everyone.
+
+**An ending written two ways is one form here** (بتحبو, بتحبوا), through
+`sameEnding` in the language's pack. That is for reading who a verb is about;
+the marking of a learner's spelling is untouched.
+
+**A verb's second meaning is accepted, not taught in sentences** (0.891). The
++ is beside each person's English because that is where the English is
+stored. A sentence with the verb in a blank uses the first.
+
+**A question's pronoun is accepted only with a verb to carry it.** "May I
+have some water" is asked in Arabic with nobody in it, so an "I" in the
+English of a request proves nothing (`LEAVES_VERB` in `dropped-pronoun.ts`).
+
+**Revisit if** teachers find themselves picking "Said to" by hand often: the
+verb is then missing from their cards, or the reading is too shy.

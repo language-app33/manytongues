@@ -1046,6 +1046,11 @@ export function saidOf(v: Value | null | undefined): string {
   return SAID_ALWAYS[p] || (v && v.speaker ? SAID_SPEAKER[p] || "" : "");
 }
 
+/** The line for a sentence said to one of the *you*s, by its column, or ""
+    for anybody else — see said-to.ts. */
+export const saidToPerson = (person: string | null | undefined): string =>
+  /^you-/.test(String(person || "")) ? SAID_ALWAYS[String(person)] || "" : "";
+
 /* Whether a value's English loses its note in a sentence. */
 const saysPerson = (v: Value | null | undefined): boolean => {
   if (v && v.keepsNote) return false;
@@ -1725,7 +1730,10 @@ export function fillText(
     const read = base
       ? field === "en" ? verbReading(took, slot.slice(base.length + 1), (wish || {})[base] || "") : ""
       : field === "en" && took.readings ? took.readings[slot] : "";
-    const raw = read || (took as unknown as Record<string, string>)[field];
+    const own = (took as unknown as Record<string, string>)[field];
+    /* A verb's form may mean two things (0.891), and stands in a sentence
+       as the first, as a word's meanings do — see valueOf. */
+    const raw = field === "en" ? splitAlternatives(read || own).find(Boolean) || own : read || own;
     /* "you (f)" reads "you" in a sentence shown, and the line under it
        says to whom (0.851). As written — `cased` off, which is what a
        sentence's review fingerprint is taken from — it keeps its note, so

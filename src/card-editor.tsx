@@ -21,6 +21,7 @@ import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { cellsIn, citationOf, citedWord, foldJoined, framesOf, isCell, isFrame, joinsOf, keepsApartIn, linkLoops, NO_PARTNER, partnerOf, personsOf, rowIdsOf, slotLinks, slotRows, tensesOf, waitsOnWord } from "./verbs.ts";
 import { formsOf, leadOf, nameBehind, nameInFront, progressName, standIn, subFormsOf, wordOf } from "./cards.ts";
+import { asksListener, heldPersons, listenerOf, listenersOf } from "./said-to.ts";
 import { cardMatches } from "./search.ts";
 import type { Node } from "./shared.tsx";
 import { primePicture } from "./pictures.ts";
@@ -57,7 +58,7 @@ import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
-import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
+import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, saidToPerson, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
 import { liftSubtypeTags } from "./subtype-tags.ts";
@@ -2477,7 +2478,7 @@ function cellLabel(spec: VerbSpec | null, at: { row: string, col: string }) {
  * where there are only a few of them. Same boxes either way; what differs
  * is what stands over them.
  */
-function CellFields({ lang, cell, which, saysHow, asksEnglish = true, onChange, onRecord }: {
+function CellFields({ lang, cell, which, saysHow, asksEnglish = true, several = false, onChange, onRecord }: {
   lang: Lang;
   cell: Record<string, any> | null;
   /** What to call this one where a label has to name it out loud — for a
@@ -2488,6 +2489,8 @@ function CellFields({ lang, cell, which, saysHow, asksEnglish = true, onChange, 
   /** Whether the cell has an English of its own. Not a form met only in
       the verb's examples, whose English those make — see VerbExample. */
   asksEnglish?: boolean;
+  /** Whether it may be given further accepted meanings: a verb's own. */
+  several?: boolean;
   onChange: (patch: Record<string, any>) => void;
   onRecord: () => void;
 }) {
@@ -2513,7 +2516,24 @@ function CellFields({ lang, cell, which, saysHow, asksEnglish = true, onChange, 
             onChange={(e) => onChange({ lat: e.target.value })}
           />
         )}
-        {asksEnglish && (
+        {asksEnglish && (several ? (
+          /* A verb's form may mean more than one thing, each accepted
+             (0.891, the owner's 4b): *you like* and *you love*. */
+          <Alternatives
+            of={which}
+            value={(cell && cell.en) || ""}
+            onChange={(en) => onChange({ en })}
+            render={(value, set, label) => (
+              <input
+                className="at-input"
+                aria-label={label}
+                value={value}
+                placeholder="English"
+                onChange={(e) => set(e.target.value)}
+              />
+            )}
+          />
+        ) : (
           <input
             className="at-input"
             aria-label={`English for ${which}`}
@@ -2521,7 +2541,7 @@ function CellFields({ lang, cell, which, saysHow, asksEnglish = true, onChange, 
             placeholder="English"
             onChange={(e) => onChange({ en: e.target.value })}
           />
-        )}
+        ))}
       </div>
       {/* Read, a cell's recordings are opened to be listened to; with none,
           there is nothing to open and the button is not there. */}
@@ -2766,6 +2786,7 @@ function VerbTable({ lang, spec, of = "", ofLabel = "", inline = false, cells, m
                   which={which}
                   saysHow={saysHow}
                   asksEnglish={!tense.examples}
+                  several={spec === verbOf(lang)}
                   onChange={(patch) => write(tense.id, person.id, patch)}
                   onRecord={() => onRecord(tense.id, person.id)}
                 />
@@ -4652,7 +4673,8 @@ export function nounKindOf(lang: Lang | null | undefined, forms: Record<string, 
 }
 
 /* The boxes of a noun that works like grapes, each with what it is for.
-   The words are KIND_COUNTS', which is what the questions call them too. */
+   Named as the questions name them, but for One, which a question calls
+   "just one" (0.891): over a box there is nothing to mistake it for. */
 const KIND_BOXES: [string, string][] = [
   [GENERAL, "As in \u201cI love grapes\u201d or \u201ca kilo of grapes\u201d."],
   ["singular", "As in \u201ca grape\u201d."],
@@ -4686,7 +4708,7 @@ export function nounBoxes(lang: Lang | null | undefined, layout: NounLayout, unc
   if (layout === "collective") {
     const offered = ((dim || { options: [] }).options as [string, string][]).map(([v]) => v);
     return KIND_BOXES.filter(([v]) => offered.includes(v))
-      .map(([v, help]) => ({ key: v, number: v, gender: "", title: cap(KIND_COUNTS[v]), help }));
+      .map(([v, help]) => ({ key: v, number: v, gender: "", title: v === "singular" ? "One" : cap(KIND_COUNTS[v]), help }));
   }
   /* What a value says about its box — Arabic's plural after three to ten
      has a name longer than its radio's, a line under it, and is not asked
@@ -5769,6 +5791,8 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   /* Whether the teacher said the card's own word needs no vowel marks
      (0.770). Only ever true while the word has none: marks written in
      undo it, so a word that loses them again is asked about again. */
+  /* Who a sentence is said to, where the teacher says — see ListenerRow. */
+  const [saidTo, setSaidTo] = useState<string>(() => String((card && card.saidTo) || ""));
   const [noMarksSaid, setMarksNotNeeded] = useState<boolean>(() => !!(card && (card as any).marksNotNeeded === true));
   const savedRef = useMemo(() => cardRef(card), [card]);
   const [ref, setRef] = useState<string>(savedRef);
@@ -7117,6 +7141,8 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
       return found ? found.label : id;
     })(),
     aside,
+    saidTo,
+    setSaidTo,
     marksNotNeeded: noMarksSaid && worded && !!lang.marks && !!String((main || {}).ar || "").trim() && !hasMarks(String((main || {}).ar || ""), lang),
     setMarksNotNeeded,
     chooseCategory,
@@ -7877,8 +7903,9 @@ function grammarParts(lang: Lang, word: WordDraft): string[] {
  * Export behind three dots in the corner. Only while the editor is
  * locked; the fields under it are the same editor held still.
  */
-function CardHero({ lang, word, talk, scene, shape, alone }: {
+function CardHero({ lang, word, talk, scene, shape, alone, allCards }: {
   lang: Lang;
+  allCards: Card[];
   word: WordDraft;
   talk: SceneDraft;
   scene: boolean;
@@ -7918,7 +7945,10 @@ function CardHero({ lang, word, talk, scene, shape, alone }: {
         <PictureRow hashes={images} className={`at-heropics${images.length > 1 ? " several" : ""}`} picClass="at-heropic" />
       ) : null}
       {sentence ? (
-        <HeroSentence lang={lang} name={name} lead={lead} />
+        <>
+          <HeroSentence lang={lang} name={name} lead={lead} />
+          <Locked.Provider value><ListenerRow word={word} lang={lang} allCards={allCards} /></Locked.Provider>
+        </>
       ) : face ? (
         <p className="at-cardheroword"><bdi dir="auto" style={{ fontFamily: lang.fontStack }}>{face}</bdi>{others(otherTexts, true)}</p>
       ) : (
@@ -11215,6 +11245,9 @@ export function writtenCard({ word, talk, shape, chosen }: {
        every sentence passes through while it is being written, and the one
        the old reading could not hold. */
     sentence: shape === "sentence",
+    /* And who it is said to, where the teacher picked: "" is the app's own
+       reading of it, and clears a pick taken off. */
+    saidTo: shape === "sentence" ? word.saidTo : "",
     /* And what to call it: every card has a name of its own. A scene's is
        its title, saved with the scene. */
     name: scene ? "" : name.trim(),
@@ -11825,6 +11858,49 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  * sentence is a second sentence — though a card that already carries one
  * still shows it rather than having it quietly dropped.
  */
+/*
+ * Who a sentence with "you" in it is said to (0.891, the owner's 1a).
+ *
+ * English has one *you* where the language has several, so a question asked
+ * from the English says which under it. The app reads it off the sentence
+ * where it can — see said-to.ts — and says here what it read; the teacher
+ * picks where it cannot, or read it wrong. Read from this teacher's cards,
+ * so a student without that verb may see nothing until it is picked, which
+ * is why the line says so.
+ */
+const LISTENER_NAME: Record<string, string> = {
+  "you-m": "A man", "you-f": "A woman", "you-pl": "Several people", "you-pl-f": "Several women",
+};
+
+function ListenerRow({ word, lang, allCards }: { word: WordDraft; lang: Lang; allCards: Card[] }) {
+  const locked = useContext(Locked);
+  const people = listenersOf(lang);
+  const main = word.main as Record<string, any>;
+  const en = String(main.en || "");
+  const ar = String(main.ar || "");
+  const held = useMemo(() => heldPersons(allCards, lang), [allCards, lang]);
+  if (!people.length || word.holes.length || (!asksListener(en) && !word.saidTo)) return null;
+  const read = saidToPerson(listenerOf({ ar, en, lang, ...held }));
+  const line = saidToPerson(word.saidTo) || read;
+  /* Read, the box at the top says it, under the sentence. */
+  if (locked) return line ? <p className="at-cardherolisted" data-el="card-said-to">{line}</p> : null;
+  return (
+    <Field label="Said to">
+      <select className="at-input" aria-label="Who the sentence is said to" data-el="said-to" value={word.saidTo} onChange={(e) => word.setSaidTo(e.target.value)}>
+        <option value="">{read ? `From the sentence: ${read.replace(/^Said to /, "")}` : "Not said"}</option>
+        {people.map((p) => <option key={p} value={p}>{LISTENER_NAME[p]}</option>)}
+      </select>
+      <Help>
+        {word.saidTo
+          ? `Students see \u201c${line}\u201d under the question.`
+          : read
+          ? `Students who have this verb see \u201c${read}\u201d under the question. Pick it here to show it to everyone.`
+          : "The sentence doesn\u2019t show which \u201cyou\u201d it is. Pick one and students see it under the question."}
+      </Help>
+    </Field>
+  );
+}
+
 function SentenceEditor({ word, lang, allCards, selfId }: {
   word: WordDraft;
   lang: Lang;
@@ -11888,6 +11964,7 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
           blanks={wiring}
         />
       ))}
+      {locked ? null : <ListenerRow word={word} lang={lang} allCards={allCards} />}
       {!locked && word.holes.length > 1 ? (
         <Notice>
           {/* One run of text: the notice lays its children side by side. */}
@@ -13124,6 +13201,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
 export function byTab(written: ReturnType<typeof writtenCard>, clue: string, capitals: boolean | null, advanced = true): Record<CardTab, string> {
   const { forms, name, category, decks: modules, examples, tenseExamples, uses, sentence, note, stripped, drill, fills, ref, spread, scene } = written;
   const marksNotNeeded = !!(written as Record<string, any>).marksNotNeeded;
+  const saidTo = String((written as Record<string, any>).saidTo || "");
   const all = forms as Record<string, any>[];
   const elsewhere = ["ask", "lend", "tenses", "agrees", "wish", DESC, DESC_EN];
   const bare = all.map((f) => {
@@ -13137,7 +13215,7 @@ export function byTab(written: ReturnType<typeof writtenCard>, clue: string, cap
   const { sceneKind, ...sceneRest } = scene || ({} as Record<string, any>);
   return {
     overview: JSON.stringify([name, modules, bare.slice(0, 1), advanced ? null : described, ...(marksNotNeeded ? ["no marks"] : [])]),
-    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, tenseExamples, uses, sentence, note, scene ? sceneRest : null]),
+    content: JSON.stringify([bare.slice(1), category, sceneKind || null, examples, tenseExamples, uses, sentence, note, scene ? sceneRest : null, ...(saidTo ? [saidTo] : [])]),
     sentences: JSON.stringify([fills, ref, spread, stripped, blanks, capitals]),
     more: JSON.stringify([clue, advanced ? described : null]),
     exercises: JSON.stringify([practice, drill]),
@@ -13850,7 +13928,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               a basic one, and its decks. */}
           <TabPanel id="overview" tab={shownTab} locked={locked} panel={panels.overview} onLockedTap={viewOnly}
             before={locked ? (
-              <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} />
+              <CardHero lang={lang} word={word} talk={talk} scene={scene} shape={shape} alone={heroAlone} allCards={allCards} />
             ) : null}
             after={locked ? <>{contentPanel}{morePanel}{sentencesPanel}{readFoot}</> : null}>
             <SetOnly.Provider value={setOnly}>

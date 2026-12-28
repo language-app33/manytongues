@@ -2607,6 +2607,8 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
 .at-inputwrap { position:relative; }
 
 .at-altrow > .at-icon { flex:0 0 auto; width:44px; margin-top:0; }
+/* The + beside a form's English, no taller than the box it is beside. */
+.at-cellfields .at-altrow > .at-icon { width:40px; min-height:0; padding:0; }
 
 .at-answerpair > .at-answeracts > .at-icon { width:44px; }
 

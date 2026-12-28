@@ -16,7 +16,7 @@ import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, askLabel, cap, categoryLabel, dimValues, holdsKind, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { holesOf, isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
-import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, slotsOf, splitSlots } from "./variables.ts";
+import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, saidToPerson, slotsOf, splitSlots } from "./variables.ts";
 import { reviewOf } from "./review.ts";
 import type { Reader, TableGroup } from "./card-facts.ts";
 import { askLine, A_SENTENCE, blanksOn, cellTitle, CLIP_KINDS, combosOf, dimsSaid, dimText, EXAMPLES_CEILING,
@@ -4808,6 +4808,7 @@ function ReadKind({ card, lang }: { card: Record<string, any>; lang: Lang }) {
       </p>
       <ReadRow label="What kind of word this is">{kind}</ReadRow>
       {isSentence(card) ? <ReadRow label="Shape">{A_SENTENCE}</ReadRow> : null}
+      {card.saidTo ? <ReadRow label="Said to">{saidToPerson(String(card.saidTo))}</ReadRow> : null}
       <ReadRow label="Name it is listed under">{name ? <Written text={name} /> : null}</ReadRow>
       <ReadRow label="Value">{worth}</ReadRow>
       <ReadRow label={lang.numeralsLabel ? `Written in ${lang.numeralsLabel}` : "Written in figures"}>
@@ -7017,6 +7018,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     /* And which meaning it is, where the teacher wrote a clue: what a
        question puts under a prompt another card shares — see clueFor. */
     ...(card.clue ? { clue: String(card.clue) } : null),
+    /* And who a sentence is said to, where the teacher said. */
+    ...(card.saidTo ? { saidTo: String(card.saidTo) } : null),
     /* And whether its English keeps the capitals it was typed with: what
        a sentence leaves alone when the card stands in it — see keepsCase.
        No as well as yes, so the one-time tick here does not undo it. */

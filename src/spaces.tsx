@@ -11065,6 +11065,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                            another card shares its prompt with. Said every
                            time, so a clue taken off comes off. */
                         clue,
+                        /* And who a sentence is said to: "" takes it off. */
+                        saidTo: String((rest as { saidTo?: string }).saidTo || ""),
                         /* And whether its English keeps its capitals,
                            where the editor asked: yes or no, so a no
                            stays a no — see capitals.ts. */

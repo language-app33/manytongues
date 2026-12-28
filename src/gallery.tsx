@@ -216,6 +216,7 @@ const PLACES: Record<string, [string, string]> = {
   WordKind: [TEACH, "Editing a card · what kind of word it is"],
   WordGrammar: [TEACH, "Editing a card · what is true of the word itself"],
   NounKindRow: [TEACH, "Editing a noun · whether it works like a book, grapes or water"],
+  ListenerRow: [TEACH, "Editing a sentence · who it is said to"],
   WordGrammarRow: [TEACH, "Editing a card · what is true of the word itself, shut to its answer"],
   NameBlock: [TEACH, "Editing a card · what to call a verb"],
   TableBlock: [TEACH, "Editing a card · the table a card carries"],

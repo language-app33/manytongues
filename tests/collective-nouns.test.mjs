@@ -172,9 +172,9 @@ test("a word moved to In general keeps its progress, from the front or from behi
 
 /* ---- what learners are asked ---- */
 
-test("questions say in general, one, two and several on such a card", () => {
+test("questions say in general, just one, two and several on such a card", () => {
   const item = itemOf(cardOf(GRAPES()));
-  const said = ["in general", "one", "two", "several"];
+  const said = ["in general", "just one", "two", "several"];
   assert.deepEqual(item.forms.map((/** @type {Form} */ f) => askLabel(f, item, ar)), said);
   assert.deepEqual(item.forms.map((/** @type {Form} */ f) => pictureLabel(f, item, ar)), said);
   /* In a sentence, only where the English is another form's as well. */

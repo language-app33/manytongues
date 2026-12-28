@@ -193,6 +193,7 @@ import {
   guessKind,
   kindOf,
   isListening,
+  holdsKind,
   isGrid,
   groupAttrOf,
   answerLabel,
@@ -411,6 +412,7 @@ import {
   answerGiven,
   answersOf,
   firstOfEach,
+  isGeneral,
   meaningForTurn,
   meaningsOf,
   packAnswers,
@@ -448,8 +450,9 @@ import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
-import type { PronounAsk, VerbWord } from "./dropped-pronoun.ts";
-import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import type { PronounAsk } from "./dropped-pronoun.ts";
+import { asksListener, heldPersons, listenersOf, saidToLine } from "./said-to.ts";
+import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -16807,17 +16810,15 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verbTense, spec, item && item.id]);
   const verbPlace = placeInTense(verbTense, item);
-  /* What the verb means on "who is it?", with nobody in it: the card's
-     own meaning where it has one, else the form's, with any person taken
-     off the front and the verb in its plain form — "live", not "lives",
-     which says *he*. See meaningWithoutWho. */
-  const whoMeaning =
-    spec && spec.picks === "person" && item
-      ? meaningWithoutWho(
-          String((parentItem && parentItem.forms[0] && parentItem.forms[0].id !== item.id && parentItem.forms[0].en) || "").trim() || item.en,
-          verbTense ? verbTense.places.map((p) => p.person) : [],
-        )
-      : "";
+  /* What the form means, on "who is it?" once answered: for each person it
+     could be, with the person said — "They like" (0.891, the owner's 3a). */
+  const whoMeans: string[] =
+    spec && spec.picks === "person" && item && verbTense
+      ? [...new Set(verbTense.places
+          .filter((p) => whoIsRight(verbTense, item, p.person.id, qLang))
+          .map((p) => englishSaid(p.form, qLang) || englishSaid({ ...item, col: p.person.id }, qLang))
+          .filter((en) => en.trim()))]
+      : [];
 
   /*
    * Whether the pronunciation or the meaning is beside the question.
@@ -17060,6 +17061,12 @@ export default function ArabicTrainer() {
   const namedKin = useMemo(() => {
     if (!item || !parentItem || !spec || spec.picks || hasSlots(parentItem)) return [] as Form[];
     if (!askLabel(item, parentItem, qLang) || twins.length) return [] as Form[];
+    /* On a card holding the word for a kind, which says what it wants
+       every time: any of its other words is the right word in the wrong
+       count, whatever each is in English. */
+    if (spec.promptField === "en" && spec.answerField === "ar" && holdsKind(parentItem)) {
+      return unitsOf(parentItem).map((u) => u.unit).filter((u) => u.id !== item.id && !isVerbCell(u, qLang)) as Form[];
+    }
     return twinsOf({
       unit: item,
       kin: unitsOf(parentItem).map((u) => u.unit),
@@ -17533,6 +17540,8 @@ export default function ArabicTrainer() {
       ) || ""
     );
   }, [spec, item]);
+  /* "Who is it?" says its English beside the answer already. */
+  const alsoSaid = alsoField === "en" && whoMeans.length > 0;
 
   /* What the words in this sentence's blanks are, where their English
      leaves it open — see lentTags. Said under the prompt and again beside
@@ -17542,6 +17551,9 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item, spec, qLang.id],
   );
+
+  const kindAsked = !!item && !!parentItem && !!spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" &&
+    holdsKind(parentItem) && (isGeneral(item) || item.number === "singular");
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17591,7 +17603,9 @@ export default function ArabicTrainer() {
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
-    ambiguous: tellForm,
+    /* And always on a card holding the word for a kind, whose "lemon" and
+       "lemons" differ by a letter a learner reads past (0.891). */
+    ambiguous: tellForm || kindAsked,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
     promptField: (spec && spec.promptField) || "",
@@ -17606,24 +17620,12 @@ export default function ArabicTrainer() {
    * Gathered when an answer is sent, not while it is typed. See
    * dropped-pronoun.ts, and Lang.dropsSubject for which languages may.
    */
+  const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
   const pronounAsk = (): PronounAsk | null => {
     if (!spec || !item || !parentItem || !qLang.dropsSubject) return null;
     if (spec.picks || spec.promptField !== "en" || spec.answerMode !== "ar" || spec.answerField !== "ar") return null;
     if (kindOf(parentItem, qLang) === "word") return null;
-    const words: Record<string, string[]> = {};
-    const verbs: VerbWord[] = [];
-    for (const it of items as any[]) {
-      if (!it || langIdOf(it, settings) !== qLang.id) continue;
-      if (String(it.category || "") === "pronoun" && it.person) {
-        const lead: any = leadOf(it) || it;
-        (words[String(it.person)] ||= []).push(...splitForms(String(lead.ar || "")));
-      }
-      for (const cell of cellsOf(it)) {
-        if (!isVerbCell(cell, qLang)) continue;
-        for (const ar of splitForms(String(cell.ar || ""))) verbs.push({ ar, row: rowOf(cell), col: colOf(cell) });
-      }
-    }
-    return { item, lang: qLang, words, verbs, check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
+    return { item, lang: qLang, ...heldPersons(ofLang(), qLang), check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
   };
   const withoutPronoun = (): string[] => {
     const ask = pronounAsk();
@@ -17633,7 +17635,19 @@ export default function ArabicTrainer() {
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
      line would go, whether or not that one has anything to say. */
-  const saidLines: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  const saidFilled: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  /* And a sentence written out whole, by the teacher's pick or by what it
+     says itself (0.891, the owner's 1a). */
+  const saidRead = useMemo(() => {
+    if (!item || !parentItem || !spec || spec.picks === "pair" || kindOf(parentItem, qLang) === "word" || isDialog(parentItem)) return "";
+    if (!listenersOf(qLang).length) return "";
+    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
+    const en = String(item.en || "");
+    if (!picked && !asksListener(en)) return "";
+    return saidToLine({ picked, ar: String(item.ar || ""), en, lang: qLang, ...(picked ? { words: {}, verbs: [] } : heldPersons(ofLang(), qLang)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, parentItem, spec, qLang.id]);
+  const saidLines = saidFilled.length ? saidFilled : saidRead ? [saidRead] : [];
   const saidAt = formTagsAt({
     label: "",
     ambiguous: false,
@@ -17874,8 +17888,12 @@ export default function ArabicTrainer() {
    * has not made a typo; they have failed to copy, and a second go at a
    * word that is still in front of them proves nothing.
    */
-  const typoNow = (result: { ok?: boolean }) => {
+  const typoNow = (result: { ok?: boolean; reason?: string }) => {
     if (result.ok || retried || skipped || toldAnswer) return false;
+    /* The word for the kind written for the word for one, عنب for عنبة:
+       a letter apart and no slip of a letter. It goes straight to the
+       reply that says which it was (0.891). */
+    if (result.reason === "otherForm" && holdsKind(parentItem)) return false;
     if (!spec || spec.answerMode !== "ar" || spec.answerField !== "ar") return false;
     const fold = qLang.letter;
     if (!fold) return false;
@@ -20067,16 +20085,6 @@ export default function ArabicTrainer() {
                         {pictured || formTagText}
                       </p>
                     )}
-                    {/* What the verb means, on "who is it?": a learner
-                        reported being asked who a form was about without
-                        anything saying what it meant. The verb's own
-                        meaning ("to keep"), not the form's ("I keep"),
-                        which would be the answer. */}
-                    {spec.picks === "person" && whoMeaning && englishMode !== "hidden" && (
-                      <p className="at-ctxmeaning" data-el="question-verb-meaning">
-                        {asMeaning(whoMeaning)}
-                      </p>
-                    )}
                     {/* Which card it means, where another card the learner
                         has shows the same thing — the teacher's clue, or
                         "not patience". Under the prompt, where "feminine"
@@ -20650,6 +20658,20 @@ export default function ArabicTrainer() {
                           {formTagText}
                         </p>
                       )}
+                      {/* What the form means, on "who is it?". It stood in
+                          the question from 0.605, asked for by a learner;
+                          another read it there as a clue. The question is
+                          about who and no more, so it waits for the answer
+                          (0.891). */}
+                      {whoMeans.length > 0 && englishMode !== "hidden" && (
+                        meaningOpened ? (
+                          <p className="at-ctxmeaning" data-el="answer-verb-meaning">
+                            {whoMeans.map(asMeaning).join(" · ")}
+                          </p>
+                        ) : (
+                          <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                        )
+                      )}
                       {tagsAt.lentAnswer && (
                         <p className="at-asktag" data-el="answer-fill-tag">
                           {lentLines.join(" · ")}
@@ -20829,7 +20851,7 @@ export default function ArabicTrainer() {
                             still what is shown; where it names none, the
                             field neither the prompt nor the answer used
                             is the one worth having. */}
-                        {alsoField && item[alsoField] && !(alsoField === "en" && englishMode === "hidden") && (
+                        {alsoField && item[alsoField] && !alsoSaid && !(alsoField === "en" && englishMode === "hidden") && (
                           <div className="at-answeralso" data-el="also-hint">
                             <p className="at-alsolabel" data-el="also-hint-label">
                               {alsoField === "lat"

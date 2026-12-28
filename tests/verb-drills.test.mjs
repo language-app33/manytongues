@@ -37,7 +37,7 @@ const built = await buildOnce(["ArabicTrainer.tsx"]);
 const { FOLLOW_GAP, afterItsUse, behindItsTable, buildSession, installIndexes, laddered, marksForAnswer, oneNewTable, withRows } = await import(path.join(built, "ArabicTrainer.js"));
 const { LANGUAGES, EX, TYPES, verbOf, keysFor } = await import("../src/languages.ts");
 const drills = await import("../src/verb-drills.ts");
-const { drillFits, whoChoices, whoIsRight, whoAllRight, meaningWithoutWho, meaningWithWho, rowMarks, shiftCue, tenseOf, drillTable } = drills;
+const { drillFits, whoChoices, whoIsRight, whoAllRight, meaningWithWho, rowMarks, shiftCue, tenseOf, drillTable } = drills;
 
 const AR = LANGUAGES["ar-PS"];
 const HE = LANGUAGES["he-IL"];
@@ -158,22 +158,10 @@ test("the verb behind its person in the table goes small: 'I like', not 'I Like'
   assert.equal(meaningWithWho("", persons[0], persons), "I");
 });
 
-test("the meaning on 'who is it?' says nothing about who", () => {
-  const persons = [{ id: "i", label: "I" }, { id: "you-m", label: "you (m)" }, { id: "she", label: "she" }];
-  assert.equal(meaningWithoutWho("I keep", persons), "keep");
-  assert.equal(meaningWithoutWho("She has", persons), "have");
-  assert.equal(meaningWithoutWho("you speak", persons), "speak");
-  assert.equal(meaningWithoutWho("live", persons), "live", "nobody on the front: as written");
-  assert.equal(meaningWithoutWho("I", persons), "I", "a meaning that is only the person is left alone");
-  /* Reported: "lives" over ساكن read as *he*, which is one of three. */
-  assert.equal(meaningWithoutWho("lives", persons), "live");
-  assert.equal(meaningWithoutWho("He lives here", persons), "live here");
-  assert.equal(meaningWithoutWho("Watches", persons), "Watch");
-  assert.equal(meaningWithoutWho("studies", persons), "study");
-  assert.equal(meaningWithoutWho("goes out", persons), "go out");
-  assert.equal(meaningWithoutWho("misses", persons), "miss");
-  assert.equal(meaningWithoutWho("is tired", persons), "is tired", "not every -s is a verb for he");
-  assert.equal(meaningWithoutWho("to live", persons), "to live");
+test("a form that means two things says its person once", () => {
+  const persons = [{ id: "i", label: "I" }, { id: "she", label: "she" }];
+  assert.equal(meaningWithWho("like\u001F\nlove", persons[0], persons), "I like · love");
+  assert.equal(meaningWithWho("I like\u001F\nI love", persons[0], persons), "I like · love");
 });
 
 test("'who is it?' reads the marks on the screen", () => {

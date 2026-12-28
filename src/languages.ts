@@ -1873,12 +1873,24 @@ export function spelledGrammar(
 
 /*
  * What the counts are called on a card that holds the word for a kind, in
- * its boxes and in every question: عنب in general, عنبة one, عنبتين two,
+ * every question: عنب in general, عنبة just one, عنبتين two,
  * عنبات several. "Singular" and "plural" would be wrong of a pair whose
  * general word is itself a singular that means many.
  */
 export const KIND_COUNTS: Record<string, string> = {
-  [GENERAL]: "in general", singular: "one", dual: "two", plural: "several",
+  [GENERAL]: "in general", singular: "just one", dual: "two", plural: "several",
+};
+
+/* What a learner is told who wrote one of a kind card's words where
+   another was asked (0.891): said as sentences, since "that is the in
+   general" is what the other forms' wording made of these. */
+const KIND_WROTE: Record<string, string> = {
+  "in general": "That is the word in general.", "just one": "That is the word for just one.",
+  two: "That is the word for two.", several: "That is the word for several.",
+};
+const KIND_WANTED: Record<string, string> = {
+  "in general": "This asks for the word in general.", "just one": "This asks for just one.",
+  two: "This asks for two.", several: "This asks for several.",
 };
 
 /** Whether a card holds the word for a kind among its forms. */
@@ -2019,7 +2031,7 @@ export function askLabel(
 /**
  * What a picture question says about the form it wants: its count —
  * "singular", "dual" or "plural", or on a card holding the word for a kind
- * "in general", "one", "two" or "several" — and "female" or "male", each only
+ * "in general", "just one", "two" or "several" — and "female" or "male", each only
  * where the card needs it said.
  *
  * The count is said where another form of the card is another count. It
@@ -4496,6 +4508,8 @@ export const LANGUAGES: Record<LangId, Lang> = {
         "they-f": ["هن", "هنه"],
       },
       byMeaning: true,
+      /* The plural's silent alif, written by some and not by others. */
+      sameEnding: (w) => w.replace(/و\u0652?ا$/, "و"),
     },
     formsNote: "A form is one shape of the word, such as its plural or its feminine.",
     fontStack:
@@ -6120,6 +6134,7 @@ export function verdictWord(lang: Lang | null | undefined, key: keyof Verdicts) 
 export function otherFormNote(wrote: string, wanted: string): string {
   const w = String(wrote || "").trim();
   const n = String(wanted || "").trim();
+  if (KIND_WROTE[w] && KIND_WANTED[n]) return `Nearly. ${KIND_WROTE[w]} ${KIND_WANTED[n]}`;
   if (!n) return "Nearly — the right word, in another form.";
   return w ? `Nearly — that is the ${w}. This one asks for the ${n}.` : `Nearly — the right word, but this one asks for the ${n}.`;
 }

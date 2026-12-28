@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.891 — 28 December 2026
+
+**Seven fixes from learners' reports.**
+
+- **"Do you like cheese?" says who it is said to.** A quiet line under the
+  question reads "Said to several people", "Said to a woman" or "Said to a
+  man". The app reads it from the sentence's verb, when that verb is on one
+  of your cards, or from its pronoun. Where neither settles it, nothing is
+  shown. **For teachers:** a sentence with "you" in its English has a new
+  "Said to" choice, for when the app can't tell or gets it wrong.
+- **A card like grapes always says which word it wants**: "in general" or
+  "just one" under the English, whatever the English says. "One" now reads
+  "just one" in questions.
+- **Writing one of that card's words for another gets a clear reply**:
+  "Nearly. That is the word in general. This asks for just one." It comes at once, in place of "one
+  letter out, try it again".
+- **"Who could it be?" no longer shows what the verb means in the
+  question.** The meaning comes with the answer, whole: "They like".
+- **Each form of a verb can have more than one accepted meaning.** For
+  teachers: a + beside each person's English, so "You like" can also accept
+  "You love". Inside a sentence with a blank, the first one is used.
+- **A pronoun you add to a question is accepted**, as it already was in a
+  statement: إنتو بتحبوا الخبز for "Do you all like bread?". The wrong
+  pronoun is still wrong.
+- **Missing words shown in red keep their spaces**: لو سمحت, not لوسمحت.
+
 ## 0.890 — 28 December 2026
 
 **Copied problem reports now ask for every fix to be put to you.**

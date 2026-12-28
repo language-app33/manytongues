@@ -18,7 +18,7 @@
 
 import type { Form, Lang, VerbPerson, VerbSpec, VerbTense } from "./types.ts";
 import { EX, tablesOf, typeOf, verbOf } from "./languages.ts";
-import { ALT_SEP, splitAlternatives } from "./answers.ts";
+import { ALT_SEP, SHOWN_SEP, splitAlternatives } from "./answers.ts";
 import { fitCase } from "./variables.ts";
 import { onPluralTable } from "./endings.ts";
 import { colOf, isCell, isCitation, ownerOf, personAt, personsOf, pronounPersonsOf, rowIdsOf, rowOf, tableOf } from "./verbs.ts";
@@ -260,26 +260,8 @@ function plainVerb(word: string): string {
 }
 
 /**
- * What a form means with who it is about taken off the front: "I keep"
- * is "keep", "She has" is "have". The question asks who; its meaning
- * with the person still on would be the answer.
- *
- * And with its verb in the plain form, because "lives" says *he* as
- * clearly as "he lives" does — a learner reported reading it so (0.605).
- * An Arabic verb is filed under its *he*, so a card's own meaning is
- * often written that way. Otherwise as the teacher wrote it.
- */
-export function meaningWithoutWho(en: unknown, persons: VerbPerson[]): string {
-  const text = withoutWho(en, persons);
-  if (!text) return "";
-  const [first, ...rest] = text.split(/\s+/);
-  return [plainVerb(first)].concat(rest).join(" ");
-}
-
-/**
- * What a form means with who it is about on the front: the other way from
- * meaningWithoutWho, for the tense laid out with the English on one side
- * (0.652). The teacher's own meaning where it already starts with a person
+ * What a form means with who it is about on the front, for the tense laid
+ * out with the English on one side (0.652). The teacher's own meaning where it already starts with a person
  * — "she ate" — and otherwise the person put in front of it, so "ate" on
  * the *she* column reads "she ate" and nothing ever reads "she she ate".
  * The person alone where there is no meaning.
@@ -288,9 +270,19 @@ export function meaningWithoutWho(en: unknown, persons: VerbPerson[]): string {
  * behind the person as it stood it read "I Like" (reported, 0.821). So
  * its first word goes small behind the person, as it would in a sentence;
  * an abbreviation keeps its capitals — see fitCase.
+ *
+ * Where a form means two things the person is said once: "I like · love".
  */
 export function meaningWithWho(en: unknown, person: VerbPerson, persons: VerbPerson[]): string {
-  const text = String(en || "").trim();
+  const [text = "", ...others] = splitAlternatives(String(en || "")).map((s) => s.trim()).filter(Boolean);
+  if (others.length) {
+    return [meaningWithWho(text, person, persons)]
+      .concat(others.map((o) => {
+        const [first, ...rest] = withoutWho(o, persons).split(/\s+/);
+        return [fitCase(first, false, false), ...rest].join(" ");
+      }))
+      .join(SHOWN_SEP);
+  }
   const who = String((person && person.label) || "").trim();
   if (!text) return who;
   if (!who || withoutWho(text, persons) !== text) return text;
