@@ -12829,3 +12829,28 @@ English of a request proves nothing (`LEAVES_VERB` in `dropped-pronoun.ts`).
 
 **Revisit if** teachers find themselves picking "Said to" by hand often: the
 verb is then missing from their cards, or the reading is too shy.
+
+
+## "Can't listen right now" lasts the session, and covers scenes and songs (0.893)
+
+**28 December 2026** · `listeningOff`, `withoutRecs`, `soundOff` in `src/ArabicTrainer.tsx`; `needsSound` in `src/languages.ts`
+
+The owner still saw a play button in an answer after 0.889. Run in the built
+app, three things showed one: the fifteen minutes running out mid-session,
+which also brought autoplay back; the lines of a conversation or text, left
+alone on purpose in 0.889; and the questions about a heard line of a song,
+which play the song and so were never counted as listening questions.
+
+**The session it is tapped in stays silent to its end** (`soundOff` on the
+session), and the fifteen minutes still hold for whatever is started next.
+Somebody who said they cannot listen has not changed their mind because a
+clock ran out on a question. The cost: no way back to sound inside that
+session but leaving it.
+
+**`needsSound` is its own question, not a wider `isListening`**, which also
+decides leads, speeds and turns by ear from a card's own recordings, and a
+song line has none.
+
+**This replaces** "left as they were" in the 0.889 entry for conversations
+and texts in a session. The quick round and Your songs are still opened to
+listen and keep their players.

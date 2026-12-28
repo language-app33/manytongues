@@ -1510,6 +1510,14 @@ export const isListening = (key?: string | null): boolean => {
   return !!spec && (spec.promptField === "audio" || spec.tiles === "audio");
 };
 
+/** Whether a question cannot be answered in silence: the listening ones, and
+    a line of a song heard (0.893), which plays the song and not a card's own
+    recording and so is not one of them anywhere else. */
+export const needsSound = (key?: string | null): boolean => {
+  const spec = key ? EX[typeOf(key)] : null;
+  return isListening(key) || (!!spec && spec.promptField === "sungLine");
+};
+
 /* A matching grid, of either kind: dealt when the session is built, several
    words to a screen, and never conjured on its own for one word. */
 export const isGrid = (key?: string | null): boolean => {

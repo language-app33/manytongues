@@ -51,6 +51,7 @@ import {
   TYPES,
   EX,
   isListening,
+  needsSound,
 } from "../src/languages.ts";
 import { fillsOf } from "../src/variables.ts";
 
@@ -420,6 +421,12 @@ test("the listening exercises are exactly the ones prompted by audio, or made of
        being told, which is what deriving this from the prompt buys. */
     "rec2fig", "rec2dial",
   ]);
+});
+
+test("a heard line of a song needs sound as the listening exercises do", () => {
+  const sung = TYPES.filter((t) => EX[t].promptField === "sungLine");
+  assert.equal(sung.length, 4);
+  assert.deepEqual(TYPES.filter(needsSound), TYPES.filter((t) => isListening(t) || sung.includes(t)));
 });
 
 test("reading and writing exercises are not listening ones", () => {
