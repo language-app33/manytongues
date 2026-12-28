@@ -12829,3 +12829,24 @@ English of a request proves nothing (`LEAVES_VERB` in `dropped-pronoun.ts`).
 
 **Revisit if** teachers find themselves picking "Said to" by hand often: the
 verb is then missing from their cards, or the reading is too shy.
+
+
+## The word for a kind is named even where it is heard or read (0.893)
+
+**28 December 2026** · `kindNamed` in `src/ArabicTrainer.tsx`, `spelledGrammar` in `src/languages.ts`; `tests/collective-nouns.test.mjs`
+
+A learner heard ليمون, wrote "Lemon" and reported there was no way to know
+it was plural. The rule had been that a prompt showing the word never names
+its form, since that gives part of the answer away. The owner was shown that
+cost and chose to name it here, over keeping the question bare and explaining
+the near miss afterwards. So the general word says "in general" when its
+English is to be written. The word for one does not: "just one" is its whole
+answer. "Lemon" is still a near miss.
+
+**How many is tried before the gender** when a form is named by the fewest
+things that tell it apart. ليمون beside ليمونة was "masculine", which is true
+and not what the learner had missed. Where both are needed, the gender is
+still said first.
+
+**Revisit if** learners write the singular under "in general" anyway, or take
+an untagged question to mean just one.

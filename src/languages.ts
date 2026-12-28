@@ -1804,7 +1804,8 @@ export function formLabel(
    - Whole words, gender before number: "feminine plural".
    - Only what tells this form from the card's others. A lone noun says
      nothing; a card with both genders says "masculine" and "feminine";
-     "singular" appears only where a plural or dual stands beside it.
+     "singular" appears only where a plural or dual stands beside it, and
+     is said rather than the gender where either would do (0.893).
    - A verb's cell names its person, spelt out — "you (feminine)" — and
      its tense, "past · you (feminine)", where another cell of the card
      reads the same in English and differs in that.
@@ -1868,11 +1869,14 @@ export function spelledGrammar(
      else tells the form apart that is what is said. Where nothing else
      does, it is still said: it is all there is. */
   const little = (dim: GrammarDim) => !!(dim.saysLittle && dim.saysLittle.includes(mine[dim.field]));
-  /* On a card holding the word for a kind, how many is what tells its words
-     apart, and its genders only follow: عنب is "in general", never "the
-     masculine one". So number is tried first there. */
-  const late = (dim: GrammarDim) => Number(ofKind && dim.field !== "number");
-  named.sort((a, b) => late(a) - late(b) || Number(little(a)) - Number(little(b)));
+  /* How many is tried before the gender (0.893, the owner's choice): a
+     learner who wrote "Lemon" for the plural ليمون was told it was
+     "masculine", which it is beside a feminine ليمونة, and not that it was
+     plural. Where the gender alone tells two forms apart it is still what
+     is said. On a card holding the word for a kind it is the same: عنب is
+     "in general", never "the masculine one". */
+  const late = (dim: GrammarDim) => Number(dim.field !== "number");
+  named.sort((a, b) => Number(little(a)) - Number(little(b)) || late(a) - late(b));
   const picked = fewestTelling(
     named.map((dim) => dim.field),
     theirs.map((t) => (field: string) => (t[field] || "") !== mine[field]),

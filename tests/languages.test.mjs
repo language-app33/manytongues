@@ -1373,9 +1373,10 @@ test("an exercise names grammar one way on every kind of card", () => {
   /* Gender before number, where it takes both to tell it apart. */
   const both = { ...teacher, subs: teacher.subs.concat([{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }]) };
   assert.equal(askLabel(both.subs[2], both, ar), "feminine plural");
-  /* And one alone where one is enough. */
+  /* And one alone where one is enough: how many, before the gender (0.893). */
   const pair = { ...teacher, subs: [{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }] };
-  assert.equal(askLabel(pair.subs[0], pair, ar), "feminine");
+  assert.equal(askLabel(pair.subs[0], pair, ar), "plural");
+  assert.equal(askLabel(pair, pair, ar), "singular");
   /* "Neutral" is said only where nothing else tells the form apart.
      Reported: وانتو beside وانتَ and وانتِ, all "And you?", was asked as
      "neutral", and never said plural. */

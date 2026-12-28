@@ -8,6 +8,19 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.893 — 28 December 2026
+
+**Two changes from a learner's report about ليمون, "Lemons".**
+
+- **"In general" is now said in the question** when a word like ليمون is
+  heard or read and its English is to be written. It applies to cards set to
+  Grapes, and only to their In general word. The word for just one is not
+  named, because that would give its answer away.
+- **How many is said before the gender.** Where a noun's words differ in
+  both, the line under the answer reads "plural" or "singular", not
+  "masculine" or "feminine". Questions change the same way. Where only the
+  gender tells two words apart, it still says the gender.
+
 ## 0.892 — 28 December 2026
 
 **"Six days" is now ست تيام, not ست أيام.**

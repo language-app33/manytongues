@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
-import { LANGUAGES, askLabel, lentLabel, normDimValue, GRAMMAR, pictureLabel, verbOf } from "../src/languages.ts";
+import { EX, LANGUAGES, askLabel, lentLabel, normDimValue, GRAMMAR, pictureLabel, verbOf } from "../src/languages.ts";
 import { readNounCard } from "../src/numbers/nouns.ts";
 import { agreementOf } from "../src/languages.ts";
 import { lentBy, nounNumberOf } from "../src/variables.ts";
@@ -182,6 +182,17 @@ test("questions say in general, just one, two and several on such a card", () =>
   /* And a card like a book says what it always did. */
   const book = itemOf(cardOf(GRAPE()));
   assert.deepEqual(book.forms.map((/** @type {Form} */ f) => askLabel(f, book, ar)), ["singular", "dual", "plural"]);
+});
+
+test("written in English, heard or read, the general word is named in the question and the others are not", async () => {
+  const { kindNamed } = await import(path.join(await buildOnce(["ArabicTrainer.tsx"]), "ArabicTrainer.js"));
+  const item = itemOf(cardOf(GRAPES()));
+  const asked = (/** @type {string} */ type, /** @type {any} */ card = item) => card.forms.map((/** @type {Form} */ f) => kindNamed(f, card, EX[type]));
+  assert.deepEqual(asked("rec2en"), [true, false, false, false]);
+  assert.deepEqual(asked("ar2en"), [true, false, false, false]);
+  assert.deepEqual(asked("en2ar"), [true, true, false, false], "into the script, the word for one is named as well");
+  assert.deepEqual(asked("ar2pick"), [false, false, false, false], "not where the answers are there to choose from");
+  assert.deepEqual(asked("rec2en", itemOf(cardOf(GRAPE()))), [false, false, false], "nor on a card like a book");
 });
 
 test("the word for the kind is agreed with as a singular of its own gender", () => {

@@ -17570,8 +17570,7 @@ export default function ArabicTrainer() {
     [item, spec, qLang.id],
   );
 
-  const kindAsked = !!item && !!parentItem && !!spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" &&
-    holdsKind(parentItem) && (isGeneral(item) || item.number === "singular");
+  const kindAsked = kindNamed(item, parentItem, spec);
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17621,8 +17620,7 @@ export default function ArabicTrainer() {
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
-    /* And always on a card holding the word for a kind, whose "lemon" and
-       "lemons" differ by a letter a learner reads past (0.891). */
+    /* And on a card holding the word for a kind — see kindNamed. */
     ambiguous: tellForm || kindAsked,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
@@ -23390,6 +23388,26 @@ const PROMPT_FIELDS = ["ar", "en", "lat"];
    already on the screen — see formTagsAt. */
 const PROMPT_SHOWS_FORM = ["ar", "lat", "audio"];
 
+/**
+ * Whether a written question on a card holding the word for a kind says
+ * which of its words it wants, whatever their English is.
+ *
+ * Into the script, for the general word and for one: "lemon" and "lemons"
+ * differ by a letter a learner reads past (0.891). Into English, heard or
+ * read, for the general word alone: ليمون is "Lemons", and a learner who
+ * wrote "Lemon" reported that nothing said so (0.893, the owner's choice).
+ * The word for one stays unnamed there, since "just one" is its answer.
+ */
+export function kindNamed(
+  unit: Record<string, any> | null | undefined,
+  card: unknown,
+  spec: { promptField?: string; answerField?: string; picks?: unknown } | null | undefined,
+): boolean {
+  if (!unit || !card || !spec || spec.picks || !holdsKind(card)) return false;
+  if (spec.answerField === "en") return PROMPT_SHOWS_FORM.includes(spec.promptField || "") && isGeneral(unit);
+  return spec.promptField === "en" && spec.answerField === "ar" && (isGeneral(unit) || unit.number === "singular");
+}
+
 export function formIsAmbiguous({ unit, kin, shown, promptField, answerField }: {
   unit: Record<string, any> | null | undefined;
   /** The card's other forms. */
@@ -23464,6 +23482,8 @@ function readAlike(
  * "you · masculine" under it was told what the word already said,
  * and reported it twice: the grammar belongs in the answer, where it is
  * something learnt rather than something handed over.
+ *
+ * One exception, by the owner's choice: the word for a kind — see kindNamed.
  *
  * So the prompt names the form only where the learner could not otherwise
  * know which is wanted — writing "You have" in the script, where three
