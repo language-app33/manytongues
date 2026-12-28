@@ -80,6 +80,7 @@ import {
   CLIP_KINDS,
   ClipList,
   clipsOf,
+  voicedClips,
   Field,
   Help,
   Icon,
@@ -1747,10 +1748,10 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
  * buttons, which is how a card editor becomes a console.
  */
 function Recordings({ form, onOpen }: {
-  form: { clips?: string[], slowClips?: string[] };
+  form: { clips?: string[], slowClips?: string[], voices?: Record<string, string> };
   onOpen: () => void;
 }) {
-  const made = clipsOf(form);
+  const made = voicedClips(form);
   const locked = useContext(Locked);
   if (locked) {
     return (
@@ -1822,6 +1823,18 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
     return "";
   });
   const usedNames = [...new Set(heardNow.map((h) => named[h]).filter(Boolean))];
+  /* The recording being named after it was made, and the name as typed. */
+  const [naming, setNaming] = useState<{ id: string; said: string } | null>(null);
+  const saveName = () => {
+    if (!naming) return;
+    const kept: Record<string, string> = {};
+    for (const h of heardNow) {
+      const name = h === naming.id ? naming.said.trim().slice(0, 40) : named[h];
+      if (name) kept[h] = name;
+    }
+    onChange({ clips: form.clips || [], slowClips: form.slowClips || [], voices: kept });
+    setNaming(null);
+  };
   /* Opened from a card being read: the takes, to listen to, and nothing
      that makes or removes one. */
   const locked = useContext(Locked);
@@ -1952,7 +1965,7 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
       <Notice kind="error">{error}</Notice>
 
       {voices && !locked && (
-        <Field label="Who is speaking?" lede="Saved with each recording you make or upload while a name is here.">
+        <Field label="Who is speaking?" lede="Saved with each recording you make or upload while a name is here. For one already made, press its pencil.">
           <input className="at-input" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} aria-label="Who is speaking?" />
           {usedNames.length > 0 && (
             <div className="at-chips at-mt3">
@@ -1975,7 +1988,8 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
             {/* Numbered takes rather than named speeds: which speed these
                 are is the heading directly above them. */}
             <ClipList
-              clips={list.map((id, i) => ({ id, label: named[id] ? `Take ${i + 1} · Recorded by ${named[id]}` : `Take ${i + 1}` }))}
+              clips={list.map((id, i) => ({ id, named: !!named[id], label: named[id] ? `Take ${i + 1} · Recorded by ${named[id]}` : `Take ${i + 1}` }))}
+              onName={voices && !locked ? (id) => setNaming({ id, said: named[id] || "" }) : undefined}
               onChange={locked ? undefined : (next) =>
                 put(kind.key, next.map((c) => (typeof c === "string" ? c : c.id)))
               }
@@ -2017,6 +2031,33 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
           </section>
         );
       })}
+
+      {naming && (
+        <PickSheet
+          title="Who is speaking?"
+          lede="Leave it empty for no name."
+          onClose={() => setNaming(null)}
+        >
+          <input
+            className="at-input"
+            value={naming.said}
+            maxLength={40}
+            aria-label="Who is speaking on this recording?"
+            onChange={(e) => setNaming({ ...naming, said: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } }}
+          />
+          {usedNames.length > 0 && (
+            <div className="at-chips at-mt3">
+              {usedNames.map((n) => (
+                <Button key={n} size="sm" variant="ghost" onClick={() => setNaming({ ...naming, said: n })}>{n}</Button>
+              ))}
+            </div>
+          )}
+          <div className="at-row at-mt4">
+            <Button variant="primary" onClick={saveName}>Done</Button>
+          </div>
+        </PickSheet>
+      )}
     </Screen>
   );
 }
@@ -4284,6 +4325,9 @@ export function initialForms(
       ...(Array.isArray(word.answers) ? { answers: word.answers } : null),
       clips: word.clips || [],
       slowClips: word.slowClips || [],
+      /* And who is speaking on each. Missing from this copy until 0.887,
+         so a card opened and saved again lost every name on its word. */
+      ...(word.voices ? { voices: word.voices } : null),
       /* Its pictures — see ImageScreen. Only where it has some. */
       ...(Array.isArray(word.images) && word.images.length ? { images: word.images } : null),
       /* And its description and that description's English, where it has
@@ -10875,6 +10919,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
           [recordingCell.ofLabel, cellLabel(shownSpec, recordingCell)].filter(Boolean).join(" · ")
         }
         form={cellHere}
+        voices={cellHere.voices || {}}
         onChange={(next) =>
           setCells((x) =>
             x.map((c) =>
@@ -12268,6 +12313,7 @@ const seedCited = (
       lat: word.lat || "",
       clips: word.clips || [],
       slowClips: word.slowClips || [],
+      ...(word.voices ? { voices: word.voices } : null),
       row: to.row,
       col: to.col,
       /* Named like every other cell — see initialCells. */
@@ -12548,7 +12594,7 @@ function CarryAsk({ cards, changes, lang, modules, onAnswer, onCancel }: {
   /* What changes, once over: the card's own word is what is shown, and a
      form further down is named by its spelling. */
   const spelt = changes.filter((ch) => "ar" in ch.to);
-  const heard = changes.some((ch) => "clips" in ch.to || "slowClips" in ch.to);
+  const heard = changes.some((ch) => "clips" in ch.to || "slowClips" in ch.to || "voices" in ch.to);
   const saidHow = changes.some((ch) => "lat" in ch.to);
   const script = { lang: lang.id, dir: lang.direction, style: { fontFamily: lang.fontStack } };
   return (

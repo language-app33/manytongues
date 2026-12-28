@@ -8,6 +8,203 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.887 — 27 December 2026
+
+**Say who is speaking on a recording you already made.**
+
+For teachers:
+
+- **Each recording has a pencil.** Press it, type who is speaking or tap a
+  name already used on that word, then Done. Empty the box to take the name
+  off. Save the card as usual.
+- **It works on verb tables and pronouns too**, which never asked who was
+  speaking before. Numbers and times still have no names.
+- **Fixed: names went missing.** Opening a card and saving it again dropped
+  the names on its main word. They now stay.
+
+For learners: a named recording says "Recorded by" and the name, now on
+conversation lines too.
+
+Names already lost to that fault cannot be brought back; add them again
+with the pencil.
+
+## 0.886 — 27 December 2026
+
+**A saved session has a Progress screen, with charts of how far its cards
+have come.**
+
+For learners:
+
+- **Open it from the session's panel**: the three dots beside it in Focused
+  training, or a hold on its tile on Home, then Progress.
+- **A sentence says how far you have come**, such as "8 weeks ago you knew
+  none of these. Now you know 19."
+- **Columns show where the cards stood**, as Learning, Almost there and
+  Learnt, by days, weeks or months. Tap one for its numbers. Flags mark the
+  first card learnt, a quarter, half and all of them.
+- **A line under them shows the overall percentage**, the same one as on
+  the session's ring. It says where cards were added, since that can make
+  it dip.
+- **The word you missed most before learning it** is named at the foot, once
+  there is one you missed at least three times.
+
+A card counts wherever you practised it, not only in that session.
+
+**The history starts with this release.** The app did not keep where cards
+stood before, so a session begins with one column and fills in from there.
+Resetting your scheduling starts it again.
+
+## 0.885 — 27 December 2026
+
+**In a session with a time limit, missed questions come back before the
+time runs out.**
+
+For learners:
+
+- **The last part of the time is for what you missed.** When the time left
+  is only about enough for your missed questions, at your own speed, they
+  come next instead of new ones. Before, they waited behind every other
+  question, so anyone slower than about ten seconds a question never saw
+  them again.
+- **Any still left when the time is up can be tried straight away.** The
+  end of the session has a button, "Try the 2 you missed", which asks just
+  those with no clock. Keep going and Done are under it, and the button is
+  only there when something is left.
+
+Sessions with a number of questions have not changed: they already bring
+back everything you miss.
+
+The trade-off: about two fewer new questions in a five-minute session.
+
+## 0.884 — 27 December 2026
+
+**A shorter instruction for writing a number in Eastern Arabic numerals.**
+
+When a question shows a number in words and asks for its figures, it now
+says "Write the number in Eastern Arabic numerals (١٢٣)". It said "Read the
+number, then write it in Eastern Arabic numerals (١٢٣)".
+
+## 0.882 — 27 December 2026
+
+**Learners can choose their practice days and get one quiet reminder.**
+
+For learners:
+
+- **Settings, "Practice days"**: pick the days, a time, and what practice
+  follows ("morning coffee"). On those days, one silent notification says
+  "After morning coffee: time for a little practice."
+- **Off unless you set it.** None comes on a day you've already practised,
+  and nothing is said about a day missed. There are no streaks.
+- It shows on one device, the one it was last saved on, and follows you to
+  another time zone. Signing out stops it.
+- **On an iPhone or iPad it works only once the app is on the home screen**,
+  and the screen says how to do that.
+
+## 0.881 — 27 December 2026
+
+**Finished texts can be read again, and a one-minute round for speed.**
+
+For learners:
+
+- **"Read again" on Home** lists the texts and conversations you've
+  finished. No questions: the whole of it, its recordings from start to
+  end, and a tap for how it sounds and what it means. The row is there only
+  once something is finished. Songs stay under "Your songs".
+- **"Quick round" in Focused training**: hear a word you've learnt, tap what
+  it means, as many as you can in a minute. The score is against your own
+  best. It moves no reviews. It needs eight learnt words with recordings.
+
+## 0.880 — 27 December 2026
+
+**Some words are said out loud.**
+
+For learners:
+
+- **A session now has a word or two to say.** You see the meaning, say the
+  word, then hear the recording and judge: "Did yours sound like this?" Not
+  yet, or Yes. "Not yet" brings it back once before the end.
+- It is practice only. No review date moves and no word gets closer to
+  Learnt, whatever you answer. No microphone is used.
+- **"Can't speak now"** skips it, and there is nothing to say for the next
+  two hours. To stop it for good: Settings, When you practise, "Say words
+  out loud", Off.
+- Only words whose meaning you already know, and that have a recording.
+
+They come on top of the session's length: about one for every ten
+questions, three at most.
+
+## 0.879 — 27 December 2026
+
+**Looking at the harakat is free while a word is being learnt, and a verb's
+table shows what changes.**
+
+For learners:
+
+- **Putting the harakat back costs nothing until the word is Cleared.** It
+  used to turn a right answer into a near miss from the start, which made
+  guessing safer than looking. A line now says "Harakat shown · free while
+  you're learning this word". Once the word is Cleared, a look counts as a
+  near miss, as before. The same goes for sentences.
+- **"See how this verb changes" colours the letters that change** from one
+  person to the next, so the pattern stands out. It works in every
+  language and teachers have nothing to write. An irregular verb whose
+  forms share too little is shown plain.
+
+The trade-off: a learner can now climb a word's levels with the harakat on.
+Reading without them is still needed after that.
+
+To check by hand: that the coloured letters stay joined to the rest of the
+word on an iPhone.
+
+## 0.878 — 27 December 2026
+
+**Words are heard far more often.**
+
+For learners:
+
+- **The recording plays by itself once an answer is checked**, with a
+  button under the answer to hear it again. It used to be inside Learn
+  more. Practising somewhere quiet? Settings, When you practise, "Hear the
+  word after you answer", Off. "Can't listen right now" stops it too.
+- **Every third review of a Learnt word is by ear**: hear it, write what it
+  means. It takes the place of a writing question, so a session is no
+  longer than before. Learnt is still earned by writing. Words without a
+  recording stay as they were.
+- **When several people recorded a word, they take turns**, and the slow
+  recording is by the same person.
+
+For teachers: every recording on a card is now heard by students. If an old
+one was meant to be replaced, delete it.
+
+In a simulated 90 days, half of the Cleared words had gone 55 days or more
+without a listening question. That is now 24.
+
+To check by hand: that the recording plays by itself after Check on an
+iPhone, in the installed app.
+
+## 0.877 — 27 December 2026
+
+**Holding a saved session on Home opens its whole menu.**
+
+- Hold a session pinned to Home and you get the same menu as its three dots
+  in Focused training: **Start, Edit, Unpin from Home and Delete**. It had
+  only Unpin. Delete still asks first, and Edit comes back to Home.
+- **Lifting your finger no longer presses the menu.** The menu could open
+  under the finger, and letting go then pressed whichever button was there.
+  The same goes for everything else in the app that is held.
+
+To check by hand, on a phone: hold a pinned session low on the screen until
+the menu opens, let go, and see that the menu stays open.
+
+## 0.874 — 27 December 2026
+
+**Modules can be sorted by quality score.**
+
+For teachers, in Material's Modules: the Sort panel has a fourth choice,
+**Quality score**, highest or lowest first. It goes by the score shown on
+each module. Modules with no score yet are always at the end, so "Lowest
+first" starts with the modules that need the most work.
+
 ## 0.873 — 27 December 2026
 
 **Three problems learners reported: a pronoun left out, a female dog, and

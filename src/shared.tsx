@@ -181,6 +181,8 @@ const ICONS: Record<string, string> = {
   verify:
     "M14 10H2v2h12v-2zm0-4H2v2h12V6zM2 16h8v-2H2v2zm19.5-4.5L23 13l-6.99 7-4.51-4.5L13 14l3.01 3 5.49-5.5z",
   play: "M8 5v14l11-7z",
+  /* A column chart: a saved session's Progress (0.886). */
+  chart: "M4 9h4v11H4zm6-5h4v16h-4zm6 9h4v7h-4z",
   /* The same triangle inside a circle drawn as a broken line: play, but not
      at the speed the solid one runs at. It is what every video player uses
      for slow motion, so it is not a private symbol this app invented. */
@@ -248,6 +250,8 @@ const ICONS: Record<string, string> = {
      sessions kept. Material's glyphs, like every other icon here. */
   target:
     "M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10 10-4.49 10-10S17.51 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3-8c0 1.66-1.34 3-3 3s-3-1.34-3-3 1.34-3 3-3 3 1.34 3 3z",
+  timer:
+    "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z",
   history:
     "M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
   event:
@@ -326,11 +330,15 @@ export function iconNode(name: string, size = 20): SVGSVGElement | null {
 /* One recording, wherever it comes from. The teaching space holds server
    hashes; the learning space holds local ids that may need fetching. Passing
    the loader in means one player rather than three. */
-function ClipRow({ hash, label, index, onRemove, load }: {
+function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
   hash: string;
   label?: string | null;
   index: number;
   onRemove?: () => void;
+  /** Opens the question of who is speaking on it (0.887). */
+  onName?: () => void;
+  /** Whether it has a name already, which is what the pencil says. */
+  named?: boolean;
   load?: (hash: string) => Promise<string | null>;
 }) {
   const [state, setState] = useState("idle"); // idle | loading | playing
@@ -411,6 +419,9 @@ function ClipRow({ hash, label, index, onRemove, load }: {
         {label || `Voice ${index + 1}`}
         {error ? ` — ${error}` : ""}
       </span>
+      {onName && (
+        <IconButton icon="edit" ghost label={named ? "Change who is speaking" : "Add who is speaking"} onClick={onName} />
+      )}
       {onRemove && (
         <button
           className="at-x"
@@ -2234,7 +2245,7 @@ const defaultClipSrc = async (id: string) => (await API.getClip(id)).data;
 
 /* A recording to listen to, at one speed or both — the player a practice
    question opens with, and a teacher's card being read. */
-export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, compact = false }: {
+export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", after, load, compact = false }: {
   /** Where a recording's playable address comes from: this device's copy
       in a session, the server's on a teacher's card. */
   load?: (id: string) => Promise<string | null>;
@@ -2243,6 +2254,8 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
   compact?: boolean;
   recs?: any[];
   autoPlay?: boolean;
+  /** How long to wait before it plays by itself, in milliseconds. */
+  autoPlayIn?: number;
   lead?: "regular" | "slow";
   /**
    * Recordings to play straight after the one that was started.
@@ -2263,6 +2276,10 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
      the state because the browser reports the gap between two clips as a
      pause, and a pause between them is not the player stopping. */
   const chaining = useRef(false);
+  /* Which showing of the player this is, moved on when it goes: a clip
+     still being fetched when the learner has gone on to the next question
+     must not start over it. */
+  const showing = useRef(0);
   const list = recs || NO_PROMPT_RECS;
   /* Which recordings this is showing, as one string, so the reset below
      fires when any of them changes and not only the first. */
@@ -2318,7 +2335,9 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
       const rec = list[i];
       if (!rec) return;
       setState("loading");
+      const mine = showing.current;
       const url = await (load || defaultClipSrc)(rec.id);
+      if (mine !== showing.current) return;
       if (!url) {
         setState("missing");
         return;
@@ -2339,6 +2358,7 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
         }
         chaining.current = true;
         const nextUrl = await (load || defaultClipSrc)(next);
+        if (mine !== showing.current) return;
         if (!nextUrl) {
           chaining.current = false;
           setState("idle");
@@ -2388,8 +2408,11 @@ export function AudioPrompt({ recs, autoPlay, lead = "regular", after, load, com
     setState("idle");
     /* The ordinary speed is what plays by itself: the slow one is a thing
        to reach for, not the question as it is asked. */
-    if (autoPlay) play(opens);
+    const wait = autoPlay && autoPlayIn > 0 ? window.setTimeout(() => play(opens), autoPlayIn) : 0;
+    if (autoPlay && !wait) play(opens);
     return () => {
+      showing.current += 1;
+      if (wait) window.clearTimeout(wait);
       if (audioRef.current) audioRef.current.pause();
       releaseUrl();
     };
@@ -2489,9 +2512,11 @@ export function PlayButton({ state, onClick, className = "", label = "Play" }: {
 /**
  * @param props  Read-only lists — a card's own recordings — pass no loader.
  */
-export function ClipList({ clips, onChange, load }: {
-  clips?: (string | { id: string, label?: string })[];
+export function ClipList({ clips, onChange, onName, load }: {
+  clips?: (string | { id: string, label?: string, named?: boolean })[];
   onChange?: (clips: (string | { id: string, label?: string })[]) => void;
+  /** Puts a pencil on each, for saying who is speaking on it (0.887). */
+  onName?: (id: string) => void;
   load?: (hash: string) => Promise<string | null>;
 }) {
   const list = clips || [];
@@ -2508,6 +2533,8 @@ export function ClipList({ clips, onChange, load }: {
               label={label}
               index={i}
               load={load}
+              onName={onName ? () => onName(id) : undefined}
+              named={typeof clip !== "string" && !!clip.named}
               onRemove={
                 onChange
                   ? () =>
@@ -3287,12 +3314,44 @@ function SortSheet({ sort, onClose }: { sort: ListSort; onClose: () => void }) {
 const HOLD_MS = 500;
 const HOLD_SLOP = 10;
 
+/* How long after the finger lifts its click can still arrive. */
+const RELEASE_MS = 400;
+
+/* Drops the one click that letting go of a hold makes, whatever it lands
+   on. Over at that click, at the next press, or shortly after the finger
+   lifts without one, so no later tap is lost. */
+function swallowRelease(done: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    clearTimeout(timer);
+    window.removeEventListener("click", drop, true);
+    window.removeEventListener("pointerdown", end, true);
+    window.removeEventListener("pointerup", lifted, true);
+    window.removeEventListener("pointercancel", lifted, true);
+    done();
+  };
+  const drop = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    end();
+  };
+  const lifted = () => {
+    clearTimeout(timer);
+    timer = setTimeout(end, RELEASE_MS);
+  };
+  window.addEventListener("click", drop, true);
+  window.addEventListener("pointerdown", end, true);
+  window.addEventListener("pointerup", lifted, true);
+  window.addEventListener("pointercancel", lifted, true);
+}
+
 /*
  * A press held on something, as a phone's own lists read one: a tile that
  * starts a selection (0.728), a tab that opens a screen (0.857).
  *
  * The click that ends the hold is swallowed, or what was held would also
- * be tapped. The phone's own menu for a held link or picture is kept off
+ * be tapped. Wherever it lands (0.877): a panel the hold opened can be under
+ * the finger by the time it lifts, and its button would take the click. The phone's own menu for a held link or picture is kept off
  * while the hold is running and just after; the CSS keeps iOS's callout
  * off too. A mouse counts only where `mouse` says so.
  */
@@ -3317,6 +3376,7 @@ export function useHold<T>(onHold: (what: T) => void, { enabled = true, mouse = 
         timer.current = null;
         from.current = null;
         held.current = true;
+        swallowRelease(() => { held.current = false; });
         onHold(what);
       }, HOLD_MS);
     },
@@ -6848,6 +6908,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     ...(card.sceneKind === "text" && songOf(card) && cleanMarks(ln.at).length ? { at: cleanMarks(ln.at) } : null),
     lang: card.lang,
     recs: recsOf(ln),
+    /* And who is speaking on each, as on a form (0.887). */
+    ...(ln.voices && typeof ln.voices === "object" ? { voices: { ...ln.voices } } : null),
     created: Date.now(),
     updated: Date.now(),
     s: freshStates(),

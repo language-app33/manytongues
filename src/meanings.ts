@@ -393,13 +393,17 @@ export interface WordChange {
   to: Record<string, unknown>;
 }
 
-const WORD_FIELDS = ["ar", "lat", "clips", "slowClips"];
+const WORD_FIELDS = ["ar", "lat", "clips", "slowClips", "voices"];
 /* Nothing, an empty list and an empty string are all "none": a card
    stored before a field existed says nothing where the editor says [],
    and that is not a change anybody made. */
 const plainOf = (x: unknown): string => {
   if (x == null || x === "" || (Array.isArray(x) && !x.length)) return "";
-  return typeof x === "string" ? x.trim() : JSON.stringify(x);
+  if (typeof x === "string") return x.trim();
+  if (typeof x !== "object" || Array.isArray(x)) return JSON.stringify(x);
+  /* Who is speaking on each recording, in whatever order it was said. */
+  const pairs = Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1));
+  return pairs.length ? JSON.stringify(pairs) : "";
 };
 const same = (a: unknown, b: unknown) => plainOf(a) === plainOf(b);
 

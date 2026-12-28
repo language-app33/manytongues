@@ -338,14 +338,6 @@ button {
    than as a pair with its other half missing. */
 .at-alsorow.single { grid-template-columns:minmax(0, calc((100% - 12px) / 2));
   justify-content:center; text-align:center; }
-/* A recording in half the row: the button keeps its shape and its label,
-   one size down again, centred in its half of the row. Two
-   speeds that no longer fit beside each other go one under the other. */
-.at-alsorow .at-playrow { justify-content:center; flex-wrap:wrap; gap:6px; }
-.at-alsobox .at-alsorow .at-playbig { min-width:0; padding:7px 12px; gap:6px; font-size:13px; }
-.at-alsobox .at-alsorow .at-playbig .at-ic { width:20px; height:20px; }
-.at-alsobox .at-alsorow .at-playbig.twin { flex:1 1 auto; padding-inline:10px; }
-.at-alsobox .at-alsorow .at-playbig.quiet .at-ic { width:18px; height:18px; }
 /* The related words under their label sit as close to it as every other
    block's value does to its own. */
 .at-alsorow .at-pairs .at-hint { margin-top:4px; }
@@ -2003,6 +1995,10 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-clipplay:hover { background: var(--raised-hover); }
 .at-clipname { flex:1; min-width:0; background:none; border:0; color: var(--text);
   font-family: var(--ui); font-size:13px; padding:2px 0; }
+/* The pencil beside a recording: as light as the cross next to it, and not
+   grown to share the row the way an icon button is by default. */
+.at-clip > .at-icon { flex:0 0 auto; width:40px; min-height:36px; padding:0; border:0;
+  background:transparent; color: var(--muted); }
 .at-clipname:focus { outline:none; border-bottom:1px solid var(--brass); }
 .at-clipmeta { font-family: var(--mono); font-size:9px; color: var(--muted); white-space:nowrap; }
 .at-playbig { display:inline-flex; align-items:center; justify-content:center; gap:12px;
@@ -2038,15 +2034,11 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-playbig.quiet .dot { color: var(--muted); }
 .at-playbig.quiet:hover { background: var(--raised); color: var(--text); }
 .at-playbig.quiet:hover .dot { color: var(--brass); }
-/* Inside Learn more the recording is a thing to look up, not the question,
-   so its button steps down a size: the big one there outweighed the words
-   it sat beside. The icon's size is set on the element, so it is
-   overridden here rather than passed in. */
-.at-alsobox .at-playbig { min-width:130px; padding:10px 20px; gap:8px; font-size:15px; }
-.at-alsobox .at-playbig .at-ic { width:26px; height:26px; }
-.at-alsobox .at-playbig.twin { min-width:0; padding-inline:8px; font-size:14px; }
-.at-alsobox .at-playbig.quiet { font-size:13px; }
-.at-alsobox .at-playbig.quiet .at-ic { width:20px; height:20px; }
+/* The recording under an answer, played by itself and here to play again. */
+.at-said { text-align:center; }
+.at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
+.at-heardagain { margin-top:10px; }
+.at-heardagain .at-playrow.compact { justify-content:center; }
 .at-grouphead { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
   margin:0 0 12px; }
 .at-grouphead span:first-child { font-family: var(--mono); font-size:10px; letter-spacing:.14em;
@@ -2261,7 +2253,7 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
 .at-newwordbody .at-arabic { margin:0; }
 .at-newworden { margin:0; font-size:19px; font-weight:700; color: var(--text); }
 .at-newwordbody .at-hint { margin:6px 0 0; }
-.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-md, 12px); margin-top:8px; object-fit:contain; }
+.at-newwordpic { display:block; max-width:min(260px, 70vw); max-height:200px; border-radius: var(--r-sm); margin-top:8px; object-fit:contain; }
 .at-latin { font-family: var(--ui); font-size:calc(19px * var(--lscale, 1)); font-weight:600; color: var(--muted); margin:8px 0; word-break:break-word; }
 /* A hint is the same kind of thing whichever field it comes from — a look
    at part of the answer before committing — so it is set at one size. Left
@@ -3676,6 +3668,7 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    tense asked for the English pronouns, which were there in small grey
    and went unseen (0.586). */
 .at-vperson { color: var(--text); font-size: var(--fs-md); font-weight:600; }
+.at-changes { color: var(--brass); }
 .at-vform { font-size: calc(var(--ask) * .7); line-height:1.3; text-align:end; }
 .at-vsaid { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:flex-end;
   font-size: var(--fs-sm); color: var(--text-soft); }
@@ -4584,7 +4577,68 @@ p.at-pathhome { cursor:default; font-weight:700; }
 
 /* The songs heard so far, on Home under Practice (0.846): a small heading
    and one row each, a tap to listen again. */
-.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); }
+.at-homesongs { display:flex; flex-direction:column; gap: var(--s2); margin-top: var(--s3); }
 .at-homesongslabel { margin:0; font-size: var(--fs-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; color: var(--muted); }
 .at-homesong { justify-content:flex-start; text-align:start; }
+.at-hometext { flex-wrap:wrap; gap:0 10px; justify-content:space-between; }
+.at-hometext small { font-size:13px; font-weight:600; color: var(--muted); }
+.at-readall { margin:0 0 12px; }
+/* The quick round (0.881). */
+.at-quick { display:flex; flex-direction:column; gap: var(--s4); text-align:center; padding-top: var(--s4); }
+.at-quicksay { margin:0; font-size:17px; line-height:1.4; }
+.at-quickbest { margin:0; font-size:15px; font-weight:700; color: var(--muted); }
+.at-quicktime { margin:0; font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+.at-quick .at-reply.en { font-size:18px; padding-block:14px; }
 .at-songscreen { display:flex; flex-direction:column; gap: var(--s4); }
+
+/* Practice days (0.882): the seven days in one row, and the notification
+   as it will read. */
+.at-daypick { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+.at-daybtn { min-height:44px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-soft); font:inherit; font-weight:800; cursor:pointer; }
+.at-daybtn.on { border-color: var(--jade); background: var(--jade-bg); color: var(--text); }
+.at-daybtn:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
+.at-reminderlook { display:flex; flex-direction:column; gap:2px; margin:0; padding:12px 14px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size:15px; line-height:1.4; }
+
+/* A saved session's Progress (0.886): cards by group in columns, and the
+   ring's percentage as a line under the same dates. The columns are
+   buttons that read their numbers out below; they grow in as it opens. */
+.at-comeline { margin: var(--s3) 0 var(--s4); font-size: var(--fs-lg); line-height:1.35; font-weight:700; color: var(--text); }
+.at-comeline b { font-weight:800; color: var(--jade); }
+.at-chart { position:relative; margin-top: var(--s5); }
+.at-chartcols { display:grid; height:150px; border-bottom:1.5px solid var(--faint); }
+.at-chartcol { display:flex; flex-direction:column; justify-content:flex-end; gap:2px; height:100%; min-width:0; min-height:0;
+  padding:0 8%; border:0; background:transparent; cursor:pointer; transform-origin:bottom; animation: at-chartgrow .5s cubic-bezier(.2,.9,.3,1) backwards; }
+.at-chartcol > span { display:block; min-height:2px; }
+.at-chartcol > span:first-child { border-radius:4px 4px 0 0; }
+.at-chartcol.on { background: var(--well-deep); }
+.at-chartcol:focus-visible { outline:3px solid var(--accent); outline-offset:-1px; }
+@keyframes at-chartgrow { from { transform:scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .at-chartcol { animation:none; } }
+.at-chartflag { position:absolute; bottom:0; border-left:1.5px dashed var(--text); z-index:1; pointer-events:none; }
+.at-chartflag b { position:absolute; left:-1px; top:0; padding:2px 7px; border-radius:0 5px 5px 0; white-space:nowrap;
+  background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight:800; line-height:16px; }
+.at-chartflag.left b { left:auto; right:0; border-radius:5px 0 0 5px; }
+.at-chartaxis { display:flex; justify-content:space-between; gap: var(--s2); margin-top: var(--s1);
+  font-size: var(--fs-xs); font-weight:600; color: var(--muted); min-height:16px; }
+.at-chartaxis b { color: var(--text); font-weight:800; }
+.at-chartkey { display:flex; flex-wrap:wrap; justify-content:space-between; gap: var(--s1) var(--s3); margin-top: var(--s3);
+  font-size: var(--fs-sm); font-weight:600; color: var(--text-soft); }
+.at-chartkey span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.at-chartkey i { width:11px; height:11px; border-radius:3px; }
+.at-chartkey b { color: var(--text); font-size: var(--fs-md); font-weight:800; font-variant-numeric: tabular-nums; }
+@media (max-width:374px) { .at-chartkey { font-size: var(--fs-xs); gap: var(--s1); } }
+.at-chartpart { margin-top: var(--s5); padding-top: var(--s5); border-top:1px solid var(--line); }
+.at-chartparthead { display:flex; justify-content:space-between; align-items:baseline; }
+.at-chartparthead b { font-size: var(--fs-xl); font-weight:800; color: var(--jade); font-variant-numeric: tabular-nums; }
+.at-chartline { position:relative; height:110px; margin-top: var(--s5); border-bottom:1.5px solid var(--faint); }
+.at-chartline svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.at-chartline polyline { fill:none; stroke: var(--jade); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.at-chartgrid { position:absolute; left:0; right:0; border-top:1px solid var(--line); font-size: var(--fs-xs); font-weight:600;
+  color: var(--muted); line-height:1; text-align:left; padding-top:3px; }
+.at-chartdot { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background: var(--jade); border:2px solid var(--bg); }
+.at-chartnote { position:absolute; transform:translate(-4px, 9px); font-size: var(--fs-xs); font-weight:700; color: var(--muted); white-space:nowrap; }
+.at-chartnote.above { transform:translate(-4px, calc(-100% - 12px)); }
+.at-chartnote.before { transform:translate(calc(-100% + 4px), calc(-100% - 9px)); }
+.at-hardest { display:flex; align-items:center; gap: var(--s5); font-size: var(--fs-sm); color: var(--text-soft); }
+.at-hardest .at-arabic { flex:none; max-width:50%; margin:0; font-size:calc(32px * var(--sscale, 1)); }
+.at-hardest span b { display:block; font-size: var(--fs-md); color: var(--text); }

@@ -135,8 +135,12 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     practice — it is asked its top questions regardless.
   - *A slip.* A top question missed twice running takes the card off
     Learnt and keeps it on its top level until that question is right
-    again. The easier questions do not come back; nothing below the top
-    can be missed, because nothing below it is asked.
+    again. The easier questions do not come back; the one thing below the
+    top that can be missed is a review by ear, below.
+  - *By ear.* Once Learnt, every third review is *Listen → English* in
+    the writing question's place (since 0.878), where the card has a
+    recording and its courses ask in English. Right, the writing question
+    waits the gap it had; wrong, it stays due (`earTurn`, `byEarNow`).
   - *Everywhere.* Every kind of session, the "ready to practise" count,
     and the matching grid: such a card is not used as an extra tile in
     another word's grid, since every tile there is marked.
@@ -144,8 +148,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     earned (two passes on every top question), and the review date kept
     per question rather than per card — so a slip on one question brings
     back that question alone.
-  - *Costs, accepted.* A word with no recorded phrase is never asked to be
-    heard again once climbed. Get started, which asks recognition only,
+  - *Costs, accepted.* Get started, which asks recognition only,
     has nothing to ask such a card, so on a mostly climbed deck it comes
     out short. A climbed card takes one place where it took two, so a
     learner practising many times a day meets it in more sittings, one
@@ -328,13 +331,29 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   word while its meaning is being learnt and off from the second level of
   its ladder (`readsBare` in the scheduler); a sentence never has them.
   A learner taps a bare word to have its marks back for that question, or
-  presses "Show the harakat" over options, and the question counts as a
-  near miss; a line saying so is under a bare prompt in the learner's
-  first three sessions with one. The answer screen puts a word's marks back. Display only: the
+  presses "Show the harakat" over options. That is free until the word is
+  Cleared, and says so; after that the question counts as a near miss
+  (since 0.879). A line saying a word can be tapped is under a bare prompt
+  in the learner's first three sessions with one. The answer screen puts a word's marks back. Display only: the
   stored card, the marking and the typing are unchanged. One exception:
   where the marks are all that tells two spellings on the question apart —
   two of the learner's words, two options, two persons of a verb — they
   stay. See DECISIONS.md, "Students learn to read without harakat".
+
+- **A session has a word or two to say out loud** (since 0.880): the
+  meaning, then the recording, and the learner judges. It moves no
+  schedule and is on no card's ladder. See `src/say-aloud.ts`.
+
+- **A learner can choose practice days and get one quiet reminder** (since
+  0.882). Web push with nothing in it: the server knows when and wakes the
+  service worker, which shows words left on the device. It signs with a key
+  pair it makes for itself under `DATA_DIR/reminders`, so there is nothing
+  to configure. See `server/reminders.js`, `src/reminder.ts` and
+  `public/reminder-sw.js`.
+
+- **Finished texts are on Home, and Focused training has a quick round**
+  (since 0.881). Both ask nothing of the schedule. See `textsFinished` and
+  `src/quick-round.ts`.
 
 - **What keeps going wrong can be practised on its own.** *Weak spots*,
   on Focused training behind the dumbbell on Home, and a mode of the Build
@@ -401,6 +420,13 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   counted off those cards, so what is held against it is too, whichever
   kind of session asked them. Read off the whole log, practice on another
   deck filled today's sessions and moved the prep nowhere.
+- **A saved session keeps a history, and draws it.** Progress in its panel
+  opens `saved-progress-screen.tsx`: its cards in the Progress tab's three
+  groups and the ring's percentage, by days, weeks or months. A card says
+  only where it stands now, so `savedLog` in the document takes one line a
+  day for each saved session, written between sessions and only on a day it
+  changed; a missing day reads as the one before it. The rules are in
+  `saved-history.ts`. The view last chosen is the setting `chartBy`.
 - **A deck says when it could all be learnt — an estimate, by
   arithmetic.** A deck's tile under Progress opens the deck on a screen of
   its own: how far it has got, every card in it by where it stands, and two
@@ -505,7 +531,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   opens; where they are skills, it is one person of the past and is asked
   them like the rest. They are on the ladder
   for everybody, so a verb learnt before them goes back to learning until
-  they are answered. Nothing is coloured: the table is the pattern. See
+  they are answered. On the table shown first, the letters that change from
+  person to person are coloured (`src/changing-letters.ts`, 0.879). See
   `src/verb-drills.ts`, and `drillFits` for when a cell can be asked one.
 - **A tense is learnt as one thing.** Where a language offers the
   practices of a tense — Arabic and Hebrew; Vietnamese's verb is one form for
@@ -1755,7 +1782,10 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   of one question from ending the moment it is missed, and is Ultimate's
   promise to repeat what you miss until you have it right. The count at the
   top does not grow for it: a miss is a question not yet answered, not a
-  question more (`sessionCount`).
+  question more (`sessionCount`). In a timed session the misses come
+  forward once the time left is only about enough for them at the
+  learner's own pace (`lastCall`), and any the clock still beat are
+  offered at the end as a short session with no clock (`missesLeft`).
 - **A session keeps its length when sound or the connection goes.** A
   question that can no longer be asked is asked another way about the same
   card, or, where the card has no other way, replaced by one of the

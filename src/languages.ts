@@ -758,7 +758,7 @@ export const EX: Record<string, ExerciseSpec> = {
   },
   ar2own: {
     level: 3,
-    instruction: "Read the number, then write it in {ownEg}",
+    instruction: "Write the number in {ownEg}",
     label: "{Script} → {own}",
     short: "{S}→{O}",
     needs: ["rangeNumbers", "rangeFigures"],
@@ -975,7 +975,7 @@ export const EX: Record<string, ExerciseSpec> = {
      tense at once and mark every form in it from one answer.
 
      `promptField: "tense"` is the tense itself on the screen, drawn as a
-     table of its persons. Nothing is coloured: the table is the pattern. */
+     table of its persons, the letters that change coloured on the first. */
 
   /* The tense with no question asked, and the learner's own word on
      whether they see how it goes. Met first: nothing else about a tense
@@ -1100,6 +1100,21 @@ export const EX: Record<string, ExerciseSpec> = {
   /* Not in TYPES, and deliberately: nothing schedules a read-through and
      nothing marks it. It is put in front of the first question a scene
      asks in a session, because a dialog should never open with a blank. */
+  /* A word said out loud, and judged by the learner against its recording
+     (0.880). Not in TYPES: it moves nothing, so no card climbs it. See
+     say-aloud.ts. */
+  sayit: {
+    level: 4,
+    instruction: "Say it out loud in {script}",
+    label: "Say it out loud",
+    short: "Say",
+    needs: ["en", "recs"],
+    question: "Did yours sound like this?",
+    placeholder: "",
+    promptField: "en",
+    answerField: "ar",
+    answerMode: "say",
+  },
   dlgread: {
     level: 1,
     instruction: "Read the scene",
@@ -4433,6 +4448,9 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* A romanisation of an Arabic word is a different rendering of it, so
        going between the two is a real exercise. */
     translitDrilled: true,
+    /* The letters that do not join to the one after them, and the one that
+       does not join to the one before. See changing-letters.ts. */
+    joins: { notAfter: "اأإآٱءؤدذرزوةى", notBefore: "ء" },
     /* The verb says who it is in every tense, and so does لازم نشرب; the
        pronoun is said for weight. See dropped-pronoun.ts. */
     dropsSubject: {
@@ -4500,7 +4518,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       "Invisible characters that Arabic keyboards insert — right-to-left marks and zero-width joiners — are stripped before comparing, so an answer that looks correct is treated as correct.",
       "Words with several forms — plurals, feminines — are held on one card as separate forms. Each is learnt in its own right, and the card is not counted as learnt until all of them are.",
       "The on-screen keyboard follows the standard Arabic layout, with a separate row for harakat.",
-      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question, which then counts as a near miss. Where the harakat are the only thing telling two of the student's words apart, they stay.",
+      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question. That is free until the word is cleared; after that the question counts as a near miss. Where the harakat are the only thing telling two of the student's words apart, they stay.",
     ],
   },
 

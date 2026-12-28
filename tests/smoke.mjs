@@ -1932,19 +1932,14 @@ if (/Build a session/.test(document.body.textContent)) {
     check("and every short block sits in a row, the related words included",
       rowsIn.every((e) => ["also-row", "also-context"].includes(e.getAttribute("data-el") || "")),
       rowsIn.map((e) => e.getAttribute("data-el")).join(" "));
-    const hintRow = alsoBox && alsoBox.querySelector('[data-el="also-hint"]');
-    const audioRow = alsoBox && alsoBox.querySelector('[data-el="also-audio"]');
-    check("how it's pronounced and how it sounds share a row",
-      !hintRow || !audioRow || hintRow.parentElement === audioRow.parentElement, "");
-    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "also-audio", "related-words"];
+    /* Heard by itself, out in the open under the answer (0.878), and no
+       longer a block of the box. */
+    const audioRow = document.querySelector('[data-el="answer-audio"]');
+    check("how it sounds is under the answer, outside the box",
+      !audioRow || (!alsoBox || !alsoBox.contains(audioRow)), "");
+    const FAMILY = ["also-context", "also-script", "also-hint", "also-figures", "related-words"];
     check("and everything in it is one of the blocks that were loose on the page",
       inBox.length > 0 && inBox.every((n) => FAMILY.includes(n || "")), inBox.join(" ") || "empty");
-    /* It used to sit three blocks below its own siblings, under the notes. */
-    const shortIn = inBox.filter((n) => n !== "also-context");
-    const heard = shortIn.indexOf("also-audio");
-    check("how it sounds sits with its siblings, not below the notes",
-      heard === -1 || heard === shortIn.length - 1 || shortIn.indexOf("related-words") > heard,
-      inBox.join(" "));
     /* The phrase it turned up in closes the box, under the short blocks. */
     check("where it turned up is the last thing in the box",
       !inBox.includes("also-context") || inBox[inBox.length - 1] === "also-context",
@@ -2205,7 +2200,7 @@ if (/Build a session/.test(document.body.textContent)) {
        that whatever turned up is one of the named blocks, not that a
        particular one did. */
     check("the blocks that hold the extras after an answer are named",
-      ["also-hint", "also-context", "also-script", "also-audio", "related-words"].some((n) => all.has(n)),
+      ["also-hint", "also-context", "also-script", "answer-audio", "related-words"].some((n) => all.has(n)),
       [...all].filter((n) => (n || "").startsWith("also") || n === "related-words").join(" ") || "none on this card");
 
     click(buttonNamed(/Continue|Next/));
@@ -2270,8 +2265,8 @@ if (/Build a session/.test(document.body.textContent)) {
   };
   const actNamed = (/** @type {Element[]} */ acts, /** @type {RegExp} */ re) => acts.find((b) => re.test(((b.querySelector("b") || {}).textContent || "")));
   let acts = await panelFor("Thursday's verbs");
-  check("its dots open a panel, named for it, to start, edit, pin or delete it",
-    acts.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Edit|Pin to Home|Delete" &&
+  check("its dots open a panel, named for it, to start, see its progress, edit, pin or delete it",
+    acts.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Progress|Edit|Pin to Home|Delete" &&
       ((document.querySelector(".at-savedsheet .at-modaltitle") || {}).textContent || "") === "Thursday's verbs",
     acts.map((b) => b.textContent).join("|") || "no panel");
   click(actNamed(acts, /^Delete$/));
@@ -2285,6 +2280,28 @@ if (/Build a session/.test(document.body.textContent)) {
 
   /* Pinned to Home: a pin on its tile here, and the tile on Home under
      Practice, without its dots. */
+  /* Its Progress screen (0.886): the cards by group and the percentage on
+     its ring, over days, weeks or months. */
+  const ringSaid = ((tileNamed(/^Thursday's verbs$/)?.querySelector(".pc") || {}).textContent || "").trim();
+  acts = await panelFor("Thursday's verbs");
+  click(actNamed(acts, /^Progress$/));
+  await sleep(250);
+  const chartScreen = () => document.querySelector(".at-screen.savedprogress");
+  const chartBy = () => (chartScreen()?.querySelector('[aria-label="Show by"] [aria-pressed="true"]')?.textContent || "").trim();
+  check("Progress in the panel opens the session's own chart, by days while it is new",
+    !!chartScreen() && /Thursday's verbs/.test(chartScreen()?.textContent || "") && chartBy() === "Days" &&
+      (chartScreen()?.querySelectorAll(".at-chartcol").length || 0) >= 1,
+    (chartScreen()?.textContent || "no screen").slice(0, 160));
+  check("and its percentage is the one on the session's ring",
+    !!ringSaid && chartScreen()?.querySelector('[data-el="overall"]')?.textContent === ringSaid,
+    `${chartScreen()?.querySelector('[data-el="overall"]')?.textContent} · ${ringSaid}`);
+  click([...(chartScreen()?.querySelectorAll('[aria-label="Show by"] button') || [])].find((b) => /^Weeks$/.test((b.textContent || "").trim())));
+  await sleep(150);
+  check("and it turns to weeks", chartBy() === "Weeks", chartBy());
+  click(chartScreen()?.querySelector('button[aria-label="Back"]'));
+  await sleep(200);
+  check("and Back returns to Focused training", !chartScreen() && !!tileNamed(/^Thursday's verbs$/), "not back");
+
   acts = await panelFor("Thursday's verbs");
   click(actNamed(acts, /^Pin to Home$/));
   await sleep(200);
@@ -2350,9 +2367,9 @@ if (/Build a session/.test(document.body.textContent)) {
     !!tileNamed(/^Friday's verbs$/)?.querySelector(".at-savedpin") && !tileNamed(/^Thursday's verbs$/),
     [...document.querySelectorAll(".at-screen.training .at-savedtile")].map((t) => t.textContent).join("|") || "no tiles");
 
-  /* A press held on it on Home unpins it there (0.864). */
+  /* A press held on it on Home opens the panel its dots open (0.877). */
   await leaveTraining();
-  const holdHome = async (/** @type {number} */ ms) => {
+  const holdHome = async (/** @type {number} */ ms, /** @type {() => Element | null | undefined} */ under = () => null) => {
     const go = homePin()[0]?.querySelector(".at-savedtilego");
     const press = (/** @type {string} */ type) => {
       const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5, button: 0 });
@@ -2362,16 +2379,34 @@ if (/Build a session/.test(document.body.textContent)) {
     press("pointerdown");
     await sleep(ms);
     press("pointerup");
-    click(go);
+    click(under() || go);
     await sleep(150);
   };
+  /* The finger lifts over the panel the hold opened, and its click lands
+     on a button there rather than on the tile (0.877). */
+  await holdHome(650, () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")][3]);
+  const heldActs = () => [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
+  check("holding a pinned tile on Home opens the same panel as its dots, and lifting the finger over it presses nothing",
+    heldActs().map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Start|Progress|Edit|Unpin from Home|Delete" &&
+      !document.querySelector(".at-instruction") && homePin().length === 1,
+    heldActs().map((b) => b.textContent).join("|") || "no panel");
+  click(actNamed(heldActs(), /^Edit$/));
+  await sleep(250);
+  check("Edit there opens the Build screen on it", /Regular/.test(sessionModeSaid()), sessionModeSaid() || "no Build screen");
+  clickNamed(/^Save$/);
+  await sleep(250);
+  check("and saving goes back to Home, with it still pinned",
+    homePin().length === 1 && !document.querySelector(".at-screen"),
+    homePin().map((t) => t.textContent).join("|") || "no pinned tile on Home");
   await holdHome(650);
-  const held = [...document.querySelectorAll(".at-savedsheet .at-sheetact")];
-  check("holding a pinned tile on Home offers to unpin it, and does not start it",
-    held.map((b) => (b.querySelector("b") || {}).textContent).join("|") === "Unpin from Home" &&
-      !document.querySelector(".at-instruction"),
-    held.map((b) => b.textContent).join("|") || "no panel");
-  click(held[0]);
+  click(actNamed(heldActs(), /^Delete$/));
+  await sleep(150);
+  check("Delete there asks first", /Delete Friday's verbs\?/.test(document.body.textContent || "") && homePin().length === 1,
+    homePin().map((t) => t.textContent).join("|"));
+  clickNamed(/^Cancel$/);
+  await sleep(150);
+  await holdHome(650);
+  click(actNamed(heldActs(), /^Unpin from Home$/));
   await sleep(200);
   check("and unpinning there takes it off Home", homePin().length === 0 && !document.querySelector(".at-savedsheet"),
     homePin().map((t) => t.textContent).join("|"));
@@ -3394,12 +3429,14 @@ const beforeAnswer = schedules();
     !!weakBtn && /got wrong lately/.test(weakBtn.textContent || "") && !/slipping/.test(weakBtn.textContent || ""),
     weakBtn ? (weakBtn.textContent || "").replace(/\s+/g, " ") : "no button");
   /* The four choices (0.671): two side by side, then two more side by
-     side (0.681), each with its line and its icon on its name's line. */
+     side (0.681), each with its line and its icon on its name's line. The
+     quick round has a row of its own under them (0.881). */
   const choices = [...document.querySelectorAll(".at-screen.training .at-trainchoice")];
-  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side",
-    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal" &&
-      choices.every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
+  check("Weak spots and Not seen lately side by side, then Build a session and Set a goal side by side, then Quick round",
+    choices.map((b) => b.getAttribute("aria-label")).join("|") === "Weak spots|Not seen lately|Build a session|Set a goal|Quick round" &&
+      choices.slice(0, 4).every((b) => !!b.parentElement?.classList.contains("at-trainpair")) &&
       choices[0]?.parentElement !== choices[2]?.parentElement && choices[2]?.parentElement === choices[3]?.parentElement &&
+      !choices[4]?.parentElement?.classList.contains("at-trainpair") &&
       choices.every((b) => !!b.querySelector(".at-trainchoicenote")?.textContent),
     choices.map((b) => b.getAttribute("aria-label")).join("|"));
   check("each with its icon on the same line as its name",
@@ -12291,7 +12328,7 @@ const openPronounTables = async () => {
     const met = {
       meanings: 0, meaningRight: 0, meaningOptions: /** @type {string[]} */ ([]),
       picks: 0, pickRight: 0, pickOptions: /** @type {string[]} */ ([]), cueShown: false, bare: 0,
-      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "",
+      tenseGaps: /** @type {string[][]} */ ([]), tenseCue: "", asked: /** @type {string[]} */ ([]),
     };
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
       const prompt = ((host.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
@@ -12299,6 +12336,7 @@ const openPronounTables = async () => {
       const tiles = choices ? [...choices.querySelectorAll("button")] : [];
       const said = tiles.map((b) => (b.textContent || "").trim());
       const word = Object.keys(meaning).find((w) => prompt === `لازم ${w}`);
+      met.asked.push(`${(host.querySelector('.at-instruction') || {}).textContent}: ${prompt}`);
       if (Object.keys(meaning).includes(prompt)) met.bare += 1;
       if (/_+ خبز$/.test(prompt) && tiles.length) {
         met.tenseGaps.push([prompt, ...said]);
@@ -12357,19 +12395,28 @@ const openPronounTables = async () => {
   const known = await walk([verbCard({ ex2en: { ...solid } }), ...others]);
   /* And the present, in an example of its own (0.872): the pronoun written,
      and one of the wrong answers the same person in the past, which is
-     known. */
+     known. No form says how it is said, or "Read each form" may be dealt,
+     which this walk has no answer for and would stand on to the end. */
   const settledTo = (/** @type {number} */ level) => Object.fromEntries(
     ["ar2pick", "ar2en", "vpattern", "vread", "vwho", "vwhorec", "rec2en", "rec2img", "ex2en",
       ...(level > 1 ? ["match", "recmatch", "en2pick", "img2pick", "ctx2pick", "vrow", "tr2ar", "rec2ar", "rec2attr", "vshift", "en2ar", "own2ar", "ctx2ar", "rec2ctx"] : [])]
       .map((k) => [k, { ...solid }]));
+  /* Everything up to the gap's level settled but the gap itself, so that
+     it is what the session has left to ask of the tense, whatever else the
+     draw brings. */
+  const gapLeft = () => {
+    const s = { ...settledTo(1) };
+    for (const k of ["match", "recmatch", "en2pick", "img2pick", "vrow"]) s[k] = { ...solid };
+    return s;
+  };
   /** @type {[string, string, string, string][]} */
   const people = [["i", "أنا", "باكل", "أكلت"], ["he", "هو", "بياكل", "أكل"], ["she", "هي", "بتاكل", "أكلت"], ["we", "إحنا", "مناكل", "أكلنا"]];
   const tenses = await walk([{
     ...verbCard({}), examples: [],
     forms: [
       { id: "eatx", ar: "أكل", en: "he ate", lat: "akal", s: settledTo(4) },
-      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "x", row: "present", col, s: settledTo(1) })),
-      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "x", row: "past", col, s: settledTo(4) })),
+      ...people.map(([col, , ar]) => ({ id: `eatx-p-${col}`, ar, en: "eat", lat: "", row: "present", col, s: gapLeft() })),
+      ...people.map(([col, , , ar]) => ({ id: `eatx-q-${col}`, ar, en: "ate", lat: "", row: "past", col, s: settledTo(4) })),
     ],
     tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "she" }],
   }, ...people.map(([col, ar]) => ({
@@ -12378,7 +12425,7 @@ const openPronounTables = async () => {
   })), ...others.map((o) => ({ ...o, forms: o.forms.map((f) => ({ ...f, s: settledTo(4) })) }))]);
   check("a form of the present is picked out of its example, with the pronoun written and the English up",
     tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p]) => people.some(([, who]) => p.startsWith(who))) && /eats? bread/i.test(tenses.tenseCue),
-    JSON.stringify([tenses.tenseGaps, tenses.tenseCue]));
+    JSON.stringify([tenses.tenseGaps, tenses.tenseCue, tenses.asked]));
   check("and one wrong answer is the same person in the past, once that is known",
     tenses.tenseGaps.length > 0 && tenses.tenseGaps.every(([p, ...tiles]) => {
       const person = people.find(([, who]) => p.startsWith(who));
@@ -14967,7 +15014,7 @@ const openPronounTables = async () => {
    Five words written with their harakat. New, a word is asked with them
    on: its meaning is still being learnt. Once that is done the same word
    is shown bare — on the prompt, the options and the tiles — and "Show
-   the harakat" puts them back on the options, at the cost of a near miss.
+   the harakat" puts them back on the options, free while it is learnt.
    On their own document, at the end, like the walks above. */
 {
   const before = errors.length;
@@ -15001,7 +15048,7 @@ const openPronounTables = async () => {
     for (let t = 0; t < 50 && !host.querySelector(".at-instruction"); t++) await sleep(100);
     const met = {
       promptsInScript: 0, promptsMarked: 0, promptsBare: 0, tip: false, tapped: false, tappedShows: false,
-      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, nearMiss: false, nearVerdict: "",
+      choiceSets: 0, choicesBare: 0, revealButton: false, revealed: false, lookedAndRight: false, nearVerdict: "", freeSaid: "",
       afterMarked: false, tilesBare: false, asked: /** @type {string[]} */ ([]),
       gridHintTried: false, gridNoReveal: false, gridHintShows: false, gridHintHides: false,
     };
@@ -15037,9 +15084,10 @@ const openPronounTables = async () => {
         const ask = text(promptEl).toLowerCase();
         const want = (words.find((w) => new RegExp(`\\b${w[1]}\\b`).test(ask)) || [""])[0];
         met.asked.push(ask);
-        if (reveal && want && !met.nearMiss) {
+        if (reveal && want && !met.lookedAndRight) {
           click(reveal);
           await sleep(60);
+          met.freeSaid = text(host.querySelector('[data-el="question-marks-free"]'));
           met.revealed = HARAKA.test(text(host.querySelector('[data-el="answer-choices"]')));
           const unmark = (/** @type {string} */ t) => t.replace(/[\u064B-\u0652]/g, "");
           const right = [...host.querySelectorAll('[data-el="answer-choices"] button')].find((b) => unmark(text(b)) === unmark(want));
@@ -15048,7 +15096,7 @@ const openPronounTables = async () => {
           click(host.querySelector('[data-el="check-button"]'));
           await sleep(250);
           met.nearVerdict = text(host.querySelector('[data-el="verdict-marks-lent"]'));
-          met.nearMiss = !!met.nearVerdict;
+          met.lookedAndRight = true;
         } else {
           click(choices.querySelector("button"));
         }
@@ -15117,8 +15165,9 @@ const openPronounTables = async () => {
     known.choiceSets > 0 && known.choicesBare > 0, JSON.stringify(known));
   check("with the hint button, which puts them back on every option",
     known.revealButton && known.revealed, JSON.stringify(known));
-  check("which makes a right answer a near miss, and says so",
-    known.nearMiss && /near miss/.test(known.nearVerdict), JSON.stringify(known));
+  /* Free until the word is Cleared (0.879), which none of these is. */
+  check("which costs nothing while the word is being learnt, and says so",
+    known.lookedAndRight && !known.nearVerdict && /free while you're learning this word/.test(known.freeSaid), JSON.stringify(known));
   check("a bare matching grid puts its harakat back from the hint button, and away again",
     known.gridHintTried && known.gridNoReveal && known.gridHintShows && known.gridHintHides, JSON.stringify(known));
   if (known.promptsBare > 0) {
@@ -16016,6 +16065,42 @@ const openPronounTables = async () => {
       lines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
+  }
+  /* The list ordered by the score its tiles show (0.874): highest or
+     lowest first, and a module with no score last either way. */
+  {
+    const press = (/** @type {RegExp} */ re, /** @type {string} */ within) =>
+      click([...document.querySelectorAll(`.at-sortsheet ${within}`)].find((b) => re.test((b.textContent || "").trim())) || null);
+    const orderBtn = () => [...document.querySelectorAll(".at-listline .at-sortbtn")].pop() || null;
+    const shownScores = () => [...document.querySelectorAll(".at-deckcard")].map((t) => {
+      const said = /score: (\d+)/.exec((t.querySelector('[data-el="module-score"]') || {}).textContent || "");
+      return said ? Number(said[1]) : null;
+    });
+    const inOrder = (/** @type {(number | null)[]} */ got, /** @type {number} */ dir) => {
+      const scored = /** @type {number[]} */ (got.filter((n) => n !== null));
+      return scored.length > 0 && scored.length < got.length &&
+        got.slice(0, scored.length).every((n) => n !== null) &&
+        scored.every((n, i) => !i || (n - scored[i - 1]) * dir >= 0);
+    };
+    const sortBy = async (/** @type {RegExp} */ what, /** @type {RegExp} */ way) => {
+      click(orderBtn());
+      await sleep(150);
+      press(what, ".at-tickrow");
+      await sleep(50);
+      press(way, ".at-seg");
+      await sleep(50);
+      press(/^Apply$/, "button");
+      await sleep(300);
+    };
+    await sortBy(/^Quality score$/, /^Highest first$/);
+    check("modules sort by quality score, highest first, those with no score last",
+      ((orderBtn() || {}).textContent || "").trim() === "Highest quality" && inOrder(shownScores(), -1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Quality score$/, /^Lowest first$/);
+    check("and lowest first, those with no score still last",
+      ((orderBtn() || {}).textContent || "").trim() === "Lowest quality" && inOrder(shownScores(), 1),
+      `${(orderBtn() || {}).textContent}: ${shownScores().join(", ")}`);
+    await sortBy(/^Added$/, /^Oldest first$/);
   }
   /* Material's line over the list shows only under five items (0.740):
      here there are five modules, so it is gone. */
@@ -17095,6 +17180,25 @@ const openPronounTables = async () => {
   check("one made with the box empty is saved with no name, and the first keeps its own",
     !!secondHash && second.voices && !(secondHash in second.voices) && second.voices[firstHash] === "Layla", JSON.stringify(second));
   check("and the list says who recorded the first", /Recorded by Layla/.test(scr().textContent || ""), (scr().textContent || "").slice(0, 300));
+  /* And named after the fact (0.887): the pencil beside a recording. */
+  const nameIt = async (/** @type {string} */ pencil, /** @type {string} */ name) => {
+    click(/** @type {any} */ (scr().querySelector(`button[aria-label="${pencil}"]`)));
+    await sleep(200);
+    const said = /** @type {HTMLInputElement | null} */ (document.querySelector('input[aria-label="Who is speaking on this recording?"]'));
+    if (!said) return false;
+    must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(said, name);
+    said.dispatchEvent(new w.Event("input", { bubbles: true }));
+    await sleep(100);
+    const sheet = said.closest(".at-sheet");
+    click(/** @type {any} */ ([...(sheet ? sheet.querySelectorAll("button") : [])].find((b) => b.textContent === "Done")));
+    await sleep(200);
+    return true;
+  };
+  const asked = await nameIt("Add who is speaking", "Sami");
+  check("a recording already made can be given its speaker, and the other keeps its own",
+    asked && voices[secondHash] === "Sami" && voices[firstHash] === "Layla" && form.clips.length === 2, JSON.stringify(voices));
+  await nameIt("Change who is speaking", "");
+  check("and an empty name takes it off again", !(firstHash in voices) && voices[secondHash] === "Sami", JSON.stringify(voices));
   r.unmount();
   host.remove();
   /** @type {any} */ (globalThis).FileReader = hadReader;

@@ -64,7 +64,7 @@ function declared(/** @type {string} */ head) {
 
 test("D2: the document has the fields it had", () => {
   assert.deepEqual(declared("export interface Doc {"), [
-    "items", "log", "moves", "parked", "prepLog", "settings", "settingsUpdated", "tombstones", "version",
+    "items", "log", "moves", "parked", "prepLog", "savedLog", "settings", "settingsUpdated", "tombstones", "version",
   ]);
   assert.deepEqual(Object.keys(T.merge({})).sort(), ["items", "log", "parked", "settings", "settingsUpdated", "tombstones", "version"]);
 });
@@ -78,8 +78,8 @@ test("D3: the learner's settings are read by the names they were, and the retire
     for (const m of readFileSync(file, "utf8").matchAll(/\bsettings\??\.([a-zA-Z_]+)/g)) names.add(m[1]);
   }
   assert.deepEqual([...names].sort(), [
-    "foldFinals", "ignoreHamza", "keyboard", "kinds", "langsOff", "language", "niqqud", "pathReached",
-    "savedSessions", "sounds", "tashkeel", "teachLangsOff", "theme", "tones",
+    "chartBy", "foldFinals", "hearAfter", "ignoreHamza", "keyboard", "kinds", "langsOff", "language", "niqqud", "pathReached",
+    "quickBest", "savedSessions", "sayAloud", "sounds", "tashkeel", "teachLangsOff", "theme", "tones",
   ]);
   const got = T.merge({ settings: { types: { x: 1 }, kinds: ["word"], skills: { a: 1 }, language: "ar-PS" } }).settings;
   for (const gone of ["types", "kinds", "skills"]) assert.equal(gone in got, false, `${gone} is stripped`);

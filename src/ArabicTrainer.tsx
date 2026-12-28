@@ -3,7 +3,7 @@ import type { OnboardingPlace } from "./spaces.tsx";
 import type { Gap } from "./dialogs.ts";
 import type {
   Course, DayMoves, Module, Doc, ExerciseSpec, ExerciseState, FlagKind, FlagVerdict, Form, Item,
-  Lang, LangId, Millis, Question, SavedSession, Settings, User,
+  Lang, LangId, Millis, Question, SavedLog, SavedSession, Settings, User,
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
@@ -318,6 +318,7 @@ import {
   standing,
   standings as standingsOf,
   stateReady,
+  earTurn,
   turnOf,
   unitsOf,
   dayKey,
@@ -338,11 +339,13 @@ import {
   cutAtLength,
   varyTypes,
   requeueMissed,
+  lastCall,
+  missesLeft,
   mayFollow,
   fillSession,
   cardsIn,
 } from "./session-layout.ts";
-export { varyTypes, requeueMissed, mayFollow } from "./session-layout.ts";
+export { varyTypes, requeueMissed, mayFollow, lastCall, missesLeft } from "./session-layout.ts";
 import { PAIR_WORDS, PICK_OPTIONS, lookAlikes, matchGroups, matchSet, optionsFor, shuffledBy } from "./chance.ts";
 import {
   EMPTY_SIBLINGS,
@@ -422,6 +425,16 @@ import type { Value } from "./variables.ts";
 import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
+import { takeTurns } from "./takes.ts";
+import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
+import { QUICK_WORDS, quickPool } from "./quick-round.ts";
+import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
+import { SavedProgress } from "./saved-progress-screen.tsx";
+import { hardestWon, recordDay, restartHistory } from "./saved-history.ts";
+import type { ChartBy, SavedCounts } from "./saved-history.ts";
+import { PracticeDaysScreen } from "./practice-days-screen.tsx";
+import { forgetReminderHere, keepReminder } from "./reminder.ts";
+import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
@@ -1325,7 +1338,7 @@ export function drillableUnits(item: Item, settings: Settings) {
    plain functions called from anywhere, not hooks. It is set during render
    from the state that owns it. */
 let listenOffUntil = 0;
-function setListenOffUntil(until: number) {
+export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
 
@@ -5301,6 +5314,44 @@ function reportLearning(account: User | null, orgs?: string[]) {
   });
 }
 
+/* How long "Can't speak now" lasts: the train, the office, the waiting
+   room. Longer than listening's quarter of an hour, since earphones settle
+   that one and nothing settles this. */
+const SPEAK_OFF_MS = 2 * 60 * 60 * 1000;
+const SPEAK_OFF_KEY = "arabic-trainer-speak-off";
+let speakOffUntil: number | null = null;
+export function setSpeakOffUntil(until: number) {
+  speakOffUntil = until || 0;
+  try {
+    localStorage.setItem(SPEAK_OFF_KEY, String(speakOffUntil));
+  } catch (e) {
+    /* private browsing; it lasts as long as the app is open */
+  }
+}
+function speakingIsOff(): boolean {
+  if (speakOffUntil === null) {
+    try {
+      speakOffUntil = Number(localStorage.getItem(SPEAK_OFF_KEY)) || 0;
+    } catch (e) {
+      speakOffUntil = 0;
+    }
+  }
+  return speakOffUntil > Date.now();
+}
+
+/*
+ * Whether a form can be put to the learner to say out loud (0.880): spoken
+ * exercises on, its recording playable here and now, its meaning in English
+ * asked for by its courses, and its meaning already learnt, so there is
+ * something to say. Nothing with a number, a person or a word drawn into it.
+ */
+export function canSayNow(unit: Form, settings: Settings): boolean {
+  if (settings.sayAloud === false || speakingIsOff()) return false;
+  if (tenseHeld(unit) || setEntryOfUnit(unit) !== undefined || !unit.en || !unit.ar) return false;
+  const lang = langOf(settingsFor(settings, unit));
+  return availableTypes(unit, lang).includes(EAR_KEY) && typeAllowedNow(EAR_KEY, unit) && levelGate(unit, lang, 2);
+}
+
 /*
  * Take out of what is left of a queue anything that can no longer be asked.
  *
@@ -5381,11 +5432,20 @@ export function requeueUnaskable(
        is as unaskable as a recording that never downloaded, and reading
        the ladder alone left it in the queue to be drawn with its holes
        empty. */
+    /* A word to say out loud is on no ladder: it stands while it may be
+       said and heard, and goes with nothing in its place, being extra. */
+    if (ex.type === SAY_KEY) {
+      if (canSayNow(resolved.unit, settings)) tail.push(ex);
+      continue;
+    }
     const open = askableTypes(resolved.unit, settings);
     /* Still askable: left exactly as it is, cursor and all. A question
        following a table is waiting on the table, not unaskable. */
     const waiting = !!ex.follows && openPastPattern(resolved.unit, settings).includes(ex.type);
-    if (open.includes(ex.type) || waiting) {
+    /* And a review given by ear stands for the writing question the ladder
+       names, so it is still askable while that one is and it can be heard. */
+    const byEar = !!ex.standsFor && open.includes(ex.standsFor) && typeAllowedNow(ex.type, resolved.unit);
+    if (open.includes(ex.type) || waiting || byEar) {
       tail.push(ex);
       continue;
     }
@@ -5411,7 +5471,7 @@ export function requeueUnaskable(
        new one — a spoken context may have no written place to stand, and a
        question that needs no context must not carry one. Decided fresh. */
     const ctx = specOf(pick).needs.includes("contexts") ? pickContext(resolved.unit, pick) : null;
-    const { ctx: _dropped, ...rest } = ex;
+    const { ctx: _dropped, standsFor: _heard, ...rest } = ex;
     tail.push({ ...rest, type: pick, ...(ctx ? { ctx: ctx.id } : null) });
     swapped = true;
   }
@@ -6136,6 +6196,28 @@ function atItsTop(it: Form, settings: Settings): boolean {
 }
 
 /*
+ * Which of the questions a form is about to be asked is to be given by ear
+ * instead, or null (0.878). Only a word on its top level, Cleared, with a
+ * recording that can be played here and now and an English meaning its
+ * courses ask for; and only where that question is due and its turn has
+ * come — see earTurn. A pictured personal set, a tense and a number part
+ * have questions of their own and are left to them.
+ */
+export const EAR_KEY = "rec2en";
+export function byEarNow(unit: Form, asked: string[], settings: Settings): string | null {
+  if (!atItsTop(unit, settings) || tenseHeld(unit)) return null;
+  if (onSkillRules(unit, langOf(settingsFor(settings, unit)))) return null;
+  const ladder = laddered(unit, settings);
+  const top = topLevelOf(ladder);
+  if (!ladder.includes(EAR_KEY) || levelOf(EAR_KEY) === top || !typeAllowedNow(EAR_KEY, unit)) return null;
+  if (!cleared(ladder, (k) => statesOf(unit)[k])) return null;
+  return asked.find((k) => {
+    const s = statesOf(unit)[k];
+    return levelOf(k) === top && !isListening(k) && stateReady(s) && earTurn(s);
+  }) || null;
+}
+
+/*
  * A tense is seen before it is asked.
  *
  * Where a form's tense can be shown on its own (`vpattern`), nothing else
@@ -6506,6 +6588,8 @@ interface Session {
      the queue, so the count at the top takes them off both sides: a miss
      is a question not yet answered, not a question more. */
   missed?: number;
+  /* The misses a timed session ran out of time for, offered at its end. */
+  left?: Question[];
   /* The cards the session was dealt from — the deck chosen on the home
      screen, a prep's decks, the cards picked by hand — where that is less
      than everything held. A question's wrong answers come from these first:
@@ -7033,7 +7117,7 @@ export function buildSession({
   /* --- how much of each card: a form is asked two ways, and a card takes
          at most two of its forms (a scene two of its lines) --- */
   type Card = (typeof cards)[number];
-  type Plan = { id: string; subId: string | null; unit: Form; types: string[]; more: string[]; range: boolean };
+  type Plan = { id: string; subId: string | null; unit: Form; types: string[]; more: string[]; range: boolean; standsFor?: string };
   const planOf = (c: Card): Plan[] => {
     const { it } = c.card;
     const parent = c.card.units.filter((u) => !u.isSub);
@@ -7078,8 +7162,11 @@ export function buildSession({
          the order they come in is not. What went wrong is asked worst
          first instead. */
       if (mode !== "weak") picked.sort((x, y) => TYPES.indexOf(typeOf(x)) - TYPES.indexOf(typeOf(y)));
+      const heard = everything || mode === "weak" || mode === "started" ? null : byEarNow(unit, picked, settings);
       return {
-        id: it.id, subId: isSub ? unit.id : null, unit, types: picked,
+        id: it.id, subId: isSub ? unit.id : null, unit,
+        types: heard ? picked.map((t) => (t === heard ? EAR_KEY : t)) : picked,
+        ...(heard ? { standsFor: heard } : null),
         /* What else is open, for a session the cards in it cannot fill. */
         more: ordered.filter((t) => !picked.includes(t)),
         range: !!it.range,
@@ -7125,6 +7212,7 @@ export function buildSession({
             ...(person ? { person: person.id } : null),
             ...(ctx ? { ctx: ctx.id } : null),
             ...drawn,
+            ...(p.standsFor && type === EAR_KEY ? { standsFor: p.standsFor } : null),
             ...(onlyNumbers ? { within: "numbers" as const } : null),
           });
         }
@@ -7212,11 +7300,21 @@ export function buildSession({
     if (at >= 0) cut = Math.max(cut, at + 1);
   }
 
-  const exercises = withReadThroughs(
+  const met = withReadThroughs(
     withPersons(oneNewTable(afterItsUse(questions.slice(0, cut), items, settings, sets), questions.slice(cut), items, settings), items),
     items,
     settings
   );
+  /* And a word or two to say out loud (0.880), in the sessions that are
+     practice in general. Weak spots, Catch up and Get started each have one
+     purpose, and nothing is added to them. */
+  const spoken = !everything && (mode === "regular" || mode === "ultimate" || mode === "unseen");
+  const exercises = !spoken ? met : withSpeaking(met, (q) => {
+    const it = byId.get(q.id);
+    if (!it || it.range || isDialog(it) || q.person || q.ask) return false;
+    const r = resolveUnit(items, q);
+    return !!r && !(r.unit as Record<string, any>).countedAt && canSayNow(r.unit, settings);
+  });
   const from = items.filter(inModule).map((it) => it.id);
   return {
     exercises,
@@ -8186,6 +8284,9 @@ export function marksForAnswer({
          on the mark, because the words it borrowed are marked too and
          none of them was filled with anything. */
       filled: (item as Record<string, any>).filled as Record<string, string> | undefined,
+      /* A review given by ear and right the first time counts for the
+         writing question it stood in for (0.878). */
+      ...(exercise.standsFor && !exercise.retry ? { insteadOf: exercise.standsFor } : null),
     });
     /* And the person, where it was a tense's question about one. */
     if (personId) {
@@ -8845,17 +8946,13 @@ export function praiseFor(n: number) {
    Renders nothing — not even the heading — when there is nothing to put
    in it, so "Learn more" is never a promise the box cannot keep.
 
-   The short blocks share a row two at a time — how it is pronounced beside
-   how it sounds — so the box is half as tall and Continue half as far
-   down. Only the phrase it turned up in keeps the width to itself, and it
+   The short blocks share a row two at a time, so the box is half as tall
+   and Continue half as far down. Only the phrase it turned up in keeps the width to itself, and it
    comes last, under the short blocks — until 0.445 it opened the box. The
-   related words are a short block like the rest. The pronunciation and
-   the recording are always the pair, when both are there; the others pair
-   up in order, and one left over takes half a row like everything else,
-   so no short block is ever drawn wider than its neighbours. That half is
+   related words are a short block like the rest. They pair up in order,
+   and one left over takes half a row like everything else, so no short block is ever drawn wider than its neighbours. That half is
    the middle one, not the left: a block alone on its row sits centred
    under the pairs above it rather than leaving a hole beside it. */
-const ALSO_PAIR = ["also-hint", "also-audio"];
 function alsoName(el: any): string {
   return el.type === RelatedWords ? "related-words" : el.props["data-el"] || "";
 }
@@ -8875,10 +8972,7 @@ function AlsoBox({ children }: { children?: Node }) {
   const rows: any[] = [];
   const wide = (el: any) => alsoName(el) === "also-context" || alsoName(el) === "also-phrase-said";
   const short = shown.filter((el) => !wide(el));
-  const pair = short.filter((el) => ALSO_PAIR.includes(alsoName(el)));
-  const rest = pair.length === 2 ? short.filter((el) => !pair.includes(el)) : short;
-  if (pair.length === 2) rows.push(row(pair));
-  for (let i = 0; i < rest.length; i += 2) rows.push(row(rest.slice(i, i + 2)));
+  for (let i = 0; i < short.length; i += 2) rows.push(row(short.slice(i, i + 2)));
   rows.push(...shown.filter(wide));
   return (
     <>
@@ -10503,12 +10597,28 @@ export function newWordFinder(items: Item[], settings: Settings, lang: Lang, exc
   };
 }
 
-function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: boolean, finds = false): Node {
+function useMarked(
+  text: string,
+  L: Lang,
+  run: "word" | "sentence",
+  inChoice: boolean,
+  finds = false,
+  /* Which letters of each piece are coloured — see changing-letters.ts. */
+  changes: boolean[][] | null = null,
+): Node {
+  const drawn = (piece: string, i: number): Node =>
+    changes && (changes[i] || []).some(Boolean)
+      ? colouredRuns(piece, changes[i], L.joins).map((r, n) => (
+          <span key={n} className={r.changes ? "at-changes" : undefined} data-el={r.changes ? "verb-changing" : undefined}>
+            {r.text}
+          </span>
+        ))
+      : piece;
   const view = useContext(MarksShown);
   const fresh = useContext(NewWords);
   const taking = !!view.lang && view.lang.id === L.id && (run === "sentence" || view.words) && hasMarks(text, L);
   const finding = finds && !inChoice && !!fresh.lang && fresh.lang.id === L.id && !!fresh.open;
-  if (!taking && !finding) return text;
+  if (!taking && !finding) return changes ? piecesOf(text, L).map((p, i) => <React.Fragment key={i}>{drawn(p.text, i)}</React.Fragment>) : text;
   if (inChoice) return view.lent.has(CHOICES_LENT) ? text : withoutMarks(text, L);
   return piecesOf(text, L).map((p, i) => {
     const card = finding && /\S/.test(p.text) ? fresh.find(p.text) : null;
@@ -10534,15 +10644,15 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
         </span>
       );
     }
-    if (!taking || !p.key) return <React.Fragment key={i}>{p.text}</React.Fragment>;
+    if (!taking || !p.key) return <React.Fragment key={i}>{drawn(p.text, i)}</React.Fragment>;
     if (view.lent.has(p.key)) {
       return (
         <span key={i} className="at-lentword" data-el="word-marks-lent">
-          {p.text}
+          {drawn(p.text, i)}
         </span>
       );
     }
-    if (!view.lend) return <React.Fragment key={i}>{p.bare}</React.Fragment>;
+    if (!view.lend) return <React.Fragment key={i}>{drawn(p.bare, i)}</React.Fragment>;
     const lend = view.lend;
     return (
       <span
@@ -10559,7 +10669,7 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
           lend(p.key);
         }}
       >
-        {p.bare}
+        {drawn(p.bare, i)}
       </span>
     );
   });
@@ -10567,13 +10677,15 @@ function useMarked(text: string, L: Lang, run: "word" | "sentence", inChoice: bo
 
 /* The same, inline, for a piece of script set in a line of its own
    making — a verb's table, the tiles of its row. */
-function Marked({ text, lang, run = "word", inChoice = false }: {
+function Marked({ text, lang, run = "word", inChoice = false, changes }: {
+  /** Which of its letters are coloured, piece by piece. */
+  changes?: boolean[][] | null;
   text: string;
   lang: Lang;
   run?: "word" | "sentence";
   inChoice?: boolean;
 }) {
-  return <>{useMarked(text, lang, run, inChoice)}</>;
+  return <>{useMarked(text, lang, run, inChoice, false, changes)}</>;
 }
 
 /* The target language's own script, however it is written. */
@@ -10773,9 +10885,15 @@ export function leadSpeed(unit: Form, type?: string): "regular" | "slow" {
  * exception: it is said as its hour and then its minutes, so the first
  * group is what the button starts and the rest follow it.
  */
-function audibleOf(unit: Form): any[] {
+/* Of several recordings, the one whose turn it is — see takes.ts. Chosen
+   among those on this device, so a turn is never spent on one that cannot
+   be played. A personal set takes its voices in turn itself. */
+function audibleOf(unit: Form, turn = 0): any[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
-  if (!seq || !seq.length) return unit.recs || NO_RECS;
+  if (!seq || !seq.length) {
+    if ((unit as Record<string, any>).setVoices) return unit.recs || NO_RECS;
+    return unit.recs && unit.recs.length > 1 ? takeTurns(recsHere(unit.recs), unit.voices, turn) : unit.recs || NO_RECS;
+  }
   const first = (seq[0] || [])[0];
   return first ? [{ id: first, label: "", speed: "" }] : NO_RECS;
 }
@@ -10783,21 +10901,32 @@ function audibleOf(unit: Form): any[] {
 /* Who is speaking on what a question plays, where the teacher said: a
    personal set's pair names one voice or two; any other card, the voice of
    the recording it starts with (0.631). */
-export function voiceLineOf(unit: Form): string {
+export function voiceLineOf(unit: Form, turn = 0): string {
   const set = (unit as Record<string, any>).setVoices as string[] | undefined;
   const names = set && set.length ? set : (() => {
-    const first = audibleOf(unit)[0];
+    const first = audibleOf(unit, turn)[0];
     const v = first && unit.voices ? unit.voices[first.id] : "";
     return v ? [v] : [];
   })();
   return names.length ? `Recorded by ${names.join(" and ")}` : "";
 }
 
+/** How many right answers a form has had in all: whose turn it is to speak. */
+const voiceTurnOf = (unit: Form): number =>
+  Object.values(statesOf(unit)).reduce((n, s) => n + turnOf(s as ExerciseState), 0);
+
 function chainOf(unit: Form): string[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
   if (!seq || seq.length < 2) return [];
   return seq.slice(1).map((group) => (group || [])[0]).filter(Boolean);
 }
+
+/* How long after an answer is checked its recording starts: past the short
+   sound the check makes, so the two are not heard at once. */
+const AFTER_SOUND_MS = 450;
+/** Whether the recording plays by itself once the answer is checked. */
+export const playsAfter = (settings: Settings, unit: Form): boolean =>
+  settings.hearAfter !== false && listenOffUntil <= Date.now() && canHearHere(unit);
 
 /* The player itself is shared — see AudioPrompt in shared.tsx — and reads
    this device's copies of the recordings. */
@@ -11534,6 +11663,129 @@ function SongScreen({ card, settings, onBack }: { card: Item; settings: Settings
   );
 }
 
+/*
+ * The texts and conversations a learner has finished (0.881, the owner's
+ * 5a), to read again from Home: every line of one cleared, once. Cleared
+ * and since slipped still counts, by its passes, so one does not come and
+ * go from Home with a single bad answer. A text with a song is under Your
+ * songs already. The one practised most recently comes first.
+ */
+export function textsFinished(items: Item[], settings: Settings): Item[] {
+  const done = (unit: Form, lang: Lang): boolean => {
+    if (!isAsked(unit)) return true;
+    const types = availableTypes(unit, lang);
+    const st = statesOf(unit);
+    return !types.length || cleared(types, (t) => st[t]) || types.some((t) => ((st[t] && st[t].passes) || 0) > 0);
+  };
+  const lastOf = (it: Item) =>
+    Math.max(0, ...unitsOf(it).flatMap(({ unit }) => Object.values(statesOf(unit)).map((s) => (s as ExerciseState).updated || 0)));
+  return items
+    .filter((it) => {
+      if (!isDialog(it) || songOf(it) || sceneUnmet(it, settings)) return false;
+      const lang = langOf(settingsFor(settings, it));
+      return linesOf(it).length > 0 && linesOf(it).every((l) => done(l, lang)) && (isText(it) || done(leadOf(it), lang));
+    })
+    .map((it) => ({ it, last: lastOf(it) }))
+    .sort((a, b) => b.last - a.last)
+    .map(({ it }) => it);
+}
+
+/* What a finished text is, under its name. */
+const readAgainNote = (it: Item): string =>
+  isText(it) ? `Text · ${plural(linesOf(it).length, "sentence")}` : `Conversation · ${plural(linesOf(it).length, "line")}`;
+
+/* How many of them Home shows before "Show all". */
+const READ_AGAIN_SHOWN = 3;
+
+function ReadAgainRow({ texts, onOpen }: { texts: Item[]; onOpen: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? texts : texts.slice(0, READ_AGAIN_SHOWN);
+  return (
+    <div className="at-homesongs" data-el="home-texts">
+      <p className="at-homesongslabel">Read again</p>
+      {shown.map((t) => (
+        <Button key={t.id} variant="ghost" className="at-homesong at-hometext" data-el="home-text" onClick={() => onOpen(t.id)}>
+          <span className="at-hometextname">{asMeaning(String(leadOf(t).en || "")).trim() || (isText(t) ? "Text" : "Conversation")}</span>
+          <small>{readAgainNote(t)}</small>
+        </Button>
+      ))}
+      {texts.length > shown.length && (
+        <Button variant="ghost" size="sm" data-el="home-texts-all" onClick={() => setAll(true)}>
+          {`Show all ${texts.length}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* One of them, opened from Home (0.881): the whole of it, each line's
+   pronunciation and meaning a tap away as on its first reading, its
+   recordings, and nothing to answer. */
+function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Settings; onBack: () => void }) {
+  const lang = langOf(settingsFor(settings, card));
+  const [stages, setStages] = useState<Map<string, number>>(new Map());
+  const lines = linesOf(card);
+  /* Read from start to end: the ordinary take of each line in turn. */
+  const takes = lines
+    .map((l) => takeTurns(recsHere(l.recs || []), l.voices, voiceTurnOf(l))[0])
+    .filter(Boolean);
+  const english = englishModeFor(card.id) !== "hidden" && lines.some((l) => l.en);
+  const said = lines.some((l) => l.lat);
+  const what = isText(card) ? "the text" : "a line";
+  /* A text is one paragraph, so its recordings are the one player above it;
+     a conversation keeps each line's beside the line. */
+  const drawn = isText(card) && takes.length ? { ...card, lines: lines.map((l) => ({ ...l, recs: [] })) } : card;
+  return (
+    <Screen title={asMeaning(String(leadOf(card).en || "")).trim() || (isText(card) ? "Text" : "Conversation")} onBack={onBack}>
+      <div className="at-songscreen" data-el="text-screen">
+        {takes.length > 0 && (
+          <div className="at-readall" data-el="text-play-all">
+            <AudioPrompt recs={takes.slice(0, 1)} after={takes.slice(1).map((r) => r.id)} />
+          </div>
+        )}
+        {(said || english) && (
+          <p className="at-scenehint" data-el="text-hint">
+            {said && english ? `Tap ${what} once for how it sounds, again for what it means` : `Tap ${what} to see ${english ? "what it means" : "how it sounds"}`}
+          </p>
+        )}
+        <Scene
+          card={drawn}
+          lang={lang}
+          lines={linesOf(drawn)}
+          stages={stages}
+          onStage={(ids, stage) => setStages((was) => {
+            const next = new Map(was);
+            for (const id of ids) next.set(id, stage);
+            return next;
+          })}
+        />
+      </div>
+    </Screen>
+  );
+}
+
+/*
+ * The words a quick round can ask (0.881): Learnt, with a recording that is
+ * on this device and an English meaning its courses ask for.
+ */
+export function quickWordsOf(items: Item[], settings: Settings): HeardWord[] {
+  const out: HeardWord[] = [];
+  for (const it of items) {
+    if (isDialog(it) || it.range) continue;
+    const lang = langOf(settingsFor(settings, it));
+    if (kindOf(it, lang) !== "word") continue;
+    for (const { unit } of unitsOf(it)) {
+      if (tenseHeld(unit) || setEntryOfUnit(unit) !== undefined || !(unit.recs || []).length) continue;
+      if (!learnt(standingKeys(unit, settings), (k) => statesOf(unit)[k])) continue;
+      if (!availableTypes(unit, lang).includes(EAR_KEY) || !canHearHere(unit)) continue;
+      const en = asMeaning(splitAlternatives(String(unit.en || "")).find(Boolean) || "").trim();
+      /* A different voice each time, where there are several. */
+      if (en) out.push({ id: unit.id, en, recs: () => takeTurns(recsHere(unit.recs || []), unit.voices, Math.floor(Math.random() * 60)) });
+    }
+  }
+  return quickPool(out);
+}
+
 function HolesAnswer({ card, lang, holes, given, typing = false }: { card: any; lang: Lang; holes: Gap[]; given: string; typing?: boolean }) {
   const said = String(given || "").split(ORDER_SEP);
   const settings = { language: lang.id } as Settings;
@@ -12102,7 +12354,11 @@ const NO_KEYS: string[] = [];
    with a recording has a play button once it is uncovered, and one with a
    recording and no transliteration is asked too, uncovered by playing it.
    The recording is the form's own, so it is the verb without the pronoun
-   unless the teacher recorded both. */
+   unless the teacher recorded both.
+
+   Shown to be read and not asked ("See how this verb changes"), the letters
+   that change from person to person are coloured (0.879). In "Read the
+   forms" they are not: there the learner reads the word whole. */
 function VerbTable({ tense, lang, reading, checked, pronouns }: {
   tense: Tense;
   lang: Lang;
@@ -12124,12 +12380,16 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
   const script = { fontFamily: lang.fontStack, direction: lang.direction } as React.CSSProperties;
   const said = String(lang.translitLabel || "pronunciation").toLowerCase();
   const persons = tense.places.map((p) => p.person);
+  const changing = useMemo(
+    () => (reading ? null : changingLetters(tense.places.map((p) => String(p.form.ar || "")))),
+    [tense, reading],
+  );
   /* The form just uncovered by playing it, which plays straight away;
      nothing else in the table starts on its own. */
   const [justHeard, setJustHeard] = useState("");
   return (
     <ol className="at-vtense" data-el="verb-tense" aria-label={tense.tense.label || "The tense"}>
-      {tense.places.map(({ person, form }) => {
+      {tense.places.map(({ person, form }, at) => {
         const asked = !!reading && reading.asked.has(form.id) && saysHow(form);
         const shown = !reading || !asked || checked || reading.revealed.has(form.id);
         const mark = reading ? reading.marks[form.id] : undefined;
@@ -12151,7 +12411,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
                     <Marked text={pronoun.ar} lang={lang} />{" "}
                   </>
                 ) : null}
-                <Marked text={String(form.ar || "")} lang={lang} />
+                <Marked text={String(form.ar || "")} lang={lang} changes={changing && changing[at]} />
               </span>
               {lat || heard.length ? (
                 <span className="at-vsaid">
@@ -13268,6 +13528,10 @@ export default function ArabicTrainer() {
     tabAccount.current = accountKey || "";
     if (accountKey) clearedHere.current = false;
   }, [accountKey]);
+  /* The practice reminder, kept to where the learner is (0.882). */
+  useEffect(() => {
+    if (accountKey) keepReminder();
+  }, [accountKey]);
   const accountSync = account && account.syncToken;
   const accountHandle = account && account.handle;
   /* A sign-in link opened on a device that is signed in (0.638). The same
@@ -13487,6 +13751,9 @@ export default function ArabicTrainer() {
   const [unitOpen, setUnitOpen] = useState<{ courseId: string; deckId: string } | null>(null);
   /* A song opened from Home to listen to again (0.846). */
   const [songOpen, setSongOpen] = useState<string | null>(null);
+  const [textOpen, setTextOpen] = useState<string | null>(null);
+  /* The quick round's words, held for as long as it is open. */
+  const [quickOpen, setQuickOpen] = useState<HeardWord[] | null>(null);
   /* A unit opened by a teacher's shared link (0.848): practiced even while
      locked, on this visit to its page. */
   const [sentUnit, setSentUnit] = useState("");
@@ -13701,6 +13968,8 @@ export default function ArabicTrainer() {
      away again (0.653), on this question. Putting them away does not undo
      the near miss: they were on the screen. */
   const [marksAwayFor, setMarksAwayFor] = useState<unknown>(null);
+  /* A word to be said out loud has been: its recording and the word show. */
+  const [said, setSaid] = useState(false);
   /* The question whose English the learner opened on the answer, in a
      Little translation course (0.627): a right answer then counts as a
      near miss, as one written with the marks put back does. */
@@ -14500,6 +14769,8 @@ export default function ArabicTrainer() {
        hearing the empty document while the old account was still on the
        device merged its own copy back in and wrote it (0.779). */
     API.clearAccount();
+    /* And no reminder for the next person (0.882). */
+    forgetReminderHere();
     if (syncTimer.current) {
       clearTimeout(syncTimer.current);
       syncTimer.current = null;
@@ -15534,10 +15805,43 @@ export default function ArabicTrainer() {
     [savedSessions, drillable]
   );
 
+  /*
+   * Which record a saved session's history is in (0.886).
+   *
+   * Its own id, whenever every card it holds is on screen. Where the
+   * language or space switch hides some, what is left is counted on its
+   * own: the same session is one set of cards under Arabic and another
+   * under Hebrew, and one chart fed by both would jump at every switch.
+   */
+  const savedKeyOf = useCallback(
+    (s: SavedSession): string => {
+      const all = cardsOfSaved(s, items).filter((it) => !setIndex.out.has(it.id));
+      const here = cardsOfSaved(s, shown);
+      if (all.length === here.length) return s.id;
+      const langs = [...new Set(here.map((it) => langIdOf(it, settings)))].sort().join("+");
+      return `${s.id}|${langs}|${spaceNow}`;
+    },
+    [items, shown, setIndex, settings, spaceNow],
+  );
+  const savedPast: SavedPast = {
+    log: data.savedLog || {},
+    keyOf: savedKeyOf,
+    chosen: settings.chartBy,
+    onChoose: (by) => setSetting("chartBy", by),
+  };
+
   /* The ones pinned to Home (0.680) that can run here. */
   const pinnedHere = useMemo(() => savedHere.filter((s) => s.pinned), [savedHere]);
   /* The songs heard so far, to play again from Home (0.846). */
   const heardSongs = useMemo(() => songsHeard(shown, settings), [shown, settings]);
+  /* And the texts and conversations finished, to read again (0.881). */
+  const finishedTexts = useMemo(() => textsFinished(shown, settings), [shown, settings]);
+  /* The words a quick round would draw on, worked out when it could be asked for. */
+  const quickWords = useMemo(
+    () => (training ? quickWordsOf(shown, settings) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [training, shown, settings, audible],
+  );
 
   function keepSession(session: Omit<SavedSession, "id" | "created">) {
     const kept: SavedSession = {
@@ -15551,6 +15855,7 @@ export default function ArabicTrainer() {
 
   function dropSession(id: string) {
     setSetting("savedSessions", savedSessions.filter((x) => x.id !== id));
+    persist((cur) => ({ ...cur, savedLog: restartHistory(cur.savedLog, now(), id) }));
   }
 
   /* On Home or off it (0.680), as many as somebody likes (0.864). */
@@ -15662,6 +15967,27 @@ export default function ArabicTrainer() {
     else if (a.kind === "unseen") beginUnseen();
     else if (a.kind === "saved") startSaved(a.saved);
     else beginManual(a);
+  }
+
+  /* The misses a timed session had no time for, asked with no clock. Its
+     own end offers Keep going as the timed one's would have. */
+  function tryMissed() {
+    if (!session || !session.left) return;
+    setSession({
+      exercises: session.left,
+      reason: null,
+      backups: session.backups,
+      from: session.from,
+      manual: session.manual,
+      practice: false,
+      startedAt: now(),
+      endsAt: 0,
+      again: session.again,
+    });
+    setQi(0);
+    setTally(NO_SCORE);
+    setMoved([]);
+    resetExercise();
   }
 
   /* A session assembled by hand on the Build screen. */
@@ -16224,7 +16550,7 @@ export default function ArabicTrainer() {
       reset: at,
       updated: at,
     }));
-    persist({ ...data, items: cleared, log: {}, prepLog: {} });
+    persist({ ...data, items: cleared, log: {}, prepLog: {}, savedLog: restartHistory(data.savedLog, at) });
     setSession(null);
     flash("Scheduling reset — nothing is due until you practice it");
   }
@@ -16249,9 +16575,33 @@ export default function ArabicTrainer() {
     setHintOpen(null);
     setHintUsed(false);
     setHintAtAnswer(false);
+    setSaid(false);
   }
 
   const exercise = session && qi < session.exercises.length ? session.exercises[qi] : null;
+
+  /*
+   * Where each saved session stands today, written down when it changes.
+   *
+   * After a session rather than after every answer: it reads every card of
+   * every saved session, and a day keeps one line anyway. The end screen
+   * counts as after. What a session cut short left is caught when it is
+   * left, or the next time the app is opened.
+   */
+  const between = !session || !exercise;
+  useEffect(() => {
+    if (!ready || TRYING || !between || (session && session.trial) || !savedHere.length) return undefined;
+    const wait = setTimeout(() => {
+      const stands = savedHere.map((s) => ({ s, key: savedKeyOf(s), counts: savedCounts(cardsOfSaved(s, shown), settings, shown) }));
+      persist((cur) => {
+        let log = cur.savedLog;
+        for (const { s, key, counts } of stands) log = recordDay(log, key, dayKey(), counts, now(), s.id) || log;
+        return log === cur.savedLog ? null : { ...cur, savedLog: log };
+      });
+    }, 400);
+    return () => clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, between, savedHere, savedKeyOf, shown, settings, persist]);
   /* Where they are, as a step a report can tell (0.838): the space and
      tab, or which question of a session and whether its answer is up.
      Screens opened over these note themselves (Screen). */
@@ -16302,6 +16652,7 @@ export default function ArabicTrainer() {
      ask anything: worked out once, when the end screen opens, and the
      button that offers it left off when it would not. */
   const endedAgain: Again | null = session && !exercise && session.again ? session.again : null;
+  const missedLeft: number = session && !exercise && session.left ? session.left.length : 0;
   const canKeepGoing = useMemo(
     () => !!endedAgain && buildAgain(endedAgain).exercises.length > 0,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -16333,6 +16684,11 @@ export default function ArabicTrainer() {
   );
   const item = resolved ? resolved.unit : null; // the form being drilled
   const parentItem = resolved ? resolved.parent : null;
+  /* Whose turn it is to say the word, held for as long as the question is
+     up: an answer saved while it is still on screen (see awayGrade) moves
+     the count, and must not start another voice. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const voiceTurn = useMemo(() => (item ? voiceTurnOf(item) : 0), [exercise, qi, item && item.id]);
   /*
    * The language of the question on screen, which is the card's rather than
    * the app's. In a session drawn from one language they are the same
@@ -16953,8 +17309,9 @@ export default function ArabicTrainer() {
    *   check how the word is said. A sentence stays bare.
    * - Tapping a bare word puts its marks back for this question, and
    *   "Show the harakat" does it for every option at once, which cannot be
-   *   tapped a word at a time. Either way the question counts as a near
-   *   miss — `marksLent`, folded into `leaned` below.
+   *   tapped a word at a time. Until the word is Cleared that costs
+   *   nothing (0.879, the owner's 8a); afterwards the question counts as a
+   *   near miss — `marksLent`, folded into `leaned` below.
    */
   const lentKeys = lentFor.ex === exercise ? lentFor.keys : NO_KEYS;
   /* Reading a scene through for yourself: a tap on a line opens its
@@ -16967,7 +17324,17 @@ export default function ArabicTrainer() {
   /* Right, but with something on the screen that did part of it: the
      transliteration that spelt the word, or the marks put back on a word
      that was being read bare. Either is marked as a near miss. */
-  const marksLeaned = marksLent && answerStands && !toldAnswer && !selfReadScene;
+  /* Free while it is still being learnt: a learner afraid to look guesses
+     instead. Read off the form the question is scheduled on, and held for as
+     long as the question is up, so an answer that clears the word is not
+     charged for on the way. */
+  const marksFree = useMemo(() => {
+    const own = exercise ? resolveUnit(asking, exercise) : null;
+    if (!own) return true;
+    return !cleared(standingKeys(own.unit, settings), (k) => statesOf(own.unit)[k]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercise, qi]);
+  const marksLeaned = marksLent && !marksFree && answerStands && !toldAnswer && !selfReadScene;
   /* And how much English this card's courses let a question show — see
      course-practice.ts. Opened behind its tap, it leans the same way. */
   const englishMode = englishModeFor(exercise ? String(exercise.id || "") : "");
@@ -17727,6 +18094,33 @@ export default function ArabicTrainer() {
     resetExercise();
   }
 
+  /*
+   * A word said out loud, judged by whoever said it (0.880). A question
+   * answered, so it is in the day's count, and nothing else: no schedule
+   * moves on it. "Not yet" brings it back once before the end.
+   */
+  function judgeSaid(ok: boolean) {
+    if (!exercise) return;
+    if (!(session && session.trial)) persist((cur) => ({ ...cur, ...tallyAnswer(cur, dayKey(), false) }));
+    sfx("tick");
+    if (!ok && !exercise.retry) {
+      setSession((s: any) => (s ? { ...s, exercises: requeueMissed(s.exercises, qi + 1, exercise), missed: (s.missed || 0) + 1 } : s));
+    }
+    setQi((i) => i + 1);
+    resetExercise();
+  }
+
+  /* "Can't speak now": this one and the rest of the session's, and none
+     dealt for the next two hours. */
+  function goSilent() {
+    setSpeakOffUntil(now() + SPEAK_OFF_MS);
+    const next = session ? requeueUnaskable(session.exercises, qi, session.trial ? asking : items, settings, session.backups) : [];
+    setSession((s: Session | null) => (s ? withQueue(s, next) : s));
+    resetExercise();
+    sfx("tick");
+    flash("Nothing to say out loud for the next 2 hours", "good");
+  }
+
   function giveUp() {
     sfx("warn");
     setPairs(relatedWords(asking, qLang, item ? item.ar : ""));
@@ -18076,7 +18470,7 @@ export default function ArabicTrainer() {
    */
   const settledAt = useRef<{ q: Question; at: number } | null>(null);
   const settledHere = () => !!settledAt.current && settledAt.current.q === exercise && settledAt.current.at === qi;
-  function settle(requeue: boolean = true): { correct: boolean } | null {
+  function settle(requeue: boolean = true): { correct: boolean; again?: Question } | null {
     if (!item || !parentItem || !exercise || !checked) return null;
     if (session && session.trial) return null;
     if (settledHere()) return null;
@@ -18191,6 +18585,7 @@ export default function ArabicTrainer() {
         exercises: requeue ? behindItsTable(requeueMissed(s2.exercises, qi + 1, again), qi + 1) : s2.exercises,
         missed: (s2.missed || 0) + 1,
       }));
+      return { correct: false, again };
     }
     return { correct: !!correct };
   }
@@ -18241,6 +18636,16 @@ export default function ArabicTrainer() {
     }
     const done = settle();
     const correct = done ? done.correct : !!(checked.ok || overridden);
+    /* Against the clock: the misses come next once the time left is only
+       about enough for them (see lastCall). */
+    if (session && session.endsAt) {
+      const at = now();
+      setSession((s: any) => {
+        if (!s) return s;
+        const next = lastCall(s.exercises, qi + 1, s.endsAt - at, (at - s.startedAt) / (qi + 1));
+        return next === s.exercises ? s : { ...s, exercises: behindItsTable(next, qi + 1) };
+      });
+    }
     setQi((i) => i + 1);
     resetExercise();
     // The last card of a session earns a different feel from the rest — and
@@ -18531,7 +18936,16 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (session && session.endsAt && timeLeft === 0 && exercise) {
       /* The answer on screen counts (0.771): it was given in time. */
-      settle(false);
+      const done = settle(false);
+      /* What was missed and not asked again, for the button at the end:
+         those still queued, the one on screen if it was not answered, and
+         the one just got wrong. */
+      const waiting = session.exercises.slice(checked ? qi + 1 : qi);
+      if (done && done.again) waiting.push({ ...done.again, retry: true });
+      /* A word said out loud is judged by whoever said it and counts for
+         no score, so it is not one to make up. */
+      const left = missesLeft(waiting.filter((q: Question) => q.type !== SAY_KEY), 0);
+      if (left.length) setSession((s: any) => (s ? { ...s, left } : s));
       setQi(session.exercises.length); // out of time — jump to the summary
     }
   /* `settle` is this render's, which is the one holding the verdict; it
@@ -19160,8 +19574,8 @@ export default function ArabicTrainer() {
                   {/* The saved sessions pinned to Home (0.680), under
                       Practice: the rows of Focused training (0.804) with a
                       play mark for their dots, so pressing one starts it
-                      (the owner's 5a) and holding one offers to unpin it
-                      (0.864), and no heading over them (4a). Shown
+                      (the owner's 5a) and holding one opens the panel its
+                      dots open there, and no heading over them (4a). Shown
                       whatever else Home leaves off, a prep's included (the
                       owner's 6a): they were put here on purpose. */}
                   {pinnedHere.length > 0 && (
@@ -19170,8 +19584,12 @@ export default function ArabicTrainer() {
                       sessions={pinnedHere}
                       items={shown}
                       settings={settings}
+                      past={savedPast}
                       onStart={startSaved}
+                      onEdit={setEditingSaved}
+                      onDelete={dropSession}
                       onPin={pinSession}
+                      onHome
                     />
                   )}
                   {/* The songs heard so far (0.846, the owner's 2a): one
@@ -19189,6 +19607,9 @@ export default function ArabicTrainer() {
                       ))}
                     </div>
                   )}
+                  {/* And the texts and conversations finished (0.881), the
+                      same way: no questions, only to be read again. */}
+                  {finishedTexts.length > 0 && <ReadAgainRow texts={finishedTexts} onOpen={setTextOpen} />}
                   {/* The warning that sat here — "No card here has two
                       usable exercise types" — was written for a teacher and
                       shown to learners. With nothing to practise the home
@@ -19502,13 +19923,13 @@ export default function ArabicTrainer() {
                          dialect lives. */
                       <>
                         <AudioPrompt
-                          recs={context ? context.recs : audibleOf(item)}
+                          recs={context ? takeTurns(recsHere(context.recs), context.voices, voiceTurn) : audibleOf(item, voiceTurn)}
                           after={context ? [] : chainOf(item)}
                           autoPlay
                           lead={leadSpeed(item, exercise.type)}
                         />
                         {/* Who is speaking, where the teacher said (0.631). */}
-                        {!context && voiceLineOf(item) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item)}</p> : null}
+                        {!context && voiceLineOf(item, voiceTurn) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item, voiceTurn)}</p> : null}
                       </>
                     ) : spec.promptField === "holes" ? (
                       /* The text is in the answer box, holes and all, as a
@@ -19704,6 +20125,12 @@ export default function ArabicTrainer() {
                         Tap a word to see its {qLang.marks.name}
                       </p>
                     )}
+                    {/* What a look costs, said once it is taken (0.879). */}
+                    {marksLent && marksFree && !checked && !selfReadScene && !marksAway && qLang.marks && (
+                      <p className="at-asktag" data-el="question-marks-free">
+                        {qLang.marks.name[0].toUpperCase() + qLang.marks.name.slice(1)} shown · free while you're learning this {item.kind && item.kind !== "word" ? item.kind : "word"}
+                      </p>
+                    )}
                   </div>
 
                   {hintShown && hintValue && (
@@ -19790,6 +20217,19 @@ export default function ArabicTrainer() {
                           typing={spec.answerMode === "holesTyped"}
                         />
                       )
+                    ) : spec.answerMode === "say" ? (
+                      said ? (
+                        <div className="at-said" data-el="say-answer">
+                          <Field value={item.ar} field="ar" kind={item.kind} name="say-answer-text" />
+                          <AudioPrompt
+                            key={`${exercise.id}-${qi}`}
+                            recs={audibleOf(item, voiceTurn)}
+                            compact
+                            autoPlay
+                          />
+                          <p className="at-asktag" data-el="say-question">{spec.question}</p>
+                        </div>
+                      ) : null
                     ) : spec.answerMode === "self" ? (
                       /* Nobody else was in the room while they read it, so
                          the only honest marking is theirs. The two answers
@@ -20237,6 +20677,29 @@ export default function ArabicTrainer() {
                           about one of its forms, the one the drill was
                           scheduled on. A learner reported it under "Read
                           the forms" (0.805). */}
+                      {/* How it sounds, played by itself once the answer is
+                          checked, with the button to hear it again in view
+                          under the answer (0.878, the owner's 1a). It was a
+                          block of Learn more, where a word learnt by
+                          writing was hardly ever heard. Said at the
+                          ordinary speed, after the sound the answer makes;
+                          not by itself with the setting off, on "can't
+                          listen right now", or with the clip not here. A
+                          time is its hour and its minutes, one after the
+                          other — see audibleOf. */}
+                      {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
+                        audibleOf(item, voiceTurn).length > 0 && (
+                        <div className="at-heardagain" data-el="answer-audio">
+                          <AudioPrompt
+                            key={`${exercise.id}-${qi}`}
+                            recs={audibleOf(item, voiceTurn)}
+                            after={chainOf(item)}
+                            compact
+                            autoPlay={playsAfter(settings, item)}
+                            autoPlayIn={AFTER_SOUND_MS}
+                          />
+                        </div>
+                      )}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
                         {/* The phrase it appeared in, whole, and what it
@@ -20369,18 +20832,6 @@ export default function ArabicTrainer() {
                             )}
                           </div>
                         )}
-                        {/* Was below the notes, which put it three blocks
-                            away from its own siblings. It belongs with
-                            them. A time is its hour and its minutes, one
-                            after the other — see audibleOf. */}
-                        {spec.promptField !== "audio" && audibleOf(item).length > 0 && (
-                          <div className="at-answeralso" data-el="also-audio">
-                            <p className="at-alsolabel" data-el="also-audio-label">
-                              How it sounds
-                            </p>
-                            <AudioPrompt recs={audibleOf(item)} after={chainOf(item)} lead={leadSpeed(item)} />
-                          </div>
-                        )}
                         {/* Asked here rather than inside RelatedWords: an
                             element that renders null is still an element,
                             and the box counts what it was given. */}
@@ -20426,6 +20877,11 @@ export default function ArabicTrainer() {
                             >
                               <Icon name="soundOff" size={16} />
                               Can't listen right now
+                            </button>
+                          ) : spec.answerMode === "say" ? (
+                            <button type="button" className="at-quietbtn" data-el="speak-off-button" onClick={goSilent}>
+                              <Icon name="soundOff" size={16} />
+                              Can't speak now
                             </button>
                           ) : null
                         }
@@ -20486,7 +20942,19 @@ export default function ArabicTrainer() {
                             }}
                           />
                         )}
-                        {!spec.intro && spec.answerMode !== "self" && !(spec.verbDrill && spec.answerMode === "vread") && (
+                        {/* Said, then heard, then judged (0.880). */}
+                        {spec.answerMode === "say" && !said && (
+                          <Button variant="primary" icon="play" data-el="say-hear" onClick={() => setSaid(true)}>
+                            I've said it
+                          </Button>
+                        )}
+                        {spec.answerMode === "say" && said && (
+                          <>
+                            <Button data-el="say-not-yet" onClick={() => judgeSaid(false)}>Not yet</Button>
+                            <Button variant="primary" data-el="say-yes" onClick={() => judgeSaid(true)}>Yes</Button>
+                          </>
+                        )}
+                        {!spec.intro && spec.answerMode !== "self" && spec.answerMode !== "say" && !(spec.verbDrill && spec.answerMode === "vread") && (
                           <Button variant="ghost" data-el="dont-know-button" onClick={giveUp}>
                             I don't know
                           </Button>
@@ -20520,7 +20988,7 @@ export default function ArabicTrainer() {
                                 : "Not all of it"}
                             </Button>
                           ))}
-                        {spec.answerMode !== "self" && (
+                        {spec.answerMode !== "self" && spec.answerMode !== "say" && (
                           <Button
                             variant="primary"
                             data-el="check-button"
@@ -20585,6 +21053,13 @@ export default function ArabicTrainer() {
                   said={
                     practice
                       ? ["Extra practice. Your schedule hasn't changed, apart from anything you marked Again.", "Your schedule hasn't changed."]
+                      : missedLeft && tally.asked - tally.first > missedLeft
+                      ? [
+                          `You missed ${tally.asked - tally.first}, and got ${tally.asked - tally.first - missedLeft} of them right since.`,
+                          `${missedLeft} still to try again.`,
+                        ]
+                      : missedLeft
+                      ? [`${missedLeft} to try again. They will come back soon.`, `${missedLeft} to try again soon.`]
                       : session.due === 0
                       ? ["None of these were due yet, so they will come back when planned. The practice still counts.", "None were due yet."]
                       : session.items && session.due && session.due < session.items
@@ -20604,8 +21079,13 @@ export default function ArabicTrainer() {
                   </div>
                 ) : (
                 <div className="at-stack">
+                  {missedLeft > 0 && (
+                    <Button variant="primary" data-el="try-missed-button" onClick={tryMissed}>
+                      {missedLeft === 1 ? "Try the one you missed" : `Try the ${missedLeft} you missed`}
+                    </Button>
+                  )}
                   {canKeepGoing && (
-                    <Button variant="primary" data-el="keep-going-button" onClick={() => startAgain(session.again)}>
+                    <Button variant={missedLeft ? "ghost" : "primary"} data-el="keep-going-button" onClick={() => startAgain(session.again)}>
                       Keep going
                     </Button>
                   )}
@@ -20667,6 +21147,12 @@ export default function ArabicTrainer() {
           return card ? <SongScreen card={card} settings={settings} onBack={() => setSongOpen(null)} /> : null;
         })()}
 
+        {/* A finished text or conversation, opened from Home (0.881). */}
+        {textOpen && (() => {
+          const card = shown.find((it) => it.id === textOpen);
+          return card ? <ReadAgainScreen card={card} settings={settings} onBack={() => setTextOpen(null)} /> : null;
+        })()}
+
         {/* A unit's page, opened from Home or Progress (0.617). */}
         {unitOpen && (() => {
           const line = pathLines.find((p) => p.courseId === unitOpen.courseId);
@@ -20719,6 +21205,13 @@ export default function ArabicTrainer() {
             onUnseen={() =>
               unseenCount ? beginUnseen() : flash("Nothing left behind — you've practised everything in the last few days")
             }
+            quickBest={Number(settings.quickBest) || 0}
+            quickOff={quickWords.length < QUICK_WORDS}
+            onQuick={() =>
+              quickWords.length < QUICK_WORDS
+                ? flash(`This needs ${QUICK_WORDS} learnt words with recordings. You have ${quickWords.length}.`)
+                : setQuickOpen(quickWords)
+            }
             canBuild={drillable.length > 0}
             onBuild={() => setBuilding(true)}
             prep={prepOf(settings)}
@@ -20726,11 +21219,24 @@ export default function ArabicTrainer() {
             saved={savedHere}
             items={shown}
             settings={settings}
+            past={savedPast}
             onStartSaved={startSaved}
             onEditSaved={setEditingSaved}
             onDeleteSaved={dropSession}
             onPinSaved={pinSession}
             onClose={() => setTraining(false)}
+          />
+        )}
+
+        {/* Over Focused training, and back to it (0.881). */}
+        {training && quickOpen && !session && (
+          <QuickRound
+            pool={quickOpen}
+            best={Number(settings.quickBest) || 0}
+            onBest={(n) => setSetting("quickBest", n)}
+            sound={sfx}
+            load={clipUrl}
+            onClose={() => setQuickOpen(null)}
           />
         )}
 
@@ -20763,7 +21269,7 @@ export default function ArabicTrainer() {
 
         {/* The Build screen again, opened on what was kept, from a tile's
             menu on Focused training (0.675; the list it was opened from
-            before went in 0.680). Saving goes back there. */}
+            before went in 0.680) or on Home. Saving goes back there. */}
         {editingSaved && (
           <ManualSessionSheet
             items={shown}
@@ -21222,6 +21728,7 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
   const spread = [0, 0, 0, 0, 0];
   let n = 0;
   let learnt = 0;
+  let almost = 0;
   let got = 0;
   /* A verb whose tenses are skills counts once for each — see asCounted. */
   for (const it of asCounted(cards)) {
@@ -21233,6 +21740,7 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
     const toward = towardsLearnt(it, settings, all);
     if (!toward) continue;
     n++;
+    if (toward.at.status === "cleared") almost++;
     /* Aiming at Cleared, the top row counts once it is cleared: the passes
        are the part of the climb a prep for Cleared leaves out. */
     got += target === "cleared" && toward.at.status === "cleared" ? toward.reach : toward.share;
@@ -21241,7 +21749,33 @@ export function climbOf(cards: Item[], settings: Settings, all: Item[], target: 
       spread[4]++;
     } else spread[toward.at.level - 1]++;
   }
-  return { n, learnt, pct: modulePercent({ n, learnt, got }), spread };
+  return { n, learnt, almost, pct: modulePercent({ n, learnt, got }), spread };
+}
+
+/** Where a saved session's cards stand, for its history and its Progress
+    screen: the Progress tab's three groups, and the ring's percentage. */
+export function savedCounts(cards: Item[], settings: Settings, all: Item[]): SavedCounts {
+  const { n, learnt, almost, pct } = climbOf(cards, settings, all);
+  return { learning: n - almost - learnt, almost, learnt, pct };
+}
+
+/* Each card of a session with how often it was missed, in every question
+   it has, and whether it is learnt now — for the hardest-won word. */
+function missesOf(cards: Item[], settings: Settings, all: Item[]) {
+  return asCounted(cards).map((it) => {
+    const toward = towardsLearnt(it, settings, all);
+    let missed = 0;
+    for (const { unit } of unitsOf(it)) for (const st of Object.values(unit.s || {})) missed += (st && st.wrong) || 0;
+    return { it, missed, learnt: !!toward && toward.at.status === "done" };
+  });
+}
+
+/** What a saved session's Progress screen needs from the app. */
+interface SavedPast {
+  log: SavedLog;
+  keyOf: (s: SavedSession) => string;
+  chosen: unknown;
+  onChoose: (by: ChartBy) => void;
 }
 
 /*
@@ -21446,11 +21980,11 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * pin or unpin, and delete it (0.675; a panel from the foot of the screen
  * since 0.680, the owner's 9c, where it was a menu hanging from the dots:
  * a phone's thumb reaches it, and a tile at the foot of the screen cannot
- * cut it off). A pinned one has a pin by its name there. On Home the same
- * tile has no dots (`onEdit` and `onDelete` left out): a press held on it
- * opens the same panel with the one thing to do from there, taking it off
- * Home (0.864, the owner's ask). A panel rather than unpinning at once, so
- * a hold by accident changes nothing.
+ * cut it off). A pinned one has a pin by its name there. On Home (`onHome`)
+ * the same tile has no dots: a press held on it opens the same panel, with
+ * everything the dots offer (0.877, the owner's ask; from 0.864 it had
+ * Unpin alone). A panel rather than acting at once, so a hold by accident
+ * changes nothing.
  *
  * Except a Catch up, which carries how many of its cards are due instead
  * (0.604, the owner's 1a). Catch up only asks Cleared and Learnt cards, so
@@ -21461,16 +21995,17 @@ function SavedRing({ due, pct }: { due: number | null; pct: number }) {
  * due it carries a tick at full strength rather than being dimmed (0.804,
  * the owner's 3b), and still says so when pressed.
  */
-function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPin, className = "" }: {
+function SavedTiles({ sessions, items, settings, past, onStart, onEdit, onDelete, onPin, onHome = false, className = "" }: {
+  past: SavedPast;
   sessions: SavedSession[];
   items: Item[];
   settings: Settings;
   onStart: (session: SavedSession) => void;
-  /** With these two, each tile has its dots and its panel; without them
-      it is Home's: the tile, and a hold on it to unpin it. */
-  onEdit?: (session: SavedSession) => void;
-  onDelete?: (id: string) => void;
+  onEdit: (session: SavedSession) => void;
+  onDelete: (id: string) => void;
   onPin: (id: string, on: boolean) => void;
+  /** Home's tiles: a play mark for the dots, and a hold opens the panel. */
+  onHome?: boolean;
   className?: string;
 }) {
   const tiles = useMemo(() => {
@@ -21492,7 +22027,22 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
      before it is deleted. */
   const [panelFor, setPanelFor] = useState<SavedSession | null>(null);
   const [asking, setAsking] = useState<SavedSession | null>(null);
-  const menus = !!(onEdit && onDelete);
+  /* And the one whose Progress screen is open (0.886). */
+  const [chartFor, setChartFor] = useState("");
+  const charted = chartFor ? tiles.find((t) => t.s.id === chartFor) : undefined;
+  const chart = useMemo(() => {
+    if (!charted) return null;
+    const cards = cardsOfSaved(charted.s, items);
+    const won = hardestWon(missesOf(cards, settings, items));
+    const lead = won ? firstOfEach(leadOf(won.it)) : null;
+    return {
+      live: savedCounts(cards, settings, items),
+      hardest: won && lead && lead.ar && lead.en
+        ? { word: <Arabic text={lead.ar} lang={langOf(settingsFor(settings, won.it))} finds={false} />, meaning: asMeaning(lead.en), missed: won.missed }
+        : null,
+    };
+  }, [charted, items, settings]);
+  const menus = !onHome;
   /* A mouse as well as a finger: on Home there are no dots to go to. */
   const { holdProps, swallowed } = useHold<SavedSession>(setPanelFor, { enabled: !menus, mouse: true });
   /* A saved session's name, after a pin where it is on Home, and the line
@@ -21577,8 +22127,9 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
       ))}
       {/* The panel, from the foot of the screen on a phone and in the
           middle of a wide one: the sheet "Where you are" and "Join a
-          course" open in, named for the session it acts on. */}
-      {menus && panelFor && open && (
+          course" open in, named for the session it acts on. The dots open
+          it, and on Home a hold on the tile. */}
+      {panelFor && open && (
         <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
           <div className="at-sheetacts">
             <SheetAction
@@ -21592,11 +22143,20 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
               }}
             />
             <SheetAction
+              icon="chart"
+              label="Progress"
+              disabled={!open.alive}
+              onClick={() => {
+                close();
+                setChartFor(panelFor.id);
+              }}
+            />
+            <SheetAction
               icon="edit"
               label="Edit"
               onClick={() => {
                 close();
-                onEdit!(panelFor);
+                onEdit(panelFor);
               }}
             />
             {panelFor.pinned ? (
@@ -21630,24 +22190,21 @@ function SavedTiles({ sessions, items, settings, onStart, onEdit, onDelete, onPi
           </div>
         </PickSheet>
       )}
-      {/* Home's, from a hold on the tile (0.864). */}
-      {!menus && panelFor && open && (
-        <PickSheet title={panelFor.name} lede={open.line} className="at-savedsheet" onClose={close}>
-          <div className="at-sheetacts">
-            <SheetAction
-              icon="pinOff"
-              label="Unpin from Home"
-              note="It stays in Focused training"
-              onClick={() => {
-                close();
-                onPin(panelFor.id, false);
-              }}
-            />
-          </div>
-        </PickSheet>
+      {charted && chart && (
+        <SavedProgress
+          name={charted.s.name}
+          line={charted.line}
+          history={past.log[past.keyOf(charted.s)] || null}
+          live={chart.live}
+          today={dayKey()}
+          chosen={past.chosen}
+          onChoose={past.onChoose}
+          hardest={chart.hardest}
+          onClose={() => setChartFor("")}
+        />
       )}
       {/* Asked first: there is no undo (the owner's 1a). */}
-      {asking && onDelete && (
+      {asking && (
         <ConfirmModal
           title={`Delete ${asking.name}?`}
           body={<p>The session is forgotten{asking.pinned ? ", and comes off Home" : ""}. Its cards and what you have learnt of them stay as they are.</p>}
@@ -22124,17 +22681,22 @@ const TIME_CHOICES = [2, 5, 10, 15, 30];
    ------------------------------------------------------------------ */
 
 function FocusedTrainingSheet({
-  weakCount, onWeak, unseenCount, onUnseen, canBuild, onBuild, prep, onPrep, saved, items, settings, onStartSaved,
+  weakCount, onWeak, unseenCount, onUnseen, quickBest, quickOff, onQuick, canBuild, onBuild, prep, onPrep, saved, items, settings, past, onStartSaved,
   onEditSaved, onDeleteSaved, onPinSaved, onClose,
 }: {
   weakCount: number;
   onWeak: () => void;
   unseenCount: number;
   onUnseen: () => void;
+  /** The best quick round so far, nought before the first. */
+  quickBest: number;
+  quickOff: boolean;
+  onQuick: () => void;
   canBuild: boolean;
   onBuild: () => void;
   prep: Prep | null;
   onPrep: () => void;
+  past: SavedPast;
   saved: SavedSession[];
   items: Item[];
   settings: Settings;
@@ -22208,6 +22770,15 @@ function FocusedTrainingSheet({
             dialog
           />
         </div>
+        {/* A minute against the clock, on Learnt words alone (0.881). */}
+        <TrainingChoice
+          title="Quick round"
+          icon="timer"
+          note="One minute: hear a word you've learnt, tap what it means."
+          status={quickBest ? `Your best: ${quickBest}` : ""}
+          off={quickOff}
+          onClick={onQuick}
+        />
         {/* The sessions kept, under a rule and a heading of their own
             (0.680). There was a Saved sessions button here, opening a
             screen that listed them with Start, Edit and Delete; once each
@@ -22220,6 +22791,7 @@ function FocusedTrainingSheet({
               sessions={saved}
               items={items}
               settings={settings}
+              past={past}
               onStart={onStartSaved}
               onEdit={onEditSaved}
               onDelete={onDeleteSaved}
@@ -25907,6 +26479,7 @@ function AppPreferences({ settings, setSetting, media }: {
   /** Recordings and pictures on this device, drawn under the sounds. */
   media?: React.ReactNode;
 }) {
+  const [daysOpen, setDaysOpen] = useState(false);
   const appearance = (
     <div className="at-formblock">
       <div className="at-formhead">
@@ -25977,6 +26550,35 @@ function AppPreferences({ settings, setSetting, media }: {
               Test
             </Button>
           </div>
+        </FormField>
+        <FormField
+          label="Hear the word after you answer"
+          lede="Where there is a recording, it plays by itself once an answer is checked. Off, the button to play it is still there."
+        >
+          <Segmented
+            label="Hear the word after you answer"
+            options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+            value={settings.hearAfter === false ? "off" : "on"}
+            onChange={(v) => setSetting("hearAfter", v === "on")}
+          />
+        </FormField>
+        <FormField
+          label="Say words out loud"
+          lede="A word or two in a session to say yourself and check against the recording. No microphone is used."
+        >
+          <Segmented
+            label="Say words out loud"
+            options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+            value={settings.sayAloud === false ? "off" : "on"}
+            onChange={(v) => setSetting("sayAloud", v === "on")}
+          />
+        </FormField>
+        <FormField
+          label="Practice days"
+          lede="Choose the days you'll practise and get one quiet reminder. Off unless you set it."
+        >
+          <Button variant="ghost" size="sm" onClick={() => setDaysOpen(true)}>Choose your days</Button>
+          {daysOpen && <PracticeDaysScreen onClose={() => setDaysOpen(false)} />}
         </FormField>
         {media}
       </div>

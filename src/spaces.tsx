@@ -7135,13 +7135,17 @@ export const CARD_SORTS: Record<
  * oldest first, newest changes, A to Z — because the panel keeps the
  * direction when another order is picked, and Name after Oldest added
  * must not land on Z to A. `made` is each module's place in the order the
- * server sent them, which is the order they were made.
+ * server sent them, which is the order they were made; `scores`, each
+ * module's quality score as its tile shows it, null where it shows none.
+ * `last` names the modules an order cannot place, which stay at the end
+ * whichever way it runs: a module with no score is not a bad one.
  */
 export const MODULE_SORTS: Record<
   string,
   {
     label: string;
-    cmp: (a: Module, b: Module, made: Map<string, number>) => number;
+    cmp: (a: Module, b: Module, made: Map<string, number>, scores: Map<string, number | null>) => number;
+    last?: (d: Module, scores: Map<string, number | null>) => boolean;
     down: string;
     up: string;
     saysDown: string;
@@ -7159,6 +7163,12 @@ export const MODULE_SORTS: Record<
   name: {
     label: "Name", cmp: (a, b) => b.title.localeCompare(a.title),
     down: "A to Z", up: "Z to A", saysDown: "Names A to Z", saysUp: "Names Z to A",
+  },
+  /* The score at the end of each tile's line (0.874). */
+  quality: {
+    label: "Quality score", cmp: (a, b, _made, scores) => (scores.get(a.id) ?? 0) - (scores.get(b.id) ?? 0),
+    last: (d, scores) => (scores.get(d.id) ?? null) === null,
+    down: "Highest first", up: "Lowest first", saysDown: "Highest quality", saysUp: "Lowest quality",
   },
 };
 
@@ -9209,31 +9219,6 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     () => (off.length ? courses.filter((c) => inPlayWith(off, c.language)) : courses),
     [courses, off]
   );
-  /* The Modules tab's order, in the line under its bar as on Cards
-     (0.731). A module carries no date it was made, but the server sends
-     them in the order they were made, so that order is "Added"; until
-     somebody picks another it is oldest first, the order the tab has
-     always had. */
-  const [moduleSortKey, setModuleSortKey] = useState("added");
-  const [moduleSortDown, setModuleSortDown] = useState(true);
-  const onModules = useMemo(() => {
-    const kept = off.length ? modules.filter((d) => inPlayWith(off, (langOfModule(d) || ({} as Lang)).id)) : modules;
-    const made = new Map(modules.map((d, i) => [d.id, i]));
-    const by = MODULE_SORTS[moduleSortKey] || MODULE_SORTS.added;
-    const dir = moduleSortDown ? -1 : 1;
-    return [...kept].sort((a, b) => (by.cmp(a, b, made) * dir) || ((made.get(a.id) || 0) - (made.get(b.id) || 0)));
-  }, [modules, off, langOfModule, moduleSortKey, moduleSortDown]);
-  const moduleSort: ListSort = {
-    value: moduleSortKey,
-    down: moduleSortDown,
-    options: Object.entries(MODULE_SORTS).map(([k, v]) => ({
-      value: k, label: v.label, down: v.down, up: v.up, saysDown: v.saysDown, saysUp: v.saysUp,
-    })),
-    onApply: (value, down) => {
-      setModuleSortKey(value);
-      setModuleSortDown(down);
-    },
-  };
   const onCards = useMemo(
     () => (off.length ? cards.filter((c) => inPlayWith(off, (langOfCard(c) || ({} as Lang)).id)) : cards),
     [cards, off, langOfCard]
@@ -9432,6 +9417,37 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
     [tab, modules, qualityOf],
   );
+  /* The score each tile shows, and the list can be ordered by (0.874). */
+  const scores: Map<string, number | null> = useMemo(
+    () => new Map([...qualities].map(([id, q]) => [id, qualityShown(q) ? q.score : null])),
+    [qualities],
+  );
+  /* The Modules tab's order, in the line under its bar as on Cards
+     (0.731). A module carries no date it was made, but the server sends
+     them in the order they were made, so that order is "Added"; until
+     somebody picks another it is oldest first, the order the tab has
+     always had. */
+  const [moduleSortKey, setModuleSortKey] = useState("added");
+  const [moduleSortDown, setModuleSortDown] = useState(true);
+  const onModules = useMemo(() => {
+    const kept = off.length ? modules.filter((d) => inPlayWith(off, (langOfModule(d) || ({} as Lang)).id)) : modules;
+    const made = new Map(modules.map((d, i) => [d.id, i]));
+    const by = MODULE_SORTS[moduleSortKey] || MODULE_SORTS.added;
+    const dir = moduleSortDown ? -1 : 1;
+    const last = (d: Module) => (by.last && by.last(d, scores) ? 1 : 0);
+    return [...kept].sort((a, b) => (last(a) - last(b)) || (by.cmp(a, b, made, scores) * dir) || ((made.get(a.id) || 0) - (made.get(b.id) || 0)));
+  }, [modules, off, langOfModule, moduleSortKey, moduleSortDown, scores]);
+  const moduleSort: ListSort = {
+    value: moduleSortKey,
+    down: moduleSortDown,
+    options: Object.entries(MODULE_SORTS).map(([k, v]) => ({
+      value: k, label: v.label, down: v.down, up: v.up, saysDown: v.saysDown, saysUp: v.saysUp,
+    })),
+    onApply: (value, down) => {
+      setModuleSortKey(value);
+      setModuleSortDown(down);
+    },
+  };
   /* And the open deck's, with the links nobody has confirmed, which is
      slower and wanted on that page alone. */
   /* Moved on whenever a word is begun from the untaught suggestion, or
@@ -14637,8 +14653,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                            lacks, so it is seen from the list. */
                         const lost = cards.filter((c) => ids.has(c.id) && cardLostRecordings(c)).length;
                         const waiting = moduleWaiting(d).replace(/^ · /, "");
-                        const quality = qualities.get(d.id);
-                        const score = quality && quality.score !== null && qualityShown(quality) ? quality.score : null;
+                        const score = scores.get(d.id) ?? null;
                         const reach = d.personal ? (
                           /* My space (0.545, 59b): whether you practise it. */
                           d.practise !== false ? "Practised in your Learning" : "Not practised"

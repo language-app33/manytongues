@@ -20,6 +20,8 @@
  *   never the same card twice in a row; no more than two cards of the same
  *   kind in a row (word, sentence, number), where difficulty allows; a
  *   missed question comes back later, never straight after.
+ * - **Timed.** When the time left is only just enough for the misses still
+ *   waiting, they are asked before anything new.
  */
 import type { Question } from "./types.ts";
 import { inOrder } from "./scheduler.ts";
@@ -328,4 +330,56 @@ export function fillSession<C, P extends LayoutPlan>(o: {
     questions = o.finish(dealt);
   }
   return { taken: warmed, plans, questions };
+}
+
+/* The least that stands between a miss and its second asking when the
+   clock brings it forward: three questions, so it is not an echo of the
+   answer just read. */
+export const LAST_CALL_GAP = 3;
+
+/*
+ * A timed session's misses, brought forward while there is still time.
+ *
+ * A miss waits at the back of a queue dealt for someone answering in ten
+ * seconds, so anybody slower ran out of time in front of it. This is asked
+ * at every Continue: once what is left of the time is only about enough
+ * for the misses waiting, at this learner's own pace, they come next and
+ * the new questions stand behind them. Before that nothing moves, so the
+ * gap stays as long as the session allows.
+ *
+ * `from` is the first question not yet answered, `left` the time left and
+ * `pace` what a question has taken so far. A miss of the last few
+ * questions lets others go first (LAST_CALL_GAP); one the clock never
+ * reaches is offered at the end — see missesLeft. The list comes back as
+ * it was, the same object, where nothing moves.
+ */
+export function lastCall(list: Question[], from: number, left: number, pace: number): Question[] {
+  const tail = list.slice(from);
+  const misses = tail.filter((q) => q.retry);
+  const others = tail.filter((q) => !q.retry);
+  if (!misses.length || !others.length || left > (misses.length + 0.5) * pace) return list;
+  const out = list.slice(0, from);
+  while (misses.length) {
+    const near = out.slice(-LAST_CALL_GAP).flatMap(cardsIn);
+    const rested = (q: Question) => !cardsIn(q).some((id) => near.includes(id));
+    const last = out[out.length - 1];
+    let at = misses.findIndex((q) => rested(q) && mayFollow(last, q));
+    if (at < 0) at = misses.findIndex(rested);
+    if (at >= 0) out.push(...misses.splice(at, 1));
+    else if (others.length) {
+      const next = others.findIndex((q) => mayFollow(last, q));
+      out.push(...others.splice(Math.max(0, next), 1));
+    } else out.push(...misses.splice(0, 1));
+  }
+  out.push(...others);
+  return out.every((q, i) => q === list[i]) ? list : out;
+}
+
+/*
+ * The misses a timed session ended without asking again, as the questions
+ * of a short session of their own: no longer second askings, so its score
+ * counts them.
+ */
+export function missesLeft(list: Question[], from: number): Question[] {
+  return varyTypes(list.slice(from).filter((q) => q.retry).map(({ retry: _again, ...q }) => q));
 }

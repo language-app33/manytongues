@@ -19,6 +19,7 @@ import sync from "./api/sync.js";
 import { dataRoot, dataRootFrom, dataRootDurable } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
+import { startReminders } from "./reminders.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -79,7 +80,7 @@ const TYPES = {
 /** @param {string} urlPath */
 function cacheFor(urlPath) {
   if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
-  if (urlPath === "/sw.js" || urlPath === "/manifest.webmanifest") return "no-cache";
+  if (urlPath === "/sw.js" || urlPath === "/reminder-sw.js" || urlPath === "/manifest.webmanifest") return "no-cache";
   return "public, max-age=0, must-revalidate";
 }
 
@@ -363,6 +364,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } catch (err) {
       console.error("nightly copy could not be scheduled; serving anyway:", err);
     }
+    startReminders();
     console.log(`serving ${DIST}`);
     console.log(`storing data under ${dataRoot} (from ${dataRootFrom})`);
     /* The failure this guards against is silent: accounts are made, courses

@@ -54,9 +54,11 @@ type Row = {
   enAsk: string;
   clips: string[];
   slowClips: string[];
+  /* Who is speaking on each, by recording (0.887). */
+  voices: Record<string, string>;
 };
 
-const EMPTY: Row = { ar: "", lat: "", en: "", enIs: "", enAsk: "", clips: [], slowClips: [] };
+const EMPTY: Row = { ar: "", lat: "", en: "", enIs: "", enAsk: "", clips: [], slowClips: [], voices: {} };
 
 /* The English a row's readings are worked out from: what was typed, or the
    column's own name where nothing was — which is what a save writes. */
@@ -83,13 +85,15 @@ const rowOf = (card: Card | undefined, label: string, old: string[] = []): Row =
     enAsk: String(card.enAsk || "") || auto.ask,
     clips: Array.isArray(lead.clips) ? lead.clips : [],
     slowClips: Array.isArray(lead.slowClips) ? lead.slowClips : [],
+    voices: lead.voices || {},
   };
 };
 
 const same = (a: Row, b: Row) =>
   a.ar === b.ar && a.lat === b.lat && a.en === b.en &&
   a.enIs.trim() === b.enIs.trim() && a.enAsk.trim() === b.enAsk.trim() &&
-  a.clips.join() === b.clips.join() && a.slowClips.join() === b.slowClips.join();
+  a.clips.join() === b.clips.join() && a.slowClips.join() === b.slowClips.join() &&
+  [...a.clips, ...a.slowClips].every((h) => (a.voices[h] || "") === (b.voices[h] || ""));
 
 /* A reading as it is stored: nothing where it is what the English would
    give anyway, so it goes on following the English. */
@@ -105,7 +109,7 @@ const joinClips = (a: unknown, b: unknown): string[] =>
 const withTwin = (row: Row, twin: Card | undefined): Row => {
   if (!twin) return row;
   const lead = (formsOf(twin)[0] || {}) as Record<string, any>;
-  return { ...row, clips: joinClips(row.clips, lead.clips), slowClips: joinClips(row.slowClips, lead.slowClips) };
+  return { ...row, clips: joinClips(row.clips, lead.clips), slowClips: joinClips(row.slowClips, lead.slowClips), voices: { ...lead.voices, ...row.voices } };
 };
 
 /** The pronoun card for one column of this language, where there is one. */
@@ -304,7 +308,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
               en: row.en.trim() || label,
               clips: row.clips,
               slowClips: row.slowClips,
-              ...(folding[p.id] ? { voices: { ...((formsOf(folding[p.id])[0] || {}) as any).voices, ...((card && (formsOf(card)[0] || {}) as any).voices || {}) } } : {}),
+              voices: row.voices,
               ...picks,
             }],
           } as Partial<Card>,
@@ -329,6 +333,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
       <RecordingScreen
         name={row.ar || (p ? pronounLabel(p) : "")}
         form={row}
+        voices={row.voices}
         onChange={(next) => set(recording, next)}
         onClose={() => setRecording(null)}
       />

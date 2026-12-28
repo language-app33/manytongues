@@ -6,6 +6,7 @@
  */
 import { getStore, dataRoot } from "../store.js";
 import { readNightlyStatus } from "../nightly.js";
+import { dropReminder, moveReminder, publicKey, reminderFrom, reminderOf, saveReminder } from "../reminders.js";
 import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
@@ -1468,6 +1469,7 @@ async function wipeAccount(store, handle, how = {}) {
   if (user.linkHash) await store.delete(K.keyOf(user.linkHash)).catch(() => {});
   /* And the practice history, which the key's digest finds (86a). */
   if (user.keyHash) await forgetSyncDoc(user.keyHash).catch(() => {});
+  await dropReminder(handle).catch(() => {});
   await store.delete(K.user(handle)).catch(() => {});
   await updateJson(store, K.index("users"), (/** @type {any} */ cur) =>
     (cur || []).filter((/** @type {string} */ x) => x !== handle)
@@ -2741,6 +2743,29 @@ async function handle(req) {
       const said = Array.isArray(body.orgs) ? body.orgs.map(String) : null;
       const where = said ? said.filter((/** @type {string} */ o) => memberOf(me).includes(o)) : [acting];
       await touch(store, me, "lastLearned", where);
+      return json({ ok: true });
+    }
+
+    /* The practice reminder (0.882): your own, and nobody else's to see. */
+    if (action === "reminder") {
+      const held = await reminderOf(mine);
+      return json({
+        publicKey: await publicKey(),
+        reminder: held && { days: held.days, time: held.time, after: held.after, endpoint: held.endpoint },
+      });
+    }
+    if (action === "reminder-save") {
+      const given = reminderFrom(body, `https://${url.host}`);
+      if (!given) return json({ error: "bad-reminder" }, 400);
+      await saveReminder(mine, given);
+      return json({ ok: true });
+    }
+    if (action === "reminder-move") {
+      await moveReminder(mine, body);
+      return json({ ok: true });
+    }
+    if (action === "reminder-drop") {
+      await dropReminder(mine);
       return json({ ok: true });
     }
 
