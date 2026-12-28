@@ -20,11 +20,12 @@ import { MAX_EXAMPLES, blankSentence, exampleCells, examplesRowOf, filledExample
 import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { cellsIn, citationOf, citedWord, foldJoined, framesOf, isCell, isFrame, joinsOf, keepsApartIn, linkLoops, NO_PARTNER, partnerOf, personsOf, rowIdsOf, slotLinks, slotRows, tensesOf, waitsOnWord } from "./verbs.ts";
-import { formsOf, leadOf, standIn, subFormsOf, wordOf } from "./cards.ts";
+import { formsOf, leadOf, nameBehind, nameInFront, progressName, standIn, subFormsOf, wordOf } from "./cards.ts";
 import { cardMatches } from "./search.ts";
 import type { Node } from "./shared.tsx";
 import { primePicture } from "./pictures.ts";
 import {
+  KIND_COUNTS,
   asksLexical,
   categoriesOf,
   categoryOf,
@@ -55,7 +56,7 @@ import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPar
 import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
-import { UNCOUNTABLE, answerRows, answersOf, firstOfEach, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
+import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
 import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
@@ -4311,6 +4312,8 @@ export function initialForms(
   const word = leadOf(card) as Record<string, any>;
   const out: Record<string, any>[] = [
     {
+      /* Its name only where that says whose progress it carries. */
+      ...(progressName(word.id, true) ? { id: String(word.id) } : null),
       ar: word.ar || "",
       en: word.en || "",
       lat: word.lat || "",
@@ -4582,8 +4585,12 @@ const withoutCardDims = (dims: GrammarDim[]) => (answer: Record<string, any>) =>
    them as it was. What a box adds is written onto the form when the card
    is saved — see stampNounForms. */
 
-/** How a noun card's forms are laid out: one gender, or two sides. */
-export type NounLayout = "single" | "paired" | "";
+/** How a noun card's forms are laid out: one gender, two sides, or the
+    word for the kind beside the word for one. */
+export type NounLayout = "single" | "paired" | "collective" | "";
+
+/** What a noun works like, as its card asks: a book, grapes or water. */
+export type NounKind = "countable" | "collective" | "uncountable";
 
 /** One box: the shape of the word it holds, and what it is called. */
 export interface NounBox {
@@ -4604,19 +4611,54 @@ export interface NounBox {
  *
  * Only a noun, and only in a language whose nouns are asked their number:
  * Vietnamese marks none, and its nouns stay the word and whatever forms a teacher
- * writes. A person or an animal has two sides; anything else, one.
+ * writes. A person or an animal has two sides; anything else, one. A noun
+ * that works like grapes has the one set of boxes whatever it is: عنب and
+ * عنبة differ in gender, but they are not a male and a female.
  */
 export function nounLayoutOf(
   lang: Lang | null | undefined,
   category: string | null | undefined,
   human: string | null | undefined,
+  kind: NounKind = "countable",
 ): NounLayout {
   if (category !== "noun") return "";
   const dims = answerDims(lang, category);
   if (!dims.some((d) => d.field === "number")) return "";
+  if (kind === "collective") return "collective";
   const paired = (human === "person" || human === "animal") && sidesOf(dims).length > 1;
   return paired ? "paired" : "single";
 }
+
+/**
+ * What a noun may work like, in this language: grapes only where the pack
+ * makes one word from the other (`collective`), and never a person.
+ */
+export function nounKindsOf(lang: Lang | null | undefined, human: string | null | undefined): NounKind[] {
+  const offered = (v: string) => answerDims(lang, "noun").some((d) => d.field === "number" && d.options.some(([o]) => o === v));
+  return [
+    "countable",
+    ...(lang && lang.collective && offered(GENERAL) && human !== "person" ? ["collective" as const] : []),
+    ...(offered(UNCOUNTABLE) ? ["uncountable" as const] : []),
+  ];
+}
+
+/** What a noun's card says it works like, read off its forms: water where
+    its own word is uncountable, grapes where it has a word for the kind —
+    written yet or not — and a book otherwise. */
+export function nounKindOf(lang: Lang | null | undefined, forms: Record<string, any>[]): NounKind {
+  if (nounUncountable(forms)) return "uncountable";
+  const human = String((forms[0] || {}).human || "");
+  return forms.some(isGeneral) && nounKindsOf(lang, human).includes("collective") ? "collective" : "countable";
+}
+
+/* The boxes of a noun that works like grapes, each with what it is for.
+   The words are KIND_COUNTS', which is what the questions call them too. */
+const KIND_BOXES: [string, string][] = [
+  [GENERAL, "As in \u201cI love grapes\u201d or \u201ca kilo of grapes\u201d."],
+  ["singular", "As in \u201ca grape\u201d."],
+  ["dual", "As in \u201ctwo grapes\u201d."],
+  ["plural", "As in \u201cthree grapes\u201d."],
+];
 
 /* The two sides a person or an animal comes in, from the language's own
    genders. A neuter is not a side. */
@@ -4638,7 +4680,14 @@ export function nounBoxes(lang: Lang | null | undefined, layout: NounLayout, unc
      the tick over them. See nounUncountable. */
   const numbers = uncountable
     ? ([[UNCOUNTABLE, "word"]] as [string, string][])
-    : ((dim || { options: [] }).options as [string, string][]).filter(([v]) => v !== "na" && v !== UNCOUNTABLE);
+    : ((dim || { options: [] }).options as [string, string][]).filter(([v]) => v !== "na" && v !== UNCOUNTABLE && v !== GENERAL);
+  /* Without the plural after three to ten, which no such noun has: there
+     عنبات is what is counted. */
+  if (layout === "collective") {
+    const offered = ((dim || { options: [] }).options as [string, string][]).map(([v]) => v);
+    return KIND_BOXES.filter(([v]) => offered.includes(v))
+      .map(([v, help]) => ({ key: v, number: v, gender: "", title: cap(KIND_COUNTS[v]), help }));
+  }
   /* What a value says about its box — Arabic's plural after three to ten
      has a name longer than its radio's, a line under it, and is not asked
      on its own. */
@@ -4711,8 +4760,11 @@ export function placeNounForms(
     let number = says.number;
     if (!number || number === "na") {
       if (i !== 0) return "";
-      number = boxes[0].number;
+      number = layout === "collective" ? "singular" : boxes[0].number;
     }
+    /* The word for a kind where the card has no box for one — it became a
+       person, or is in a language that makes no such pair: the singular. */
+    if (number === GENERAL && !keys.has(GENERAL) && i === 0) number = "singular";
     const key = layout === "paired" ? `${says.gender || side}:${number}` : number;
     return keys.has(key) ? key : "";
   };
@@ -4755,6 +4807,8 @@ export function stampNounForms(
 ): Record<string, any>[] {
   if (!layout) return forms;
   const { at } = placeNounForms(forms, boxes, layout);
+  const genderOf = (box: NounBox) =>
+    layout === "paired" ? box.gender : layout === "collective" ? kindGender(forms, at, box.number) : gender;
   const out = forms.slice();
   for (const box of boxes) {
     const i = at[box.key];
@@ -4763,7 +4817,7 @@ export function stampNounForms(
     out[i] = {
       ...form,
       number: box.number,
-      gender: layout === "paired" ? box.gender : gender,
+      gender: genderOf(box),
       ...(Array.isArray(form.answers) ? { answers: form.answers.map(withoutNumberAndGender) } : null),
     };
   }
@@ -4774,6 +4828,38 @@ const withoutNumberAndGender = (answer: Record<string, any>) => {
   const { number: _n, gender: _g, ...rest } = answer || {};
   return rest;
 };
+
+/**
+ * A card that works like grapes, saved in the order of its boxes, so a
+ * learner reading it meets in general, one, two and several however it was
+ * put together. The word in front stays there.
+ *
+ * Not while the stored card has a form with no name: its progress is found
+ * by its place in the list, once, on the save that names it (see foldForms
+ * in shared.tsx), so that save leaves the places alone.
+ */
+function inBoxOrder(forms: Record<string, any>[], boxes: NounBox[], layout: NounLayout, card: Card | null): Record<string, any>[] {
+  if (layout !== "collective" || (card && subFormsOf(card).some((f) => !isCell(f) && !f.id))) return forms;
+  const { at } = placeNounForms(forms, boxes, layout);
+  const boxed = boxes.map((b) => at[b.key]).filter((i) => i > 0);
+  return [forms[0], ...boxed.map((i) => forms[i]), ...forms.filter((_, i) => i > 0 && !boxed.includes(i))];
+}
+
+/**
+ * The gender of one box on a card that works like grapes.
+ *
+ * The word for the kind has its own — عنب is masculine — and so does the
+ * word for one, عنبة, which the two and the several of it follow. Where
+ * nobody has written the word for one, whichever of those two says.
+ */
+export function kindGender(forms: Record<string, any>[], at: Record<string, number>, number: string): string {
+  const said = (key: string) => {
+    const form = key in at ? forms[at[key]] : null;
+    return form ? (formSays(form) || leadFirstAnswer(form)).gender : "";
+  };
+  if (number === GENERAL) return said(GENERAL);
+  return "singular" in at ? said("singular") : said("dual") || said("plural");
+}
 
 /** The gender a noun with one gender has: its own word's. */
 export const nounGenderOf = (forms: Record<string, any>[]): string => {
@@ -4796,60 +4882,162 @@ const withoutNumber = (answer: Record<string, any>) => {
   return rest;
 };
 
+/** What a change of kind took out of the draft — see changeNounKind. */
+export interface Shelved {
+  forms: Record<string, any>[];
+  cells: Record<string, any>[];
+  /** What the word was before it was marked uncountable. */
+  was?: string;
+}
+export const NOTHING_SHELVED: Shelved = { forms: [], cells: [] };
+
+/* The number a form says it is, a noun's own word being the singular where
+   it says none. */
+const numberAt = (form: Record<string, any>, i: number): string => {
+  const said = (formSays(form) || (i === 0 ? leadFirstAnswer(form) : { number: "" })).number;
+  return i === 0 && (!said || said === "na") ? "singular" : said;
+};
+
 /**
- * A noun's forms with the tick put on or taken off.
+ * A noun's forms, made to work like a book, like grapes or like water.
  *
- * On: the word in each singular box becomes the uncountable word, and the
- * forms in every other box — the pair, the plural, the plural after three
- * to ten — are taken out and handed back as `shelved`, with the pronoun
- * cells on the end of them, so that unticking before the card is saved
- * puts them back as they were. A form in no box is left alone: nothing
- * said it was a plural.
+ * Whatever an earlier change shelved comes back first, so going there and
+ * back is where the card started. Then, for the kind asked for:
  *
- * Off: the uncountable words are singulars again, and whatever was
- * shelved comes back after them.
+ *   * a book: the singular, the pair and the plural as they are. The word
+ *     for the kind has no box there, so it becomes the singular where none
+ *     is written, and is shelved where one is;
+ *   * grapes: the same three are its one, two and several, and an empty
+ *     word for the kind goes on the card, which is what says the card is
+ *     one of these until a word is typed;
+ *   * water: the word for the kind where there is one, else the word in
+ *     each singular box, becomes the uncountable word, and the forms in
+ *     every other box are shelved.
+ *
+ * What is shelved goes with the pronoun cells on the end of it, and is
+ * dropped by a save. A form in no box is left alone: nothing said what it
+ * was.
  */
-export function tickUncountable(
-  on: boolean,
+export function changeNounKind(
+  to: NounKind,
+  lang: Lang | null | undefined,
   forms: Record<string, any>[],
   cells: Record<string, any>[],
-  boxes: NounBox[],
-  layout: NounLayout,
-  shelved: { forms: Record<string, any>[]; cells: Record<string, any>[] } = { forms: [], cells: [] },
-): { forms: Record<string, any>[]; cells: Record<string, any>[]; shelved: { forms: Record<string, any>[]; cells: Record<string, any>[] } } {
-  const marked = (form: Record<string, any>, number: string) => ({
+  shelved: Shelved = NOTHING_SHELVED,
+): { forms: Record<string, any>[]; cells: Record<string, any>[]; shelved: Shelved } {
+  const marked = (form: Record<string, any>, number: string): Record<string, any> => ({
     ...form,
     number,
     ...(Array.isArray(form.answers) ? { answers: form.answers.map(withoutNumber) } : null),
   });
-  if (!on) {
-    return {
-      forms: forms
-        .map((f, i) => (((formSays(f) || (i === 0 ? leadFirstAnswer(f) : { number: "" })).number === UNCOUNTABLE) ? marked(f, "singular") : f))
-        .concat(shelved.forms),
-      cells: cells.concat(shelved.cells),
-      shelved: { forms: [], cells: [] },
-    };
+  const wasBefore = shelved.was || (to === "collective" ? GENERAL : "singular");
+  let all = forms.map((f, i) => (numberAt(f, i) === UNCOUNTABLE ? marked(f, wasBefore) : f)).concat(shelved.forms);
+  let ends = cells.concat(shelved.cells);
+  const lead = (at: number) => {
+    ({ forms: all, cells: ends } = putInFront(all, ends, at));
+  };
+  const general = all.findIndex(isGeneral);
+  const written = general >= 0 && hasWords(all[general]);
+  const gone = new Set<Record<string, any>>();
+
+  if (to === "collective") {
+    if (general < 0 && !all.some(hasWords)) all = all.map((f, i) => (i === 0 ? marked(f, GENERAL) : f));
+    else if (general < 0) {
+      all = all.map((f, i) => (i === 0 ? marked(f, numberAt(f, 0)) : f)).concat([
+        { ...blankForm(), human: String(all[0].human || ""), number: GENERAL, gender: "", id: formName([...all, ...ends]) },
+      ]);
+    }
+    return { ...leadWith(all, ends), shelved: NOTHING_SHELVED };
   }
-  const { at } = placeNounForms(forms, boxes, layout);
-  const kept = new Set<number>([0]);
-  const gone = new Set<number>();
-  for (const box of boxes) {
-    const i = at[box.key];
-    if (i === undefined) continue;
-    if (box.number === "singular" || i === 0) kept.add(i);
-    else gone.add(i);
+
+  if (to === "countable" && general >= 0) {
+    const one = all.findIndex((f, i) => hasWords(f) && numberAt(f, i) === "singular");
+    if (one >= 0 || !written) {
+      /* An empty box in front, on a card with nothing written, is simply
+         the singular's again. */
+      if (one >= 0) lead(one);
+      const at = all.findIndex(isGeneral);
+      if (at > 0) gone.add(all[at]);
+      else all = all.map((f, i) => (i === 0 ? marked(f, "singular") : f));
+    } else {
+      all = all.map((f, i) => (i === general ? marked(f, "singular") : f));
+    }
   }
-  const goneIds = new Set([...gone].map((i) => String(forms[i].id || "")).filter(Boolean));
+
+  if (to === "uncountable") {
+    if (written) lead(general);
+    else all = all.filter((f, i) => i === 0 || !isGeneral(f));
+    const layout = written ? "collective" : nounLayoutOf(lang, "noun", String((all[0] || {}).human || ""));
+    const boxes = nounBoxes(lang, layout);
+    const { at } = placeNounForms(all, boxes, layout);
+    const kept = new Set<number>([0]);
+    for (const box of boxes) {
+      const i = at[box.key];
+      if (i === undefined || i === 0) continue;
+      if (box.number === "singular" && !written) kept.add(i);
+      else gone.add(all[i]);
+    }
+    all = all.map((f, i) => (kept.has(i) ? marked(f, UNCOUNTABLE) : f));
+  }
+
+  const goneIds = new Set([...gone].map((f) => String(f.id || "")).filter(Boolean));
   const isGone = (c: Record<string, any>) => goneIds.has(String(c.of || ""));
   return {
-    forms: forms.flatMap((f, i) => (gone.has(i) ? [] : [kept.has(i) ? marked(f, UNCOUNTABLE) : f])),
-    cells: cells.filter((c) => !isGone(c)),
+    forms: all.filter((f) => !gone.has(f)),
+    cells: ends.filter((c) => !isGone(c)),
     shelved: {
-      forms: forms.filter((f, i) => gone.has(i) && hasWords(f)),
-      cells: cells.filter(isGone),
+      forms: all.filter((f) => gone.has(f) && hasWords(f)),
+      cells: ends.filter(isGone),
+      ...(to === "uncountable" ? { was: written ? GENERAL : "singular" } : null),
     },
   };
+}
+
+/**
+ * The same forms with another of them in front, where the card's own word
+ * is read from, each keeping what learners know of it.
+ *
+ * Unlike leadFirst below, which swaps a word into an empty front: here both
+ * have words, and learners may know either. So each takes a name that says
+ * whose progress it carries — see progressName — and the pronouns on the
+ * end of each follow it.
+ */
+export function putInFront(
+  forms: Record<string, any>[],
+  cells: Record<string, any>[],
+  at: number,
+): { forms: Record<string, any>[]; cells: Record<string, any>[] } {
+  if (at <= 0 || !forms[at]) return { forms, cells };
+  const { id: inFront, ...old } = forms[0];
+  const { id: had, ...next } = forms[at];
+  const front = nameInFront(had);
+  const behind = nameBehind(inFront, formName([...forms, ...cells]));
+  return {
+    forms: [
+      front ? { ...next, id: front } : next,
+      ...forms.slice(1).map((f, i) => (i + 1 === at ? { ...old, id: behind } : f)),
+    ],
+    cells: cells.map((c) => {
+      const of = String(c.of || "");
+      if (!of) return { ...c, of: behind };
+      return of === String(had || "") ? { ...c, of: "" } : c;
+    }),
+  };
+}
+
+/**
+ * A card that works like grapes, led by the word it goes by: the word for
+ * the kind, else the word for one, else the first box with a word in it.
+ */
+export function leadWith(
+  forms: Record<string, any>[],
+  cells: Record<string, any>[],
+): { forms: Record<string, any>[]; cells: Record<string, any>[] } {
+  for (const [number] of KIND_BOXES) {
+    const at = forms.findIndex((f, i) => hasWords(f) && numberAt(f, i) === number);
+    if (at >= 0) return putInFront(forms, cells, at);
+  }
+  return { forms, cells };
 }
 
 /**
@@ -5408,17 +5596,18 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
      See nounBoxes. Which form is in which box is read off the forms on
      every render, so a form marked plural is in the plural box the moment
      it says so. */
+  const nounKind = nounKindOf(lang, forms);
   const nounLayout: NounLayout = worded
-    ? nounLayoutOf(lang, category, String((forms[0] || {}).human || ""))
+    ? nounLayoutOf(lang, category, String((forms[0] || {}).human || ""), nounKind)
     : "";
   /* Whether the card says the word has no plural, which leaves it one box
      — see nounUncountable. */
-  const uncountable = !!nounLayout && nounUncountable(forms);
+  const uncountable = !!nounLayout && nounKind === "uncountable";
   const nounBoxList = useMemo(() => nounBoxes(lang, nounLayout, uncountable), [lang, nounLayout, uncountable]);
   const nounPlaced = placeNounForms(forms, nounBoxList, nounLayout);
-  /* What the tick took out of the draft, kept until the card is saved or
-     closed so that unticking puts it back. Never saved. */
-  const [shelved, setShelved] = useState<{ forms: Record<string, any>[]; cells: Record<string, any>[] }>({ forms: [], cells: [] });
+  /* What changing how the word works took out of the draft, kept until the
+     card is saved or closed so that changing back returns it. Never saved. */
+  const [shelved, setShelved] = useState<Shelved>(NOTHING_SHELVED);
   /* What the stored card already carries, which is what the radio may no
      longer take away — see storedFormsOf. */
   const storedForms: CardForms = storedFormsOf(card, lang);
@@ -5825,7 +6014,12 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     withLinks(
       withRows(
         /* A noun's boxes marked as the boxes they are — see stampNounForms. */
-        stampNounForms([lead].concat(forms.slice(1)), nounBoxList, nounLayout, nounGenderOf(forms)),
+        inBoxOrder(
+          stampNounForms([lead].concat(forms.slice(1)), nounBoxList, nounLayout, nounGenderOf(forms)),
+          nounBoxList,
+          nounLayout,
+          card,
+        ),
         blankRows,
         holes,
       ),
@@ -6546,7 +6740,9 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
       return;
     }
     const placed = placeNounForms(next, nounBoxList, nounLayout);
-    const moved = leadFirst(next, cells, Object.values(placed.at));
+    const moved = nounLayout === "collective"
+      ? leadWith(next, cells)
+      : leadFirst(next, cells, Object.values(placed.at));
     setForms(moved.forms);
     if (moved.cells !== cells) setCells(moved.cells);
   };
@@ -6568,7 +6764,9 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
       ...blankForm(),
       ...cardGrammar(),
       number: box.number,
-      gender: nounLayout === "paired" ? box.gender : nounGenderOf(forms),
+      gender: nounLayout === "paired" ? box.gender
+        : nounLayout === "collective" ? kindGender(forms, nounPlaced.at, box.number)
+        : nounGenderOf(forms),
     };
     /* A box whose word is only said inside something bigger — the plural
        after three to ten, inside a counted phrase — starts out of practice
@@ -6577,14 +6775,35 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   };
   const fillBox = (box: NounBox, next: Record<string, any>) =>
     settle(forms.concat([{ ...emptyBox(box), ...next, id: formName(forms) }]));
-  /* The tick over a noun's boxes: the word has no plural, so the boxes for
-     one go, and what was in them with them — see tickUncountable. */
-  const setUncountable = (on: boolean) => {
-    if (!nounLayout || on === uncountable) return;
-    const next = tickUncountable(on, forms, cells, nounBoxList, nounLayout, shelved);
+  /* What the word works like, answered over its boxes: which boxes there
+     are, and what goes with the ones there are not — see changeNounKind. */
+  const setNounKind = (to: NounKind) => {
+    if (!nounLayout || to === nounKind) return;
+    const next = changeNounKind(to, lang, forms, cells, shelved);
     setForms(next.forms);
     setCells(next.cells);
     setShelved(next.shelved);
+  };
+  /* A word typed as the one, the two or the several that is really the word
+     for the kind: moved there with everything on it, a learner's progress
+     included, since it is the same form. */
+  const moveToGeneral = (i: number) => settle(
+    forms.filter((f, j) => j === i || !isGeneral(f)).map((f) =>
+      f === forms[i]
+        ? { ...f, number: GENERAL, ...(Array.isArray(f.answers) ? { answers: f.answers.map(withoutNumber) } : null) }
+        : f),
+  );
+  /* The gender of one box on a card that works like grapes. An empty box
+     becomes a form to hold it, which a save drops if nothing is written. */
+  const setBoxGender = (box: NounBox, gender: string) => {
+    const i = nounPlaced.at[box.key];
+    const said = (f: Record<string, any>) => ({
+      ...f,
+      gender,
+      ...(Array.isArray(f.answers) ? { answers: f.answers.map(({ gender: _g, ...a }: Record<string, any>) => a) } : null),
+    });
+    if (i === undefined) fillBox(box, { gender });
+    else setForm(i, said(forms[i]));
   };
   /* A thing's gender, which is the card's: on every form in a box, and off
      their answers, where an older card may have said it one answer at a
@@ -6615,9 +6834,18 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
    * about the whole card belongs. A form added later starts from the
    * card's answer for the same reason: see blankForm's callers below.
    */
-  const setCardDim = (field: string, value: string) =>
+  const setCardDim = (field: string, value: string) => {
+    /* A person never works like grapes, so the card is a plain noun again
+       first, rather than one holding a word it has no box for. */
+    const plain = field === "human" && nounKind === "collective" && !nounKindsOf(lang, value).includes("collective")
+      ? changeNounKind("countable", lang, forms, cells, shelved)
+      : null;
+    if (plain) {
+      setCells(plain.cells);
+      setShelved(plain.shelved);
+    }
     setForms((f) =>
-      f.map((form) => ({
+      (plain ? plain.forms : f).map((form) => ({
         ...form,
         [field]: value,
         ...(Array.isArray(form.answers)
@@ -6625,6 +6853,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
           : null),
       })),
     );
+  };
   /* What the card says today, read off its own word: every form carries
      the same answer, and the lead form is the one that cannot be removed. */
   const cardGrammar = (): Record<string, string> => {
@@ -6844,9 +7073,12 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     nounPlaced,
     nounGender: nounGenderOf(forms),
     setNounGender,
-    uncountable,
-    setUncountable,
-    /* How many written forms the tick is holding back. */
+    nounKind,
+    nounKinds: nounKindsOf(lang, String((forms[0] || {}).human || "")),
+    setNounKind,
+    moveToGeneral,
+    setBoxGender,
+    /* How many written forms the choice is holding back. */
     shelvedForms: shelved.forms.length,
     emptyBox,
     fillBox,
@@ -9201,7 +9433,7 @@ function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: R
           const rowClips = own.some((c) => c.length) ? [] : clipsOf(f);
           const images: string[] = Array.isArray(f.images) ? f.images : [];
           const gram = (a: Record<string, any>) =>
-            (r.dims || []).map((d) => labelFor({ [d.field]: a[d.field] }, lang)).filter(Boolean).join(" ");
+            (r.dims || []).map((d) => labelFor({ [d.field]: a[d.field] || f[d.field] }, lang)).filter(Boolean).join(" ");
           const kept = lexical && String(f[lexical.key] || "").trim() ? `${lexical.label}: ${String(f[lexical.key]).trim()}` : "";
           return (
             <tr key={r.key} className={r.sub ? "sub" : undefined}>
@@ -9339,7 +9571,7 @@ function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) {
   );
 }
 
-function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCopy = true, blanks, dims, onFill, bare = false, children }: {
+function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCopy = true, canRemove = true, blanks, dims, onFill, bare = false, children }: {
   word: WordDraft;
   lang: Lang;
   /** Where the form sits in the draft — or -1 for a noun's box nobody has
@@ -9370,6 +9602,9 @@ function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCop
    * and the way out stays.
    */
   canCopy?: boolean;
+  /** Whether it may be removed, where it is not the card's own word: not
+      the word for a kind, whose box says what the card is while empty. */
+  canRemove?: boolean;
   /* Handed down only by the sentence editor: a blank belongs in a sentence
      and nowhere else, so the bar is not drawn on a word, a verb or a
      conversation. What refuses a blank on those is the save — see
@@ -9430,7 +9665,7 @@ function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCop
           {canCopy && (
             <IconButton icon="copy" label="Duplicate this form" onClick={() => duplicateForm(i)} />
           )}
-          {i > 0 && (
+          {i > 0 && canRemove && (
             <IconButton icon="delete" label="Remove this form" onClick={() => removeForm(i)} />
           )}
         </>
@@ -11337,6 +11572,54 @@ function AttachedEditor({ word, lang, allCards, selfId }: {
 }
 
 /*
+ * What the word works like, by three words that do (0.888, the owner's
+ * 6a, 7a and 8f): the choice that decides which boxes a noun has. Named by
+ * example because "collective" and "uncountable" are words a teacher may
+ * not know, and the line under it gives the name and what it means. The
+ * middle one only in a language that makes one word from the other, whose
+ * own pair it shows.
+ */
+const KIND_LABEL: Record<NounKind, string> = { countable: "A book", collective: "Grapes", uncountable: "Water" };
+
+function NounKindRow({ lang, kinds, value, onPick, shelved }: {
+  lang: Lang;
+  kinds: NounKind[];
+  value: NounKind;
+  onPick: (kind: NounKind) => void;
+  /** How many written forms a save would now remove. */
+  shelved: number;
+}) {
+  if (kinds.length < 2) return null;
+  const pair = lang.collective;
+  const script = { fontFamily: lang.fontStack };
+  const said: Record<NounKind, Node> = {
+    countable: "Countable: a book, two books, books.",
+    collective: pair ? (
+      <>
+        Collective: one word for the kind, another for a single one, like{" "}
+        <bdi lang={lang.id} style={script}>{pair[0]}</bdi> and <bdi lang={lang.id} style={script}>{pair[1]}</bdi>.
+      </>
+    ) : null,
+    uncountable: "Uncountable: you can\u2019t put a number before it.",
+  };
+  return (
+    <Field label="It works like">
+      <Segmented
+        data-el="noun-kind"
+        label="It works like"
+        options={kinds.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+        value={value}
+        onChange={onPick}
+      />
+      <Help>
+        {said[value]}
+        {shelved ? ` Saving removes the ${shelved === 1 ? "other form" : `${shelved} other forms`} written here; change back to keep ${shelved === 1 ? "it" : "them"}.` : ""}
+      </Help>
+    </Field>
+  );
+}
+
+/*
  * A noun: one box per shape of the word, already marked — the singular,
  * the plural and the pair — and a side for each gender where it is a
  * person or an animal. See nounBoxes.
@@ -11356,7 +11639,12 @@ function NounEditor({ word, lang, allCards, selfId }: {
   allCards: Card[];
   selfId: string;
 }) {
-  const { forms, nounBoxList, nounPlaced, emptyBox, fillBox, uncountable, setUncountable, shelvedForms } = word;
+  const { forms, nounBoxList, nounPlaced, emptyBox, fillBox, nounKind, nounKinds, setNounKind, moveToGeneral, setBoxGender, shelvedForms } = word;
+  const grapes = nounKind === "collective";
+  /* The boxes that say their own gender, on a card where the word for the
+     kind and the word for one can differ in it. */
+  const genderDim = grapes ? answerDims(lang, word.category).find((d) => d.field === "gender") || null : null;
+  const ownGender = (box: NounBox) => (genderDim && (box.number === GENERAL || box.number === "singular") ? genderDim : null);
   /* A person has every box twice, a side for each gender, and opened
      wherever something was written it was a screen of fields and pronoun
      tables before anything else the card says. So every box starts under
@@ -11372,7 +11660,8 @@ function NounEditor({ word, lang, allCards, selfId }: {
         empty.push(box.title.toLowerCase());
         continue;
       }
-      rows.push({ key: box.key, name: box.title, form: forms[i] });
+      const dim = ownGender(box);
+      rows.push({ key: box.key, name: box.title, form: forms[i], ...(dim ? { dims: [dim] } : null) });
       if (!box.unasked) rows.push(...pronounRows(word, i, forms[i], true));
     }
     nounPlaced.extras.forEach((i, k) => {
@@ -11386,9 +11675,9 @@ function NounEditor({ word, lang, allCards, selfId }: {
     });
     return (
       <>
-        <FormsSection key="read" lang={lang} bare={!uncountable && onlyTheHero(rows, word.forms[0])}>
-          {uncountable ? <p className="at-readfact">Uncountable</p> : null}
-          <ReadForms lang={lang} rows={rows} hero={uncountable ? undefined : word.forms[0]} />
+        <FormsSection key="read" lang={lang} bare={nounKind === "countable" && onlyTheHero(rows, word.forms[0])}>
+          {nounKind === "countable" ? null : <p className="at-readfact">{grapes ? "Collective" : "Uncountable"}</p>}
+          <ReadForms lang={lang} rows={rows} hero={nounKind === "countable" ? word.forms[0] : undefined} />
           {empty.map((name) => <Unfilled key={name} name={name} />)}
           {!anyPronouns(word) && <Unfilled name={pronounsName(word)} />}
         </FormsSection>
@@ -11399,20 +11688,9 @@ function NounEditor({ word, lang, allCards, selfId }: {
   return (
     <>
       <FormsSection lang={lang} folded={person}>
-        {/* Over the boxes, because it decides which there are: a word with
-            no plural has no use for a plural's box, or a pair's. */}
-        <CheckList
-          options={[{
-            id: "uncountable",
-            title: "Uncountable",
-            note: uncountable && shelvedForms
-              ? `No plural, like water or bread. Saving removes the ${shelvedForms === 1 ? "other form" : `${shelvedForms} other forms`} written here; untick to bring ${shelvedForms === 1 ? "it" : "them"} back.`
-              : "No plural, like water or bread. Only the word itself is kept, and it is left out of counting questions.",
-          }]}
-          chosen={uncountable ? ["uncountable"] : []}
-          onToggle={(_, wasOn) => setUncountable(!wasOn)}
-        />
-        {uncountable ? null : (
+        {/* Over the boxes, because it decides which there are. */}
+        <NounKindRow lang={lang} kinds={nounKinds} value={nounKind} onPick={setNounKind} shelved={shelvedForms} />
+        {nounKind !== "countable" ? null : (
           <Help>
             A word for a group goes in the box the words beside it agree with:
             &ldquo;family&rdquo; in Singular, &ldquo;people&rdquo; in Plural.
@@ -11440,12 +11718,27 @@ function NounEditor({ word, lang, allCards, selfId }: {
               role={[box.help || "", i < 0 && !box.unasked ? "Empty — never asked." : ""].filter(Boolean).join(" ")}
               of={box.title.toLowerCase()}
               canCopy={false}
+              canRemove={box.number !== GENERAL}
               /* Already marked: the box says what it is. A card whose answers
                  disagree with each other keeps the question, so what it says
                  can still be read and changed. */
               dims={i >= 0 && !formSays(f) ? undefined : []}
               onFill={(next) => fillBox(box, next)}
             >
+              {ownGender(box) ? (
+                <GrammarToggles
+                  dims={[{ ...(ownGender(box) as GrammarDim), required: false }]}
+                  values={{ gender: (formSays(f) || f).gender }}
+                  onPick={(_, value) => setBoxGender(box, value)}
+                />
+              ) : null}
+              {/* The one box whose word is easily typed in the wrong place:
+                  a card made before there was a box for it. */}
+              {grapes && box.number !== GENERAL && i >= 0 && formWritten(f) && !forms.some((g) => isGeneral(g) && formWritten(g)) ? (
+                <p className="at-help">
+                  <Pressable className="at-linkbtn" data-el="move-to-general" onClick={() => moveToGeneral(i)}>Move to In general</Pressable>
+                </p>
+              ) : null}
               {/* Not under a box whose word is only said inside a counted
                   phrase: nobody says "my tiyyām". */}
               {i >= 0 && !box.unasked && <PronounTable word={word} lang={lang} index={i} form={f} />}

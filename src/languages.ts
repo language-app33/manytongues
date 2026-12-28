@@ -31,8 +31,8 @@ import type {
    holds the shape of a scene, which marking a part and an ordering both
    have to read. */
 import { DIALOG_KIND, ORDER_SEP, SELF_ALL, isDialog, linesOf, orderIsRight, partAnswers, wordsOfLine, yourLines } from "./dialogs.ts";
-import { ALT_SEP, UNCOUNTABLE, answersOf, meaningsOf, splitAlternatives } from "./answers.ts";
-import { leadOf, subFormsOf, wordOf } from "./cards.ts";
+import { ALT_SEP, GENERAL, UNCOUNTABLE, answersOf, isGeneral, meaningsOf, splitAlternatives } from "./answers.ts";
+import { formsOf, leadOf, subFormsOf, wordOf } from "./cards.ts";
 /* And what a row is, for the one rule below that reads one: verbs.ts
    knows what a table is made of and no language at all, which is the
    same direction every other import here goes. */
@@ -1829,6 +1829,8 @@ export function spelledGrammar(
   unit: Record<string, any> | null | undefined,
   others: (Record<string, any> | null | undefined)[],
   lang: Lang = activeLang(),
+  /** Whether the card holds the word for a kind — see holdsKind. */
+  ofKind = false,
 ): string {
   const mine = valuesOf(unit, lang);
   const theirs = others.map((o) => valuesOf(o, lang));
@@ -1849,7 +1851,11 @@ export function spelledGrammar(
      else tells the form apart that is what is said. Where nothing else
      does, it is still said: it is all there is. */
   const little = (dim: GrammarDim) => !!(dim.saysLittle && dim.saysLittle.includes(mine[dim.field]));
-  named.sort((a, b) => Number(little(a)) - Number(little(b)));
+  /* On a card holding the word for a kind, how many is what tells its words
+     apart, and its genders only follow: عنب is "in general", never "the
+     masculine one". So number is tried first there. */
+  const late = (dim: GrammarDim) => Number(ofKind && dim.field !== "number");
+  named.sort((a, b) => late(a) - late(b) || Number(little(a)) - Number(little(b)));
   const picked = fewestTelling(
     named.map((dim) => dim.field),
     theirs.map((t) => (field: string) => (t[field] || "") !== mine[field]),
@@ -1858,11 +1864,25 @@ export function spelledGrammar(
   return dims.map((d) => d.field).filter((f) => picked.includes(f))
     .map((f) => {
       const dim = named.find((d) => d.field === f) as GrammarDim;
+      if (ofKind && f === "number" && KIND_COUNTS[mine[f]]) return KIND_COUNTS[mine[f]];
       const opt = dim.options.find(([v]) => v === mine[f]);
       return opt ? opt[1] : mine[f];
     })
     .join(" ");
 }
+
+/*
+ * What the counts are called on a card that holds the word for a kind, in
+ * its boxes and in every question: عنب in general, عنبة one, عنبتين two,
+ * عنبات several. "Singular" and "plural" would be wrong of a pair whose
+ * general word is itself a singular that means many.
+ */
+export const KIND_COUNTS: Record<string, string> = {
+  [GENERAL]: "in general", singular: "one", dual: "two", plural: "several",
+};
+
+/** Whether a card holds the word for a kind among its forms. */
+export const holdsKind = (card: unknown): boolean => formsOf(card).some((f) => !isCell(f) && isGeneral(f));
 
 /*
  * The fewest of these axes that tell a unit from every other, in the order
@@ -1988,7 +2008,7 @@ export function askLabel(
     if (shape) return shape;
     return card ? cellWhereUnsaid(unit, card, lang) : "";
   }
-  const spelled = spelledGrammar(unit, card ? othersOnCard(unit, card) : [], lang);
+  const spelled = spelledGrammar(unit, card ? othersOnCard(unit, card) : [], lang, holdsKind(card));
   if (spelled) return spelled;
   /* The word of a card whose other shapes are an agreement table is the
      masculine, which only the card can say — see formLabel. */
@@ -1998,7 +2018,8 @@ export function askLabel(
 
 /**
  * What a picture question says about the form it wants: its count —
- * "singular", "dual" or "plural" — and "female" or "male", each only
+ * "singular", "dual" or "plural", or on a card holding the word for a kind
+ * "in general", "one", "two" or "several" — and "female" or "male", each only
  * where the card needs it said.
  *
  * The count is said where another form of the card is another count. It
@@ -2023,7 +2044,8 @@ export function pictureLabel(
   if (!unit || !card || isCell(unit)) return "";
   const mine = valuesOf(unit, lang);
   const others = othersOnCard(unit, card).map((o) => valuesOf(o, lang));
-  const COUNTS = ["singular", "dual", "plural"];
+  const COUNTS = ["singular", "dual", "plural", GENERAL];
+  const ofKind = holdsKind(card);
   const count = String(mine.number || "");
   const counted = !!dimsOf(lang).find((d) => d.field === "number" && !d.retired)
     && COUNTS.includes(count)
@@ -2039,7 +2061,7 @@ export function pictureLabel(
   const PICTURED: Record<string, string> = { feminine: "female", masculine: "male" };
   const opt = dim && dim.options.find(([v]) => v === gender);
   const sex = told ? PICTURED[gender] || (opt ? opt[1] : gender) : "";
-  return [counted ? count : "", sex].filter(Boolean).join(", ");
+  return [counted ? (ofKind && KIND_COUNTS[count]) || count : "", sex].filter(Boolean).join(", ");
 }
 
 /**
@@ -2110,7 +2132,7 @@ export function lentLabel(
   const twins = forms.filter((f) => f !== form && !(f.id && f.id === form.id) && said(f).some((en) => mine.includes(en)));
   if (!twins.length) return "";
   if (isCell(form)) return askLabel(form, card, lang);
-  return spelledGrammar(form, twins, lang);
+  return spelledGrammar(form, twins, lang, holdsKind(card));
 }
 
 /**
@@ -2781,6 +2803,9 @@ export const GRAMMAR: Record<string, GrammarDim> = {
          with a tick over its boxes rather than as one of them; see
          UNCOUNTABLE. */
       [UNCOUNTABLE, "uncountable"],
+      /* The word for the kind, beside the word for one of it — see GENERAL.
+         A noun's, and offered only where a pack lists it. */
+      [GENERAL, "in general"],
       ["na", "N/A"],
     ],
     /* Most words a teacher writes are not usefully singular or plural, and
@@ -2794,7 +2819,7 @@ export const GRAMMAR: Record<string, GrammarDim> = {
        take after three to ten: beside a plain "pl." it reads as the
        plural for three to ten, leaving "pl." to be the one above ten —
        which is the singular. */
-    brief: { singular: "sg.", plural: "pl.", dual: "du.", counted: "special pl.", [UNCOUNTABLE]: "uncount.", na: "N/A" },
+    brief: { singular: "sg.", plural: "pl.", dual: "du.", counted: "special pl.", [UNCOUNTABLE]: "uncount.", [GENERAL]: "general", na: "N/A" },
     /* And on a tag, a number that does not apply names nothing — not the
        letters "N/A". */
     short: { na: "" },
@@ -2818,6 +2843,7 @@ export const GRAMMAR: Record<string, GrammarDim> = {
         unasked: true,
       },
       [UNCOUNTABLE]: { onlyOn: ["noun"] },
+      [GENERAL]: { onlyOn: ["noun"] },
     },
   },
   gender: {
@@ -4333,11 +4359,14 @@ export const LANGUAGES: Record<LangId, Lang> = {
         ["plural", "plural"],
         ["counted", "special plural after 3–10"],
         [UNCOUNTABLE, "uncountable"],
+        [GENERAL, "in general"],
         ["na", "N/A"],
       ],
       gender: [["masculine", "masculine"], ["feminine", "feminine"]],
       human: [["thing", "a thing"], ["person", "a person"], ["animal", "an animal"]],
     },
+    /* عنب is grapes and عنبة a grape, تفاح and تفاحة the same: one card. */
+    collective: ["عنب", "عنبة"],
     /* A verb is marked for who is doing it and when, so its forms are laid
        out on those two axes. The tenses are in the order they are taught,
        which is the order they open in: what you do before what you did,
@@ -6301,7 +6330,10 @@ export function answerFields(): AnswerField[] {
 
 /* "pl", "plural", "PL." all mean the same thing, whichever axis it is. */
 export function normDimValue(dim: GrammarDim, value: unknown) {
-  const x = String(value || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+  const said = String(value || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+  /* The two other names a file may give the word for a kind. "collective"
+     would otherwise read as nothing, which is the singular. */
+  const x = (said === "ingeneral" || said === "collective") && dim.options.some(([v]) => v === GENERAL) ? GENERAL : said;
   if (!x) return dim.required ? dim.options[0][0] : "";
   for (const [v] of dim.options) if (v === x) return v;
   for (const [v] of dim.options) if (x.startsWith(v.slice(0, 2))) return v;

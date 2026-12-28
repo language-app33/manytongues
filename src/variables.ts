@@ -33,7 +33,7 @@
  * answers.ts are: it decides what a card says, so it is somewhere a test
  * can reach and somewhere nothing can reach back into.
  */
-import { ALT_SEP, SHOWN_SEP, splitAlternatives } from "./answers.ts";
+import { ALT_SEP, GENERAL, SHOWN_SEP, isGeneral, splitAlternatives } from "./answers.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { mixed, spansThrough } from "./numbers/spans.ts";
 
@@ -321,7 +321,20 @@ export function nounNumberOf(card: WithSlots | null | undefined, form: WithSlots
   }
   const answers = at && Array.isArray(at.answers) ? (at.answers as WithSlots[]) : [];
   const said = text(at, "number").trim() || text(answers[0], "number").trim();
+  if (said === GENERAL) return generalReadsMany(forms, at) ? "plural" : "";
   return MANY.includes(said) ? "plural" : "";
+}
+
+/*
+ * Whether English takes the word for a kind as many: *grapes are*, but
+ * *fish is*. Read off the English on the card, which is all there is to go
+ * on: the same words as its plural, or an ending in -s.
+ */
+function generalReadsMany(forms: WithSlots[], form: WithSlots): boolean {
+  const said = (f: WithSlots) => (splitAlternatives(text(f, "en"))[0] || "").trim().toLowerCase();
+  const en = said(form);
+  if (!en) return false;
+  return /[^s]s$/.test(en) || forms.some((f) => f !== form && text(f, "number").trim() === "plural" && said(f) === en);
 }
 
 /** A noun form's two readings: *my house is*, *are my houses*. */
@@ -1440,7 +1453,11 @@ function withHost(card: WithSlots | null | undefined, form: WithSlots, value: Va
   if (!fields.length || form === forms[0]) return value;
   const cell = !!(text(form, "row") && text(form, "col"));
   const of = cell ? text(form, "of").trim() : "";
-  const hosts = [of && forms.find((f) => text(f, "id") === of), forms[0]].filter(
+  /* On a card led by the word for a kind, the word for one speaks for the
+     rest: عنب is masculine and عنبة is not, so nothing but its own endings
+     is read off the general word. */
+  const lead = isGeneral(forms[0]) && !(cell && !of) ? forms.find((f) => text(f, "number").trim() === "singular") : forms[0];
+  const hosts = [of && forms.find((f) => text(f, "id") === of), lead].filter(
     (f): f is WithSlots => !!f && f !== form,
   );
   const own = value.grammar || {};

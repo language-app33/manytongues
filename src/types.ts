@@ -693,6 +693,13 @@ export interface Lang {
    * addressees in its own words. An axis not listed offers GRAMMAR's.
    */
   grammarOptions?: Record<string, [string, string][]>;
+  /**
+   * A word for a kind and the word for a single one of it — عنب and عنبة —
+   * where the language makes one from the other. What it switches on is a
+   * noun card that holds both, and the pair is the example shown beside
+   * that choice. Absent where the language does not work this way.
+   */
+  collective?: [string, string];
   verdicts: Verdicts;
   derived: Derived[];
   similarityKey: (word: string) => string;

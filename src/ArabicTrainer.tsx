@@ -1609,7 +1609,7 @@ export function fillersIn(unit: Form, key: string, settings: Settings): Filler[]
     }
     out.push({
       id: card.id,
-      subId: form.id === card.id ? null : form.id,
+      subId: form.id === leadOf(card).id ? null : form.id,
       /* Only an exercise the word itself climbs: a sentence may be asked
          something its fillers are not. */
       asked: laddered(form, settings).includes(key),
@@ -2672,6 +2672,15 @@ function setEasedUnits(eased: Set<string>) {
 
 const isEased = (unit: Form): boolean => !!unit && EASED_UNITS.has(unit.id);
 
+/*
+ * What the cells of a form's own table call it: its name, or nothing for the
+ * card's own word — which goes by the card's id or, where it took the front
+ * from another word, by its own (see progressName). A number's faces are
+ * cells that wait on nothing, so its card answers to its name throughout.
+ */
+const tableNameOf = (card: Item, unit: Form, isSub: boolean): string =>
+  isSub || (card.source && (card.source as Record<string, any>).systemId) ? String(unit.id) : "";
+
 /**
  * One exercise per level, in the order they were handed in.
  *
@@ -2729,8 +2738,8 @@ export function easedUnits(items: Item[], settings: Settings): Set<string> {
        being told there is such a table. */
     for (const spec of Object.values(tablesOf(lang))) {
       if (!waitsOnWord(spec) || !hasCells(card, spec)) continue;
-      for (const { unit } of unitsOf(card)) {
-        const of = unit.id === card.id ? "" : unit.id;
+      for (const { unit, isSub } of unitsOf(card)) {
+        const of = tableNameOf(card, unit, isSub);
         const mine = cellsIn(card, spec, of);
         if (!mine.length) continue;
         const supported = availableTypes(unit, lang);
@@ -3192,9 +3201,9 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
          * and a gate that reads the answer it is in the middle of writing
          * reads whatever the last render left behind.
          */
-        for (const { unit } of unitsOf(card)) {
+        for (const { unit, isSub } of unitsOf(card)) {
           /* The card's own word owns the table its cells leave unnamed. */
-          const of = unit.id === card.id ? "" : unit.id;
+          const of = tableNameOf(card, unit, isSub);
           const mine = cellsIn(card, spec, of);
           if (!mine.length) continue;
           const known = availableTypes(unit, lang).length > 0 && levelGate(unit, lang, 2);
@@ -3750,7 +3759,7 @@ export function valueReachOf(
      * frame records having met is read off the same map.
      */
     for (const form of formsOf(it)) {
-      const ref = form.id === it.id ? it.id : form.id;
+      const ref = form.id;
       if (!ref) continue;
       if (!forms.has(ref)) forms.set(ref, clearedOf(form, drilled, it));
       if (owner.has(ref)) continue;
@@ -8243,7 +8252,7 @@ export function marksForAnswer({
       const lead = m.unit.id === item.id;
       marks.push({
         id: parentItem.id,
-        subId: m.unit.id === parentItem.id ? null : m.unit.id,
+        subId: m.unit.id === leadOf(parentItem).id ? null : m.unit.id,
         rating: m.right ? "good" : "again",
         correct: m.right,
         advance: !practice && (lead || stateReady(statesOf(m.unit)[exercise.type])),
@@ -8762,8 +8771,8 @@ function resolveUnit(items: Item[], ex: Question | null | undefined) {
   const parent = items.find((i) => i.id === ex.id);
   if (!parent) return null;
   if (!ex.subId) return { parent, unit: leadOf(parent), isSub: false };
-  const sb = subFormsOf(parent).find((x) => x.id === ex.subId);
-  if (sb) return { parent, unit: sb, isSub: true };
+  const sb = formsOf(parent).find((x) => x.id === ex.subId);
+  if (sb) return { parent, unit: sb, isSub: sb !== leadOf(parent) };
   /* Or a line of the conversation, which travels in the queue the same
      way a form does: the card's id and the line's. */
   const line = linesOf(parent).find((x) => x.id === ex.subId);

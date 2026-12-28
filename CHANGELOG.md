@@ -8,6 +8,40 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.888 — 28 December 2026
+
+**A word like grapes and the word for one grape now go on a single card.**
+
+For teachers:
+
+- **A noun's card asks what it works like: A book, Grapes or Water.** It is
+  at the top of Forms, in place of the Uncountable tick. A line under it
+  says what the choice means.
+- **Grapes gives you four boxes**: In general (عنب), One (عنبة), Two and
+  Several. Leave any of them empty. In general and One each have their own
+  gender, and Two and Several follow One.
+- **The In general word is the card's main word**, in lists and at the top
+  of the card.
+- **To change a card you already have**, open it, choose Grapes, and type
+  the missing word. If the general word is sitting in the One box, press
+  "Move to In general" under it.
+- **Water is the old Uncountable.** Cards already ticked need nothing done.
+- Grapes is offered in Arabic, for things and animals. Hebrew has A book
+  and Water.
+
+For learners:
+
+- **Questions say which one they want**: "in general", "one", "two" or
+  "several", under pictures too.
+- **You keep what you have learnt.** Progress stays with its word when a
+  teacher rearranges a card. A word added to a card starts new.
+- Counting questions use One, Two and Several, never the general word.
+
+Good to know: two separate cards for عنب and عنبة are not joined by
+themselves. A card with nothing under In general is an ordinary noun, and
+opens on A book next time. Going back to A book or Water removes, when you
+save, the words that have no box there; the card says so first.
+
 ## 0.887 — 27 December 2026
 
 **Say who is speaking on a recording you already made.**

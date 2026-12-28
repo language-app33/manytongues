@@ -22,7 +22,7 @@
  * answer is which and copies the words across, and holds none.
  */
 import type { CountedNoun } from "./types.ts";
-import { UNCOUNTABLE, answersOf, splitAlternatives } from "../answers.ts";
+import { GENERAL, UNCOUNTABLE, answersOf, splitAlternatives } from "../answers.ts";
 import { formsOf } from "../cards.ts";
 
 /* The three things the answers are asked, accepted as the card wrote
@@ -72,6 +72,11 @@ export function readNounCard(card: Held | null | undefined): ReadNoun | null {
   const own = (formsOf(card)[0] || {}) as Held;
   const ownNumbers = answersOf(own, FIELDS).map((a) => str(a.number || own.number).toLowerCase());
   if (str(own.number).toLowerCase() === UNCOUNTABLE || ownNumbers.includes(UNCOUNTABLE)) return null;
+  /* Nor is a card that holds only the word for a kind: nobody
+     counts with it, so there is nothing on it to count, and nothing unfinished. */
+  const numberOf = (form: Held, answer: Held) => str(answer.number || form.number).toLowerCase();
+  const said = formsOf(card).flatMap((f: Held) => answersOf(f, FIELDS).filter((a) => str(a.text)).map((a) => numberOf(f, a)));
+  if (said.length && said.every((n) => n === GENERAL)) return null;
   let sg: { text: string; en: string; gender: string; human: string } | null = null;
   const pls: { text: string; en: string; gender: string }[] = [];
   const duals: { text: string; gender: string }[] = [];
@@ -85,7 +90,10 @@ export function readNounCard(card: Held | null | undefined): ReadNoun | null {
     for (const answer of answersOf(form, FIELDS)) {
       const text = str(answer.text);
       if (!text) continue;
-      const number = str(answer.number || form.number).toLowerCase();
+      const number = numberOf(form, answer);
+      /* The word for the kind, beside the word for one: never counted, and
+         its gender is its own — the two often differ in it. */
+      if (number === GENERAL) continue;
       const g = str(answer.gender || form.gender).toLowerCase();
       const h = str(answer.human || form.human).toLowerCase();
       if (g && !gender) gender = g;

@@ -46,16 +46,34 @@
  */
 export const UNCOUNTABLE = "uncountable";
 
+/*
+ * The word for the kind, on a card that also holds the word for one of it:
+ * عنب, grapes, beside عنبة, a grape. Its own value of the number axis, for
+ * the reason UNCOUNTABLE is one: it is said wherever number is said, and a
+ * word cannot be both this and a plural. A card holding a form of it is a
+ * collective noun's — see isGeneral, and nounKindOf in card-editor.tsx.
+ */
+export const GENERAL = "general";
+
 /**
  * A number as the words beside it take it.
  *
  * Nothing agrees with "uncountable": الميّ باردة is a feminine singular
  * adjective beside a feminine singular noun. So where a number is matched
- * against what a column asks for, an uncountable word is the singular.
+ * against what a column asks for, an uncountable word is the singular. The
+ * word for a kind is the same: عنب زاكي, a masculine singular.
  */
 export const agreesAs = (number: unknown): string => {
   const said = String(number == null ? "" : number).trim();
-  return said === UNCOUNTABLE ? "singular" : said;
+  return said === UNCOUNTABLE || said === GENERAL ? "singular" : said;
+};
+
+/** Whether a form is the word for the kind — see GENERAL. */
+export const isGeneral = (form: unknown): boolean => {
+  const f = (form || {}) as Record<string, unknown>;
+  const first = (Array.isArray(f.answers) ? f.answers[0] : null) as Record<string, unknown> | null;
+  const said = String((first && first.number) || f.number || "").trim().toLowerCase();
+  return said === GENERAL;
 };
 
 /*

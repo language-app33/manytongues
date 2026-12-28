@@ -107,6 +107,40 @@ export function wordOf(card: unknown): Form {
   return formsOf(card).find((f) => String((f && f.ar) || "").trim()) || lead;
 }
 
+/*
+ * Whose progress a form's is, once another word has taken its place in
+ * front.
+ *
+ * The card's own word answers to the card itself on a learner's device,
+ * and every other form to its name. So putting عنب in front of عنبة, on a
+ * card learners have already practised, would hand عنب everything they
+ * learnt of عنبة. Two shapes of name say otherwise: a form called
+ * "word-…" was the card's own word and goes on answering to the card, and
+ * a card's own word called "own-…" goes on answering to the rest of its
+ * name. Any other name in front is ignored, as it always was. See
+ * cardToItem, and leadWith in card-editor.tsx, which writes them.
+ */
+const WAS_WORD = "word-";
+const OWN_NAME = "own-";
+
+/** The name a form's progress is kept under: "" for the card's own. */
+export const progressName = (id: unknown, front: boolean): string => {
+  const said = String(id || "");
+  if (front) return said.startsWith(OWN_NAME) ? said.slice(OWN_NAME.length) : "";
+  return said.startsWith(WAS_WORD) ? "" : said;
+};
+
+/** What a form is called once it is the card's own word. */
+export const nameInFront = (id: unknown): string => {
+  const said = String(id || "");
+  return !said || said.startsWith(WAS_WORD) ? "" : OWN_NAME + said;
+};
+
+/** And what the card's own word is called once it is not. `made` is a name
+    no other form has. */
+export const nameBehind = (id: unknown, made: string): string =>
+  progressName(id, true) || WAS_WORD + made;
+
 /**
  * The same card, with a different word in front.
  *

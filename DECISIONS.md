@@ -4607,7 +4607,8 @@ an unusual thing to do to a card that is in use.
 
 **"Add a form" went, for the reason an adjective never had it**: the boxes
 are the forms, and a second spelling is a second accepted answer. A
-one-of-them word (تفاحة beside تفاح) is better as its own card, and the
+one-of-them word (تفاحة beside تفاح) was kept as its own card until 0.888
+gave it a box — see "The word for a kind and the word for one" — and the
 form a noun takes after the numbers three to ten belongs to counting.
 
 **A gender nobody said is not guessed.** An adjective beside a singular
@@ -9224,8 +9225,9 @@ and عيلة a feminine singular; marked that way the agreement rules already
 read them right, so the card says which box to use rather than offering a
 choice most teachers would never need.
 
-**Still open:** a collective beside its unit noun (تفاح, تفاحة) — see "A
-noun is laid out in boxes", which keeps them as two cards.
+**Settled in 0.888:** a collective beside its unit noun (تفاح, تفاحة) is
+one card, and the tick became one of three choices — see "The word for a
+kind and the word for one".
 
 **Revisit if** teachers want uncountables counted with a measure word
 ("two cups of water"), which needs measure words as cards of their own.
@@ -12726,3 +12728,40 @@ the same word with another meaning, through the question already asked.
 
 Numbers and times keep recordings as bare lists with nowhere for a name;
 left alone until somebody asks.
+
+## The word for a kind and the word for one share a card (0.888)
+
+**28 December 2026** · `GENERAL`, `isGeneral` in `src/answers.ts`; `collective`, `KIND_COUNTS` in `src/languages.ts`; `progressName` in `src/cards.ts`; `nounKindOf`, `changeNounKind`, `putInFront`, `leadWith`, `NounKindRow` in `src/card-editor.tsx`; `tests/collective-nouns.test.mjs`
+
+The owner wanted عنب (grapes) and عنبة (a grape) on one card. The boxes had
+no place for عنب: put in Singular it is called singular and counted, and put
+in Plural it is not what follows three.
+
+**A value of number, as uncountable is.** `number: "general"`, for the same
+reasons (0.672). Agreement takes it as a singular of its own gender, so عنب
+زاكي and عنبة زاكية; counting skips it. The card is a collective one while
+any form of it says so, and nothing else is stored. The cost: a card whose
+general box is left empty is stored as an ordinary noun and opens as one.
+
+**One choice of three, not a second tick.** Uncountable and collective
+answer the same question, so they are asked once, by example: a book,
+grapes, water. The pack's `collective` pair both offers the middle one and
+is its example, so shared code holds no language's words. Never for a
+person, whose two sides are a different thing.
+
+**The general word is the first form**, because a hundred readers take the
+first form for the card's word. But on a learner's device the first form
+answers to the card's id, so putting عنب in front of عنبة would have handed
+عنب everything learnt of عنبة. Handing schedules over on the device was
+considered and dropped: a second device, or the shared copy, still holds
+the old ones under the old name and the merge brings them back. So the
+names say it instead. A form that gave up the front is called `word-…` and
+keeps the card's id; one that took it is called `own-…` and keeps its own.
+A name of any other shape in front is ignored, as before. A device still on
+an older build reads عنب as the card's old word until it updates.
+
+**Questions name the count and not the gender** on such a card, since عنب
+and عنبة differing in gender says nothing a learner can use.
+
+**Revisit if** a language makes the pair for people, or if teachers ask for
+their two old cards to be joined for them.
