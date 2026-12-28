@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.892 — 28 December 2026
+
+**"Six days" is now ست تيام, not ست أيام.**
+
+- A few nouns, like days and months, have a special plural after three to
+  ten. Teachers could write it on the card, but it was lost on its way to
+  learners, who were taught the ordinary plural instead. Counting questions
+  now use it.
+- **For teachers:** nothing to do. Cards that already have the special
+  plural start working as they are.
+- As before, a noun is only counted this way once the learner knows its
+  ordinary plural.
+- Each learner's app fetches its courses again once, the first time it opens
+  after this update. Progress is not affected.
+
 ## 0.891 — 28 December 2026
 
 **Seven fixes from learners' reports.**

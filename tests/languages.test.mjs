@@ -317,6 +317,8 @@ test("a pair is a number a language may count", () => {
   }
   assert.equal(normDimValue(GRAMMAR.number, "n/a"), "na");
   assert.equal(dimValues({ number: "dual" }).number, "dual");
+  /* A value only one pack lists is kept too. */
+  assert.equal(dimValues({ number: "counted" }).number, "counted");
   assert.equal(normDimValue(GRAMMAR.number, "dual"), "dual");
   assert.equal(normDimValue(GRAMMAR.number, "du"), "dual");
   /* Moved ahead of the plural in 0.401; what a stored or typed value

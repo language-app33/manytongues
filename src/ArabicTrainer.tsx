@@ -6708,9 +6708,15 @@ const KNOWN_ASKINGS: WeakMap<object, Map<string, Asking[]>> = new WeakMap();
 
 /* The form of a card a word of a number was said in — the face it wore,
    or for a counted noun the form whose words it was — falling back to the
-   card's own word. The same reading tokenCards makes for the credit. */
+   card's own word. The same reading tokenCards makes for the credit, but
+   for the plural after three to ten: nobody is asked it on its own, so it
+   can never be cleared, and what has to be known first is the plural. */
 function formOfToken(card: Item, t: Token): Form {
-  if (t.noun) return formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+  if (t.noun) {
+    const said = formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+    if (said.number !== "counted" || isAsked(said)) return said;
+    return formsOf(card).find((f) => f.number === "plural" && (!said.gender || !f.gender || f.gender === said.gender)) || said;
+  }
   const face = t.formKey ? formsOf(card).find((f) => f.id === `${card.id}-f~${t.formKey}`) : null;
   return face || leadOf(card);
 }
@@ -13113,6 +13119,18 @@ function forgetTeaches() {
  */
 const MATERIAL_KEY = "arabic-trainer:material" + TRIAL;
 
+/*
+ * Which reading of a teacher's card the cards on this device were made by.
+ *
+ * Raise it when cardToItem starts keeping something it used to drop. The
+ * server answers "nothing has changed" to a version it knows, so a device
+ * would otherwise go on holding the old reading until its teacher next
+ * touched a deck. A device on another number asks for everything once.
+ *
+ * 2: the plural after three to ten (0.892).
+ */
+const MATERIAL_READING = 2;
+
 interface HeldMaterial {
   courses: Course[];
   decks: Module[];
@@ -13145,7 +13163,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
       decks: Array.isArray(held.decks) ? held.decks : [],
       systems: Array.isArray(held.systems) ? held.systems : [],
       columns: columnsFrom(held.columns),
-      version: String(held.version || ""),
+      version: held.reading === MATERIAL_READING ? String(held.version || "") : "",
       at: Number(held.at) || 0,
     };
   } catch (e) {
@@ -13160,7 +13178,7 @@ function saveMaterial(
   try {
     localStorage.setItem(
       MATERIAL_KEY,
-      JSON.stringify({ handle, ...held, at: Date.now() }),
+      JSON.stringify({ handle, ...held, reading: MATERIAL_READING, at: Date.now() }),
     );
   } catch (e) {
     /* Private browsing, or no room. The app behaves as it did before this

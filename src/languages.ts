@@ -1664,10 +1664,27 @@ export function guessKind(text?: string | null, lang: { guessKind?: (text: strin
   return /\s/.test(t) ? "phrase" : "word";
 }
 
+/*
+ * Every value an axis may hold in storage: the shared list, and whatever a
+ * pack adds of its own (`grammarOptions`). Read off the shared list alone,
+ * the plural after three to ten — which only a pack lists — was put back to
+ * "does not apply" on its way to a learner's device, and three days was
+ * counted with the ordinary plural (0.892).
+ */
+const HELD_VALUES: Map<string, string[]> = new Map();
+function heldValues(dim: GrammarDim): string[] {
+  const known = HELD_VALUES.get(dim.field);
+  if (known) return known;
+  const packs = Object.values(LANGUAGES).flatMap((lang) => (lang.grammarOptions || {})[dim.field] || []);
+  const out = [...new Set([...dim.options, ...packs].map(([v]) => v))];
+  HELD_VALUES.set(dim.field, out);
+  return out;
+}
+
 export function dimValues(src: Record<string, any> = {}): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dim of Object.values(GRAMMAR)) {
-    const allowed = dim.options.map(([v]) => v);
+    const allowed = heldValues(dim);
     const given = src[dim.field];
     /* Where a dimension declares a default, that is what a new or unreadable
        value becomes — so what a blank form starts as is the language's call
@@ -6332,7 +6349,7 @@ export function grammarFields() {
 export function answerFields(): AnswerField[] {
   const out = Object.values(GRAMMAR).map((d) => ({
     field: d.field,
-    allowed: d.options.map(([value]) => value),
+    allowed: heldValues(d),
   }));
   for (const lang of Object.values(LANGUAGES)) {
     const lexical = lang.lexical;

@@ -4681,6 +4681,17 @@ phrase and nowhere else. Thousands were already handled: the thousands box
 is only used after three to ten. This replaces 0.320's note that such a
 form "belongs to counting".
 
+**Until 0.892 no learner was ever asked it.** What an answer may hold was
+read off the shared list of numbers, and this one is only on Arabic's own,
+so it was put back to "does not apply" on the learner's device and counting
+fell back on the plural. Stored values are now read off the shared list and
+every pack's together. Two things follow. A device that already holds the
+cards would not have asked for them again until a teacher changed the deck,
+so it now remembers which reading made its cards (`MATERIAL_READING`) and
+asks once when that moves on. And the form is never asked on its own, so it
+can never be cleared: what has to be known before three of something is
+counted is still its ordinary plural.
+
 **Not done.** A counting question still expects one answer — the first
 spelling in each box — so a second accepted spelling of the plural or of
 this box is not accepted in a counted phrase. That was true of the plural
