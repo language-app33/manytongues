@@ -61,7 +61,7 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { aboutPerson, asMeaning, cardRef, fillNames, fillsOf, isLent, slotsOf, splitSlots, valuesFor } from "./variables.ts";
+import { aboutPerson, asMeaning, cardRef, fillNames, fillsOf, isLent, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
 /* A card, a form of one, a turn of one, or a half-written draft — open for
@@ -762,6 +762,14 @@ export const CARD_FACTS: FieldRule[] = [
     what: "A few words saying which meaning this card is — the plant, direction — shown under a question only where another card the student studies shows the same word or the same meaning. Absent means the question names the other card's answer instead: not patience.",
     reader: "both",
     shown: (value) => (str(value) ? [str(value)] : []),
+  },
+  {
+    key: "saidTo",
+    on: "card",
+    label: "Said to",
+    what: "Who a sentence with “you” in its English is said to — a man, a woman, several people — picked by the teacher and shown under the question. Absent means the app reads it off the sentence's verb or pronoun, and says nothing where it cannot tell.",
+    reader: "both",
+    shown: (value) => (saidToPerson(str(value)) ? [saidToPerson(str(value))] : []),
   },
   {
     key: "capitals",

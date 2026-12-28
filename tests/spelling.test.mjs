@@ -346,3 +346,20 @@ test("another word that shares a letter or two with the answer is not a misspell
   assert.equal(recieve.wrong, true);
   assert.equal(show(recieve.yours), "rec[ie]ve");
 });
+
+/* A gap's own words, so where its spaces fall is seen. */
+const spelt = (/** @type {import("../src/spelling.ts").Run[]} */ runs) =>
+  runs.map((r) => (r.gap ? `[${r.text}]` : r.text)).join("");
+
+test("whole words left out keep the spaces they have in the answer", () => {
+  /* Reported: "ميلوسمحت" in red, for "مي لو سمحت". */
+  assert.equal(spelt(mark(ar, "ممكن كاسة مي", "ممكن كاسة مي لو سمحت").yours), "ممكن كاسة مي [لو] [سمحت]");
+  assert.equal(spelt(mark(ar, "كاسة مي", "ممكن كاسة مي").yours), "[ممكن] كاسة مي");
+  assert.equal(spelt(mark(ar, "ممكن مي", "ممكن كاسة مي").yours), "ممكن [كاسة] مي");
+});
+
+test("a space they wrote is not drawn twice, and parts a gap on both its sides", () => {
+  assert.equal(spelt(mark(ar, "بتحب جبنة", "بتحبوا الجبنة").yours), "بتحب[وا] [ال]جبنة");
+  assert.equal(spelt(mark(ar, "بتحبوا جبنة", "بتحبوا الجبنة").yours), "بتحبوا [ال]جبنة");
+  assert.equal(spelt(mark(ar, "بتحب الجبنة", "بتحبوا الجبنة").yours), "بتحب[وا] الجبنة");
+});

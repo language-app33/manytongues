@@ -34,7 +34,7 @@ const { shapeOf, shapeChoices, shapeLabel, categoryChoices, categoryOffers, tabl
   canSaveWord, canSaveVerb, canSaveScene, writtenCard, writtenLines, ownerLabel, askParts, partAsked,
   partLends, setPartFlags, keptNotAsked,
   nounLayoutOf, nounBoxes, placeNounForms, stampNounForms, leadFirst, formSays, blankLabel,
-  nounUncountable, tickUncountable } =
+  nounUncountable, changeNounKind } =
   await import(path.join(built2, "card-editor.js"));
 
 /* The two halves of card identity live in shared.tsx, so it is bundled the
@@ -3144,7 +3144,7 @@ test("a picture question names the form only with what the picture cannot show",
 
 /* ---- an uncountable noun (0.672) ---- */
 
-test("ticking Uncountable leaves a noun one box, and takes the plural and the pair away", () => {
+test("making a noun work like water leaves a noun one box, and takes the plural and the pair away", () => {
   const lang = LANGUAGES["ar-PS"];
   const forms = [
     { ar: "خبز", en: "bread", number: "singular", gender: "masculine", answers: [{ text: "خبز", number: "singular", gender: "masculine" }] },
@@ -3153,7 +3153,7 @@ test("ticking Uncountable leaves a noun one box, and takes the plural and the pa
   ];
   const cells = [{ of: "f2", row: "possessed", col: "my", ar: "خبزاتي" }, { of: "", row: "possessed", col: "my", ar: "خبزي" }];
   assert.equal(nounUncountable(forms), false);
-  const ticked = tickUncountable(true, forms, cells, nounBoxes(lang, "single"), "single");
+  const ticked = changeNounKind("uncountable", lang, forms, cells);
   assert.deepEqual(ticked.forms.map((/** @type {any} */ f) => [f.ar, f.number]), [["خبز", "uncountable"]]);
   /* Off the answer too, where a stale "singular" would win over the form. */
   assert.equal("number" in ticked.forms[0].answers[0], false);
@@ -3166,8 +3166,8 @@ test("ticking Uncountable leaves a noun one box, and takes the plural and the pa
   assert.deepEqual(boxes.map((/** @type {any} */ b) => [b.title, b.number]), [["Word", "uncountable"]]);
   assert.deepEqual(placeNounForms(ticked.forms, boxes, "single"), { at: { uncountable: 0 }, extras: [] });
   assert.equal(stampNounForms(ticked.forms, boxes, "single", "masculine")[0].number, "uncountable");
-  /* Unticked before saving, everything is back as it was. */
-  const back = tickUncountable(false, ticked.forms, ticked.cells, boxes, "single", ticked.shelved);
+  /* Changed back before saving, everything is back as it was. */
+  const back = changeNounKind("countable", lang, ticked.forms, ticked.cells, ticked.shelved);
   assert.deepEqual(back.forms.map((/** @type {any} */ f) => [f.ar, f.number]), [["خبز", "singular"], ["خبزات", "plural"], ["خبزين", "dual"]]);
   assert.equal(back.cells.length, 2);
   assert.deepEqual(back.shelved, { forms: [], cells: [] });

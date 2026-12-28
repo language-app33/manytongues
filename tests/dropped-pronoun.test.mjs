@@ -90,3 +90,27 @@ test("who the English says it is", () => {
   assert.equal(subjectOf("You and I drink"), null);
   assert.equal(subjectOf("Item"), null);
 });
+
+test("a question takes its pronoun too", () => {
+  for (const cell of ["بِتْحِبّوا", "بِتحِبّو"]) {
+    const verbs = [{ ar: cell, row: "present", col: "you-pl" }];
+    const bread = ask("ar-PS", "بِتْحِبّوا الخُبِز؟", "Do you all like bread?", { verbs });
+    assert.equal(said("إنتو بتحبوا الخبز؟", bread), "pronounAdded", cell);
+    assert.equal(said("إنتو بتحبوا الخبز", bread), "pronounAdded", cell);
+    assert.equal(said("احنا بتحبوا الخبز", bread), null, "the wrong person");
+    assert.equal(said("إنت بتحبوا الخبز", bread), null, "one person is not several");
+  }
+  assert.equal(said("إنتو بتحبوا الخبز", ask("ar-PS", "بتحبوا الخبز؟", "Do you like bread?")), null, "no card says which you");
+  assert.equal(said("لازم نروح؟", ask("ar-PS", "احنا لازم نروح؟", "Do we have to go?")), "pronounLeft");
+});
+
+test("a question is read for who it is about", () => {
+  assert.deepEqual(subjectOf("Do you all like bread?"), { who: "you", verb: true, all: true });
+  assert.deepEqual(subjectOf("Why don't they eat?"), { who: "they", verb: true });
+  assert.deepEqual(subjectOf("How much bread did she buy?"), { who: "she", verb: true });
+  assert.deepEqual(subjectOf("Are you tired?"), { who: "you", verb: false });
+  assert.deepEqual(subjectOf("May I have a glass of water?"), { who: "i", verb: false }, "asked for with no person at all");
+  assert.equal(subjectOf("Do you and Ahmad eat?"), null);
+  assert.equal(subjectOf("Does Ahmad eat?"), null);
+  assert.equal(said("أنا ممكن كاسة مي", ask("ar-PS", "ممكن كاسة مي", "May I have a glass of water?")), null);
+});

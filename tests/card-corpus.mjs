@@ -143,6 +143,18 @@ const verb = {
   tenseExamples: [{ row: "present", ar: "{{pronoun}} {{verb}} خبز", en: "{{verb-who}} {{verb}} bread", as: "he" }],
 };
 
+/* A sentence with nothing to fill, and which *you* it is said to. */
+const spokenTo = {
+  id: "srv-spoken-to",
+  lang: AR,
+  sentence: true,
+  category: "",
+  name: "Do you like cheese?",
+  saidTo: "you-pl",
+  decks: ["deck-2"],
+  forms: [{ id: "st1", ar: "بتحبوا الجبنة؟", en: "Do you like cheese?", lat: "bithibbu l-jibne?" }],
+};
+
 /* A sentence: a frame with two holes in it, which fills nothing itself. */
 const sentence = {
   id: "srv-sentence",
@@ -340,6 +352,7 @@ export const CORPUS = [
   { what: "a word with the pronouns on its end, on two of its forms", card: attached },
   { what: "a verb with its table, saved as the form a dictionary lists", card: verb },
   { what: "a sentence with two blanks in it", card: sentence },
+  { what: "a sentence said to several people, as its teacher picked", card: spokenTo },
   { what: "a sentence whose verb blank asks for one tense", card: tensed },
   { what: "a value that fills other cards' blanks and is not asked itself", card: value },
   { what: "a number card from before the number system, carrying what it was worth", card: part },

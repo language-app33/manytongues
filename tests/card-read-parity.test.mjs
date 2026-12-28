@@ -91,6 +91,7 @@ const written = (/** @type {Record<string, any>} */ card) => {
     add(`${at}: its description's English`, form.descEn);
   });
   add("the clue", card.clue);
+  if (card.saidTo) add("who it is said to", "Said to several people");
   add("the exact name", card.ref);
   for (const g of [].concat(card.fills || [])) add("a group", g);
   for (const line of card.lines || []) {

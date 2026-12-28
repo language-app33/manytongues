@@ -187,6 +187,7 @@ test("the head counts the thin ones rather than tarring the whole export", () =>
 test("the export opens by asking for a proposal page in plain words, not for fixes", () => {
   const out = text([flag()], {});
   assert.match(out, /proposal page/);
+  assert.match(out, /I decide on every fix, one by one/);
   assert.match(out, /Do not start fixing anything/);
   assert.match(out, /no file names, no code, no jargon/);
   assert.match(out, /Wait for me to say go/);

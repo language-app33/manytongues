@@ -640,6 +640,12 @@ export interface DropsSubject {
    * *we* in this language whatever its tense, "We are from" may not.
    */
   byMeaning?: boolean;
+  /**
+   * A verb's form as it is compared, where one ending is commonly written
+   * two ways: بتحبو and بتحبوا. For reading who a verb is about only; the
+   * spelling a learner writes is marked as strictly as ever.
+   */
+  sameEnding?: (word: string) => string;
 }
 
 export interface Lang {
@@ -693,6 +699,13 @@ export interface Lang {
    * addressees in its own words. An axis not listed offers GRAMMAR's.
    */
   grammarOptions?: Record<string, [string, string][]>;
+  /**
+   * A word for a kind and the word for a single one of it — عنب and عنبة —
+   * where the language makes one from the other. What it switches on is a
+   * noun card that holds both, and the pair is the example shown beside
+   * that choice. Absent where the language does not work this way.
+   */
+  collective?: [string, string];
   verdicts: Verdicts;
   derived: Derived[];
   similarityKey: (word: string) => string;
@@ -1350,6 +1363,13 @@ export type Card = {
    */
   clue?: string;
   /**
+   * Who a sentence is said to, by the verb table's column — *you-m*,
+   * *you-f*, *you-pl* — where the teacher said so (0.891). Absent means
+   * the app reads it off the sentence, and says nothing where it cannot
+   * tell. See said-to.ts.
+   */
+  saidTo?: string;
+  /**
    * Whether its English keeps the capitals it was typed with when it is
    * dropped into a sentence — the teacher's tick, "keeps its capital
    * letters": Monday, English, TV, on Monday. Raised at the start of a
@@ -1908,6 +1928,8 @@ export type Item = {
   drill?: boolean;
   /** Which meaning this card is, where another card shares its prompt. See Card. */
   clue?: string;
+  /** Who a sentence is said to, where the teacher said. See Card. */
+  saidTo?: string;
   /** Whether its English keeps the capitals it was typed with. See Card. */
   capitals?: boolean;
   /** The card it was split out of, by this device's id. See Card. */

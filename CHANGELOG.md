@@ -8,6 +8,89 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.891 — 28 December 2026
+
+**Seven fixes from learners' reports.**
+
+- **"Do you like cheese?" says who it is said to.** A quiet line under the
+  question reads "Said to several people", "Said to a woman" or "Said to a
+  man". The app reads it from the sentence's verb, when that verb is on one
+  of your cards, or from its pronoun. Where neither settles it, nothing is
+  shown. **For teachers:** a sentence with "you" in its English has a new
+  "Said to" choice, for when the app can't tell or gets it wrong.
+- **A card like grapes always says which word it wants**: "in general" or
+  "just one" under the English, whatever the English says. "One" now reads
+  "just one" in questions.
+- **Writing one of that card's words for another gets a clear reply**:
+  "Nearly. That is the word in general. This asks for just one." It comes at once, in place of "one
+  letter out, try it again".
+- **"Who could it be?" no longer shows what the verb means in the
+  question.** The meaning comes with the answer, whole: "They like".
+- **Each form of a verb can have more than one accepted meaning.** For
+  teachers: a + beside each person's English, so "You like" can also accept
+  "You love". Inside a sentence with a blank, the first one is used.
+- **A pronoun you add to a question is accepted**, as it already was in a
+  statement: إنتو بتحبوا الخبز for "Do you all like bread?". The wrong
+  pronoun is still wrong.
+- **Missing words shown in red keep their spaces**: لو سمحت, not لوسمحت.
+
+## 0.890 — 28 December 2026
+
+**Copied problem reports now ask for every fix to be put to you.**
+
+For admins: the instructions at the top of the copied reports ask for a
+proposal page where you decide on each fix, one by one. That includes small
+fixes and those with only one sensible way to do them. Before, those could
+be listed as already settled.
+
+Nothing changes for learners or teachers.
+
+## 0.889 — 28 December 2026
+
+**After "Can't listen right now", answers no longer show their recordings.**
+
+- **The play button under an answer is gone** for the fifteen minutes that
+  "Can't listen right now" lasts, and nothing plays by itself. The same goes
+  for the recordings in a verb's table, beside the lines of a conversation
+  put in order, and a text's song once its missing words are filled in.
+- **"Read the forms" leaves out a form that only has a recording** to check
+  it by. It is shown, and not asked, until you can listen again.
+- Everything comes back once the fifteen minutes are up.
+
+## 0.888 — 28 December 2026
+
+**A word like grapes and the word for one grape now go on a single card.**
+
+For teachers:
+
+- **A noun's card asks what it works like: A book, Grapes or Water.** It is
+  at the top of Forms, in place of the Uncountable tick. A line under it
+  says what the choice means.
+- **Grapes gives you four boxes**: In general (عنب), One (عنبة), Two and
+  Several. Leave any of them empty. In general and One each have their own
+  gender, and Two and Several follow One.
+- **The In general word is the card's main word**, in lists and at the top
+  of the card.
+- **To change a card you already have**, open it, choose Grapes, and type
+  the missing word. If the general word is sitting in the One box, press
+  "Move to In general" under it.
+- **Water is the old Uncountable.** Cards already ticked need nothing done.
+- Grapes is offered in Arabic, for things and animals. Hebrew has A book
+  and Water.
+
+For learners:
+
+- **Questions say which one they want**: "in general", "one", "two" or
+  "several", under pictures too.
+- **You keep what you have learnt.** Progress stays with its word when a
+  teacher rearranges a card. A word added to a card starts new.
+- Counting questions use One, Two and Several, never the general word.
+
+Good to know: two separate cards for عنب and عنبة are not joined by
+themselves. A card with nothing under In general is an ordinary noun, and
+opens on A book next time. Going back to A book or Water removes, when you
+save, the words that have no box there; the card says so first.
+
 ## 0.887 — 27 December 2026
 
 **Say who is speaking on a recording you already made.**

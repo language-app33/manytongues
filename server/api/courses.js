@@ -390,7 +390,7 @@ const RETIRED_CARD_FIELDS = Object.fromEntries(
 
 /** The fields a version holds. Everything else on a card is shared. */
 const VERSIONED_KEYS = [
-  "name", "category", "person", "enIs", "enAsk", "clue", "examples", "tenseExamples", "capitals",
+  "name", "category", "person", "enIs", "enAsk", "clue", "saidTo", "examples", "tenseExamples", "capitals",
   "splitFrom", "together", "note", "sentence", "drill", "forms", "uses",
   "speakers", "you", "sceneKind", "lines",
   /* A text's song (0.843): a version's, so students get it on Publish. */
@@ -3866,6 +3866,10 @@ async function handle(req) {
              was written, which reads as the other card's answer ruled out.
              See clueFor in src/meanings.ts. */
           clue: String(card.clue || "").trim().slice(0, 80) || undefined,
+          /* Who a sentence is said to, where its teacher said (0.891): a
+             column of the verb table, narrowed like an id. A build that
+             does not know it says nothing, and must not take it off. */
+          ...(card.saidTo === undefined ? {} : { saidTo: idish(card.saidTo) || undefined }),
           /* The examples a verb's subjunctive is practised in — see
              VerbExample. At most three, each the teacher's words capped like
              every other line of text, and whose wish it is narrowed like an

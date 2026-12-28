@@ -86,6 +86,10 @@ function lettersOf(s: string, letter: Letter): { keys: string[]; at: number[] } 
   return { keys, at };
 }
 
+/* Which of those letters are the first of a word. */
+const startsOf = (s: string, at: number[]): boolean[] =>
+  at.map((p, k) => k === 0 || /\s/.test(s.slice(at[k - 1], p)));
+
 /*
  * Which letters of each side do not answer to one on the other.
  *
@@ -97,26 +101,34 @@ function lettersOf(s: string, letter: Letter): { keys: string[]; at: number[] } 
  * The walk prefers the diagonal, which is what makes *recieve* read as two
  * letters written the wrong way round rather than as two missing and two
  * too many — the same number of edits, and the first is what happened.
+ *
+ * And of two paths as short, the one that keeps words whole (0.891): in
+ * بتحبوا جبنة for بتحبوا الجبنة the last ا is the verb's, not the first
+ * letter of the ال left out. A pair of letters only one of which begins a
+ * word costs a sliver, far less than any edit.
  */
 function misses(
   a: string[],
   b: string[],
+  /** Which letters begin a word, on each side, where the path matters and
+      not only its length. */
+  aStarts: boolean[] = [],
+  bStarts: boolean[] = [],
 ): { aBad: boolean[]; bBad: boolean[]; gaps: Map<number, number[]>; cost: number } {
   const n = a.length;
   const m = b.length;
+  const EDIT = 2 * (n + m) + 1;
+  const pair = (i: number, j: number) =>
+    (a[i] === b[j] ? 0 : EDIT) + (!!aStarts[i] === !!bStarts[j] ? 0 : 1);
   const d: number[][] = [];
   for (let i = 0; i <= n; i++) {
     d[i] = new Array(m + 1).fill(0);
-    d[i][0] = i;
+    d[i][0] = i * EDIT;
   }
-  for (let j = 0; j <= m; j++) d[0][j] = j;
+  for (let j = 0; j <= m; j++) d[0][j] = j * EDIT;
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      d[i][j] = Math.min(
-        d[i - 1][j] + 1,
-        d[i][j - 1] + 1,
-        d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
+      d[i][j] = Math.min(d[i - 1][j] + EDIT, d[i][j - 1] + EDIT, d[i - 1][j - 1] + pair(i - 1, j - 1));
     }
   }
   const aBad = new Array(n).fill(false);
@@ -128,7 +140,7 @@ function misses(
   let i = n;
   let j = m;
   while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) {
+    if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + pair(i - 1, j - 1)) {
       /* The same letter in both, or one written in place of another. */
       if (a[i - 1] !== b[j - 1]) {
         aBad[i - 1] = true;
@@ -136,7 +148,7 @@ function misses(
       }
       i -= 1;
       j -= 1;
-    } else if (i > 0 && d[i][j] === d[i - 1][j] + 1) {
+    } else if (i > 0 && d[i][j] === d[i - 1][j] + EDIT) {
       /* A letter they wrote that the answer has not got. */
       aBad[i - 1] = true;
       i -= 1;
@@ -148,7 +160,7 @@ function misses(
       j -= 1;
     }
   }
-  return { aBad, bBad, gaps, cost: d[n][m] };
+  return { aBad, bBad, gaps, cost: Math.floor(d[n][m] / EDIT) };
 }
 
 /**
@@ -259,7 +271,12 @@ function runsOf(
   let last = false;
   for (let i = 0; i <= s.length; i++) {
     if (gapAt.has(i)) {
-      out.push({ text: gapAt.get(i) || "", gap: true });
+      /* Whole words left out stand apart, as they do in the answer (0.891). */
+      for (const part of (gapAt.get(i) || "").split(/( )/)) {
+        const before = out[out.length - 1];
+        if (part === " " && before && !before.gap && !before.wrong) before.text += part;
+        else if (part) out.push(part === " " ? { text: part } : { text: part, gap: true });
+      }
       last = false;
     }
     if (i === s.length) break;
@@ -291,6 +308,11 @@ function runsOf(
  * goes where the missing letter stood in the answer — at the start of the
  * next word if the answer's word began with it, at the end of this one if
  * it did not — so a dropped last letter is not drawn on the next word.
+ *
+ * And with the answer's own spaces among them (0.891): words left out were
+ * drawn run together and onto the word before, "ميلوسمحت", which a learner
+ * reported. A space the learner did write stands for the first of those it
+ * can, so none is drawn twice.
  */
 function gapPlaces(
   wrote: string,
@@ -298,27 +320,32 @@ function gapPlaces(
   gaps: Map<number, number[]>,
   form: string,
   wantAt: number[],
-  letter: Letter,
 ): Map<number, string> {
   const places = new Map<number, string>();
   /* Only the letters: the learner is being shown what they left out, and a
      harakat they were not asked for would be one more thing in the slot. */
-  const lettersFor = (js: number[]) => js.map((j) => form[wantAt[j]]).join("");
-  const startsWord = (j: number) => {
-    let p = wantAt[j] - 1;
-    while (p >= 0 && !/\s/.test(form[p]) && !letter(form[p])) p -= 1;
-    return p < 0 || /\s/.test(form[p]);
-  };
+  const spaced = (from: number, to: number) => /\s/.test(form.slice(from, to));
   for (const [i, js] of gaps) {
-    const j = js[0];
+    const [j] = js;
+    const k = js[js.length - 1];
+    let text = js.map((x, n) => (n && spaced(wantAt[x - 1], wantAt[x]) ? " " : "") + form[wantAt[x]]).join("");
+    if (j > 0 && i > 0 && spaced(wantAt[j - 1], wantAt[j])) text = ` ${text}`;
+    if (k + 1 < wantAt.length && i < at.length && spaced(wantAt[k], wantAt[k + 1])) text += " ";
     if (i === 0) {
-      places.set(0, lettersFor(js));
+      places.set(0, text);
       continue;
     }
     const next = i < at.length ? at[i] : wrote.length;
     let p = at[i - 1] + 1;
     while (p < next && !/\s/.test(wrote[p])) p += 1;
-    places.set(p < next && startsWord(j) ? next : p, lettersFor(js));
+    const space = text.indexOf(" ");
+    if (p >= next || space < 0) {
+      places.set(p, text);
+      continue;
+    }
+    /* What comes before that space ends their word; the rest opens the next. */
+    if (space > 0) places.set(p, text.slice(0, space));
+    if (text.slice(space + 1)) places.set(next, text.slice(space + 1));
   }
   return places;
 }
@@ -394,7 +421,7 @@ export function spellRuns(
   let fewest = Infinity;
   for (const form of forms) {
     const want = lettersOf(form, letter);
-    const { aBad, bBad, gaps } = misses(mine.keys, want.keys);
+    const { aBad, bBad, gaps } = misses(mine.keys, want.keys, startsOf(wrote, mine.at), startsOf(form, want.at));
     const count =
       aBad.filter(Boolean).length + bBad.filter(Boolean).length;
     if (count >= fewest) continue;
@@ -403,7 +430,7 @@ export function spellRuns(
       count > 0 && !misspelt(mine.keys.length, want.keys.length, aBad)
         ? plain(wrote, form)
         : {
-            yours: runsOf(wrote, mine.at, aBad, gapPlaces(wrote, mine.at, gaps, form, want.at, letter)),
+            yours: runsOf(wrote, mine.at, aBad, gapPlaces(wrote, mine.at, gaps, form, want.at)),
             theirs: runsOf(form, want.at, bBad),
             wrong: count > 0,
           };

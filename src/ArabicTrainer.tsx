@@ -193,6 +193,7 @@ import {
   guessKind,
   kindOf,
   isListening,
+  holdsKind,
   isGrid,
   groupAttrOf,
   answerLabel,
@@ -411,6 +412,7 @@ import {
   answerGiven,
   answersOf,
   firstOfEach,
+  isGeneral,
   meaningForTurn,
   meaningsOf,
   packAnswers,
@@ -448,8 +450,9 @@ import { liftSubtypeTagsIn } from "./subtype-tags.ts";
 import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
-import type { PronounAsk, VerbWord } from "./dropped-pronoun.ts";
-import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithoutWho, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
+import type { PronounAsk } from "./dropped-pronoun.ts";
+import { asksListener, heldPersons, listenersOf, saidToLine } from "./said-to.ts";
+import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
@@ -1341,6 +1344,8 @@ let listenOffUntil = 0;
 export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
+/** Whether "can't listen right now" is on. */
+const listeningOff = (): boolean => listenOffUntil > Date.now();
 
 /* ------------------------------------------------------------------
    Where a word turns up
@@ -1609,7 +1614,7 @@ export function fillersIn(unit: Form, key: string, settings: Settings): Filler[]
     }
     out.push({
       id: card.id,
-      subId: form.id === card.id ? null : form.id,
+      subId: form.id === leadOf(card).id ? null : form.id,
       /* Only an exercise the word itself climbs: a sentence may be asked
          something its fillers are not. */
       asked: laddered(form, settings).includes(key),
@@ -2672,6 +2677,15 @@ function setEasedUnits(eased: Set<string>) {
 
 const isEased = (unit: Form): boolean => !!unit && EASED_UNITS.has(unit.id);
 
+/*
+ * What the cells of a form's own table call it: its name, or nothing for the
+ * card's own word — which goes by the card's id or, where it took the front
+ * from another word, by its own (see progressName). A number's faces are
+ * cells that wait on nothing, so its card answers to its name throughout.
+ */
+const tableNameOf = (card: Item, unit: Form, isSub: boolean): string =>
+  isSub || (card.source && (card.source as Record<string, any>).systemId) ? String(unit.id) : "";
+
 /**
  * One exercise per level, in the order they were handed in.
  *
@@ -2729,8 +2743,8 @@ export function easedUnits(items: Item[], settings: Settings): Set<string> {
        being told there is such a table. */
     for (const spec of Object.values(tablesOf(lang))) {
       if (!waitsOnWord(spec) || !hasCells(card, spec)) continue;
-      for (const { unit } of unitsOf(card)) {
-        const of = unit.id === card.id ? "" : unit.id;
+      for (const { unit, isSub } of unitsOf(card)) {
+        const of = tableNameOf(card, unit, isSub);
         const mine = cellsIn(card, spec, of);
         if (!mine.length) continue;
         const supported = availableTypes(unit, lang);
@@ -3192,9 +3206,9 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
          * and a gate that reads the answer it is in the middle of writing
          * reads whatever the last render left behind.
          */
-        for (const { unit } of unitsOf(card)) {
+        for (const { unit, isSub } of unitsOf(card)) {
           /* The card's own word owns the table its cells leave unnamed. */
-          const of = unit.id === card.id ? "" : unit.id;
+          const of = tableNameOf(card, unit, isSub);
           const mine = cellsIn(card, spec, of);
           if (!mine.length) continue;
           const known = availableTypes(unit, lang).length > 0 && levelGate(unit, lang, 2);
@@ -3750,7 +3764,7 @@ export function valueReachOf(
      * frame records having met is read off the same map.
      */
     for (const form of formsOf(it)) {
-      const ref = form.id === it.id ? it.id : form.id;
+      const ref = form.id;
       if (!ref) continue;
       if (!forms.has(ref)) forms.set(ref, clearedOf(form, drilled, it));
       if (owner.has(ref)) continue;
@@ -5097,8 +5111,11 @@ function typeAllowedNow(type: string, unit?: Form) {
      offline means the picture is on this device — the same rule the
      recordings follow below, for the same reason. */
   if (isPictured(type) && !canSeeHere(unit)) return false;
+  /* A form checked by its recording alone cannot be read and checked
+     without sound, the recordings being put away with it (0.889). */
+  if (unit && typeOf(type) === "vread" && listeningOff() && !String(unit.lat || "").trim()) return false;
   if (!isListening(type)) return true;
-  if (listenOffUntil > Date.now()) return false;
+  if (listeningOff()) return false;
   return canHearHere(unit);
 }
 
@@ -8243,7 +8260,7 @@ export function marksForAnswer({
       const lead = m.unit.id === item.id;
       marks.push({
         id: parentItem.id,
-        subId: m.unit.id === parentItem.id ? null : m.unit.id,
+        subId: m.unit.id === leadOf(parentItem).id ? null : m.unit.id,
         rating: m.right ? "good" : "again",
         correct: m.right,
         advance: !practice && (lead || stateReady(statesOf(m.unit)[exercise.type])),
@@ -8762,8 +8779,8 @@ function resolveUnit(items: Item[], ex: Question | null | undefined) {
   const parent = items.find((i) => i.id === ex.id);
   if (!parent) return null;
   if (!ex.subId) return { parent, unit: leadOf(parent), isSub: false };
-  const sb = subFormsOf(parent).find((x) => x.id === ex.subId);
-  if (sb) return { parent, unit: sb, isSub: true };
+  const sb = formsOf(parent).find((x) => x.id === ex.subId);
+  if (sb) return { parent, unit: sb, isSub: sb !== leadOf(parent) };
   /* Or a line of the conversation, which travels in the queue the same
      way a form does: the card's id and the line's. */
   const line = linesOf(parent).find((x) => x.id === ex.subId);
@@ -10926,7 +10943,10 @@ function chainOf(unit: Form): string[] {
 const AFTER_SOUND_MS = 450;
 /** Whether the recording plays by itself once the answer is checked. */
 export const playsAfter = (settings: Settings, unit: Form): boolean =>
-  settings.hearAfter !== false && listenOffUntil <= Date.now() && canHearHere(unit);
+  settings.hearAfter !== false && !listeningOff() && canHearHere(unit);
+/** The recordings an answer offers: none on "can't listen right now", so
+    there is no player to press by mistake where it can't be heard (0.889). */
+export const answerRecs = <R,>(recs: R[]): R[] => (listeningOff() ? [] : recs);
 
 /* The player itself is shared — see AudioPrompt in shared.tsx — and reads
    this device's copies of the recordings. */
@@ -12398,7 +12418,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         /* How the whole right side is said: the pronoun's reading with the
            verb's, where both are written; the verb's alone otherwise. */
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
-        const heard = audibleOf(form);
+        const heard = answerRecs(audibleOf(form));
         return (
           <li key={form.id} className="at-vrow at-vpair">
             <span className="at-vperson" data-el="verb-row-english">
@@ -16763,7 +16783,7 @@ export default function ArabicTrainer() {
     const again = exercise.reread ? new Set(exercise.reread) : null;
     return new Set(
       verbTense.places
-        .filter((p) => availableTypes(p.form, qLang).includes(type) && (!again || again.has(p.form.id)))
+        .filter((p) => availableTypes(p.form, qLang).includes(type) && typeAllowedNow(type, p.form) && (!again || again.has(p.form.id)))
         .map((p) => p.form.id),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -16790,17 +16810,15 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verbTense, spec, item && item.id]);
   const verbPlace = placeInTense(verbTense, item);
-  /* What the verb means on "who is it?", with nobody in it: the card's
-     own meaning where it has one, else the form's, with any person taken
-     off the front and the verb in its plain form — "live", not "lives",
-     which says *he*. See meaningWithoutWho. */
-  const whoMeaning =
-    spec && spec.picks === "person" && item
-      ? meaningWithoutWho(
-          String((parentItem && parentItem.forms[0] && parentItem.forms[0].id !== item.id && parentItem.forms[0].en) || "").trim() || item.en,
-          verbTense ? verbTense.places.map((p) => p.person) : [],
-        )
-      : "";
+  /* What the form means, on "who is it?" once answered: for each person it
+     could be, with the person said — "They like" (0.891, the owner's 3a). */
+  const whoMeans: string[] =
+    spec && spec.picks === "person" && item && verbTense
+      ? [...new Set(verbTense.places
+          .filter((p) => whoIsRight(verbTense, item, p.person.id, qLang))
+          .map((p) => englishSaid(p.form, qLang) || englishSaid({ ...item, col: p.person.id }, qLang))
+          .filter((en) => en.trim()))]
+      : [];
 
   /*
    * Whether the pronunciation or the meaning is beside the question.
@@ -17043,6 +17061,12 @@ export default function ArabicTrainer() {
   const namedKin = useMemo(() => {
     if (!item || !parentItem || !spec || spec.picks || hasSlots(parentItem)) return [] as Form[];
     if (!askLabel(item, parentItem, qLang) || twins.length) return [] as Form[];
+    /* On a card holding the word for a kind, which says what it wants
+       every time: any of its other words is the right word in the wrong
+       count, whatever each is in English. */
+    if (spec.promptField === "en" && spec.answerField === "ar" && holdsKind(parentItem)) {
+      return unitsOf(parentItem).map((u) => u.unit).filter((u) => u.id !== item.id && !isVerbCell(u, qLang)) as Form[];
+    }
     return twinsOf({
       unit: item,
       kin: unitsOf(parentItem).map((u) => u.unit),
@@ -17516,6 +17540,8 @@ export default function ArabicTrainer() {
       ) || ""
     );
   }, [spec, item]);
+  /* "Who is it?" says its English beside the answer already. */
+  const alsoSaid = alsoField === "en" && whoMeans.length > 0;
 
   /* What the words in this sentence's blanks are, where their English
      leaves it open — see lentTags. Said under the prompt and again beside
@@ -17525,6 +17551,9 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item, spec, qLang.id],
   );
+
+  const kindAsked = !!item && !!parentItem && !!spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" &&
+    holdsKind(parentItem) && (isGeneral(item) || item.number === "singular");
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17574,7 +17603,9 @@ export default function ArabicTrainer() {
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
-    ambiguous: tellForm,
+    /* And always on a card holding the word for a kind, whose "lemon" and
+       "lemons" differ by a letter a learner reads past (0.891). */
+    ambiguous: tellForm || kindAsked,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
     promptField: (spec && spec.promptField) || "",
@@ -17589,24 +17620,12 @@ export default function ArabicTrainer() {
    * Gathered when an answer is sent, not while it is typed. See
    * dropped-pronoun.ts, and Lang.dropsSubject for which languages may.
    */
+  const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
   const pronounAsk = (): PronounAsk | null => {
     if (!spec || !item || !parentItem || !qLang.dropsSubject) return null;
     if (spec.picks || spec.promptField !== "en" || spec.answerMode !== "ar" || spec.answerField !== "ar") return null;
     if (kindOf(parentItem, qLang) === "word") return null;
-    const words: Record<string, string[]> = {};
-    const verbs: VerbWord[] = [];
-    for (const it of items as any[]) {
-      if (!it || langIdOf(it, settings) !== qLang.id) continue;
-      if (String(it.category || "") === "pronoun" && it.person) {
-        const lead: any = leadOf(it) || it;
-        (words[String(it.person)] ||= []).push(...splitForms(String(lead.ar || "")));
-      }
-      for (const cell of cellsOf(it)) {
-        if (!isVerbCell(cell, qLang)) continue;
-        for (const ar of splitForms(String(cell.ar || ""))) verbs.push({ ar, row: rowOf(cell), col: colOf(cell) });
-      }
-    }
-    return { item, lang: qLang, words, verbs, check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
+    return { item, lang: qLang, ...heldPersons(ofLang(), qLang), check: (given, ar) => checkAnswer(given, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings) };
   };
   const withoutPronoun = (): string[] => {
     const ask = pronounAsk();
@@ -17616,7 +17635,19 @@ export default function ArabicTrainer() {
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
      line would go, whether or not that one has anything to say. */
-  const saidLines: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  const saidFilled: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  /* And a sentence written out whole, by the teacher's pick or by what it
+     says itself (0.891, the owner's 1a). */
+  const saidRead = useMemo(() => {
+    if (!item || !parentItem || !spec || spec.picks === "pair" || kindOf(parentItem, qLang) === "word" || isDialog(parentItem)) return "";
+    if (!listenersOf(qLang).length) return "";
+    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
+    const en = String(item.en || "");
+    if (!picked && !asksListener(en)) return "";
+    return saidToLine({ picked, ar: String(item.ar || ""), en, lang: qLang, ...(picked ? { words: {}, verbs: [] } : heldPersons(ofLang(), qLang)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, parentItem, spec, qLang.id]);
+  const saidLines = saidFilled.length ? saidFilled : saidRead ? [saidRead] : [];
   const saidAt = formTagsAt({
     label: "",
     ambiguous: false,
@@ -17857,8 +17888,12 @@ export default function ArabicTrainer() {
    * has not made a typo; they have failed to copy, and a second go at a
    * word that is still in front of them proves nothing.
    */
-  const typoNow = (result: { ok?: boolean }) => {
+  const typoNow = (result: { ok?: boolean; reason?: string }) => {
     if (result.ok || retried || skipped || toldAnswer) return false;
+    /* The word for the kind written for the word for one, عنب for عنبة:
+       a letter apart and no slip of a letter. It goes straight to the
+       reply that says which it was (0.891). */
+    if (result.reason === "otherForm" && holdsKind(parentItem)) return false;
     if (!spec || spec.answerMode !== "ar" || spec.answerField !== "ar") return false;
     const fold = qLang.letter;
     if (!fold) return false;
@@ -20050,16 +20085,6 @@ export default function ArabicTrainer() {
                         {pictured || formTagText}
                       </p>
                     )}
-                    {/* What the verb means, on "who is it?": a learner
-                        reported being asked who a form was about without
-                        anything saying what it meant. The verb's own
-                        meaning ("to keep"), not the form's ("I keep"),
-                        which would be the answer. */}
-                    {spec.picks === "person" && whoMeaning && englishMode !== "hidden" && (
-                      <p className="at-ctxmeaning" data-el="question-verb-meaning">
-                        {asMeaning(whoMeaning)}
-                      </p>
-                    )}
                     {/* Which card it means, where another card the learner
                         has shows the same thing — the teacher's clue, or
                         "not patience". Under the prompt, where "feminine"
@@ -20203,7 +20228,7 @@ export default function ArabicTrainer() {
                       checked ? (
                         /* The song once it is answered (0.843), not before:
                            the words are sung. */
-                        <MaybeSong card={dialog} on keyed={`${item.id}-${qi}`}>
+                        <MaybeSong card={dialog} on={!listeningOff()} keyed={`${item.id}-${qi}`}>
                           <HolesAnswer card={dialog} lang={qLang} holes={item.holes || []} given={typed} typing={spec.answerMode === "holesTyped"} />
                         </MaybeSong>
                       ) : (
@@ -20567,7 +20592,7 @@ export default function ArabicTrainer() {
                             <Scene
                               card={dialog}
                               lang={qLang}
-                              lines={linesOf(dialog)}
+                              lines={linesOf(dialog).map((l) => ({ ...l, recs: answerRecs(l.recs || []) }))}
                               numbers={Object.fromEntries(
                                 linesOf(dialog).map((l, i) => [l.id, i + 1])
                               )}
@@ -20633,6 +20658,20 @@ export default function ArabicTrainer() {
                           {formTagText}
                         </p>
                       )}
+                      {/* What the form means, on "who is it?". It stood in
+                          the question from 0.605, asked for by a learner;
+                          another read it there as a clue. The question is
+                          about who and no more, so it waits for the answer
+                          (0.891). */}
+                      {whoMeans.length > 0 && englishMode !== "hidden" && (
+                        meaningOpened ? (
+                          <p className="at-ctxmeaning" data-el="answer-verb-meaning">
+                            {whoMeans.map(asMeaning).join(" · ")}
+                          </p>
+                        ) : (
+                          <MeaningTap onOpen={() => setMeaningFor(exercise)} />
+                        )
+                      )}
                       {tagsAt.lentAnswer && (
                         <p className="at-asktag" data-el="answer-fill-tag">
                           {lentLines.join(" · ")}
@@ -20683,12 +20722,13 @@ export default function ArabicTrainer() {
                           block of Learn more, where a word learnt by
                           writing was hardly ever heard. Said at the
                           ordinary speed, after the sound the answer makes;
-                          not by itself with the setting off, on "can't
-                          listen right now", or with the clip not here. A
+                          not by itself with the setting off or with the
+                          clip not here, and not shown at all on "can't
+                          listen right now" (0.889). A
                           time is its hour and its minutes, one after the
                           other — see audibleOf. */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
-                        audibleOf(item, voiceTurn).length > 0 && (
+                        answerRecs(audibleOf(item, voiceTurn)).length > 0 && (
                         <div className="at-heardagain" data-el="answer-audio">
                           <AudioPrompt
                             key={`${exercise.id}-${qi}`}
@@ -20811,7 +20851,7 @@ export default function ArabicTrainer() {
                             still what is shown; where it names none, the
                             field neither the prompt nor the answer used
                             is the one worth having. */}
-                        {alsoField && item[alsoField] && !(alsoField === "en" && englishMode === "hidden") && (
+                        {alsoField && item[alsoField] && !alsoSaid && !(alsoField === "en" && englishMode === "hidden") && (
                           <div className="at-answeralso" data-el="also-hint">
                             <p className="at-alsolabel" data-el="also-hint-label">
                               {alsoField === "lat"

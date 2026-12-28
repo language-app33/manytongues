@@ -47,19 +47,30 @@ export function withSpeaking(
     .map((q, i) => ({ q, i }))
     .filter(({ q, i }) => lastOf.get(q.id) === i && i + 1 + SAY_GAP <= list.length && sayable(q))
     .map((x) => ({ ...x, r: random() }))
-    .sort((a, b) => a.r - b.r)
-    .slice(0, most)
-    .sort((a, b) => a.i - b.i);
-  const out = list.slice();
-  let put = 0;
-  let last = -SAY_GAP;
-  for (const { q, i } of able) {
-    /* Not on the heels of the last one said, either. */
-    const at = Math.max(i + 1 + SAY_GAP, last + SAY_GAP);
-    if (at > list.length) continue;
-    out.splice(at + put, 0, { id: q.id, subId: q.subId || null, type: SAY_KEY });
-    put += 1;
-    last = at;
+    .sort((a, b) => a.r - b.r);
+  /* Where each would be said, in order, or null where they do not all fit
+     before the session ends: not on the heels of the last one either. */
+  const placed = (picks: typeof able) => {
+    const out: { q: Question; at: number }[] = [];
+    let last = -SAY_GAP;
+    for (const { q, i } of picks.slice().sort((a, b) => a.i - b.i)) {
+      last = Math.max(i + 1 + SAY_GAP, last + SAY_GAP);
+      if (last > list.length) return null;
+      out.push({ q, at: last });
+    }
+    return out;
+  };
+  /* Taken in the order drawn, passing over one that would not fit beside
+     those already taken: two drawn near the end used to leave the session
+     a word short while an earlier one was free. */
+  let picks: typeof able = [];
+  for (const one of able) {
+    if (picks.length >= most) break;
+    if (placed(picks.concat([one]))) picks = picks.concat([one]);
   }
+  const out = list.slice();
+  (placed(picks) || []).forEach(({ q, at }, put) => {
+    out.splice(at + put, 0, { id: q.id, subId: q.subId || null, type: SAY_KEY });
+  });
   return out;
 }

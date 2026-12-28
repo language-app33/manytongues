@@ -11,12 +11,12 @@ import { installHow } from "./install-steps.ts";
 import { noteError, noteStep } from "./report-trail.ts";
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Card, Course, Module, ExerciseState, FlagKind, Form, Item, Lang, LangId, Millis, Parked } from "./types.ts";
-import { formsOf, leadOf, wordOf } from "./cards.ts";
+import { formsOf, leadOf, progressName, wordOf } from "./cards.ts";
 import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
-import { answerFields, categoryLabel, dimValues, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
+import { answerFields, askLabel, cap, categoryLabel, dimValues, holdsKind, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { holesOf, isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
-import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, slotsOf, splitSlots } from "./variables.ts";
+import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, saidToPerson, slotsOf, splitSlots } from "./variables.ts";
 import { reviewOf } from "./review.ts";
 import type { Reader, TableGroup } from "./card-facts.ts";
 import { askLine, A_SENTENCE, blanksOn, cellTitle, CLIP_KINDS, combosOf, dimsSaid, dimText, EXAMPLES_CEILING,
@@ -4574,6 +4574,9 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
      other and is drawn under the table it sits in, which is what says
      which tense and which person it is. */
   const loose = forms.filter((f) => !isTableCell(f, L) && !isTenseForm(f));
+  /* A word for a kind beside the word for one: its forms are told apart by
+     name — One, Two, Several — rather than as other forms. */
+  const ofKind = holdsKind(card);
   const titles = (card.decks || [])
     .map((id: string) => modules.find((d) => d.id === id))
     .map((d) => d && d.title)
@@ -4725,11 +4728,11 @@ export function CardReadout({ card, lang, modules, cards, reader = "teacher" }: 
             form={f}
             lang={L}
             reader={reader}
-            title={i === 0 ? "The card" : `Other form ${i}`}
+            title={i === 0 ? "The card" : (ofKind && cap(askLabel(f, card, L))) || `Other form ${i}`}
             what={
               i === 0
                 ? student ? "" : "What a student is asked, and what counts as the answer."
-                : "Another way the same thing is said. It is practiced on its own."
+                : `${ofKind ? "Another form of the word." : "Another way the same thing is said."} It is practiced on its own.`
             }
           />
           {/* The tables hanging off this form, directly under it: a card's
@@ -4805,6 +4808,7 @@ function ReadKind({ card, lang }: { card: Record<string, any>; lang: Lang }) {
       </p>
       <ReadRow label="What kind of word this is">{kind}</ReadRow>
       {isSentence(card) ? <ReadRow label="Shape">{A_SENTENCE}</ReadRow> : null}
+      {card.saidTo ? <ReadRow label="Said to">{saidToPerson(String(card.saidTo))}</ReadRow> : null}
       <ReadRow label="Name it is listed under">{name ? <Written text={name} /> : null}</ReadRow>
       <ReadRow label="Value">{worth}</ReadRow>
       <ReadRow label={lang.numeralsLabel ? `Written in ${lang.numeralsLabel}` : "Written in figures"}>
@@ -6769,8 +6773,16 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
    * can never collide with `-f2`, so a card's forms keep the ids they had
    * until the teacher next saves it.
    */
-  const formId = (name: string, i: number) =>
-    `${localIdFor(card.id)}-f${name ? `~${name}` : i}`;
+  const formId = (name: string, i: number) => {
+    /* The word another one took the front from keeps the card's own id —
+       see progressName. */
+    const kept = progressName(name, false);
+    return name && !kept ? localIdFor(card.id) : `${localIdFor(card.id)}-f${kept ? `~${kept}` : i}`;
+  };
+  const frontId = (name: string) => {
+    const own = progressName(name, true);
+    return own ? formId(own, -1) : localIdFor(card.id);
+  };
   /*
    * One form, whichever of them it is.
    *
@@ -6847,10 +6859,11 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
 
   /* The card's own word first, then its alternates — one list, and the
      card's own word answers to the card's own id, which is what every
-     question about it has always carried. */
+     question about it has always carried. Except where it took the front
+     from a word learners already had: see progressName. */
   const named = formsOf(card).map((f, i) => ({
     f,
-    id: i === 0 ? localIdFor(card.id) : formId(String(f.id || ""), i - 1),
+    id: i === 0 ? frontId(String(f.id || "")) : formId(String(f.id || ""), i - 1),
   }));
   /* And a verb's *I* typed twice, as the one *I* it is — see foldJoined.
      Named before the copy goes, so a form after it keeps the name it had;
@@ -7005,6 +7018,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     /* And which meaning it is, where the teacher wrote a clue: what a
        question puts under a prompt another card shares — see clueFor. */
     ...(card.clue ? { clue: String(card.clue) } : null),
+    /* And who a sentence is said to, where the teacher said. */
+    ...(card.saidTo ? { saidTo: String(card.saidTo) } : null),
     /* And whether its English keeps the capitals it was typed with: what
        a sentence leaves alone when the card stands in it — see keepsCase.
        No as well as yes, so the one-time tick here does not undo it. */
@@ -7542,8 +7557,8 @@ export function splitFromHeld(fresh: Item, byId: Map<string, Item>): Item {
   if (!from) return fresh;
   const had = formsOf(from);
   const name = (id: string | undefined) => String(id || "").split("-f~")[1] || "";
-  const forms = formsOf(fresh).map((f, i) => {
-    const mate = i === 0 ? had[0] : had.find((h, j) => j > 0 && name(h.id) && name(h.id) === name(f.id));
+  const forms = formsOf(fresh).map((f) => {
+    const mate = f.id === fresh.id ? had.find((h) => h.id === from.id) : had.find((h) => name(h.id) && name(h.id) === name(f.id));
     const theirs = compactStates(mate && mate.s);
     if (!Object.keys(theirs).length || Object.keys(compactStates(f.s)).length) return f;
     return { ...f, s: { ...(f.s || {}), ...theirs } };

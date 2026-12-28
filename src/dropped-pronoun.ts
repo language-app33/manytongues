@@ -57,20 +57,52 @@ const ENGLISH: Record<string, string> = {
 
 const bare = (w: string) => w.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "");
 
-/** Who the English says it is, and whether it has a verb of its own. */
-export function subjectOf(en: string): { who: string; verb: boolean } | null {
-  const text = String(en || "").toLowerCase().replace(/[’`]/g, "'").replace(/\([^)]*\)/g, " ").trim();
+/*
+ * A question's opening, up to who it is about: "Do", "Why don't", "How much
+ * bread did" (0.891). Whether the words after it hold a verb is known only
+ * where the opening is one that leaves the verb to follow; "May I have"
+ * and "Would you like" ask in English what the other language may say with
+ * no person at all.
+ */
+const AUX = "do|does|did|should|must|will|shall|have|has|had|am|is|are|was|were|can|could|would|may|might";
+const QUESTION = new RegExp(
+  `^(?:(?:what|where|when|why|how|who|whom|which|whose)(?:'s)?\\s+(?:[\\p{L}']+\\s+){0,3}?)?(${AUX})(?:n't)?\\s+(?=(?:i|you|he|she|we|they)\\b)`, "u");
+const LEAVES_VERB = new Set(["do", "does", "did", "should", "must", "will", "shall"]);
+
+/** Who the English says it is, whether it has a verb of its own, and
+    whether it says *you* are several. */
+export function subjectOf(en: string): { who: string; verb: boolean; all?: boolean } | null {
+  const whole = String(en || "").toLowerCase().replace(/[’`]/g, "'").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const asks = QUESTION.exec(whole);
+  const spoken = asks ? whole.slice(asks[0].length) : whole;
+  const several = /^(you|we|they) (?:all|guys|both)\b/.exec(spoken);
+  const text = several ? `${several[1]}${spoken.slice(several[0].length)}` : spoken;
+  if (asks) {
+    const who = /^(i|you|he|she|we|they)(?: +([\p{L}']+))?/u.exec(text);
+    if (!who || ["and", "or"].includes(who[2] || "")) return null;
+    return { who: who[1], verb: LEAVES_VERB.has(asks[1]) && !!who[2], ...(several && who[1] === "you" ? { all: true } : {}) };
+  }
   const m = /^(i|you|he|she|we|they)(?:'(m|re|s|ve|ll|d))?(?:\s+([\p{L}']+))?/u.exec(text);
   if (!m || /^(i|you|he|she|we|they)[\p{L}]/u.test(text)) return null;
   const next = m[3] || "";
   if (!m[2] && (!next || ["and", "or"].includes(next))) return null;
   const be = ["m", "re", "s"].includes(m[2] || "") || (!m[2] && ["am", "is", "are", "isn't", "aren't"].includes(next));
-  return { who: m[1], verb: !be };
+  return { who: m[1], verb: !be, ...(several && m[1] === "you" ? { all: true } : {}) };
 }
 
-/* Whether two words are one word to the language, marks and hamza aside. */
-const same = (lang: Lang, a: string, b: string) =>
-  !!lang.check(bare(a), bare(b), { tashkeel: "ignore", ignoreHamza: true }).ok;
+/** Whether two words are one word to the language, marks and hamza aside,
+    and an ending it writes two ways. */
+export const sameWord = (lang: Lang, a: string, b: string): boolean => {
+  const fold = (lang.dropsSubject && lang.dropsSubject.sameEnding) || ((w: string) => w);
+  return !!lang.check(fold(bare(a)), fold(bare(b)), { tashkeel: "ignore", ignoreHamza: true }).ok;
+};
+const same = sameWord;
+
+/** Every way each person's pronoun is written: the pack's common
+    spellings and the space's own. */
+export const pronounsOf = (lang: Lang, words: Record<string, string[]>): { person: string; ar: string }[] =>
+  [(lang.dropsSubject || { words: {} }).words, words].flatMap((said) =>
+    Object.entries(said).flatMap(([person, list]) => list.map((ar) => ({ person, ar }))));
 
 const tokensOf = (text: string, lang: Lang) => contextTokens(String(text || "").trim(), lang);
 
@@ -86,7 +118,9 @@ function personsShown(persons: string[], rest: string[], ask: PronounAsk, adding
   const rule = ask.lang.dropsSubject;
   if (!rule) return [];
   const subjects = splitForms(String((ask.item as Form).en || "")).map(subjectOf);
-  const agreed = persons.filter((p) => subjects.some((s) => !!s && s.who === ENGLISH[p]));
+  /* "You all" is several people, whatever the pronoun. */
+  const agreed = persons.filter((p) => subjects.some((s) =>
+    !!s && s.who === ENGLISH[p] && (!s.all || /^you-pl/.test(p))));
   if (!agreed.length) return [];
   for (const word of rest) {
     const cells = ask.verbs.filter((v) => same(ask.lang, word, v.ar));
