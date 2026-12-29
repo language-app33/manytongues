@@ -13064,3 +13064,11 @@ Only languages the learner studies are named (32a), though the answer also
 covers one they start later: "For Arabic and Hebrew" would puzzle somebody
 who has never opened Hebrew. It takes the place of the course's title, shown
 since 0.899 when a new course brought a question.
+
+## The English question explains itself with two sample questions (0.905)
+
+"Going between Arabic and English, like مرحبا → hello or thanks → شكرا" was
+not clear to the owner: it did not say what a learner does, and an arrow
+beside Arabic reads either way. They chose two sample questions (33b) over
+"Translating to and from English", knowing the exercises do not use exactly
+those words.

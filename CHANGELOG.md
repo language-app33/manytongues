@@ -8,6 +8,14 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.905 — 29 December 2026
+
+**The question about learning through English is easier to understand.**
+
+- It now gives two sample questions, "What does مرحبا mean?" and "How do you
+  say thanks?", in place of "Going between Arabic and English" with arrows.
+  Settings says the same.
+
 ## 0.904 — 29 December 2026
 
 **The questions about how you like to learn say which languages they are for.**

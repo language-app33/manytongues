@@ -29,7 +29,7 @@ function WayExample({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
   if (q === "notes") return <>Short notes on how to say a word, like <b>rising tone</b>.</>;
   return (
     <>
-      Going between {lang.scriptLabel} and English, like {word(one.ar)} → <b>{one.en}</b> or <b>{two.en}</b> → {word(two.ar)}.
+      Exercises like “What does {word(one.ar)} mean?” or “How do you say <b>{two.en}</b>?”
     </>
   );
 }
