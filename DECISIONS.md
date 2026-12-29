@@ -4681,6 +4681,17 @@ phrase and nowhere else. Thousands were already handled: the thousands box
 is only used after three to ten. This replaces 0.320's note that such a
 form "belongs to counting".
 
+**Until 0.892 no learner was ever asked it.** What an answer may hold was
+read off the shared list of numbers, and this one is only on Arabic's own,
+so it was put back to "does not apply" on the learner's device and counting
+fell back on the plural. Stored values are now read off the shared list and
+every pack's together. Two things follow. A device that already holds the
+cards would not have asked for them again until a teacher changed the deck,
+so it now remembers which reading made its cards (`MATERIAL_READING`) and
+asks once when that moves on. And the form is never asked on its own, so it
+can never be cleared: what has to be known before three of something is
+counted is still its ordinary plural.
+
 **Not done.** A counting question still expects one answer — the first
 spelling in each box — so a second accepted spelling of the plural or of
 this box is not accepted in a counted phrase. That was true of the plural
@@ -12818,3 +12829,269 @@ English of a request proves nothing (`LEAVES_VERB` in `dropped-pronoun.ts`).
 
 **Revisit if** teachers find themselves picking "Said to" by hand often: the
 verb is then missing from their cards, or the reading is too shy.
+
+
+## "Can't listen right now" lasts the session, and covers scenes and songs (0.893)
+
+**28 December 2026** · `listeningOff`, `withoutRecs`, `soundOff` in `src/ArabicTrainer.tsx`; `needsSound` in `src/languages.ts`
+
+The owner still saw a play button in an answer after 0.889. Run in the built
+app, three things showed one: the fifteen minutes running out mid-session,
+which also brought autoplay back; the lines of a conversation or text, left
+alone on purpose in 0.889; and the questions about a heard line of a song,
+which play the song and so were never counted as listening questions.
+
+**The session it is tapped in stays silent to its end** (`soundOff` on the
+session), and the fifteen minutes still hold for whatever is started next.
+Somebody who said they cannot listen has not changed their mind because a
+clock ran out on a question. The cost: no way back to sound inside that
+session but leaving it.
+
+**`needsSound` is its own question, not a wider `isListening`**, which also
+decides leads, speeds and turns by ear from a card's own recordings, and a
+song line has none.
+
+**This replaces** "left as they were" in the 0.889 entry for conversations
+and texts in a session. The quick round and Your songs are still opened to
+listen and keep their players.
+
+
+## The word for a kind is named even where it is heard or read (0.894)
+
+**28 December 2026** · `kindNamed` in `src/ArabicTrainer.tsx`, `spelledGrammar` in `src/languages.ts`; `tests/collective-nouns.test.mjs`
+
+A learner heard ليمون, wrote "Lemon" and reported there was no way to know
+it was plural. The rule had been that a prompt showing the word never names
+its form, since that gives part of the answer away. The owner was shown that
+cost and chose to name it here, over keeping the question bare and explaining
+the near miss afterwards. So the general word says "in general" when its
+English is to be written. The word for one does not: "just one" is its whole
+answer. "Lemon" is still a near miss.
+
+**How many is tried before the gender** when a form is named by the fewest
+things that tell it apart. ليمون beside ليمونة was "masculine", which is true
+and not what the learner had missed. Where both are needed, the gender is
+still said first.
+
+**Revisit if** learners write the singular under "in general" anyway, or take
+an untagged question to mean just one.
+
+## The person exercise grows to the room it has, and no further (0.895)
+
+The owner asked for "Put each form beside its person" to be larger, so more
+people can read it. Offered on a page as pictures of the real app: fill the
+empty space (about 30% larger), much larger with the list scrolling, or the
+tense in two parts. They chose the first (1a): all eight persons and the
+tiles stay on one ordinary phone's screen, so the tense is still seen whole.
+On a small phone the last rows are scrolled to, as Hebrew's already were.
+
+Once checked the tiles are gone and there is room to grow again; they chose
+that it stay the same size (2b), so nothing moves when Check is tapped.
+
+"See how this verb changes" went the other way: everything there is a
+quarter larger (3b), knowing that the last of eight persons then falls below
+the edge. It is read, not worked in, so scrolling costs less. A text size
+setting for the whole app was offered and put off (4a).
+
+## An asking's count is held while its question is up (0.896)
+
+`askedTurn` in `src/ArabicTrainer.tsx`; the "put away and brought back"
+check in `tests/smoke.mjs`
+
+Tiles are put in order by how many times the question has been asked, so the
+order is new each time. Putting the app away saves the answer on screen
+(0.831), which moves that count. "Fill the row" keeps what was placed by its
+position among the tiles, so they were dealt again under a checked answer
+and a right row was struck through. The count is now read once per question
+on screen, as `voiceTurn` already was. Anything new that is ordered by an
+asking's count should read it from there.
+
+## A typed question is fitted by measuring, not by a second layout (0.897)
+
+The owner's phone showed the answer box half behind the buttons with the
+keyboard up. Android shrinks the window, so the compact layout kept for a
+phone's keyboard had never applied there; and on an iPhone, where it did, it
+made everything small even with room to spare and was still too tall at 320
+pixels wide. Sliding the page up was offered too, and hides the Play button on
+a small phone.
+
+They chose fitting to the room left (1a): `typing-fit.ts` lays the question
+out, measures, and gives up the least that will do: gaps, then the line above
+the buttons, then sizes. "Can't listen right now" stays in words until then,
+and becomes an icon only when space runs out (2a). It stands where the hint
+does; no question typed after listening has a hint, so the two never meet. **If
+one is ever given a hint, this needs deciding again.**
+
+What it costs: each size under `data-fit` in index.css starts from the size
+drawn elsewhere, so the two have to be changed together. The compact layout
+(`kb-open`) stays for the report screens and for the text with holes, whose
+box comes after the whole text and places itself.
+
+## "Change the person" shows the task as two rows of the table (0.898)
+
+The owner found the instruction split in two: "Write it for another person"
+at the top, and who to write it for in small green type under the word. Eight
+rewordings and placements over two rounds were turned down, with the request
+to make the exercise easy to understand rather than better worded.
+
+A learner has just filled in this same tense in "Put each form beside its
+person", so the question is now two rows of it, one filled in and one whose
+place is the answer box (4a). Offered beside it: a pair of sentences, the
+meaning with the form as a clue, and a described situation ("say it to a
+man"). A solved example the first time, or a line of one, was offered too and
+turned down (5c): the layout is to explain itself. **If learners still ask
+what to do, the solved example is the next thing to try, not another
+wording.**
+
+They had also asked for "You (f) understand" over a plain "You understand"
+(2a). The person's name beside the form says that now, so what stands over
+the rows is the word itself: the verb card's name, or what the noun means.
+Only a verb card with no name shows the form's meaning, with its person.
+
+What it costs: the box is about 60% of its old width. Its type matches the
+form above it rather than the 40px of other boxes, and under 380 pixels wide
+the pronoun goes under the person; a nine-letter form fits at 320. The answer
+box is a grid row, so its input is still the one every typed question uses,
+and typing-fit.ts needed nothing.
+
+## Learners say how they like to learn, and are asked (0.899)
+
+`src/learn-ways.ts`, `src/learn-ways-screen.tsx`
+
+The owner wanted onboarding questions that decide how much translation and
+transliteration somebody is given. Settled over six rounds of a page:
+
+- **It is a liking, not a level.** The answers never say "beginner" or "I can
+  read already": people like or dislike a way of learning whatever they know.
+  The examples stand in the question, and no answer carries a description.
+- **Latin letters have three answers, English two.** Little English follows a
+  course's "Little translation": English goes from a step only where the card
+  has something else there. It does not hide meanings after an answer.
+- **Vietnamese is asked about its pronunciation notes instead** (20b), which
+  are not a transliteration but stand in the same places.
+- **One answer covers every language** (9a), and where learner and course
+  differ, whichever asks for less holds (10a).
+- **Skipping is an answer to the asking, not to the question**: it is kept as
+  asked, and the mix stays as it was.
+- **A form is never left with fewer than two exercises by a preference.** A
+  liking should not make a card harder to learn or impossible to finish.
+- **Nobody's progress falls** (11a), by the same reading of standing that a
+  course's switches use, on once an answer has ever been less than the most.
+  An exercise that comes back is asked again in reviews.
+- A teacher's trial ignores the teacher's own answers: it shows the course.
+
+The questions wait until the server has been heard from, so a second device
+does not ask again what the first was told.
+
+## A play button says "Loading" only when there is a wait (0.900)
+
+`AudioPrompt` said "Loading" the moment it was tapped. A clip kept on the
+phone comes back in a frame or two, so what a learner saw was a flash, and on
+the small button under an answer, which carries only an icon, a pill growing
+from 44 to 100 pixels and back for one frame. The word now waits 400ms, and
+the small button never says it: its icon pulses, so its size never changes.
+
+## The four pictures are measured to the room, not to a share of the screen (0.901)
+
+"Listen, then choose the picture" held all four pictures to a third of the
+screen's height and 240px, so a phone with half its screen empty showed them
+at 115px each, and one on its side still had them behind the buttons. The
+owner asked for them larger, still adapting, and hiding nothing.
+
+`picture-fit.ts` measures from the Play button to the bar and fills it, two
+to a row or four, whichever makes each larger. It borrows `--fit-gap` from
+typing-fit.ts to close the gaps above, but only while a picture would be
+under 160px: a laptop could gain a little that way too, and its question
+would sit differently from every other for no real benefit. They stop at
+275px, past which larger is only further apart.
+
+Answered, they shrink to the size they always did rather than to half of the
+new one: a wrong answer shows the right picture under them, and that has to
+fit too. The prompt picture of the other picture questions is unchanged; it
+shares its screen with an answer box and a keyboard.
+
+## Every recording is played at one level, and none is changed (0.902)
+
+The owner asked for recordings to play at roughly the same level, and for a
+cap so that none can be too loud. `even-loudness.ts` evens each one as it is
+played: decoded, the voice in it measured (BS.1770 weighting, over the parts
+somebody is speaking in), turned to one level, its peaks held by a limiter.
+
+- **On playing, not on saving.** It reaches every recording already made, and
+  what is stored stays the original, so the level can be changed or dropped.
+- **Everywhere a card's recording plays** (1a), teachers' screens too: they
+  hear what learners hear. Both ways to a playable address, `clipUrl` on a
+  learner's device and `serverClipUrl` on a teacher's, go through it.
+- **A quiet one goes all the way up** (2a), noise and all; there is no limit
+  short of the level. One with no voice in it is only ever turned down.
+- **The teacher is not told a recording is very quiet** (3b).
+- **Songs are left as made** (4a).
+- **It is played as a WAV file made in memory.** An iPhone ignores an audio
+  element's `volume`, and Web Audio is silenced by its ring switch, where a
+  recording is not.
+
+One a device cannot decode plays as it was made, outside the cap: the other
+choice was not to play it. The last dozen are kept in memory, so hearing one
+again costs nothing.
+
+## The learning questions look like the rest of the app (0.903)
+
+The owner found the first version unfinished: no title, and buttons under
+the text instead of at the foot. Settled on three more rounds of the page:
+the title in a screen's bar (23a, 24a), Continue alone in the foot an exercise
+has, with Skip as text above it (25b), and the answers as an exercise's
+choices (26a) with an icon each.
+
+**The icons show what the learner will see, not how they feel** (28a): Aa, the
+hint button's question mark, a letter of the language (`ownLetter`), and EN as
+teachers know it. Thumbs and emoji were turned down. "As little English as
+possible" has the language's letter too (30a), not a second EN.
+
+The owner also wanted it said that Latin letters are only a helper, since the
+question could be read as offering a course in them (27a, 29a).
+
+Settings keeps its circles and has no icons, like every other choice there.
+
+## The learning questions name their languages (0.904)
+
+Someone learning Arabic and Vietnamese was asked three questions, one about
+only their Arabic, one about only their Vietnamese and one about both, with
+nothing saying so. A line above the question names them (31a), rather than the
+question itself, which grew to three lines, or the note under the answers,
+which is read too late.
+
+Only languages the learner studies are named (32a), though the answer also
+covers one they start later: "For Arabic and Hebrew" would puzzle somebody
+who has never opened Hebrew. It takes the place of the course's title, shown
+since 0.899 when a new course brought a question.
+
+## The English question explains itself with two sample questions (0.905)
+
+"Going between Arabic and English, like مرحبا → hello or thanks → شكرا" was
+not clear to the owner: it did not say what a learner does, and an arrow
+beside Arabic reads either way. They chose two sample questions (33b) over
+"Translating to and from English", knowing the exercises do not use exactly
+those words.
+
+## The learning questions say it once (0.906)
+
+A title, a line naming the language, the question, a paragraph, the answers
+and a note in small type: the owner found it too much to scan. Everything
+worth keeping went into fewer places: the language into the question (34b,
+over the line above it from 0.904), the helper promise into the examples'
+line, the count into a session's progress bar (35b, over the title bar from
+0.903), and "change it later in Settings" beside Skip (36a). Settings keeps
+its line and its fuller explanation, since there the questions stand together
+with nothing else to explain them.
+
+Several languages are each named (38a), at the cost of a third line with
+three, rather than "all your languages": the questions before it name theirs.
+
+**Back sits beside Continue** (37b) and the phone's back does the same. The
+answers are held apart and put together at the end, so an answer changed on
+the way back leaves no trace, `moved` included. Skip puts aside the question
+on screen and those after it, whatever was tapped on them.
+
+The pronunciation notes line shows the note, then its word and what it means
+(39a). A Vietnamese example in the English line is bold; a script of its own
+already stands out.

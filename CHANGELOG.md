@@ -8,6 +8,236 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.906 — 29 December 2026
+
+**The questions about how you like to learn have much less to read.**
+
+- **Each screen is a question, one short line and the answers.** The question
+  names the language itself, as in "Do you like learning Arabic with Latin
+  letters?", so the title and the "For Arabic" line above it are gone.
+- **A progress bar shows how far along you are**, as in a practice session.
+- **You can go back to change an earlier answer**, with a Back button beside
+  Continue or your phone's own back. What you chose is still there.
+- "Skip for now, or change it later in Settings" is one line at the bottom.
+- **The Vietnamese question shows a word**: "rising tone" for sách (book), in
+  Settings too.
+
+## 0.905 — 29 December 2026
+
+**The question about learning through English is easier to understand.**
+
+- It now gives two sample questions, "What does مرحبا mean?" and "How do you
+  say thanks?", in place of "Going between Arabic and English" with arrows.
+  Settings says the same.
+
+## 0.904 — 29 December 2026
+
+**The questions about how you like to learn say which languages they are for.**
+
+- **A small line above each question names them**, such as "For Arabic" or
+  "For Arabic and Vietnamese". Only the languages you are learning are named.
+- **Settings has the same line**, under "When you practise".
+
+## 0.903 — 29 December 2026
+
+**The questions about how you like to learn have a proper screen.**
+
+- **It has a title**, "How you like to learn", in a bar at the top like the
+  app's other screens, and says "1 of 2" so you know how much is coming.
+- **Continue sits at the bottom of the screen**, as in an exercise, with
+  "Skip for now" as plain text above it.
+- **The answers look like the choices in an exercise**, each with a small
+  icon.
+- **It says that Latin letters are only a helper**: you will still mostly
+  learn in Arabic or Hebrew script. The first answer now reads "I like Latin
+  letters as a help". Settings says the same.
+
+Nothing about practice changes, and nobody is asked again.
+
+## 0.902 — 29 December 2026
+
+**Recordings all play at about the same level.**
+
+- **A recording made too loud is turned down, and a quiet one is turned up**,
+  everywhere a card's recording plays, for learners and for teachers.
+- **There is a ceiling.** A shout or a knock in the middle of a recording can
+  no longer come out much louder than the rest.
+- **The recordings themselves are not changed**, so this covers every one
+  already made.
+- A faint recording made in a noisy room comes out as loud as the others,
+  with its background noise louder too. Only recording it again fixes that.
+- Songs attached to texts still play as they were made.
+
+To check on a real phone: that a few loud and quiet recordings sound alike,
+on an iPhone above all. Checked here in computer browsers only.
+
+## 0.901 — 29 December 2026
+
+**The pictures in "Listen, then choose the picture" are much larger.**
+
+- **The four pictures now fill the room between the Play button and the
+  buttons at the foot.** On most phones each one is about half as wide
+  again as before; on a tablet or a computer, up to twice as wide or more.
+- **They adapt to the screen**, and never go under the buttons. On a short
+  screen the empty gaps above them close first, to leave them more room.
+- **With the phone on its side, all four stand in one row.** Before, two of
+  them were partly hidden behind the buttons.
+- Once you have answered they shrink as before, so the verdict and the
+  right answer fit on the screen.
+
+To check on a real phone: that the four pictures and the buttons are all in
+view without scrolling. Checked here on emulated screens only.
+
+## 0.900 — 29 December 2026
+
+**The play button no longer flashes when you tap it.**
+
+- **Tapping play under an answer goes straight to pause.** For a split
+  second the button used to say "Loading" and grow to twice its width, even
+  with the recording already on your phone.
+- **"Loading" now shows only when a recording is really slow to arrive.** On
+  the small play buttons the icon pulses instead, so they keep their size.
+
+## 0.899 — 29 December 2026
+
+**You choose how you like to learn.**
+
+- **Two short questions, each on its own screen, with examples in the
+  language you are studying.** "Do you like learning with Latin letters?"
+  for Arabic and Hebrew, "Do you like pronunciation notes?" for Vietnamese,
+  and "Do you like learning through English?" for everybody.
+- **New learners see them right after saving their sign-in key.** Everybody
+  already learning sees them once, the next time they open the app. Joining
+  a course in a language that needs a question you have not had brings that
+  one. People who only teach are not asked.
+- **"Skip for now" keeps everything as it was.** The same questions are in
+  Settings, under "When you practise", and one answer covers all your
+  languages.
+- **"Only when I'm stuck"** keeps Latin letters behind the hint: no exercise
+  is asked in them, and they no longer follow an answer. **"I prefer to learn
+  without them"** takes them out of practice altogether. A card's own page
+  still shows them.
+- **"I prefer as little English as possible"** asks exercises without English
+  wherever a card has them, such as pictures and recordings. English stays
+  where a card has nothing else, and meanings are still shown after you
+  answer.
+- **Where your answer and your course's settings differ, whichever asks for
+  less holds.** No answer lowers what you have learnt or cleared.
+
+To check on a real phone: the two screens on a small phone. Checked here on
+an emulated phone only.
+
+## 0.898 — 29 December 2026
+
+**"Write it for another person" now shows what to do instead of explaining it.**
+
+- **It is two rows of the verb's table**: one filled in, one with the box to
+  type in, each beside its person in English and in the language. It is the
+  same table as "Put each form beside its person", which comes one level
+  earlier, so it needs no explanation.
+- **The instruction is one line, "Write the missing form"**, with the verb
+  ("to understand") over the rows. The small green "Now for: you (m)" is
+  gone.
+- **The exercise on endings** ("my book", "your book") looks the same, with
+  "my" and "your (m)" beside the rows. Its instruction used to say "Now
+  for:" twice.
+- The box you type in is narrower than before, and its letters a little
+  smaller. On a narrow phone the pronoun moves under the person, to leave
+  the box more room.
+- Where a person's pronoun is not on a card yet, its corner stays empty.
+- What is asked, and how it is marked, are as before.
+
+To check on a real phone: typing a long form in the narrower box. Checked
+here on emulated phones only.
+
+## 0.897 — 29 December 2026
+
+**The answer box is no longer hidden behind the phone's keyboard.**
+
+- **A question you type an answer to now fits itself to the room above the
+  keyboard**, on Android and iPhone. The empty gaps close first, and the
+  text and buttons get smaller only when that is not enough, so everything
+  stays as large as your phone allows.
+- **"Can't listen right now" keeps its line** above the buttons while there
+  is room. On a very small phone it becomes a crossed-out speaker beside
+  "I don't know".
+- **On an iPhone the question no longer shrinks when there is room to
+  spare**, and "Can't listen right now" stays on screen while you type.
+- A very long sentence on a very small phone can still be too tall. The box
+  is then scrolled into view, and you scroll up to read the start.
+
+To check on a real phone: that the box and the buttons sit right when the
+keyboard opens and closes, above all on an iPhone. Checked here on emulated
+phones only.
+
+## 0.896 — 29 December 2026
+
+**Right answers are no longer struck through when you come back to the app.**
+
+- **"Put each form beside its person" stays as you left it.** If you checked
+  your answer, left the app and came back, the forms could be shown in the
+  wrong places and crossed out in red, even when all of them were right.
+  Only the screen was wrong: the answer was saved as you gave it.
+- **The matching grids and "Write it for another person"** are held still in
+  the same way, so nothing on them moves while you are away.
+
+## 0.895 — 29 December 2026
+
+**Larger text where a verb is laid out by person.**
+
+- **"Put each form beside its person" is larger**: the words in the language
+  by about 30%, the English by 20%, with taller places and forms to tap. All
+  eight persons and the forms still fit on one screen on an ordinary phone.
+  On a small phone, or with Hebrew's longer list, the last rows scroll into
+  view by themselves. The size stays the same once the answer is checked.
+- **"See how this verb changes" is larger too**: the English, the words and
+  the transliteration, by about a quarter. With eight persons the last one
+  is now below the edge of the screen, so scroll to see it.
+
+## 0.894 — 28 December 2026
+
+**Two changes from a learner's report about ليمون, "Lemons".**
+
+- **"In general" is now said in the question** when a word like ليمون is
+  heard or read and its English is to be written. It applies to cards set to
+  Grapes, and only to their In general word. The word for just one is not
+  named, because that would give its answer away.
+- **How many is said before the gender.** Where a noun's words differ in
+  both, the line under the answer reads "plural" or "singular", not
+  "masculine" or "feminine". Questions change the same way. Where only the
+  gender tells two words apart, it still says the gender.
+
+## 0.893 — 28 December 2026
+
+**"Can't listen right now" now covers the whole session, and every play
+button in it.**
+
+- **It lasts to the end of the session you tap it in**, and for at least
+  fifteen minutes. Before, it ran out after fifteen minutes even in the
+  middle of a session: play buttons came back under answers and recordings
+  played by themselves again.
+- **Conversations and texts lose their play buttons too**, beside each line
+  and above a text with a song, while you read them and after you answer.
+- **Questions about a line of a song are put aside** like the other
+  listening questions, and have the "Can't listen right now" button.
+- To listen again sooner, leave the session; recordings are back once the
+  fifteen minutes are up.
+
+## 0.892 — 28 December 2026
+
+**"Six days" is now ست تيام, not ست أيام.**
+
+- A few nouns, like days and months, have a special plural after three to
+  ten. Teachers could write it on the card, but it was lost on its way to
+  learners, who were taught the ordinary plural instead. Counting questions
+  now use it.
+- **For teachers:** nothing to do. Cards that already have the special
+  plural start working as they are.
+- As before, a noun is only counted this way once the learner knows its
+  ordinary plural.
+- Each learner's app fetches its courses again once, the first time it opens
+  after this update. Progress is not affected.
+
 ## 0.891 — 28 December 2026
 
 **Seven fixes from learners' reports.**

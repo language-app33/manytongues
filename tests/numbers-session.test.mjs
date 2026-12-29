@@ -34,6 +34,8 @@ Math.random = () => {
 const here = path.dirname(new URL(import.meta.url).pathname);
 const built = await buildOnce(["ArabicTrainer.tsx"]);
 const { buildSession, buildManualSession, buildWeakSession, installIndexes, resolveQuestion, tokenCards } = await import(path.join(built, "ArabicTrainer.js"));
+const { cardToItem } = await import(path.join(await buildOnce(["shared.tsx"]), "shared.js"));
+const { setsWithNouns } = await import(path.join(here, "..", "src", "numbers", "nouns.ts"));
 const { generate, isRangeSkill } = await import(path.join(here, "..", "src", "numbers", "generate.ts"));
 const { arComposer } = await import(path.join(here, "..", "src", "numbers", "ar-PS.ts"));
 const { arTimeComposer } = await import(path.join(here, "..", "src", "numbers", "ar-PS.time.ts"));
@@ -707,6 +709,51 @@ test("a counted noun is a building block too: it is counted only once cleared in
   assert.ok(counted.size > 0, "nothing was counted");
   assert.ok(!counted.has("girl"), "a noun not yet cleared was counted");
   assert.ok(counted.has("minute"), `the cleared feminine noun was never counted: ${[...counted].join(", ")}`);
+});
+
+test("a plural said only after three to ten reaches a learner, and is what three of them says", () => {
+  /* Made-up words: what is tested is which box is said, not what is in it. */
+  const f = (/** @type {string} */ ar, /** @type {string} */ en, /** @type {string} */ number, /** @type {any} */ more = {}) =>
+    ({ ar, en, lat: "", number, gender: "masculine", human: "thing", ...more });
+  const saved = {
+    id: "k", lang: "ar-PS", category: "noun",
+    forms: [
+      f("ONE", "day", "singular"),
+      f("PAIR", "two days", "dual", { id: "d" }),
+      f("MANY", "days", "plural", { id: "p" }),
+      f("AFTER", "", "counted", { id: "c", ask: false, lend: false }),
+    ],
+  };
+  /** @param {boolean} plural */
+  const cardWith = (plural) => {
+    const card = cardToItem(saved, "M", "c", "m", () => ({}));
+    const s = () => Object.fromEntries(TYPES.map((/** @type {string} */ t) => [t, solid()]));
+    return { ...card, forms: card.forms.map((/** @type {any} */ x) => ({ ...x, s: x.number === "plural" && !plural ? {} : s() })) };
+  };
+  /** Which numbers of it are asked, and how three to ten are said. @param {boolean} plural */
+  const asked = (plural) => {
+    const card = cardWith(plural);
+    const [set] = setsWithNouns([{ numbers: { ...SYS, nouns: [] }, times: null }], [card]);
+    const items = climbed(["num2fig", "rec2fig", "fig2pick"]).filter((/** @type {any} */ it) => it.range.kind === "numbers").concat([card]);
+    const said = new Map();
+    for (let i = 0; i < 40; i += 1) {
+      const turned = items.map((/** @type {any} */ it) => (isRangeSkill(it)
+        ? { ...it, forms: [{ ...it.forms[0], s: { ...it.forms[0].s, count2phrase: { ...freshState(), right: i } } }] }
+        : it));
+      installIndexes(turned, settings);
+      const got = buildSession({ items: turned, settings, inModule: (/** @type {any} */ it) => isRangeSkill(it), systems: [set] });
+      for (const ex of got.exercises) {
+        if (ex.type === "count2phrase" && ex.ask) said.set(ex.ask.value, must(renderAsk(ex.ask, arComposer, set.numbers), "said").text);
+      }
+    }
+    return said;
+  };
+  const known = asked(true);
+  const few = [...known].filter(([n]) => n >= 3 && n <= 10);
+  assert.ok(few.length > 0, "three to ten were never asked");
+  for (const [n, text] of few) assert.match(text, /AFTER$/, `${n}: ${text}`);
+  for (const [n, text] of known) if (n > 10) assert.match(text, /ONE$/, `${n}: ${text}`);
+  assert.deepEqual([...asked(false).keys()].filter((n) => n >= 3 && n <= 10), [], "it was counted before the plural was known");
 });
 
 /* ------------------------------------------------------------------

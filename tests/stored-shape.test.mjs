@@ -79,7 +79,7 @@ test("D3: the learner's settings are read by the names they were, and the retire
   }
   assert.deepEqual([...names].sort(), [
     "chartBy", "foldFinals", "hearAfter", "ignoreHamza", "keyboard", "kinds", "langsOff", "language", "niqqud", "pathReached",
-    "quickBest", "savedSessions", "sayAloud", "sounds", "tashkeel", "teachLangsOff", "theme", "tones",
+    "quickBest", "savedSessions", "sayAloud", "sounds", "tashkeel", "teachLangsOff", "theme", "tones", "ways",
   ]);
   const got = T.merge({ settings: { types: { x: 1 }, kinds: ["word"], skills: { a: 1 }, language: "ar-PS" } }).settings;
   for (const gone of ["types", "kinds", "skills"]) assert.equal(gone in got, false, `${gone} is stripped`);

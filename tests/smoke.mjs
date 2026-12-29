@@ -907,6 +907,10 @@ const writing = () =>
 const dayLater = (s) =>
   Object.fromEntries(Object.entries(s).map(([t, st]) => [t, { ...st, due: (st.due || 0) + 86400000 }]));
 
+/* The questions about how somebody likes to learn, already put to this
+   person (0.899), for every walk but the first, which meets them. */
+const WAYS_ASKED = { asked: ["latin", "notes", "english"] };
+
 /* ---- what the device held before this build: a signed-in account and a
    document from an older build carrying its own private sync key ---- */
 localStorage.setItem("arabic-account", JSON.stringify(account));
@@ -1057,6 +1061,30 @@ await sleep(1500);   // load, whoami, my-material, first sync
 w.dispatchEvent(new w.Event("focus"));
 await sleep(600);
 
+/* A learner who was here before the questions about how they like to learn
+   (0.899) meets them once, over Home, the first time they open the app. */
+const askedWays = {
+  text: (document.body.textContent || "").replace(/\s+/g, " "),
+  options: [...document.querySelectorAll("[data-el=learn-ways] .at-reply")].length,
+  shut: [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => /^Continue$/.test(b.textContent || ""))?.hasAttribute("disabled"),
+};
+/** @param {RegExp} name */
+const waysTap = async (name) => {
+  [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => name.test(b.textContent || ""))
+    ?.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  await sleep(200);
+};
+/* On to the second and back, with the first answer still chosen (0.906). */
+const waysBackFirst = [...document.querySelectorAll("[data-el=learn-ways] button")].some((b) => b.textContent === "Back");
+await waysTap(/Only when I'm stuck$/);
+await waysTap(/^Continue$/);
+const waysSecond = (document.querySelector("[data-el=learn-ways]")?.textContent || "").replace(/\s+/g, " ");
+await waysTap(/^Back$/);
+const waysAgain = {
+  title: document.querySelector("[data-el=learn-ways] h2")?.textContent || "",
+  on: document.querySelector("[data-el=learn-ways] .at-reply[aria-pressed=true]")?.textContent || "",
+};
+await waysTap(/^Skip for now$/);
 const text = document.body.textContent || "";
 /** @type {string[]} */
 const results = [];
@@ -1124,6 +1152,14 @@ const died = (err) => {
 };
 process.on("uncaughtException", died);
 process.on("unhandledRejection", died);
+
+check("somebody already learning is asked once how they like to learn, with an example and no answer chosen for them",
+  /Do you like learning Arabic with Latin letters\?/.test(askedWays.text) && /Like mar7aba or shukran/.test(askedWays.text) &&
+    /only as a help: you.ll mostly learn in Arabic script/.test(askedWays.text) && askedWays.options === 3 && askedWays.shut === true, `${askedWays.options} options: ${askedWays.text.slice(0, 160)}`);
+check("a second question can go back to the first, whose answer is still chosen",
+  !waysBackFirst && /Do you like learning Arabic through English\?/.test(waysSecond) && /2 \/ 2/.test(waysSecond) &&
+    /with Latin letters/.test(waysAgain.title) && /Only when I'm stuck/.test(waysAgain.on), JSON.stringify([waysSecond.slice(0, 120), waysAgain]));
+check("and skipping it opens Home, with the other question put away too", !document.querySelector("[data-el=learn-ways]"));
 
 /* The home screen opens on the climb — the ring and the band beside it —
    rather than on a count of what is due. */
@@ -11057,7 +11093,7 @@ const openPronounTables = async () => {
     ({ id, ar, en, lat, kind: "word", tags: ["Lesson 1"], created: 1, updated: Date.now() });
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
     version: 3, tombstones: {}, log: {},
-    settings: { language: "ar-PS" },
+    settings: { language: "ar-PS", ways: WAYS_ASKED },
     account,
     items: [
       twoWays("twoways1", "سفر / رحلة", "journey", "safar / riHla"),
@@ -11111,7 +11147,7 @@ const openPronounTables = async () => {
     ({ id, ar, en, lat, kind: "word", tags: ["Lesson 1"], created: 1, updated: Date.now(), ...(s ? { s } : null) });
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
     version: 3, tombstones: {}, log: { "2026-01-05": 4 }, /* a day of practice before today: the dumbbell is there (0.667) */
-    settings: { language: "ar-PS" },
+    settings: { language: "ar-PS", ways: WAYS_ASKED },
     account,
     items: [
       plain("weak1", "كِتاب", "book", "kitaab", { ar2en: missedTwice }),
@@ -11849,7 +11885,7 @@ const openPronounTables = async () => {
      course refresh goes through. Seeding them here would test this walk's
      idea of what a system becomes rather than the app's. */
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" },
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED },
     account, items: [],
   }));
   /* And the shared copy goes with it. Every walk above has been syncing
@@ -12005,7 +12041,7 @@ const openPronounTables = async () => {
   const turn = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, /** @type {string} */ lat, /** @type {number} */ who) =>
     ({ id, ar, en, lat, who, recs: [], clips: [], slowClips: [], uses: [], s: { dlgwhole: { ...climbedState } } });
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" },
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED },
     account,
     items: [{
       id: "scene1", kind: "dialog", tags: ["Lesson 1"], created: 1, updated: 1, lang: "ar-PS",
@@ -12102,7 +12138,7 @@ const openPronounTables = async () => {
   await sleep(200);
   const before = errors.length;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" },
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED },
     account,
     items: [{ id: "setcard", ar: "كتاب", en: "book", lat: "kitaab", kind: "word", tags: [], created: 1, updated: 1 }],
   }));
@@ -12314,7 +12350,7 @@ const openPronounTables = async () => {
   const walk = async (items) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -12509,11 +12545,11 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up */
+  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean, away?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up; the app put away and brought back with the row's verdict up */
   const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -12527,7 +12563,7 @@ const openPronounTables = async () => {
     const met = {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
-      shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
+      shift: 0, shiftRight: 0, shiftGiven: /** @type {string[]} */ ([]), shiftInRow: false, verdicts: /** @type {string[]} */ ([]), patternMore: false,
       patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       /* A single form's name under the verdict of a whole-table drill. */
@@ -12537,7 +12573,7 @@ const openPronounTables = async () => {
       /* Each reading's rows still to be uncovered, by their English. */
       readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
       /* The row's pronouns by person, and each place once it is checked. */
-      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false,
+      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false, rowBack: /** @type {number[]} */ ([]),
     };
     const btn = (/** @type {RegExp} */ re) => [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
@@ -12617,7 +12653,10 @@ const openPronounTables = async () => {
       } else if (person) {
         kind = "shift";
         met.shift += 1;
-        const label = ((person.querySelector("strong") || {}).textContent || "").trim();
+        const label = (person.textContent || "").trim();
+        const given = host.querySelector('[data-el="verb-row-given"]');
+        met.shiftGiven = [((given && given.querySelector(".at-vperson") || {}).textContent || "").trim(), prompt];
+        met.shiftInRow = !!person.closest('[data-el="answer-box"]');
         typeIn(host.querySelector('[data-el="answer-input"]'), formOf[label] || "؟");
       } else if (options.length && options.some((b) => !!personOf((b.textContent || "").trim()))) {
         /* A person on a tile is said as the meanings are, capital first. */
@@ -12658,6 +12697,15 @@ const openPronounTables = async () => {
           ((li.querySelector('[data-el="verb-fix"]') || {}).textContent || "").trim(),
           ((li.querySelector(".at-vslot s") || {}).textContent || "").trim(),
         ]);
+      }
+      if (kind === "row" && opts.away && table) {
+        for (const state of ["hidden", "visible"]) {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+          document.dispatchEvent(new w.Event("visibilitychange"));
+          await sleep(200);
+        }
+        delete (/** @type {any} */ (document)).visibilityState;
+        met.rowBack = [host.querySelectorAll(".at-vslot.right").length, host.querySelectorAll(".at-vslot.wrong").length];
       }
       if (kind === "shift" && ok) met.shiftRight += 1;
       click(btn(/^Continue$/));
@@ -12798,10 +12846,14 @@ const openPronounTables = async () => {
     rereadMarks.filter((/** @type {any} */ f) => f.col === "you-f" || f.col === "she").every((/** @type {any} */ f) => f.s.vread.right === 1 && f.s.vread.wrong === 1),
     JSON.stringify(rereadMarks.map((/** @type {any} */ f) => [f.col, f.s.vread.right, f.s.vread.wrong])));
 
-  const filling = await walk([verbCard(settled(2, ["vrow"])), ...others]);
+  const filling = await walk([verbCard(settled(2, ["vrow"])), ...others], { away: true });
   check("then the row is put back together from tiles, one a person", filling.met.row > 0 && filling.met.tiles === 6,
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
+  /* Since 0.896: putting the app away saves the answer, and the saved count
+     used to deal the tiles again under it. */
+  check("and is still all right after the app is put away and brought back",
+    JSON.stringify(filling.met.rowBack) === "[6,0]", JSON.stringify(filling.met.rowBack));
   check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
 
   check("a space with no pronouns written shows its persons in English alone", filling.met.rowPronouns.length === 6 &&
@@ -12819,6 +12871,8 @@ const openPronounTables = async () => {
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));
+  check("as two rows: a filled one with its own person, and the person asked for beside the box",
+    shifting.met.shiftInRow && formOf[shifting.met.shiftGiven[0]] === shifting.met.shiftGiven[1], JSON.stringify(shifting.met.shiftGiven));
   check("and written right it is marked right", shifting.met.shiftRight > 0, JSON.stringify(shifting.met.verdicts));
   materialQuiet = false;
   check("nothing threw while a verb's tense was practised", errors.length === before,
@@ -12859,7 +12913,7 @@ const openPronounTables = async () => {
        left behind. */
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -13090,7 +13144,7 @@ const openPronounTables = async () => {
   const walk = async (items, answer) => {
     remoteDocs.clear();
     localStorage.setItem(KEY, JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -13956,7 +14010,7 @@ const openPronounTables = async () => {
 {
   const before = errors.length;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   teachesTwo = true;
   const host = document.createElement("div");
@@ -14041,7 +14095,7 @@ const openPronounTables = async () => {
     if (k.startsWith("arabic-trainer-teaches:")) localStorage.removeItem(k);
   }
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -14102,7 +14156,7 @@ const openPronounTables = async () => {
     }]),
   );
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account,
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account,
     items: climbed.map((/** @type {any} */ it) => ({
       ...it,
       tags: ["Numbers deck"],
@@ -14223,7 +14277,7 @@ const openPronounTables = async () => {
     reps: 4, right: 4, hist: [1, 1, 1, 1], passes: 2, updated: Date.now() - 86400000,
   }]));
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account,
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account,
     items: made.map((/** @type {any} */ it) => ({
       ...it,
       tags: ["Numbers deck"],
@@ -14380,7 +14434,7 @@ const openPronounTables = async () => {
   const words = [["بيت", "house", "beet"], ["قلم", "pen", "qalam"], ["باب", "door", "baab"],
     ["شمس", "sun", "shams"], ["ولد", "boy", "walad"], ["بنت", "girl", "bint"]];
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" },
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED },
     items: words.map(([ar, en, lat], i) => ({
       id: `quiet${i}`, ar, en, lat, kind: "word", tags: ["Quiet"], created: i + 1, updated: i + 1,
     })),
@@ -14463,7 +14517,7 @@ const openPronounTables = async () => {
   const both = { ...account, org: MAIN, orgs: [MAIN, LINGUA] };
   const fresh = () => {
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, items: [],
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, items: [],
     }));
     localStorage.removeItem("arabic-trainer:space-filter");
   };
@@ -14666,7 +14720,7 @@ const openPronounTables = async () => {
     forms: [{ id: "kparked00001-f", ar: "شمس", en: "sun", lat: "shams", s: {} }],
   };
   localStorage.setItem("arabic-account", JSON.stringify(account));
-  localStorage.setItem(MAIN_DOC, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, items: [mine] }));
+  localStorage.setItem(MAIN_DOC, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, items: [mine] }));
   localStorage.removeItem(PARKED);
   remoteDocs.clear();
   whoamiAs = null;
@@ -14864,7 +14918,7 @@ const openPronounTables = async () => {
 
   /* 3. The same, and switching. */
   localStorage.setItem("arabic-account", JSON.stringify(account));
-  localStorage.setItem(MAIN_DOC, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, items: [mine] }));
+  localStorage.setItem(MAIN_DOC, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, items: [mine] }));
   localStorage.removeItem(PARKED);
   {
     const app = await open(`/#key=${lina.key}`);
@@ -15045,7 +15099,7 @@ const openPronounTables = async () => {
   const walk = async (items) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -15208,7 +15262,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   const KEY = "arabic-trainer:arabic-trainer-v3";
   const mount = async () => {
-    localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [] }));
+    localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [] }));
     localStorage.removeItem("arabic-trainer:material");
     /* This account teaches too, and a teacher opens into Teaching; asked
        for Learning, as the space's own Learn button asks. */
@@ -15293,7 +15347,7 @@ const openPronounTables = async () => {
   const asked = new Set([card.id, phrase.id].flatMap((id) => [id, `srv${id}`]));
   /** Opens the app at an address, as a fresh page would; signed in as Lina or nobody. */
   const open = async (/** @type {string} */ address, /** @type {boolean} */ signedIn) => {
-    localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, items: [] }));
+    localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, items: [] }));
     localStorage.removeItem("arabic-trainer:material");
     for (const k of Object.keys(localStorage)) if (/teaches/.test(k)) localStorage.removeItem(k);
     if (signedIn) localStorage.setItem("arabic-account", JSON.stringify(lina));
@@ -15419,7 +15473,7 @@ const openPronounTables = async () => {
 {
   const before = errors.length;
   const KEY = "arabic-trainer:arabic-trainer-v3";
-  localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [] }));
+  localStorage.setItem(KEY, JSON.stringify({ version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [] }));
   localStorage.removeItem("arabic-trainer:material");
   window.history.replaceState(null, "", `${window.location.pathname}?open=learn`);
   studentSets = true;
@@ -15485,7 +15539,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   const openCourse = async () => {
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -15564,7 +15618,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   const openHome = async () => {
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -15677,7 +15731,7 @@ const openPronounTables = async () => {
 {
   const before = errors.length;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   teachesTwo = false;
   withPath = true;
@@ -16328,7 +16382,7 @@ const openPronounTables = async () => {
   const openTeaching = async (personal) => {
     teacherPersonal = personal;
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+      version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -16372,7 +16426,7 @@ const openPronounTables = async () => {
   const offOrg = { id: "main", slug: "main", name: "Main", logo: "", colour: "", sets: false };
   whoamiAs = { ...account, org: offOrg };
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account: { ...account, org: offOrg }, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account: { ...account, org: offOrg }, items: [],
   }));
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -16423,7 +16477,7 @@ const openPronounTables = async () => {
   const onOrg = { id: "main", slug: "main", name: "Main", logo: "", colour: "", sets: true };
   whoamiAs = { ...account, org: onOrg };
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account: { ...account, org: onOrg }, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account: { ...account, org: onOrg }, items: [],
   }));
   teacherSets = true;
   const host = document.createElement("div");
@@ -16754,7 +16808,7 @@ const openPronounTables = async () => {
   const before = errors.length;
   teacherQuiet = true;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -16842,7 +16896,7 @@ const openPronounTables = async () => {
   ];
   qualityTeacher = true;
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -17057,7 +17111,7 @@ const openPronounTables = async () => {
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
   });
   localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS" }, account, items: [],
+    version: 3, tombstones: {}, log: {}, settings: { language: "ar-PS", ways: WAYS_ASKED }, account, items: [],
   }));
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -17256,7 +17310,7 @@ const openPronounTables = async () => {
   const walk = async (items) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
-      version: 3, tombstones: {}, log: {}, settings: { language: "he-IL" }, account, items,
+      version: 3, tombstones: {}, log: {}, settings: { language: "he-IL", ways: WAYS_ASKED }, account, items,
     }));
     const host = document.createElement("div");
     document.body.appendChild(host);

@@ -685,6 +685,16 @@ export interface Lang {
   scale?: number;
   leading?: number;
   sample: LangSample[];
+  /** Hello and thanks, for the questions about how somebody likes to
+      learn — see learn-ways.ts. No `lat` where the language is written in
+      Latin letters already. */
+  waySamples: [LangSample, LangSample];
+  /** For a language asked about its pronunciation notes instead of Latin
+      letters: a word, and in `lat` the note it would have (0.906). */
+  noteSample?: LangSample;
+  /** A letter that stands for the language itself: the picture on those
+      questions' "without" answers (0.903). */
+  ownLetter: string;
   translitLabel: string;
   /** An example for the empty box, where the label alone is no help. */
   translitExample?: string;

@@ -7,6 +7,8 @@ import type {
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
+import { useTypingFit } from "./typing-fit.ts";
+import { usePictureFit } from "./picture-fit.ts";
 import { say } from "./wording.ts";
 import {
   APP_COMMIT,
@@ -193,6 +195,7 @@ import {
   guessKind,
   kindOf,
   isListening,
+  needsSound,
   holdsKind,
   isGrid,
   groupAttrOf,
@@ -428,6 +431,7 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
+import { evenBlob } from "./even-loudness.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { QUICK_WORDS, quickPool } from "./quick-round.ts";
 import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
@@ -437,7 +441,10 @@ import type { ChartBy, SavedCounts } from "./saved-history.ts";
 import { PracticeDaysScreen } from "./practice-days-screen.tsx";
 import { forgetReminderHere, keepReminder } from "./reminder.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
-import { allowedTypes, englishShown, readPractice } from "./course-practice.ts";
+import { allowedTypes, englishShown, readPractice, usesEnglish } from "./course-practice.ts";
+import { LATIN_TYPES, NO_WAYS, questionsFor, questionsLeft, readWays, saidWay, waysAllow } from "./learn-ways.ts";
+import type { SaidWay, Ways } from "./learn-ways.ts";
+import { WaysScreen, WaysSettings } from "./learn-ways-screen.tsx";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { KEPT_PREFIX as ADD_CARDS_PREFIX } from "./add-cards.ts";
@@ -1344,7 +1351,8 @@ let listenOffUntil = 0;
 export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
-/** Whether "can't listen right now" is on. */
+/** Whether "can't listen right now" is on: for its quarter of an hour, and
+    to the end of the session it was tapped in (0.893). */
 const listeningOff = (): boolean => listenOffUntil > Date.now();
 
 /* ------------------------------------------------------------------
@@ -3801,6 +3809,7 @@ export function installIndexes(
   /* The courses' switches first: everything below reads what a form can be
      asked, and this changes it — see setPracticeIndex. */
   setPracticeIndex(practiceIndexOf(path.courses || [], path.decks || []));
+  setLearnWays(readWays(settings.ways));
   /* And the personal sets, which change it too. */
   setSetIndex(setIndexOf(items, path.decks || [], sets));
   setContextIndex(contextIndexOf(items, settings));
@@ -5102,6 +5111,8 @@ function filledPhrase(context: any, lang: Lang): { before: string; word: string;
  * exercises are paused: not asked, not counted as missing, and back the
  * moment there is a connection or the recordings have been downloaded.
  */
+const langNamed = (unit: Form): Lang => LANGUAGES[String(unit.lang || "")] || activeLang();
+
 function typeAllowedNow(type: string, unit?: Form) {
   /* A tense held as a skill can be asked this now where one of its persons
      can: the question goes to that person. */
@@ -5113,9 +5124,9 @@ function typeAllowedNow(type: string, unit?: Form) {
   if (isPictured(type) && !canSeeHere(unit)) return false;
   /* A form checked by its recording alone cannot be read and checked
      without sound, the recordings being put away with it (0.889). */
-  if (unit && typeOf(type) === "vread" && listeningOff() && !String(unit.lat || "").trim()) return false;
+  if (unit && typeOf(type) === "vread" && listeningOff() && !(saidIn(langNamed(unit)) !== "none" && String(unit.lat || "").trim())) return false;
+  if (listeningOff() && needsSound(type)) return false;
   if (!isListening(type)) return true;
-  if (listeningOff()) return false;
   return canHearHere(unit);
 }
 
@@ -5475,7 +5486,7 @@ export function requeueUnaskable(
     /* And nothing standing the word in a sentence from another deck, in a
        session kept to the numbers. */
     const options = open.filter(
-      (t) => !isListening(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
+      (t) => !needsSound(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
     );
     if (!options.length) {
       standIn();
@@ -5838,7 +5849,7 @@ function availableTypes(
   const setAt = setEntryOfUnit(it);
   if (setAt !== undefined) {
     const raw = setTypes(setAt);
-    const allowed = allowedTypes(practicesOf(it), raw);
+    const allowed = learnerTypes(it, allowedTypes(practicesOf(it), raw), lang);
     if (own) TYPE_CACHE.set(it, { lang: lang.id, types: allowed, raw });
     return allowed;
   }
@@ -5877,8 +5888,9 @@ function availableTypes(
       && !(WORD_LEFT.has(it.id) && onlyAboutWord(EX[t]))
   );
   /* And of those, the ones the courses the card came through allow — see
-     course-practice.ts. The one place that is decided (0.627). */
-  const allowed = allowedTypes(practicesOf(it), types);
+     course-practice.ts. The one place that is decided (0.627). Then the
+     ones the learner's own answers leave — see learn-ways.ts (0.899). */
+  const allowed = learnerTypes(it, allowedTypes(practicesOf(it), types), lang);
   if (own) TYPE_CACHE.set(it, { lang: lang.id, types: allowed, raw: types });
   return allowed;
 }
@@ -5936,6 +5948,34 @@ export function practiceIndexOf(
   for (const [id, list] of by) if (!list.some(Boolean)) by.delete(id);
   return by.size ? by : PRACTICE.size ? new Map() : PRACTICE;
 }
+
+/* ------------------------------------------------------------------
+   How the learner likes to learn (0.899)
+
+   Their answers about Latin letters, pronunciation notes and English, held
+   here for the reason the courses' switches are, and applied after them:
+   whichever asks for less holds. A teacher's trial is run without them.
+   ------------------------------------------------------------------ */
+
+let WAYS: Ways = NO_WAYS;
+
+export function setLearnWays(next: Ways) {
+  if (next === WAYS) return;
+  WAYS = next;
+  forgetTypes();
+}
+
+/* Whether this language's pronunciations are shown in the open, behind a
+   tap, or not at all. */
+const saidIn = (lang: Lang): SaidWay => saidWay(WAYS, lang);
+
+const learnerTypes = (it: Form, types: string[], lang: Lang): string[] => {
+  if (WAYS === NO_WAYS) return types;
+  /* Reading a form and checking it needs its recording, once its
+     transliteration is not to be shown. */
+  const can = saidIn(lang) === "none" && !audibleOf(it).length ? types.filter((t) => t !== "vread") : types;
+  return waysAllow(WAYS, can, lang);
+};
 
 /* The card a form is on, by the form's id: a card's own word answers to
    the card's id, and every other form, line and tense is named after it. */
@@ -6044,11 +6084,18 @@ function standingKeys(it: Form, settings: Settings): string[] {
     return isAsked(it) ? skillStanding(it, langOf(settingsFor(settings, it))) : [];
   }
   const keys = laddered(it, settings);
-  if (!practicesOf(it).some(Boolean) || !keys.length) return keys;
+  if (!(WAYS.moved || practicesOf(it).some(Boolean)) || !keys.length) return keys;
   const st = statesOf(it);
   const all = supportedRaw(it, langOf(settingsFor(settings, it))).flatMap((t) => keysFor(it, t));
   const shown = all.some((k) => ((st[k] && st[k].passes) || 0) > 0);
-  if (!shown) return keys;
+  if (!shown) {
+    /* A learner's change of mind brings back exercises the form never met.
+       One that is cleared without them stays so (0.899). */
+    const met = WAYS.moved
+      ? keys.filter((k) => ((st[k] && st[k].reps) || 0) > 0 || !(LATIN_TYPES.includes(typeOf(k)) || usesEnglish(typeOf(k))))
+      : keys;
+    return met.length && met.length < keys.length && cleared(met, (k) => st[k]) ? met : keys;
+  }
   const counted = keys.filter((k) => {
     const s = st[k];
     if (s && solid(s)) return true;
@@ -6601,6 +6648,9 @@ interface Session {
      so the session keeps its length. Never listening, so the reasons that
      take a question away do not take its stand-in too. See backupsFor. */
   backups?: Question[];
+  /** "Can't listen right now" was tapped in it: no sound to its end, however
+      long that is (0.893). */
+  soundOff?: boolean;
   /* Answers got wrong so far. Each one put its question back at the end of
      the queue, so the count at the top takes them off both sides: a miss
      is a question not yet answered, not a question more. */
@@ -6708,9 +6758,15 @@ const KNOWN_ASKINGS: WeakMap<object, Map<string, Asking[]>> = new WeakMap();
 
 /* The form of a card a word of a number was said in — the face it wore,
    or for a counted noun the form whose words it was — falling back to the
-   card's own word. The same reading tokenCards makes for the credit. */
+   card's own word. The same reading tokenCards makes for the credit, but
+   for the plural after three to ten: nobody is asked it on its own, so it
+   can never be cleared, and what has to be known first is the plural. */
 function formOfToken(card: Item, t: Token): Form {
-  if (t.noun) return formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+  if (t.noun) {
+    const said = formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+    if (said.number !== "counted" || isAsked(said)) return said;
+    return formsOf(card).find((f) => f.number === "plural" && (!said.gender || !f.gender || f.gender === said.gender)) || said;
+  }
   const face = t.formKey ? formsOf(card).find((f) => f.id === `${card.id}-f~${t.formKey}`) : null;
   return face || leadOf(card);
 }
@@ -7744,7 +7800,7 @@ function backupsFor(
       if (unit.countedAt) continue;
       const own = typesOf(unit);
       const type = pickableTypes(unit, settings).find(
-        (t) => own.includes(t) && !isListening(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
+        (t) => own.includes(t) && !needsSound(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
       );
       if (!type) continue;
       /* A tense held as a skill is asked of a person, whose phrase it is. */
@@ -7927,7 +7983,7 @@ function gridOthers(type: string, u: Form): string[] {
    from the decks being practised is one the learner has to read to rule
    out, and one from another topic is not. They come first, the most alike
    first among them, and the rest after. */
-export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean) {
+export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean, turn?: number) {
   /* The grid of recordings: a play button for each word, and the words
      themselves down the other side where the meanings would be. Its
      spare tiles are words, so they need no recording; every word asked
@@ -7972,7 +8028,8 @@ export function gridFor(item: Form, exercise: Question, asking: Item[], settings
   const pool = wordPool(companyOf(asking, exercise), settings, qLang.id, item)
     .filter(fits)
     .map((u) => oneOf(u, exercise.type));
-  const reps = (statesOf(item)[exercise.type] || {}).reps || 0;
+  /* The screen holds this still while the grid is up — see askedTurn. */
+  const reps = turn ?? ((statesOf(item)[exercise.type] || {}).reps || 0);
   const likeness = (u: Form) => Math.max(...answers.map((a) => wordLikeness(a.ar, u.ar, qLang)));
   const ranked = [...pool].sort((x, y) => (near ? Number(near(y)) - Number(near(x)) : 0) || likeness(y) - likeness(x));
   /* A question dealt no mates — a teacher trying the exercise on one
@@ -9926,10 +9983,11 @@ async function clipBlobFrom(id: string, slow = false, quiet = false) {
 
 /* A playable URL. Made for one player and handed back to it; the player
    revokes it when it is done. Keeping one alive per clip for the life of
-   the app kept every recording in memory once it had been touched. */
+   the app kept every recording in memory once it had been touched. Every
+   recording comes out at one level (even-loudness.ts, 0.902). */
 async function clipUrl(id: string) {
   const blob = await clipBlob(id);
-  return blob ? URL.createObjectURL(blob) : null;
+  return blob ? URL.createObjectURL(await evenBlob(id, blob)) : null;
 }
 
 /* A text's song, the same way (0.843): fetched on the first press of play,
@@ -10766,7 +10824,7 @@ function NewWordSheet({ card, lang, english, costs, onClose }: {
     >
       <div className="at-newwordbody" data-el="word-new-sheet">
         <Arabic text={word} kind="word" lang={lang} name="word-new-ar" />
-        {lead.lat ? <p className="at-latin" data-el="word-new-lat">{String(lead.lat)}</p> : null}
+        {lead.lat && saidIn(lang) !== "none" ? <p className="at-latin" data-el="word-new-lat">{String(lead.lat)}</p> : null}
         {en ? <p className="at-newworden" data-el="word-new-en">{asMeaning(en)}</p> : null}
         {note ? <p className="at-hint" data-el="word-new-note">{note}</p> : null}
         {picture ? <CardPicture hash={picture} alt={en || word} className="at-newwordpic" /> : null}
@@ -10944,6 +11002,10 @@ const AFTER_SOUND_MS = 450;
 /** Whether the recording plays by itself once the answer is checked. */
 export const playsAfter = (settings: Settings, unit: Form): boolean =>
   settings.hearAfter !== false && !listeningOff() && canHearHere(unit);
+/** A scene's lines as a session shows them, their recordings put away with
+    the rest on "can't listen right now" (0.893). */
+export const withoutRecs = <L extends { recs?: any[] }>(lines: L[]): L[] =>
+  listeningOff() ? lines.map((l) => ({ ...l, recs: [] })) : lines;
 /** The recordings an answer offers: none on "can't listen right now", so
     there is no player to press by mistake where it can't be heard (0.889). */
 export const answerRecs = <R,>(recs: R[]): R[] => (listeningOff() ? [] : recs);
@@ -11041,7 +11103,7 @@ const STAGE_SHUT = 0;
 const STAGE_SAID = 1;
 const STAGE_MEANT = 2;
 
-function Scene({ card, lines, lang, blankId = null, meanings = false, said = false, numbers, stages = null, onStage = null }: {
+function Scene({ card, lines: given, lang, blankId = null, meanings = false, said = false, numbers, stages = null, onStage = null }: {
   card: any;
   lines: any[];
   lang: Lang;
@@ -11061,6 +11123,8 @@ function Scene({ card, lines, lang, blankId = null, meanings = false, said = fal
   stages?: Map<string, number> | null;
   onStage?: ((ids: string[], stage: number) => void) | null;
 }) {
+  /* Without how anything is said, for somebody who learns without it. */
+  const lines = saidIn(lang) === "none" ? given.map((l) => (l.lat ? { ...l, lat: "" } : l)) : given;
   const marks = useContext(MarksShown);
   const sung = useContext(SongLines);
   const litRef = useRef<HTMLDivElement | null>(null);
@@ -11750,7 +11814,7 @@ function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Set
     .map((l) => takeTurns(recsHere(l.recs || []), l.voices, voiceTurnOf(l))[0])
     .filter(Boolean);
   const english = englishModeFor(card.id) !== "hidden" && lines.some((l) => l.en);
-  const said = lines.some((l) => l.lat);
+  const said = saidIn(lang) !== "none" && lines.some((l) => l.lat);
   const what = isText(card) ? "the text" : "a line";
   /* A text is one paragraph, so its recordings are the one player above it;
      a conversation keeps each line's beside the line. */
@@ -12345,7 +12409,8 @@ interface VerbAt {
 const NO_VERB_AT: VerbAt = { revealed: [], read: {}, placed: {}, at: "" };
 /* Whether a form has a way it is said to check a reading against: its
    transliteration or its recording (0.661). */
-const saysHow = (form: Form): boolean => !!String(form.lat || "").trim() || audibleOf(form).length > 0;
+const saysHow = (form: Form, lang: Lang): boolean =>
+  (saidIn(lang) !== "none" && !!String(form.lat || "").trim()) || audibleOf(form).length > 0;
 /* No words lent their marks — one array, so the view of them stays put. */
 const NO_KEYS: string[] = [];
 
@@ -12410,11 +12475,11 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
   return (
     <ol className="at-vtense" data-el="verb-tense" aria-label={tense.tense.label || "The tense"}>
       {tense.places.map(({ person, form }, at) => {
-        const asked = !!reading && reading.asked.has(form.id) && saysHow(form);
+        const asked = !!reading && reading.asked.has(form.id) && saysHow(form, lang);
         const shown = !reading || !asked || checked || reading.revealed.has(form.id);
         const mark = reading ? reading.marks[form.id] : undefined;
         const pronoun = (pronouns && pronouns[person.id]) || null;
-        const formLat = String(form.lat || "").trim();
+        const formLat = (reading ? saidIn(lang) !== "none" : saidIn(lang) === "lot") ? String(form.lat || "").trim() : "";
         /* How the whole right side is said: the pronoun's reading with the
            verb's, where both are written; the verb's alone otherwise. */
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
@@ -12469,7 +12534,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
                 </span>
               ) : null}
             </span>
-            {reading && reading.again && !asked && saysHow(form) && (
+            {reading && reading.again && !asked && saysHow(form, lang) && (
               <span className="at-vreadbefore" data-el="verb-read-before">
                 Read right last time
               </span>
@@ -12525,6 +12590,28 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
  * table is longer than the room above them, the place a tile goes to next
  * is brought into it.
  */
+/* A person's pronoun in the language. Where two persons say one pronoun —
+   Hebrew's "I (m)" and "I (f)" — only the first has a card for it, and it
+   is the second's too. */
+const pronounFor = (pronouns: Record<string, { ar: string; lat: string }>, person: Tense["places"][number]["person"]) =>
+  pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+
+/* The pronoun at the end of a person's row, on the exercises that lay a
+   tense out as places to fill. */
+function RowPronoun({ pronoun, lang }: { pronoun?: { ar: string }; lang: Lang }) {
+  return (
+    <span
+      className="at-vpronoun"
+      data-el="verb-row-pronoun"
+      lang={lang.id}
+      dir={lang.direction}
+      style={{ fontFamily: lang.fontStack, direction: lang.direction }}
+    >
+      {pronoun ? pronoun.ar : ""}
+    </span>
+  );
+}
+
 function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, checked }: {
   tense: Tense;
   lang: Lang;
@@ -12553,10 +12640,7 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
     const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
   }, [at, checked]);
-  /* Where two persons say one pronoun — Hebrew's "I (m)" and "I (f)" — only
-     the first has a card for it, and it is the second's too. */
-  const pronounOf = (person: Tense["places"][number]["person"]) =>
-    pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+  const pronounOf = (person: Tense["places"][number]["person"]) => pronounFor(pronouns, person);
   const paired = tense.places.some((p) => pronounOf(p.person));
   return (
     <div className="at-vfill">
@@ -12602,11 +12686,7 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
                   )}
                 </span>
               </button>
-              {paired && (
-                <span className="at-vpronoun" data-el="verb-row-pronoun" lang={lang.id} dir={lang.direction} style={script}>
-                  {pronoun ? pronoun.ar : ""}
-                </span>
-              )}
+              {paired && <RowPronoun pronoun={pronoun} lang={lang} />}
             </li>
           );
         })}
@@ -12653,10 +12733,13 @@ function PictureChoices({ options, value, onChange, disabled, turn = 0 }: {
       them each time (0.631). Which card a tile is stays its first. */
   turn?: number;
 }) {
+  /* As large as the screen has room for: picture-fit.ts. */
+  const grid = useRef<HTMLDivElement>(null);
+  usePictureFit(grid, !!disabled, options.map((o) => String((o && o.id) || "")).join(" "));
   return (
-    /* Answered, the tiles shrink to half, as the prompt picture does, so
-       the verdict fits on the screen without scrolling. */
-    <div className={`at-picchoices${disabled ? " settled" : ""}`} data-el="answer-choices">
+    /* Answered, the tiles shrink, as the prompt picture does, so the
+       verdict fits on the screen without scrolling. */
+    <div ref={grid} className={`at-picchoices${disabled ? " settled" : ""}`} data-el="answer-choices">
       {options.map((option, i) => {
         const hash = String((option && Array.isArray(option.images) && option.images[0]) || "");
         const count = option && Array.isArray(option.images) ? option.images.length : 0;
@@ -13113,6 +13196,18 @@ function forgetTeaches() {
  */
 const MATERIAL_KEY = "arabic-trainer:material" + TRIAL;
 
+/*
+ * Which reading of a teacher's card the cards on this device were made by.
+ *
+ * Raise it when cardToItem starts keeping something it used to drop. The
+ * server answers "nothing has changed" to a version it knows, so a device
+ * would otherwise go on holding the old reading until its teacher next
+ * touched a deck. A device on another number asks for everything once.
+ *
+ * 2: the plural after three to ten (0.892).
+ */
+const MATERIAL_READING = 2;
+
 interface HeldMaterial {
   courses: Course[];
   decks: Module[];
@@ -13145,7 +13240,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
       decks: Array.isArray(held.decks) ? held.decks : [],
       systems: Array.isArray(held.systems) ? held.systems : [],
       columns: columnsFrom(held.columns),
-      version: String(held.version || ""),
+      version: held.reading === MATERIAL_READING ? String(held.version || "") : "",
       at: Number(held.at) || 0,
     };
   } catch (e) {
@@ -13160,7 +13255,7 @@ function saveMaterial(
   try {
     localStorage.setItem(
       MATERIAL_KEY,
-      JSON.stringify({ handle, ...held, at: Date.now() }),
+      JSON.stringify({ handle, ...held, reading: MATERIAL_READING, at: Date.now() }),
     );
   } catch (e) {
     /* Private browsing, or no room. The app behaves as it did before this
@@ -13278,6 +13373,13 @@ export default function ArabicTrainer() {
   /* The sheet Home's Join a course opens (0.645), rather than the whole
      Courses screen: the one thing that button is for. */
   const [joinOpen, setJoinOpen] = useState(false);
+  /* Signed in a moment ago, and the account's own things still on the way. */
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (!settling) return undefined;
+    const t = setTimeout(() => setSettling(false), 4000);
+    return () => clearTimeout(t);
+  }, [settling]);
 
   /* The deck filter. Nothing sets it any more — the control that used
      to toggle it was removed, and this was left reading as though it
@@ -13650,7 +13752,7 @@ export default function ArabicTrainer() {
   /* Pushed into the module flag here and not further down beside setSounds:
      the memos that decide what is drillable run below this line and go
      through enabledTypes, so the flag has to be true before they do. */
-  setListenOffUntil(listenOff);
+  setListenOffUntil(session && session.soundOff ? Infinity : listenOff);
   /* Whether there is a connection, as a piece of state so that everything
      showing it re-renders when it changes. */
   const offline = useOffline();
@@ -14393,8 +14495,8 @@ export default function ArabicTrainer() {
   useEffect(() => {
     if (!ready || !account || !account.key) {
       if (ready && !account) {
-        saveSyncConfig({ ...loadSyncConfig(), token: "" });
-        setSyncCfg((c) => ({ ...c, token: "" }));
+        saveSyncConfig({ ...loadSyncConfig(), token: "", lastSync: 0 });
+        setSyncCfg((c) => ({ ...c, token: "", lastSync: 0 }));
       }
       return;
     }
@@ -14797,8 +14899,8 @@ export default function ArabicTrainer() {
     }
     owed.current = false;
     setPending(NO_PENDING);
-    saveSyncConfig({ ...loadSyncConfig(), token: "" });
-    setSyncCfg((c) => ({ ...c, token: "" }));
+    saveSyncConfig({ ...loadSyncConfig(), token: "", lastSync: 0 });
+    setSyncCfg((c) => ({ ...c, token: "", lastSync: 0 }));
     materialVersion.current = "";
     fromSync.current = true;
     commit({ ...EMPTY });
@@ -15029,6 +15131,10 @@ export default function ArabicTrainer() {
     return previewPractice && previewPractice.size ? new Map([...base, ...previewPractice]) : base;
   }, [myCourses, courseModules, previewPractice]);
   setPracticeIndex(practiceIndex);
+  /* And how the learner likes to learn, on top (0.899) — not in a teacher's
+     trial, which shows what the course asks. */
+  const ways = useMemo(() => readWays(settings.ways), [settings.ways]);
+  setLearnWays(session && session.trial ? NO_WAYS : ways);
 
   /* And the same for where each word turns up. Rebuilt only when the cards
      change: it walks every phrase against every word it claims to teach,
@@ -15761,6 +15867,7 @@ export default function ArabicTrainer() {
     back?: any;
   }): boolean {
     if (!material.length) return false;
+    setLearnWays(NO_WAYS);
     const switches = practice ? new Map(material.map((it) => [it.id, [practice] as (CoursePractice | null)[]])) : null;
     /* In force now, for the build below, as well as from the next drawing on. */
     if (switches) setPracticeIndex(new Map([...practiceIndex, ...switches]));
@@ -15768,6 +15875,7 @@ export default function ArabicTrainer() {
       items: material, settings, ids: material.map((it) => it.id), mode: "regular", count: TRY_AS_STUDENT, systems,
     });
     if (!built.exercises.length) {
+      setLearnWays(ways);
       if (switches) setPracticeIndex(practiceIndex);
       flash("These cards don't have enough to practise yet");
       return false;
@@ -16709,6 +16817,16 @@ export default function ArabicTrainer() {
      the count, and must not start another voice. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const voiceTurn = useMemo(() => (item ? voiceTurnOf(item) : 0), [exercise, qi, item && item.id]);
+  /* And how many times it has been asked, which is what tiles are put in
+     order by. Held the same way and for the same reason: the tiles of "Fill
+     the row" are kept by their place in that order, so a count that moved
+     under an answer already up dealt them again, and struck through a row
+     the learner had put right (0.896). */
+  const askedTurn = useMemo(
+    () => (item && exercise ? (statesOf(item)[exercise.type] || {}).reps || 0 : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exercise, qi, item && item.id],
+  );
   /*
    * The language of the question on screen, which is the card's rather than
    * the app's. In a session drawn from one language they are the same
@@ -16792,24 +16910,41 @@ export default function ArabicTrainer() {
      that stays put while the question is up. */
   const verbTiles: string[] = useMemo(() => {
     if (!verbTense || !spec || spec.answerMode !== "vrow" || !item) return [];
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     return shuffledBy(
       verbTense.places.map((p, i) => ({ id: `${i}`, ar: String(p.form.ar || "").trim() })),
-      `${item.id} row ${reps}`,
+      `${item.id} row ${askedTurn}`,
       (x) => x.id,
     ).map((x) => x.ar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   /* And the form "Change the person" starts from: another person of the
      same tense, the one the learner has answered right most often. */
   const verbCue = useMemo(() => {
     if (!verbTense || !spec || spec.promptField !== "shift" || !item) return null;
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     const rank = (f: Form) => Object.values(statesOf(f)).reduce((n, st) => n + ((st && st.right) || 0), 0);
-    return shiftCue(verbTense, item, qLang, rank, reps);
+    return shiftCue(verbTense, item, qLang, rank, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   const verbPlace = placeInTense(verbTense, item);
+  /* "Change the person" as two rows of the tense's own table, one filled in
+     and one to type (0.898): what stands over them, naming the word, and
+     whether either person has a pronoun to end its row with. The card's
+     name for a verb ("to understand"), the word's own meaning for the
+     endings; failing both, the form given, with its person. */
+  const shiftRows = verbCue && verbPlace && item && parentItem
+    ? (() => {
+        const table = drillTable(qLang, item);
+        const said = table && table.wordSet
+          ? String((formsOf(parentItem).find((f) => f.id === ownerOf(item)) || leadOf(parentItem)).en || "")
+          : String(parentItem.name || "").trim() || meaningOfCell(verbCue.form, parentItem, qLang);
+        return {
+          from: verbCue,
+          to: verbPlace,
+          of: (splitAlternatives(said)[0] || "").trim(),
+          paired: [verbCue, verbPlace].some((p) => pronounFor(verbPronouns, p.person)),
+        };
+      })()
+    : null;
   /* What the form means, on "who is it?" once answered: for each person it
      could be, with the person said — "They like" (0.891, the owner's 3a). */
   const whoMeans: string[] =
@@ -16858,7 +16993,10 @@ export default function ArabicTrainer() {
   /* A description's English is English, so a course that shows none
      offers none behind the nudge either (0.697). */
   const hintHidden = !!(spec && spec.hintField === "descEn" && englishModeFor(exercise ? String(exercise.id || "") : "") === "hidden");
-  const hintValue = !phraseHint && !hintHidden && spec && spec.hintField && item ? String(item[spec.hintField] || "") : "";
+  /* Nor how it is said, to somebody who learns without that (0.899). */
+  const saidShown = saidIn(qLang);
+  const hintPutAway = !!(spec && spec.hintField === "lat" && saidShown === "none");
+  const hintValue = !phraseHint && !hintHidden && !hintPutAway && spec && spec.hintField && item ? String(item[spec.hintField] || "") : "";
   const hintAt = phraseHint || hintValue;
   const hintShown = !!hintAt && !!hintOpen;
   /* And the case that costs an answer its good mark: right, but written
@@ -16905,7 +17043,8 @@ export default function ArabicTrainer() {
   /* How the whole phrase or sentence a gap was in is said, for the answer
      screen — see also-phrase-said. Empty where it was not written down. */
   const phraseSaid =
-    spec && spec.promptField === "context" && context
+    saidShown !== "lot" ? ""
+      : spec && spec.promptField === "context" && context
       ? String(context.lat || "").trim()
       : spec && spec.promptField === "gap" && dialog && item && item.gap
         ? String((linesOf(dialog)[item.gap.line] || {}).lat || "").trim()
@@ -16927,10 +17066,10 @@ export default function ArabicTrainer() {
   const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
   /* A text with a song, met first (0.845, the owner's 3a): it is a song
      to listen to, and the screen says so. */
-  const listenFirst = wholeFirst && !!songOf(dialog);
+  const listenFirst = wholeFirst && !!songOf(dialog) && !listeningOff();
   /* The first round of a song's missing words, put back by ear (0.846):
      tiles, a third of the words, and the song to listen to. */
-  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !!item && (() => {
+  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !listeningOff() && !!item && (() => {
     const st = statesOf(item as Form)[exercise.type];
     return !st || (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) === 0;
   })();
@@ -16977,9 +17116,9 @@ export default function ArabicTrainer() {
     if (!item || !spec || !exercise || spec.picks !== "pair") {
       return { words: [] as Form[], meanings: [] as string[], said: [] as Form[] };
     }
-    return gridFor(item, exercise, asking, settings, qLang, near);
+    return gridFor(item, exercise, asking, settings, qLang, near, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms]);
+  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms, askedTurn]);
 
   /*
    * What each tile of the grid says about itself, beside its word.
@@ -17369,7 +17508,7 @@ export default function ArabicTrainer() {
     if (!dialog || !whole || wholeFirst) return "";
     const shown: any[] = sentenceMet ? [linesOf(dialog)[at as number]] : linesOf(dialog);
     const en = englishMode !== "hidden" && shown.some((l) => l && l.en);
-    const lat = shown.some((l) => l && l.lat);
+    const lat = saidIn(qLang) !== "none" && shown.some((l) => l && l.lat);
     if (!en && !lat) return "";
     const where = !isText(dialog) ? "a line" : sentenceMet ? "the sentence" : "the text";
     if (en && lat) return `Tap ${where} once for how it sounds, again for what it means`;
@@ -17533,13 +17672,15 @@ export default function ArabicTrainer() {
     if (!spec || !item) return "";
     /* A description's English is about the description, not the word:
        once answered, the word's own third field is the one worth having. */
-    if (spec.hintField && spec.hintField !== "descEn") return spec.hintField;
+    const open = saidIn(qLang) === "lot";
+    if (spec.hintField && spec.hintField !== "descEn" && (open || spec.hintField !== "lat")) return spec.hintField;
     return (
       ["lat", "en"].find(
-        (f) => f !== spec.promptField && f !== spec.answerField && item[f],
+        (f) => (open || f !== "lat") && f !== spec.promptField && f !== spec.answerField && item[f],
       ) || ""
     );
-  }, [spec, item]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spec, item, qLang.id, saidShown]);
   /* "Who is it?" says its English beside the answer already. */
   const alsoSaid = alsoField === "en" && whoMeans.length > 0;
 
@@ -17552,8 +17693,7 @@ export default function ArabicTrainer() {
     [item, spec, qLang.id],
   );
 
-  const kindAsked = !!item && !!parentItem && !!spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" &&
-    holdsKind(parentItem) && (isGeneral(item) || item.number === "singular");
+  const kindAsked = kindNamed(item, parentItem, spec);
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17603,8 +17743,7 @@ export default function ArabicTrainer() {
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
-    /* And always on a card holding the word for a kind, whose "lemon" and
-       "lemons" differ by a letter a learner reads past (0.891). */
+    /* And on a card holding the word for a kind — see kindNamed. */
     ambiguous: tellForm || kindAsked,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
@@ -17811,6 +17950,20 @@ export default function ArabicTrainer() {
      box. See NumeralPad. */
   const ownFigures = !!spec && spec.answerMode === "own";
   const ownPrompt = "Use the keys below";
+
+  /* A box the phone's own keyboard types into. The question fits itself to
+     the room above that keyboard (0.897, typing-fit.ts). Not the text with
+     holes, whose box comes after the whole text and places itself, nor the
+     language's own figures, typed on keys in the page. */
+  const typedInBox = !!spec && !spec.picks && ["en", "tr", "ar", "fig", "clock"].includes(spec.answerMode || "");
+  useTypingFit(inputRef, typedInBox && !checked, `${sessionToken} ${qi} ${kb.height} ${kb.overlap}`);
+  /* Whether the keyboard on screen is still the one the answer was typed
+     on, sliding away after Check. */
+  const kbLeaving = useRef(false);
+  useEffect(() => {
+    if (!checked) kbLeaving.current = kb.open;
+    else if (!kb.open) kbLeaving.current = false;
+  }, [checked, kb.open]);
 
   useEffect(() => {
     if (exercise && inputRef.current && !checked) inputRef.current.focus();
@@ -18106,7 +18259,7 @@ export default function ArabicTrainer() {
     }
     /* The answer on screen filed first, if it had a verdict (0.771). */
     settle(false);
-    setSession((s: Session | null) => (s ? withQueue(s, next) : s));
+    setSession((s: Session | null) => (s ? { ...withQueue(s, next), soundOff: true } : s));
     /* The question at this index is a different one now, so nothing typed
        against the old one should survive. */
     resetExercise();
@@ -18115,7 +18268,7 @@ export default function ArabicTrainer() {
        outlives this session — so say it here rather than leaving someone to
        wonder whether it stuck. */
     flash(
-      `No listening exercises for ${Math.round(LISTEN_OFF_MS / 60000)} minutes`,
+      "No recordings for the rest of this session",
       "good"
     );
   }
@@ -19006,6 +19159,27 @@ export default function ArabicTrainer() {
     !!session,
   );
 
+  /*
+   * How somebody likes to learn, asked once (0.899, the owner's choices):
+   * straight after signing up, the next time an existing learner opens the
+   * app, and on joining a first course a question matters to. Only of
+   * somebody in a course as a student, over Home, and never before this
+   * device has heard from the account: the answers may have been given on
+   * another one.
+   */
+  const wayLangs = [...new Set(myCourses.map((c) => c.language))]
+    .filter((id): id is LangId => !!id && !!LANGUAGES[id])
+    .sort((a, b) => Number(b === settings.language) - Number(a === settings.language))
+    .map((id) => LANGUAGES[id]);
+  const waysHeard = !!account && !!syncCfg.token && !!syncCfg.lastSync;
+  const waysToAsk = !TRYING && !session && space === "learn" && tab === "home" && !screen && !sentModule && waysHeard
+    ? questionsLeft(ways, wayLangs)
+    : [];
+  /* Just signed in: a moment is given for the courses and the answers to
+     arrive, so Home does not flash up before the questions. Never long. */
+  const settled = !settling || offline || (waysHeard && !!coursesHeard && !!account && coursesHeard.who === account.handle);
+  const saveWays = (next: Ways) => setSetting("ways", next);
+
   if (ready && account && strayInvite && addressSpace && accountOrg) {
     return (
       <div className={`at ${settings.theme || "auto"}`}>
@@ -19050,6 +19224,14 @@ export default function ArabicTrainer() {
     );
   }
 
+  if (ready && account && waysToAsk.length) {
+    return (
+      <div className={`at ${settings.theme || "auto"}`}>
+        <WaysScreen questions={waysToAsk} ways={ways} langs={wayLangs} onDone={saveWays} />
+      </div>
+    );
+  }
+
   if (ready && !account) {
     return (
       <div className={`at ${settings.theme || "auto"}`}>
@@ -19073,6 +19255,7 @@ export default function ArabicTrainer() {
               if (a && a.handle) await adoptParked(a.handle);
               setSignedOutWhy("");
               setLinkKey("");
+              setSettling(true);
               setAccount(a);
             }}
             place={{
@@ -19092,7 +19275,7 @@ export default function ArabicTrainer() {
     );
   }
 
-  if (!ready) {
+  if (!ready || !settled) {
     /* In the theme this device last used (0.643). Before, it was always
        the dark one, so on a light device every launch went light, dark,
        light — the flash on coming back to the app, whenever the phone had
@@ -19140,7 +19323,9 @@ export default function ArabicTrainer() {
      while the phone's keyboard is up: the page under it cut to the height
      left above the keyboard. Without that the page stayed full height, and
      tapping the box scrolled it and carried the screen out of place. */
-  const kbOpen = kb.open && (inExercise || sharing);
+  /* Not over a question that fits itself to the room, nor while its
+     keyboard slides away: the compact layout would flash past. */
+  const kbOpen = kb.open && (sharing || (inExercise && !(typedInBox && (!checked || kbLeaving.current))));
 
   /*
    * What the corner menu says about sync (0.655): see syncLine. Worked out
@@ -19846,7 +20031,7 @@ export default function ArabicTrainer() {
                                       const read = { ...verbAt.read, [id]: right };
                                       setVerbAt((v) => ({ ...v, read }));
                                       const all = verbTense.places
-                                        .filter((p) => verbAsked.has(p.form.id) && saysHow(p.form))
+                                        .filter((p) => verbAsked.has(p.form.id) && saysHow(p.form, qLang))
                                         .every((p) => p.form.id in read);
                                       setTyped(all ? "read" : "");
                                     },
@@ -19857,19 +20042,23 @@ export default function ArabicTrainer() {
                         )
                       ) : null
                     ) : spec.promptField === "shift" ? (
-                      /* A form of the same tense the learner has met, with
-                         who it is about, and the person to write it for. */
-                      verbCue && verbPlace ? (
+                      /* A form of the same tense the learner has met, as a
+                         filled row of the table they put back a level
+                         below. The empty row under it is the answer box. */
+                      shiftRows ? (
                         <>
-                          <Field value={verbCue.form.ar} field="ar" kind={item.kind} name="question-prompt-text" />
-                          {verbCue.form.en && englishMode !== "hidden" ? (
-                            <p className="at-ctxmeaning" data-el="question-prompt-meaning">
-                              {asMeaning(String(verbCue.form.en))}
+                          {shiftRows.of && englishMode !== "hidden" ? (
+                            <p className="at-ctxmeaning at-vof" data-el="question-prompt-meaning">
+                              {shiftRows.of}
                             </p>
                           ) : null}
-                          <p className="at-asktag at-vnow" data-el="question-verb-person">
-                            Now for: <strong>{verbPlace.person.label || verbPlace.person.id}</strong>
-                          </p>
+                          <div className={`at-vrow at-vgiven${shiftRows.paired ? " paired" : ""}`} data-el="verb-row-given">
+                            <span className="at-vperson">{shiftRows.from.person.label || shiftRows.from.person.id}</span>
+                            <div className="at-vslot">
+                              <Field value={shiftRows.from.form.ar} field="ar" kind={item.kind} name="question-prompt-text" />
+                            </div>
+                            {shiftRows.paired && <RowPronoun pronoun={pronounFor(verbPronouns, shiftRows.from.person)} lang={qLang} />}
+                          </div>
                         </>
                       ) : (
                         <Field value={item.en} field="en" kind={item.kind} name="question-prompt-text" />
@@ -19891,13 +20080,13 @@ export default function ArabicTrainer() {
                           )}
                           {/* A text's song above it, where the whole text
                               is read (0.843); never over one sentence. */}
-                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog) && !listeningOff()} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
                             <Scene
                               card={dialog}
                               lang={qLang}
                               /* A text's sentence, met before it is first
                                  asked, is that sentence alone. */
-                              lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
+                              lines={withoutRecs(sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar)}
                               blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
                               /* Where the whole scene is read — meeting it,
                                  or reading it through for yourself — how a
@@ -20186,7 +20375,12 @@ export default function ArabicTrainer() {
                       </Button>
                     </div>
                   )}
-                  <div className="at-answerbox at-mt4" data-el="answer-box">
+                  <div className={`at-answerbox at-mt4${shiftRows ? ` at-vrow at-vwrite${shiftRows.paired ? " paired" : ""}` : ""}`} data-el="answer-box">
+                    {shiftRows && (
+                      <span className="at-vperson" data-el="question-verb-person">
+                        {shiftRows.to.person.label || shiftRows.to.person.id}
+                      </span>
+                    )}
                     {spec.answerMode === "read" || spec.answerMode === "vread" || spec.answerMode === "vrow" ? null : spec.answerMode === "dial" ? (
                       /* The hands, dragged. What a learner does with a
                          clock is set it, so this is the answer in the form
@@ -20349,6 +20543,7 @@ export default function ArabicTrainer() {
                              which sent Vietnamese answers through an Arabic
                              spellchecker and read them out as Arabic. */
                           lang={spec.answerMode === "ar" || ownFigures ? qLang.id : undefined}
+                          aria-label={shiftRows ? `The form for: ${shiftRows.to.person.label || shiftRows.to.person.id}` : undefined}
                           dir={spec.answerMode === "ar" ? qLang.direction : ownFigures ? "ltr" : undefined}
                           className={`at-input${spec.answerMode === "ar" ? " ar" : ""}${
                             figures || ownFigures ? " fig" : ""
@@ -20429,6 +20624,9 @@ export default function ArabicTrainer() {
                           </span>
                         )}
                       </div>
+                    )}
+                    {shiftRows && shiftRows.paired && (
+                      <RowPronoun pronoun={pronounFor(verbPronouns, shiftRows.to.person)} lang={qLang} />
                     )}
                   </div>
 
@@ -20592,7 +20790,7 @@ export default function ArabicTrainer() {
                             <Scene
                               card={dialog}
                               lang={qLang}
-                              lines={linesOf(dialog).map((l) => ({ ...l, recs: answerRecs(l.recs || []) }))}
+                              lines={withoutRecs(linesOf(dialog))}
                               numbers={Object.fromEntries(
                                 linesOf(dialog).map((l, i) => [l.id, i + 1])
                               )}
@@ -20766,7 +20964,7 @@ export default function ArabicTrainer() {
                               kind="phrase"
                               name="also-context-text"
                             />
-                            {String((context || alsoContext).lat || "").trim() ? (
+                            {saidShown === "lot" && String((context || alsoContext).lat || "").trim() ? (
                               <Field
                                 value={(context || alsoContext).lat}
                                 field="lat"
@@ -20908,7 +21106,7 @@ export default function ArabicTrainer() {
                            the page, which read as a fourth thing to do
                            with the question rather than a way past it. */
                         above={
-                          isListening(exercise.type) && !checked ? (
+                          needsSound(exercise.type) && !checked ? (
                             <button
                               type="button"
                               className="at-quietbtn"
@@ -20916,7 +21114,7 @@ export default function ArabicTrainer() {
                               onClick={goQuiet}
                             >
                               <Icon name="soundOff" size={16} />
-                              Can't listen right now
+                              <span className="at-quietlabel">Can't listen right now</span>
                             </button>
                           ) : spec.answerMode === "say" ? (
                             <button type="button" className="at-quietbtn" data-el="speak-off-button" onClick={goSilent}>
@@ -21512,6 +21710,9 @@ export default function ArabicTrainer() {
             onClose={() => setScreen(null)}
             settings={settings}
             setSetting={setSetting}
+            waysFields={wayLangs.length ? (
+              <WaysSettings questions={questionsFor(wayLangs)} ways={ways} langs={wayLangs} onChange={saveWays} />
+            ) : null}
             onReset={resetScheduling}
             sets={heldSets.filter((v) => v.lists.length > 0 && v.pictures.length > 0)}
             onOpenSet={(id) => setSetAsk({ openSet: id })}
@@ -23372,6 +23573,26 @@ const PROMPT_FIELDS = ["ar", "en", "lat"];
    already on the screen — see formTagsAt. */
 const PROMPT_SHOWS_FORM = ["ar", "lat", "audio"];
 
+/**
+ * Whether a written question on a card holding the word for a kind says
+ * which of its words it wants, whatever their English is.
+ *
+ * Into the script, for the general word and for one: "lemon" and "lemons"
+ * differ by a letter a learner reads past (0.891). Into English, heard or
+ * read, for the general word alone: ليمون is "Lemons", and a learner who
+ * wrote "Lemon" reported that nothing said so (0.894, the owner's choice).
+ * The word for one stays unnamed there, since "just one" is its answer.
+ */
+export function kindNamed(
+  unit: Record<string, any> | null | undefined,
+  card: unknown,
+  spec: { promptField?: string; answerField?: string; picks?: unknown } | null | undefined,
+): boolean {
+  if (!unit || !card || !spec || spec.picks || !holdsKind(card)) return false;
+  if (spec.answerField === "en") return PROMPT_SHOWS_FORM.includes(spec.promptField || "") && isGeneral(unit);
+  return spec.promptField === "en" && spec.answerField === "ar" && (isGeneral(unit) || unit.number === "singular");
+}
+
 export function formIsAmbiguous({ unit, kin, shown, promptField, answerField }: {
   unit: Record<string, any> | null | undefined;
   /** The card's other forms. */
@@ -23446,6 +23667,8 @@ function readAlike(
  * "you · masculine" under it was told what the word already said,
  * and reported it twice: the grammar belongs in the answer, where it is
  * something learnt rather than something handed over.
+ *
+ * One exception, by the owner's choice: the word for a kind — see kindNamed.
  *
  * So the prompt names the form only where the learner could not otherwise
  * know which is wanted — writing "You have" in the script, where three
@@ -26513,9 +26736,11 @@ function AccountSettings({
  * decide is now decided beside the session builder, which is the only place
  * that ever read them.
  */
-function AppPreferences({ settings, setSetting, media }: {
+function AppPreferences({ settings, setSetting, waysFields, media }: {
   settings: Settings;
   setSetting: (key: string, value: any) => void;
+  /** How the learner likes to learn: the onboarding questions (0.899). */
+  waysFields?: React.ReactNode;
   /** Recordings and pictures on this device, drawn under the sounds. */
   media?: React.ReactNode;
 }) {
@@ -26545,6 +26770,7 @@ function AppPreferences({ settings, setSetting, media }: {
         <div className="at-formhead">
           <span className="at-formnum">When you practise</span>
         </div>
+        {waysFields}
         <FormField
           label="On-screen keyboard"
           lede="Display an on-screen keyboard for the language you're learning."

@@ -124,6 +124,7 @@ test("an answer shows no recordings on can't listen right now", () => {
   T.setListenOffUntil(Date.now() + 60000);
   try {
     assert.deepEqual(T.answerRecs(recs), []);
+    assert.deepEqual(T.withoutRecs([{ id: "l0", recs }]), [{ id: "l0", recs: [] }], "nor do a scene's lines");
   } finally {
     T.setListenOffUntil(0);
   }

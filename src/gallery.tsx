@@ -278,6 +278,8 @@ const PLACES: Record<string, [string, string]> = {
   ReadAgainScreen: [LEARN, "A finished text or conversation, to read again · Home, under Read again"],
   PracticeDaysScreen: [LEARN, "Settings · Practice days, and the one quiet reminder"],
   QuickRound: [LEARN, "Focused training · Quick round: a minute of hearing learnt words"],
+  WaysScreen: [LEARN, "The questions about how you like to learn, after signing up or once on opening the app"],
+  WayPicture: [LEARN, "The questions about how you like to learn: the icon beside each answer"],
   SavedProgress: [LEARN, "Focused training · a saved session, Progress: where its cards stood over time, by days, weeks or months"],
   SongField: [TEACH, "A text's song, to add, hear, replace or remove · Add cards, A text, and the text's editor"],
   TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],

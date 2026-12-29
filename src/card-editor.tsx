@@ -118,6 +118,7 @@ import {
   MoreMenu,
   SongBar,
   base64ToBlob,
+  serverClipUrl,
   useSong,
 } from "./shared.tsx";
 import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, megabytes, songField, songMime, songName, songOf } from "./song.ts";
@@ -2102,7 +2103,7 @@ export function QuickRecord({ clip, onChange, name }: {
   const live = useRef(true);
   const change = useRef(onChange);
   change.current = onChange;
-  const player = useClipPlayer(async (hash) => (await API.getClip(hash)).data);
+  const player = useClipPlayer(serverClipUrl);
   const me = useRef<{ stop: () => void }>({ stop: () => {} });
 
   const release = () => {

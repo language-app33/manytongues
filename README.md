@@ -351,6 +351,11 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   to configure. See `server/reminders.js`, `src/reminder.ts` and
   `public/reminder-sw.js`.
 
+- **A learner says how they like to learn** (since 0.899): Latin letters (or
+  Vietnamese pronunciation notes) and English, asked once and changed in
+  Settings. The answers narrow what the course allows and never widen it.
+  See `src/learn-ways.ts` and DECISIONS.md.
+
 - **Finished texts are on Home, and Focused training has a quick round**
   (since 0.881). Both ask nothing of the schedule. See `textsFinished` and
   `src/quick-round.ts`.
@@ -510,7 +515,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   | `vread` | the tense with each pronunciation blurred: read, uncover, say whether you read it right | 1 |
   | `vwho`, `vwhorec` | one form, read or heard: who is it about? | 1 |
   | `vrow` | the tense with its forms taken out and put back from tiles, each person in both languages | 2 |
-  | `vshift` | a form already met, written for another person | 3 |
+  | `vshift` | a form already met, and the same tense for another person: two rows, one to write | 3 |
 
   The three asked of the whole tense (`verbDrill: "row"`) are dealt once
   per tense in a session (`withRows`) and mark every form in it, each on
@@ -2140,6 +2145,14 @@ src/
                    screen is drawn from it and a field it does not name yet
                    is still shown, raw, so the screen cannot fall behind the
                    editor. Pure.
+  typing-fit.ts    a question with a box to type in, fitted to the room above
+                   the phone's keyboard: what it gives up, in what order.
+                   index.css says what each step does, under `data-fit`.
+  picture-fit.ts   the four pictures of "Listen, then choose the picture",
+                   as large as the room above the buttons allows.
+  even-loudness.ts every recording played at one level: measured, turned up
+                   or down, and held under a ceiling as it is played. What is
+                   stored is never changed, and songs are left out.
   numbers/         a language's numbers and its clock, written down once by
                    a teacher and assembled by us. `types.ts` is the shapes,
                    `schema.ts` the total reader at the storage boundary,
@@ -2203,6 +2216,10 @@ src/
                    table of words read into rows (`parseLines`). Pure.
   pictures.ts      fetching a stored picture, once a session for every
                    screen, and the one list of recordings the server lacks
+  learn-ways.ts    how somebody likes to learn: which questions a language
+                   brings, the answers narrowed, and what they leave of a
+                   form's exercises. Pure.
+  learn-ways-screen.tsx  those questions, on their screens and in Settings
   ArabicTrainer.tsx  the learner's app: scheduler, session builder, screens
   spaces.tsx       the teaching and admin spaces, loaded lazily so a student
                    never downloads them
