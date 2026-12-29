@@ -1374,7 +1374,8 @@ export type Card = {
   clue?: string;
   /**
    * Who a sentence is said to, by the verb table's column — *you-m*,
-   * *you-f*, *you-pl* — where the teacher said so (0.891). Absent means
+   * *you-f*, *you-pl* — or by, *i* and *i-f*, a man and a woman saying it
+   * (0.909), where the teacher said so (0.891). Absent means
    * the app reads it off the sentence, and says nothing where it cannot
    * tell. See said-to.ts.
    */

@@ -21,7 +21,7 @@ import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { cellsIn, citationOf, citedWord, foldJoined, framesOf, isCell, isFrame, joinsOf, keepsApartIn, linkLoops, NO_PARTNER, partnerOf, personsOf, rowIdsOf, slotLinks, slotRows, tensesOf, waitsOnWord } from "./verbs.ts";
 import { formsOf, leadOf, nameBehind, nameInFront, progressName, standIn, subFormsOf, wordOf } from "./cards.ts";
-import { asksListener, heldPersons, listenerOf, listenersOf } from "./said-to.ts";
+import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, speakersOf } from "./said-to.ts";
 import { cardMatches } from "./search.ts";
 import type { Node } from "./shared.tsx";
 import { primePicture } from "./pictures.ts";
@@ -58,7 +58,7 @@ import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
-import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, saidToPerson, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
+import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
 import { liftSubtypeTags } from "./subtype-tags.ts";
@@ -11703,7 +11703,8 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  * still shows it rather than having it quietly dropped.
  */
 /*
- * Who a sentence with "you" in it is said to (0.891, the owner's 1a).
+ * Who a sentence with "you" in it is said to (0.891, the owner's 1a), and
+ * who one with "I" in it is said by (0.909, the owner's 2a).
  *
  * English has one *you* where the language has several, so a question asked
  * from the English says which under it. The app reads it off the sentence
@@ -11713,33 +11714,37 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  * is why the line says so.
  */
 const LISTENER_NAME: Record<string, string> = {
-  "you-m": "A man", "you-f": "A woman", "you-pl": "Several people", "you-pl-f": "Several women",
+  "you-m": "To a man", "you-f": "To a woman", "you-pl": "To several people", "you-pl-f": "To several women",
+  i: "By a man", "i-f": "By a woman",
 };
 
 function ListenerRow({ word, lang, allCards }: { word: WordDraft; lang: Lang; allCards: Card[] }) {
   const locked = useContext(Locked);
-  const people = listenersOf(lang);
   const main = word.main as Record<string, any>;
   const en = String(main.en || "");
   const ar = String(main.ar || "");
   const held = useMemo(() => heldPersons(allCards, lang), [allCards, lang]);
-  if (!people.length || word.holes.length || (!asksListener(en) && !word.saidTo)) return null;
-  const read = saidToPerson(listenerOf({ ar, en, lang, ...held }));
-  const line = saidToPerson(word.saidTo) || read;
+  /* Whoever its English speaks of without telling: the *you*s, and since
+     0.909 the two *I*s — "I'm tired" is another word from a woman. */
+  const people = [...(asksSpeaker(en) ? speakersOf(lang) : []), ...(asksListener(en) ? listenersOf(lang) : [])];
+  if (word.saidTo && !people.includes(word.saidTo)) people.push(word.saidTo);
+  if (!listenersOf(lang).length || word.holes.length || !people.length) return null;
+  const read = saidLinesOf({ ar, en, lang, ...held }).join(" · ");
+  const line = saidLinesOf({ ar, en, lang, ...held, picked: word.saidTo }).join(" · ");
   /* Read, the box at the top says it, under the sentence. */
   if (locked) return line ? <p className="at-cardherolisted" data-el="card-said-to">{line}</p> : null;
   return (
-    <Field label="Said to">
-      <select className="at-input" aria-label="Who the sentence is said to" data-el="said-to" value={word.saidTo} onChange={(e) => word.setSaidTo(e.target.value)}>
-        <option value="">{read ? `From the sentence: ${read.replace(/^Said to /, "")}` : "Not said"}</option>
+    <Field label="Said by or to">
+      <select className="at-input" aria-label="Who the sentence is said by or to" data-el="said-to" value={word.saidTo} onChange={(e) => word.setSaidTo(e.target.value)}>
+        <option value="">{read ? `From the sentence: ${read.replace(/^Said /, "")}` : "Not said"}</option>
         {people.map((p) => <option key={p} value={p}>{LISTENER_NAME[p]}</option>)}
       </select>
       <Help>
         {word.saidTo
           ? `Students see \u201c${line}\u201d under the question.`
           : read
-          ? `Students who have this verb see \u201c${read}\u201d under the question. Pick it here to show it to everyone.`
-          : "The sentence doesn\u2019t show which \u201cyou\u201d it is. Pick one and students see it under the question."}
+          ? `Students who have its words see \u201c${read}\u201d under the question. Pick it here to show it to everyone.`
+          : "The sentence doesn\u2019t show who is meant. Pick one and students see it under the question."}
       </Help>
     </Field>
   );

@@ -30,6 +30,8 @@ export interface VerbWord {
   ar: string;
   row: string;
   col: string;
+  /** The card it is on, where that was asked for. */
+  card?: string;
 }
 
 export interface PronounAsk {
@@ -50,7 +52,7 @@ export interface PronounVerdict {
 }
 
 /* The columns that are each English subject. */
-const ENGLISH: Record<string, string> = {
+export const ENGLISH_SUBJECT: Record<string, string> = {
   i: "i", "i-f": "i", "you-m": "you", "you-f": "you", "you-pl": "you", "you-pl-f": "you",
   he: "he", she: "she", we: "we", "we-f": "we", they: "they", "they-f": "they",
 };
@@ -120,13 +122,13 @@ function personsShown(persons: string[], rest: string[], ask: PronounAsk, adding
   const subjects = splitForms(String((ask.item as Form).en || "")).map(subjectOf);
   /* "You all" is several people, whatever the pronoun. */
   const agreed = persons.filter((p) => subjects.some((s) =>
-    !!s && s.who === ENGLISH[p] && (!s.all || /^you-pl/.test(p))));
+    !!s && s.who === ENGLISH_SUBJECT[p] && (!s.all || /^you-pl/.test(p))));
   if (!agreed.length) return [];
   for (const word of rest) {
     const cells = ask.verbs.filter((v) => same(ask.lang, word, v.ar));
     if (!cells.length) continue;
     const said = agreed.filter((p) => cells.some((v) =>
-      (v.col === p || (ENGLISH[v.col] === ENGLISH[p] && ENGLISH[p] !== "you")) &&
+      (v.col === p || (ENGLISH_SUBJECT[v.col] === ENGLISH_SUBJECT[p] && ENGLISH_SUBJECT[p] !== "you")) &&
       (!rule.rows || (rule.rows[v.row] || []).includes(v.col))));
     /* "I want you to go": the verb on a card may be somebody else's. */
     if (said.length) return said;
@@ -136,7 +138,7 @@ function personsShown(persons: string[], rest: string[], ask: PronounAsk, adding
   /* Put in by the learner, a *you* has to be the right one of several, and
      the English does not say which. */
   return agreed.filter((p) =>
-    !(adding && ENGLISH[p] === "you") && subjects.some((s) => !!s && s.verb && s.who === ENGLISH[p]));
+    !(adding && ENGLISH_SUBJECT[p] === "you") && subjects.some((s) => !!s && s.verb && s.who === ENGLISH_SUBJECT[p]));
 }
 
 /* A wording without its opening pronoun, or "" where it has none to spare. */

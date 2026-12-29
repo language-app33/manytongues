@@ -13133,3 +13133,35 @@ the same layout and takes the name.
   plays only ordinary ones.
 - The song of a text is a file, not a recording of a word, and keeps its own
   field.
+
+## A form is named only where the question leaves it open (0.909)
+
+**29 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
+
+The owner asked for every exercise to be reviewed: the gender was too often
+missing where it was needed, or shown where it was not. The rule: a note only
+where the learner could not otherwise know which word is wanted; only what
+the question leaves open, be it English, a picture or a recording; never what
+can already be seen or heard. The choices, by the numbers on the page:
+
+- **1a, 4a: gaps name the form.** In a conversation the gap is only a word,
+  so whichever of the learner's cards holds it says what it is.
+- **2a: "Said by a woman" and "Said to a woman" on written sentences**, read
+  from a word that changes with the person. It is looked for in the English,
+  right after "I'm" or "are you", because "I have a new car" has a feminine
+  *new* that says nothing of the speaker. A wrong line is worse than none.
+- **3a, 13b: "You wrote the masculine"**, with no second try. "One letter
+  out" pointed at spelling. Over "Feminine, not masculine", which was
+  recommended.
+- **5a: descriptions are left as they are.**
+- **6: nothing under the answer; Learn more has it**, and only where the
+  English or picture does not say it. This also moves the "Said to…" line of
+  0.907 from under the answer.
+- **7a: only what is open.** A picture no longer says how many, which 0.660
+  had brought back for a lemon; a card can now say its word is for the kind,
+  and there the count stays, as it does where two counts share a picture.
+- **8a, 9a:** among options, only beside another form of the word; in a gap,
+  not where *he*, *she* or a noun before it settles the gender. A pronoun's
+  vowel alone does not count, since the learner may not be shown it.
+- **10a, 11a, 12a:** a verb in a gap is whoever the sentence says; "Write the
+  missing form" does not repeat its person; "Your name" says "Said to a man".

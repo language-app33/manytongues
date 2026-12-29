@@ -8,6 +8,39 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.909 — 29 December 2026
+
+**"Masculine", "Said to a woman" and the like now show where you need them, and nowhere else.**
+
+Now said in the question:
+
+- **"Fill the gap" says which form it wants** when two forms fit, such as
+  "masculine" for آسف. So do gaps in conversations and texts.
+- **Whole sentences say who is speaking or spoken to**: "I'm tired today"
+  says "Said by a woman", "Are you a teacher?" says "Said to a man". This
+  needs the word that changes to be on one of your cards.
+- "Your name" on its own says "Said to a man" instead of "you (masculine)".
+
+No longer said where it told you nothing:
+
+- Nothing stands under the answer. **What form the word was is in "Learn
+  more"**, only when the English or the picture doesn't already say it. "Said
+  to a woman" after a sentence you read is there too.
+- "Dog" says "masculine", not "masculine singular". A picture says "male" or
+  "female" and no longer how many.
+- When you choose from options, the form is named only if another form of the
+  word is among them.
+- A gap says nothing when its sentence already settles it: "The girl is ____".
+- "She writes" no longer says "you (masculine)", and "Write the missing form"
+  no longer repeats the person.
+
+When you write the wrong form, the reply is now short, "You wrote the
+masculine", in sentences too. There it used to say "one letter out" and ask
+again; it now counts as a mistake straight away.
+
+For teachers: a sentence with "I" in it can be set to "By a man" or "By a
+woman", where "Said to" was.
+
 ## 0.908 — 29 December 2026
 
 **Every recording can say who is speaking, numbers and times included.**

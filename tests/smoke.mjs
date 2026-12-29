@@ -9996,7 +9996,7 @@ const openPronounTables = async () => {
      still on the screen, and saying it twice was reported as crowding it
      — see formTagsAt. */
   check("and the answer leaves the form to the tag still under the prompt",
-    !document.querySelector('[data-el="answer-form-tag"]') && /^masculine\b/.test(tag()),
+    !document.querySelector('[data-el="also-form"]') && /^masculine\b/.test(tag()),
     tag() || "(nothing said)");
   click(buttonNamed(/^Continue$/));
   await sleep(700);
@@ -12684,7 +12684,7 @@ const openPronounTables = async () => {
       const verdict = host.querySelector('[data-el="verdict"]');
       const ok = !!verdict && verdict.classList.contains("ok");
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
-      const formTag = host.querySelector('[data-el="answer-form-tag"]');
+      const formTag = host.querySelector('[data-el="also-form"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
       if ((kind === "read" || kind === "row") && formTag) met.tableTag.push(`${kind}:${(formTag.textContent || "").trim()}`);
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);

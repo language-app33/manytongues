@@ -1074,6 +1074,10 @@ export const listenerSaid = (lines: string[], en: string, label: string): boolea
 export const saidToPerson = (person: string | null | undefined): string =>
   /^you-/.test(String(person || "")) ? SAID_ALWAYS[String(person)] || "" : "";
 
+/** The same for who a sentence is said by: a man or a woman saying *I*. */
+export const saidByPerson = (person: string | null | undefined): string =>
+  /^i(?:-f)?$/.test(String(person || "")) ? SAID_SPEAKER[String(person)] || SAID_ALWAYS[String(person)] || "" : "";
+
 /* Whether a value's English loses its note in a sentence. */
 const saysPerson = (v: Value | null | undefined): boolean => {
   if (v && v.keepsNote) return false;
