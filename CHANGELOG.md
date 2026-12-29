@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.899 — 29 December 2026
+## 0.900 — 29 December 2026
 
 **The play button no longer flashes when you tap it.**
 
@@ -17,6 +17,35 @@ and moves once per batch of work you would notice, not once per commit.
   with the recording already on your phone.
 - **"Loading" now shows only when a recording is really slow to arrive.** On
   the small play buttons the icon pulses instead, so they keep their size.
+
+## 0.899 — 29 December 2026
+
+**You choose how you like to learn.**
+
+- **Two short questions, each on its own screen, with examples in the
+  language you are studying.** "Do you like learning with Latin letters?"
+  for Arabic and Hebrew, "Do you like pronunciation notes?" for Vietnamese,
+  and "Do you like learning through English?" for everybody.
+- **New learners see them right after saving their sign-in key.** Everybody
+  already learning sees them once, the next time they open the app. Joining
+  a course in a language that needs a question you have not had brings that
+  one. People who only teach are not asked.
+- **"Skip for now" keeps everything as it was.** The same questions are in
+  Settings, under "When you practise", and one answer covers all your
+  languages.
+- **"Only when I'm stuck"** keeps Latin letters behind the hint: no exercise
+  is asked in them, and they no longer follow an answer. **"I prefer to learn
+  without them"** takes them out of practice altogether. A card's own page
+  still shows them.
+- **"I prefer as little English as possible"** asks exercises without English
+  wherever a card has them, such as pictures and recordings. English stays
+  where a card has nothing else, and meanings are still shown after you
+  answer.
+- **Where your answer and your course's settings differ, whichever asks for
+  less holds.** No answer lowers what you have learnt or cleared.
+
+To check on a real phone: the two screens on a small phone. Checked here on
+an emulated phone only.
 
 ## 0.898 — 29 December 2026
 

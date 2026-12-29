@@ -2243,7 +2243,7 @@ export function ReadSong({ song, load = serverSong }: {
 const NO_PROMPT_RECS: any[] = [];
 /* How long a recording may take to arrive before the player says it is
    loading. One already on the phone arrives within a frame or two, and
-   saying so for that long was a flash (0.899). */
+   saying so for that long was a flash (0.900). */
 const SAY_LOADING_MS = 400;
 const defaultClipSrc = async (id: string) => (await API.getClip(id)).data;
 
