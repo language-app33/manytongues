@@ -9958,7 +9958,7 @@ const openPronounTables = async () => {
   await sleep(450);
 
   const toScript = [...document.querySelectorAll(".at-try")]
-    .find((b) => /^Try English →/.test(b.getAttribute("aria-label") || ""));
+    .find((b) => /^Try English → Arabic$/.test(b.getAttribute("aria-label") || ""));
   click(toScript);
   await sleep(600);
 
