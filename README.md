@@ -2140,6 +2140,9 @@ src/
                    screen is drawn from it and a field it does not name yet
                    is still shown, raw, so the screen cannot fall behind the
                    editor. Pure.
+  typing-fit.ts    a question with a box to type in, fitted to the room above
+                   the phone's keyboard: what it gives up, in what order.
+                   index.css says what each step does, under `data-fit`.
   numbers/         a language's numbers and its clock, written down once by
                    a teacher and assembled by us. `types.ts` is the shapes,
                    `schema.ts` the total reader at the storage boundary,

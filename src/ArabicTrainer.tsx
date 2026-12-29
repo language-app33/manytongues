@@ -7,6 +7,7 @@ import type {
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
+import { useTypingFit } from "./typing-fit.ts";
 import { say } from "./wording.ts";
 import {
   APP_COMMIT,
@@ -17837,6 +17838,20 @@ export default function ArabicTrainer() {
   const ownFigures = !!spec && spec.answerMode === "own";
   const ownPrompt = "Use the keys below";
 
+  /* A box the phone's own keyboard types into. The question fits itself to
+     the room above that keyboard (0.896, typing-fit.ts). Not the text with
+     holes, whose box comes after the whole text and places itself, nor the
+     language's own figures, typed on keys in the page. */
+  const typedInBox = !!spec && !spec.picks && ["en", "tr", "ar", "fig", "clock"].includes(spec.answerMode || "");
+  useTypingFit(inputRef, typedInBox && !checked, `${sessionToken} ${qi} ${kb.height} ${kb.overlap}`);
+  /* Whether the keyboard on screen is still the one the answer was typed
+     on, sliding away after Check. */
+  const kbLeaving = useRef(false);
+  useEffect(() => {
+    if (!checked) kbLeaving.current = kb.open;
+    else if (!kb.open) kbLeaving.current = false;
+  }, [checked, kb.open]);
+
   useEffect(() => {
     if (exercise && inputRef.current && !checked) inputRef.current.focus();
   /* The question number alone. Naming `checked` would drag focus
@@ -19165,7 +19180,9 @@ export default function ArabicTrainer() {
      while the phone's keyboard is up: the page under it cut to the height
      left above the keyboard. Without that the page stayed full height, and
      tapping the box scrolled it and carried the screen out of place. */
-  const kbOpen = kb.open && (inExercise || sharing);
+  /* Not over a question that fits itself to the room, nor while its
+     keyboard slides away: the compact layout would flash past. */
+  const kbOpen = kb.open && (sharing || (inExercise && !(typedInBox && (!checked || kbLeaving.current))));
 
   /*
    * What the corner menu says about sync (0.655): see syncLine. Worked out
@@ -20941,7 +20958,7 @@ export default function ArabicTrainer() {
                               onClick={goQuiet}
                             >
                               <Icon name="soundOff" size={16} />
-                              Can't listen right now
+                              <span className="at-quietlabel">Can't listen right now</span>
                             </button>
                           ) : spec.answerMode === "say" ? (
                             <button type="button" className="at-quietbtn" data-el="speak-off-button" onClick={goSilent}>

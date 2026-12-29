@@ -12892,3 +12892,24 @@ that it stay the same size (2b), so nothing moves when Check is tapped.
 quarter larger (3b), knowing that the last of eight persons then falls below
 the edge. It is read, not worked in, so scrolling costs less. A text size
 setting for the whole app was offered and put off (4a).
+
+## A typed question is fitted by measuring, not by a second layout (0.896)
+
+The owner's phone showed the answer box half behind the buttons with the
+keyboard up. Android shrinks the window, so the compact layout kept for a
+phone's keyboard had never applied there; and on an iPhone, where it did, it
+made everything small even with room to spare and was still too tall at 320
+pixels wide. Sliding the page up was offered too, and hides the Play button on
+a small phone.
+
+They chose fitting to the room left (1a): `typing-fit.ts` lays the question
+out, measures, and gives up the least that will do: gaps, then the line above
+the buttons, then sizes. "Can't listen right now" stays in words until then,
+and becomes an icon only when space runs out (2a). It stands where the hint
+does; no question typed after listening has a hint, so the two never meet. **If
+one is ever given a hint, this needs deciding again.**
+
+What it costs: each size under `data-fit` in index.css starts from the size
+drawn elsewhere, so the two have to be changed together. The compact layout
+(`kb-open`) stays for the report screens and for the text with holes, whose
+box comes after the whole text and places itself.

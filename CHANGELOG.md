@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.896 — 29 December 2026
+
+**The answer box is no longer hidden behind the phone's keyboard.**
+
+- **A question you type an answer to now fits itself to the room above the
+  keyboard**, on Android and iPhone. The empty gaps close first, and the
+  text and buttons get smaller only when that is not enough, so everything
+  stays as large as your phone allows.
+- **"Can't listen right now" keeps its line** above the buttons while there
+  is room. On a very small phone it becomes a crossed-out speaker beside
+  "I don't know".
+- **On an iPhone the question no longer shrinks when there is room to
+  spare**, and "Can't listen right now" stays on screen while you type.
+- A very long sentence on a very small phone can still be too tall. The box
+  is then scrolled into view, and you scroll up to read the start.
+
+To check on a real phone: that the box and the buttons sit right when the
+keyboard opens and closes, above all on an iPhone. Checked here on emulated
+phones only.
+
 ## 0.895 — 29 December 2026
 
 **Larger text where a verb is laid out by person.**

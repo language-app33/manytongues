@@ -820,8 +820,12 @@ test("the question is asked at one size, whatever the exercise", () => {
      out at 0.61 of the size it asked for. */
   const asks = [...css.matchAll(/--ask:\s*([^;]+);/g)].map((m) => m[1].trim());
   const askls = [...css.matchAll(/--askl:\s*([^;]+);/g)].map((m) => m[1].trim());
-  assert.deepEqual(asks, ["calc(var(--askbase) * var(--sscale, 1))"]);
-  assert.deepEqual(askls, ["calc(var(--askbase) * var(--lscale, 1))"]);
+  /* And once more under data-fit (0.896), where a question too tall for the
+     room above the keyboard takes something off the base, still ahead of
+     the one factor each. */
+  const fitted = "(var(--askbase) - 18px * var(--fit-size))";
+  assert.deepEqual(asks.sort(), [`calc(${fitted} * var(--sscale, 1))`, "calc(var(--askbase) * var(--sscale, 1))"]);
+  assert.deepEqual(askls.sort(), [`calc(${fitted} * var(--lscale, 1))`, "calc(var(--askbase) * var(--lscale, 1))"]);
 });
 
 test("Latin in an exercise is sized as Latin, not as the script", () => {
