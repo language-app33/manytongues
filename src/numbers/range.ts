@@ -407,6 +407,8 @@ export interface Asked {
   lat?: string;
   /** A recording of the whole number, where one exists. See `heardWhole`. */
   recs?: string[];
+  /** And said slowly, where it was. */
+  slowRecs?: string[];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -456,6 +458,7 @@ export function renderAsk(
 
   const noun = ask.nounId ? (sys.nouns || []).find((n) => n.id === ask.nounId) : undefined;
   const got: Rendering = composer.render(ask.value, sys, noun ? { noun } : {});
+  const heard = noun ? { clips: [], slow: [] } : heardAt(ask.value, got.tokens, sys);
   return {
     ask,
     text: got.text,
@@ -465,7 +468,8 @@ export function renderAsk(
     warnings: got.warnings,
     nounForm: got.nounForm,
     lat: sayAlong(got.text, got.tokens, [sys]),
-    recs: noun ? [] : heardWhole(ask.value, got.tokens, sys),
+    recs: heard.clips,
+    slowRecs: heard.slow,
   };
 }
 
@@ -580,6 +584,11 @@ export function sayAlong(
   return walk(0) || "";
 }
 
+/** A number's recordings as a question plays them: the ordinary ones
+    first and unnamed, the slow ones after, as a card's are. */
+export const recsFrom = (clips: string[], slow: string[] = []) =>
+  clips.map((id) => ({ id, label: "", speed: "" })).concat(slow.map((id) => ({ id, label: "Slow", speed: "slow" })));
+
 /**
  * A recording of the whole number, where there is one.
  *
@@ -588,21 +597,27 @@ export function sayAlong(
  * and nothing else. Forty-seven built out of *seven* and *forty* has no
  * recording, and is not given two.
  */
-export function heardWhole(value: number, tokens: Token[], sys: NumberSystem): string[] {
+export const heardWhole = (value: number, tokens: Token[], sys: NumberSystem): string[] =>
+  heardAt(value, tokens, sys).clips;
+
+/** The same, with the slow recordings of the same face beside them. */
+function heardAt(value: number, tokens: Token[], sys: NumberSystem): { clips: string[]; slow: string[] } {
+  const only = (clips: string[] = []) => ({ clips, slow: [] });
   const curated = (sys.curatedAudio || {})[String(value)];
-  if (curated && curated.length) return curated;
-  if (tokens.length !== 1) return [];
+  if (curated && curated.length) return only(curated);
+  if (tokens.length !== 1) return only();
   const t = tokens[0];
   if (t.override) {
     const over = (sys.overrides || {})[t.override];
-    return (over && over.audio && over.audio.length ? over.audio : (sys.curatedAudio || {})[t.override]) || [];
+    return only(over && over.audio && over.audio.length ? over.audio : (sys.curatedAudio || {})[t.override]);
   }
-  const audio = ((t.slot && sys.lexemes[t.slot]) || { audio: {} }).audio || {};
+  const lex = t.slot ? sys.lexemes[t.slot] : undefined;
   for (const k of facesLike(sys, t)) {
-    const clips = audio[k];
-    if (clips && clips.length) return clips;
+    const clips = ((lex && lex.audio) || {})[k] || [];
+    const slow = ((lex && lex.slowAudio) || {})[k] || [];
+    if (clips.length || slow.length) return { clips, slow };
   }
-  return [];
+  return only();
 }
 
 /**
@@ -613,7 +628,9 @@ export function heardWhole(value: number, tokens: Token[], sys: NumberSystem): s
 export function recordedWhole(ask: Ask, composer: Composer | null, sys: NumberSystem): boolean {
   if (ask.kind !== "numbers" || ask.nounId || !composer) return false;
   const got = composer.render(ask.value, sys, {});
-  return !!got.text && heardWhole(ask.value, got.tokens, sys).length > 0;
+  if (!got.text) return false;
+  const heard = heardAt(ask.value, got.tokens, sys);
+  return heard.clips.length > 0 || heard.slow.length > 0;
 }
 
 

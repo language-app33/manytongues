@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.907 — 29 December 2026
+
+**Every recording can say who is speaking, numbers and times included.**
+
+For teachers:
+
+- **Numbers and times now ask "Who is speaking?"**, like every other
+  recording, and the pencil names one you already made.
+- **Recording is the same screen everywhere.** In Add cards, "+ Recording"
+  now opens it too, so you can add a name, a slow recording or a file there.
+  That is one tap more than it was.
+- **Names already used nearby are offered to tap**: anywhere in your
+  numbers, on the same table, conversation or list of cards.
+- **Fixed: slow recordings of numbers and times were lost.** The screen
+  offered them but never kept them. Any made before this have to be
+  recorded again.
+
+For learners: a named recording of a number or a time says "Recorded by"
+and the name, and a slow one can be played.
+
 ## 0.906 — 29 December 2026
 
 **The questions about how you like to learn have much less to read.**

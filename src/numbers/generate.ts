@@ -42,7 +42,7 @@ import type {
   TimeSystem,
   Token,
 } from "./types.ts";
-import { askFor, blocking, countable, rangeChecks, renderAsk, probeOf, sayAlong, seeded } from "./range.ts";
+import { askFor, blocking, countable, rangeChecks, renderAsk, probeOf, recsFrom, sayAlong, seeded } from "./range.ts";
 import { COUNTING_WAS, NUMBER_CEILING, countingOf, partName, partsNow, stretchTag } from "./types.ts";
 
 /** A key may name a face with a bar in it; an id may not wear one. */
@@ -176,7 +176,9 @@ interface Made {
   systemId: string;
   slot: string;
   /** The card's own word, and the faces beside it. */
-  faces: { key: FormKey; text: string; label: string; lat?: string; audio?: string[]; countedAt?: number[] }[];
+  faces: { key: FormKey; text: string; label: string; lat?: string; audio?: string[]; slowAudio?: string[]; countedAt?: number[] }[];
+  /** Who is speaking on each recording of the system. */
+  voices?: Record<string, string>;
   en: string;
   note?: string;
   /** The number in the language's own figures, where it has them. */
@@ -220,6 +222,19 @@ const numeralOf = (label: string, write?: ((n: number) => string) | null): strin
   return write && n != null ? String(write(n) || "") : "";
 };
 
+/* What a face was recorded as, in the shape a card's form holds it: its
+   recordings at both speeds, and who is speaking on them. */
+const heardOn = (audio: string[] = [], slow: string[] = [], voices: Record<string, string> = {}) => {
+  if (!audio.length && !slow.length) return null;
+  const named = audio.concat(slow).filter((h) => voices[h]);
+  return {
+    clips: audio,
+    ...(slow.length ? { slowClips: slow } : null),
+    recs: recsFrom(audio, slow),
+    ...(named.length ? { voices: Object.fromEntries(named.map((h) => [h, voices[h]])) } : null),
+  };
+};
+
 /**
  * A card from one slot's words.
  *
@@ -245,9 +260,7 @@ function cardOf(made: Made): Item {
     /* On every face, because every face is asked: the question at the top
        of the card's ladder writes the word from these figures. */
     ...(made.numeral ? { numeral: made.numeral } : null),
-    ...(face.audio && face.audio.length
-      ? { clips: face.audio, recs: face.audio.map((id) => ({ id, label: "", speed: "" })) }
-      : null),
+    ...heardOn(face.audio, face.slowAudio, made.voices),
     s: {},
   }));
   return {
@@ -443,6 +456,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
         label: (spec.faceLabels && spec.faceLabels[key]) || labelForFace(key),
         lat: (lex.lat || {})[key],
         audio: (lex.audio || {})[key],
+        slowAudio: (lex.slowAudio || {})[key],
         countedAt: key === spec.formKeys[0] ? [] : countedAt(composer, sys, spec, key),
       }))
       .filter((f) => f.text);
@@ -452,6 +466,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
         id: componentId(sys.id, spec.slot),
         lang,
         systemId: sys.id,
+        voices: sys.voices,
         slot: spec.slot,
         faces,
         en: spec.label,
@@ -472,6 +487,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
         id: overrideId(sys.id, key),
         lang,
         systemId: sys.id,
+        voices: sys.voices,
         slot: `override:${key}`,
         faces: [
           {
@@ -500,6 +516,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
           id: componentId(timeSys.id, spec.slot),
           lang,
           systemId: timeSys.id,
+          voices: timeSys.voices,
           slot: spec.slot,
           faces: [
             {
@@ -508,6 +525,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
               label: "",
               lat: (lex.lat || {}).standalone,
               audio: (lex.audio || {}).standalone,
+              slowAudio: (lex.slowAudio || {}).standalone,
             },
           ],
           en: spec.label,
@@ -524,6 +542,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
           id: componentId(timeSys.id, `min.${mark}`),
           lang,
           systemId: timeSys.id,
+          voices: timeSys.voices,
           slot: `min.${mark}`,
           faces: [{ key: "standalone", text: expr.text, label: "", lat: expr.lat, audio: expr.audio }],
           en: expr.en || `${mark} ${expr.refHour === "next" ? "to" : "past"}`,
@@ -541,6 +560,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
           id: overrideId(timeSys.id, key),
           lang,
           systemId: timeSys.id,
+          voices: timeSys.voices,
           slot: `override:${key}`,
           faces: [{ key: "standalone", text: over.text, label: "", lat: over.lat, audio: over.audio }],
           en: clock,
@@ -558,6 +578,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
           id: componentId(timeSys.id, `period.${period.slot}`),
           lang,
           systemId: timeSys.id,
+          voices: timeSys.voices,
           slot: `period.${period.slot}`,
           faces: [{ key: "standalone", text: period.text, label: "", lat: period.lat, audio: period.audio }],
           en: period.en || period.slot,

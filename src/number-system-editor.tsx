@@ -49,7 +49,7 @@ import type {
 import { MINUTE_MARKS, NUMBER_CEILING, countingOf, partName, partsNow, spanWords } from "./numbers/types.ts";
 import { composerFor, timeComposerFor } from "./numbers/index.ts";
 import { blocking, countable, countingWarnings, probeOf, rangeChecks, renderAsk, seeded } from "./numbers/range.ts";
-import { readNumberSystem, readTimeSystem } from "./numbers/schema.ts";
+import { readNumberSystem, readTimeSystem, withVoices } from "./numbers/schema.ts";
 import type { RangeCheck } from "./numbers/range.ts";
 import { figureOf, homesOf, partProgress, partTags } from "./numbers/generate.ts";
 import { readNouns, withNouns } from "./numbers/nouns.ts";
@@ -427,11 +427,9 @@ export function NumberSystemEditor({
   const recTarget = (() => {
     if (!recording) return null;
     if (recording.time && clock) {
-      const lex = clock.lexemes[recording.slot];
-      return { clips: ((lex && lex.audio) || {}).standalone || [], slowClips: [] };
+      return heardIn(clock, recording.slot, "standalone");
     }
-    const lex = draft.lexemes[recording.slot];
-    return { clips: ((lex && lex.audio) || {})[recording.key] || [], slowClips: [] };
+    return heardIn(draft, recording.slot, recording.key);
   })();
 
   if (recording && recTarget) {
@@ -443,12 +441,15 @@ export function NumberSystemEditor({
       <RecordingScreen
         name={word || recording.slot}
         form={recTarget}
+        voices={recTarget.voices}
+        /* Whoever is named anywhere in these numbers or times, a tap away
+           on every word: one person usually records them all. */
+        names={[...Object.values(draft.voices || {}), ...Object.values((clock && clock.voices) || {})]}
         onChange={(next) => {
-          const clips = next.clips;
           if (recording.time && clock) {
-            setClock((c) => (c ? withTimeAudio(c, recording.slot, clips) : c));
+            setClock((c) => (c ? withAudio(c, recording.slot, "standalone", next) : c));
           } else {
-            setDraft((d) => withAudio(d, recording.slot, recording.key, clips));
+            setDraft((d) => withAudio(d, recording.slot, recording.key, next));
           }
         }}
         onClose={() => setRecording(null)}
@@ -1401,7 +1402,7 @@ function WordGrid({ lang, draft, setDraft, slots, onRecord, countedAt }: {
             onChange={(v) => setDraft((d) => withLat(d, slot.slot, key, v))}
           />
           <Button size="sm" onClick={() => onRecord(slot.slot, key)}>
-            {((draft.lexemes[slot.slot].audio || {})[key] || []).length
+            {isRecorded(draft, slot.slot, key)
               ? "Recording ✓"
               : "Record"}
           </Button>
@@ -1738,7 +1739,7 @@ function TimesTab({ lang, numbers, clock, setClock, hourReady, slots, render, on
                       onChange={(v) => setClock((c) => (c ? withTimeLat(c, slot.slot, v) : c))}
                     />
                     <Button size="sm" onClick={() => onRecord(slot.slot)}>
-                      {(((clock.lexemes[slot.slot] || {}).audio || {}).standalone || []).length
+                      {isRecorded(clock, slot.slot, "standalone")
                         ? "Recording ✓"
                         : "Record"}
                     </Button>
@@ -2342,17 +2343,46 @@ export function withLat(sys: NumberSystem, slot: string, key: FormKey, text: str
   };
 }
 
-export function withAudio(sys: NumberSystem, slot: string, key: FormKey, clips: string[]): NumberSystem {
+/** What one word was recorded as: both speeds, and who is speaking. */
+export function heardIn(sys: NumberSystem | TimeSystem, slot: string, key: FormKey) {
+  const lex = sys.lexemes[slot];
+  const clips = ((lex && lex.audio) || {})[key] || [];
+  const slowClips = ((lex && lex.slowAudio) || {})[key] || [];
+  const named = clips.concat(slowClips).filter((h) => (sys.voices || {})[h]);
+  return { clips, slowClips, voices: Object.fromEntries(named.map((h) => [h, (sys.voices || {})[h]])) as Record<string, string> };
+}
+
+const isRecorded = (sys: NumberSystem | TimeSystem, slot: string, key: FormKey): boolean => {
+  const { clips, slowClips } = heardIn(sys, slot, key);
+  return clips.length + slowClips.length > 0;
+};
+
+/** A word's recordings, in a set of numbers or in a clock, whose words have
+    one face each. The names are the system's, so this word's are taken out
+    and put back as the screen has them, and nobody else's is touched. */
+export function withAudio<T extends NumberSystem | TimeSystem>(sys: T, slot: string, key: FormKey, next: {
+  clips: string[];
+  slowClips: string[];
+  voices: Record<string, string>;
+}): T {
   const was = sys.lexemes[slot];
   if (!was) return sys;
-  const audio = { ...(was.audio || {}) };
-  if (clips.length) audio[key] = clips;
-  else delete audio[key];
-  return {
-    ...sys,
-    lexemes: { ...sys.lexemes, [slot]: { ...was, audio: Object.keys(audio).length ? audio : undefined } },
-    updated: Date.now(),
+  const faces = (held: Partial<Record<FormKey, string[]>> | undefined, list: string[]) => {
+    const out = { ...(held || {}) };
+    if (list.length) out[key] = list;
+    else delete out[key];
+    return Object.keys(out).length ? out : undefined;
   };
+  const voices = { ...(sys.voices || {}) };
+  for (const h of next.clips.concat(next.slowClips)) delete voices[h];
+  return withVoices(
+    {
+      ...sys,
+      lexemes: { ...sys.lexemes, [slot]: { ...was, audio: faces(was.audio, next.clips), slowAudio: faces(was.slowAudio, next.slowClips) } },
+      updated: Date.now(),
+    },
+    { ...voices, ...next.voices },
+  );
 }
 
 /**
@@ -2393,19 +2423,6 @@ export function withTimeLat(sys: TimeSystem, slot: string, text: string): TimeSy
   return {
     ...sys,
     lexemes: { ...sys.lexemes, [slot]: { ...was, lat: how ? { standalone: how } : undefined } },
-    updated: Date.now(),
-  };
-}
-
-export function withTimeAudio(sys: TimeSystem, slot: string, clips: string[]): TimeSystem {
-  const was = sys.lexemes[slot];
-  if (!was) return sys;
-  return {
-    ...sys,
-    lexemes: {
-      ...sys.lexemes,
-      [slot]: { ...was, audio: clips.length ? { standalone: clips } : undefined },
-    },
     updated: Date.now(),
   };
 }

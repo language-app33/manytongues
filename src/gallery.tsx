@@ -283,7 +283,6 @@ const PLACES: Record<string, [string, string]> = {
   SavedProgress: [LEARN, "Focused training · a saved session, Progress: where its cards stood over time, by days, weeks or months"],
   SongField: [TEACH, "A text's song, to add, hear, replace or remove · Add cards, A text, and the text's editor"],
   TextCheck: [TEACH, "Add cards · A text · its lines, its new words and what still needs you, before Publish"],
-  QuickRecord: [TEACH, "Add cards · a recording made in a card's row"],
   InviteClass: [TEACH, "A course's People · Invite your class"],
   ShareModule: [TEACH, "A module's three dots · Share with a student"],
   FirstStepsBlock: [TEACH, "Teaching's Home · first steps for a new teacher"],

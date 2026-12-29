@@ -25,9 +25,15 @@ export type Row = {
   lat: string;
   images: string[];
   clips: string[];
+  slowClips: string[];
+  /** Who is speaking on each recording, by hash (0.907). */
+  voices: Record<string, string>;
 };
 
 type LangLike = Pick<Lang, "id"> & Partial<Pick<Lang, "translitLabel" | "translitDrilled" | "script">>;
+
+/* As many as the server keeps of one speed. */
+const MAX_CLIPS = 12;
 
 const some = (v: unknown): boolean => String(v ?? "").trim() !== "";
 
@@ -35,8 +41,11 @@ let made = 0;
 /** A row nobody has written in yet, with a name of its own for React and for focus. */
 export function blankRow(): Row {
   made += 1;
-  return { id: `r${Date.now().toString(36)}${made.toString(36)}${Math.random().toString(36).slice(2, 6)}`, ar: "", en: "", desc: "", lat: "", images: [], clips: [] };
+  return { id: `r${Date.now().toString(36)}${made.toString(36)}${Math.random().toString(36).slice(2, 6)}`, ar: "", en: "", desc: "", lat: "", images: [], clips: [], slowClips: [], voices: {} };
 }
+
+/** Whether it has a recording, at either speed. */
+export const rowHeard = (row: Row): boolean => row.clips.length + row.slowClips.length > 0;
 
 /** Whether a word or phrase is typed. Only such a row becomes a card. */
 export const hasWord = (row: Row): boolean => some(row.ar);
@@ -51,7 +60,7 @@ const latAsked = (lang: LangLike): boolean => lang.translitDrilled !== false;
  */
 export function rowReady(row: Row, lang: LangLike): boolean {
   if (!hasWord(row)) return false;
-  return some(row.en) || some(row.desc) || row.images.length > 0 || row.clips.length > 0 || (some(row.lat) && latAsked(lang));
+  return some(row.en) || some(row.desc) || row.images.length > 0 || rowHeard(row) || (some(row.lat) && latAsked(lang));
 }
 
 /** What the check screen says a row has, in lower case and a fixed order. */
@@ -60,7 +69,7 @@ export function rowHas(row: Row, lang: LangLike): string[] {
   if (some(row.en)) out.push("meaning");
   if (some(row.desc)) out.push("description");
   if (row.images.length) out.push("picture");
-  if (row.clips.length) out.push("recording");
+  if (rowHeard(row)) out.push("recording");
   if (some(row.lat)) out.push(String(lang.translitLabel || "Transliteration").toLowerCase());
   return out;
 }
@@ -94,8 +103,9 @@ export function rowToCard(row: Row, lang: LangLike): Record<string, any> {
     ar: noBraces(row.ar).trim(),
     en: noBraces(row.en).trim(),
     lat: noBraces(row.lat).trim(),
-    clips: row.clips.slice(0, 1),
-    slowClips: [],
+    clips: row.clips.slice(0, MAX_CLIPS),
+    slowClips: row.slowClips.slice(0, MAX_CLIPS),
+    ...(Object.keys(row.voices).length ? { voices: { ...row.voices } } : null),
     images: row.images.slice(0, MAX_IMAGES),
     ...dimValues({}),
     ...storedDescription({ desc: noBraces(row.desc) }),
@@ -206,9 +216,12 @@ export function readKept(raw: string | null, handle: string): KeptList | null {
   if (!held || held.handle !== handle || !Array.isArray(held.rows)) return null;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  /* A list kept before 0.907 has neither slow recordings nor names. */
+  const names = (v: unknown): Record<string, string> =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
   const rows: Row[] = held.rows
     .filter((r: any) => r && typeof r === "object")
-    .map((r: any) => ({ id: str(r.id) || blankRow().id, ar: str(r.ar), en: str(r.en), desc: str(r.desc), lat: str(r.lat), images: list(r.images), clips: list(r.clips) }));
+    .map((r: any) => ({ id: str(r.id) || blankRow().id, ar: str(r.ar), en: str(r.en), desc: str(r.desc), lat: str(r.lat), images: list(r.images), clips: list(r.clips), slowClips: list(r.slowClips), voices: names(r.voices) }));
   const text = held.text !== undefined ? readDraft(held.text) : null;
   return {
     handle,
@@ -221,4 +234,4 @@ export function readKept(raw: string | null, handle: string): KeptList | null {
 
 /** Whether a list holds anything worth keeping. */
 export const worthKeeping = (rows: Row[]): boolean =>
-  rows.some((r) => some(r.ar) || some(r.en) || some(r.desc) || some(r.lat) || r.images.length > 0 || r.clips.length > 0);
+  rows.some((r) => some(r.ar) || some(r.en) || some(r.desc) || some(r.lat) || r.images.length > 0 || rowHeard(r));

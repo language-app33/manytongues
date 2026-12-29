@@ -10768,7 +10768,7 @@ translation (5a): each card may have a meaning, a description, a picture,
 a recording and, as a fifth, a transliteration (15a); all of a card's
 things on one screen (9a); one check screen, then published (10a); the
 card named for the teacher rather than asked (14a); the recording made in
-the card's row (16a).
+the card's row (16a) — until 0.907, see "One recording screen".
 
 - **A row becomes a basic word card**, in the shape the editor saves one
   (`rowToCard`), so it opens in the editor like any other. It goes up
@@ -13095,3 +13095,28 @@ on screen and those after it, whatever was tapped on them.
 The pronunciation notes line shows the note, then its word and what it means
 (39a). A Vietnamese example in the English line is bold; a script of its own
 already stands out.
+
+## One recording screen, and a name on every recording (0.907)
+
+**29 December 2026** · `RecordingScreen` in `src/card-editor.tsx`, `src/numbers/schema.ts`
+
+The owner reported for the second time that a recording could not be named,
+this time on numbers, and asked that every place asking for a recording has
+the same layout and takes the name.
+
+- **`voices` is required on `RecordingScreen`.** It was optional, so the
+  numbers screen could leave it out and quietly show a lesser screen. The
+  type check now refuses a caller with nowhere to keep names.
+- **`QuickRecord` is gone.** It recorded one take in a row of Add cards
+  (16a), with no name, slow take or file. The newer ask replaces 16a.
+  `tests/recording-names.test.mjs` fails if a second microphone is written.
+- **A system keeps one map of names, not one per word**: a recording is
+  named by its hash, which moves between boxes (`tidyHundreds`,
+  `keepOneWord`) without its name having to follow it. `withVoices` drops
+  the names of recordings the system no longer holds.
+- **`slowAudio` beside `audio` on a lexeme.** The screen always offered a
+  slow take and the numbers editor threw it away. Kept apart so an older
+  build still plays the ordinary one. A time joined from two recordings
+  plays only ordinary ones.
+- The song of a text is a file, not a recording of a word, and keeps its own
+  field.

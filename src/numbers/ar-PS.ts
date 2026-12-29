@@ -293,6 +293,7 @@ export function keepOneWord(sys: NumberSystem, q: TwoWords, keep: "masculine" | 
     };
     const lat = settle(lex.lat);
     const audio = settle(lex.audio);
+    const slowAudio = settle(lex.slowAudio);
     return {
       ...sys,
       lexemes: {
@@ -302,6 +303,7 @@ export function keepOneWord(sys: NumberSystem, q: TwoWords, keep: "masculine" | 
           forms: settle(lex.forms) || {},
           ...(lat ? { lat } : null),
           ...(audio ? { audio } : null),
+          ...(slowAudio ? { slowAudio } : null),
         },
       },
       updated: Date.now(),

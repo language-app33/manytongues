@@ -5,9 +5,9 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, RecordingScreen, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
 import { flushSync } from "react-dom";
-import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
+import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowHeard, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
 import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, songGroups, splitLine, textCard, withSong, wordCard } from "./text-cards.ts";
 import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
@@ -154,6 +154,7 @@ import {
   CheckList,
   ChipPick,
   ClipList,
+  voicedClips,
   clipHashes,
   ConfirmModal,
   RadioGroup,
@@ -7667,7 +7668,7 @@ function ModulesOrCards({ tab, onTab, withSets }: {
    the deck to make and the lists to update.
    ------------------------------------------------------------------ */
 
-type AddPart = "en" | "desc" | "lat" | "rec";
+type AddPart = "en" | "desc" | "lat";
 
 /* "Five", for the line about how many cards every exercise needs: the
    number is the scheduler's, the word is for reading. */
@@ -7911,6 +7912,8 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const [title, setTitle] = useState(() => (kept && kept.title) || (newDeck ? newDeck.title : ""));
   const [open, setOpen] = useState<Record<string, AddPart[]>>({});
   const [picturing, setPicturing] = useState<string | null>(null);
+  /* The row being recorded, on the screen every recording is made on. */
+  const [recordingRow, setRecordingRow] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
   const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
@@ -8166,7 +8169,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const savingLabel = saving
     ? saving.total > 1 && saving.done < saving.total ? `Saving ${saving.done + 1} of ${saving.total}…` : "Saving…"
     : "";
-  const label = (part: AddPart | "pic"): string =>
+  const label = (part: AddPart | "pic" | "rec"): string =>
     part === "en" ? "Meaning" : part === "desc" ? "Description" : part === "lat" ? lang.translitLabel : part === "rec" ? "Recording" : "Picture";
 
   /* A row's pictures, on the editor's own screen, over the list. */
@@ -8177,6 +8180,17 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       images={picRow.images}
       onChange={(images) => patch(picRow.id, { images })}
       onClose={() => setPicturing(null)}
+    />
+  ) : null;
+  const recRow = recordingRow && !checking ? rows.find((r) => r.id === recordingRow) : null;
+  const recordings = recRow ? (
+    <RecordingScreen
+      name={recRow.ar.trim()}
+      form={recRow}
+      voices={recRow.voices}
+      names={rows.flatMap((r) => Object.values(r.voices))}
+      onChange={(next) => patch(recRow.id, next)}
+      onClose={() => setRecordingRow(null)}
     />
   ) : null;
 
@@ -8283,12 +8297,12 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
         <>
         <div className="at-addlist">
           {rows.map((r, i) => {
-            const ticked = (part: AddPart | "pic") =>
-              part === "pic" ? r.images.length > 0 : part === "rec" ? r.clips.length > 0 : String(r[part] || "").trim() !== "";
-            const chip = (part: AddPart | "pic") => (
+            const ticked = (part: AddPart | "pic" | "rec") =>
+              part === "pic" ? r.images.length > 0 : part === "rec" ? rowHeard(r) : String(r[part] || "").trim() !== "";
+            const chip = (part: AddPart | "pic" | "rec") => (
               <button type="button" key={part} className={`at-addchip${ticked(part) ? " on" : ""}`}
-                aria-expanded={part === "pic" ? undefined : isOpen(r.id, part as AddPart)}
-                onClick={() => (part === "pic" ? setPicturing(r.id) : toggle(r.id, part))}>
+                aria-expanded={part === "pic" || part === "rec" ? undefined : isOpen(r.id, part)}
+                onClick={() => (part === "pic" ? setPicturing(r.id) : part === "rec" ? setRecordingRow(r.id) : toggle(r.id, part))}>
                 {ticked(part) ? `${label(part)} ✓` : `+ ${label(part)}`}
               </button>
             );
@@ -8349,9 +8363,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
                     <button type="button" className="at-addquiet" onClick={() => setPicturing(r.id)}>Change</button>
                   </div>
                 )}
-                {isOpen(r.id, "rec") && (
-                  <QuickRecord clip={r.clips[0] || ""} name={r.ar.trim()} onChange={(h) => patch(r.id, { clips: h ? [h] : [] })} />
-                )}
+                {rowHeard(r) && <ClipList clips={voicedClips(r)} />}
                 {isOpen(r.id, "lat") && (
                   <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
                     value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
@@ -8377,6 +8389,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       </div>
     </Screen>
     {pictures}
+    {recordings}
     </>
   );
 }

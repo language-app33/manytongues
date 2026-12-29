@@ -1296,11 +1296,6 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-addfoot { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
 .at-addfoot .at-addquiet { align-self:center; }
 .at-addstart { margin-bottom:14px; }
-.at-quickrec { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.at-quickrecdot { width:10px; height:10px; border-radius:50%; background: var(--rose); animation: at-recpulse 1s ease-in-out infinite; }
-@keyframes at-recpulse { 50% { opacity:.35; } }
-.at-quickrectime { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--text); font-variant-numeric: tabular-nums; }
-.at-quickrecerr { flex-basis:100%; color: var(--rose); margin:0; }
 /* The check screen: a line per card, what it has, and a rose "nothing yet". */
 .at-addchecklist { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
 .at-addcheckrow { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:start;

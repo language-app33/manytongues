@@ -290,6 +290,7 @@ import {
   confusableTimes,
   confusablesOf,
   recordedWhole,
+  recsFrom,
   renderAsk,
   seeded,
 } from "./numbers/range.ts";
@@ -4694,7 +4695,9 @@ function castRange(
        *something* in the system was recorded, which is what lets a
        listening question be dealt; left on the form, it was a player on
        the answer screen with nothing behind it. */
-    recs: (said.recs || []).map((id) => ({ id, label: "", speed: "" })),
+    recs: recsFrom(said.recs || [], said.slowRecs || []),
+    /* And who is speaking on them (0.907). */
+    voices: (ex.ask.kind === "time" ? set.times && set.times.voices : set.numbers.voices) || {},
     /* How it sounds, for the answer screen — only there when every word
        in it has a transliteration. */
     lat: said.lat || "",
@@ -10978,7 +10981,9 @@ function audibleOf(unit: Form, turn = 0): any[] {
    the recording it starts with (0.631). */
 export function voiceLineOf(unit: Form, turn = 0): string {
   const set = (unit as Record<string, any>).setVoices as string[] | undefined;
-  const names = set && set.length ? set : (() => {
+  const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
+  /* A time is its hour and its minutes, which may be two people. */
+  const names = set && set.length ? set : seq && seq.length ? [...new Set(seq.map((g) => (unit.voices || {})[(g || [])[0]]).filter((v): v is string => !!v))] : (() => {
     const first = audibleOf(unit, turn)[0];
     const v = first && unit.voices ? unit.voices[first.id] : "";
     return v ? [v] : [];

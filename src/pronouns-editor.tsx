@@ -334,6 +334,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
         name={row.ar || (p ? pronounLabel(p) : "")}
         form={row}
         voices={row.voices}
+        names={Object.values(rows).flatMap((r) => Object.values(r.voices))}
         onChange={(next) => set(recording, next)}
         onClose={() => setRecording(null)}
       />

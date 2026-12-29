@@ -95,8 +95,6 @@ import {
   Screen,
   Segmented,
   plural,
-  PlayButton,
-  useClipPlayer,
   useOffline,
   usePicture,
   usePageLock,
@@ -118,7 +116,6 @@ import {
   MoreMenu,
   SongBar,
   base64ToBlob,
-  serverClipUrl,
   useSong,
 } from "./shared.tsx";
 import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, megabytes, songField, songMime, songName, songOf } from "./song.ts";
@@ -1785,6 +1782,8 @@ function Recordings({ form, onOpen }: {
   );
 }
 
+const NO_NAMES: string[] = [];
+
 /*
  * Making them: a screen of its own, one section per speed.
  *
@@ -1803,29 +1802,33 @@ function Recordings({ form, onOpen }: {
  * going back to look. Named by the caller, which is the one that knows what
  * the word is: an accepted answer, a line of a scene, a cell of a table.
  */
-export function RecordingScreen({ name, form, onChange, onClose, voices }: {
+export function RecordingScreen({ name, form, onChange, onClose, voices, names = NO_NAMES }: {
   /** The word these recordings are of, as written on the card. */
   name: string;
   form: { clips?: string[], slowClips?: string[] };
-  /** With `voices` where the caller keeps who is speaking (0.632). */
-  onChange: (next: { clips: string[], slowClips: string[], voices?: Record<string, string> }) => void;
+  onChange: (next: { clips: string[], slowClips: string[], voices: Record<string, string> }) => void;
   onClose: () => void;
   /**
-   * Who is speaking on each recording, by hash, where the caller keeps it:
-   * the screen then asks "Who is speaking?" and saves the name with each
-   * recording made while the box holds one (0.632). Absent: not asked.
+   * Who is speaking on each recording, by hash (0.632). The screen asks
+   * "Who is speaking?" and saves the name with each recording made while
+   * the box holds one. Required (0.907): it was optional, and the numbers
+   * screen left it out, so nobody could be named there. Every caller has to
+   * keep the names somewhere, and the type check is what says so.
    */
-  voices?: Record<string, string>;
+  voices: Record<string, string>;
+  /** Names used beside this word — on the card's other forms, the set's
+      other words — offered to tap with this word's own. */
+  names?: string[];
 }) {
   const [recording, setRecording] = useState<"clips" | "slowClips" | "">("");
   /* Who is speaking: the name on the most recent recording, to start. */
-  const named = voices || {};
+  const named = voices;
   const heardNow = [...(form.clips || []), ...(form.slowClips || [])];
   const [who, setWho] = useState(() => {
     for (let i = heardNow.length - 1; i >= 0; i--) if (named[heardNow[i]]) return named[heardNow[i]];
     return "";
   });
-  const usedNames = [...new Set(heardNow.map((h) => named[h]).filter(Boolean))];
+  const usedNames = [...new Set(heardNow.map((h) => named[h]).concat(names).filter(Boolean))];
   /* The recording being named after it was made, and the name as typed. */
   const [naming, setNaming] = useState<{ id: string; said: string } | null>(null);
   const saveName = () => {
@@ -1860,10 +1863,6 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
   const put = (key: "clips" | "slowClips", next: string[], added: string[] = []) => {
     const clips = key === "clips" ? next : form.clips || [];
     const slowClips = key === "slowClips" ? next : form.slowClips || [];
-    if (!voices) {
-      onChange({ clips, slowClips });
-      return;
-    }
     const name = who.trim().slice(0, 40);
     const kept: Record<string, string> = {};
     for (const h of [...clips, ...slowClips]) {
@@ -1967,7 +1966,7 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
       )}
       <Notice kind="error">{error}</Notice>
 
-      {voices && !locked && (
+      {!locked && (
         <Field label="Who is speaking?" lede="Saved with each recording you make or upload while a name is here. For one already made, press its pencil.">
           <input className="at-input" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} aria-label="Who is speaking?" />
           {usedNames.length > 0 && (
@@ -1992,7 +1991,7 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
                 are is the heading directly above them. */}
             <ClipList
               clips={list.map((id, i) => ({ id, named: !!named[id], label: named[id] ? `Take ${i + 1} · Recorded by ${named[id]}` : `Take ${i + 1}` }))}
-              onName={voices && !locked ? (id) => setNaming({ id, said: named[id] || "" }) : undefined}
+              onName={!locked ? (id) => setNaming({ id, said: named[id] || "" }) : undefined}
               onChange={locked ? undefined : (next) =>
                 put(kind.key, next.map((c) => (typeof c === "string" ? c : c.id)))
               }
@@ -2062,164 +2061,6 @@ export function RecordingScreen({ name, form, onChange, onClose, voices }: {
         </PickSheet>
       )}
     </Screen>
-  );
-}
-
-/*
- * A recording made in a row of Add cards (0.786, the owner's 16a): one
- * clip at normal speed, made where the card is written rather than on a
- * screen of its own. The same microphone, the same cap and the same
- * storing as RecordingScreen — this is that screen's begin, end and store,
- * for one take.
- *
- * Drawn once "+ Recording" is tapped, and records at once when it has no
- * clip yet. Recording: a red dot, the time, and Stop. Done: play, its
- * length where known, and Again, which records a new take in its place.
- * Only one row records at a time: starting here stops any other, and the
- * microphone is let go when this row goes away.
- */
-let quickRecording: { stop: () => void } | null = null;
-
-const clock = (ms: number): string => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
-export function QuickRecord({ clip, onChange, name }: {
-  clip: string;
-  /** The new take's hash, or "" when none is kept. */
-  onChange: (clip: string) => void;
-  /** The word being recorded, for what a screen reader hears. */
-  name: string;
-}) {
-  const [state, setState] = useState<"idle" | "recording" | "saving">("idle");
-  const [elapsed, setElapsed] = useState(0);
-  const [length, setLength] = useState(0);
-  const [error, setError] = useState("");
-  const rec = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
-  const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const live = useRef(true);
-  const change = useRef(onChange);
-  change.current = onChange;
-  const player = useClipPlayer(serverClipUrl);
-  const me = useRef<{ stop: () => void }>({ stop: () => {} });
-
-  const release = () => {
-    if (tick.current) clearInterval(tick.current);
-    if (capTimer.current) clearTimeout(capTimer.current);
-    tick.current = null;
-    capTimer.current = null;
-    if (stream.current) stream.current.getTracks().forEach((t) => t.stop());
-    stream.current = null;
-    if (quickRecording === me.current) quickRecording = null;
-  };
-
-  const end = () => {
-    if (tick.current) clearInterval(tick.current);
-    if (capTimer.current) clearTimeout(capTimer.current);
-    if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-    else release();
-  };
-  me.current.stop = end;
-
-  async function begin() {
-    setError("");
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
-      setError("This browser won't let the app use the microphone");
-      return;
-    }
-    /* Another row recording stops first, and keeps what it had. */
-    if (quickRecording && quickRecording !== me.current) quickRecording.stop();
-    try {
-      const got = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!live.current) {
-        got.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      stream.current = got;
-      const mr = new MediaRecorder(got, { audioBitsPerSecond: 24000 });
-      const chunks: Blob[] = [];
-      const from = Date.now();
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-      mr.onstop = () => {
-        const took = Date.now() - from;
-        release();
-        /* Gone already: the screen closed while it was recording, and
-           nothing is kept of it. */
-        if (!live.current) return;
-        void keep(new Blob(chunks, { type: mr.mimeType || "audio/webm" }), took);
-      };
-      rec.current = mr;
-      quickRecording = me.current;
-      setElapsed(0);
-      setState("recording");
-      tick.current = setInterval(() => setElapsed(Date.now() - from), 200);
-      mr.start();
-      capTimer.current = setTimeout(() => mr.state !== "inactive" && end(), 25000);
-    } catch (e) {
-      release();
-      setError(
-        String(e && (e as any).name) === "NotAllowedError"
-          ? "Microphone permission was refused"
-          : "Couldn't reach the microphone"
-      );
-    }
-  }
-
-  async function keep(blob: Blob, took: number) {
-    setState("saving");
-    try {
-      const hash = await hashOf(blob);
-      /* Offline it is kept on this device and goes up before the card
-         that names it, the same as RecordingScreen's (0.659). */
-      await API.putOrHold("clip", hash, await blobToDataUrl(blob));
-      if (!live.current) return;
-      setLength(took);
-      change.current(hash);
-    } catch (e) {
-      if (live.current) setError(API.explain(e));
-    } finally {
-      if (live.current) setState("idle");
-    }
-  }
-
-  /* Tapped "+ Recording" with nothing kept: record straight away. Let go
-     of the microphone when the row, or the screen, goes. */
-  useEffect(() => {
-    live.current = true;
-    if (!clip) void begin();
-    return () => {
-      live.current = false;
-      if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-      release();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  if (state === "recording") {
-    return (
-      <div className="at-quickrec" role="status">
-        <span className="at-quickrecdot" aria-hidden="true" />
-        <span className="at-quickrectime">{`Recording\u2026 ${clock(elapsed)}`}</span>
-        <Button size="sm" variant="danger" icon="pause" onClick={end}>Stop</Button>
-      </div>
-    );
-  }
-  return (
-    <div className="at-quickrec">
-      {state === "saving" ? <span className="at-quickrectime">Saving&hellip;</span> : clip ? (
-        <>
-          <PlayButton state={player.state as any} onClick={() => void player.play(clip)} label={`Play the recording of ${name || "this card"}`} />
-          {length ? <span className="at-quickrectime">{clock(length)}</span> : null}
-          <Button size="sm" variant="ghost" icon="mic" onClick={() => void begin()}>Again</Button>
-        </>
-      ) : (
-        <Button size="sm" icon="mic" onClick={() => void begin()}>{error ? "Try again" : "Record"}</Button>
-      )}
-      {error ? <p className="at-hint at-quickrecerr" role="alert">{error}</p> : null}
-    </div>
   );
 }
 
@@ -11156,7 +10997,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
  * included. Drawn by the shell after the Screen, so they stand above it.
  */
 function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }) {
-  const { recordingCell, setRecordingCell, cellHere, setCells, shownSpec } = word;
+  const { recordingCell, setRecordingCell, cellHere, cells, setCells, shownSpec } = word;
   const { lines, recordingLine, setRecordingLine, setLine } = talk;
   return (
     <>
@@ -11167,6 +11008,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         name={String(lines[recordingLine].ar || "") || `line ${recordingLine + 1}`}
         form={lines[recordingLine]}
         voices={(lines[recordingLine] as { voices?: Record<string, string> }).voices || {}}
+        names={lines.flatMap((l) => Object.values((l as { voices?: Record<string, string> }).voices || {}))}
         onChange={(next) => setLine(recordingLine, { ...lines[recordingLine], ...next })}
         onClose={() => setRecordingLine(null)}
       />
@@ -11186,6 +11028,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         }
         form={cellHere}
         voices={cellHere.voices || {}}
+        names={cells.flatMap((c) => Object.values((c.voices || {}) as Record<string, string>))}
         onChange={(next) =>
           setCells((x) =>
             x.map((c) =>

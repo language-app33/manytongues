@@ -8,15 +8,23 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { citedWord, foldJoined } from "../src/verbs.ts";
 import { LANGUAGES, verbOf } from "../src/languages.ts";
 import { wordChanges } from "../src/meanings.ts";
+import { blankRow, readKept, rowToCard } from "../src/add-cards.ts";
+import { clipsOfSystem, readNumberSystem, readTimeSystem } from "../src/numbers/schema.ts";
+import { generate } from "../src/numbers/generate.ts";
+import { composerFor } from "../src/numbers/index.ts";
+import { renderAsk } from "../src/numbers/range.ts";
 import { buildOnce, must } from "./helpers.mjs";
 
 const { cardToItem } = await import(path.join(await buildOnce(["shared.tsx"]), "shared.js"));
 const { initialForms, initialCells } = await import(path.join(await buildOnce(["card-editor.tsx"]), "card-editor.js"));
+
+const { withAudio, heardIn } = await import(path.join(await buildOnce(["number-system-editor.tsx"]), "number-system-editor.js"));
 
 const A = "a".repeat(64);
 const B = "b".repeat(64);
@@ -59,4 +67,51 @@ test("a new name is a change to the recordings; none, and the same in another or
   assert.deepEqual(said(null, { [A]: "Layla" }), [["voices"]]);
   assert.deepEqual(said(null, {}), []);
   assert.deepEqual(said({ [A]: "Layla", [B]: "Sami" }, { [B]: "Sami", [A]: "Layla" }), []);
+});
+
+/** @param {any} [more] */
+const numbers = (more) => must(readNumberSystem({ id: "n1", languageId: "ar-PS", lexemes: { "unit.7": { forms: { standalone: "سبعة" } } }, ...more }), "a number system");
+
+test("a number keeps who is speaking and its slow recording, through a save and onto the student's card", () => {
+  const sys = withAudio(numbers(), "unit.7", "standalone", { clips: [A], slowClips: [B], voices: { [A]: "Layla", [B]: "Sami" } });
+  const saved = must(readNumberSystem(JSON.parse(JSON.stringify(sys))), "the saved system");
+  assert.deepEqual(heardIn(saved, "unit.7", "standalone"), { clips: [A], slowClips: [B], voices: { [A]: "Layla", [B]: "Sami" } });
+  assert.deepEqual(clipsOfSystem(saved).sort(), [A, B], "the slow one is counted, so a backup and a sweep keep it");
+  const composer = must(composerFor("ar-PS"), "the composer");
+  const { items } = generate({ composer, sys: saved, now: 1 });
+  const form = must(items.find((i) => i.forms[0].ar === "سبعة"), "the card for seven").forms[0];
+  assert.deepEqual(form.voices, { [A]: "Layla", [B]: "Sami" });
+  assert.deepEqual(must(form.recs, "recs").map((/** @type {any} */ r) => [r.id, r.speed]), [[A, ""], [B, "slow"]]);
+  const asked = renderAsk({ rangeId: "numbers:0-9", kind: "numbers", value: 7 }, composer, saved);
+  assert.deepEqual([asked.recs, asked.slowRecs], [[A], [B]]);
+});
+
+test("a name goes with its recording, or when emptied, and leaves the other words' names alone", () => {
+  const two = numbers({ lexemes: { "unit.7": { forms: { standalone: "سبعة" } }, "unit.8": { forms: { standalone: "تمنية" }, audio: { standalone: [B] } } }, voices: { [B]: "Sami", ["c".repeat(64)]: "Nobody" } });
+  assert.deepEqual(two.voices, { [B]: "Sami" }, "a name for a recording it does not hold is dropped");
+  const named = withAudio(two, "unit.7", "standalone", { clips: [A], slowClips: [], voices: { [A]: "Layla" } });
+  assert.deepEqual(named.voices, { [A]: "Layla", [B]: "Sami" });
+  assert.deepEqual(withAudio(named, "unit.7", "standalone", { clips: [A], slowClips: [], voices: {} }).voices, { [B]: "Sami" });
+  assert.deepEqual(withAudio(named, "unit.7", "standalone", { clips: [], slowClips: [], voices: {} }).voices, { [B]: "Sami" });
+});
+
+test("a time's words keep names too", () => {
+  const time = must(readTimeSystem({ id: "t1", languageId: "ar-PS", lexemes: { "hour.word": { forms: { standalone: "الساعة" }, audio: { standalone: [A] } } }, voices: { [A]: " Layla " } }), "a time system");
+  assert.deepEqual(time.voices, { [A]: "Layla" });
+});
+
+test("a card from Add cards is saved with its names and both speeds", () => {
+  const row = { ...blankRow(), ar: "بيت", clips: [A], slowClips: [B], voices: { [A]: "Layla" } };
+  const [form] = rowToCard(row, LANGUAGES["ar-PS"]).forms;
+  assert.deepEqual([form.clips, form.slowClips, form.voices], [[A], [B], { [A]: "Layla" }]);
+  const kept = must(readKept(JSON.stringify({ handle: "s", rows: [row, { ar: "old", clips: [B] }] }), "s"), "the kept list");
+  assert.deepEqual(kept.rows[0].voices, { [A]: "Layla" });
+  assert.deepEqual([kept.rows[1].slowClips, kept.rows[1].voices], [[], {}], "a list kept by an older build still opens");
+});
+
+test("there is one recorder in the app, so every place that records asks for the name", () => {
+  const src = path.join(import.meta.dirname, "..", "src");
+  const mics = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx|js)$/.test(f))
+    .flatMap((f) => (readFileSync(path.join(src, f), "utf8").match(/getUserMedia\(/g) || []).map(() => f));
+  assert.deepEqual(mics, ["card-editor.tsx"]);
 });
