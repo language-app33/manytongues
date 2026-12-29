@@ -119,7 +119,7 @@ export const WAY_WORDS: Record<WayQuestion, { title: string; options: { value: s
   latin: {
     title: "Do you like learning with Latin letters?",
     options: [
-      { value: "lot", label: "I like learning with Latin letters" },
+      { value: "lot", label: "I like Latin letters as a help" },
       { value: "stuck", label: "Only when I'm stuck" },
       { value: "none", label: "I prefer to learn without them" },
     ],

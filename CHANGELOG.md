@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.903 — 29 December 2026
+
+**The questions about how you like to learn have a proper screen.**
+
+- **It has a title**, "How you like to learn", in a bar at the top like the
+  app's other screens, and says "1 of 2" so you know how much is coming.
+- **Continue sits at the bottom of the screen**, as in an exercise, with
+  "Skip for now" as plain text above it.
+- **The answers look like the choices in an exercise**, each with a small
+  icon.
+- **It says that Latin letters are only a helper**: you will still mostly
+  learn in Arabic or Hebrew script. The first answer now reads "I like Latin
+  letters as a help". Settings says the same.
+
+Nothing about practice changes, and nobody is asked again.
+
 ## 0.902 — 29 December 2026
 
 **Recordings all play at about the same level.**

@@ -13033,3 +13033,21 @@ somebody is speaking in), turned to one level, its peaks held by a limiter.
 One a device cannot decode plays as it was made, outside the cap: the other
 choice was not to play it. The last dozen are kept in memory, so hearing one
 again costs nothing.
+
+## The learning questions look like the rest of the app (0.903)
+
+The owner found the first version unfinished: no title, and buttons under
+the text instead of at the foot. Settled on three more rounds of the page:
+the title in a screen's bar (23a, 24a), Continue alone in the foot an exercise
+has, with Skip as text above it (25b), and the answers as an exercise's
+choices (26a) with an icon each.
+
+**The icons show what the learner will see, not how they feel** (28a): Aa, the
+hint button's question mark, a letter of the language (`ownLetter`), and EN as
+teachers know it. Thumbs and emoji were turned down. "As little English as
+possible" has the language's letter too (30a), not a second EN.
+
+The owner also wanted it said that Latin letters are only a helper, since the
+question could be read as offering a course in them (27a, 29a).
+
+Settings keeps its circles and has no icons, like every other choice there.

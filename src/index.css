@@ -478,6 +478,22 @@ button {
 .ob-box h1 { font-family: var(--wordmark); font-size:34px; font-weight:800; margin:0 0 14px;
   text-align:center; letter-spacing:.01em; }
 .ob-box h2 { font-size:22px; font-weight:800; margin:0 0 10px; letter-spacing:-.01em; }
+/* The questions about how you like to learn (0.903): a screen's own title
+   bar, an exercise's own choices and foot. The question scrolls between
+   the two, so neither the title nor the way on is ever off the screen. */
+.at-ways { flex-direction:column; align-items:stretch; justify-content:flex-start; padding:0; overflow:hidden; }
+.at-ways .at-screenhead { flex:none; padding-top:calc(14px + env(safe-area-inset-top)); }
+.at-ways .at-screenhead h2 { line-height:38px; }
+.at-waysbody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:26px max(18px, calc((100% - var(--content)) / 2)); }
+.at-waysbody h3 { font-size:22px; font-weight:800; line-height:1.25; margin:0 0 10px; letter-spacing:-.01em; }
+.at-ways .at-foot { position:static; flex:none; background: var(--nav-bg); padding-bottom: env(safe-area-inset-bottom); }
+.at-ways .at-foot .at-btn { flex:1 1 0; }
+.at-ways .at-reply { display:flex; align-items:center; gap:12px; }
+.at-waypic { flex:none; width:26px; height:26px; display:grid; place-items:center; line-height:1;
+  color: var(--muted); font-family: var(--ui); font-size:17px; font-weight:800; }
+.at-waypic .own { font-size:23px; }
+.at-reply.on .at-waypic { color: var(--accent); }
 /* Tabs inside a page (0.754): names alone, close together at the left, on
    a thin rule; a line in the accent colour, as wide as the name, under the
    current one. No track, no icons. Tried on the card screen in 0.752 (the

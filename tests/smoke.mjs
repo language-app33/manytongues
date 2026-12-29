@@ -1065,7 +1065,7 @@ await sleep(600);
    (0.899) meets them once, over Home, the first time they open the app. */
 const askedWays = {
   text: (document.body.textContent || "").replace(/\s+/g, " "),
-  options: [...document.querySelectorAll("[data-el=learn-ways] input[type=radio]")].length,
+  options: [...document.querySelectorAll("[data-el=learn-ways] .at-reply")].length,
   shut: [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => /^Continue$/.test(b.textContent || ""))?.hasAttribute("disabled"),
 };
 [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => /^Skip for now$/.test(b.textContent || ""))
@@ -1141,7 +1141,7 @@ process.on("unhandledRejection", died);
 
 check("somebody already learning is asked once how they like to learn, with an example and no answer chosen for them",
   /Do you like learning with Latin letters\?/.test(askedWays.text) && /like mar7aba or shukran/.test(askedWays.text) &&
-    askedWays.options === 3 && askedWays.shut === true, `${askedWays.options} options: ${askedWays.text.slice(0, 160)}`);
+    /It.s only a helper: you.ll still mostly learn in Arabic script/.test(askedWays.text) && askedWays.options === 3 && askedWays.shut === true, `${askedWays.options} options: ${askedWays.text.slice(0, 160)}`);
 check("and skipping it opens Home, with the other question put away too", !document.querySelector("[data-el=learn-ways]"));
 
 /* The home screen opens on the climb — the ring and the band beside it —

@@ -5,7 +5,7 @@
  * questions, in the same words, in Settings. See learn-ways.ts.
  */
 import { useState } from "react";
-import { Button, Help, Lede, RadioGroup } from "./shared.tsx";
+import { Button, Help, Icon, Lede, RadioGroup, StickyFoot } from "./shared.tsx";
 import { WAY_WORDS, isAbout, withSkipped, withWay } from "./learn-ways.ts";
 import type { WayQuestion, Ways } from "./learn-ways.ts";
 import type { Lang } from "./types.ts";
@@ -20,12 +20,35 @@ function WayExample({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
     <bdi lang={lang.id} style={{ fontFamily: lang.fontStack }}>{ar}</bdi>
   );
   if (q === "latin")
-    return <>{lang.scriptLabel} written in Latin letters, like <b>{one.lat}</b> or <b>{two.lat}</b>.</>;
+    return (
+      <>
+        {lang.scriptLabel} written in Latin letters, like <b>{one.lat}</b> or <b>{two.lat}</b>. It's only a helper: you'll
+        still mostly learn in {lang.scriptLabel} script.
+      </>
+    );
   if (q === "notes") return <>Short notes on how to say a word, like <b>rising tone</b>.</>;
   return (
     <>
       Going between {lang.scriptLabel} and English, like {word(one.ar)} → <b>{one.en}</b> or <b>{two.en}</b> → {word(two.ar)}.
     </>
+  );
+}
+
+/* The picture beside an answer: what the learner will be shown (0.903).
+   The question mark is the hint button's own; the last answer to a
+   question has a letter of the language, which is what is left. */
+function WayPicture({ q, value, lang }: { q: WayQuestion; value: string; lang?: Lang }) {
+  const icon =
+    value === "stuck" ? "help"
+      : q === "notes" ? (value === "lot" ? "notes" : "notesOff")
+        : q === "english" && value === "lot" ? "english"
+          : "";
+  return (
+    <span className="at-waypic" aria-hidden="true">
+      {icon ? <Icon name={icon} size={22} />
+        : value === "lot" ? "Aa"
+          : lang ? <bdi className="own" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{lang.ownLetter}</bdi> : null}
+    </span>
   );
 }
 
@@ -56,18 +79,40 @@ export function WaysScreen({ questions, ways, langs, eyebrow, onDone }: {
     setAt(at + 1);
   };
   return (
-    <div className="ob" data-el="learn-ways">
-      <div className="ob-box">
-        {eyebrow ? <p className="at-eyebrow">{eyebrow}</p> : null}
-        <h2>{words.title}</h2>
-        <Lede><WayExample q={q} langs={langs} /></Lede>
-        <RadioGroup key={q} quiet label={words.title} name={`way-${q}`} options={words.options} value={picked} onChange={setPicked} />
-        <Help className="at-mt3">You can change this any time in Settings.</Help>
-        <Button variant="primary" wide className="at-mt4" disabled={!picked} onClick={next}>Continue</Button>
-        <Button variant="ghost" wide className="at-mt3" onClick={() => onDone(withSkipped(held, questions.slice(at)))}>
-          Skip for now
-        </Button>
+    <div className="ob at-ways" data-el="learn-ways">
+      <div className="at-screenhead">
+        <h2>How you like to learn</h2>
+        {questions.length > 1 ? <span className="at-screenaction at-count">{at + 1} of {questions.length}</span> : null}
       </div>
+      <div className="at-waysbody" key={q}>
+        {eyebrow ? <p className="at-eyebrow">{eyebrow}</p> : null}
+        <h3>{words.title}</h3>
+        <Lede><WayExample q={q} langs={langs} /></Lede>
+        <div className="at-replies" role="group" aria-label={words.title}>
+          {words.options.map((o) => (
+            <button
+              type="button"
+              key={o.value}
+              className={`at-reply en${picked === o.value ? " on" : ""}`}
+              aria-pressed={picked === o.value}
+              onClick={() => setPicked(o.value)}
+            >
+              <WayPicture q={q} value={o.value} lang={langs.find((l) => isAbout(q, l))} />
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+        <Help className="at-mt3">You can change this any time in Settings.</Help>
+      </div>
+      <StickyFoot
+        above={
+          <button type="button" className="at-quietbtn" onClick={() => onDone(withSkipped(held, questions.slice(at)))}>
+            Skip for now
+          </button>
+        }
+      >
+        <Button variant="primary" disabled={!picked} onClick={next}>Continue</Button>
+      </StickyFoot>
     </div>
   );
 }

@@ -689,6 +689,9 @@ export interface Lang {
       learn — see learn-ways.ts. No `lat` where the language is written in
       Latin letters already. */
   waySamples: [LangSample, LangSample];
+  /** A letter that stands for the language itself: the picture on those
+      questions' "without" answers (0.903). */
+  ownLetter: string;
   translitLabel: string;
   /** An example for the empty box, where the label alone is no help. */
   translitExample?: string;
