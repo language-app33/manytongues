@@ -44,6 +44,7 @@ import { MISSING_CLIPS, pictureData } from "./pictures.ts";
 import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 import { cleanMarks, clock, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
+import { evenBlob } from "./even-loudness.ts";
 
 /* A card's song as the card stores it (0.843). */
 const songStored = (s: { clip: string; name: string; secs: number } | null): Song | undefined =>
@@ -327,6 +328,14 @@ export function iconNode(name: string, size = 20): SVGSVGElement | null {
    assuming, so the icon can never disagree with what you are hearing.
    ------------------------------------------------------------------ */
 
+/* A recording to play from the server's copy, at the level every recording
+   plays at (0.902). The player it is handed to revokes it. */
+export async function serverClipUrl(hash: string): Promise<string | null> {
+  const { data } = await API.getClip(hash);
+  const blob = data ? base64ToBlob(data) : null;
+  return blob ? URL.createObjectURL(await evenBlob(hash, blob)) : null;
+}
+
 /* One recording, wherever it comes from. The teaching space holds server
    hashes; the learning space holds local ids that may need fetching. Passing
    the loader in means one player rather than three. */
@@ -376,7 +385,7 @@ function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
     setError("");
     setState("loading");
     try {
-      const src = load ? await load(hash) : (await API.getClip(hash)).data;
+      const src = await (load || serverClipUrl)(hash);
       if (!src) {
         setState("idle");
         setError("Not on this device");
@@ -2245,7 +2254,6 @@ const NO_PROMPT_RECS: any[] = [];
    loading. One already on the phone arrives within a frame or two, and
    saying so for that long was a flash (0.900). */
 const SAY_LOADING_MS = 400;
-const defaultClipSrc = async (id: string) => (await API.getClip(id)).data;
 
 /* A recording to listen to, at one speed or both — the player a practice
    question opens with, and a teacher's card being read. */
@@ -2347,7 +2355,7 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
       }, SAY_LOADING_MS);
       let url: string | null;
       try {
-        url = await (load || defaultClipSrc)(rec.id);
+        url = await (load || serverClipUrl)(rec.id);
       } finally {
         window.clearTimeout(slowly);
       }
@@ -2371,7 +2379,7 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
           return;
         }
         chaining.current = true;
-        const nextUrl = await (load || defaultClipSrc)(next);
+        const nextUrl = await (load || serverClipUrl)(next);
         if (mine !== showing.current) return;
         if (!nextUrl) {
           chaining.current = false;

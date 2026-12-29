@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.902 — 29 December 2026
+
+**Recordings all play at about the same level.**
+
+- **A recording made too loud is turned down, and a quiet one is turned up**,
+  everywhere a card's recording plays, for learners and for teachers.
+- **There is a ceiling.** A shout or a knock in the middle of a recording can
+  no longer come out much louder than the rest.
+- **The recordings themselves are not changed**, so this covers every one
+  already made.
+- A faint recording made in a noisy room comes out as loud as the others,
+  with its background noise louder too. Only recording it again fixes that.
+- Songs attached to texts still play as they were made.
+
+To check on a real phone: that a few loud and quiet recordings sound alike,
+on an iPhone above all. Checked here in computer browsers only.
+
 ## 0.901 — 29 December 2026
 
 **The pictures in "Listen, then choose the picture" are much larger.**

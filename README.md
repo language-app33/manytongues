@@ -2150,6 +2150,9 @@ src/
                    index.css says what each step does, under `data-fit`.
   picture-fit.ts   the four pictures of "Listen, then choose the picture",
                    as large as the room above the buttons allows.
+  even-loudness.ts every recording played at one level: measured, turned up
+                   or down, and held under a ceiling as it is played. What is
+                   stored is never changed, and songs are left out.
   numbers/         a language's numbers and its clock, written down once by
                    a teacher and assembled by us. `types.ts` is the shapes,
                    `schema.ts` the total reader at the storage boundary,

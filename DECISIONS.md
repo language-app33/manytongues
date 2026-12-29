@@ -13009,3 +13009,27 @@ Answered, they shrink to the size they always did rather than to half of the
 new one: a wrong answer shows the right picture under them, and that has to
 fit too. The prompt picture of the other picture questions is unchanged; it
 shares its screen with an answer box and a keyboard.
+
+## Every recording is played at one level, and none is changed (0.902)
+
+The owner asked for recordings to play at roughly the same level, and for a
+cap so that none can be too loud. `even-loudness.ts` evens each one as it is
+played: decoded, the voice in it measured (BS.1770 weighting, over the parts
+somebody is speaking in), turned to one level, its peaks held by a limiter.
+
+- **On playing, not on saving.** It reaches every recording already made, and
+  what is stored stays the original, so the level can be changed or dropped.
+- **Everywhere a card's recording plays** (1a), teachers' screens too: they
+  hear what learners hear. Both ways to a playable address, `clipUrl` on a
+  learner's device and `serverClipUrl` on a teacher's, go through it.
+- **A quiet one goes all the way up** (2a), noise and all; there is no limit
+  short of the level. One with no voice in it is only ever turned down.
+- **The teacher is not told a recording is very quiet** (3b).
+- **Songs are left as made** (4a).
+- **It is played as a WAV file made in memory.** An iPhone ignores an audio
+  element's `volume`, and Web Audio is silenced by its ring switch, where a
+  recording is not.
+
+One a device cannot decode plays as it was made, outside the cap: the other
+choice was not to play it. The last dozen are kept in memory, so hearing one
+again costs nothing.

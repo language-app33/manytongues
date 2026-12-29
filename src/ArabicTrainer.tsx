@@ -431,6 +431,7 @@ import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, 
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
+import { evenBlob } from "./even-loudness.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { QUICK_WORDS, quickPool } from "./quick-round.ts";
 import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
@@ -9982,10 +9983,11 @@ async function clipBlobFrom(id: string, slow = false, quiet = false) {
 
 /* A playable URL. Made for one player and handed back to it; the player
    revokes it when it is done. Keeping one alive per clip for the life of
-   the app kept every recording in memory once it had been touched. */
+   the app kept every recording in memory once it had been touched. Every
+   recording comes out at one level (even-loudness.ts, 0.902). */
 async function clipUrl(id: string) {
   const blob = await clipBlob(id);
-  return blob ? URL.createObjectURL(blob) : null;
+  return blob ? URL.createObjectURL(await evenBlob(id, blob)) : null;
 }
 
 /* A text's song, the same way (0.843): fetched on the first press of play,
