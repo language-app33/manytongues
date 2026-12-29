@@ -171,7 +171,7 @@ const ALLOWED_SCRIPT = {
      a word bare and with its harakat among them (0.608). */
   "screen-elements": ["كِتاب", "كتاب", "الكتاب كبير", "كُتُب", "السَّلامُ عَلَيْكُم", "٤٧", "٠١٢٣٤٥٦٧٨٩", "أنا بالشغل"],
   /* Specimens of each text style, on the admin screen that lists them. */
-  "text-styles": ["كِتَاب", "الكِتَاب كَبِير", "اسْمِي لَيْلَى وَأَنَا مِن فِلَسْطِين"],
+  "text-styles": ["٤٧", "كِتَاب", "الكِتَاب كَبِير", "اسْمِي لَيْلَى وَأَنَا مِن فِلَسْطِين"],
   /* The facts on Home's card (0.664), which are something to read: the two
      letters Arabizi writes as 3 and 7, and the word a fact's source is
      named after. */

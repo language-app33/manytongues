@@ -505,20 +505,22 @@ test("a card for one number carries it in the language's own figures, and no oth
   for (const it of items) {
     if (!it.numeral) continue;
     /* A number, or a time written out by hand, which is met on a clock. */
-    assert.ok(/^[٠-٩٬]+$|^[٠-٩]{2}:[٠-٩]{2}$/.test(it.numeral), `${it.id} carries ${it.numeral}`);
+    assert.ok(/^[٠-٩\u00A0]+$|^[٠-٩]{2}:[٠-٩]{2}$/.test(it.numeral), `${it.id} carries ${it.numeral}`);
   }
   assert.ok(items.filter(isRangeSkill).every((it) => !it.numeral), "a skill is not one number");
   /* A pack without figures of its own leaves every card as it was. */
   assert.ok(made().items.every((it) => !("numeral" in it)));
 });
 
-test("Arabic writes its figures digit for digit, with its own thousands mark", async () => {
+test("Arabic writes its figures digit for digit, with a gap from five figures up", async () => {
   const { LANGUAGES } = await import("../src/languages.ts");
   const write = must(LANGUAGES["ar-PS"].numerals, "Arabic's figures");
   assert.equal(write(0), "٠");
   assert.equal(write(40), "٤٠");
-  assert.equal(write(1000), "١٬٠٠٠");
-  assert.equal(write(2000000), "٢٬٠٠٠٬٠٠٠");
+  assert.equal(write(1000), "١٠٠٠");
+  assert.equal(write(9999), "٩٩٩٩");
+  assert.equal(write(10000), "١٠\u00A0٠٠٠");
+  assert.equal(write(2000000), "٢\u00A0٠٠٠\u00A0٠٠٠");
   assert.equal(write(-1), "");
   assert.equal(LANGUAGES["vi"].numerals, undefined);
 });

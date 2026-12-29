@@ -36,6 +36,7 @@
 import { ALT_SEP, GENERAL, SHOWN_SEP, isGeneral, splitAlternatives } from "./answers.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { mixed, spansThrough } from "./numbers/spans.ts";
+import { grouped } from "./numbers/range.ts";
 
 /*
  * What a slot looks like: {{name}}, and nothing cleverer.
@@ -2020,14 +2021,23 @@ function wishOf(form: WithSlots | null | undefined): Record<string, string> {
   return out;
 }
 
+/* A number out of a number system, with its commas for the screen — see
+   grouped. Only those: a year a teacher wrote on a card stays as written. */
+function commaed(values: Record<string, Value>): Record<string, Value> {
+  return Object.fromEntries(Object.entries(values).map(([k, v]) =>
+    v && v.en && String(v.id || "").startsWith("sys:") ? [k, { ...v, en: grouped(v.en) }] : [k, v]));
+}
+
 export function fillForm<T extends WithSlots>(
   form: T,
-  values: Record<string, Value> | null,
-  /** False for the words as written, with no capital fitted — what a
-      sentence's review fingerprint is taken from. See sentenceKey. */
+  held: Record<string, Value> | null,
+  /** False for the words as written, with no capital fitted and no comma
+      put into a number — what a sentence's review fingerprint is taken
+      from. See sentenceKey. */
   cased = true,
 ): T {
-  if (!values) return form;
+  if (!held) return form;
+  const values = cased ? commaed(held) : held;
   const out: Record<string, unknown> = { ...form };
   for (const field of FILLED_FIELDS) {
     const written = text(form, field);

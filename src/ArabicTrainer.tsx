@@ -287,6 +287,7 @@ import { composerFor, timeComposerFor } from "./numbers/index.ts";
 import type { Ask, FormKey, Token } from "./numbers/types.ts";
 import { countingOf } from "./numbers/types.ts";
 import {
+  grouped,
   confusableTimes,
   confusablesOf,
   recordedWhole,
@@ -4695,7 +4696,7 @@ function castRange(
     /* The figures — and, where a thing is counted, the thing beside them:
        the counting question is asked from this, and "1" alone asked for
        "one dog" left the learner to guess the dog. */
-    en: ex.ask.nounId && said.en ? said.en : said.digits,
+    en: ex.ask.kind === "time" ? said.digits : grouped(said.en || said.digits),
     /* And the same in the language's own figures, where it has them — ٤٧,
        ٠٧:١٥ — which the top of the skill is asked from. */
     ...(figures ? { numeral: figures } : null),
@@ -4824,7 +4825,7 @@ function castFace(
   const unit: Form = {
     ...resolved.unit,
     ar: said.text,
-    en: said.en,
+    en: grouped(said.en),
     /* The top question, asked from the figures, shows the phrase in the
        figures English uses — "5 sisters", not "٥ sisters". The language's
        own figure beside an English noun read as a muddle (a learner's
@@ -4832,7 +4833,7 @@ function castFace(
        key stays the same, so passes made from ٥ still count: the Arabic
        written is the same either way. See DECISIONS.md, "A counting
        phrase is asked in the figures English uses". */
-    ...(resolved.unit.numeral ? { numeral: said.en } : null),
+    ...(resolved.unit.numeral ? { numeral: grouped(said.en) } : null),
     /* Nobody recorded or transliterated the phrase whole. */
     recs: [],
     clips: [],
@@ -11071,13 +11072,17 @@ function Field({ value, field, kind, lang, name, finds }: {
       </p>
     );
   /* A number in the language's own figures, which read left to right
-     whatever the script around them does. */
-  if (field === "numeral")
+     whatever the script around them does, drawn by the script's own face
+     (0.909). A counting phrase asked in the figures English uses comes
+     this way too — see castFace — and is set as English is. */
+  if (field === "numeral" && !/[0-9]/.test(value)) {
+    const L = lang || activeLang();
     return (
-      <p className="at-en" dir="ltr" data-el={name}>
+      <p className="at-own" lang={L.id} dir="ltr" style={{ fontFamily: L.fontStack, ...scriptVars(L) }} data-el={name}>
         {value}
       </p>
     );
+  }
   return (
     <p className="at-en" data-el={name}>
       {asMeaning(value)}
@@ -20261,18 +20266,19 @@ export default function ArabicTrainer() {
                         kind="phrase"
                         name="question-prompt-text"
                       />
+                    ) : spec.promptField === "en" && item.numeral && item.en && spec.answerField !== "numeral" ? (
+                      /* A number met in the figures English uses is met
+                         in the language's own over them, so ٤٧ is known by
+                         the time the top of the ladder asks from it alone.
+                         Not where those are the answer: 47 alone, asked to
+                         be written as ٤٧. */
+                      <div className="at-bothnum" data-el="question-prompt-text">
+                        <Field value={item.numeral} field="numeral" />
+                        <Field value={item.en} field="en" />
+                      </div>
                     ) : (
                       <Field
-                        /* A number met in the figures English uses is met
-                           in the language's own beside them, so ٤٧ is
-                           known by the time the top of the ladder asks
-                           from it alone. Not where those are the answer:
-                           47 alone, asked to be written as ٤٧. */
-                        value={
-                          spec.promptField === "en" && item.numeral && item.en && spec.answerField !== "numeral"
-                            ? `${item.numeral} · ${item.en}`
-                            : item[spec.promptField]
-                        }
+                        value={item[spec.promptField]}
                         field={spec.promptField}
                         kind={item.kind}
                         name="question-prompt-text"
