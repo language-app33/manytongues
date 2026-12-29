@@ -685,6 +685,10 @@ export interface Lang {
   scale?: number;
   leading?: number;
   sample: LangSample[];
+  /** Hello and thanks, for the questions about how somebody likes to
+      learn — see learn-ways.ts. No `lat` where the language is written in
+      Latin letters already. */
+  waySamples: [LangSample, LangSample];
   translitLabel: string;
   /** An example for the empty box, where the label alone is no help. */
   translitExample?: string;

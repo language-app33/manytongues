@@ -12926,3 +12926,32 @@ What it costs: each size under `data-fit` in index.css starts from the size
 drawn elsewhere, so the two have to be changed together. The compact layout
 (`kb-open`) stays for the report screens and for the text with holes, whose
 box comes after the whole text and places itself.
+
+## Learners say how they like to learn, and are asked (0.899)
+
+`src/learn-ways.ts`, `src/learn-ways-screen.tsx`
+
+The owner wanted onboarding questions that decide how much translation and
+transliteration somebody is given. Settled over six rounds of a page:
+
+- **It is a liking, not a level.** The answers never say "beginner" or "I can
+  read already": people like or dislike a way of learning whatever they know.
+  The examples stand in the question, and no answer carries a description.
+- **Latin letters have three answers, English two.** Little English follows a
+  course's "Little translation": English goes from a step only where the card
+  has something else there. It does not hide meanings after an answer.
+- **Vietnamese is asked about its pronunciation notes instead** (20b), which
+  are not a transliteration but stand in the same places.
+- **One answer covers every language** (9a), and where learner and course
+  differ, whichever asks for less holds (10a).
+- **Skipping is an answer to the asking, not to the question**: it is kept as
+  asked, and the mix stays as it was.
+- **A form is never left with fewer than two exercises by a preference.** A
+  liking should not make a card harder to learn or impossible to finish.
+- **Nobody's progress falls** (11a), by the same reading of standing that a
+  course's switches use, on once an answer has ever been less than the most.
+  An exercise that comes back is asked again in reviews.
+- A teacher's trial ignores the teacher's own answers: it shows the course.
+
+The questions wait until the server has been heard from, so a second device
+does not ask again what the first was told.

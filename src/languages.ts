@@ -4386,6 +4386,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       { ar: "كِتاب", en: "book", lat: "kitāb" },
       { ar: "واحِد", en: "one", lat: "" },
     ],
+    waySamples: [{ ar: "مرحبا", en: "hello", lat: "mar7aba" }, { ar: "شكرا", en: "thanks", lat: "shukran" }],
     translitLabel: "Transliteration",
     /* And whether a noun is a person or a thing, which is what an
        adjective beside a plural reads — see GRAMMAR.human. */
@@ -4615,6 +4616,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       { ar: "sách", en: "book", lat: "" },
       { ar: "một", en: "one", lat: "" },
     ],
+    waySamples: [{ ar: "xin chào", en: "hello", lat: "" }, { ar: "cảm ơn", en: "thanks", lat: "" }],
     translitLabel: "Pronunciation note",
     translitExample: "rising tone; ư like the u in ‘put’",
     /* Nothing declines. What does vary is who is being spoken to: a
@@ -4760,6 +4762,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       { ar: "סֵפֶר", en: "book", lat: "sefer" },
       { ar: "אֶחָד", en: "one", lat: "" },
     ],
+    waySamples: [{ ar: "שלום", en: "hello", lat: "shalom" }, { ar: "תודה", en: "thanks", lat: "toda" }],
     translitLabel: "Transliteration",
     /* Nouns carry number and gender, and adjectives agree with both —
        the same two axes Arabic declares. And whether a noun is a person,
