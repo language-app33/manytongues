@@ -820,7 +820,7 @@ test("the question is asked at one size, whatever the exercise", () => {
      out at 0.61 of the size it asked for. */
   const asks = [...css.matchAll(/--ask:\s*([^;]+);/g)].map((m) => m[1].trim());
   const askls = [...css.matchAll(/--askl:\s*([^;]+);/g)].map((m) => m[1].trim());
-  /* And once more under data-fit (0.896), where a question too tall for the
+  /* And once more under data-fit (0.897), where a question too tall for the
      room above the keyboard takes something off the base, still ahead of
      the one factor each. */
   const fitted = "(var(--askbase) - 18px * var(--fit-size))";

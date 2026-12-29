@@ -3103,7 +3103,7 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at.kb-open { --verdict: 20px; --verdict-alone: 28px; }
 .at.kb-open .at-row { margin-top: 10px; }
 .at.kb-open .at-hint { margin-top: 4px; }
-/* ---- a typed question fitted to the room above the keyboard (0.896) ----
+/* ---- a typed question fitted to the room above the keyboard (0.897) ----
    typing-fit.ts measures and sets --fit-gap and --fit-size, each from 0
    (as drawn everywhere else) to 1 (as tight, or as small, as it goes), and
    takes data-fit away when nothing has to give. Every line below starts

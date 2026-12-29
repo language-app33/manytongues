@@ -91,7 +91,7 @@ under the keyboard. Same component, different amount of content.
   `interactive-widget=resizes-content` (in `index.html`) Android resizes
   the window, so `useSoftKeyboard` never reports a keyboard there. Its
   `kb-open` treatment is in practice an iPhone-only path. A typed question
-  has not used it since 0.896: `src/typing-fit.ts` measures the room on
+  has not used it since 0.897: `src/typing-fit.ts` measures the room on
   both.
 - **Do not rely on the phone to scroll a box into view** inside a
   full-window screen. A screen with a box to type in should fit itself to

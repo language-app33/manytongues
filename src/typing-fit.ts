@@ -1,6 +1,6 @@
 /*
  * A question with a box to type in, fitted to the room above the phone's
- * keyboard (0.896).
+ * keyboard (0.897).
  *
  * Android shrinks the window when its keyboard opens and an iPhone lays the
  * keyboard over it; either way the bar of buttons is pinned above the

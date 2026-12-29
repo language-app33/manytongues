@@ -12509,7 +12509,7 @@ const openPronounTables = async () => {
     must(setter, "the value setter").call(el, value);
     el.dispatchEvent(new w.Event("input", { bubbles: true }));
   };
-  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up */
+  /** @param {any[]} items @param {{ misread?: RegExp, lost?: boolean, swap?: boolean, away?: boolean }} [opts] the rows marked Misread on the first reading; "he" and "they" given each other's form in the row; "I don't get it" the first time the table is up; the app put away and brought back with the row's verdict up */
   const walk = async (items, opts = {}) => {
     remoteDocs.clear();
     localStorage.setItem("arabic-trainer:arabic-trainer-v3", JSON.stringify({
@@ -12537,7 +12537,7 @@ const openPronounTables = async () => {
       /* Each reading's rows still to be uncovered, by their English. */
       readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
       /* The row's pronouns by person, and each place once it is checked. */
-      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false,
+      rowPronouns: /** @type {string[][]} */ ([]), rowPlaces: /** @type {string[][]} */ ([]), rowTip: false, rowBack: /** @type {number[]} */ ([]),
     };
     const btn = (/** @type {RegExp} */ re) => [...host.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
     for (let n = 0; n < 30 && host.querySelector(".at-instruction"); n++) {
@@ -12658,6 +12658,15 @@ const openPronounTables = async () => {
           ((li.querySelector('[data-el="verb-fix"]') || {}).textContent || "").trim(),
           ((li.querySelector(".at-vslot s") || {}).textContent || "").trim(),
         ]);
+      }
+      if (kind === "row" && opts.away && table) {
+        for (const state of ["hidden", "visible"]) {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+          document.dispatchEvent(new w.Event("visibilitychange"));
+          await sleep(200);
+        }
+        delete (/** @type {any} */ (document)).visibilityState;
+        met.rowBack = [host.querySelectorAll(".at-vslot.right").length, host.querySelectorAll(".at-vslot.wrong").length];
       }
       if (kind === "shift" && ok) met.shiftRight += 1;
       click(btn(/^Continue$/));
@@ -12798,10 +12807,14 @@ const openPronounTables = async () => {
     rereadMarks.filter((/** @type {any} */ f) => f.col === "you-f" || f.col === "she").every((/** @type {any} */ f) => f.s.vread.right === 1 && f.s.vread.wrong === 1),
     JSON.stringify(rereadMarks.map((/** @type {any} */ f) => [f.col, f.s.vread.right, f.s.vread.wrong])));
 
-  const filling = await walk([verbCard(settled(2, ["vrow"])), ...others]);
+  const filling = await walk([verbCard(settled(2, ["vrow"])), ...others], { away: true });
   check("then the row is put back together from tiles, one a person", filling.met.row > 0 && filling.met.tiles === 6,
     JSON.stringify(filling.met));
   check("and put back right it is marked right", filling.met.rowRight > 0, JSON.stringify(filling.met.verdicts));
+  /* Since 0.896: putting the app away saves the answer, and the saved count
+     used to deal the tiles again under it. */
+  check("and is still all right after the app is put away and brought back",
+    JSON.stringify(filling.met.rowBack) === "[6,0]", JSON.stringify(filling.met.rowBack));
   check("and has no Learn more under it", filling.met.row > 0 && !filling.met.more.includes("row"), JSON.stringify(filling.met.more));
 
   check("a space with no pronouns written shows its persons in English alone", filling.met.rowPronouns.length === 6 &&

@@ -1,7 +1,7 @@
 // @ts-check
 /*
  * What a typed question gives up to fit above the phone's keyboard
- * (0.896), and in what order. The measuring needs a real browser: see
+ * (0.897), and in what order. The measuring needs a real browser: see
  * docs/DEBUGGING-on-a-phone.md. Here a question is a height, and each
  * thing given up takes a known amount off it.
  */

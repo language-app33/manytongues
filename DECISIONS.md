@@ -12893,7 +12893,20 @@ quarter larger (3b), knowing that the last of eight persons then falls below
 the edge. It is read, not worked in, so scrolling costs less. A text size
 setting for the whole app was offered and put off (4a).
 
-## A typed question is fitted by measuring, not by a second layout (0.896)
+## An asking's count is held while its question is up (0.896)
+
+`askedTurn` in `src/ArabicTrainer.tsx`; the "put away and brought back"
+check in `tests/smoke.mjs`
+
+Tiles are put in order by how many times the question has been asked, so the
+order is new each time. Putting the app away saves the answer on screen
+(0.831), which moves that count. "Fill the row" keeps what was placed by its
+position among the tiles, so they were dealt again under a checked answer
+and a right row was struck through. The count is now read once per question
+on screen, as `voiceTurn` already was. Anything new that is ordered by an
+asking's count should read it from there.
+
+## A typed question is fitted by measuring, not by a second layout (0.897)
 
 The owner's phone showed the answer box half behind the buttons with the
 keyboard up. Android shrinks the window, so the compact layout kept for a
