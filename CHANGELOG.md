@@ -8,6 +8,17 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.896 — 29 December 2026
+
+**Right answers are no longer struck through when you come back to the app.**
+
+- **"Put each form beside its person" stays as you left it.** If you checked
+  your answer, left the app and came back, the forms could be shown in the
+  wrong places and crossed out in red, even when all of them were right.
+  Only the screen was wrong: the answer was saved as you gave it.
+- **The matching grids and "Write it for another person"** are held still in
+  the same way, so nothing on them moves while you are away.
+
 ## 0.895 — 29 December 2026
 
 **Larger text where a verb is laid out by person.**

@@ -7938,7 +7938,7 @@ function gridOthers(type: string, u: Form): string[] {
    from the decks being practised is one the learner has to read to rule
    out, and one from another topic is not. They come first, the most alike
    first among them, and the rest after. */
-export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean) {
+export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean, turn?: number) {
   /* The grid of recordings: a play button for each word, and the words
      themselves down the other side where the meanings would be. Its
      spare tiles are words, so they need no recording; every word asked
@@ -7983,7 +7983,8 @@ export function gridFor(item: Form, exercise: Question, asking: Item[], settings
   const pool = wordPool(companyOf(asking, exercise), settings, qLang.id, item)
     .filter(fits)
     .map((u) => oneOf(u, exercise.type));
-  const reps = (statesOf(item)[exercise.type] || {}).reps || 0;
+  /* The screen holds this still while the grid is up — see askedTurn. */
+  const reps = turn ?? ((statesOf(item)[exercise.type] || {}).reps || 0);
   const likeness = (u: Form) => Math.max(...answers.map((a) => wordLikeness(a.ar, u.ar, qLang)));
   const ranked = [...pool].sort((x, y) => (near ? Number(near(y)) - Number(near(x)) : 0) || likeness(y) - likeness(x));
   /* A question dealt no mates — a teacher trying the exercise on one
@@ -16736,6 +16737,16 @@ export default function ArabicTrainer() {
      the count, and must not start another voice. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const voiceTurn = useMemo(() => (item ? voiceTurnOf(item) : 0), [exercise, qi, item && item.id]);
+  /* And how many times it has been asked, which is what tiles are put in
+     order by. Held the same way and for the same reason: the tiles of "Fill
+     the row" are kept by their place in that order, so a count that moved
+     under an answer already up dealt them again, and struck through a row
+     the learner had put right (0.896). */
+  const askedTurn = useMemo(
+    () => (item && exercise ? (statesOf(item)[exercise.type] || {}).reps || 0 : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exercise, qi, item && item.id],
+  );
   /*
    * The language of the question on screen, which is the card's rather than
    * the app's. In a session drawn from one language they are the same
@@ -16819,23 +16830,21 @@ export default function ArabicTrainer() {
      that stays put while the question is up. */
   const verbTiles: string[] = useMemo(() => {
     if (!verbTense || !spec || spec.answerMode !== "vrow" || !item) return [];
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     return shuffledBy(
       verbTense.places.map((p, i) => ({ id: `${i}`, ar: String(p.form.ar || "").trim() })),
-      `${item.id} row ${reps}`,
+      `${item.id} row ${askedTurn}`,
       (x) => x.id,
     ).map((x) => x.ar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   /* And the form "Change the person" starts from: another person of the
      same tense, the one the learner has answered right most often. */
   const verbCue = useMemo(() => {
     if (!verbTense || !spec || spec.promptField !== "shift" || !item) return null;
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     const rank = (f: Form) => Object.values(statesOf(f)).reduce((n, st) => n + ((st && st.right) || 0), 0);
-    return shiftCue(verbTense, item, qLang, rank, reps);
+    return shiftCue(verbTense, item, qLang, rank, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   const verbPlace = placeInTense(verbTense, item);
   /* What the form means, on "who is it?" once answered: for each person it
      could be, with the person said — "They like" (0.891, the owner's 3a). */
@@ -17004,9 +17013,9 @@ export default function ArabicTrainer() {
     if (!item || !spec || !exercise || spec.picks !== "pair") {
       return { words: [] as Form[], meanings: [] as string[], said: [] as Form[] };
     }
-    return gridFor(item, exercise, asking, settings, qLang, near);
+    return gridFor(item, exercise, asking, settings, qLang, near, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms]);
+  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms, askedTurn]);
 
   /*
    * What each tile of the grid says about itself, beside its word.
