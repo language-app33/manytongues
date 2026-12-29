@@ -167,7 +167,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["related-word", "One of those words, with what it means.", "كُتُب — books"],
     ["also-form", "What form the word was, or who the sentence is said by or to, where the question did not say and neither does the English or the picture. Inside Learn more, so nothing stands under the answer.", ""],
     ["also-form-label", "The heading of that block.", "Which form it is"],
-    ["also-form-text", "One line of it.", "feminine"],
+    ["also-form-text", "One line of that block: the form, or who the sentence is said by or to.", "feminine"],
     ["answer-verb-meaning", "On Who is it?, once answered: what the form means, with whoever it is about — each of them, where it could be two (0.891). It stood in the question until then.", "They like"],
     ["answer-grammar", "Which of the accepted answers they wrote, where the card takes more than one and they differ in something the language names.", "You wrote the feminine one."],
     ["bare-note", "A nudge when a right answer was typed without its marks, only where the box cannot show the word with them (it normally does, from 0.802).", "The harakat are above — worth a look."],
