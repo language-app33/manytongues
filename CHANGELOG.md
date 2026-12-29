@@ -25,6 +25,16 @@ and moves once per batch of work you would notice, not once per commit.
 To check on a real phone: that the four pictures and the buttons are all in
 view without scrolling. Checked here on emulated screens only.
 
+## 0.900 — 29 December 2026
+
+**The play button no longer flashes when you tap it.**
+
+- **Tapping play under an answer goes straight to pause.** For a split
+  second the button used to say "Loading" and grow to twice its width, even
+  with the recording already on your phone.
+- **"Loading" now shows only when a recording is really slow to arrive.** On
+  the small play buttons the icon pulses instead, so they keep their size.
+
 ## 0.899 — 29 December 2026
 
 **You choose how you like to learn.**

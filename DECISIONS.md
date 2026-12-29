@@ -12983,6 +12983,14 @@ transliteration somebody is given. Settled over six rounds of a page:
 The questions wait until the server has been heard from, so a second device
 does not ask again what the first was told.
 
+## A play button says "Loading" only when there is a wait (0.900)
+
+`AudioPrompt` said "Loading" the moment it was tapped. A clip kept on the
+phone comes back in a frame or two, so what a learner saw was a flash, and on
+the small button under an answer, which carries only an icon, a pill growing
+from 44 to 100 pixels and back for one frame. The word now waits 400ms, and
+the small button never says it: its icon pulses, so its size never changes.
+
 ## The four pictures are measured to the room, not to a share of the screen (0.901)
 
 "Listen, then choose the picture" held all four pictures to a third of the

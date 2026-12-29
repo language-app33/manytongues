@@ -4385,6 +4385,10 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 .at-playrow.compact .at-playbig { min-width:0; height: var(--formbox, 43px); padding:0 12px; gap:6px;
   font-size:13px; flex:none; }
 .at-playrow.compact .at-playbig .at-ic { width:18px; height:18px; }
+/* Still coming, on a slow connection: the button keeps its size. */
+.at-playrow.compact .at-playbig.waiting .dot { animation: at-playwait 1s ease-in-out infinite; }
+@keyframes at-playwait { 50% { opacity:.3; } }
+@media (prefers-reduced-motion: reduce) { .at-playrow.compact .at-playbig.waiting .dot { animation:none; opacity:.5; } }
 /* A slow take, read (0.760, the owner's 13a): "Slow" on it and a dashed
    edge, so it is told from a regular one without a symbol to learn. */
 .at-playrow.compact .at-playbig.slow { border-style:dashed; border-color: var(--muted); }
