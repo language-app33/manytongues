@@ -510,7 +510,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   | `vread` | the tense with each pronunciation blurred: read, uncover, say whether you read it right | 1 |
   | `vwho`, `vwhorec` | one form, read or heard: who is it about? | 1 |
   | `vrow` | the tense with its forms taken out and put back from tiles, each person in both languages | 2 |
-  | `vshift` | a form already met, written for another person | 3 |
+  | `vshift` | a form already met, and the same tense for another person: two rows, one to write | 3 |
 
   The three asked of the whole tense (`verbDrill: "row"`) are dealt once
   per tense in a session (`withRows`) and mark every form in it, each on

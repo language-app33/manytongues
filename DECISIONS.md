@@ -12927,6 +12927,33 @@ drawn elsewhere, so the two have to be changed together. The compact layout
 (`kb-open`) stays for the report screens and for the text with holes, whose
 box comes after the whole text and places itself.
 
+## "Change the person" shows the task as two rows of the table (0.898)
+
+The owner found the instruction split in two: "Write it for another person"
+at the top, and who to write it for in small green type under the word. Eight
+rewordings and placements over two rounds were turned down, with the request
+to make the exercise easy to understand rather than better worded.
+
+A learner has just filled in this same tense in "Put each form beside its
+person", so the question is now two rows of it, one filled in and one whose
+place is the answer box (4a). Offered beside it: a pair of sentences, the
+meaning with the form as a clue, and a described situation ("say it to a
+man"). A solved example the first time, or a line of one, was offered too and
+turned down (5c): the layout is to explain itself. **If learners still ask
+what to do, the solved example is the next thing to try, not another
+wording.**
+
+They had also asked for "You (f) understand" over a plain "You understand"
+(2a). The person's name beside the form says that now, so what stands over
+the rows is the word itself: the verb card's name, or what the noun means.
+Only a verb card with no name shows the form's meaning, with its person.
+
+What it costs: the box is about 60% of its old width. Its type matches the
+form above it rather than the 40px of other boxes, and under 380 pixels wide
+the pronoun goes under the person; a nine-letter form fits at 320. The answer
+box is a grid row, so its input is still the one every typed question uses,
+and typing-fit.ts needed nothing.
+
 ## A play button says "Loading" only when there is a wait (0.899)
 
 `AudioPrompt` said "Loading" the moment it was tapped. A clip kept on the
