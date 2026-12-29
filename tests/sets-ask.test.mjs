@@ -239,3 +239,10 @@ test("a report about a set's picture carries the answer; any other card's carrie
   assert.equal(T.setReportLine("srvLan"), "Their answer for لان: \"father's younger sister\" (Hanoi)");
   assert.equal(T.setReportLine("srvw1"), "");
 });
+
+test("a time played as its hour and its minutes names whoever is on each, once", () => {
+  const time = (/** @type {Record<string, string>} */ voices) => T.voiceLineOf(/** @type {any} */ ({ recs: [], recSeq: [["a"], ["b"]], voices }));
+  assert.equal(time({ a: "Layla", b: "Sami" }), "Recorded by Layla and Sami");
+  assert.equal(time({ a: "Layla", b: "Layla" }), "Recorded by Layla");
+  assert.equal(time({}), "");
+});
