@@ -2241,6 +2241,10 @@ export function ReadSong({ song, load = serverSong }: {
 }
 
 const NO_PROMPT_RECS: any[] = [];
+/* How long a recording may take to arrive before the player says it is
+   loading. One already on the phone arrives within a frame or two, and
+   saying so for that long was a flash (0.899). */
+const SAY_LOADING_MS = 400;
 const defaultClipSrc = async (id: string) => (await API.getClip(id)).data;
 
 /* A recording to listen to, at one speed or both — the player a practice
@@ -2269,6 +2273,8 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
   after?: string[];
 }) {
   const [idx, setIdx] = useState(0);
+  /* idle | fetching | loading | playing | missing. Fetching looks like
+     idle; it becomes loading once it has gone on long enough to say so. */
   const [state, setState] = useState("idle");
   const audioRef: React.MutableRefObject<HTMLAudioElement | null> = useRef(null);
   const urlRef = useRef("");
@@ -2334,9 +2340,17 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
     async (i: number) => {
       const rec = list[i];
       if (!rec) return;
-      setState("loading");
+      setState("fetching");
       const mine = showing.current;
-      const url = await (load || defaultClipSrc)(rec.id);
+      const slowly = window.setTimeout(() => {
+        if (mine === showing.current) setState((v) => (v === "fetching" ? "loading" : v));
+      }, SAY_LOADING_MS);
+      let url: string | null;
+      try {
+        url = await (load || defaultClipSrc)(rec.id);
+      } finally {
+        window.clearTimeout(slowly);
+      }
       if (mine !== showing.current) return;
       if (!url) {
         setState("missing");
@@ -2444,7 +2458,8 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
               : undefined}
             className={`at-playbig${takes.length > 1 ? " twin" : ""}${
               takes.length > 1 && slow !== leadSlow ? " quiet" : ""
-            }${compact && slow ? " slow" : ""}`}
+            }${compact && slow ? " slow" : ""}${compact && mine && state === "loading" ? " waiting" : ""}`}
+            aria-busy={mine && state === "loading" ? true : undefined}
             onClick={() => {
               /* Pressing the one that is playing stops it; pressing the
                  other switches to it. */
@@ -2468,7 +2483,9 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
                 size={compact ? 18 : takes.length > 1 && slow !== leadSlow ? 26 : 36}
               />
             </span>
-            {mine && state === "loading"
+            {/* A small one has no room for the word: it grew to twice its
+                width and back. Its icon pulses instead. */}
+            {mine && state === "loading" && !compact
               ? "Loading"
               : mine && state === "missing"
               ? "Not on this device"
