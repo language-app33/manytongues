@@ -1811,7 +1811,7 @@ export function RecordingScreen({ name, form, onChange, onClose, voices, names =
   /**
    * Who is speaking on each recording, by hash (0.632). The screen asks
    * "Who is speaking?" and saves the name with each recording made while
-   * the box holds one. Required (0.907): it was optional, and the numbers
+   * the box holds one. Required (0.908): it was optional, and the numbers
    * screen left it out, so nobody could be named there. Every caller has to
    * keep the names somewhere, and the type check is what says so.
    */

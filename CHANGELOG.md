@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.907 — 29 December 2026
+## 0.908 — 29 December 2026
 
 **Every recording can say who is speaking, numbers and times included.**
 
@@ -27,6 +27,16 @@ For teachers:
 
 For learners: a named recording of a number or a time says "Recorded by"
 and the name, and a slow one can be played.
+
+## 0.907 — 29 December 2026
+
+**One note instead of two when both say the same thing.**
+
+- **"Your name: you (masculine)" no longer sits above "Said to a man".**
+  Only "Said to a man" stays, under the question and under the answer. The
+  same goes for "Said to a woman", "Said to several people", "Said by a
+  woman" and the rest.
+- A note that adds something of its own stays, such as "past" for a verb.
 
 ## 0.906 — 29 December 2026
 

@@ -26,7 +26,7 @@ export type Row = {
   images: string[];
   clips: string[];
   slowClips: string[];
-  /** Who is speaking on each recording, by hash (0.907). */
+  /** Who is speaking on each recording, by hash (0.908). */
   voices: Record<string, string>;
 };
 
@@ -216,7 +216,7 @@ export function readKept(raw: string | null, handle: string): KeptList | null {
   if (!held || held.handle !== handle || !Array.isArray(held.rows)) return null;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
-  /* A list kept before 0.907 has neither slow recordings nor names. */
+  /* A list kept before 0.908 has neither slow recordings nor names. */
   const names = (v: unknown): Record<string, string> =>
     v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
   const rows: Row[] = held.rows

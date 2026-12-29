@@ -1699,6 +1699,51 @@ test("a card without a picture is never dealt one of the picture exercises", () 
   assert.ok(!types.some((/** @type {string} */ t) => ["rec2img", "img2pick", "img2ar"].includes(t)), types.join(" "));
 });
 
+test("a sentence that says who it is said to does not say it twice", () => {
+  /* The owner's screenshots: "Your name: you (masculine)" over "Said to a
+     man" (0.907). */
+  const { LANGUAGES } = langs;
+  const ar = LANGUAGES["ar-PS"];
+  const base = { lang: "ar-PS", drill: false, updated: 1, tags: [] };
+  /** @param {string} id @param {string} row @param {string} col @param {string} en */
+  const cell = (id, row, col, en) => ({ id, ar: id, en, lat: id, row, col, s: {} });
+  const names = { ...base, id: "n", category: "noun", fills: ["whose-name"], forms: [
+    { id: "n", ar: "اسم", en: "name", lat: "ism", s: {} },
+    cell("n-m", "attached", "you-m", "Your name"), cell("n-f", "attached", "you-f", "Your name"),
+  ] };
+  const plain = { ...base, id: "p", category: "noun", fills: ["whose-name"], forms: [
+    { id: "p", ar: "اسمك", en: "Your name", lat: "ismak", number: "singular", gender: "masculine", s: {} },
+    { id: "p-pl", ar: "اسمكم", en: "Your name", lat: "ismkum", number: "plural", gender: "masculine", s: {} },
+  ] };
+  const verb = { ...base, id: "v", category: "verb", fills: ["verb"], forms: [
+    { id: "v", ar: "v", en: "he put", lat: "v", s: {} },
+    cell("v-pm", "past", "you-m", "you put"), cell("v-pf", "past", "you-f", "you put"),
+    cell("v-rm", "present", "you-m", "you put"), cell("v-rf", "present", "you-f", "you put"),
+  ] };
+  const inti = { ...base, id: "you", category: "pronoun", person: "you-f", fills: ["pronoun"], forms: [{ id: "you", ar: "إنت", en: "you (f)", lat: "inti", s: {} }] };
+  const tired = { ...base, id: "t", category: "adjective", fills: ["adjective"], forms: [
+    { id: "t", ar: "تعبان", en: "tired", lat: "t", s: {} }, cell("t-f", "agreement", "feminine", "tired"),
+  ] };
+  installIndexes([names, plain, verb, inti, tired], { language: "ar-PS" });
+  /** @param {Record<string, string>} filled @param {string[]} said */
+  const tags = (filled, said) => lentTags({ id: "f", ar: Object.keys(filled).map((k) => `{{${k}}}`).join(" "), filled, said }, ar);
+
+  assert.deepEqual(tags({ "whose-name": "n-m" }, ["Said to a man"]), []);
+  assert.deepEqual(tags({ "whose-name": "n-f" }, ["Said to a woman"]), []);
+  /* With no such line, the word still says which it is. */
+  assert.equal(tags({ "whose-name": "n-m" }, []).length, 1);
+  /* The same word written as forms of its own rather than in a table. */
+  assert.deepEqual(tags({ "whose-name": "p-pl" }, ["Said to several people"]), []);
+  assert.deepEqual(tags({ "whose-name": "p-pl" }, []), ["Your name: plural"]);
+  /* A line about somebody else has not said it. */
+  assert.equal(tags({ "whose-name": "n-m" }, ["Said by a woman"]).length, 1);
+  /* The tense is not in the line, so it stays, without the person. */
+  assert.deepEqual(tags({ verb: "v-pf" }, ["Said to a woman"]), ["you put: past"]);
+  /* An adjective about the pronoun has its form from it; alone, it is named. */
+  assert.deepEqual(tags({ pronoun: "you", adjective: "t-f" }, ["Said to a woman"]), []);
+  assert.deepEqual(tags({ adjective: "t-f" }, []), ["tired: feminine"]);
+});
+
 test("a sentence names the word in its blank where that word's English is shared", () => {
   /* Reported twice by one learner on "{{whose-name}} is {{person}}": the
      plural *your name* read "Your name is Shams", and nothing said it was

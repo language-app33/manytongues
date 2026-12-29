@@ -166,7 +166,7 @@ export interface NumberSystem {
       out of parts — keyed like an override. */
   curatedAudio?: Record<string, string[]>;
   /** Who is speaking on each recording, by hash, for every recording the
-      system holds, wherever in it that is (0.907). */
+      system holds, wherever in it that is (0.908). */
   voices?: Record<string, string>;
   /** Which cards this system was seeded from, by slot or override key.
       Written once by the migration and read by a device deciding whose
