@@ -12875,3 +12875,20 @@ still said first.
 
 **Revisit if** learners write the singular under "in general" anyway, or take
 an untagged question to mean just one.
+
+## The person exercise grows to the room it has, and no further (0.895)
+
+The owner asked for "Put each form beside its person" to be larger, so more
+people can read it. Offered on a page as pictures of the real app: fill the
+empty space (about 30% larger), much larger with the list scrolling, or the
+tense in two parts. They chose the first (1a): all eight persons and the
+tiles stay on one ordinary phone's screen, so the tense is still seen whole.
+On a small phone the last rows are scrolled to, as Hebrew's already were.
+
+Once checked the tiles are gone and there is room to grow again; they chose
+that it stay the same size (2b), so nothing moves when Check is tapped.
+
+"See how this verb changes" went the other way: everything there is a
+quarter larger (3b), knowing that the last of eight persons then falls below
+the edge. It is read, not worked in, so scrolling costs less. A text size
+setting for the whole app was offered and put off (4a).
