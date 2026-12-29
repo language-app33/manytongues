@@ -40,7 +40,7 @@ const CLEAR = 8;
 
 /* The least of one thing that will do, given that all of it does. Seven
    halvings is finer than a pixel on anything here. */
-function least(ok: (x: number) => boolean): number {
+export function least(ok: (x: number) => boolean): number {
   let no = 0;
   let yes = 1;
   for (let i = 0; i < 7; i++) {
@@ -68,7 +68,7 @@ export function leastFit(fits: (f: Fit) => boolean, hasLine: boolean): Fit {
   return { ...all, size: least((size) => fits({ ...all, size })) };
 }
 
-function wear(root: HTMLElement, f: Fit | null): void {
+export function wear(root: HTMLElement, f: Fit | null): void {
   if (!f || (!f.gap && !f.icon && !f.size)) {
     root.removeAttribute("data-fit");
     root.style.removeProperty("--fit-gap");

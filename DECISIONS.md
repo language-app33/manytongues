@@ -12953,3 +12953,22 @@ form above it rather than the 40px of other boxes, and under 380 pixels wide
 the pronoun goes under the person; a nine-letter form fits at 320. The answer
 box is a grid row, so its input is still the one every typed question uses,
 and typing-fit.ts needed nothing.
+
+## The four pictures are measured to the room, not to a share of the screen (0.899)
+
+"Listen, then choose the picture" held all four pictures to a third of the
+screen's height and 240px, so a phone with half its screen empty showed them
+at 115px each, and one on its side still had them behind the buttons. The
+owner asked for them larger, still adapting, and hiding nothing.
+
+`picture-fit.ts` measures from the Play button to the bar and fills it, two
+to a row or four, whichever makes each larger. It borrows `--fit-gap` from
+typing-fit.ts to close the gaps above, but only while a picture would be
+under 160px: a laptop could gain a little that way too, and its question
+would sit differently from every other for no real benefit. They stop at
+275px, past which larger is only further apart.
+
+Answered, they shrink to the size they always did rather than to half of the
+new one: a wrong answer shows the right picture under them, and that has to
+fit too. The prompt picture of the other picture questions is unchanged; it
+shares its screen with an answer box and a keyboard.

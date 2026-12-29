@@ -8,6 +8,7 @@ import type {
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
 import { useTypingFit } from "./typing-fit.ts";
+import { usePictureFit } from "./picture-fit.ts";
 import { say } from "./wording.ts";
 import {
   APP_COMMIT,
@@ -12685,10 +12686,13 @@ function PictureChoices({ options, value, onChange, disabled, turn = 0 }: {
       them each time (0.631). Which card a tile is stays its first. */
   turn?: number;
 }) {
+  /* As large as the screen has room for: picture-fit.ts. */
+  const grid = useRef<HTMLDivElement>(null);
+  usePictureFit(grid, !!disabled, options.map((o) => String((o && o.id) || "")).join(" "));
   return (
-    /* Answered, the tiles shrink to half, as the prompt picture does, so
-       the verdict fits on the screen without scrolling. */
-    <div className={`at-picchoices${disabled ? " settled" : ""}`} data-el="answer-choices">
+    /* Answered, the tiles shrink, as the prompt picture does, so the
+       verdict fits on the screen without scrolling. */
+    <div ref={grid} className={`at-picchoices${disabled ? " settled" : ""}`} data-el="answer-choices">
       {options.map((option, i) => {
         const hash = String((option && Array.isArray(option.images) && option.images[0]) || "");
         const count = option && Array.isArray(option.images) ? option.images.length : 0;

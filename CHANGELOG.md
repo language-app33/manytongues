@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.899 — 29 December 2026
+
+**The pictures in "Listen, then choose the picture" are much larger.**
+
+- **The four pictures now fill the room between the Play button and the
+  buttons at the foot.** On most phones each one is about half as wide
+  again as before; on a tablet or a computer, up to twice as wide or more.
+- **They adapt to the screen**, and never go under the buttons. On a short
+  screen the empty gaps above them close first, to leave them more room.
+- **With the phone on its side, all four stand in one row.** Before, two of
+  them were partly hidden behind the buttons.
+- Once you have answered they shrink as before, so the verdict and the
+  right answer fit on the screen.
+
+To check on a real phone: that the four pictures and the buttons are all in
+view without scrolling. Checked here on emulated screens only.
+
 ## 0.898 — 29 December 2026
 
 **"Write it for another person" now shows what to do instead of explaining it.**

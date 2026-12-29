@@ -769,8 +769,9 @@ button {
 /* ---- pictures in practice ----
    The prompt: large enough to recognise the thing at a glance, its own
    shape inside a frame the height of a phrase prompt's worth of room. The
-   choices: four square tiles, two to a row, each a button.
-   Neither is taller than --pic-cap: a third of the screen, and never more
+   choices: four square tiles, each a button, as large as the room above
+   the buttons allows, which picture-fit.ts measures (0.899).
+   The prompt is no taller than --pic-cap: a third of the screen, and never more
    than 240px, so a picture cannot push the answer off a short phone or
    grow into a wall on a wide screen. The frames narrow to keep their
    shape; a picture is shrunk to fit them, never cropped. */
@@ -781,27 +782,30 @@ button {
 .at-picture.answer { width:min(100%, 200px); aspect-ratio:4/3; object-fit:contain; }
 span.at-picture { display:flex; align-items:center; justify-content:center; color: var(--muted);
   font-size:14px; text-align:center; padding:12px; }
-/* Square tiles two to a row: the grid is as tall as it is wide, so capping
-   its width caps its height. */
-.at-picchoices { display:grid; grid-template-columns:1fr 1fr; gap:10px;
-  width:100%; max-width:var(--pic-cap); margin-inline:auto; }
+/* The tiles are square, so the grid's width and columns decide its height.
+   --pic-cols and --pic-width are measured; --pic-cap stands in until then. */
+.at-picchoices { display:grid; grid-template-columns:repeat(var(--pic-cols, 2), minmax(0, 1fr)); gap:10px;
+  width:100%; max-width:var(--pic-width, var(--pic-cap)); margin-inline:auto; }
 .at-picchoice { padding:0; aspect-ratio:1; border:3px solid var(--line); border-radius: var(--r-sm);
   background: var(--well); overflow:hidden; cursor:pointer; }
 .at-picchoice > .at-picture { width:100%; height:100%; object-fit:contain; border-radius:0; }
 .at-picchoice:hover:not(:disabled), .at-picchoice:focus-visible { border-color: var(--brass); }
 .at-picchoice.on { border-color: var(--accent); box-shadow:0 0 0 3px var(--accent); }
 .at-picchoice:disabled { cursor:default; }
-/* Once a picture question is answered, its picture (or its grid of tiles)
-   eases down to half its width, and so half its height, so the verdict and
-   whatever is shown with it fit on the screen without scrolling. */
-.at-picture.prompt, .at-picchoices { transition: width .35s ease, max-width .35s ease; }
+/* Once a picture question is answered, its picture eases down to half its
+   width, and so half its height, and the grid of tiles to half of
+   --pic-cap in height (four in one row are wider for it), so the verdict and whatever is shown with it fit on the screen
+   without scrolling. The grid eases only on the way down: it is measured as
+   a question appears, and must not be seen growing. */
+.at-picture.prompt { transition: width .35s ease; }
+.at-picchoices.settled { transition: max-width .35s ease; }
 .at-picture.prompt.settled { width:calc(min(100%, 320px, var(--pic-cap) * 4 / 3) / 2); }
-.at-picchoices.settled { max-width:calc(var(--pic-cap) / 2); }
+.at-picchoices.settled { max-width:calc(var(--pic-cap) / 2 * var(--pic-cols, 2) * var(--pic-cols, 2) / 4); }
 /* A personal set's other photos of one picture, small, beside each other:
    tapping one shows it large (0.630). */
 .at-picthumbs { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
 .at-picthumbs > .at-picchoice { width:56px; }
-@media (prefers-reduced-motion: reduce) { .at-picture.prompt, .at-picchoices { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .at-picture.prompt, .at-picchoices.settled { transition:none; } }
 
 .at-imgtile > .at-icon { position:absolute; top:6px; inset-inline-end:6px; flex:none;
   width:40px; min-height:40px; padding:0; }
@@ -2425,6 +2429,11 @@ html.at-reaching .at-cmenu { bottom: calc(100% + 118px);
    the hairline. Later in the file and the same specificity, so it is source
    order that lets it win. */
 .at.in-exercise:has(.at-footextra) { --foot-extra: 36px; }
+/* Four pictures fill the page down to 12px above the bar (picture-fit.ts),
+   so the room kept under them is that and no more, or the page would
+   scroll by the difference with nothing below to see. */
+.at.in-exercise:has(.at-picchoices) {
+  padding-bottom: calc(var(--kb-overlap, 0px) + 80px + var(--foot-extra) + env(safe-area-inset-bottom)); }
 
 /* A row of buttons, which never breaks a label across two lines.
    A wrapped label makes a row of buttons different heights and reads as

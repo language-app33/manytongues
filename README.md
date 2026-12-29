@@ -2143,6 +2143,8 @@ src/
   typing-fit.ts    a question with a box to type in, fitted to the room above
                    the phone's keyboard: what it gives up, in what order.
                    index.css says what each step does, under `data-fit`.
+  picture-fit.ts   the four pictures of "Listen, then choose the picture",
+                   as large as the room above the buttons allows.
   numbers/         a language's numbers and its clock, written down once by
                    a teacher and assembled by us. `types.ts` is the shapes,
                    `schema.ts` the total reader at the storage boundary,
