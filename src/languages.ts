@@ -1987,14 +1987,16 @@ function othersOnCard(unit: Record<string, any>, card: unknown): Record<string, 
  * another cell of the card reads the same in English, whatever differs
  * between them — the tense, the person, or both — is named.
  */
-function cellWhereUnsaid(unit: Record<string, any>, card: unknown, lang: Lang): string {
+function cellWhereUnsaid(unit: Record<string, any>, card: unknown, lang: Lang, personSaid = false): string {
   const spec = Object.values(tablesOf(lang)).find((t) => rowIdsOf(t).has(rowOf(unit)));
   if (!spec || spec.base) return "";
   const en = normEn(String(unit.en || ""));
   if (!en) return "";
   const twins = [leadOf(card)]
     .concat(subFormsOf(card))
-    .filter((f) => f && f.id !== unit.id && isCell(f) && normEn(String(f.en || "")) === en);
+    .filter((f) => f && f.id !== unit.id && isCell(f) && normEn(String(f.en || "")) === en)
+    /* The person said beside it already, only its other tenses are left. */
+    .filter((f) => !personSaid || colOf(f) === colOf(unit));
   if (!twins.length) return "";
   /* The fewest of the two that tell it from every twin: a tense beside
      the same person in another tense is "present", not "present · he". */
@@ -2156,11 +2158,15 @@ export function untoldMeanings(card: unknown, lang: Lang = activeLang()): string
  * naming it would be a tag on every sentence. Empty where nothing is
  * shared, or where the teacher has given the form nothing to be told
  * apart by.
+ *
+ * `personSaid` is whether "Said to a man" beside it has named the person
+ * already, which leaves only the tense to name.
  */
 export function lentLabel(
   form: Record<string, any> | null | undefined,
   card: unknown,
   lang: Lang = activeLang(),
+  personSaid = false,
 ): string {
   if (!form || !card) return "";
   const said = (f: Record<string, any>) =>
@@ -2172,7 +2178,7 @@ export function lentLabel(
   const forms = [leadOf(card)].concat(subFormsOf(card)).filter(Boolean) as Record<string, any>[];
   const twins = forms.filter((f) => f !== form && !(f.id && f.id === form.id) && said(f).some((en) => mine.includes(en)));
   if (!twins.length) return "";
-  if (isCell(form)) return askLabel(form, card, lang);
+  if (isCell(form)) return personSaid ? cellWhereUnsaid(form, card, lang, true) : askLabel(form, card, lang);
   return spelledGrammar(form, twins, lang, holdsKind(card));
 }
 

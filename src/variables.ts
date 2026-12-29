@@ -1046,6 +1046,29 @@ export function saidOf(v: Value | null | undefined): string {
   return SAID_ALWAYS[p] || (v && v.speaker ? SAID_SPEAKER[p] || "" : "");
 }
 
+/** Whether one of these lines already says a column's person: "Said to a
+    man" says *you (m)*. */
+export const saysOf = (lines: string[], person: string): boolean =>
+  !!person && [SAID_ALWAYS[person], SAID_SPEAKER[person]].some((line) => !!line && lines.includes(line));
+
+/* What each "Said to" line tells of the grammar of a *you* or a *your*. */
+const LISTENER_GRAMMAR: Record<string, string[]> = {
+  "you-m": ["masculine", "singular"],
+  "you-f": ["feminine", "singular"],
+  "you-pl": ["masculine", "plural"],
+  "you-pl-f": ["feminine", "plural"],
+};
+
+/** Whether these lines already say what a tag says of a word addressed to
+    somebody: "Your name: plural" beside "Said to several people". Only of
+    English with a *you* or a *your* in it, since "book: masculine" is
+    about the book. */
+export const listenerSaid = (lines: string[], en: string, label: string): boolean =>
+  /\byou(?:r|rs)?\b/i.test(en) &&
+  Object.entries(LISTENER_GRAMMAR).some(
+    ([person, words]) => lines.includes(SAID_ALWAYS[person]) && label.split(" ").every((w) => words.includes(w)),
+  );
+
 /** The line for a sentence said to one of the *you*s, by its column, or ""
     for anybody else — see said-to.ts. */
 export const saidToPerson = (person: string | null | undefined): string =>

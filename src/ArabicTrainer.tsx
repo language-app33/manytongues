@@ -425,7 +425,7 @@ import {
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
-import { asMeaning, cellEnglish, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, refOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
+import { asMeaning, cellEnglish, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, listenerSaid, refOf, saysOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
 import type { Value } from "./variables.ts";
 import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
@@ -1649,8 +1649,17 @@ export function fillersIn(unit: Form, key: string, settings: Settings): Filler[]
  * own card is tagged, since only then could the sentence be read two ways.
  * One line per blank that needs one, in the order the blanks were filled;
  * nothing, which is almost always, where none does.
+ *
+ * `said` is the line beside it, "Said to a man", and nothing that line has
+ * already told is told again here (0.907): not whom a word is addressed
+ * to, nor the form an adjective or a demonstrative took from the pronoun
+ * it is about. What the line leaves out, a verb's tense, is still named.
  */
-export function lentTags(unit: Form | null | undefined, lang: Lang): string[] {
+export function lentTags(
+  unit: Form | null | undefined,
+  lang: Lang,
+  said: string[] = ((unit as Record<string, any> | null | undefined)?.said as string[]) || [],
+): string[] {
   const filled = unit ? ((unit as Record<string, any>).filled as Record<string, string> | undefined) : undefined;
   if (!filled) return [];
   /* What a value said it was when it was put in — an adjective in
@@ -1661,9 +1670,17 @@ export function lentTags(unit: Form | null | undefined, lang: Lang): string[] {
   for (const [slot, ref] of Object.entries(filled)) {
     const found = ref ? VALUE_OWNER.get(ref) : null;
     if (!found) continue;
-    const label = told[slot] || lentLabel(found.form, found.card, LANGUAGES[String(found.card.lang || "")] || lang);
+    const own = LANGUAGES[String(found.card.lang || "")] || lang;
+    const personSaid = saysOf(said, colOf(found.form));
+    const label = told[slot] || lentLabel(found.form, found.card, own, personSaid);
     if (!label) continue;
     const en = splitAlternatives(String(found.form.en || ""))[0] || "";
+    if (said.length) {
+      const partner = partnerOf(unit, Object.keys(filled), slot);
+      const about = partner && filled[partner] ? VALUE_OWNER.get(filled[partner]) : null;
+      if (about && saysOf(said, String((about.card as Record<string, any>).person || ""))) continue;
+      if (listenerSaid(said, en, label)) continue;
+    }
     const line = say("blankForm", { word: en, form: label });
     if (!out.includes(line)) out.push(line);
   }
@@ -17684,13 +17701,31 @@ export default function ArabicTrainer() {
   /* "Who is it?" says its English beside the answer already. */
   const alsoSaid = alsoField === "en" && whoMeans.length > 0;
 
+  /* This language's cards, for the readings below and the pronoun check. */
+  const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
+  /* Who the sentence is said by, to or about, where its English cannot
+     say (0.851): "Said by a woman". A quiet line, where the blanks' own
+     line would go, whether or not that one has anything to say. */
+  const saidFilled: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
+  /* And a sentence written out whole, by the teacher's pick or by what it
+     says itself (0.891, the owner's 1a). */
+  const saidRead = useMemo(() => {
+    if (!item || !parentItem || !spec || spec.picks === "pair" || kindOf(parentItem, qLang) === "word" || isDialog(parentItem)) return "";
+    if (!listenersOf(qLang).length) return "";
+    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
+    const en = String(item.en || "");
+    if (!picked && !asksListener(en)) return "";
+    return saidToLine({ picked, ar: String(item.ar || ""), en, lang: qLang, ...(picked ? { words: {}, verbs: [] } : heldPersons(ofLang(), qLang)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, parentItem, spec, qLang.id]);
+  const saidLines = saidFilled.length ? saidFilled : saidRead ? [saidRead] : [];
   /* What the words in this sentence's blanks are, where their English
      leaves it open — see lentTags. Said under the prompt and again beside
      the answer, which is where a learner reported looking for it. */
   const lentLines = useMemo(
-    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning", "sungLine"].includes(spec.promptField) ? lentTags(item, qLang) : []),
+    () => (item && spec && !["pairs", "scene", "gap", "sentence", "sentenceMeaning", "sungLine"].includes(spec.promptField) ? lentTags(item, qLang, saidLines) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item, spec, qLang.id],
+    [item, spec, qLang.id, saidLines.join()],
   );
 
   const kindAsked = kindNamed(item, parentItem, spec);
@@ -17759,7 +17794,6 @@ export default function ArabicTrainer() {
    * Gathered when an answer is sent, not while it is typed. See
    * dropped-pronoun.ts, and Lang.dropsSubject for which languages may.
    */
-  const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
   const pronounAsk = (): PronounAsk | null => {
     if (!spec || !item || !parentItem || !qLang.dropsSubject) return null;
     if (spec.picks || spec.promptField !== "en" || spec.answerMode !== "ar" || spec.answerField !== "ar") return null;
@@ -17771,22 +17805,6 @@ export default function ArabicTrainer() {
     return ask ? droppedOf(ask) : [];
   };
 
-  /* Who the sentence is said by, to or about, where its English cannot
-     say (0.851): "Said by a woman". A quiet line, where the blanks' own
-     line would go, whether or not that one has anything to say. */
-  const saidFilled: string[] = item && Array.isArray((item as any).said) ? (item as any).said : [];
-  /* And a sentence written out whole, by the teacher's pick or by what it
-     says itself (0.891, the owner's 1a). */
-  const saidRead = useMemo(() => {
-    if (!item || !parentItem || !spec || spec.picks === "pair" || kindOf(parentItem, qLang) === "word" || isDialog(parentItem)) return "";
-    if (!listenersOf(qLang).length) return "";
-    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
-    const en = String(item.en || "");
-    if (!picked && !asksListener(en)) return "";
-    return saidToLine({ picked, ar: String(item.ar || ""), en, lang: qLang, ...(picked ? { words: {}, verbs: [] } : heldPersons(ofLang(), qLang)) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, parentItem, spec, qLang.id]);
-  const saidLines = saidFilled.length ? saidFilled : saidRead ? [saidRead] : [];
   const saidAt = formTagsAt({
     label: "",
     ambiguous: false,

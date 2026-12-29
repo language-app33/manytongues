@@ -13095,3 +13095,16 @@ on screen and those after it, whatever was tapped on them.
 The pronunciation notes line shows the note, then its word and what it means
 (39a). A Vietnamese example in the English line is bold; a script of its own
 already stands out.
+
+## The said-to line is not repeated by the blank's own tag (0.907)
+
+"Your name: you (masculine)" and "Said to a man" stood one above the other,
+under the question and under the answer. The owner kept the second (1a, over
+"To a man" and "Masculine") in both places (2a, over no note at all under the
+answer). The two came from different releases: the tag names a word whose
+English is shared, the line (0.851) names who a sentence is addressed to.
+
+`lentTags` is now told what the line says and leaves that out: the person of
+a table's cell, the gender and number of a "your" written as plain forms, and
+the form an adjective took from a pronoun beside it. The tense is not in the
+line, so it is still named. An adjective about something else is still named.
