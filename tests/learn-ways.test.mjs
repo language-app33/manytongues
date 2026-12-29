@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { buildOnce } from "./helpers.mjs";
 import { LANGUAGES } from "../src/languages.ts";
-import { NO_WAYS, questionsFor, questionsLeft, readWays, saidWay, waysAllow, withSkipped, withWay } from "../src/learn-ways.ts";
+import { NO_WAYS, langsNamed, questionsFor, questionsLeft, readWays, saidWay, waysAllow, withSkipped, withWay } from "../src/learn-ways.ts";
 
 const ar = LANGUAGES["ar-PS"], he = LANGUAGES["he-IL"], vi = LANGUAGES.vi;
 const WORD = ["ar2pick", "ar2en", "tr2ar", "match", "en2pick", "en2ar"];
@@ -23,6 +23,14 @@ test("every language has two examples, in Latin letters where it is asked about 
     assert.equal(l.waySamples.length, 2, l.id);
     if (l.translitDrilled) assert.ok(l.waySamples.every((s) => s.lat), l.id);
   }
+});
+
+test("a question names the studied languages it is about, and no others", () => {
+  assert.equal(langsNamed("latin", [ar, vi]), "Arabic");
+  assert.equal(langsNamed("notes", [ar, vi]), "Vietnamese");
+  assert.equal(langsNamed("english", [ar, vi]), "Arabic and Vietnamese");
+  assert.equal(langsNamed("english", [ar, vi, he]), "Arabic, Vietnamese and Hebrew");
+  assert.equal(langsNamed("english", [ar, ar]), "Arabic");
 });
 
 test("each question is put once, answered or skipped, and a later course brings only what is new", () => {

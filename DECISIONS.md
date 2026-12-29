@@ -13051,3 +13051,16 @@ The owner also wanted it said that Latin letters are only a helper, since the
 question could be read as offering a course in them (27a, 29a).
 
 Settings keeps its circles and has no icons, like every other choice there.
+
+## The learning questions name their languages (0.904)
+
+Someone learning Arabic and Vietnamese was asked three questions, one about
+only their Arabic, one about only their Vietnamese and one about both, with
+nothing saying so. A line above the question names them (31a), rather than the
+question itself, which grew to three lines, or the note under the answers,
+which is read too late.
+
+Only languages the learner studies are named (32a), though the answer also
+covers one they start later: "For Arabic and Hebrew" would puzzle somebody
+who has never opened Hebrew. It takes the place of the course's title, shown
+since 0.899 when a new course brought a question.

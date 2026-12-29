@@ -4,9 +4,9 @@
  * arrived, or on joining a first course they matter to; and the same
  * questions, in the same words, in Settings. See learn-ways.ts.
  */
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button, Help, Icon, Lede, RadioGroup, StickyFoot } from "./shared.tsx";
-import { WAY_WORDS, isAbout, withSkipped, withWay } from "./learn-ways.ts";
+import { WAY_WORDS, isAbout, langsNamed, withSkipped, withWay } from "./learn-ways.ts";
 import type { WayQuestion, Ways } from "./learn-ways.ts";
 import type { Lang } from "./types.ts";
 
@@ -34,6 +34,13 @@ function WayExample({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
   );
 }
 
+/* Which of the learner's languages an answer changes, above the question
+   (0.904). Theirs only: one they do not study would only puzzle them. */
+function WayFor({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
+  const names = langsNamed(q, langs);
+  return names ? <p className="at-eyebrow">For {names}</p> : null;
+}
+
 /* The picture beside an answer: what the learner will be shown (0.903).
    The question mark is the hint button's own; the last answer to a
    question has a letter of the language, which is what is left. */
@@ -52,14 +59,12 @@ function WayPicture({ q, value, lang }: { q: WayQuestion; value: string; lang?: 
   );
 }
 
-export function WaysScreen({ questions, ways, langs, eyebrow, onDone }: {
+export function WaysScreen({ questions, ways, langs, onDone }: {
   /** The ones to ask, in order. */
   questions: WayQuestion[];
   ways: Ways;
   /** The languages studied, the one on screen first. */
   langs: Lang[];
-  /** Why this is being asked now, where setting up is not the reason. */
-  eyebrow?: string;
   onDone: (ways: Ways) => void;
 }) {
   const [at, setAt] = useState(0);
@@ -85,7 +90,7 @@ export function WaysScreen({ questions, ways, langs, eyebrow, onDone }: {
         {questions.length > 1 ? <span className="at-screenaction at-count">{at + 1} of {questions.length}</span> : null}
       </div>
       <div className="at-waysbody" key={q}>
-        {eyebrow ? <p className="at-eyebrow">{eyebrow}</p> : null}
+        <WayFor q={q} langs={langs} />
         <h3>{words.title}</h3>
         <Lede><WayExample q={q} langs={langs} /></Lede>
         <div className="at-replies" role="group" aria-label={words.title}>
@@ -127,15 +132,17 @@ export function WaysSettings({ questions, ways, langs, onChange }: {
   return (
     <>
       {questions.map((q) => (
-        <RadioGroup
-          key={q}
-          label={WAY_WORDS[q].title}
-          lede={<WayExample q={q} langs={langs} />}
-          name={`set-way-${q}`}
-          options={WAY_WORDS[q].options}
-          value={ways[q] || "lot"}
-          onChange={(v) => onChange(withWay(ways, q, v))}
-        />
+        <Fragment key={q}>
+          <WayFor q={q} langs={langs} />
+          <RadioGroup
+            label={WAY_WORDS[q].title}
+            lede={<WayExample q={q} langs={langs} />}
+            name={`set-way-${q}`}
+            options={WAY_WORDS[q].options}
+            value={ways[q] || "lot"}
+            onChange={(v) => onChange(withWay(ways, q, v))}
+          />
+        </Fragment>
       ))}
     </>
   );

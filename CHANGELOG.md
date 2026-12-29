@@ -8,6 +8,14 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.904 — 29 December 2026
+
+**The questions about how you like to learn say which languages they are for.**
+
+- **A small line above each question names them**, such as "For Arabic" or
+  "For Arabic and Vietnamese". Only the languages you are learning are named.
+- **Settings has the same line**, under "When you practise".
+
 ## 0.903 — 29 December 2026
 
 **The questions about how you like to learn have a proper screen.**

@@ -19225,12 +19225,9 @@ export default function ArabicTrainer() {
   }
 
   if (ready && account && waysToAsk.length) {
-    /* Why now, for somebody asked before: the course just joined. */
-    const newest = [...myCourses].reverse().find((c) => !!c.language && questionsFor([LANGUAGES[c.language]].filter(Boolean)).includes(waysToAsk[0]));
-    const eyebrow = (ways.asked || []).length && newest ? `For ${newest.title}` : "";
     return (
       <div className={`at ${settings.theme || "auto"}`}>
-        <WaysScreen questions={waysToAsk} ways={ways} langs={wayLangs} eyebrow={eyebrow} onDone={saveWays} />
+        <WaysScreen questions={waysToAsk} ways={ways} langs={wayLangs} onDone={saveWays} />
       </div>
     );
   }

@@ -115,6 +115,12 @@ export function waysAllow(ways: Ways, types: string[], lang: LangLike): string[]
 }
 
 /** What each question says, the same while setting up and in Settings. */
+/** The studied languages a question is about, named: "Arabic and Vietnamese". */
+export function langsNamed(q: WayQuestion, langs: Lang[]): string {
+  const names = [...new Set(langs.filter((l) => isAbout(q, l)).map((l) => l.scriptLabel))];
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] || "";
+}
+
 export const WAY_WORDS: Record<WayQuestion, { title: string; options: { value: string; label: string }[] }> = {
   latin: {
     title: "Do you like learning with Latin letters?",
