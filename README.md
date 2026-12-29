@@ -351,6 +351,11 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   to configure. See `server/reminders.js`, `src/reminder.ts` and
   `public/reminder-sw.js`.
 
+- **A learner says how they like to learn** (since 0.899): Latin letters (or
+  Vietnamese pronunciation notes) and English, asked once and changed in
+  Settings. The answers narrow what the course allows and never widen it.
+  See `src/learn-ways.ts` and DECISIONS.md.
+
 - **Finished texts are on Home, and Focused training has a quick round**
   (since 0.881). Both ask nothing of the schedule. See `textsFinished` and
   `src/quick-round.ts`.
@@ -2208,6 +2213,10 @@ src/
                    table of words read into rows (`parseLines`). Pure.
   pictures.ts      fetching a stored picture, once a session for every
                    screen, and the one list of recordings the server lacks
+  learn-ways.ts    how somebody likes to learn: which questions a language
+                   brings, the answers narrowed, and what they leave of a
+                   form's exercises. Pure.
+  learn-ways-screen.tsx  those questions, on their screens and in Settings
   ArabicTrainer.tsx  the learner's app: scheduler, session builder, screens
   spaces.tsx       the teaching and admin spaces, loaded lazily so a student
                    never downloads them

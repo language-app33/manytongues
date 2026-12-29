@@ -770,7 +770,7 @@ button {
    The prompt: large enough to recognise the thing at a glance, its own
    shape inside a frame the height of a phrase prompt's worth of room. The
    choices: four square tiles, each a button, as large as the room above
-   the buttons allows, which picture-fit.ts measures (0.899).
+   the buttons allows, which picture-fit.ts measures (0.901).
    The prompt is no taller than --pic-cap: a third of the screen, and never more
    than 240px, so a picture cannot push the answer off a short phone or
    grow into a wall on a wide screen. The frames narrow to keep their

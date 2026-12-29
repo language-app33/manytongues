@@ -1,6 +1,6 @@
 /*
  * The four pictures of "Listen, then choose the picture", as large as the
- * screen has room for (0.899).
+ * screen has room for (0.901).
  *
  * They used to be held to a third of the screen, and never more than 240px
  * for all four, whatever was left empty under them. Now the room between
