@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.898 — 29 December 2026
+
+**"Write it for another person" now shows what to do instead of explaining it.**
+
+- **It is two rows of the verb's table**: one filled in, one with the box to
+  type in, each beside its person in English and in the language. It is the
+  same table as "Put each form beside its person", which comes one level
+  earlier, so it needs no explanation.
+- **The instruction is one line, "Write the missing form"**, with the verb
+  ("to understand") over the rows. The small green "Now for: you (m)" is
+  gone.
+- **The exercise on endings** ("my book", "your book") looks the same, with
+  "my" and "your (m)" beside the rows. Its instruction used to say "Now
+  for:" twice.
+- The box you type in is narrower than before, and its letters a little
+  smaller. On a narrow phone the pronoun moves under the person, to leave
+  the box more room.
+- Where a person's pronoun is not on a card yet, its corner stays empty.
+- What is asked, and how it is marked, are as before.
+
+To check on a real phone: typing a long form in the narrower box. Checked
+here on emulated phones only.
+
 ## 0.897 — 29 December 2026
 
 **The answer box is no longer hidden behind the phone's keyboard.**

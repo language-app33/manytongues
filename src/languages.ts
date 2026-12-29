@@ -1068,16 +1068,16 @@ export const EX: Record<string, ExerciseSpec> = {
     verbDrill: "row",
   },
   /* A form already met, with who it is about, and the same tense asked
-     for another person — written. Never between two persons spelt the
+     for another person — written, in the empty one of two rows. Never between two persons spelt the
      same, which would be copying. The cue is chosen on the screen, from
      the forms of the tense the learner has got furthest with. */
   vshift: {
     level: 3,
-    instruction: "Write it for another person",
+    instruction: "Write the missing form",
     label: "Change the person",
     short: "Shift",
     needs: ["ar"],
-    question: "Write this form for another person",
+    question: "Write the missing form",
     placeholder: "",
     promptField: "shift",
     answerField: "ar",
@@ -3272,7 +3272,7 @@ const AR_ATTACHED_TABLE: VerbSpec = {
     vread: { label: "Read the forms", instruction: "Read each one, then tap to check", question: "Read each one, then tap to check" },
     vwho: { label: "Whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
     vwhorec: { label: "Listen: whose is it?", instruction: "Whose is it?", question: "Whose is it?" },
-    vshift: { label: "Change the owner", instruction: "Now for:", question: "Now for:" },
+    vshift: { label: "Change the owner", instruction: "Write the missing form", question: "Write the missing form" },
   },
 };
 
