@@ -1510,6 +1510,14 @@ export const isListening = (key?: string | null): boolean => {
   return !!spec && (spec.promptField === "audio" || spec.tiles === "audio");
 };
 
+/** Whether a question cannot be answered in silence: the listening ones, and
+    a line of a song heard (0.893), which plays the song and not a card's own
+    recording and so is not one of them anywhere else. */
+export const needsSound = (key?: string | null): boolean => {
+  const spec = key ? EX[typeOf(key)] : null;
+  return isListening(key) || (!!spec && spec.promptField === "sungLine");
+};
+
 /* A matching grid, of either kind: dealt when the session is built, several
    words to a screen, and never conjured on its own for one word. */
 export const isGrid = (key?: string | null): boolean => {
@@ -1664,10 +1672,27 @@ export function guessKind(text?: string | null, lang: { guessKind?: (text: strin
   return /\s/.test(t) ? "phrase" : "word";
 }
 
+/*
+ * Every value an axis may hold in storage: the shared list, and whatever a
+ * pack adds of its own (`grammarOptions`). Read off the shared list alone,
+ * the plural after three to ten — which only a pack lists — was put back to
+ * "does not apply" on its way to a learner's device, and three days was
+ * counted with the ordinary plural (0.892).
+ */
+const HELD_VALUES: Map<string, string[]> = new Map();
+function heldValues(dim: GrammarDim): string[] {
+  const known = HELD_VALUES.get(dim.field);
+  if (known) return known;
+  const packs = Object.values(LANGUAGES).flatMap((lang) => (lang.grammarOptions || {})[dim.field] || []);
+  const out = [...new Set([...dim.options, ...packs].map(([v]) => v))];
+  HELD_VALUES.set(dim.field, out);
+  return out;
+}
+
 export function dimValues(src: Record<string, any> = {}): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dim of Object.values(GRAMMAR)) {
-    const allowed = dim.options.map(([v]) => v);
+    const allowed = heldValues(dim);
     const given = src[dim.field];
     /* Where a dimension declares a default, that is what a new or unreadable
        value becomes — so what a blank form starts as is the language's call
@@ -1787,7 +1812,8 @@ export function formLabel(
    - Whole words, gender before number: "feminine plural".
    - Only what tells this form from the card's others. A lone noun says
      nothing; a card with both genders says "masculine" and "feminine";
-     "singular" appears only where a plural or dual stands beside it.
+     "singular" appears only where a plural or dual stands beside it, and
+     is said rather than the gender where either would do (0.894).
    - A verb's cell names its person, spelt out — "you (feminine)" — and
      its tense, "past · you (feminine)", where another cell of the card
      reads the same in English and differs in that.
@@ -1851,11 +1877,14 @@ export function spelledGrammar(
      else tells the form apart that is what is said. Where nothing else
      does, it is still said: it is all there is. */
   const little = (dim: GrammarDim) => !!(dim.saysLittle && dim.saysLittle.includes(mine[dim.field]));
-  /* On a card holding the word for a kind, how many is what tells its words
-     apart, and its genders only follow: عنب is "in general", never "the
-     masculine one". So number is tried first there. */
-  const late = (dim: GrammarDim) => Number(ofKind && dim.field !== "number");
-  named.sort((a, b) => late(a) - late(b) || Number(little(a)) - Number(little(b)));
+  /* How many is tried before the gender (0.894, the owner's choice): a
+     learner who wrote "Lemon" for the plural ليمون was told it was
+     "masculine", which it is beside a feminine ليمونة, and not that it was
+     plural. Where the gender alone tells two forms apart it is still what
+     is said. On a card holding the word for a kind it is the same: عنب is
+     "in general", never "the masculine one". */
+  const late = (dim: GrammarDim) => Number(dim.field !== "number");
+  named.sort((a, b) => Number(little(a)) - Number(little(b)) || late(a) - late(b));
   const picked = fewestTelling(
     named.map((dim) => dim.field),
     theirs.map((t) => (field: string) => (t[field] || "") !== mine[field]),
@@ -6332,7 +6361,7 @@ export function grammarFields() {
 export function answerFields(): AnswerField[] {
   const out = Object.values(GRAMMAR).map((d) => ({
     field: d.field,
-    allowed: d.options.map(([value]) => value),
+    allowed: heldValues(d),
   }));
   for (const lang of Object.values(LANGUAGES)) {
     const lexical = lang.lexical;

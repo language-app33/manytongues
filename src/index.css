@@ -3103,6 +3103,50 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at.kb-open { --verdict: 20px; --verdict-alone: 28px; }
 .at.kb-open .at-row { margin-top: 10px; }
 .at.kb-open .at-hint { margin-top: 4px; }
+/* ---- a typed question fitted to the room above the keyboard (0.897) ----
+   typing-fit.ts measures and sets --fit-gap and --fit-size, each from 0
+   (as drawn everywhere else) to 1 (as tight, or as small, as it goes), and
+   takes data-fit away when nothing has to give. Every line below starts
+   from the size it has without data-fit, so the first pixel given up is
+   one pixel and not a jump; change one there and change it here. */
+.at { --fit-gap: 0; --fit-size: 0; }
+.at[data-fit].in-exercise { padding-top: calc(18px - 12px * var(--fit-gap)); }
+/* The bar's own height and a little air: the room reserved elsewhere is
+   more than the bar takes, and here every pixel is spoken for. */
+.at[data-fit].in-exercise:has(.at-answerbar) {
+  padding-bottom: calc(var(--kb-overlap, 0px) + 76px - 4px * var(--fit-gap) - 8px * var(--fit-size) + var(--foot-extra) + env(safe-area-inset-bottom)); }
+.at[data-fit="icon"].in-exercise:has(.at-footextra) { --foot-extra: 0px; }
+.at[data-fit] .at-headline { margin-bottom: calc(18px - 14px * var(--fit-gap)); }
+.at[data-fit] .at-exit { width: calc(34px - 6px * var(--fit-size)); height: calc(34px - 6px * var(--fit-size)); }
+.at[data-fit] .at-exercise { padding-top: calc(4px - 4px * var(--fit-gap)); }
+.at[data-fit] .at-instruction { font-size: calc(19px - 3px * var(--fit-size));
+  min-height: calc(2.8em - 1.5em * var(--fit-gap)); line-height: calc(1.4 - .15 * var(--fit-gap));
+  margin-bottom: calc(8px - 4px * var(--fit-gap)); }
+.at[data-fit] .at-exercise .at-ask .at-playbig { margin-top: calc(var(--ask) * .25 * (1 - var(--fit-gap)));
+  padding-block: calc(16px - 12px * var(--fit-size)); }
+.at[data-fit] .at-ask .at-playbig .at-ic { width: calc(36px - 8px * var(--fit-size)); height: calc(36px - 8px * var(--fit-size)); }
+.at[data-fit] .at-ask .at-playbig.quiet .at-ic { width:26px; height:26px; }
+.at[data-fit] .at-ask .at-hint { margin-top: calc(10px - 6px * var(--fit-gap));
+  font-size: calc(14px - 1px * var(--fit-size)); line-height: calc(1.6 - .3 * var(--fit-gap)); }
+.at[data-fit] { --ask: calc((var(--askbase) - 18px * var(--fit-size)) * var(--sscale, 1));
+  --askl: calc((var(--askbase) - 18px * var(--fit-size)) * var(--lscale, 1));
+  --pic-cap: calc(min(33vh, 240px) * (1 - .6 * var(--fit-size))); }
+.at[data-fit] .at-answerbox { margin-top: calc(14px - 8px * var(--fit-gap)); }
+.at[data-fit] .at-answerbox .at-input { height: calc(64px - 16px * var(--fit-size)); }
+.at[data-fit] .at-answerbox .at-input.ar { font-size: calc((40px - 10px * var(--fit-size)) * var(--sscale, 1)); }
+.at[data-fit] .at-answerbox .at-input.fig { height: calc(88px - 40px * var(--fit-size)); font-size: calc(36px - 8px * var(--fit-size)); }
+.at[data-fit] .at-answerbar.at-row { padding-block: calc(8px - 2px * var(--fit-gap)); }
+.at[data-fit] .at-answerbar > .at-btn { min-height: calc(52px - 8px * var(--fit-size)); padding-block: calc(13px - 4px * var(--fit-size)); }
+/* The line above the buttons, as a button beside them. Drawn like the hint,
+   which stands in the same place; no question typed after listening has
+   one, so the two never meet. Its words stay for a screen reader. */
+.at[data-fit="icon"] .at-foot.quiet { display:flex; align-items:stretch; }
+.at[data-fit="icon"] .at-foot.quiet > .at-answerbar { flex:1 1 0; min-width:0; padding-left:8px; border-top:1px solid var(--line); }
+.at[data-fit="icon"] .at-foot.quiet > .at-footextra { flex:0 0 auto; display:flex; align-items:center; padding:0 0 0 var(--foot-pad); }
+.at[data-fit="icon"] .at-footextra .at-quietbtn { justify-content:center; box-sizing:border-box; padding:0;
+  width:48px; height: calc(52px - 8px * var(--fit-size)); border:2px solid var(--line); border-radius: var(--r); color: var(--text); }
+.at[data-fit="icon"] .at-footextra .at-quietbtn .at-ic { width:22px; height:22px; }
+.at[data-fit="icon"] .at-quietlabel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @media (max-width:480px){
   .at-arabic.word{font-size:calc(44px * var(--sscale, 1));} .at-arabic.phrase{font-size:calc(33px * var(--sscale, 1));} .at-arabic.sentence{font-size:calc(25px * var(--sscale, 1));} .at-key{min-width:31px; font-size:calc(19px * var(--sscale, 1));}
   .at-btn{font-size:15px; padding:13px 16px;}
@@ -3668,12 +3712,13 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vtarget .at-vsaid { flex-direction:column; align-items:flex-end; }
 /* Who each row is, in English, at reading size: a learner looking at a
    tense asked for the English pronouns, which were there in small grey
-   and went unseen (0.586). */
-.at-vperson { color: var(--text); font-size: var(--fs-md); font-weight:600; }
+   and went unseen (0.586). A size up again in 0.895, with the forms and
+   how they are said: a full table may now run past the screen. */
+.at-vperson { color: var(--text); font-size: var(--fs-lg); font-weight:600; }
 .at-changes { color: var(--brass); }
-.at-vform { font-size: calc(var(--ask) * .7); line-height:1.3; text-align:end; }
+.at-vform { font-size: calc(var(--ask) * .89); line-height:1.3; text-align:end; }
 .at-vsaid { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:flex-end;
-  font-size: var(--fs-sm); color: var(--text-soft); }
+  font-size: 16px; color: var(--text-soft); }
 .at-vhidden { border:1px dashed var(--line); border-radius: var(--r-sm); background: var(--well);
   padding:2px 8px; cursor:pointer; color: var(--text-soft); }
 .at-vhidden > span { filter: blur(5px); user-select:none; }
@@ -3686,16 +3731,17 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vnow { margin-top:10px; }
 
 /* Fill the row: an empty place a person, and the forms as tiles under it.
-   Low rows, so a tense of eight persons and its tiles share a phone's
-   screen: the person, the place, and the pronoun in the language. */
+   As large as lets a tense of eight persons and its tiles share an
+   ordinary phone's screen (0.895), and the same size once checked: the
+   person, the place, and the pronoun in the language. */
 .at-vfill { display:flex; flex-direction:column; gap:8px; width:100%; }
-.at-vfill .at-vtense { gap:2px; }
-.at-vfill .at-vrow { grid-template-columns: minmax(66px, 22%) minmax(0, 1fr); column-gap:8px; padding:1px 8px; }
-.at-vfill .at-vrow.paired { grid-template-columns: minmax(66px, 22%) minmax(0, 1fr) minmax(48px, 18%); }
-.at-vfill .at-vperson { text-align:start; line-height:1.15; }
-.at-vpronoun { text-align:start; font-size: calc(var(--ask) * .6); line-height:1.2; overflow-wrap:anywhere; }
-.at-vslot { min-height:38px; width:100%; min-width:0; border:2px dashed var(--line); border-radius: var(--r-sm);
-  background: var(--well); color: var(--text); font-size: calc(var(--ask) * .6); line-height:1.2; cursor:pointer; padding:0 8px; }
+.at-vfill .at-vtense { gap:3px; }
+.at-vfill .at-vrow { grid-template-columns: minmax(74px, 22%) minmax(0, 1fr); column-gap:8px; padding:1px 8px; }
+.at-vfill .at-vrow.paired { grid-template-columns: minmax(74px, 22%) minmax(0, 1fr) minmax(58px, 18%); }
+.at-vfill .at-vperson { text-align:start; font-size:18px; line-height:1.15; }
+.at-vpronoun { text-align:start; font-size: calc(var(--ask) * .75); line-height:1.2; overflow-wrap:anywhere; }
+.at-vslot { min-height:50px; width:100%; min-width:0; border:2px dashed var(--line); border-radius: var(--r-sm);
+  background: var(--well); color: var(--text); font-size: calc(var(--ask) * .78); line-height:1.2; cursor:pointer; padding:0 8px; }
 /* The place a form goes to next: the full green, filled and ringed, since
    the soft one was hard to find among the others in either theme. */
 .at-vslot.on { border-style:solid; border-color: var(--jade); background: var(--jade-bg);
@@ -3712,7 +3758,7 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
   display:flex; flex-wrap:wrap; gap:6px; justify-content:center;
   background: var(--bg); border-top:1px solid var(--line); }
 .at-vtile { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--surface);
-  color: var(--text); padding:2px 12px; font-size: calc(var(--ask) * .6); line-height:1.3; cursor:pointer; min-height:44px; }
+  color: var(--text); padding:2px 13px; font-size: calc(var(--ask) * .75); line-height:1.3; cursor:pointer; min-height:50px; }
 .at-reply:hover:not(:disabled) { border-color: var(--muted); }
 /* Only where there is a pointer to hover with: on a phone the last tap goes
    on hovering, and the tile that moved under it looked chosen. */

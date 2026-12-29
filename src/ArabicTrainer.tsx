@@ -7,6 +7,7 @@ import type {
  VerbSpec, } from "./types.ts";
 import type { CardViews, Node } from "./shared.tsx";
 import { LEVEL_SESSION } from "./back-swipe.ts";
+import { useTypingFit } from "./typing-fit.ts";
 import { say } from "./wording.ts";
 import {
   APP_COMMIT,
@@ -193,6 +194,7 @@ import {
   guessKind,
   kindOf,
   isListening,
+  needsSound,
   holdsKind,
   isGrid,
   groupAttrOf,
@@ -1344,7 +1346,8 @@ let listenOffUntil = 0;
 export function setListenOffUntil(until: number) {
   listenOffUntil = until || 0;
 }
-/** Whether "can't listen right now" is on. */
+/** Whether "can't listen right now" is on: for its quarter of an hour, and
+    to the end of the session it was tapped in (0.893). */
 const listeningOff = (): boolean => listenOffUntil > Date.now();
 
 /* ------------------------------------------------------------------
@@ -5114,8 +5117,8 @@ function typeAllowedNow(type: string, unit?: Form) {
   /* A form checked by its recording alone cannot be read and checked
      without sound, the recordings being put away with it (0.889). */
   if (unit && typeOf(type) === "vread" && listeningOff() && !String(unit.lat || "").trim()) return false;
+  if (listeningOff() && needsSound(type)) return false;
   if (!isListening(type)) return true;
-  if (listeningOff()) return false;
   return canHearHere(unit);
 }
 
@@ -5475,7 +5478,7 @@ export function requeueUnaskable(
     /* And nothing standing the word in a sentence from another deck, in a
        session kept to the numbers. */
     const options = open.filter(
-      (t) => !isListening(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
+      (t) => !needsSound(t) && !isGrid(t) && !(ex.within === "numbers" && borrowsPhrase(t))
     );
     if (!options.length) {
       standIn();
@@ -6601,6 +6604,9 @@ interface Session {
      so the session keeps its length. Never listening, so the reasons that
      take a question away do not take its stand-in too. See backupsFor. */
   backups?: Question[];
+  /** "Can't listen right now" was tapped in it: no sound to its end, however
+      long that is (0.893). */
+  soundOff?: boolean;
   /* Answers got wrong so far. Each one put its question back at the end of
      the queue, so the count at the top takes them off both sides: a miss
      is a question not yet answered, not a question more. */
@@ -6708,9 +6714,15 @@ const KNOWN_ASKINGS: WeakMap<object, Map<string, Asking[]>> = new WeakMap();
 
 /* The form of a card a word of a number was said in — the face it wore,
    or for a counted noun the form whose words it was — falling back to the
-   card's own word. The same reading tokenCards makes for the credit. */
+   card's own word. The same reading tokenCards makes for the credit, but
+   for the plural after three to ten: nobody is asked it on its own, so it
+   can never be cleared, and what has to be known first is the plural. */
 function formOfToken(card: Item, t: Token): Form {
-  if (t.noun) return formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+  if (t.noun) {
+    const said = formsOf(card).find((f) => String(f.ar || "").trim() === t.text.trim()) || leadOf(card);
+    if (said.number !== "counted" || isAsked(said)) return said;
+    return formsOf(card).find((f) => f.number === "plural" && (!said.gender || !f.gender || f.gender === said.gender)) || said;
+  }
   const face = t.formKey ? formsOf(card).find((f) => f.id === `${card.id}-f~${t.formKey}`) : null;
   return face || leadOf(card);
 }
@@ -7744,7 +7756,7 @@ function backupsFor(
       if (unit.countedAt) continue;
       const own = typesOf(unit);
       const type = pickableTypes(unit, settings).find(
-        (t) => own.includes(t) && !isListening(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
+        (t) => own.includes(t) && !needsSound(t) && !isGrid(t) && (!onlyNumbers || !borrowsPhrase(t))
       );
       if (!type) continue;
       /* A tense held as a skill is asked of a person, whose phrase it is. */
@@ -7927,7 +7939,7 @@ function gridOthers(type: string, u: Form): string[] {
    from the decks being practised is one the learner has to read to rule
    out, and one from another topic is not. They come first, the most alike
    first among them, and the rest after. */
-export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean) {
+export function gridFor(item: Form, exercise: Question, asking: Item[], settings: Settings, qLang: Lang, near?: (u: Form) => boolean, turn?: number) {
   /* The grid of recordings: a play button for each word, and the words
      themselves down the other side where the meanings would be. Its
      spare tiles are words, so they need no recording; every word asked
@@ -7972,7 +7984,8 @@ export function gridFor(item: Form, exercise: Question, asking: Item[], settings
   const pool = wordPool(companyOf(asking, exercise), settings, qLang.id, item)
     .filter(fits)
     .map((u) => oneOf(u, exercise.type));
-  const reps = (statesOf(item)[exercise.type] || {}).reps || 0;
+  /* The screen holds this still while the grid is up — see askedTurn. */
+  const reps = turn ?? ((statesOf(item)[exercise.type] || {}).reps || 0);
   const likeness = (u: Form) => Math.max(...answers.map((a) => wordLikeness(a.ar, u.ar, qLang)));
   const ranked = [...pool].sort((x, y) => (near ? Number(near(y)) - Number(near(x)) : 0) || likeness(y) - likeness(x));
   /* A question dealt no mates — a teacher trying the exercise on one
@@ -10944,6 +10957,10 @@ const AFTER_SOUND_MS = 450;
 /** Whether the recording plays by itself once the answer is checked. */
 export const playsAfter = (settings: Settings, unit: Form): boolean =>
   settings.hearAfter !== false && !listeningOff() && canHearHere(unit);
+/** A scene's lines as a session shows them, their recordings put away with
+    the rest on "can't listen right now" (0.893). */
+export const withoutRecs = <L extends { recs?: any[] }>(lines: L[]): L[] =>
+  listeningOff() ? lines.map((l) => ({ ...l, recs: [] })) : lines;
 /** The recordings an answer offers: none on "can't listen right now", so
     there is no player to press by mistake where it can't be heard (0.889). */
 export const answerRecs = <R,>(recs: R[]): R[] => (listeningOff() ? [] : recs);
@@ -13113,6 +13130,18 @@ function forgetTeaches() {
  */
 const MATERIAL_KEY = "arabic-trainer:material" + TRIAL;
 
+/*
+ * Which reading of a teacher's card the cards on this device were made by.
+ *
+ * Raise it when cardToItem starts keeping something it used to drop. The
+ * server answers "nothing has changed" to a version it knows, so a device
+ * would otherwise go on holding the old reading until its teacher next
+ * touched a deck. A device on another number asks for everything once.
+ *
+ * 2: the plural after three to ten (0.892).
+ */
+const MATERIAL_READING = 2;
+
 interface HeldMaterial {
   courses: Course[];
   decks: Module[];
@@ -13145,7 +13174,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
       decks: Array.isArray(held.decks) ? held.decks : [],
       systems: Array.isArray(held.systems) ? held.systems : [],
       columns: columnsFrom(held.columns),
-      version: String(held.version || ""),
+      version: held.reading === MATERIAL_READING ? String(held.version || "") : "",
       at: Number(held.at) || 0,
     };
   } catch (e) {
@@ -13160,7 +13189,7 @@ function saveMaterial(
   try {
     localStorage.setItem(
       MATERIAL_KEY,
-      JSON.stringify({ handle, ...held, at: Date.now() }),
+      JSON.stringify({ handle, ...held, reading: MATERIAL_READING, at: Date.now() }),
     );
   } catch (e) {
     /* Private browsing, or no room. The app behaves as it did before this
@@ -13650,7 +13679,7 @@ export default function ArabicTrainer() {
   /* Pushed into the module flag here and not further down beside setSounds:
      the memos that decide what is drillable run below this line and go
      through enabledTypes, so the flag has to be true before they do. */
-  setListenOffUntil(listenOff);
+  setListenOffUntil(session && session.soundOff ? Infinity : listenOff);
   /* Whether there is a connection, as a piece of state so that everything
      showing it re-renders when it changes. */
   const offline = useOffline();
@@ -16709,6 +16738,16 @@ export default function ArabicTrainer() {
      the count, and must not start another voice. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const voiceTurn = useMemo(() => (item ? voiceTurnOf(item) : 0), [exercise, qi, item && item.id]);
+  /* And how many times it has been asked, which is what tiles are put in
+     order by. Held the same way and for the same reason: the tiles of "Fill
+     the row" are kept by their place in that order, so a count that moved
+     under an answer already up dealt them again, and struck through a row
+     the learner had put right (0.896). */
+  const askedTurn = useMemo(
+    () => (item && exercise ? (statesOf(item)[exercise.type] || {}).reps || 0 : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exercise, qi, item && item.id],
+  );
   /*
    * The language of the question on screen, which is the card's rather than
    * the app's. In a session drawn from one language they are the same
@@ -16792,23 +16831,21 @@ export default function ArabicTrainer() {
      that stays put while the question is up. */
   const verbTiles: string[] = useMemo(() => {
     if (!verbTense || !spec || spec.answerMode !== "vrow" || !item) return [];
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     return shuffledBy(
       verbTense.places.map((p, i) => ({ id: `${i}`, ar: String(p.form.ar || "").trim() })),
-      `${item.id} row ${reps}`,
+      `${item.id} row ${askedTurn}`,
       (x) => x.id,
     ).map((x) => x.ar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   /* And the form "Change the person" starts from: another person of the
      same tense, the one the learner has answered right most often. */
   const verbCue = useMemo(() => {
     if (!verbTense || !spec || spec.promptField !== "shift" || !item) return null;
-    const reps = (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0;
     const rank = (f: Form) => Object.values(statesOf(f)).reduce((n, st) => n + ((st && st.right) || 0), 0);
-    return shiftCue(verbTense, item, qLang, rank, reps);
+    return shiftCue(verbTense, item, qLang, rank, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verbTense, spec, item && item.id]);
+  }, [verbTense, spec, item && item.id, askedTurn]);
   const verbPlace = placeInTense(verbTense, item);
   /* What the form means, on "who is it?" once answered: for each person it
      could be, with the person said — "They like" (0.891, the owner's 3a). */
@@ -16927,10 +16964,10 @@ export default function ArabicTrainer() {
   const wholeFirst = !!dialog && isText(dialog) && !!spec && !!spec.intro && at === null;
   /* A text with a song, met first (0.845, the owner's 3a): it is a song
      to listen to, and the screen says so. */
-  const listenFirst = wholeFirst && !!songOf(dialog);
+  const listenFirst = wholeFirst && !!songOf(dialog) && !listeningOff();
   /* The first round of a song's missing words, put back by ear (0.846):
      tiles, a third of the words, and the song to listen to. */
-  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !!item && (() => {
+  const listenHoles = !!dialog && !!spec && spec.answerMode === "holes" && !!songOf(dialog) && !listeningOff() && !!item && (() => {
     const st = statesOf(item as Form)[exercise.type];
     return !st || (st.right || 0) + (st.wrong || 0) + (st.near || 0) + (st.skips || 0) === 0;
   })();
@@ -16977,9 +17014,9 @@ export default function ArabicTrainer() {
     if (!item || !spec || !exercise || spec.picks !== "pair") {
       return { words: [] as Form[], meanings: [] as string[], said: [] as Form[] };
     }
-    return gridFor(item, exercise, asking, settings, qLang, near);
+    return gridFor(item, exercise, asking, settings, qLang, near, askedTurn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms]);
+  }, [item && item.id, exercise && exercise.type, exercise && exercise.mates, asking, qLang.id, nearForms, askedTurn]);
 
   /*
    * What each tile of the grid says about itself, beside its word.
@@ -17552,8 +17589,7 @@ export default function ArabicTrainer() {
     [item, spec, qLang.id],
   );
 
-  const kindAsked = !!item && !!parentItem && !!spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" &&
-    holdsKind(parentItem) && (isGeneral(item) || item.number === "singular");
+  const kindAsked = kindNamed(item, parentItem, spec);
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17603,8 +17639,7 @@ export default function ArabicTrainer() {
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
-    /* And always on a card holding the word for a kind, whose "lemon" and
-       "lemons" differ by a letter a learner reads past (0.891). */
+    /* And on a card holding the word for a kind — see kindNamed. */
     ambiguous: tellForm || kindAsked,
     kin: parentItem ? unitsOf(parentItem).length - 1 : 0,
     lent: lentLines.length > 0,
@@ -17811,6 +17846,20 @@ export default function ArabicTrainer() {
      box. See NumeralPad. */
   const ownFigures = !!spec && spec.answerMode === "own";
   const ownPrompt = "Use the keys below";
+
+  /* A box the phone's own keyboard types into. The question fits itself to
+     the room above that keyboard (0.897, typing-fit.ts). Not the text with
+     holes, whose box comes after the whole text and places itself, nor the
+     language's own figures, typed on keys in the page. */
+  const typedInBox = !!spec && !spec.picks && ["en", "tr", "ar", "fig", "clock"].includes(spec.answerMode || "");
+  useTypingFit(inputRef, typedInBox && !checked, `${sessionToken} ${qi} ${kb.height} ${kb.overlap}`);
+  /* Whether the keyboard on screen is still the one the answer was typed
+     on, sliding away after Check. */
+  const kbLeaving = useRef(false);
+  useEffect(() => {
+    if (!checked) kbLeaving.current = kb.open;
+    else if (!kb.open) kbLeaving.current = false;
+  }, [checked, kb.open]);
 
   useEffect(() => {
     if (exercise && inputRef.current && !checked) inputRef.current.focus();
@@ -18106,7 +18155,7 @@ export default function ArabicTrainer() {
     }
     /* The answer on screen filed first, if it had a verdict (0.771). */
     settle(false);
-    setSession((s: Session | null) => (s ? withQueue(s, next) : s));
+    setSession((s: Session | null) => (s ? { ...withQueue(s, next), soundOff: true } : s));
     /* The question at this index is a different one now, so nothing typed
        against the old one should survive. */
     resetExercise();
@@ -18115,7 +18164,7 @@ export default function ArabicTrainer() {
        outlives this session — so say it here rather than leaving someone to
        wonder whether it stuck. */
     flash(
-      `No listening exercises for ${Math.round(LISTEN_OFF_MS / 60000)} minutes`,
+      "No recordings for the rest of this session",
       "good"
     );
   }
@@ -19140,7 +19189,9 @@ export default function ArabicTrainer() {
      while the phone's keyboard is up: the page under it cut to the height
      left above the keyboard. Without that the page stayed full height, and
      tapping the box scrolled it and carried the screen out of place. */
-  const kbOpen = kb.open && (inExercise || sharing);
+  /* Not over a question that fits itself to the room, nor while its
+     keyboard slides away: the compact layout would flash past. */
+  const kbOpen = kb.open && (sharing || (inExercise && !(typedInBox && (!checked || kbLeaving.current))));
 
   /*
    * What the corner menu says about sync (0.655): see syncLine. Worked out
@@ -19891,13 +19942,13 @@ export default function ArabicTrainer() {
                           )}
                           {/* A text's song above it, where the whole text
                               is read (0.843); never over one sentence. */}
-                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog)} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
+                          <MaybeSong card={dialog} on={whole && !sentenceMet && isText(dialog) && !listeningOff()} keyed={`${item.id}-${qi}`} lights lead={listenFirst}>
                             <Scene
                               card={dialog}
                               lang={qLang}
                               /* A text's sentence, met before it is first
                                  asked, is that sentence alone. */
-                              lines={sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar}
+                              lines={withoutRecs(sentenceMet ? [linesOf(dialog)[at as number]] : whole ? linesOf(dialog) : soFar)}
                               blankId={spec.answerMode === "choice" ? linesOf(dialog)[at || 0].id : null}
                               /* Where the whole scene is read — meeting it,
                                  or reading it through for yourself — how a
@@ -20592,7 +20643,7 @@ export default function ArabicTrainer() {
                             <Scene
                               card={dialog}
                               lang={qLang}
-                              lines={linesOf(dialog).map((l) => ({ ...l, recs: answerRecs(l.recs || []) }))}
+                              lines={withoutRecs(linesOf(dialog))}
                               numbers={Object.fromEntries(
                                 linesOf(dialog).map((l, i) => [l.id, i + 1])
                               )}
@@ -20908,7 +20959,7 @@ export default function ArabicTrainer() {
                            the page, which read as a fourth thing to do
                            with the question rather than a way past it. */
                         above={
-                          isListening(exercise.type) && !checked ? (
+                          needsSound(exercise.type) && !checked ? (
                             <button
                               type="button"
                               className="at-quietbtn"
@@ -20916,7 +20967,7 @@ export default function ArabicTrainer() {
                               onClick={goQuiet}
                             >
                               <Icon name="soundOff" size={16} />
-                              Can't listen right now
+                              <span className="at-quietlabel">Can't listen right now</span>
                             </button>
                           ) : spec.answerMode === "say" ? (
                             <button type="button" className="at-quietbtn" data-el="speak-off-button" onClick={goSilent}>
@@ -23372,6 +23423,26 @@ const PROMPT_FIELDS = ["ar", "en", "lat"];
    already on the screen — see formTagsAt. */
 const PROMPT_SHOWS_FORM = ["ar", "lat", "audio"];
 
+/**
+ * Whether a written question on a card holding the word for a kind says
+ * which of its words it wants, whatever their English is.
+ *
+ * Into the script, for the general word and for one: "lemon" and "lemons"
+ * differ by a letter a learner reads past (0.891). Into English, heard or
+ * read, for the general word alone: ليمون is "Lemons", and a learner who
+ * wrote "Lemon" reported that nothing said so (0.894, the owner's choice).
+ * The word for one stays unnamed there, since "just one" is its answer.
+ */
+export function kindNamed(
+  unit: Record<string, any> | null | undefined,
+  card: unknown,
+  spec: { promptField?: string; answerField?: string; picks?: unknown } | null | undefined,
+): boolean {
+  if (!unit || !card || !spec || spec.picks || !holdsKind(card)) return false;
+  if (spec.answerField === "en") return PROMPT_SHOWS_FORM.includes(spec.promptField || "") && isGeneral(unit);
+  return spec.promptField === "en" && spec.answerField === "ar" && (isGeneral(unit) || unit.number === "singular");
+}
+
 export function formIsAmbiguous({ unit, kin, shown, promptField, answerField }: {
   unit: Record<string, any> | null | undefined;
   /** The card's other forms. */
@@ -23446,6 +23517,8 @@ function readAlike(
  * "you · masculine" under it was told what the word already said,
  * and reported it twice: the grammar belongs in the answer, where it is
  * something learnt rather than something handed over.
+ *
+ * One exception, by the owner's choice: the word for a kind — see kindNamed.
  *
  * So the prompt names the form only where the learner could not otherwise
  * know which is wanted — writing "You have" in the script, where three

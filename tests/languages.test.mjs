@@ -51,6 +51,7 @@ import {
   TYPES,
   EX,
   isListening,
+  needsSound,
 } from "../src/languages.ts";
 import { fillsOf } from "../src/variables.ts";
 
@@ -317,6 +318,8 @@ test("a pair is a number a language may count", () => {
   }
   assert.equal(normDimValue(GRAMMAR.number, "n/a"), "na");
   assert.equal(dimValues({ number: "dual" }).number, "dual");
+  /* A value only one pack lists is kept too. */
+  assert.equal(dimValues({ number: "counted" }).number, "counted");
   assert.equal(normDimValue(GRAMMAR.number, "dual"), "dual");
   assert.equal(normDimValue(GRAMMAR.number, "du"), "dual");
   /* Moved ahead of the plural in 0.401; what a stored or typed value
@@ -418,6 +421,12 @@ test("the listening exercises are exactly the ones prompted by audio, or made of
        being told, which is what deriving this from the prompt buys. */
     "rec2fig", "rec2dial",
   ]);
+});
+
+test("a heard line of a song needs sound as the listening exercises do", () => {
+  const sung = TYPES.filter((t) => EX[t].promptField === "sungLine");
+  assert.equal(sung.length, 4);
+  assert.deepEqual(TYPES.filter(needsSound), TYPES.filter((t) => isListening(t) || sung.includes(t)));
 });
 
 test("reading and writing exercises are not listening ones", () => {
@@ -1371,9 +1380,10 @@ test("an exercise names grammar one way on every kind of card", () => {
   /* Gender before number, where it takes both to tell it apart. */
   const both = { ...teacher, subs: teacher.subs.concat([{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }]) };
   assert.equal(askLabel(both.subs[2], both, ar), "feminine plural");
-  /* And one alone where one is enough. */
+  /* And one alone where one is enough: how many, before the gender (0.894). */
   const pair = { ...teacher, subs: [{ id: "t4", ar: "معلمات", en: "teachers", number: "plural", gender: "feminine" }] };
-  assert.equal(askLabel(pair.subs[0], pair, ar), "feminine");
+  assert.equal(askLabel(pair.subs[0], pair, ar), "plural");
+  assert.equal(askLabel(pair, pair, ar), "singular");
   /* "Neutral" is said only where nothing else tells the form apart.
      Reported: وانتو beside وانتَ and وانتِ, all "And you?", was asked as
      "neutral", and never said plural. */

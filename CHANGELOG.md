@@ -8,6 +8,94 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.897 — 29 December 2026
+
+**The answer box is no longer hidden behind the phone's keyboard.**
+
+- **A question you type an answer to now fits itself to the room above the
+  keyboard**, on Android and iPhone. The empty gaps close first, and the
+  text and buttons get smaller only when that is not enough, so everything
+  stays as large as your phone allows.
+- **"Can't listen right now" keeps its line** above the buttons while there
+  is room. On a very small phone it becomes a crossed-out speaker beside
+  "I don't know".
+- **On an iPhone the question no longer shrinks when there is room to
+  spare**, and "Can't listen right now" stays on screen while you type.
+- A very long sentence on a very small phone can still be too tall. The box
+  is then scrolled into view, and you scroll up to read the start.
+
+To check on a real phone: that the box and the buttons sit right when the
+keyboard opens and closes, above all on an iPhone. Checked here on emulated
+phones only.
+
+## 0.896 — 29 December 2026
+
+**Right answers are no longer struck through when you come back to the app.**
+
+- **"Put each form beside its person" stays as you left it.** If you checked
+  your answer, left the app and came back, the forms could be shown in the
+  wrong places and crossed out in red, even when all of them were right.
+  Only the screen was wrong: the answer was saved as you gave it.
+- **The matching grids and "Write it for another person"** are held still in
+  the same way, so nothing on them moves while you are away.
+
+## 0.895 — 29 December 2026
+
+**Larger text where a verb is laid out by person.**
+
+- **"Put each form beside its person" is larger**: the words in the language
+  by about 30%, the English by 20%, with taller places and forms to tap. All
+  eight persons and the forms still fit on one screen on an ordinary phone.
+  On a small phone, or with Hebrew's longer list, the last rows scroll into
+  view by themselves. The size stays the same once the answer is checked.
+- **"See how this verb changes" is larger too**: the English, the words and
+  the transliteration, by about a quarter. With eight persons the last one
+  is now below the edge of the screen, so scroll to see it.
+
+## 0.894 — 28 December 2026
+
+**Two changes from a learner's report about ليمون, "Lemons".**
+
+- **"In general" is now said in the question** when a word like ليمون is
+  heard or read and its English is to be written. It applies to cards set to
+  Grapes, and only to their In general word. The word for just one is not
+  named, because that would give its answer away.
+- **How many is said before the gender.** Where a noun's words differ in
+  both, the line under the answer reads "plural" or "singular", not
+  "masculine" or "feminine". Questions change the same way. Where only the
+  gender tells two words apart, it still says the gender.
+
+## 0.893 — 28 December 2026
+
+**"Can't listen right now" now covers the whole session, and every play
+button in it.**
+
+- **It lasts to the end of the session you tap it in**, and for at least
+  fifteen minutes. Before, it ran out after fifteen minutes even in the
+  middle of a session: play buttons came back under answers and recordings
+  played by themselves again.
+- **Conversations and texts lose their play buttons too**, beside each line
+  and above a text with a song, while you read them and after you answer.
+- **Questions about a line of a song are put aside** like the other
+  listening questions, and have the "Can't listen right now" button.
+- To listen again sooner, leave the session; recordings are back once the
+  fifteen minutes are up.
+
+## 0.892 — 28 December 2026
+
+**"Six days" is now ست تيام, not ست أيام.**
+
+- A few nouns, like days and months, have a special plural after three to
+  ten. Teachers could write it on the card, but it was lost on its way to
+  learners, who were taught the ordinary plural instead. Counting questions
+  now use it.
+- **For teachers:** nothing to do. Cards that already have the special
+  plural start working as they are.
+- As before, a noun is only counted this way once the learner knows its
+  ordinary plural.
+- Each learner's app fetches its courses again once, the first time it opens
+  after this update. Progress is not affected.
+
 ## 0.891 — 28 December 2026
 
 **Seven fixes from learners' reports.**

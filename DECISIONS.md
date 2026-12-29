@@ -4681,6 +4681,17 @@ phrase and nowhere else. Thousands were already handled: the thousands box
 is only used after three to ten. This replaces 0.320's note that such a
 form "belongs to counting".
 
+**Until 0.892 no learner was ever asked it.** What an answer may hold was
+read off the shared list of numbers, and this one is only on Arabic's own,
+so it was put back to "does not apply" on the learner's device and counting
+fell back on the plural. Stored values are now read off the shared list and
+every pack's together. Two things follow. A device that already holds the
+cards would not have asked for them again until a teacher changed the deck,
+so it now remembers which reading made its cards (`MATERIAL_READING`) and
+asks once when that moves on. And the form is never asked on its own, so it
+can never be cleared: what has to be known before three of something is
+counted is still its ordinary plural.
+
 **Not done.** A counting question still expects one answer — the first
 spelling in each box — so a second accepted spelling of the plural or of
 this box is not accepted in a counted phrase. That was true of the plural
@@ -12818,3 +12829,100 @@ English of a request proves nothing (`LEAVES_VERB` in `dropped-pronoun.ts`).
 
 **Revisit if** teachers find themselves picking "Said to" by hand often: the
 verb is then missing from their cards, or the reading is too shy.
+
+
+## "Can't listen right now" lasts the session, and covers scenes and songs (0.893)
+
+**28 December 2026** · `listeningOff`, `withoutRecs`, `soundOff` in `src/ArabicTrainer.tsx`; `needsSound` in `src/languages.ts`
+
+The owner still saw a play button in an answer after 0.889. Run in the built
+app, three things showed one: the fifteen minutes running out mid-session,
+which also brought autoplay back; the lines of a conversation or text, left
+alone on purpose in 0.889; and the questions about a heard line of a song,
+which play the song and so were never counted as listening questions.
+
+**The session it is tapped in stays silent to its end** (`soundOff` on the
+session), and the fifteen minutes still hold for whatever is started next.
+Somebody who said they cannot listen has not changed their mind because a
+clock ran out on a question. The cost: no way back to sound inside that
+session but leaving it.
+
+**`needsSound` is its own question, not a wider `isListening`**, which also
+decides leads, speeds and turns by ear from a card's own recordings, and a
+song line has none.
+
+**This replaces** "left as they were" in the 0.889 entry for conversations
+and texts in a session. The quick round and Your songs are still opened to
+listen and keep their players.
+
+
+## The word for a kind is named even where it is heard or read (0.894)
+
+**28 December 2026** · `kindNamed` in `src/ArabicTrainer.tsx`, `spelledGrammar` in `src/languages.ts`; `tests/collective-nouns.test.mjs`
+
+A learner heard ليمون, wrote "Lemon" and reported there was no way to know
+it was plural. The rule had been that a prompt showing the word never names
+its form, since that gives part of the answer away. The owner was shown that
+cost and chose to name it here, over keeping the question bare and explaining
+the near miss afterwards. So the general word says "in general" when its
+English is to be written. The word for one does not: "just one" is its whole
+answer. "Lemon" is still a near miss.
+
+**How many is tried before the gender** when a form is named by the fewest
+things that tell it apart. ليمون beside ليمونة was "masculine", which is true
+and not what the learner had missed. Where both are needed, the gender is
+still said first.
+
+**Revisit if** learners write the singular under "in general" anyway, or take
+an untagged question to mean just one.
+
+## The person exercise grows to the room it has, and no further (0.895)
+
+The owner asked for "Put each form beside its person" to be larger, so more
+people can read it. Offered on a page as pictures of the real app: fill the
+empty space (about 30% larger), much larger with the list scrolling, or the
+tense in two parts. They chose the first (1a): all eight persons and the
+tiles stay on one ordinary phone's screen, so the tense is still seen whole.
+On a small phone the last rows are scrolled to, as Hebrew's already were.
+
+Once checked the tiles are gone and there is room to grow again; they chose
+that it stay the same size (2b), so nothing moves when Check is tapped.
+
+"See how this verb changes" went the other way: everything there is a
+quarter larger (3b), knowing that the last of eight persons then falls below
+the edge. It is read, not worked in, so scrolling costs less. A text size
+setting for the whole app was offered and put off (4a).
+
+## An asking's count is held while its question is up (0.896)
+
+`askedTurn` in `src/ArabicTrainer.tsx`; the "put away and brought back"
+check in `tests/smoke.mjs`
+
+Tiles are put in order by how many times the question has been asked, so the
+order is new each time. Putting the app away saves the answer on screen
+(0.831), which moves that count. "Fill the row" keeps what was placed by its
+position among the tiles, so they were dealt again under a checked answer
+and a right row was struck through. The count is now read once per question
+on screen, as `voiceTurn` already was. Anything new that is ordered by an
+asking's count should read it from there.
+
+## A typed question is fitted by measuring, not by a second layout (0.897)
+
+The owner's phone showed the answer box half behind the buttons with the
+keyboard up. Android shrinks the window, so the compact layout kept for a
+phone's keyboard had never applied there; and on an iPhone, where it did, it
+made everything small even with room to spare and was still too tall at 320
+pixels wide. Sliding the page up was offered too, and hides the Play button on
+a small phone.
+
+They chose fitting to the room left (1a): `typing-fit.ts` lays the question
+out, measures, and gives up the least that will do: gaps, then the line above
+the buttons, then sizes. "Can't listen right now" stays in words until then,
+and becomes an icon only when space runs out (2a). It stands where the hint
+does; no question typed after listening has a hint, so the two never meet. **If
+one is ever given a hint, this needs deciding again.**
+
+What it costs: each size under `data-fit` in index.css starts from the size
+drawn elsewhere, so the two have to be changed together. The compact layout
+(`kb-open`) stays for the report screens and for the text with holes, whose
+box comes after the whole text and places itself.
