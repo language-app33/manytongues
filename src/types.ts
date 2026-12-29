@@ -689,6 +689,9 @@ export interface Lang {
       learn — see learn-ways.ts. No `lat` where the language is written in
       Latin letters already. */
   waySamples: [LangSample, LangSample];
+  /** For a language asked about its pronunciation notes instead of Latin
+      letters: a word, and in `lat` the note it would have (0.906). */
+  noteSample?: LangSample;
   /** A letter that stands for the language itself: the picture on those
       questions' "without" answers (0.903). */
   ownLetter: string;

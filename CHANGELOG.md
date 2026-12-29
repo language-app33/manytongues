@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.906 — 29 December 2026
+
+**The questions about how you like to learn have much less to read.**
+
+- **Each screen is a question, one short line and the answers.** The question
+  names the language itself, as in "Do you like learning Arabic with Latin
+  letters?", so the title and the "For Arabic" line above it are gone.
+- **A progress bar shows how far along you are**, as in a practice session.
+- **You can go back to change an earlier answer**, with a Back button beside
+  Continue or your phone's own back. What you chose is still there.
+- "Skip for now, or change it later in Settings" is one line at the bottom.
+- **The Vietnamese question shows a word**: "rising tone" for sách (book), in
+  Settings too.
+
 ## 0.905 — 29 December 2026
 
 **The question about learning through English is easier to understand.**

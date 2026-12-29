@@ -76,6 +76,15 @@ export function withWay(ways: Ways, q: WayQuestion, value: string): Ways {
 export const withSkipped = (ways: Ways, qs: WayQuestion[]): Ways =>
   readWays({ ...ways, asked: [...(ways.asked || []), ...qs] });
 
+/** The answers given on the screens, put together at the end of them: one not
+    given is skipped. Kept apart until then, so that going back to change an
+    answer leaves no trace of the first one. */
+export const withAnswers = (ways: Ways, qs: WayQuestion[], given: Partial<Record<WayQuestion, string>>): Ways =>
+  qs.reduce((w, q) => {
+    const value = given[q];
+    return value ? withWay(w, q, value) : withSkipped(w, [q]);
+  }, ways);
+
 type LangLike = Pick<Lang, "translitDrilled">;
 const usesLatin = (l: LangLike): boolean => l.translitDrilled !== false;
 
@@ -114,13 +123,22 @@ export function waysAllow(ways: Ways, types: string[], lang: LangLike): string[]
   return out;
 }
 
-/** What each question says, the same while setting up and in Settings. */
 /** The studied languages a question is about, named: "Arabic and Vietnamese". */
 export function langsNamed(q: WayQuestion, langs: Lang[]): string {
   const names = [...new Set(langs.filter((l) => isAbout(q, l)).map((l) => l.scriptLabel))];
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] || "";
 }
 
+/** A question as it is put on a screen of its own, naming the languages it
+    is about (0.906). Settings names them on a line above instead. */
+export function wayTitle(q: WayQuestion, langs: Lang[]): string {
+  const names = langsNamed(q, langs);
+  if (q === "latin") return `Do you like learning ${names} with Latin letters?`;
+  if (q === "notes") return `Do you like pronunciation notes in ${names}?`;
+  return `Do you like learning ${names} through English?`;
+}
+
+/** What each question says in Settings, and its answers in both places. */
 export const WAY_WORDS: Record<WayQuestion, { title: string; options: { value: string; label: string }[] }> = {
   latin: {
     title: "Do you like learning with Latin letters?",

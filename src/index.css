@@ -482,13 +482,17 @@ button {
    bar, an exercise's own choices and foot. The question scrolls between
    the two, so neither the title nor the way on is ever off the screen. */
 .at-ways { flex-direction:column; align-items:stretch; justify-content:flex-start; padding:0; overflow:hidden; }
-.at-ways .at-screenhead { flex:none; padding-top:calc(14px + env(safe-area-inset-top)); }
-.at-ways .at-screenhead h2 { line-height:38px; }
+.at-ways .at-headline { flex:none; margin:0;
+  padding:calc(20px + env(safe-area-inset-top)) max(18px, calc((100% - var(--content)) / 2)) 0; }
 .at-waysbody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
-  padding:26px max(18px, calc((100% - var(--content)) / 2)); }
-.at-waysbody h3 { font-size:22px; font-weight:800; line-height:1.25; margin:0 0 10px; letter-spacing:-.01em; }
+  padding:22px max(18px, calc((100% - var(--content)) / 2)); }
+.at-waysbody:first-child { padding-top:calc(22px + env(safe-area-inset-top)); }
+.at-waysbody h2 { font-size:22px; font-weight:800; line-height:1.25; margin:0 0 10px; letter-spacing:-.01em; }
 .at-ways .at-foot { position:static; flex:none; background: var(--nav-bg); padding-bottom: env(safe-area-inset-bottom); }
 .at-ways .at-foot .at-btn { flex:1 1 0; }
+.at-ways .at-foot .at-waysback { flex:0 0 34%; }
+.at-waysskip { font-size:13px; line-height:26px; color: var(--muted); }
+.at-waysskip .at-quietbtn { padding:6px 0 6px 10px; color:inherit; font-weight:800; }
 .at-ways .at-reply { display:flex; align-items:center; gap:12px; }
 .at-waypic { flex:none; width:26px; height:26px; display:grid; place-items:center; line-height:1;
   color: var(--muted); font-family: var(--ui); font-size:17px; font-weight:800; }

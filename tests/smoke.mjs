@@ -1068,9 +1068,23 @@ const askedWays = {
   options: [...document.querySelectorAll("[data-el=learn-ways] .at-reply")].length,
   shut: [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => /^Continue$/.test(b.textContent || ""))?.hasAttribute("disabled"),
 };
-[...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => /^Skip for now$/.test(b.textContent || ""))
-  ?.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
-await sleep(200);
+/** @param {RegExp} name */
+const waysTap = async (name) => {
+  [...document.querySelectorAll("[data-el=learn-ways] button")].find((b) => name.test(b.textContent || ""))
+    ?.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  await sleep(200);
+};
+/* On to the second and back, with the first answer still chosen (0.906). */
+const waysBackFirst = [...document.querySelectorAll("[data-el=learn-ways] button")].some((b) => b.textContent === "Back");
+await waysTap(/Only when I'm stuck$/);
+await waysTap(/^Continue$/);
+const waysSecond = (document.querySelector("[data-el=learn-ways]")?.textContent || "").replace(/\s+/g, " ");
+await waysTap(/^Back$/);
+const waysAgain = {
+  title: document.querySelector("[data-el=learn-ways] h2")?.textContent || "",
+  on: document.querySelector("[data-el=learn-ways] .at-reply[aria-pressed=true]")?.textContent || "",
+};
+await waysTap(/^Skip for now$/);
 const text = document.body.textContent || "";
 /** @type {string[]} */
 const results = [];
@@ -1140,8 +1154,11 @@ process.on("uncaughtException", died);
 process.on("unhandledRejection", died);
 
 check("somebody already learning is asked once how they like to learn, with an example and no answer chosen for them",
-  /Do you like learning with Latin letters\?/.test(askedWays.text) && /like mar7aba or shukran/.test(askedWays.text) &&
-    /It.s only a helper: you.ll still mostly learn in Arabic script/.test(askedWays.text) && askedWays.options === 3 && askedWays.shut === true, `${askedWays.options} options: ${askedWays.text.slice(0, 160)}`);
+  /Do you like learning Arabic with Latin letters\?/.test(askedWays.text) && /Like mar7aba or shukran/.test(askedWays.text) &&
+    /only as a help: you.ll mostly learn in Arabic script/.test(askedWays.text) && askedWays.options === 3 && askedWays.shut === true, `${askedWays.options} options: ${askedWays.text.slice(0, 160)}`);
+check("a second question can go back to the first, whose answer is still chosen",
+  !waysBackFirst && /Do you like learning Arabic through English\?/.test(waysSecond) && /2 \/ 2/.test(waysSecond) &&
+    /with Latin letters/.test(waysAgain.title) && /Only when I'm stuck/.test(waysAgain.on), JSON.stringify([waysSecond.slice(0, 120), waysAgain]));
 check("and skipping it opens Home, with the other question put away too", !document.querySelector("[data-el=learn-ways]"));
 
 /* The home screen opens on the climb — the ring and the band beside it —

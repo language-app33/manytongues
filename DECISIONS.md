@@ -13072,3 +13072,26 @@ not clear to the owner: it did not say what a learner does, and an arrow
 beside Arabic reads either way. They chose two sample questions (33b) over
 "Translating to and from English", knowing the exercises do not use exactly
 those words.
+
+## The learning questions say it once (0.906)
+
+A title, a line naming the language, the question, a paragraph, the answers
+and a note in small type: the owner found it too much to scan. Everything
+worth keeping went into fewer places: the language into the question (34b,
+over the line above it from 0.904), the helper promise into the examples'
+line, the count into a session's progress bar (35b, over the title bar from
+0.903), and "change it later in Settings" beside Skip (36a). Settings keeps
+its line and its fuller explanation, since there the questions stand together
+with nothing else to explain them.
+
+Several languages are each named (38a), at the cost of a third line with
+three, rather than "all your languages": the questions before it name theirs.
+
+**Back sits beside Continue** (37b) and the phone's back does the same. The
+answers are held apart and put together at the end, so an answer changed on
+the way back leaves no trace, `moved` included. Skip puts aside the question
+on screen and those after it, whatever was tapped on them.
+
+The pronunciation notes line shows the note, then its word and what it means
+(39a). A Vietnamese example in the English line is bold; a script of its own
+already stands out.

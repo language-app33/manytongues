@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { buildOnce } from "./helpers.mjs";
 import { LANGUAGES } from "../src/languages.ts";
-import { NO_WAYS, langsNamed, questionsFor, questionsLeft, readWays, saidWay, waysAllow, withSkipped, withWay } from "../src/learn-ways.ts";
+import { NO_WAYS, langsNamed, questionsFor, questionsLeft, readWays, saidWay, wayTitle, waysAllow, withAnswers, withSkipped, withWay } from "../src/learn-ways.ts";
 
 const ar = LANGUAGES["ar-PS"], he = LANGUAGES["he-IL"], vi = LANGUAGES.vi;
 const WORD = ["ar2pick", "ar2en", "tr2ar", "match", "en2pick", "en2ar"];
@@ -31,6 +31,22 @@ test("a question names the studied languages it is about, and no others", () => 
   assert.equal(langsNamed("english", [ar, vi]), "Arabic and Vietnamese");
   assert.equal(langsNamed("english", [ar, vi, he]), "Arabic, Vietnamese and Hebrew");
   assert.equal(langsNamed("english", [ar, ar]), "Arabic");
+});
+
+test("a question on its own screen names those languages itself", () => {
+  assert.equal(wayTitle("latin", [ar, he, vi]), "Do you like learning Arabic and Hebrew with Latin letters?");
+  assert.equal(wayTitle("notes", [ar, vi]), "Do you like pronunciation notes in Vietnamese?");
+  assert.equal(wayTitle("english", [ar, he, vi]), "Do you like learning Arabic, Hebrew and Vietnamese through English?");
+});
+
+test("a language asked about its notes has a word to show one with", () => {
+  for (const l of Object.values(LANGUAGES)) if (!l.translitDrilled) assert.ok(l.noteSample?.lat && l.noteSample.ar, l.id);
+});
+
+test("the answers are put together at the end, those not given as skipped", () => {
+  const w = withAnswers(NO_WAYS, ["latin", "notes", "english"], { latin: "lot", english: "little" });
+  assert.deepEqual(w, { latin: "lot", english: "little", asked: ["latin", "notes", "english"], moved: true });
+  assert.equal(withAnswers(NO_WAYS, ["latin"], { latin: "lot" }).moved, undefined);
 });
 
 test("each question is put once, answered or skipped, and a later course brings only what is new", () => {

@@ -4618,6 +4618,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       { ar: "một", en: "one", lat: "" },
     ],
     waySamples: [{ ar: "xin chào", en: "hello", lat: "" }, { ar: "cảm ơn", en: "thanks", lat: "" }],
+    noteSample: { ar: "sách", en: "book", lat: "rising tone" },
     ownLetter: "đ",
     translitLabel: "Pronunciation note",
     translitExample: "rising tone; ư like the u in ‘put’",
