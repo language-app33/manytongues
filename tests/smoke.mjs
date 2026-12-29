@@ -12546,7 +12546,7 @@ const openPronounTables = async () => {
     const met = {
       order: /** @type {string[]} */ ([]), pattern: 0, patternRows: 0, read: 0, readRight: 0, hidden: 0,
       who: 0, whoRight: 0, whoOptions: /** @type {string[]} */ ([]), row: 0, rowRight: 0, tiles: 0,
-      shift: 0, shiftRight: 0, verdicts: /** @type {string[]} */ ([]), patternMore: false,
+      shift: 0, shiftRight: 0, shiftGiven: /** @type {string[]} */ ([]), shiftInRow: false, verdicts: /** @type {string[]} */ ([]), patternMore: false,
       patternCheck: false, patternVerdict: false, patternStayed: false, patternInFoot: false, patternTook: false, lostSaid: "", lostNext: false,
       more: /** @type {string[]} */ ([]), whoTag: /** @type {string[]} */ ([]),
       /* A single form's name under the verdict of a whole-table drill. */
@@ -12636,7 +12636,10 @@ const openPronounTables = async () => {
       } else if (person) {
         kind = "shift";
         met.shift += 1;
-        const label = ((person.querySelector("strong") || {}).textContent || "").trim();
+        const label = (person.textContent || "").trim();
+        const given = host.querySelector('[data-el="verb-row-given"]');
+        met.shiftGiven = [((given && given.querySelector(".at-vperson") || {}).textContent || "").trim(), prompt];
+        met.shiftInRow = !!person.closest('[data-el="answer-box"]');
         typeIn(host.querySelector('[data-el="answer-input"]'), formOf[label] || "؟");
       } else if (options.length && options.some((b) => !!personOf((b.textContent || "").trim()))) {
         /* A person on a tile is said as the meanings are, capital first. */
@@ -12851,6 +12854,8 @@ const openPronounTables = async () => {
 
   const shifting = await walk([verbCard(settled(3, ["vshift"])), ...others]);
   check("then a form is written for another person", shifting.met.shift > 0, JSON.stringify(shifting.met));
+  check("as two rows: a filled one with its own person, and the person asked for beside the box",
+    shifting.met.shiftInRow && formOf[shifting.met.shiftGiven[0]] === shifting.met.shiftGiven[1], JSON.stringify(shifting.met.shiftGiven));
   check("and written right it is marked right", shifting.met.shiftRight > 0, JSON.stringify(shifting.met.verdicts));
   materialQuiet = false;
   check("nothing threw while a verb's tense was practised", errors.length === before,

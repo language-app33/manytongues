@@ -12587,6 +12587,28 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
  * table is longer than the room above them, the place a tile goes to next
  * is brought into it.
  */
+/* A person's pronoun in the language. Where two persons say one pronoun —
+   Hebrew's "I (m)" and "I (f)" — only the first has a card for it, and it
+   is the second's too. */
+const pronounFor = (pronouns: Record<string, { ar: string; lat: string }>, person: Tense["places"][number]["person"]) =>
+  pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+
+/* The pronoun at the end of a person's row, on the exercises that lay a
+   tense out as places to fill. */
+function RowPronoun({ pronoun, lang }: { pronoun?: { ar: string }; lang: Lang }) {
+  return (
+    <span
+      className="at-vpronoun"
+      data-el="verb-row-pronoun"
+      lang={lang.id}
+      dir={lang.direction}
+      style={{ fontFamily: lang.fontStack, direction: lang.direction }}
+    >
+      {pronoun ? pronoun.ar : ""}
+    </span>
+  );
+}
+
 function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, checked }: {
   tense: Tense;
   lang: Lang;
@@ -12615,10 +12637,7 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
     const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
   }, [at, checked]);
-  /* Where two persons say one pronoun — Hebrew's "I (m)" and "I (f)" — only
-     the first has a card for it, and it is the second's too. */
-  const pronounOf = (person: Tense["places"][number]["person"]) =>
-    pronouns[person.id] || (person.samePronoun && person.joins ? pronouns[person.joins] : undefined);
+  const pronounOf = (person: Tense["places"][number]["person"]) => pronounFor(pronouns, person);
   const paired = tense.places.some((p) => pronounOf(p.person));
   return (
     <div className="at-vfill">
@@ -12664,11 +12683,7 @@ function VerbRowFill({ tense, lang, pronouns, tiles, placed, at, onAt, onPlace, 
                   )}
                 </span>
               </button>
-              {paired && (
-                <span className="at-vpronoun" data-el="verb-row-pronoun" lang={lang.id} dir={lang.direction} style={script}>
-                  {pronoun ? pronoun.ar : ""}
-                </span>
-              )}
+              {paired && <RowPronoun pronoun={pronoun} lang={lang} />}
             </li>
           );
         })}
@@ -16905,6 +16920,25 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verbTense, spec, item && item.id, askedTurn]);
   const verbPlace = placeInTense(verbTense, item);
+  /* "Change the person" as two rows of the tense's own table, one filled in
+     and one to type (0.898): what stands over them, naming the word, and
+     whether either person has a pronoun to end its row with. The card's
+     name for a verb ("to understand"), the word's own meaning for the
+     endings; failing both, the form given, with its person. */
+  const shiftRows = verbCue && verbPlace && item && parentItem
+    ? (() => {
+        const table = drillTable(qLang, item);
+        const said = table && table.wordSet
+          ? String((formsOf(parentItem).find((f) => f.id === ownerOf(item)) || leadOf(parentItem)).en || "")
+          : String(parentItem.name || "").trim() || meaningOfCell(verbCue.form, parentItem, qLang);
+        return {
+          from: verbCue,
+          to: verbPlace,
+          of: (splitAlternatives(said)[0] || "").trim(),
+          paired: [verbCue, verbPlace].some((p) => pronounFor(verbPronouns, p.person)),
+        };
+      })()
+    : null;
   /* What the form means, on "who is it?" once answered: for each person it
      could be, with the person said — "They like" (0.891, the owner's 3a). */
   const whoMeans: string[] =
@@ -20008,19 +20042,23 @@ export default function ArabicTrainer() {
                         )
                       ) : null
                     ) : spec.promptField === "shift" ? (
-                      /* A form of the same tense the learner has met, with
-                         who it is about, and the person to write it for. */
-                      verbCue && verbPlace ? (
+                      /* A form of the same tense the learner has met, as a
+                         filled row of the table they put back a level
+                         below. The empty row under it is the answer box. */
+                      shiftRows ? (
                         <>
-                          <Field value={verbCue.form.ar} field="ar" kind={item.kind} name="question-prompt-text" />
-                          {verbCue.form.en && englishMode !== "hidden" ? (
-                            <p className="at-ctxmeaning" data-el="question-prompt-meaning">
-                              {asMeaning(String(verbCue.form.en))}
+                          {shiftRows.of && englishMode !== "hidden" ? (
+                            <p className="at-ctxmeaning at-vof" data-el="question-prompt-meaning">
+                              {shiftRows.of}
                             </p>
                           ) : null}
-                          <p className="at-asktag at-vnow" data-el="question-verb-person">
-                            Now for: <strong>{verbPlace.person.label || verbPlace.person.id}</strong>
-                          </p>
+                          <div className={`at-vrow at-vgiven${shiftRows.paired ? " paired" : ""}`} data-el="verb-row-given">
+                            <span className="at-vperson">{shiftRows.from.person.label || shiftRows.from.person.id}</span>
+                            <div className="at-vslot">
+                              <Field value={shiftRows.from.form.ar} field="ar" kind={item.kind} name="question-prompt-text" />
+                            </div>
+                            {shiftRows.paired && <RowPronoun pronoun={pronounFor(verbPronouns, shiftRows.from.person)} lang={qLang} />}
+                          </div>
                         </>
                       ) : (
                         <Field value={item.en} field="en" kind={item.kind} name="question-prompt-text" />
@@ -20337,7 +20375,12 @@ export default function ArabicTrainer() {
                       </Button>
                     </div>
                   )}
-                  <div className="at-answerbox at-mt4" data-el="answer-box">
+                  <div className={`at-answerbox at-mt4${shiftRows ? ` at-vrow at-vwrite${shiftRows.paired ? " paired" : ""}` : ""}`} data-el="answer-box">
+                    {shiftRows && (
+                      <span className="at-vperson" data-el="question-verb-person">
+                        {shiftRows.to.person.label || shiftRows.to.person.id}
+                      </span>
+                    )}
                     {spec.answerMode === "read" || spec.answerMode === "vread" || spec.answerMode === "vrow" ? null : spec.answerMode === "dial" ? (
                       /* The hands, dragged. What a learner does with a
                          clock is set it, so this is the answer in the form
@@ -20500,6 +20543,7 @@ export default function ArabicTrainer() {
                              which sent Vietnamese answers through an Arabic
                              spellchecker and read them out as Arabic. */
                           lang={spec.answerMode === "ar" || ownFigures ? qLang.id : undefined}
+                          aria-label={shiftRows ? `The form for: ${shiftRows.to.person.label || shiftRows.to.person.id}` : undefined}
                           dir={spec.answerMode === "ar" ? qLang.direction : ownFigures ? "ltr" : undefined}
                           className={`at-input${spec.answerMode === "ar" ? " ar" : ""}${
                             figures || ownFigures ? " fig" : ""
@@ -20580,6 +20624,9 @@ export default function ArabicTrainer() {
                           </span>
                         )}
                       </div>
+                    )}
+                    {shiftRows && shiftRows.paired && (
+                      <RowPronoun pronoun={pronounFor(verbPronouns, shiftRows.to.person)} lang={qLang} />
                     )}
                   </div>
 

@@ -85,7 +85,7 @@ does not end in ة when one is available.
 | ة hint | `Add a word ending in ة, so learners see how it changes.` |
 | Deck warning | `Only 1 word has its endings written.` / `No word has its endings written yet.` with a link `Write more` |
 | Exercise names (endings) | `See the pattern` · `Read the forms` · `Whose is it?` · `Change the owner` |
-| Exercise instructions (endings) | `See how the ending changes the word` · `Read each one, then tap to check` · `Whose is it?` · `Now for:` |
+| Exercise instructions (endings) | `See how the ending changes the word` · `Read each one, then tap to check` · `Whose is it?` · `Write the missing form` (0.898) |
 
 ## 3. Phase A: one "I", and the "Said by" line
 
