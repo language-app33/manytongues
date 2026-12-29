@@ -11395,6 +11395,17 @@ function SceneOrder({ card, lang, value, onChange, disabled }: {
 }
 
 /*
+ * What every box a learner answers in asks of a phone's keyboard: leave the
+ * answer as it was typed. A corrected word is marked as if the learner wrote
+ * it, and a suggested one gives away the spelling being asked for.
+ * `autoComplete` is the one that hides the suggestions on Android, where
+ * Chrome turns it into "no suggestions"; `autoCorrect` stops the correcting
+ * on both. A keyboard may still ignore any of them. Boxes for writing cards
+ * keep the help, which is the owner's choice (0.909).
+ */
+const AS_TYPED = { autoComplete: "off", autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
+
+/*
  * The whole text with holes (0.841): the text, its hidden words numbered
  * where they stood, and under it the words to put back — as tiles, tapped
  * in reading order, or typed one at a time. Each answer fills the next
@@ -11510,7 +11521,7 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
             lang={lang.id}
             dir={lang.direction}
             aria-label={`Missing word ${next + 1}`}
-            autoComplete="off"
+            {...AS_TYPED}
             enterKeyHint="next"
             value={now}
             onChange={(e) => setNow(e.target.value)}
@@ -20586,7 +20597,7 @@ export default function ArabicTrainer() {
                              phone and the pad writes into it. A computer's
                              own keys can still write the figures, below. */
                           inputMode={figures ? "numeric" : ownFigures ? "none" : undefined}
-                          autoComplete={figures || ownFigures ? "off" : undefined}
+                          {...AS_TYPED}
                           value={markedAnswer || typed}
                           readOnly={!!checked || ownFigures}
                           placeholder={figures ? "Type the number" : ownFigures ? ownPrompt : spec.placeholder}

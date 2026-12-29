@@ -91,6 +91,8 @@ Put to the owner as questions, not changed here:
 
 - **Autocorrect in the answer box.** Nothing tells an iPhone's keyboard to
   leave a typed answer alone, so it may correct or capitalise it.
+  *Decided and built in 0.909: answer boxes ask for no correcting,
+  capitals or suggestions; boxes for writing cards keep them.*
 - **Recordings made outside Safari.** Chrome, Android and Firefox record
   in a format (WebM) that iPhones before iOS 17.4 cannot play, and that
   later ones have had trouble playing from the device's storage. An
