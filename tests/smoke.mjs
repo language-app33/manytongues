@@ -10416,7 +10416,7 @@ const openPronounTables = async () => {
   const sortLabels = () => sheetLabels(".at-filtersheet");
   check("Filter opens its own panel of what to leave out, and no other panel with it",
     document.querySelectorAll(".at-sheet").length === 1 && !document.querySelector(".at-sortsheet") &&
-      sortLabels().join(" | ") === "Kind | Status | Recordings | Forms | Modules | Blanks | Review",
+      sortLabels().join(" | ") === "Kind | Status | Recordings | Images | Forms | Modules | Blanks | Review",
     `${document.querySelectorAll(".at-sheet").length} panels · ${sortLabels().join(" | ")}`);
   /* One line saying what a chip does (0.738, the owner's 1a and 5a). */
   check("the Filter panel says, under its title, what tapping a chip does",
