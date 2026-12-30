@@ -17,6 +17,17 @@ and moves once per batch of work you would notice, not once per commit.
   with recordings, most of all those with several forms, and so right after
   saving an edit. Now only the play buttons play. It had been so since 0.917.
 
+## 0.920 — 30 December 2026
+
+**"Said to a woman" and notes like it are larger.**
+
+- The green note under a question that says which answer is wanted ("Said to
+  a woman", "feminine", a teacher's clue) is now nearly as large as the
+  instruction above it, in every exercise. With the phone's keyboard open on
+  a small phone it gets slightly smaller, so the answer box stays in view.
+- The same notes are larger on the tiles you match, and under "Which form it
+  is" in Learn more.
+
 ## 0.919 — 30 December 2026
 
 **Matching recordings to numbers gets its five recordings more often.**
