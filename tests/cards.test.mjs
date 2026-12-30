@@ -143,6 +143,22 @@ test("filtering by recordings and by forms, together", () => {
   assert.deepEqual(ids({ audio: "without", forms: "several" }), ["many"]);
 });
 
+test("filtering by whether a card has images", () => {
+  const list = [
+    card({ id: "plain" }),
+    card({ id: "emptied", forms: [{ ar: "a", images: [] }] }),
+    card({ id: "seen", forms: [{ ar: "a", images: ["x"] }] }),
+    /* On any of its forms, not only its own word. */
+    card({ id: "plural-seen", forms: [{ ar: "a" }, { ar: "b", images: ["y"] }] }),
+  ];
+  const ids = (/** @type {Record<string, any>} */ f) =>
+    filterCards(list, f).map((/** @type {any} */ c) => c.id);
+  assert.deepEqual(ids({ images: "any" }).length, list.length);
+  assert.deepEqual(ids({ images: "with" }), ["seen", "plural-seen"]);
+  assert.deepEqual(ids({ images: "without" }), ["plain", "emptied"]);
+  assert.deepEqual(ids({ images: "with", forms: "several" }), ["plural-seen"], "alongside the others");
+});
+
 test("filtering by which decks a card is in, and which it is not", () => {
   /* The filter a teacher reaches for to find what a deck is missing, or
      what is in no deck at all and so reaches nobody. */

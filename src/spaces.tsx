@@ -7087,6 +7087,11 @@ export const cardAudioShare = (c: Card): number => {
   return of ? done / of : cardHasAudio(c) ? 1 : 0;
 };
 
+/* Images live on each form too, so a card counts as having one if any of
+   its forms does. */
+export const cardHasImage: (c: Card) => boolean = (c) =>
+  formsOf(c).some((f) => Array.isArray(f.images) && f.images.length > 0);
+
 /* The main form is a form. A card with two subs has three. */
 export const cardFormCount: (c: Card) => number = (c) => formsOf(c).length;
 
@@ -7435,6 +7440,7 @@ const TEACHER_COLUMNS = [
 
 export const NO_CARD_FILTER = {
   audio: "any",
+  images: "any",
   forms: "any",
   /* Which decks a card is in: "any" until a mode is picked, and narrowing
      nothing until a deck is ticked — or "none", the cards in no deck. */
@@ -7500,10 +7506,11 @@ export const waitingToPublish = (c: { status?: string; changes?: unknown }): boo
 export function filterCards(
   cards: Card[],
   {
-    audio = "any", forms = "any", deckMode: moduleMode = "any", deckIds: moduleIds = [], blankMode = "any", blankNames = [], review = "any",
+    audio = "any", images = "any", forms = "any", deckMode: moduleMode = "any", deckIds: moduleIds = [], blankMode = "any", blankNames = [], review = "any",
     kinds = [], subtypes = [], sceneKinds = [], status = "any",
   }: {
     audio?: string;
+    images?: string;
     forms?: string;
     deckMode?: string;
     deckIds?: string[];
@@ -7532,6 +7539,8 @@ export function filterCards(
     if (audio === "some" && (cardAudioShare(c) === 1 || !cardHasAudio(c))) return false;
     if (audio === "without" && cardHasAudio(c)) return false;
     if (audio === "lost" && !cardLostRecordings(c)) return false;
+    if (images === "with" && !cardHasImage(c)) return false;
+    if (images === "without" && cardHasImage(c)) return false;
     if (forms === "one" && cardFormCount(c) !== 1) return false;
     if (review === "waiting" && !waiting.has(c.id)) return false;
     if (review === "sentences" && !needsReview(c)) return false;
@@ -10159,6 +10168,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         { value: "some", label: "Part of it" },
         { value: "without", label: "None" },
         { value: "lost", label: "Lost" },
+      ],
+    },
+    {
+      key: "images",
+      label: "Images",
+      value: cardFilter.images,
+      onChange: (v) => setCardFilter((f) => ({ ...f, images: v })),
+      quiet: "any",
+      chip: ({ with: "With images", without: "Without images" } as Record<string, string>)[cardFilter.images],
+      onReset: () => setCardFilter((f) => ({ ...f, images: NO_CARD_FILTER.images })),
+      options: [
+        { value: "any", label: "Any" },
+        { value: "with", label: "With" },
+        { value: "without", label: "Without" },
       ],
     },
     {
