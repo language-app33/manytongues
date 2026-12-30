@@ -19,7 +19,7 @@ and moves once per batch of work you would notice, not once per commit.
 - **They are larger everywhere else in a session too**: where a question
   shows only them, in the answer, and under "Learn more".
 - **١٠٠٠ is written with nothing in it**, as schoolbooks and prices write it.
-  From five figures up a small gap parts the thousands: ١٢ ٥٠٠. There was
+  From five figures up a small gap parts the thousands: ١٢ ٥٠٠. There was
   a mark that phones drew in different places.
 - **Long Arabic numerals always have their commas**: 123,985,936. Some had
   none. You can still type a number with or without them.
