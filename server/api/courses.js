@@ -49,7 +49,8 @@ import { isLiveIn } from "../../src/path.ts";
 /* Personal sets (0.629): the one reader of what a teacher saves. */
 import { readSet } from "../../src/sets.ts";
 /* Who speaks on a space's recordings, and with which accent (0.912). */
-import { NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
+import { withTake } from "../../src/record-on.ts";
+import { NAME_MAX, NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
 
 /* Locking a deck is set aside for now: a locked deck's flag is kept, but
    nothing is refused because of it. Turn back on to bring locks back. */
@@ -4959,6 +4960,58 @@ async function handle(req) {
       return false;
     }
 
+    /**
+     * Puts a recording on a card, for whoever was found to be allowed.
+     * @param {Record<string, any>} card
+     * @param {any} slot
+     * @param {any} take
+     * @returns {Promise<{ error: string, status: number } | { card: Record<string, any>, holding: string[] }>}
+     */
+    async function recordOnto(card, slot, take) {
+      const hash = String((take && take.hash) || "");
+      const over = String((take && take.over) || "");
+      const part = slot && slot.part === "lines" ? "lines" : "forms";
+      const at = Number(slot && slot.at);
+      if (!/^[a-f0-9]{64}$/.test(hash) || (over && !/^[a-f0-9]{64}$/.test(over)) || !Number.isInteger(at)) {
+        return { error: "bad-hash", status: 400 };
+      }
+      /** @type {import("../../src/record-on.ts").SlotAt} */
+      const where = { part, at, ar: String(slot.ar || ""), ...(Number.isInteger(slot.answer) ? { answer: slot.answer } : {}) };
+      const what = { hash, over, slow: !!take.slow, who: String(take.who || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX) };
+      let found = true;
+      /** @type {any} */
+      let was = card;
+      const next = await updateJson(store, K.card(card.id), (/** @type {any} */ c) => {
+        found = false;
+        if (!c) return null;
+        was = c;
+        const { pending, ...live } = c;
+        const nextLive = withTake(live, where, what);
+        const work = pending ? withTake(pending.card || {}, where, what) : null;
+        if (!nextLive && !work) return null;
+        found = true;
+        return {
+          ...(nextLive || live),
+          ...(pending ? { pending: work ? { ...pending, card: work, updated: Date.now() } : pending } : {}),
+          rev: (c.rev || 1) + 1,
+          updated: Date.now(),
+          editedBy: mine,
+        };
+      });
+      if (!next || !found) return { error: "word-gone", status: 409 };
+      const holding = await modulesHolding(next);
+      if (isPublished(next)) {
+        for (const did of holding) {
+          await updateJson(store, K.deck(did), (/** @type {any} */ d) =>
+            d ? { ...d, version: (d.version || 1) + 1, updated: Date.now(), editedBy: mine } : null,
+          );
+        }
+        if (fillsOf(was).length || isSentence(next)) await bumpFills(next.owner || "");
+      }
+      await taught();
+      return { card: next, holding };
+    }
+
     /*
      * A teacher's say on the sentences a card makes.
      *
@@ -5028,6 +5081,25 @@ async function handle(req) {
       if (isSentence(next || card)) await bumpFills((next || card).owner || "");
       await taught();
       return json({ ok: true, card: { ...teacherView(next || card), decks: holding } });
+    }
+
+    /*
+     * One recording, onto the word it is of (0.913): what recording a
+     * module's missing words sends, once a word.
+     *
+     * Onto the card as students have it and into its unpublished changes
+     * alike, so it is heard at once and publishing later does not lose it;
+     * and nothing else of the changes goes out with it. The card is found
+     * by what it says, so a teacher editing it meanwhile costs nothing.
+     */
+    if (action === "record-card") {
+      const id = String(body.cardId || "").replace(/[^A-Za-z0-9_-]/g, "");
+      const card = id ? await loadCard(id) : null;
+      if (!card) return json({ error: "no-card" }, 404);
+      if (!(await mayEditCard(card))) return json({ error: "not-yours" }, 403);
+      const r = await recordOnto(card, body.slot, body.take);
+      if ("error" in r) return json({ error: r.error }, r.status);
+      return json({ ok: true, card: { ...teacherView(r.card), decks: r.holding } });
     }
 
     /*

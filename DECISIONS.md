@@ -13222,3 +13222,22 @@ The silence round a voice is cut when a recording is played, beside the
 evening out of its loudness, and the stored file is untouched: it reaches
 everything recorded before, and a margin that turns out wrong is changed in
 one place. A recording a device can't decode plays whole, as made.
+
+## A recording made in a run goes live on its own (0.913)
+
+Recording forty words one after another could have saved forty cards the way
+the card screen does: into each card's unpublished changes, to be published
+after. Forty cards to publish for sound alone is the work the run was meant
+to save, and publishing them would send whatever else was waiting on each. So
+a run sends one recording and the word it is of (`record-card`), and the
+server puts it both on the card students have and in its unpublished
+changes. The word is found by what it says, not only by its place, because
+another teacher may have added a form meanwhile.
+
+The cost: a poor take is heard by students until it is made again. It is
+played back to whoever made it before the next word comes, and Back returns
+to it.
+
+A card is counted by what a student could hear: each form that is asked, each
+accepted answer, each line. Not a sentence with a blank, nor a line that is
+another card's sentence, which would be counted twice.

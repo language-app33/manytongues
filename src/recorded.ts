@@ -4,6 +4,12 @@
  */
 import { clipsOfSystem } from "./numbers/schema.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
+import { pickedFrom } from "./dialogs.ts";
+import { formsOf } from "./cards.ts";
+import { ownAnswers } from "./record-on.ts";
+import type { SlotAt } from "./record-on.ts";
+import { isAsked } from "./scheduler.ts";
+import { hasSlots } from "./variables.ts";
 import { saidName } from "./speakers.ts";
 import type { LangVoices } from "./speakers.ts";
 
@@ -74,4 +80,64 @@ export function clipsHeld(systems: SystemLike[], lang: string): { hash: string; 
     for (const hash of clipsOfSystem(s)) out.set(hash, (s.voices || {})[hash] || "");
   }
   return [...out].map(([hash, who]) => ({ hash, who }));
+}
+
+/* ---- what is recorded and what is missing (0.913) ---- */
+
+export interface Slot extends SlotAt {
+  /** Its own among every slot of the space. */
+  key: string;
+  cardId: string;
+  en: string;
+  lat: string;
+  /** Its recordings, both speeds, the ordinary ones first. */
+  clips: string[];
+  voices: Record<string, string>;
+}
+
+/**
+ * Everything on a card that a learner could hear: its forms, each accepted
+ * answer of them, and a conversation's lines. Not a sentence with a blank in
+ * it, which has no one voice; not a form that is never asked; and not a line
+ * that is another card's sentence, which is recorded there.
+ */
+export function slotsOfCard(card: CardLike): Slot[] {
+  const cardId = String(card.id || "");
+  const out: Slot[] = [];
+  const add = (part: "forms" | "lines", at: number, held: any) => {
+    if (!held || !String(held.ar || "").trim() || hasSlots(held)) return;
+    const voices = held.voices || {};
+    const said = (x: any): string[] => [...new Set([...(x.clips || []), ...(x.slowClips || [])])] as string[];
+    const answers = ownAnswers(held);
+    /* A card written before answers had recordings of their own keeps them
+       on the form, for all of them. */
+    if (answers.length && (!said(held).length || answers.some((a) => said(a).length))) {
+      answers.forEach((a, answer) => {
+        if (!String(a.text || "").trim()) return;
+        out.push({
+          key: `${cardId}/${part}/${at}/${answer}`, cardId, part, at, answer, voices, clips: said(a),
+          ar: String(a.text), en: String(held.en || ""), lat: String(a.lat || ""),
+        });
+      });
+      return;
+    }
+    out.push({
+      key: `${cardId}/${part}/${at}`, cardId, part, at, voices, clips: said(held),
+      ar: String(held.ar), en: String(held.en || ""), lat: String(held.lat || ""),
+    });
+  };
+  const lines = Array.isArray(card.lines) ? (card.lines as any[]) : [];
+  if (lines.length) lines.forEach((l, i) => { if (l && !pickedFrom(l)) add("lines", i, l); });
+  else formsOf(card as any).forEach((f: any, i: number) => { if (isAsked(f)) add("forms", i, f); });
+  return out;
+}
+
+/** Whether it is missing: from everybody, or from one voice. */
+export const isMissing = (s: Slot, v: LangVoices, voice = ""): boolean =>
+  !(voice ? s.clips.some((h) => saidName(v, s.voices[h] || "") === voice) : s.clips.length);
+
+/** How many of a card's words are recorded, of how many. */
+export function countOf(card: CardLike): { done: number; of: number } {
+  const slots = slotsOfCard(card);
+  return { done: slots.filter((s) => s.clips.length).length, of: slots.length };
 }

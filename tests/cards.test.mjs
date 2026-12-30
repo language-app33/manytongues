@@ -135,6 +135,8 @@ test("filtering by recordings and by forms, together", () => {
   assert.deepEqual(ids({}), ["plain", "heard", "many", "heard-many"]);
   assert.deepEqual(ids({ audio: "with" }), ["heard", "heard-many"]);
   assert.deepEqual(ids({ audio: "without" }), ["plain", "many"]);
+  const partly = card({ id: "partly", forms: [{ ar: "a", clips: ["x"] }, { ar: "b" }] });
+  assert.deepEqual(["with", "some", "without"].filter((audio) => filterCards([partly], { audio }).length), ["some"], "one form of two is part of it");
   assert.deepEqual(ids({ forms: "one" }), ["plain", "heard"]);
   assert.deepEqual(ids({ forms: "several" }), ["many", "heard-many"]);
   /* The two narrow together rather than either winning. */

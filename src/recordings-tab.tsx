@@ -1,20 +1,23 @@
 /*
- * Material's Recordings (0.912): the space's voices and accents, one place
- * for every module (the owner's 3b, 10a and 12a).
+ * Material's Recordings (0.912): what is recorded and what is missing, by
+ * module (0.913), and the space's voices and accents, in one place (the
+ * owner's 3b, 10a and 12a).
  *
  * A voice is a name on recordings. Naming somebody again, or saying which
  * accent they have, is done once here and holds for everything they
  * recorded: see speakers.ts for how, without touching a card.
  */
 import { useMemo, useState } from "react";
-import type { Card, Lang, LangId } from "./types.ts";
+import type { Card, Lang, LangId, Module } from "./types.ts";
 import * as API from "./courses-api.ts";
 import {
   Button, ClipList, ConfirmModal, Empty, Field, Help, MoreMenu, Notice, PickSheet, RadioGroup, Screen, Section, Segmented, plural, useSnackbar,
 } from "./shared.tsx";
 import { changeVoices, useVoices } from "./recording-screen.tsx";
-import { clipsHeld, recordedIn } from "./recorded.ts";
-import type { Recorded, SystemLike } from "./recorded.ts";
+import { RecordingRun } from "./recording-run.tsx";
+import type { Made } from "./recording-run.tsx";
+import { clipsHeld, isMissing, recordedIn, slotsOfCard } from "./recorded.ts";
+import type { Recorded, Slot, SystemLike } from "./recorded.ts";
 import { accentOf, peopleIn, saidName, speakerOf } from "./speakers.ts";
 import type { VoiceChange } from "./speakers.ts";
 
@@ -51,12 +54,104 @@ function AccentSheet({ title, name, busy, error, onSave, onClose }: {
   );
 }
 
+/** A module, or the cards in none, with everything in it that can be heard. */
+export interface RecordGroup { id: string; title: string; slots: Slot[] }
+
+export function groupOf(d: Module, cards: Card[]): RecordGroup {
+  const order = new Map((d.cardIds || []).map((id, i) => [id, i]));
+  const place = (c: Card) => order.get(c.id) ?? order.size;
+  return {
+    id: d.id,
+    title: d.title,
+    slots: cards.filter((c) => c.lang === d.lang && (c.decks || []).includes(d.id)).sort((a, b) => place(a) - place(b)).flatMap(slotsOfCard),
+  };
+}
+
+/** Sends one recording of a run: the sound first, then where it goes. */
+export async function putTake(slot: Slot, made: Made): Promise<Card> {
+  await API.putMedia("clip", made.hash, made.data);
+  return (await API.recordCard(slot.cardId, slot, { hash: made.hash, who: made.who, over: made.over })).card;
+}
+
+/**
+ * One module's words: the missing ones, with the way to record them one
+ * after another, and those recorded. For one voice, missing is what they
+ * have not said, whoever else has.
+ */
+export function ModuleRecordings({ group, lang, voice = "", onRecorded, onOpenCard, onClose }: {
+  group: RecordGroup;
+  lang: Lang;
+  voice?: string;
+  onRecorded: (card: Card) => void;
+  onOpenCard: (id: string) => void;
+  onClose: () => void;
+}) {
+  const v = useVoices(lang.id);
+  const [running, setRunning] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  const missing = group.slots.filter((s) => isMissing(s, v, voice));
+  const recorded = group.slots.filter((s) => !isMissing(s, v, voice));
+  const word = (s: Slot) => (
+    <button type="button" className="at-voiceword" onClick={() => onOpenCard(s.cardId)}>
+      <b lang={lang.id} dir="auto" style={{ fontFamily: lang.fontStack }}>{s.ar}</b>
+      <small>{s.en}</small>
+    </button>
+  );
+  return (
+    <Screen title={group.title} onBack={onClose} backLabel="Back to Recordings">
+      <p className="at-lede">{voice
+        ? `${voice} recorded ${recorded.length} of ${group.slots.length}`
+        : `${recorded.length} of ${group.slots.length} recorded`}</p>
+      {missing.length ? (
+        <>
+          <div className="at-row at-mb3">
+            <Button variant="primary" icon="mic" onClick={() => setRunning(true)}>{`Record ${plural(missing.length, "word")}`}</Button>
+          </div>
+          <Help className="at-mb3">One after another. Skip any, and stop whenever you like: what you recorded is kept, and students hear it straight away.</Help>
+          <Section title={voice ? `Not recorded by ${voice}` : "Missing"} count={missing.length}>
+            {missing.slice(0, shown).map((s) => <div className="at-voicerow" key={s.key}>{word(s)}</div>)}
+            {missing.length > shown ? <Button variant="ghost" onClick={() => setShown(shown + PAGE)}>Show more</Button> : null}
+          </Section>
+        </>
+      ) : null}
+      {recorded.length ? (
+        <Section title="Recorded" count={recorded.length}>
+          {recorded.slice(0, shown).map((s) => (
+            <div className="at-voicerow" key={s.key}>
+              {word(s)}
+              <ClipList clips={s.clips.filter((h) => !voice || saidName(v, s.voices[h] || "") === voice).map((h, i) => {
+                const name = saidName(v, s.voices[h] || "");
+                const a = accentOf(v, h, name);
+                return { id: h, label: [name || `Take ${i + 1}`, a && a.name].filter(Boolean).join(" · ") };
+              })} />
+            </div>
+          ))}
+          {recorded.length > shown ? <Button variant="ghost" onClick={() => setShown(shown + PAGE)}>Show more</Button> : null}
+        </Section>
+      ) : null}
+      {running ? (
+        <RecordingRun
+          title={group.title}
+          lang={lang}
+          words={missing}
+          named={voice || undefined}
+          onMade={async (slot, made) => onRecorded(await putTake(slot, made))}
+          onClose={() => setRunning(false)}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
 /* One voice: their name, their accent and everything they recorded. */
-function VoiceScreen({ lang, name, recordings, extra, onRenamed, onOpenCard, onClose }: {
+function VoiceScreen({ lang, name, recordings, groups, extra, onGroup, onRenamed, onOpenCard, onClose }: {
   lang: LangId;
   /** Empty for the recordings nobody is named on. */
   name: string;
   recordings: Recorded[];
+  /** Every module of the language, for what they have not recorded. */
+  groups: RecordGroup[];
+  onGroup: (id: string) => void;
   /** How many more are in the numbers, which are not cards. */
   extra: number;
   onRenamed: (name: string) => void;
@@ -82,6 +177,7 @@ function VoiceScreen({ lang, name, recordings, extra, onRenamed, onOpenCard, onC
     }
     setBusy(false);
   };
+  const left = groups.map((g) => ({ g, n: g.slots.filter((s) => isMissing(s, v, name)).length })).filter((x) => x.n);
   const to = said.trim();
   const other = to && to !== name ? peopleIn(lang).find((n) => n !== name && n.toLocaleLowerCase() === to.toLocaleLowerCase()) : "";
   return (
@@ -113,6 +209,18 @@ function VoiceScreen({ lang, name, recordings, extra, onRenamed, onOpenCard, onC
           ) : <Help>Write the accents of this language under Accents to choose one here.</Help>}
         </>
       ) : <Help>Open a card to say who is speaking on its recordings.</Help>}
+      {name && left.length ? (
+        <Section title="Not recorded yet">
+          <div className="at-decklist2">
+            {left.map(({ g, n }) => (
+              <button type="button" className="at-deckcard at-openrow" key={g.id} onClick={() => onGroup(g.id)}>
+                <span className="at-decktitle">{g.title}</span>
+                <span className="at-deckmeta">{`${n} of ${g.slots.length} not recorded by ${name}`}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+      ) : null}
       <Section title="Recordings" count={recordings.length || undefined}>
         {recordings.slice(0, shown).map((r) => {
           const a = accentOf(v, r.hash, r.who);
@@ -133,11 +241,14 @@ function VoiceScreen({ lang, name, recordings, extra, onRenamed, onOpenCard, onC
   );
 }
 
-export function RecordingsTab({ langs, languages, cards, systems, onOpenCard }: {
+export function RecordingsTab({ langs, languages, cards, modules, systems, onRecorded, onOpenCard }: {
   /** The languages switched on, in the order they are taught. */
   langs: LangId[];
   languages: Record<string, Lang>;
   cards: Card[];
+  modules: Module[];
+  /** A card with a new recording on it, as the server answered. */
+  onRecorded: (card: Card) => void;
   /** The space's numbers and times, which hold recordings of their own. */
   systems: SystemLike[];
   onOpenCard: (id: string) => void;
@@ -146,13 +257,25 @@ export function RecordingsTab({ langs, languages, cards, systems, onOpenCard }: 
   const lang = langs.includes(picked) ? picked : langs[0];
   const v = useVoices(lang);
   const show = useSnackbar();
-  const [part, setPart] = useState<"voices" | "accents">("voices");
+  const [part, setPart] = useState<"missing" | "modules" | "voices" | "accents">("missing");
   const [open, setOpen] = useState<string | null>(null);
   const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const all = useMemo(() => recordedIn(cards, lang, v), [cards, lang, v]);
+  const groups = useMemo((): RecordGroup[] => {
+    const held = modules.filter((d) => d.lang === lang);
+    const ids = new Set(held.map((d) => d.id));
+    return [
+      ...held.map((d) => groupOf(d, cards)),
+      { id: "", title: "In no module", slots: cards.filter((c) => c.lang === lang && !(c.decks || []).some((x) => ids.has(x))).flatMap(slotsOfCard) },
+    ].filter((g) => g.slots.length);
+  }, [cards, modules, lang]);
+  const [group, setGroup] = useState<string | null>(null);
+  const shownGroup = groups.find((g) => g.id === group);
+  const listed = groups.map((g) => ({ g, left: g.slots.filter((s) => isMissing(s, v)).length }))
+    .filter((x) => part === "modules" || x.left);
   const inNumbers = useMemo(() => clipsHeld(systems, lang), [systems, lang]);
   const numbersBy = (name: string) => inNumbers.filter((x) => saidName(v, x.who) === name).length;
   const theirs = (name: string) => all.filter((r) => r.who === name);
@@ -183,17 +306,31 @@ export function RecordingsTab({ langs, languages, cards, systems, onOpenCard }: 
             label="Language"
             options={langs.map((id) => ({ value: id, label: (languages[id] || { scriptLabel: id }).scriptLabel }))}
             value={lang}
-            onChange={(id) => { setPicked(id); setOpen(null); }}
+            onChange={(id) => { setPicked(id); setOpen(null); setGroup(null); }}
           />
         </div>
       ) : null}
       <Segmented
-        label="Voices or accents"
-        options={[{ value: "voices", label: "Voices" }, { value: "accents", label: "Accents" }]}
+        label="What to show of the recordings"
+        options={[{ value: "missing", label: "Missing" }, { value: "modules", label: "Modules" }, { value: "voices", label: "Voices" }, { value: "accents", label: "Accents" }]}
         value={part}
         onChange={(p) => { setPart(p); setError(""); }}
       />
-      {part === "voices" ? (
+      {part === "missing" || part === "modules" ? (
+        <div className="at-decklist2 at-mt4">
+          {listed.map(({ g, left }) => (
+            <button type="button" className="at-deckcard at-openrow" key={g.id} onClick={() => setGroup(g.id)}>
+              <span className="at-decktitle">{g.title}</span>
+              <span className="at-deckmeta">{part === "missing"
+                ? `${left} of ${g.slots.length} missing`
+                : left ? `${g.slots.length - left} of ${g.slots.length} recorded` : `All ${g.slots.length} recorded`}</span>
+            </button>
+          ))}
+          {!listed.length ? (groups.length
+            ? <Empty title="Nothing is missing">Every word and sentence has a recording.</Empty>
+            : <Empty title="No words yet">Add cards to a module, and what they need recorded shows here.</Empty>) : null}
+        </div>
+      ) : part === "voices" ? (
         <div className="at-decklist2 at-mt4">
           {people.map((n) => {
             const a = v.accents.find((x) => x.id === (speakerOf(v, n) || {}).accent);
@@ -267,10 +404,23 @@ export function RecordingsTab({ langs, languages, cards, systems, onOpenCard }: 
           lang={lang}
           name={open}
           recordings={theirs(open)}
+          groups={groups}
+          onGroup={setGroup}
           extra={numbersBy(open)}
           onRenamed={setOpen}
           onOpenCard={onOpenCard}
-          onClose={() => setOpen(null)}
+          onClose={() => { setOpen(null); setGroup(null); }}
+        />
+      ) : null}
+      {shownGroup && languages[lang] ? (
+        <ModuleRecordings
+          key={`${shownGroup.id}/${open || ""}`}
+          group={shownGroup}
+          lang={languages[lang]}
+          voice={open || ""}
+          onRecorded={onRecorded}
+          onOpenCard={onOpenCard}
+          onClose={() => setGroup(null)}
         />
       ) : null}
     </>

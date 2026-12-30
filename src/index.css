@@ -4771,3 +4771,11 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-hardest { display:flex; align-items:center; gap: var(--s5); font-size: var(--fs-sm); color: var(--text-soft); }
 .at-hardest .at-arabic { flex:none; max-width:50%; margin:0; font-size:calc(32px * var(--sscale, 1)); }
 .at-hardest span b { display:block; font-size: var(--fs-md); color: var(--text); }
+
+/* A run of recordings (0.913): its two buttons stand at the foot of the
+   screen, however little is over them. */
+.at-runscreen .at-screenbody { display:flex; flex-direction:column; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.at-runscreen .at-screeninner { flex:1 0 auto; display:flex; flex-direction:column; width:100%; }
+.at-runscreen .at-screeninner > .at-runword { flex:1 0 auto; }
+.at-runscreen .at-screenfoot { background: linear-gradient(to top, var(--bg) 60%, transparent); }
+.at-runscreen .at-screenfoot > .at-row { margin:0; }

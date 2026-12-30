@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.913 — 30 December 2026
+
+**Record a whole module's missing words, one after another.**
+
+For teachers:
+
+- **The word fills the screen: tap to record, tap to stop.** It plays back, and
+  the next word comes by itself, so two taps a word. Tap again to redo it,
+  skip any, go back, or stop whenever you like: what you recorded is kept.
+- **Recordings now opens on what is missing**, module by module, with every
+  module's words and recordings beside it. A module's three dots go straight
+  to its own.
+- **A voice shows what it hasn't recorded yet**, so a second person can go
+  through the same words.
+- **Cards say how much of them is recorded**: "1 of 16 recorded" on a verb with
+  one form done. The Recordings filter tells all, part and none apart.
+
+A word recorded this way reaches students straight away, even while the card
+has changes you haven't published. Those changes stay unpublished.
+
 ## 0.912 — 30 December 2026
 
 **Recordings know their accent, and learners can choose the one they hear.**

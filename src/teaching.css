@@ -1479,3 +1479,16 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-voiceword { display:flex; align-items:baseline; gap:10px; width:100%; min-height:36px; padding:0; background:none; border:0;
   font:inherit; color:inherit; text-align:start; cursor:pointer; }
 .at-voiceword small { color: var(--muted); font-size:13px; }
+/* A run of recordings (0.913): the word fills the screen, over one button. */
+.at-runword { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:32vh;
+  padding:20px 0; text-align:center; font-size:18px; animation: at-runin .18s ease-out; }
+.at-runword bdi { font-size:52px; line-height:1.45; overflow-wrap:anywhere; }
+.at-runword.long bdi { font-size:30px; }
+.at-runword i { color: var(--text-soft); }
+@keyframes at-runin { from { opacity:0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .at-runword { animation:none; } }
+.at-runmic { display:flex; flex-direction:column; align-items:center; gap:12px; }
+.at-runmic p { margin:0; color: var(--text-soft); font-size:15px; }
+.at-runbutton { display:grid; place-items:center; width:92px; height:92px; border-radius:50%; border:0; cursor:pointer;
+  background: var(--jade); color: var(--onjade); }
+.at-runbutton.on { background: var(--rose); }

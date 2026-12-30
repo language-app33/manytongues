@@ -274,6 +274,8 @@ const PLACES: Record<string, [string, string]> = {
   SpeakerSheet: [TEACH, "Making a recording · choosing or adding who is speaking, and their accent"],
   RecordingsTab: [TEACH, "Material · Recordings, the voices and accents of the space"],
   VoiceScreen: [TEACH, "Material · Recordings · one voice: their name, accent and recordings"],
+  RecordingRun: [TEACH, "Recording a module's missing words, one after another"],
+  ModuleRecordings: [TEACH, "A module's recordings · what is missing, what is recorded, and recording the rest"],
   AccentSheet: [TEACH, "Material · Recordings · naming an accent"],
   ImageScreen: [TEACH, "Editing a card · adding a picture"],
   AddCardsScreen: [TEACH, "Add cards · a list of new cards, checked and published"],

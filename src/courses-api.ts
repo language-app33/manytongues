@@ -6,6 +6,7 @@
  * throws with the server's own error string, which the screens turn into
  * something a person can read.
  */
+import type { SlotAt, Take } from "./record-on.ts";
 import type { Card, Feedback, Flag, LangId, ReportDetails, User } from "./types.ts";
 import type { SetConfig } from "./sets.ts";
 import type { SpaceVoices, VoiceChange } from "./speakers.ts";
@@ -457,6 +458,10 @@ export const setSpaceColumns = (lang: LangId, columns: string[]): Promise<{ ok: 
 /** One change to who speaks here and with which accent (0.912). */
 export const setVoices = (lang: string, change: VoiceChange): Promise<{ ok: true; voices: SpaceVoices }> =>
   call("set-voices", { body: { lang, change } });
+/** One recording onto the word it is of, and nothing else of the card
+    touched or published (0.913): see record-on.ts. */
+export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card }> =>
+  call("record-card", { body: { cardId, slot, take } });
 export const shareWordSet = (kind: WordSetKind, lang: LangId): Promise<{ ok: true; made?: number; updated?: number }> =>
   call("share-word-set", { body: { kind, lang } });
 /* The server calls this field "decks"; sending anything else means the
@@ -833,6 +838,7 @@ export function explain(err: unknown): string {
       "no-name": "A name is needed.",
       "accent-exists": "That accent is already in the list.",
       "too-many-accents": "That is as many accents as the app can keep.",
+      "word-gone": "That word is no longer on the card, so the recording has nowhere to go.",
       "too-many-people": "That is as many people as the app can keep.",
       "bad-flag": "That isn't a kind of problem this app reports.",
       "note-required": "Say what went wrong and it can be looked into.",
