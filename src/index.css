@@ -299,7 +299,7 @@ button {
 .at-answeralso .at-latin { font-size:calc(17px * var(--lscale, 1)); }
 /* A number in the language's own figures — ٤٧ — which fill less of their
    box than a letter does, so they are set larger than the words beside
-   them (0.909). */
+   them (0.910). */
 .at-own { font-size:calc(34px * var(--sscale, 1)); line-height:1.3; font-weight:700; margin:6px 0;
   /* The gap between thousands, wide enough to see among zeros. */
   word-spacing:.12em; }

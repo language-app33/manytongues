@@ -415,7 +415,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
  * The figures in a line with the commas English writes them with: 1,000,
- * and "1,000 books". For the screen only (0.909). What renderAsk hands
+ * and "1,000 books". For the screen only (0.910). What renderAsk hands
  * back stays plain, because a sentence's review is filed under its words
  * and would be lost if they changed — see sentenceKey.
  */

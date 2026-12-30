@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.909 — 29 December 2026
+## 0.910 — 30 December 2026
 
 **Eastern Arabic numerals (١٢٣) are larger and easier to read.**
 
@@ -23,6 +23,17 @@ and moves once per batch of work you would notice, not once per commit.
   a mark that phones drew in different places.
 - **Long Arabic numerals always have their commas**: 123,985,936. Some had
   none. You can still type a number with or without them.
+
+## 0.909 — 29 December 2026
+
+**The phone's keyboard no longer changes the answer you type.**
+
+- **No correcting, no capitals added and no word suggestions** while you
+  type an answer, so what is marked is what you wrote, and the keyboard does
+  not give the spelling away.
+- The app can only ask. Most keyboards listen, but some may still suggest
+  or correct.
+- Boxes for writing cards keep the keyboard's help.
 
 ## 0.908 — 29 December 2026
 

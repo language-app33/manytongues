@@ -13134,7 +13134,7 @@ the same layout and takes the name.
 - The song of a text is a file, not a recording of a word, and keeps its own
   field.
 
-## Eastern Arabic figures: a gap, not a mark (0.909)
+## Eastern Arabic figures: a gap, not a mark (0.910)
 
 **29 December 2026** · `numerals` on the Arabic pack, `grouped` in `src/numbers/range.ts`, `.at-own` in `src/index.css`
 

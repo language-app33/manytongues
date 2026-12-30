@@ -4471,7 +4471,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     /* Arabic's own figures, ٠ to ٩, which are what a learner meets on a
        price or a bus: the digit for the digit. Nothing stands between the
        thousands in ١٠٠٠, as nothing does in print; from five figures up a
-       small gap parts them (0.909, see DECISIONS.md). The gap is a
+       small gap parts them (0.910, see DECISIONS.md). The gap is a
        no-break space and no other: between two of these figures an
        ordinary space puts the groups in the wrong order. */
     /* By the names they go by in English: these are Eastern Arabic
