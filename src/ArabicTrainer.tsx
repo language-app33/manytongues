@@ -20526,13 +20526,13 @@ export default function ArabicTrainer() {
                     {/* How to get the marks back, while there is a word up
                         there without them (0.608). */}
                     {promptBare && qLang.marks && (
-                      <p className="at-asktag" data-el="question-marks-tip">
+                      <p className="at-asktag tip" data-el="question-marks-tip">
                         Tap a word to see its {qLang.marks.name}
                       </p>
                     )}
                     {/* What a look costs, said once it is taken (0.879). */}
                     {marksLent && marksFree && !checked && !selfReadScene && !marksAway && qLang.marks && (
-                      <p className="at-asktag" data-el="question-marks-free">
+                      <p className="at-asktag tip" data-el="question-marks-free">
                         {qLang.marks.name[0].toUpperCase() + qLang.marks.name.slice(1)} shown · free while you're learning this {item.kind && item.kind !== "word" ? item.kind : "word"}
                       </p>
                     )}
@@ -21112,7 +21112,7 @@ export default function ArabicTrainer() {
                               Which form it is
                             </p>
                             {[...new Set([...learnNotes, ...(tagsAt.lentAnswer ? lentLines : []), ...(saidAt.lentAnswer ? saidLines : [])])].map((line) => (
-                              <p key={line} className="at-hint" data-el="also-form-text">
+                              <p key={line} className="at-formnote" data-el="also-form-text">
                                 {line}
                               </p>
                             ))}

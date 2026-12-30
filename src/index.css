@@ -297,6 +297,8 @@ button {
 .at-answeralso .at-arabic { font-size:calc(30px * var(--sscale, 1)); line-height:calc(1.4 * var(--sleading, 1)); margin:4px 0; }
 .at-answeralso .at-en { font-size:calc(18px * var(--lscale, 1)); }
 .at-answeralso .at-latin { font-size:calc(17px * var(--lscale, 1)); }
+/* "Said to a woman" here is a value like the ones beside it, not a hint. */
+.at-answeralso .at-formnote { font-size:17px; line-height:1.4; color: var(--text-soft); margin:4px 0 0; }
 /* A number in the language's own figures — ٤٧ — which fill less of their
    box than a letter does, so they are set larger than the words beside
    them (0.910). */
@@ -2753,9 +2755,13 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
   border-radius:999px; overflow:hidden; margin-bottom:20px; }
 .at-progress i { display:block; height:100%; background: var(--brass); border-radius:999px;
   transition:width 320ms cubic-bezier(.2,.9,.25,1); }
-/* Which form of a card is asked, under the word it is about. */
-.at-asktag { font-family: var(--ui); font-size: var(--fs-sm); font-weight:700; color: var(--jade);
+/* A note under the question that settles which answer is wanted: "Said to a
+   woman", "feminine", a teacher's clue. Nearly the size of the instruction,
+   because missing it costs the answer (0.919). `tip` is the same green for
+   a line about the marks, which nothing depends on, so it stays small. */
+.at-asktag { font-family: var(--ui); font-size:18px; line-height:1.35; font-weight:700; color: var(--jade);
   margin:4px 0 0; text-align:center; }
+.at-asktag.tip { font-size: var(--fs-sm); line-height:inherit; }
 .at-list { border:2px solid var(--line); border-radius: var(--r-lg); overflow:hidden; box-shadow: var(--shadow); }
 .at-item { display:flex; align-items:center; gap:10px; padding:8px 10px;
   border-bottom:2px solid var(--line); background: var(--surface); }
@@ -3176,6 +3182,7 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at[data-fit] { --ask: calc((var(--askbase) - 18px * var(--fit-size)) * var(--sscale, 1));
   --askl: calc((var(--askbase) - 18px * var(--fit-size)) * var(--lscale, 1));
   --pic-cap: calc(min(33vh, 240px) * (1 - .6 * var(--fit-size))); }
+.at[data-fit] .at-asktag:not(.tip) { font-size: calc(18px - 3px * var(--fit-size)); }
 .at[data-fit] .at-answerbox { margin-top: calc(14px - 8px * var(--fit-gap)); }
 .at[data-fit] .at-answerbox .at-input { height: calc(64px - 16px * var(--fit-size)); }
 .at[data-fit] .at-answerbox .at-input.ar { font-size: calc((40px - 10px * var(--fit-size)) * var(--sscale, 1)); }
@@ -3983,9 +3990,10 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-matchword.rtl > .at-matchtag, .at-matchword.rtl > .at-matchfix { text-align:right; }
 .at-matchfix { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--rose); line-height:1.3; }
 /* Which form a tile is, where two forms of one card are in the grid and
-   nothing else tells them apart. Small print in the interface font on both
+   nothing else tells them apart. In the interface font, quieter than the
+   word but as easy to read as a meaning (0.919), on both
    columns — it is a note about the word, never a second word. */
-.at-matchtag { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--muted);
+.at-matchtag { font-family: var(--ui); font-size:14px; font-weight:600; color: var(--muted);
   line-height:1.3; }
 /* The grid of recordings: the play button stands where the word would, a
    little larger than in a list of clips because it is the whole of what
