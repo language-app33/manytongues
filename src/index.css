@@ -2757,7 +2757,7 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
   transition:width 320ms cubic-bezier(.2,.9,.25,1); }
 /* A note under the question that settles which answer is wanted: "Said to a
    woman", "feminine", a teacher's clue. Nearly the size of the instruction,
-   because missing it costs the answer (0.919). `tip` is the same green for
+   because missing it costs the answer (0.920). `tip` is the same green for
    a line about the marks, which nothing depends on, so it stays small. */
 .at-asktag { font-family: var(--ui); font-size:18px; line-height:1.35; font-weight:700; color: var(--jade);
   margin:4px 0 0; text-align:center; }
@@ -3991,7 +3991,7 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-matchfix { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--rose); line-height:1.3; }
 /* Which form a tile is, where two forms of one card are in the grid and
    nothing else tells them apart. In the interface font, quieter than the
-   word but as easy to read as a meaning (0.919), on both
+   word but as easy to read as a meaning (0.920), on both
    columns — it is a note about the word, never a second word. */
 .at-matchtag { font-family: var(--ui); font-size:14px; font-weight:600; color: var(--muted);
   line-height:1.3; }

@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.919 — 30 December 2026
+## 0.920 — 30 December 2026
 
 **"Said to a woman" and notes like it are larger.**
 
@@ -18,6 +18,19 @@ and moves once per batch of work you would notice, not once per commit.
   a small phone it gets slightly smaller, so the answer box stays in view.
 - The same notes are larger on the tiles you match, and under "Which form it
   is" in Learn more.
+
+## 0.919 — 30 December 2026
+
+**Matching recordings to numbers gets its five recordings more often.**
+
+- "Match each recording to its Arabic numeral" often came with three
+  recordings and five numerals, so the last pairs were easy to guess. It now
+  fills up to five recordings and seven numerals with other recorded numbers
+  you have already met, including ones you know well. The same goes for
+  matching recordings to Eastern Arabic numerals.
+- Those added numbers count like the rest, so a mistake on one is noted.
+- It can still be shorter where you have met fewer than five recorded
+  numbers. A number you have never met is not added.
 
 ## 0.918 — 30 December 2026
 
