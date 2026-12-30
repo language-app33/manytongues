@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.917 — 30 December 2026
+
+**Checking a form no longer makes its tile grow.**
+
+- In "Read each form, then check how it is said", **Read it right** and
+  **Misread** now sit under the English, so every tile keeps its height and
+  the forms below stay where they are. On a narrow phone "Read it right" is
+  written on two lines. The same goes for "Read each one, then tap to
+  check", the exercise on word endings.
+- A form you marked as misread turns red instead of green.
+- **How a form is said is now its play button**, where it has a recording.
+  Tapping the word above it plays it too. A slow recording has its own
+  small button under it, and that tile is a little taller from the start.
+- When the table comes back for the forms you misread, "Read right last
+  time" is under the English as well.
+
 ## 0.916 — 30 December 2026
 
 **The verb tables always say which "you" a row is about.**

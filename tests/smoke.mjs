@@ -12576,7 +12576,7 @@ const openPronounTables = async () => {
       /* A single form's name under the verdict of a whole-table drill. */
       tableTag: /** @type {string[]} */ ([]),
       readRows: /** @type {string[][]} */ ([]), readSaid: /** @type {string[]} */ ([]),
-      readHeard: 0, readMarks: 0, playToCheck: 0,
+      readHeard: 0, readMarks: 0, readRoom: 0, playToCheck: 0,
       /* Each reading's rows still to be uncovered, by their English. */
       readAsked: /** @type {string[][]} */ ([]), readShownNote: 0,
       /* The row's pronouns by person, and each place once it is checked. */
@@ -12613,6 +12613,8 @@ const openPronounTables = async () => {
         kind = "read";
         met.read += 1;
         met.hidden = table.querySelectorAll('[data-el="verb-reveal"]').length;
+        /* The buttons' room is held before they are wanted, unseen. */
+        met.readRoom = table.querySelectorAll('[data-el="verb-read-mark"][aria-hidden="true"]').length;
         met.readRows = [...table.querySelectorAll("li")].map((li) => [
           ((li.querySelector('[data-el="verb-row-english"]') || {}).textContent || "").trim(),
           ((li.querySelector('[data-el="verb-row-form"]') || {}).textContent || "").replace(/\s+/g, " ").trim(),
@@ -12629,9 +12631,9 @@ const openPronounTables = async () => {
           await sleep(30);
         }
         met.readSaid = [...table.querySelectorAll(".at-vlat")].map((el) => (el.textContent || "").trim());
-        met.readHeard = table.querySelectorAll('[data-el="verb-recording"]').length;
-        met.readMarks = host.querySelectorAll('[data-el="verb-read-mark"]').length;
-        for (const mark of [...host.querySelectorAll('[data-el="verb-read-mark"]')]) {
+        met.readHeard = table.querySelectorAll('[data-el="verb-recording"]:not([aria-hidden])').length;
+        met.readMarks = host.querySelectorAll('[data-el="verb-read-mark"]:not([aria-hidden])').length;
+        for (const mark of [...host.querySelectorAll('[data-el="verb-read-mark"]:not([aria-hidden])')]) {
           const en = ((mark.closest("li")?.querySelector('[data-el="verb-row-english"]') || {}).textContent || "").trim();
           const miss = met.read === 1 && !!opts.misread && opts.misread.test(en);
           click([...mark.querySelectorAll("button")].find((b) => (miss ? /^Misread$/ : /Read it right/).test((b.textContent || "").trim())));
@@ -12801,6 +12803,8 @@ const openPronounTables = async () => {
   }), ...others]);
   check("a form with only a recording is asked, by playing it", heardWalk.met.playToCheck === 1 && heardWalk.met.hidden === 5,
     JSON.stringify(heardWalk.met));
+  check("each covered form already holds the room for its buttons, so its tile does not grow",
+    heardWalk.met.readRoom === heardWalk.met.hidden && heardWalk.met.readRoom > 0, JSON.stringify(heardWalk.met));
   check("and once uncovered each recorded form can be played", heardWalk.met.readHeard === 2, JSON.stringify(heardWalk.met));
   check("and a form with neither is shown and not asked", heardWalk.met.readMarks === 5, JSON.stringify(heardWalk.met));
   /* On "can't listen right now" the table puts its recordings away, and the
