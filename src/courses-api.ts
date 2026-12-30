@@ -6,8 +6,10 @@
  * throws with the server's own error string, which the screens turn into
  * something a person can read.
  */
+import type { SlotAt, Take } from "./record-on.ts";
 import type { Card, Feedback, Flag, LangId, ReportDetails, User } from "./types.ts";
 import type { SetConfig } from "./sets.ts";
+import type { SpaceVoices, VoiceChange } from "./speakers.ts";
 import { renameLangIds } from "./lang-ids.ts";
 import { heldData, holdMedia, type HeldKind } from "./held-media.ts";
 import { noConnection, noteReached } from "./net.ts";
@@ -453,6 +455,31 @@ export const spaceWordSets = (): Promise<{ ok: true; pronouns: SharedPronouns[];
 /* A space's feminine plurals (0.851): any teacher of it, from Pronouns. */
 export const setSpaceColumns = (lang: LangId, columns: string[]): Promise<{ ok: true; lang: string; columns: string[] }> =>
   call("set-space-columns", { body: { lang, columns } });
+/** One change to who speaks here and with which accent (0.912). */
+export const setVoices = (lang: string, change: VoiceChange): Promise<{ ok: true; voices: SpaceVoices }> =>
+  call("set-voices", { body: { lang, change } });
+/** One recording onto the word it is of, and nothing else of the card
+    touched or published (0.913): see record-on.ts. */
+export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card }> =>
+  call("record-card", { body: { cardId, slot, take } });
+/* ---- a link to record through, with no account (0.914) ---- */
+export interface WaitingTake { id: string; hash: string; who: string; at: number; cardId: string; ar: string; en: string }
+export interface RecordLink {
+  token: string; deckId: string; title: string; lang: LangId; all: boolean; open: boolean; created: number; until: number;
+  waiting: WaitingTake[];
+}
+export const recordLinks = (): Promise<{ ok: true; links: RecordLink[] }> => call("record-links", { body: {} });
+export const newRecordLink = (deckId: string, all: boolean): Promise<{ ok: true; token: string; links: RecordLink[] }> =>
+  call("record-link-new", { body: { deckId, all } });
+export const closeRecordLink = (token: string): Promise<{ ok: true; links: RecordLink[] }> => call("record-link-close", { body: { token } });
+export const linkTake = (token: string, id: string): Promise<{ ok: true; data: string }> => call("record-link-take", { body: { token, id } });
+export const decideTakes = (token: string, ids: string[], keep: boolean): Promise<{ ok: true; cards: Card[]; failed: string; links: RecordLink[] }> =>
+  call("record-link-decide", { body: { token, ids, keep }, slow: true });
+/* The two whoever holds a link may ask, signed in or not. */
+export interface GuestWords { title: string; lang: LangId; space: string; by: string; words: { key: string; ar: string; en: string; lat: string }[] }
+export const guestWords = (token: string): Promise<GuestWords> => call("guest-words", { key: "", body: { token } });
+export const guestTake = (token: string, word: string, take: { hash: string; data: string; who: string }): Promise<{ ok: true }> =>
+  call("guest-take", { key: "", body: { token, word, ...take } });
 export const shareWordSet = (kind: WordSetKind, lang: LangId): Promise<{ ok: true; made?: number; updated?: number }> =>
   call("share-word-set", { body: { kind, lang } });
 /* The server calls this field "decks"; sending anything else means the
@@ -826,6 +853,13 @@ export function explain(err: unknown): string {
       "not-a-system": "That isn't a number system this app can read.",
       "no-system": "There are no numbers saved for that language yet.",
       "no-language": "Say which language these numbers are for.",
+      "no-name": "A name is needed.",
+      "accent-exists": "That accent is already in the list.",
+      "too-many-accents": "That is as many accents as the app can keep.",
+      "link-closed": "This link is closed. Ask whoever sent it for a new one.",
+      "link-full": "This link has all the recordings it can hold for now.",
+      "word-gone": "That word is no longer on the card, so the recording has nowhere to go.",
+      "too-many-people": "That is as many people as the app can keep.",
       "bad-flag": "That isn't a kind of problem this app reports.",
       "note-required": "Say what went wrong and it can be looked into.",
       "name-required": "A name is needed.",

@@ -5,9 +5,13 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, QuickRecord, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { readVoices, setNamesUsed, setVoicesHere, voicesHere } from "./speakers.ts";
+import { countOf, namesUsed } from "./recorded.ts";
+import { ModuleRecordings, RecordingsTab, groupOf } from "./recordings-tab.tsx";
+import { RecordingScreen } from "./recording-screen.tsx";
 import { flushSync } from "react-dom";
-import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
+import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowHeard, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
 import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, songGroups, splitLine, textCard, withSong, wordCard } from "./text-cards.ts";
 import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
@@ -154,6 +158,7 @@ import {
   CheckList,
   ChipPick,
   ClipList,
+  voicedClips,
   clipHashes,
   ConfirmModal,
   RadioGroup,
@@ -7074,6 +7079,14 @@ function ModuleQuality({ quality, cards, lang, onOpenCard, busy, onAdd, rises, o
 export const cardHasAudio: (c: Card) => boolean = (c) =>
   formsOf(c).some(formHasAudio);
 
+/* How much of a card is recorded, 0 to 1 (0.913, the owner's 4a): each form
+   and each accepted answer is a word a student may hear. A card with nothing
+   of the kind to record goes by whether it has a recording at all. */
+export const cardAudioShare = (c: Card): number => {
+  const { done, of } = countOf(c);
+  return of ? done / of : cardHasAudio(c) ? 1 : 0;
+};
+
 /* The main form is a form. A card with two subs has three. */
 export const cardFormCount: (c: Card) => number = (c) => formsOf(c).length;
 
@@ -7119,8 +7132,8 @@ export const CARD_SORTS: Record<
      otherwise the order inside a group would be whatever the server
      happened to return. */
   audio: {
-    label: "Recordings", of: (c: Card) => (cardHasAudio(c) ? 1 : 0), then: cardChanged,
-    down: "With first", up: "Without first", saysDown: "With recordings first", saysUp: "Without recordings first",
+    label: "Recordings", of: cardAudioShare, then: cardChanged,
+    down: "Most recorded first", up: "Least recorded first", saysDown: "Most recorded first", saysUp: "Least recorded first",
   },
   forms: {
     label: "Forms", of: cardFormCount, then: cardChanged,
@@ -7218,6 +7231,12 @@ const statusNote = (c: Card): React.ReactNode => {
 /* A card naming a recording the server does not hold — see clipsMissing on
    the server. Beside the status pill, in the colour of something to fix:
    students get the card without being able to hear it. */
+/* "1 of 16 recorded", while a card is on its way (0.913, the owner's 4a).
+   One with none says nothing: Recordings lists those. */
+const recordedNote = (c: Card): React.ReactNode => {
+  const { done, of } = countOf(c);
+  return done && done < of ? <span className="at-statusbadge quiet">{`${done} of ${of} recorded`}</span> : null;
+};
 const lostPill = (c: Card): React.ReactNode =>
   cardLostRecordings(c) ? <span className="at-statuspill lost">Recording missing</span> : null;
 
@@ -7509,7 +7528,8 @@ export function filterCards(
 ) {
   const byModule = moduleIds.length && (moduleMode === "in" || moduleMode === "out");
   return cards.filter((c) => {
-    if (audio === "with" && !cardHasAudio(c)) return false;
+    if (audio === "with" && cardAudioShare(c) < 1) return false;
+    if (audio === "some" && (cardAudioShare(c) === 1 || !cardHasAudio(c))) return false;
     if (audio === "without" && cardHasAudio(c)) return false;
     if (audio === "lost" && !cardLostRecordings(c)) return false;
     if (forms === "one" && cardFormCount(c) !== 1) return false;
@@ -7629,17 +7649,22 @@ const SHOW_IN_CONTEXT = false;
    sets tab says what a set is, the set itself that it is shared. */
 const SHARED_SET = "Any teacher here can edit it.";
 
+/* The tabs inside Material. */
+const isMaterial = (tab: string): boolean => ["decks", "cards", "wordsets", "recordings"].includes(tab);
+
 /**
  * Modules, Cards and Word sets, inside Material (0.550): their tab row.
  * The line about My space being retired went with My space (0.725). Word
  * sets is a tab of its own since 0.689, left off where no language taught
  * has one.
  */
-function ModulesOrCards({ tab, onTab, withSets }: {
+function ModulesOrCards({ tab, onTab, withSets, withRecordings }: {
   tab: string;
   onTab: (key: string) => void;
   /** Whether any language switched on has a word set to write. */
   withSets: boolean;
+  /** The space's voices and accents (0.912); not in a teacher's own space. */
+  withRecordings: boolean;
 }) {
   return (
     <>
@@ -7648,10 +7673,11 @@ function ModulesOrCards({ tab, onTab, withSets }: {
           ["decks", "Modules", "folder"],
           ["cards", "Cards", "cards"],
           ...(withSets ? [["wordsets", "Word sets", "hash"] as [string, string, string]] : []),
+          ...(withRecordings ? [["recordings", "Recordings", "mic"] as [string, string, string]] : []),
         ]}
         value={tab}
         onChange={onTab}
-        label={withSets ? "Modules, cards or word sets" : "Modules or cards"}
+        label="What to show of the material"
       />
     </>
   );
@@ -7667,7 +7693,7 @@ function ModulesOrCards({ tab, onTab, withSets }: {
    the deck to make and the lists to update.
    ------------------------------------------------------------------ */
 
-type AddPart = "en" | "desc" | "lat" | "rec";
+type AddPart = "en" | "desc" | "lat";
 
 /* "Five", for the line about how many cards every exercise needs: the
    number is the scheduler's, the word is for reading. */
@@ -7911,6 +7937,8 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const [title, setTitle] = useState(() => (kept && kept.title) || (newDeck ? newDeck.title : ""));
   const [open, setOpen] = useState<Record<string, AddPart[]>>({});
   const [picturing, setPicturing] = useState<string | null>(null);
+  /* The row being recorded, on the screen every recording is made on. */
+  const [recordingRow, setRecordingRow] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
   const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
@@ -8166,7 +8194,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const savingLabel = saving
     ? saving.total > 1 && saving.done < saving.total ? `Saving ${saving.done + 1} of ${saving.total}…` : "Saving…"
     : "";
-  const label = (part: AddPart | "pic"): string =>
+  const label = (part: AddPart | "pic" | "rec"): string =>
     part === "en" ? "Meaning" : part === "desc" ? "Description" : part === "lat" ? lang.translitLabel : part === "rec" ? "Recording" : "Picture";
 
   /* A row's pictures, on the editor's own screen, over the list. */
@@ -8177,6 +8205,18 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       images={picRow.images}
       onChange={(images) => patch(picRow.id, { images })}
       onClose={() => setPicturing(null)}
+    />
+  ) : null;
+  const recRow = recordingRow && !checking ? rows.find((r) => r.id === recordingRow) : null;
+  const recordings = recRow ? (
+    <RecordingScreen
+      lang={lang.id}
+      name={recRow.ar.trim()}
+      form={recRow}
+      voices={recRow.voices}
+      names={rows.flatMap((r) => Object.values(r.voices))}
+      onChange={(next) => patch(recRow.id, next)}
+      onClose={() => setRecordingRow(null)}
     />
   ) : null;
 
@@ -8283,12 +8323,12 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
         <>
         <div className="at-addlist">
           {rows.map((r, i) => {
-            const ticked = (part: AddPart | "pic") =>
-              part === "pic" ? r.images.length > 0 : part === "rec" ? r.clips.length > 0 : String(r[part] || "").trim() !== "";
-            const chip = (part: AddPart | "pic") => (
+            const ticked = (part: AddPart | "pic" | "rec") =>
+              part === "pic" ? r.images.length > 0 : part === "rec" ? rowHeard(r) : String(r[part] || "").trim() !== "";
+            const chip = (part: AddPart | "pic" | "rec") => (
               <button type="button" key={part} className={`at-addchip${ticked(part) ? " on" : ""}`}
-                aria-expanded={part === "pic" ? undefined : isOpen(r.id, part as AddPart)}
-                onClick={() => (part === "pic" ? setPicturing(r.id) : toggle(r.id, part))}>
+                aria-expanded={part === "pic" || part === "rec" ? undefined : isOpen(r.id, part)}
+                onClick={() => (part === "pic" ? setPicturing(r.id) : part === "rec" ? setRecordingRow(r.id) : toggle(r.id, part))}>
                 {ticked(part) ? `${label(part)} ✓` : `+ ${label(part)}`}
               </button>
             );
@@ -8349,9 +8389,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
                     <button type="button" className="at-addquiet" onClick={() => setPicturing(r.id)}>Change</button>
                   </div>
                 )}
-                {isOpen(r.id, "rec") && (
-                  <QuickRecord clip={r.clips[0] || ""} name={r.ar.trim()} onChange={(h) => patch(r.id, { clips: h ? [h] : [] })} />
-                )}
+                {rowHeard(r) && <ClipList clips={voicedClips(r)} />}
                 {isOpen(r.id, "lat") && (
                   <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
                     value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
@@ -8377,6 +8415,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       </div>
     </Screen>
     {pictures}
+    {recordings}
     </>
   );
 }
@@ -8704,7 +8743,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      contents when it is asked for them, which is not something to do
      again on every keystroke. */
   const held: React.MutableRefObject<{ courses: Course[], decks: Module[], cards: Card[] } | null> = useRef(null);
-  if (held.current === null) held.current = recallSpace("teach", account.handle) || false;
+  if (held.current === null) {
+    held.current = recallSpace("teach", account.handle) || false;
+    /* And who spoke here, as last known: another space's voices are not this one's. */
+    setVoicesHere(readVoices(held.current && (held.current as any).voices));
+  }
   const last: { courses: Course[], decks: Module[], cards: Card[] } | null = held.current || null;
   /* Coming back from a trial: the tab, the deck and the card that was
      being read, in that order — the card sits on top of the screen it was
@@ -8953,7 +8996,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* Material's Word sets lists every teacher's shared sets (0.696): fetched
      each time the tab opens, so a set shared from another device is there. */
   useEffect(() => {
-    if (tab !== "wordsets" || mineSide) return;
+    if ((tab !== "wordsets" && tab !== "recordings") || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
   /* Fetched already on Cards, the tab beside it, the first time (0.777):
@@ -8988,6 +9031,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   const [inviting, setInviting] = useState<string | null>(null);
   /* Share with a student (0.848): the module whose share screen is open. */
   const [sharingModule, setSharingModule] = useState<string | null>(null);
+  /* The module whose recordings are open over its page (0.913). */
+  const [recordingModule, setRecordingModule] = useState<string | null>(null);
   /* The deck Add cards made, kept so that a save stopped part way and
      tried again goes on into the same deck rather than making another. */
   const addedDeck = useRef<{ courseId: string; deckId: string } | null>(null);
@@ -9083,7 +9128,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* Fed from the state, so a card saved or a deck renamed is what comes
      back next time, not what the last fetch happened to return. */
   useEffect(() => {
-    rememberSpace("teach", account.handle, { courses, decks: modules, cards, missingClips });
+    rememberSpace("teach", account.handle, { courses, decks: modules, cards, missingClips, voices: voicesHere() });
   }, [account.handle, courses, modules, cards, missingClips]);
 
   /* What Sync now fetched for this space, when this space is the one being
@@ -9242,6 +9287,18 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      own pronouns there. */
   const minePronouns = allCards.some((c) => c.personal && isPronounCard(c));
   const setsHere = wordSetLangsOn.length > 0 && (!mineSide || minePronouns);
+  const recordingsHere = !mineSide && Object.keys(taughtOn).length > 0;
+  /* Every number system of the space: this teacher's own, and those the
+     other teachers share, which arrive as they are stored. */
+  const heldSystems = useMemo(() => {
+    const all = [
+      ...(systems ? [...systems.numbers, ...systems.times] : []),
+      ...((spaceSets && spaceSets.numbers) || []).flatMap((n) => [readNumberSystem(n.numbers), n.times ? readTimeSystem(n.times) : null]),
+    ].filter((x): x is NumberSystem | TimeSystem => !!x);
+    return [...new Map(all.map((x) => [x.id, x])).values()];
+  }, [systems, spaceSets]);
+  /* The names already on recordings, offered wherever one is made. */
+  useMemo(() => setNamesUsed(namesUsed(cards, heldSystems)), [cards, heldSystems]);
   /* And for making a card or a deck: with the switch on one language,
      that is the one — see langsToMakeIn. Exactly one is the only case
      where there is nothing to ask. None is not the same as one: it means
@@ -9718,6 +9775,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       meta={
         <>
           {cardLostRecordings(c) ? <span className="at-statusbadge quiet lost">Recording missing</span> : null}
+          {recordedNote(c)}
           {statusNote(c)}
         </>
       }
@@ -9789,6 +9847,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           status: (
             <>
               {lostPill(c)}
+              {recordedNote(c)}
               {statusPill(c)}
             </>
           ),
@@ -10092,13 +10151,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       value: cardFilter.audio,
       onChange: (v) => setCardFilter((f) => ({ ...f, audio: v })),
       quiet: "any",
-      chip: ({ with: "With recordings", without: "Without recordings", lost: "Missing recordings" } as Record<string, string>)[cardFilter.audio],
+      chip: ({ with: "All recorded", some: "Partly recorded", without: "Without recordings", lost: "Lost recordings" } as Record<string, string>)[cardFilter.audio],
       onReset: () => setCardFilter((f) => ({ ...f, audio: NO_CARD_FILTER.audio })),
       options: [
         { value: "any", label: "Any" },
-        { value: "with", label: "With" },
-        { value: "without", label: "Without" },
-        { value: "lost", label: "Missing" },
+        { value: "with", label: "All of it" },
+        { value: "some", label: "Part of it" },
+        { value: "without", label: "None" },
+        { value: "lost", label: "Lost" },
       ],
     },
     {
@@ -12965,7 +13025,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                 lang={langOfCard(it)}
                 className="teach"
                 standIn={standIn(it)}
-                meta={count ? <>{statusNote(it)}{count}</> : statusNote(it)}
+                meta={<>{recordedNote(it)}{statusNote(it)}{count}</>}
                 onClick={sung ? sung.open : () => openCard(it)}
                 corner={manageMenu(it)}
               />
@@ -13059,6 +13119,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       ...(d.personal ? [] : [["courses", "Courses", "school"] as [string, string, string]]),
       ...(hasQuality ? [["quality", "Quality", "verify"] as [string, string, string]] : []),
     ];
+    const recordable = held.map(countOf).reduce((a, b) => ({ done: a.done + b.done, of: a.of + b.of }), { done: 0, of: 0 });
     const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen
@@ -13075,7 +13136,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         /* Back asks first only while a rename is half typed (0.732). */
         onBack={() => {
           if (editing && changed) { setDiscardingModule(true); return; }
-          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null); setSharingModule(null);
+          setOpenModule(null); setModuleDraft(null); setSelCards(new Set()); setCardAction(null); setTagAction(null); setAdding(null); setAddingHow(false); setAddingSets(false); setAddingCards(null); setSharingModule(null); setRecordingModule(null);
         }}
         backIcon="back"
         backLabel="Back"
@@ -13094,6 +13155,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
               { label: `Rename this ${kindW}`, icon: "edit", onClick: () => setModuleDraft(draftOf(d)) },
               /* Share with a student (0.848): a link that signs one student in and opens this module. */
               d.personal ? null : { label: "Share with a student", icon: "upload", onClick: () => setSharingModule(d.id) },
+              /* What is recorded and what is missing, and recording it (0.913). */
+              recordable.of ? { label: "Recordings", icon: "mic", note: `${recordable.done} of ${recordable.of} recorded`, onClick: () => setRecordingModule(d.id) } : null,
               /* The course picker, once the unit is in a course: the
                  page's Courses rows open courses rather than add them. */
               isPathUnit(d) && unitCourses.length ? { label: "Add to another course", icon: "school", onClick: () => setPickingCourse(true) } : null,
@@ -13553,6 +13616,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           />
         )}
 
+        {recordingModule === d.id && langOfModule(d) && (
+          <ModuleRecordings
+            group={groupOf(d, cards)}
+            lang={langOfModule(d) as Lang}
+            ask={!d.personal}
+            onRecorded={(card) => absorbSaved({ card })}
+            onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
+            onClose={() => setRecordingModule(null)}
+          />
+        )}
         {sharingModule === d.id && <ShareModule module={d} onClose={() => setSharingModule(null)} />}
 
         {pickingCourse && (
@@ -14026,11 +14099,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
            back later; what it shows is still built when it is asked for. */
         ...(SHOW_IN_CONTEXT ? [["context", "In context", "search"] as [string, string, string]] : []),
       ]}
-      tab={tab === "decks" || tab === "cards" || tab === "wordsets" ? (mineSide ? "myspace" : "material") : tab}
+      tab={isMaterial(tab) ? (mineSide ? "myspace" : "material") : tab}
       onTab={(k: string) => {
         if (k === "material" || k === "myspace") {
           setSide(k === "myspace" ? "mine" : "space");
-          if (tab !== "decks" && tab !== "cards" && tab !== "wordsets") setTab("decks");
+          if (!isMaterial(tab)) setTab("decks");
         } else {
           /* To do is about what students get, the space's side. */
           if (k === "courses") setSide("space");
@@ -14266,9 +14339,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           {/* Modules, Cards and Word sets: one strip, and the three under it
               as one set of panels, so a swipe shows the next coming in
               (0.765). In context is not one of them. */}
-          {(tab === "decks" || tab === "cards" || tab === "wordsets") && (
+          {isMaterial(tab) && (
             <>
-            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
+            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} withRecordings={recordingsHere} />
             <TabPanels value={tab} render={(tab) => (<>
           {tab === "cards" && (
             <>
@@ -14431,7 +14504,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             </>
           )}
 
-          {(tab === "decks" || (tab === "wordsets" && !setsHere)) && (
+          {/* The space's voices and accents (0.912). */}
+          {tab === "recordings" && recordingsHere && (
+            <RecordingsTab
+              langs={Object.keys(taughtOn)}
+              languages={languages}
+              cards={cards}
+              modules={modules}
+              systems={heldSystems}
+              onRecorded={(card) => absorbSaved({ card })}
+              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
+            />
+          )}
+
+          {(tab === "decks" || (tab === "wordsets" && !setsHere) || (tab === "recordings" && !recordingsHere)) && (
             <>
               {toSpace && (
                 <ConfirmModal

@@ -276,7 +276,7 @@ test("export takes nothing from another space", async () => {
 const PLACED = {
   crossed: [
     "course-decks", "deck-cards", "course-word-sets", "rename-deck", "lock-deck", "set-deck-parts",
-    "set-course-word-set", "delete-deck", "attach-deck", "detach-deck", "save-card", "card-status",
+    "set-course-word-set", "set-voices", "record-card", "delete-deck", "attach-deck", "detach-deck", "save-card", "card-status",
     "review-card", "delete-card", "delete-cards", "join-course", "my-courses", "my-decks", "my-cards",
     "my-material", "my-reports", "dismiss-reports", "admin-overview", "admin-reissue-key",
     "admin-delete-user", "admin-delete-course", "admin-rename-course", "admin-course-language",
@@ -318,6 +318,8 @@ const PLACED = {
     "report-shot",
     /* 0.848: a module shared with a student, tried in tests/module-share-server.test.mjs. */
     "module-share",
+    /* 0.914: recording through a link, tried in tests/recording-links.test.mjs. */
+    "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],
   own: [
     "reminder", "reminder-save", "reminder-move", "reminder-drop",

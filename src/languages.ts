@@ -1826,7 +1826,7 @@ export function formLabel(
    the person tables' own labels, written out. The tables abbreviate
    because a column heading is narrow; an exercise has room. */
 const NOTE_WORDS: Record<string, string> = { m: "masculine", f: "feminine", pl: "plural", sg: "singular" };
-const spelledPerson = (label: string): string =>
+export const spelledPerson = (label: string): string =>
   String(label || "").replace(/\(([^)]*)\)/g, (whole, inner: string) => {
     const words = inner.trim().split(/[\s,]+/);
     return words.every((w) => NOTE_WORDS[w]) ? `(${words.map((w) => NOTE_WORDS[w]).join(" ")})` : whole;
@@ -1837,7 +1837,7 @@ const SPOKEN_ORDER = ["gender", "number"];
 
 /* The grammar values a unit is named by: its own, or its first answer's —
    the same reading labelFor makes. */
-function valuesOf(unit: Record<string, any> | null | undefined, lang: Lang): Record<string, any> {
+export function valuesOf(unit: Record<string, any> | null | undefined, lang: Lang): Record<string, any> {
   if (!unit) return {};
   const own = dimsOf(lang).some((dim) => unit[dim.field]);
   return own ? unit : answersOf(unit, answerFields())[0] || {};
@@ -1911,15 +1911,11 @@ export const KIND_COUNTS: Record<string, string> = {
 };
 
 /* What a learner is told who wrote one of a kind card's words where
-   another was asked (0.891): said as sentences, since "that is the in
-   general" is what the other forms' wording made of these. */
+   another was asked (0.891): in words of their own, since "you wrote the in
+   general" is what the other forms' wording would make of these. */
 const KIND_WROTE: Record<string, string> = {
-  "in general": "That is the word in general.", "just one": "That is the word for just one.",
-  two: "That is the word for two.", several: "That is the word for several.",
-};
-const KIND_WANTED: Record<string, string> = {
-  "in general": "This asks for the word in general.", "just one": "This asks for just one.",
-  two: "This asks for two.", several: "This asks for several.",
+  "in general": "You wrote the word in general", "just one": "You wrote the word for just one",
+  two: "You wrote the word for two", several: "You wrote the word for several",
 };
 
 /** Whether a card holds the word for a kind among its forms. */
@@ -1987,14 +1983,16 @@ function othersOnCard(unit: Record<string, any>, card: unknown): Record<string, 
  * another cell of the card reads the same in English, whatever differs
  * between them — the tense, the person, or both — is named.
  */
-function cellWhereUnsaid(unit: Record<string, any>, card: unknown, lang: Lang): string {
+function cellWhereUnsaid(unit: Record<string, any>, card: unknown, lang: Lang, personSaid = false): string {
   const spec = Object.values(tablesOf(lang)).find((t) => rowIdsOf(t).has(rowOf(unit)));
   if (!spec || spec.base) return "";
   const en = normEn(String(unit.en || ""));
   if (!en) return "";
   const twins = [leadOf(card)]
     .concat(subFormsOf(card))
-    .filter((f) => f && f.id !== unit.id && isCell(f) && normEn(String(f.en || "")) === en);
+    .filter((f) => f && f.id !== unit.id && isCell(f) && normEn(String(f.en || "")) === en)
+    /* The person said beside it already, only its other tenses are left. */
+    .filter((f) => !personSaid || colOf(f) === colOf(unit));
   if (!twins.length) return "";
   /* The fewest of the two that tell it from every twin: a tense beside
      the same person in another tense is "present", not "present · he". */
@@ -2058,37 +2056,41 @@ export function askLabel(
 }
 
 /**
- * What a picture question says about the form it wants: its count —
- * "singular", "dual" or "plural", or on a card holding the word for a kind
- * "in general", "just one", "two" or "several" — and "female" or "male", each only
- * where the card needs it said.
- *
- * The count is said where another form of the card is another count. It
- * was left out from 0.651, when a learner reported "dual" under a picture
- * of two plants as saying what the picture already did; but a picture of
- * one lemon did not say whether ليمونة or ليمون was wanted, and a learner
- * reported that twice (0.660). A word said twice costs less than a guess.
+ * What a picture question says about the form it wants: "female" or "male",
+ * where another form of the card is the other gender at the same count.
  *
  * A picture cannot show whether a dog is male or female: asked for كلبة
  * from a picture of a dog, nothing said the female was wanted, and a
- * learner reported that too. So it names the gender where another form of
- * the card is the other gender at the same count — كلب beside كلبة, كلبين
- * beside كلبتين. Neither is said of a word with one form, nor of an
- * uncountable one, nor of a table's cell, which no picture asks about by
- * its grammar.
+ * learner reported it. So the gender is named beside كلب, and كلبتين beside
+ * كلبين.
+ *
+ * The count goes without saying (0.911, the owner's 7a): a picture of one
+ * dog shows that there is one. It was said from 0.660, for a picture of a
+ * lemon that did not tell ليمونة from ليمون; since 0.888 a card can say its
+ * word is for the kind, and there it is still said — "in general", "just
+ * one" — as it is where two counts of a card share one picture.
+ *
+ * Nothing is said of a word with one form, nor of an uncountable one, nor
+ * of a table's cell, which no picture asks about by its grammar.
  */
 export function pictureLabel(
   unit: Record<string, any> | null | undefined,
   card: unknown,
   lang: Lang = activeLang(),
+  /** The forms on offer, where the answer is chosen: only one of those can
+      be mistaken for it. */
+  among?: Record<string, any>[],
 ): string {
   if (!unit || !card || isCell(unit)) return "";
   const mine = valuesOf(unit, lang);
-  const others = othersOnCard(unit, card).map((o) => valuesOf(o, lang));
+  const others = (among || othersOnCard(unit, card)).map((o) => valuesOf(o, lang));
   const COUNTS = ["singular", "dual", "plural", GENERAL];
   const ofKind = holdsKind(card);
   const count = String(mine.number || "");
-  const counted = !!dimsOf(lang).find((d) => d.field === "number" && !d.retired)
+  const pictureOf = (f: Record<string, any>) => String((Array.isArray(f.images) && f.images[0]) || "");
+  const shared = !!pictureOf(unit) && formsOf(card).some((f) =>
+    f.id !== unit.id && pictureOf(f) === pictureOf(unit) && String(valuesOf(f, lang).number || "") !== count);
+  const counted = (ofKind || shared) && !!dimsOf(lang).find((d) => d.field === "number" && !d.retired)
     && COUNTS.includes(count)
     && others.some((o) => COUNTS.includes(String(o.number || "")) && String(o.number) !== count);
   const dim = dimsOf(lang).find((d) => d.field === "gender" && !d.retired);
@@ -2156,11 +2158,15 @@ export function untoldMeanings(card: unknown, lang: Lang = activeLang()): string
  * naming it would be a tag on every sentence. Empty where nothing is
  * shared, or where the teacher has given the form nothing to be told
  * apart by.
+ *
+ * `personSaid` is whether "Said to a man" beside it has named the person
+ * already, which leaves only the tense to name.
  */
 export function lentLabel(
   form: Record<string, any> | null | undefined,
   card: unknown,
   lang: Lang = activeLang(),
+  personSaid = false,
 ): string {
   if (!form || !card) return "";
   const said = (f: Record<string, any>) =>
@@ -2172,7 +2178,7 @@ export function lentLabel(
   const forms = [leadOf(card)].concat(subFormsOf(card)).filter(Boolean) as Record<string, any>[];
   const twins = forms.filter((f) => f !== form && !(f.id && f.id === form.id) && said(f).some((en) => mine.includes(en)));
   if (!twins.length) return "";
-  if (isCell(form)) return askLabel(form, card, lang);
+  if (isCell(form)) return personSaid ? cellWhereUnsaid(form, card, lang, true) : askLabel(form, card, lang);
   return spelledGrammar(form, twins, lang, holdsKind(card));
 }
 
@@ -4463,8 +4469,11 @@ export const LANGUAGES: Record<LangId, Lang> = {
     composer: composerFor("ar-PS"),
     times: timeComposerFor("ar-PS"),
     /* Arabic's own figures, ٠ to ٩, which are what a learner meets on a
-       price or a bus: the digit for the digit, and the Arabic thousands
-       mark where English writes a comma. */
+       price or a bus: the digit for the digit. Nothing stands between the
+       thousands in ١٠٠٠, as nothing does in print; from five figures up a
+       small gap parts them (0.910, see DECISIONS.md). The gap is a
+       no-break space and no other: between two of these figures an
+       ordinary space puts the groups in the wrong order. */
     /* By the names they go by in English: these are Eastern Arabic
        numerals, and 123 are Arabic numerals. */
     numeralsLabel: "Eastern Arabic numerals",
@@ -4472,9 +4481,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     numeralsNote: "Arabic speakers often call these “Indian numerals”: أرقام هندية.",
     numerals: (n) =>
       Number.isInteger(n) && n >= 0
-        ? n
-            .toString()
-            .replace(/\B(?=(\d{3})+$)/g, "٬")
+        ? (n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, "\u00A0"))
             .replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)])
         : "",
     /* What each shade of not-quite-right is called here. The tiers are the
@@ -4528,8 +4535,8 @@ export const LANGUAGES: Record<LangId, Lang> = {
     dropsSubject: {
       words: {
         i: ["أنا"],
-        "you-m": ["إنت", "أنت", "إنته"],
-        "you-f": ["إنتي", "إنت", "أنت", "أنتي"],
+        "you-m": ["إنت", "أنت", "إنته", "إنتَ", "أنتَ"],
+        "you-f": ["إنتي", "إنت", "أنت", "أنتي", "إنتِ", "أنتِ"],
         he: ["هو", "هوه", "هوي"],
         she: ["هي", "هيه"],
         we: ["إحنا", "نحنا", "نحن"],
@@ -6164,15 +6171,17 @@ export function verdictWord(lang: Lang | null | undefined, key: keyof Verdicts) 
 
 /**
  * What a learner is told who wrote another form of the card than the one
- * the question named: "Nearly — that is the masculine. This one asks for
- * the feminine."
+ * the question named: "You wrote the masculine" (0.911, the owner's 13b,
+ * over naming both). The form that was wanted is right under it.
  */
-export function otherFormNote(wrote: string, wanted: string): string {
+export function otherFormNote(wrote: string): string {
   const w = String(wrote || "").trim();
-  const n = String(wanted || "").trim();
-  if (KIND_WROTE[w] && KIND_WANTED[n]) return `Nearly. ${KIND_WROTE[w]} ${KIND_WANTED[n]}`;
-  if (!n) return "Nearly — the right word, in another form.";
-  return w ? `Nearly — that is the ${w}. This one asks for the ${n}.` : `Nearly — the right word, but this one asks for the ${n}.`;
+  if (!w) return "The right word, in another form";
+  if (KIND_WROTE[w]) return KIND_WROTE[w];
+  /* "you (masculine)" is the masculine; "past · he" is the past; a bare
+     person has no other name than itself. */
+  const said = w.split(" · ")[0].replace(/^[^()]+\(([^)]+)\)$/, "$1");
+  return /^(?:i|you|he|she|it|we|they)$/i.test(said) ? `You wrote \u201c${said}\u201d` : `You wrote the ${said}`;
 }
 
 export function verdictText(result: Record<string, any>, lang?: Lang) {

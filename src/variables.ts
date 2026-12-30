@@ -36,6 +36,7 @@
 import { ALT_SEP, GENERAL, SHOWN_SEP, isGeneral, splitAlternatives } from "./answers.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { mixed, spansThrough } from "./numbers/spans.ts";
+import { grouped } from "./numbers/range.ts";
 
 /*
  * What a slot looks like: {{name}}, and nothing cleverer.
@@ -1046,10 +1047,37 @@ export function saidOf(v: Value | null | undefined): string {
   return SAID_ALWAYS[p] || (v && v.speaker ? SAID_SPEAKER[p] || "" : "");
 }
 
+/** Whether one of these lines already says a column's person: "Said to a
+    man" says *you (m)*. */
+export const saysOf = (lines: string[], person: string): boolean =>
+  !!person && [SAID_ALWAYS[person], SAID_SPEAKER[person]].some((line) => !!line && lines.includes(line));
+
+/* What each "Said to" line tells of the grammar of a *you* or a *your*. */
+const LISTENER_GRAMMAR: Record<string, string[]> = {
+  "you-m": ["masculine", "singular"],
+  "you-f": ["feminine", "singular"],
+  "you-pl": ["masculine", "plural"],
+  "you-pl-f": ["feminine", "plural"],
+};
+
+/** Whether these lines already say what a tag says of a word addressed to
+    somebody: "Your name: plural" beside "Said to several people". Only of
+    English with a *you* or a *your* in it, since "book: masculine" is
+    about the book. */
+export const listenerSaid = (lines: string[], en: string, label: string): boolean =>
+  /\byou(?:r|rs)?\b/i.test(en) &&
+  Object.entries(LISTENER_GRAMMAR).some(
+    ([person, words]) => lines.includes(SAID_ALWAYS[person]) && label.split(" ").every((w) => words.includes(w)),
+  );
+
 /** The line for a sentence said to one of the *you*s, by its column, or ""
     for anybody else — see said-to.ts. */
 export const saidToPerson = (person: string | null | undefined): string =>
   /^you-/.test(String(person || "")) ? SAID_ALWAYS[String(person)] || "" : "";
+
+/** The same for who a sentence is said by: a man or a woman saying *I*. */
+export const saidByPerson = (person: string | null | undefined): string =>
+  /^i(?:-f)?$/.test(String(person || "")) ? SAID_SPEAKER[String(person)] || SAID_ALWAYS[String(person)] || "" : "";
 
 /* Whether a value's English loses its note in a sentence. */
 const saysPerson = (v: Value | null | undefined): boolean => {
@@ -1997,14 +2025,23 @@ function wishOf(form: WithSlots | null | undefined): Record<string, string> {
   return out;
 }
 
+/* A number out of a number system, with its commas for the screen — see
+   grouped. Only those: a year a teacher wrote on a card stays as written. */
+function commaed(values: Record<string, Value>): Record<string, Value> {
+  return Object.fromEntries(Object.entries(values).map(([k, v]) =>
+    v && v.en && String(v.id || "").startsWith("sys:") ? [k, { ...v, en: grouped(v.en) }] : [k, v]));
+}
+
 export function fillForm<T extends WithSlots>(
   form: T,
-  values: Record<string, Value> | null,
-  /** False for the words as written, with no capital fitted — what a
-      sentence's review fingerprint is taken from. See sentenceKey. */
+  held: Record<string, Value> | null,
+  /** False for the words as written, with no capital fitted and no comma
+      put into a number — what a sentence's review fingerprint is taken
+      from. See sentenceKey. */
   cased = true,
 ): T {
-  if (!values) return form;
+  if (!held) return form;
+  const values = cased ? commaed(held) : held;
   const out: Record<string, unknown> = { ...form };
   for (const field of FILLED_FIELDS) {
     const written = text(form, field);

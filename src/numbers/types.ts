@@ -84,6 +84,8 @@ export interface Lexeme {
   lat?: Partial<Record<FormKey, string>>;
   /** Clip hashes per form, as a card's form holds them. */
   audio?: Partial<Record<FormKey, string[]>>;
+  /** The same said slowly, kept apart as a card's slow recordings are. */
+  slowAudio?: Partial<Record<FormKey, string[]>>;
 }
 
 /**
@@ -163,6 +165,9 @@ export interface NumberSystem {
   /** A recording for a whole number the composer would otherwise build
       out of parts — keyed like an override. */
   curatedAudio?: Record<string, string[]>;
+  /** Who is speaking on each recording, by hash, for every recording the
+      system holds, wherever in it that is (0.908). */
+  voices?: Record<string, string>;
   /** Which cards this system was seeded from, by slot or override key.
       Written once by the migration and read by a device deciding whose
       progress a component card inherits. */
@@ -245,6 +250,8 @@ export interface TimeSystem {
   overrides: Record<string, Override>;
   audioPolicy: AudioPolicy;
   curatedAudio?: Record<string, string[]>;
+  /** Who is speaking on each recording, by hash. */
+  voices?: Record<string, string>;
   rev: number;
   created: Millis;
   updated: Millis;

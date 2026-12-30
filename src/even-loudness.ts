@@ -125,6 +125,50 @@ export function evened(x: Float32Array): Float32Array {
   return y;
 }
 
+/* What is left round a voice when the silence is cut: a word starting on a
+   breath or ending on a soft sound is quieter there than the measuring hears. */
+const BEFORE = 0.12;
+const AFTER = 0.22;
+
+/**
+ * The same sound without the silence before and after the voice (0.912, the
+ * owner's 6a): the gap between a tap and the first word, which a learner sat
+ * through every time.
+ *
+ * Only what is plainly silent goes. A knock or the tap itself is too short to
+ * be taken for the voice, and one with no voice in it, or a room so loud that
+ * the two can't be told apart, is left whole.
+ */
+export function trimmed(x: Float32Array): Float32Array {
+  if (!loudnessOf(x).voice) return x;
+  const w = weighted(x);
+  const size = RATE / 100;
+  const power: number[] = [];
+  for (let i = 0; i + size <= w.length; i += size) {
+    let sum = 0;
+    for (let j = i; j < i + size; j++) sum += w[j] * w[j];
+    power.push(sum / size);
+  }
+  const sorted = [...power].sort((a, b) => a - b);
+  const top = sorted[Math.floor(sorted.length * 0.95)] || 0;
+  const room = sorted[Math.floor(sorted.length * 0.05)] || 0;
+  /* 35 dB under the voice, and over the noise of the room. */
+  const over = Math.max(top / 3000, room * 4);
+  if (over > top / 10) return x;
+  const loud = (i: number) => power[i] > over;
+  /* Five hundredths of a second together: a syllable, never a click. */
+  const RUN = 5;
+  const runs = (i: number) => { for (let k = 0; k < RUN; k++) if (!loud(i + k)) return false; return true; };
+  let first = 0;
+  while (first + RUN <= power.length && !runs(first)) first++;
+  let last = power.length - RUN;
+  while (last > first && !runs(last)) last--;
+  if (first + RUN > power.length) return x;
+  const from = Math.max(0, first * size - Math.round(RATE * BEFORE));
+  const to = Math.min(x.length, (last + RUN) * size + Math.round(RATE * AFTER));
+  return x.length - (to - from) < RATE / 10 ? x : x.slice(from, to);
+}
+
 /** A sound as a file any phone plays: 16-bit WAV, one channel. */
 export function wavOf(x: Float32Array): Blob {
   const head = new DataView(new ArrayBuffer(44));
@@ -183,7 +227,7 @@ export async function evenBlob(id: string, blob: Blob): Promise<Blob> {
     return had;
   }
   try {
-    const out = wavOf(evened(await decode(blob)));
+    const out = wavOf(evened(trimmed(await decode(blob))));
     if (out.size <= KEEP_BYTES) {
       kept.set(id, out);
       if (kept.size > KEEP) kept.delete(kept.keys().next().value as string);

@@ -7,8 +7,9 @@
 import { Fragment, useState } from "react";
 import { LEVEL_OVER } from "./back-swipe.ts";
 import { Button, Icon, Lede, RadioGroup, StickyFoot, useBack } from "./shared.tsx";
-import { WAY_WORDS, isAbout, langsNamed, wayTitle, withAnswers, withSkipped, withWay } from "./learn-ways.ts";
+import { ANY_ACCENT, accentLang, answerTo, isAbout, langsNamed, wayTitle, wayWords, withAnswers, withSkipped, withWay } from "./learn-ways.ts";
 import type { WayQuestion, Ways } from "./learn-ways.ts";
+import type { HeardAccents } from "./speakers.ts";
 import type { Lang } from "./types.ts";
 
 /* The line under a question: what it is about, with two examples in a
@@ -18,6 +19,7 @@ function WayExample({ q, langs, brief }: { q: WayQuestion; langs: Lang[]; brief?
   const about = langs.filter((l) => isAbout(q, l));
   const lang = about[0];
   if (!lang) return null;
+  if (accentLang(q)) return <>You hear it wherever a word was recorded in it, and another accent where it wasn't.</>;
   const [one, two] = lang.waySamples;
   if (q === "latin") {
     /* One example from each, where the question is about two languages. */
@@ -69,7 +71,8 @@ function WayFor({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
    question has a letter of the language, which is what is left. */
 function WayPicture({ q, value, lang }: { q: WayQuestion; value: string; lang?: Lang }) {
   const icon =
-    value === "stuck" ? "help"
+    accentLang(q) ? (value === ANY_ACCENT ? "group" : "person")
+      : value === "stuck" ? "help"
       : q === "notes" ? (value === "lot" ? "notes" : "notesOff")
         : q === "english" && value === "lot" ? "english"
           : "";
@@ -82,7 +85,9 @@ function WayPicture({ q, value, lang }: { q: WayQuestion; value: string; lang?: 
   );
 }
 
-export function WaysScreen({ questions, ways, langs, onDone }: {
+export function WaysScreen({ accents, questions, ways, langs, onDone }: {
+  /** The accents their recordings are in. */
+  accents: HeardAccents;
   /** The ones to ask, in order. */
   questions: WayQuestion[];
   ways: Ways;
@@ -102,11 +107,11 @@ export function WaysScreen({ questions, ways, langs, onDone }: {
   const next = () => {
     if (!picked) return;
     if (at + 1 < questions.length) setAt(at + 1);
-    else onDone(withAnswers(ways, questions, given));
+    else onDone(withAnswers(ways, questions, given, accents));
   };
   /* This question and those after it, whatever was tapped on them. */
   const skip = () =>
-    onDone(withSkipped(withAnswers(ways, questions.slice(0, at), given), questions.slice(at)));
+    onDone(withSkipped(withAnswers(ways, questions.slice(0, at), given, accents), questions.slice(at)));
   return (
     <div className="ob at-ways" data-el="learn-ways">
       {questions.length > 1 ? (
@@ -119,7 +124,7 @@ export function WaysScreen({ questions, ways, langs, onDone }: {
         <h2>{title}</h2>
         <Lede><WayExample q={q} langs={langs} brief /></Lede>
         <div className="at-replies" role="group" aria-label={title}>
-          {WAY_WORDS[q].options.map((o) => (
+          {wayWords(q, accents).options.map((o) => (
             <button
               type="button"
               key={o.value}
@@ -148,7 +153,8 @@ export function WaysScreen({ questions, ways, langs, onDone }: {
 }
 
 /** The same questions in Settings, answered or not. */
-export function WaysSettings({ questions, ways, langs, onChange }: {
+export function WaysSettings({ accents, questions, ways, langs, onChange }: {
+  accents: HeardAccents;
   questions: WayQuestion[];
   ways: Ways;
   langs: Lang[];
@@ -160,12 +166,12 @@ export function WaysSettings({ questions, ways, langs, onChange }: {
         <Fragment key={q}>
           <WayFor q={q} langs={langs} />
           <RadioGroup
-            label={WAY_WORDS[q].title}
+            label={wayWords(q, accents).title}
             lede={<WayExample q={q} langs={langs} />}
             name={`set-way-${q}`}
-            options={WAY_WORDS[q].options}
-            value={ways[q] || "lot"}
-            onChange={(v) => onChange(withWay(ways, q, v))}
+            options={wayWords(q, accents).options}
+            value={answerTo(ways, q, accents) || (accentLang(q) ? ANY_ACCENT : "lot")}
+            onChange={(v) => onChange(withWay(ways, q, v, accents))}
           />
         </Fragment>
       ))}

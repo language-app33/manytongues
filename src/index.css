@@ -297,6 +297,13 @@ button {
 .at-answeralso .at-arabic { font-size:calc(30px * var(--sscale, 1)); line-height:calc(1.4 * var(--sleading, 1)); margin:4px 0; }
 .at-answeralso .at-en { font-size:calc(18px * var(--lscale, 1)); }
 .at-answeralso .at-latin { font-size:calc(17px * var(--lscale, 1)); }
+/* A number in the language's own figures — ٤٧ — which fill less of their
+   box than a letter does, so they are set larger than the words beside
+   them (0.910). */
+.at-own { font-size:calc(34px * var(--sscale, 1)); line-height:1.3; font-weight:700; margin:6px 0;
+  /* The gap between thousands, wide enough to see among zeros. */
+  word-spacing:.12em; }
+.at-answeralso .at-own { font-size:calc(26px * var(--sscale, 1)); margin:4px 0; }
 /* Everything under an answer that is not the answer, in one container:
    where it turned up, how it is written, how it is pronounced, how it
    sounds, what shares its root. Inset rather than raised — the same well
@@ -2023,6 +2030,14 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
    grown to share the row the way an icon button is by default. */
 .at-clip > .at-icon { flex:0 0 auto; width:40px; min-height:36px; padding:0; border:0;
   background:transparent; color: var(--muted); }
+/* The panel's dots stand where the pencil did (0.912). */
+.at-clip > .at-morewrap { flex:0 0 auto; }
+/* Who is speaking, on the screen that records: one line and its Change. */
+.at-whospeaks { display:flex; align-items:center; gap:10px; border:2px solid var(--line); border-radius: var(--r-lg);
+  background: var(--surface); padding:10px 14px; margin:14px 0; }
+.at-whospeaks > .at-ic { flex:none; color: var(--muted); }
+.at-whosaid { flex:1; min-width:0; overflow-wrap:anywhere; }
+.at-whosaid small { display:block; font-size:12px; color: var(--muted); }
 .at-clipname:focus { outline:none; border-bottom:1px solid var(--brass); }
 .at-clipmeta { font-family: var(--mono); font-size:9px; color: var(--muted); white-space:nowrap; }
 .at-playbig { display:inline-flex; align-items:center; justify-content:center; gap:12px;
@@ -2062,6 +2077,7 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-said { text-align:center; }
 .at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
 .at-heardagain { margin-top:10px; }
+.at-otheraccent { text-align:center; margin-top:4px; }
 .at-heardagain .at-playrow.compact { justify-content:center; }
 .at-grouphead { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
   margin:0 0 12px; }
@@ -3561,6 +3577,11 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
      compensation was swallowed whole and measured as nothing. */
   padding-top: calc((var(--ask) - var(--askl)) * (1.5 * var(--sleading, 1) - 1) / 2);
 }
+/* A number asked in both kinds of figures: the language's own large, and
+   the ones English uses smaller under it. */
+.at .at-exercise .at-ask .at-own { font-size: calc(var(--ask) * 1.2); color: var(--text); margin:0; }
+.at .at-exercise .at-ask .at-bothnum > .at-en { font-size: calc(var(--askl) * .85);
+  line-height:1.4; font-weight:700; color: var(--text-soft); margin:0; }
 .at .at-exercise .at-ask .at-playbig { margin-top: calc(var(--ask) * .25); }
 
 /* --- a conversation on screen -------------------------------------
@@ -4750,3 +4771,11 @@ p.at-pathhome { cursor:default; font-weight:700; }
 .at-hardest { display:flex; align-items:center; gap: var(--s5); font-size: var(--fs-sm); color: var(--text-soft); }
 .at-hardest .at-arabic { flex:none; max-width:50%; margin:0; font-size:calc(32px * var(--sscale, 1)); }
 .at-hardest span b { display:block; font-size: var(--fs-md); color: var(--text); }
+
+/* A run of recordings (0.913): its two buttons stand at the foot of the
+   screen, however little is over them. */
+.at-runscreen .at-screenbody { display:flex; flex-direction:column; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.at-runscreen .at-screeninner { flex:1 0 auto; display:flex; flex-direction:column; width:100%; }
+.at-runscreen .at-screeninner > .at-runword { flex:1 0 auto; }
+.at-runscreen .at-screenfoot { background: linear-gradient(to top, var(--bg) 60%, transparent); }
+.at-runscreen .at-screenfoot > .at-row { margin:0; }

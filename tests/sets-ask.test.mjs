@@ -192,7 +192,6 @@ test("listening: one voice for a pair when one person recorded both, two otherwi
   let u = ask(items, "Lan", "rec2ar");
   assert.equal(u.setKind, "both");
   assert.deepEqual(u.recSeq, [[H("a")], [H("b")]]);
-  assert.equal(T.voiceLineOf(u), "Recorded by Mai");
   const tuan = { ...ALL_ANSWERED };
   items = install(pictures(tuan, { Lan: { rec2ar: st(1) } }).map((p) =>
     p.id === "srvLan" ? { ...p, forms: [{ ...p.forms[0], voices: { [H("b")]: "Tuan" } }] } : p));
@@ -201,7 +200,7 @@ test("listening: one voice for a pair when one person recorded both, two otherwi
   u = T.castQuestion(items, { id: "srvLan", type: "rec2ar" });
   items = install(pictures(tuan, { Lan: { rec2ar: st(2) } }).map((p) =>
     p.id === "srvLan" ? { ...p, forms: [{ ...p.forms[0], voices: { [H("b")]: "Tuan" } }] } : p));
-  assert.equal(T.voiceLineOf(ask(items, "Lan", "rec2ar")), "Recorded by Mai and Tuan");
+  assert.equal(ask(items, "Lan", "rec2ar").recSeq.length, 2);
   /* Minh has no recording and his word none: nothing to play at all. */
   items = install(pictures(ALL_ANSWERED));
   assert.ok(!offered(items, "Minh").some((/** @type {string} */ t) => t.startsWith("rec")));

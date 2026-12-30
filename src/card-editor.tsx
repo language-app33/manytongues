@@ -21,7 +21,7 @@ import { wordsOffered } from "./context-index.ts";
 import { longSentenceOf, sentenceWords, wordCount } from "./sentence-words.ts";
 import { cellsIn, citationOf, citedWord, foldJoined, framesOf, isCell, isFrame, joinsOf, keepsApartIn, linkLoops, NO_PARTNER, partnerOf, personsOf, rowIdsOf, slotLinks, slotRows, tensesOf, waitsOnWord } from "./verbs.ts";
 import { formsOf, leadOf, nameBehind, nameInFront, progressName, standIn, subFormsOf, wordOf } from "./cards.ts";
-import { asksListener, heldPersons, listenerOf, listenersOf } from "./said-to.ts";
+import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, speakersOf } from "./said-to.ts";
 import { cardMatches } from "./search.ts";
 import type { Node } from "./shared.tsx";
 import { primePicture } from "./pictures.ts";
@@ -58,7 +58,7 @@ import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
-import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, saidToPerson, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
+import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
 import { liftSubtypeTags } from "./subtype-tags.ts";
@@ -79,7 +79,6 @@ import {
   CheckList,
   useSnackbar,
   useReach,
-  CLIP_KINDS,
   ClipList,
   clipsOf,
   voicedClips,
@@ -95,8 +94,6 @@ import {
   Screen,
   Segmented,
   plural,
-  PlayButton,
-  useClipPlayer,
   useOffline,
   usePicture,
   usePageLock,
@@ -118,13 +115,13 @@ import {
   MoreMenu,
   SongBar,
   base64ToBlob,
-  serverClipUrl,
   useSong,
 } from "./shared.tsx";
 import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, megabytes, songField, songMime, songName, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
 import type { SongPlayer } from "./shared.tsx";
 import { noConnection } from "./net.ts";
+import { RecordingScreen, blobToDataUrl, hashOf } from "./recording-screen.tsx";
 
 /* A blank form carries every grammatical value any language might use, so a
    card written in one language is not quietly stripped when opened in
@@ -1505,21 +1502,6 @@ export function ScriptInput({ lang, value, onChange, compact = false, label, box
   );
 }
 
-async function hashOf(blob: Blob) {
-  const buf = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function blobToDataUrl(blob: Blob) {
-  return new Promise<string>((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result));
-    r.onerror = () => rej(new Error("read-failed"));
-    r.readAsDataURL(blob);
-  });
-}
-
 /* Clips are addressed by the hash of their contents, so the same
    recording published twice is stored once. */
 
@@ -1782,508 +1764,6 @@ function Recordings({ form, onOpen }: {
         </Button>
       </div>
     </Field>
-  );
-}
-
-/*
- * Making them: a screen of its own, one section per speed.
- *
- * One recorder rather than two, pointed at whichever section asked for it —
- * two would mean two live microphones the moment somebody pressed the
- * second button while the first was still running.
- *
- * Exported because the number system's editor records the same way: a
- * word is a word, and a second recorder written for a second screen would
- * be two microphones, two quota checks and two ideas of what a recording
- * is. What it is handed is a thing with `clips` on it, which a card's
- * form and a system's lexeme both are.
- *
- * Its bar reads "Recording for" and the word being recorded, so a teacher
- * who has opened it from a card can see whose recordings these are without
- * going back to look. Named by the caller, which is the one that knows what
- * the word is: an accepted answer, a line of a scene, a cell of a table.
- */
-export function RecordingScreen({ name, form, onChange, onClose, voices }: {
-  /** The word these recordings are of, as written on the card. */
-  name: string;
-  form: { clips?: string[], slowClips?: string[] };
-  /** With `voices` where the caller keeps who is speaking (0.632). */
-  onChange: (next: { clips: string[], slowClips: string[], voices?: Record<string, string> }) => void;
-  onClose: () => void;
-  /**
-   * Who is speaking on each recording, by hash, where the caller keeps it:
-   * the screen then asks "Who is speaking?" and saves the name with each
-   * recording made while the box holds one (0.632). Absent: not asked.
-   */
-  voices?: Record<string, string>;
-}) {
-  const [recording, setRecording] = useState<"clips" | "slowClips" | "">("");
-  /* Who is speaking: the name on the most recent recording, to start. */
-  const named = voices || {};
-  const heardNow = [...(form.clips || []), ...(form.slowClips || [])];
-  const [who, setWho] = useState(() => {
-    for (let i = heardNow.length - 1; i >= 0; i--) if (named[heardNow[i]]) return named[heardNow[i]];
-    return "";
-  });
-  const usedNames = [...new Set(heardNow.map((h) => named[h]).filter(Boolean))];
-  /* The recording being named after it was made, and the name as typed. */
-  const [naming, setNaming] = useState<{ id: string; said: string } | null>(null);
-  const saveName = () => {
-    if (!naming) return;
-    const kept: Record<string, string> = {};
-    for (const h of heardNow) {
-      const name = h === naming.id ? naming.said.trim().slice(0, 40) : named[h];
-      if (name) kept[h] = name;
-    }
-    onChange({ clips: form.clips || [], slowClips: form.slowClips || [], voices: kept });
-    setNaming(null);
-  };
-  /* Opened from a card being read: the takes, to listen to, and nothing
-     that makes or removes one. */
-  const locked = useContext(Locked);
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
-  const reach = useReach();
-  /* The latest store, for Retry: see ImageScreen's addRef. */
-  const storeRef = useRef<(blobs: Blob[], key: "clips" | "slowClips") => Promise<void>>(async () => {});
-  const rec: React.MutableRefObject<MediaRecorder | null> = useRef(null);
-  const tick: React.MutableRefObject<ReturnType<typeof setInterval> | null> = useRef(null);
-
-  useEffect(() => () => {
-    if (tick.current) clearInterval(tick.current);
-  }, []);
-
-  const listOf = (key: "clips" | "slowClips"): string[] => form[key] || [];
-  /* The names follow the recordings: one removed takes its name with it,
-     one made while the box holds a name is saved with that name. */
-  const put = (key: "clips" | "slowClips", next: string[], added: string[] = []) => {
-    const clips = key === "clips" ? next : form.clips || [];
-    const slowClips = key === "slowClips" ? next : form.slowClips || [];
-    if (!voices) {
-      onChange({ clips, slowClips });
-      return;
-    }
-    const name = who.trim().slice(0, 40);
-    const kept: Record<string, string> = {};
-    for (const h of [...clips, ...slowClips]) {
-      if (added.includes(h)) {
-        if (name) kept[h] = name;
-      } else if (named[h]) kept[h] = named[h];
-    }
-    onChange({ clips, slowClips, voices: kept });
-  };
-
-  /* Several at once, from a drop or a multiple pick, are saved one after
-     another and added in a single change: adding each as it landed would
-     read the list from before the last one was added, and keep only the
-     final file. Whatever is not audio is left out and said so, rather than
-     uploaded as a recording nobody can play. */
-  async function store(blobs: Blob[], key: "clips" | "slowClips") {
-    const audio = blobs.filter((b) => !b.type || b.type.startsWith("audio/"));
-    const skipped = blobs.length - audio.length;
-    setError(
-      skipped
-        ? `${plural(skipped, "file")} left out — only audio can be a recording`
-        : ""
-    );
-    if (!audio.length) return;
-    const added: string[] = [];
-    try {
-      for (const blob of audio) {
-        setBusy(audio.length > 1 ? `Saving ${added.length + 1} of ${audio.length}…` : "Saving…");
-        const hash = await hashOf(blob);
-        /* Offline it is kept on this device and goes up before the card
-           that names it, the same as a picture (0.659). */
-        await API.putOrHold("clip", hash, await blobToDataUrl(blob));
-        added.push(hash);
-      }
-      reach.ok();
-    } catch (e) {
-      /* Those that went up are kept below; Retry sends the rest. */
-      const rest = audio.slice(added.length);
-      if (!reach.caught(e, () => storeRef.current(rest, key))) setError(API.explain(e));
-    } finally {
-      if (added.length) put(key, listOf(key).concat(added), added);
-      setBusy("");
-    }
-  }
-  storeRef.current = store;
-
-  async function begin(key: "clips" | "slowClips") {
-    setError("");
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
-      setError("This browser won't let the app use the microphone");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
-      const chunks: Blob[] = [];
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-      mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        store([new Blob(chunks, { type: mr.mimeType || "audio/webm" })], key);
-      };
-      rec.current = mr;
-      setElapsed(0);
-      setRecording(key);
-      const from = Date.now();
-      tick.current = setInterval(() => setElapsed(Date.now() - from), 100);
-      mr.start();
-      /* A slow reading is a longer one, so the cap allows for it: the old
-         fifteen seconds was set when there was one speed to record. */
-      setTimeout(() => mr.state !== "inactive" && end(), 25000);
-    } catch (e) {
-      setError(
-        String(e && (e as any).name) === "NotAllowedError"
-          ? "Microphone permission was refused"
-          : "Couldn't reach the microphone"
-      );
-    }
-  }
-
-  function end() {
-    if (tick.current) clearInterval(tick.current);
-    setRecording("");
-    if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-  }
-
-  return (
-    <Screen
-      title={name.trim() ? `Recording for ${name.trim()}` : "Recording"}
-      onBack={onClose}
-      rise
-      backLabel="Back to the card"
-    >
-      {locked ? (
-        <Help>The recordings on this card. Press Edit on the card to add or remove one.</Help>
-      ) : (
-      <Help>
-        You can make one at regular speed, a slow one, or both — or neither:
-        a card with no recording is still a card, it just cannot be
-        practiced by ear.
-      </Help>
-      )}
-      <Notice kind="error">{error}</Notice>
-
-      {voices && !locked && (
-        <Field label="Who is speaking?" lede="Saved with each recording you make or upload while a name is here. For one already made, press its pencil.">
-          <input className="at-input" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} aria-label="Who is speaking?" />
-          {usedNames.length > 0 && (
-            <div className="at-chips at-mt3">
-              {usedNames.map((n) => (
-                <Button key={n} size="sm" variant="ghost" onClick={() => setWho(n)}>{n}</Button>
-              ))}
-            </div>
-          )}
-        </Field>
-      )}
-
-      {CLIP_KINDS.map((kind) => {
-        const list = listOf(kind.key);
-        const mine = recording === kind.key;
-        return (
-          <section className="at-panel" key={kind.key}>
-            <p className="at-eyebrow">{kind.title}</p>
-            <Help>{kind.what}</Help>
-
-            {/* Numbered takes rather than named speeds: which speed these
-                are is the heading directly above them. */}
-            <ClipList
-              clips={list.map((id, i) => ({ id, named: !!named[id], label: named[id] ? `Take ${i + 1} · Recorded by ${named[id]}` : `Take ${i + 1}` }))}
-              onName={voices && !locked ? (id) => setNaming({ id, said: named[id] || "" }) : undefined}
-              onChange={locked ? undefined : (next) =>
-                put(kind.key, next.map((c) => (typeof c === "string" ? c : c.id)))
-              }
-            />
-            {locked && !list.length && <Help>None.</Help>}
-
-            {!locked && (
-            <>
-            <div className="at-chips" style={{ marginTop: list.length ? 10 : 0 }}>
-              {mine ? (
-                <Button variant="danger" size="sm" onClick={end} icon="pause">
-                  Stop — {(elapsed / 1000).toFixed(1)}s
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() => begin(kind.key)}
-                  disabled={!!busy || !!recording}
-                  icon="mic"
-                >
-                  {busy || `Record ${kind.short.toLowerCase()}`}
-                </Button>
-              )}
-            </div>
-
-            {/* A box to drop files on beside every Record, because a
-                teacher who has the files already should never have to play
-                them into a microphone to get them onto the card. One per
-                speed, so where a file is dropped is which speed it is.
-                Pressed, it opens the file picker, which is how a phone —
-                with nothing to drag — gets the same thing. */}
-            <ClipDrop
-              label={kind.short}
-              disabled={!!busy || !!recording}
-              onFiles={(files) => store(files, kind.key)}
-            />
-            </>
-            )}
-          </section>
-        );
-      })}
-
-      {naming && (
-        <PickSheet
-          title="Who is speaking?"
-          lede="Leave it empty for no name."
-          onClose={() => setNaming(null)}
-        >
-          <input
-            className="at-input"
-            value={naming.said}
-            maxLength={40}
-            aria-label="Who is speaking on this recording?"
-            onChange={(e) => setNaming({ ...naming, said: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } }}
-          />
-          {usedNames.length > 0 && (
-            <div className="at-chips at-mt3">
-              {usedNames.map((n) => (
-                <Button key={n} size="sm" variant="ghost" onClick={() => setNaming({ ...naming, said: n })}>{n}</Button>
-              ))}
-            </div>
-          )}
-          <div className="at-row at-mt4">
-            <Button variant="primary" onClick={saveName}>Done</Button>
-          </div>
-        </PickSheet>
-      )}
-    </Screen>
-  );
-}
-
-/*
- * A recording made in a row of Add cards (0.786, the owner's 16a): one
- * clip at normal speed, made where the card is written rather than on a
- * screen of its own. The same microphone, the same cap and the same
- * storing as RecordingScreen — this is that screen's begin, end and store,
- * for one take.
- *
- * Drawn once "+ Recording" is tapped, and records at once when it has no
- * clip yet. Recording: a red dot, the time, and Stop. Done: play, its
- * length where known, and Again, which records a new take in its place.
- * Only one row records at a time: starting here stops any other, and the
- * microphone is let go when this row goes away.
- */
-let quickRecording: { stop: () => void } | null = null;
-
-const clock = (ms: number): string => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
-export function QuickRecord({ clip, onChange, name }: {
-  clip: string;
-  /** The new take's hash, or "" when none is kept. */
-  onChange: (clip: string) => void;
-  /** The word being recorded, for what a screen reader hears. */
-  name: string;
-}) {
-  const [state, setState] = useState<"idle" | "recording" | "saving">("idle");
-  const [elapsed, setElapsed] = useState(0);
-  const [length, setLength] = useState(0);
-  const [error, setError] = useState("");
-  const rec = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
-  const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const live = useRef(true);
-  const change = useRef(onChange);
-  change.current = onChange;
-  const player = useClipPlayer(serverClipUrl);
-  const me = useRef<{ stop: () => void }>({ stop: () => {} });
-
-  const release = () => {
-    if (tick.current) clearInterval(tick.current);
-    if (capTimer.current) clearTimeout(capTimer.current);
-    tick.current = null;
-    capTimer.current = null;
-    if (stream.current) stream.current.getTracks().forEach((t) => t.stop());
-    stream.current = null;
-    if (quickRecording === me.current) quickRecording = null;
-  };
-
-  const end = () => {
-    if (tick.current) clearInterval(tick.current);
-    if (capTimer.current) clearTimeout(capTimer.current);
-    if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-    else release();
-  };
-  me.current.stop = end;
-
-  async function begin() {
-    setError("");
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
-      setError("This browser won't let the app use the microphone");
-      return;
-    }
-    /* Another row recording stops first, and keeps what it had. */
-    if (quickRecording && quickRecording !== me.current) quickRecording.stop();
-    try {
-      const got = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!live.current) {
-        got.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      stream.current = got;
-      const mr = new MediaRecorder(got, { audioBitsPerSecond: 24000 });
-      const chunks: Blob[] = [];
-      const from = Date.now();
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-      mr.onstop = () => {
-        const took = Date.now() - from;
-        release();
-        /* Gone already: the screen closed while it was recording, and
-           nothing is kept of it. */
-        if (!live.current) return;
-        void keep(new Blob(chunks, { type: mr.mimeType || "audio/webm" }), took);
-      };
-      rec.current = mr;
-      quickRecording = me.current;
-      setElapsed(0);
-      setState("recording");
-      tick.current = setInterval(() => setElapsed(Date.now() - from), 200);
-      mr.start();
-      capTimer.current = setTimeout(() => mr.state !== "inactive" && end(), 25000);
-    } catch (e) {
-      release();
-      setError(
-        String(e && (e as any).name) === "NotAllowedError"
-          ? "Microphone permission was refused"
-          : "Couldn't reach the microphone"
-      );
-    }
-  }
-
-  async function keep(blob: Blob, took: number) {
-    setState("saving");
-    try {
-      const hash = await hashOf(blob);
-      /* Offline it is kept on this device and goes up before the card
-         that names it, the same as RecordingScreen's (0.659). */
-      await API.putOrHold("clip", hash, await blobToDataUrl(blob));
-      if (!live.current) return;
-      setLength(took);
-      change.current(hash);
-    } catch (e) {
-      if (live.current) setError(API.explain(e));
-    } finally {
-      if (live.current) setState("idle");
-    }
-  }
-
-  /* Tapped "+ Recording" with nothing kept: record straight away. Let go
-     of the microphone when the row, or the screen, goes. */
-  useEffect(() => {
-    live.current = true;
-    if (!clip) void begin();
-    return () => {
-      live.current = false;
-      if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-      release();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  if (state === "recording") {
-    return (
-      <div className="at-quickrec" role="status">
-        <span className="at-quickrecdot" aria-hidden="true" />
-        <span className="at-quickrectime">{`Recording\u2026 ${clock(elapsed)}`}</span>
-        <Button size="sm" variant="danger" icon="pause" onClick={end}>Stop</Button>
-      </div>
-    );
-  }
-  return (
-    <div className="at-quickrec">
-      {state === "saving" ? <span className="at-quickrectime">Saving&hellip;</span> : clip ? (
-        <>
-          <PlayButton state={player.state as any} onClick={() => void player.play(clip)} label={`Play the recording of ${name || "this card"}`} />
-          {length ? <span className="at-quickrectime">{clock(length)}</span> : null}
-          <Button size="sm" variant="ghost" icon="mic" onClick={() => void begin()}>Again</Button>
-        </>
-      ) : (
-        <Button size="sm" icon="mic" onClick={() => void begin()}>{error ? "Try again" : "Record"}</Button>
-      )}
-      {error ? <p className="at-hint at-quickrecerr" role="alert">{error}</p> : null}
-    </div>
-  );
-}
-
-/*
- * Where recording files are dropped, or picked, for one speed.
- *
- * A label around a hidden file input, so a press or Enter opens the picker
- * with nothing more written for it. Dragging sets a flag only to light the
- * box up; `depth` counts the enters and leaves, because the browser sends
- * a leave every time the pointer crosses onto the text inside.
- */
-function ClipDrop({ label, disabled, onFiles }: {
-  label: string;
-  disabled: boolean;
-  onFiles: (files: File[]) => void;
-}) {
-  const [over, setOver] = useState(false);
-  const depth = useRef(0);
-  const hasFiles = (e: React.DragEvent) =>
-    Array.from(e.dataTransfer.types || []).includes("Files");
-  return (
-    <label
-      className={`at-drop${over ? " over" : ""}${disabled ? " off" : ""}`}
-      onDragEnter={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current += 1;
-        if (!disabled) setOver(true);
-      }}
-      onDragOver={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = disabled ? "none" : "copy";
-      }}
-      onDragLeave={() => {
-        depth.current = Math.max(0, depth.current - 1);
-        if (!depth.current) setOver(false);
-      }}
-      onDrop={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current = 0;
-        setOver(false);
-        if (!disabled) onFiles(Array.from(e.dataTransfer.files || []));
-      }}
-    >
-      <Icon name="download" />
-      <span>
-        <strong>Drop {label.toLowerCase()} recordings here</strong>
-        <span className="at-drop-sub">or press to choose files — several at once is fine</span>
-      </span>
-      <input
-        type="file"
-        accept="audio/*"
-        multiple
-        className="at-hidden"
-        disabled={disabled}
-        onChange={(e) => {
-          const files = Array.from(e.target.files || []);
-          if (files.length) onFiles(files);
-          e.target.value = "";
-        }}
-      />
-    </label>
   );
 }
 
@@ -9295,6 +8775,7 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
     </div>
     {heard !== null && rows[heard] && (
       <RecordingScreen
+        lang={lang.id}
         name={String(rows[heard].text || "")}
         form={rows[heard] as { clips?: string[]; slowClips?: string[] }}
         /* Who is speaking is the form's, kept beside the recordings it
@@ -11155,8 +10636,8 @@ function BlanksBlock({ word, lang, capitals = null }: {
  * closing one puts the form back exactly as it was left, scroll position
  * included. Drawn by the shell after the Screen, so they stand above it.
  */
-function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }) {
-  const { recordingCell, setRecordingCell, cellHere, setCells, shownSpec } = word;
+function RecordingOverlays({ word, talk, lang }: { word: WordDraft; talk: SceneDraft; lang: string }) {
+  const { recordingCell, setRecordingCell, cellHere, cells, setCells, shownSpec } = word;
   const { lines, recordingLine, setRecordingLine, setLine } = talk;
   return (
     <>
@@ -11164,9 +10645,11 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         form back exactly as it was left, scroll position included. */}
     {recordingLine !== null && lines[recordingLine] && (
       <RecordingScreen
+        lang={lang}
         name={String(lines[recordingLine].ar || "") || `line ${recordingLine + 1}`}
         form={lines[recordingLine]}
         voices={(lines[recordingLine] as { voices?: Record<string, string> }).voices || {}}
+        names={lines.flatMap((l) => Object.values((l as { voices?: Record<string, string> }).voices || {}))}
         onChange={(next) => setLine(recordingLine, { ...lines[recordingLine], ...next })}
         onClose={() => setRecordingLine(null)}
       />
@@ -11177,6 +10660,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         into the card would be overwritten by the next keystroke. */}
     {recordingCell && cellHere && (
       <RecordingScreen
+        lang={lang}
         /* Named by the word in the cell — the button that opens this is
            off until there is one. The cell's name in the table stands in
            only if that word has since been cleared. */
@@ -11186,6 +10670,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         }
         form={cellHere}
         voices={cellHere.voices || {}}
+        names={cells.flatMap((c) => Object.values((c.voices || {}) as Record<string, string>))}
         onChange={(next) =>
           setCells((x) =>
             x.map((c) =>
@@ -11860,7 +11345,8 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  * still shows it rather than having it quietly dropped.
  */
 /*
- * Who a sentence with "you" in it is said to (0.891, the owner's 1a).
+ * Who a sentence with "you" in it is said to (0.891, the owner's 1a), and
+ * who one with "I" in it is said by (0.911, the owner's 2a).
  *
  * English has one *you* where the language has several, so a question asked
  * from the English says which under it. The app reads it off the sentence
@@ -11870,33 +11356,37 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  * is why the line says so.
  */
 const LISTENER_NAME: Record<string, string> = {
-  "you-m": "A man", "you-f": "A woman", "you-pl": "Several people", "you-pl-f": "Several women",
+  "you-m": "To a man", "you-f": "To a woman", "you-pl": "To several people", "you-pl-f": "To several women",
+  i: "By a man", "i-f": "By a woman",
 };
 
 function ListenerRow({ word, lang, allCards }: { word: WordDraft; lang: Lang; allCards: Card[] }) {
   const locked = useContext(Locked);
-  const people = listenersOf(lang);
   const main = word.main as Record<string, any>;
   const en = String(main.en || "");
   const ar = String(main.ar || "");
   const held = useMemo(() => heldPersons(allCards, lang), [allCards, lang]);
-  if (!people.length || word.holes.length || (!asksListener(en) && !word.saidTo)) return null;
-  const read = saidToPerson(listenerOf({ ar, en, lang, ...held }));
-  const line = saidToPerson(word.saidTo) || read;
+  /* Whoever its English speaks of without telling: the *you*s, and since
+     0.911 the two *I*s — "I'm tired" is another word from a woman. */
+  const people = [...(asksSpeaker(en) ? speakersOf(lang) : []), ...(asksListener(en) ? listenersOf(lang) : [])];
+  if (word.saidTo && !people.includes(word.saidTo)) people.push(word.saidTo);
+  if (!listenersOf(lang).length || word.holes.length || !people.length) return null;
+  const read = saidLinesOf({ ar, en, lang, ...held }).join(" · ");
+  const line = saidLinesOf({ ar, en, lang, ...held, picked: word.saidTo }).join(" · ");
   /* Read, the box at the top says it, under the sentence. */
   if (locked) return line ? <p className="at-cardherolisted" data-el="card-said-to">{line}</p> : null;
   return (
-    <Field label="Said to">
-      <select className="at-input" aria-label="Who the sentence is said to" data-el="said-to" value={word.saidTo} onChange={(e) => word.setSaidTo(e.target.value)}>
-        <option value="">{read ? `From the sentence: ${read.replace(/^Said to /, "")}` : "Not said"}</option>
+    <Field label="Said by or to">
+      <select className="at-input" aria-label="Who the sentence is said by or to" data-el="said-to" value={word.saidTo} onChange={(e) => word.setSaidTo(e.target.value)}>
+        <option value="">{read ? `From the sentence: ${read.replace(/^Said /, "")}` : "Not said"}</option>
         {people.map((p) => <option key={p} value={p}>{LISTENER_NAME[p]}</option>)}
       </select>
       <Help>
         {word.saidTo
           ? `Students see \u201c${line}\u201d under the question.`
           : read
-          ? `Students who have this verb see \u201c${read}\u201d under the question. Pick it here to show it to everyone.`
-          : "The sentence doesn\u2019t show which \u201cyou\u201d it is. Pick one and students see it under the question."}
+          ? `Students who have its words see \u201c${read}\u201d under the question. Pick it here to show it to everyone.`
+          : "The sentence doesn\u2019t show who is meant. Pick one and students see it under the question."}
       </Help>
     </Field>
   );
@@ -14027,7 +13517,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       {/* Opened from a cell or a line while the card is read, they only
           play — see RecordingScreen. */}
       <Locked.Provider value={locked}>
-        <RecordingOverlays word={word} talk={talk} />
+        <RecordingOverlays word={word} talk={talk} lang={lang.id} />
       </Locked.Provider>
       {/* The card a new one looks like, opened to read over it (0.810, the
           owner's 10a): closing it comes back to the new card as it was

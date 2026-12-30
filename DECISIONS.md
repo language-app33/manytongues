@@ -10768,7 +10768,7 @@ translation (5a): each card may have a meaning, a description, a picture,
 a recording and, as a fifth, a transliteration (15a); all of a card's
 things on one screen (9a); one check screen, then published (10a); the
 card named for the teacher rather than asked (14a); the recording made in
-the card's row (16a).
+the card's row (16a) — until 0.908, see "One recording screen".
 
 - **A row becomes a basic word card**, in the shape the editor saves one
   (`rowToCard`), so it opens in the editor like any other. It goes up
@@ -13095,3 +13095,167 @@ on screen and those after it, whatever was tapped on them.
 The pronunciation notes line shows the note, then its word and what it means
 (39a). A Vietnamese example in the English line is bold; a script of its own
 already stands out.
+
+## The said-to line is not repeated by the blank's own tag (0.907)
+
+"Your name: you (masculine)" and "Said to a man" stood one above the other,
+under the question and under the answer. The owner kept the second (1a, over
+"To a man" and "Masculine") in both places (2a, over no note at all under the
+answer). The two came from different releases: the tag names a word whose
+English is shared, the line (0.851) names who a sentence is addressed to.
+
+`lentTags` is now told what the line says and leaves that out: the person of
+a table's cell, the gender and number of a "your" written as plain forms, and
+the form an adjective took from a pronoun beside it. The tense is not in the
+line, so it is still named. An adjective about something else is still named.
+
+## One recording screen, and a name on every recording (0.908)
+
+**29 December 2026** · `RecordingScreen` in `src/card-editor.tsx`, `src/numbers/schema.ts`
+
+The owner reported for the second time that a recording could not be named,
+this time on numbers, and asked that every place asking for a recording has
+the same layout and takes the name.
+
+- **`voices` is required on `RecordingScreen`.** It was optional, so the
+  numbers screen could leave it out and quietly show a lesser screen. The
+  type check now refuses a caller with nowhere to keep names.
+- **`QuickRecord` is gone.** It recorded one take in a row of Add cards
+  (16a), with no name, slow take or file. The newer ask replaces 16a.
+  `tests/recording-names.test.mjs` fails if a second microphone is written.
+- **A system keeps one map of names, not one per word**: a recording is
+  named by its hash, which moves between boxes (`tidyHundreds`,
+  `keepOneWord`) without its name having to follow it. `withVoices` drops
+  the names of recordings the system no longer holds.
+- **`slowAudio` beside `audio` on a lexeme.** The screen always offered a
+  slow take and the numbers editor threw it away. Kept apart so an older
+  build still plays the ordinary one. A time joined from two recordings
+  plays only ordinary ones.
+- The song of a text is a file, not a recording of a word, and keeps its own
+  field.
+
+## Eastern Arabic figures: a gap, not a mark (0.910)
+
+**29 December 2026** · `numerals` on the Arabic pack, `grouped` in `src/numbers/range.ts`, `.at-own` in `src/index.css`
+
+The owner sent ١٬٠٠٠ · 1,000 from a phone, small and with the thousands mark
+sitting low like a comma. The character was the right one (U+066C); fonts
+draw it high or low, and specialists have argued for both.
+
+**The mark is a standard nobody much follows in print.** Palestinian
+schoolbooks, Omani budgets and Egyptian prices write ١٠٠٠ with nothing;
+Lebanese banknotes do it both ways; a Palestinian grade 4 pack leaves gaps
+to help children read. So: nothing up to four figures, a gap from five (5a,
+over nothing at all, the mark high, and the mark low).
+
+**The gap is U+00A0, a no-break space, and has to be one.** Bidi treats it
+as a separator inside a number. U+202F, the narrow one, does the same but
+vanished among zeros: ٠٠٠ ٠٠٠ read as six dots in a row. `.at-own` widens
+it a little more. An ordinary space between two groups of these figures puts the
+groups in the wrong order, in an English line as well.
+
+**Figures have a style of their own, `.at-own`.** They were set as English,
+at English's size and in whatever face the phone fell back to. They take
+the script's face and a larger size than a word, since they fill less of
+their box. Over an Arabic numeral, not beside it (1a), so a long one never
+breaks across the two.
+
+**Commas go into the English at the screen, not at the source.** A
+sentence's review is filed under its words (`sentenceKey`), so `renderAsk`
+stays plain and `fillForm` puts commas in only when `cased`. Done at the
+source, every reviewed sentence with a number of four figures would have
+lost its review.
+
+## A form is named only where the question leaves it open (0.911)
+
+**30 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
+
+The owner asked for every exercise to be reviewed: the gender was too often
+missing where it was needed, or shown where it was not. The rule: a note only
+where the learner could not otherwise know which word is wanted; only what
+the question leaves open, be it English, a picture or a recording; never what
+can already be seen or heard. The choices, by the numbers on the page:
+
+- **1a, 4a: gaps name the form.** In a conversation the gap is only a word,
+  so whichever of the learner's cards holds it says what it is.
+- **2a: "Said by a woman" and "Said to a woman" on written sentences**, read
+  from a word that changes with the person. It is looked for in the English,
+  right after "I'm" or "are you", because "I have a new car" has a feminine
+  *new* that says nothing of the speaker. A wrong line is worse than none.
+- **3a, 13b: "You wrote the masculine"**, with no second try. "One letter
+  out" pointed at spelling. Over "Feminine, not masculine", which was
+  recommended.
+- **5a: descriptions are left as they are.**
+- **6: nothing under the answer; Learn more has it**, and only where the
+  English or picture does not say it. This also moves the "Said to…" line of
+  0.907 from under the answer.
+- **7a: only what is open.** A picture no longer says how many, which 0.660
+  had brought back for a lemon; a card can now say its word is for the kind,
+  and there the count stays, as it does where two counts share a picture.
+- **8a, 9a:** among options, only beside another form of the word; in a gap,
+  not where *he*, *she* or a noun before it settles the gender. A pronoun's
+  vowel alone does not count, since the learner may not be shown it.
+- **10a, 11a, 12a:** a verb in a gap is whoever the sentence says; "Write the
+  missing form" does not repeat its person; "Your name" says "Said to a man".
+
+## Voices and accents live on the space, not on the cards (0.912)
+
+A recording's speaker was already a name kept beside it, in every form,
+line, number and time that holds one. Accents could have gone the same way.
+Instead a space keeps one small register by language (`voices` on its
+document): the accents, the people with their usual accent and the names they
+went by, and the few recordings whose accent is not their speaker's, by the
+recording's hash. Names on cards are never rewritten; they are read through
+the register wherever they are shown.
+
+What it buys: renaming a person or an accent is one write, reaches cards
+other teachers own, and can't clash with somebody editing a card. Every
+place that already carried a name (merging, exports, personal copies) needed
+no new field. What it costs: a card copied to another space arrives with its
+name and without its accent, and a rename can't be undone by editing a card.
+
+A learner's device is told only which recordings are in which accent, by the
+first sixteen letters of their hash. The learner's choice keeps the accent's
+name beside its id, so one accent written in two spaces is one choice.
+
+The silence round a voice is cut when a recording is played, beside the
+evening out of its loudness, and the stored file is untouched: it reaches
+everything recorded before, and a margin that turns out wrong is changed in
+one place. A recording a device can't decode plays whole, as made.
+
+## A recording made in a run goes live on its own (0.913)
+
+Recording forty words one after another could have saved forty cards the way
+the card screen does: into each card's unpublished changes, to be published
+after. Forty cards to publish for sound alone is the work the run was meant
+to save, and publishing them would send whatever else was waiting on each. So
+a run sends one recording and the word it is of (`record-card`), and the
+server puts it both on the card students have and in its unpublished
+changes. The word is found by what it says, not only by its place, because
+another teacher may have added a form meanwhile.
+
+The cost: a poor take is heard by students until it is made again. It is
+played back to whoever made it before the next word comes, and Back returns
+to it.
+
+A card is counted by what a student could hear: each form that is asked, each
+accepted answer, each line. Not a sentence with a blank, nor a line that is
+another card's sentence, which would be counted twice.
+
+## Recording through a link with no account (0.914)
+
+The app's first door that asks for no key and takes something in, so it is
+narrow. A link names one module and answers with its words and the names of
+the space and of whoever made it, never people, courses or progress. What
+comes in must be audio, no bigger than any recording, and match its own
+hash; a link holds at most four hundred waiting, and closes after thirty days
+unless somebody closes it before.
+
+What comes in waits under keys of its own, not among the space's recordings,
+until a teacher keeps it. Kept, it goes onto its card the way a run's does
+(`record-card`); refused, it is deleted. So nothing that reads recordings, on
+a device or on the server, could play one nobody has heard.
+
+Waiting recordings are in no backup: they are work on its way, and backing
+them up would have meant a new kind in every part of restoring. Deleting a
+space deletes them.

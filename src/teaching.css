@@ -1296,11 +1296,6 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-addfoot { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
 .at-addfoot .at-addquiet { align-self:center; }
 .at-addstart { margin-bottom:14px; }
-.at-quickrec { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.at-quickrecdot { width:10px; height:10px; border-radius:50%; background: var(--rose); animation: at-recpulse 1s ease-in-out infinite; }
-@keyframes at-recpulse { 50% { opacity:.35; } }
-.at-quickrectime { font-family: var(--ui); font-size:14px; font-weight:700; color: var(--text); font-variant-numeric: tabular-nums; }
-.at-quickrecerr { flex-basis:100%; color: var(--rose); margin:0; }
 /* The check screen: a line per card, what it has, and a rose "nothing yet". */
 .at-addchecklist { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
 .at-addcheckrow { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:start;
@@ -1475,3 +1470,38 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-improveacts > .at-reviewmark:disabled { opacity:.5; cursor:not-allowed; }
 .at-improveask { display:flex; flex-direction:column; gap:8px; padding: var(--s3); border:2px solid var(--rose); border-radius: var(--r-sm); }
 .at-improveask > ul { margin:0; padding-inline-start:18px; color: var(--muted); }
+
+/* Material's Recordings (0.912). */
+.at-accentrow { display:flex; align-items:center; gap:8px; }
+.at-accentrow > span:first-child { flex:1; min-width:0; }
+.at-accentrow > span:first-child > * { display:block; }
+.at-voicerow { padding:10px 0; border-bottom:1px solid var(--line); }
+.at-voiceword { display:flex; align-items:baseline; gap:10px; width:100%; min-height:36px; padding:0; background:none; border:0;
+  font:inherit; color:inherit; text-align:start; cursor:pointer; }
+.at-voiceword small { color: var(--muted); font-size:13px; }
+/* A run of recordings (0.913): the word fills the screen, over one button. */
+.at-runword { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:18vh;
+  padding:12px 0; text-align:center; font-size:18px; animation: at-runin .18s ease-out; }
+.at-runword bdi { font-size:52px; line-height:1.45; overflow-wrap:anywhere; }
+.at-runword.long bdi { font-size:28px; }
+.at-runword i { color: var(--text-soft); }
+@keyframes at-runin { from { opacity:0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .at-runword { animation:none; } }
+.at-runmic { display:flex; flex-direction:column; align-items:center; gap:12px; }
+/* A short phone: the button must never be under the two at the foot. */
+@media (max-height: 700px) {
+  .at-runword { min-height:0; padding:4px 0 10px; }
+  .at-runword bdi { font-size:40px; }
+  .at-runbutton { width:76px; height:76px; }
+  .at-runmic { gap:8px; }
+}
+.at-runmic p { margin:0; color: var(--text-soft); font-size:15px; }
+.at-runbutton { display:grid; place-items:center; width:92px; height:92px; border-radius:50%; border:0; cursor:pointer;
+  background: var(--jade); color: var(--onjade); }
+.at-runbutton.on { background: var(--rose); }
+/* What came back through a link (0.914). */
+.at-tohear { border-color: var(--jade); }
+.at-takerow { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+.at-takerow > button { flex:0 0 44px; height:44px; padding:0; }
+.at-takeword { flex:1; min-width:0; overflow-wrap:anywhere; }
+.at-takeword small { display:block; color: var(--muted); font-size:13px; }

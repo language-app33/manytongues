@@ -8,6 +8,160 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.914 — 30 December 2026
+
+**Somebody without an account can record words for you.**
+
+- **A module's Recordings has "Ask somebody to record".** It makes a link for
+  its missing words, or for all of them when you want another voice.
+- **Whoever opens the link says their name and records**, one word after
+  another. No account, and they see nothing but those words.
+- **You listen first.** What they sent waits at the top of Recordings: play
+  each one, keep it or not, or keep them all. Students hear nothing until
+  then. A word you didn't keep is asked for again.
+- **The link works for 30 days, or until you close it**, for anybody who has
+  it. What was sent before that stays for you to hear.
+
+## 0.913 — 30 December 2026
+
+**Record a whole module's missing words, one after another.**
+
+For teachers:
+
+- **The word fills the screen: tap to record, tap to stop.** It plays back, and
+  the next word comes by itself, so two taps a word. Tap again to redo it,
+  skip any, go back, or stop whenever you like: what you recorded is kept.
+- **Recordings now opens on what is missing**, module by module, with every
+  module's words and recordings beside it. A module's three dots go straight
+  to its own.
+- **A voice shows what it hasn't recorded yet**, so a second person can go
+  through the same words.
+- **Cards say how much of them is recorded**: "1 of 16 recorded" on a verb with
+  one form done. The Recordings filter tells all, part and none apart.
+
+A word recorded this way reaches students straight away, even while the card
+has changes you haven't published. Those changes stay unpublished.
+
+## 0.912 — 30 December 2026
+
+**Recordings know their accent, and learners can choose the one they hear.**
+
+For learners:
+
+- **"Which accent do you want to hear?"** is asked with "How you like to
+  learn", once, and only where your courses have recordings in two accents or
+  more. "No preference" is one of the answers, and Settings changes it.
+- **Your accent plays whenever the word has it.** When it doesn't, you hear
+  another, and the answer says which: "Hebron accent".
+- **"Recorded by" is gone from exercises.** It stays on a card's own page.
+- **Recordings start and end with the voice**: the silence before and after is
+  no longer played, on old recordings too.
+
+For teachers:
+
+- **Material has a new tab, Recordings.** Under Accents, write the list of
+  accents once for each language. Under Voices is everybody who recorded: tap
+  one to hear their recordings, give them their accent, or change their name
+  everywhere at once. Two spellings of one person become one the same way.
+- **"Who is speaking?" is one line that remembers the last person.** Change
+  opens the list of people, so a name is typed once.
+- **A new recording plays back when you stop**, and is kept unless you record
+  it again.
+- **Each recording has three dots**: Record again (same name, same speed),
+  change who is speaking or its accent, and Delete.
+
+Recordings without a name stay as they are.
+
+## 0.911 — 30 December 2026
+
+**"Masculine", "Said to a woman" and the like now show where you need them, and nowhere else.**
+
+Now said in the question:
+
+- **"Fill the gap" says which form it wants** when two forms fit, such as
+  "masculine" for آسف. So do gaps in conversations and texts.
+- **Whole sentences say who is speaking or spoken to**: "I'm tired today"
+  says "Said by a woman", "Are you a teacher?" says "Said to a man". This
+  needs the word that changes to be on one of your cards.
+- "Your name" on its own says "Said to a man" instead of "you (masculine)".
+
+No longer said where it told you nothing:
+
+- Nothing stands under the answer. **What form the word was is in "Learn
+  more"**, only when the English or the picture doesn't already say it. "Said
+  to a woman" after a sentence you read is there too.
+- "Dog" says "masculine", not "masculine singular". A picture says "male" or
+  "female" and no longer how many.
+- When you choose from options, the form is named only if another form of the
+  word is among them.
+- A gap says nothing when its sentence already settles it: "The girl is ____".
+- "She writes" no longer says "you (masculine)", and "Write the missing form"
+  no longer repeats the person.
+
+When you write the wrong form, the reply is now short, "You wrote the
+masculine", in sentences too. There it used to say "one letter out" and ask
+again; it now counts as a mistake straight away.
+
+For teachers: a sentence with "I" in it can be set to "By a man" or "By a
+woman", where "Said to" was.
+
+## 0.910 — 30 December 2026
+
+**Eastern Arabic numerals (١٢٣) are larger and easier to read.**
+
+- **A question that shows both kinds of numerals puts them one above the
+  other**: the Eastern Arabic numeral large, the Arabic numeral smaller
+  under it. They were side by side, with the Eastern Arabic one small. This
+  takes one more line.
+- **They are larger everywhere else in a session too**: where a question
+  shows only them, in the answer, and under "Learn more".
+- **١٠٠٠ is written with nothing in it**, as schoolbooks and prices write it.
+  From five figures up a small gap parts the thousands: ١٢ ٥٠٠. There was
+  a mark that phones drew in different places.
+- **Long Arabic numerals always have their commas**: 123,985,936. Some had
+  none. You can still type a number with or without them.
+
+## 0.909 — 29 December 2026
+
+**The phone's keyboard no longer changes the answer you type.**
+
+- **No correcting, no capitals added and no word suggestions** while you
+  type an answer, so what is marked is what you wrote, and the keyboard does
+  not give the spelling away.
+- The app can only ask. Most keyboards listen, but some may still suggest
+  or correct.
+- Boxes for writing cards keep the keyboard's help.
+
+## 0.908 — 29 December 2026
+
+**Every recording can say who is speaking, numbers and times included.**
+
+For teachers:
+
+- **Numbers and times now ask "Who is speaking?"**, like every other
+  recording, and the pencil names one you already made.
+- **Recording is the same screen everywhere.** In Add cards, "+ Recording"
+  now opens it too, so you can add a name, a slow recording or a file there.
+  That is one tap more than it was.
+- **Names already used nearby are offered to tap**: anywhere in your
+  numbers, on the same table, conversation or list of cards.
+- **Fixed: slow recordings of numbers and times were lost.** The screen
+  offered them but never kept them. Any made before this have to be
+  recorded again.
+
+For learners: a named recording of a number or a time says "Recorded by"
+and the name, and a slow one can be played.
+
+## 0.907 — 29 December 2026
+
+**One note instead of two when both say the same thing.**
+
+- **"Your name: you (masculine)" no longer sits above "Said to a man".**
+  Only "Said to a man" stays, under the question and under the answer. The
+  same goes for "Said to a woman", "Said to several people", "Said by a
+  woman" and the rest.
+- A note that adds something of its own stays, such as "past" for a verb.
+
 ## 0.906 — 29 December 2026
 
 **The questions about how you like to learn have much less to read.**

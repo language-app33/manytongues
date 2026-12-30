@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { storage, requestPersistence } from "./storage.ts";
 import { watchForUpdates } from "./updates.ts";
 import ArabicTrainer from "./ArabicTrainer.tsx";
+import { recordTokenIn } from "./sign-in-link.ts";
 import { ReachSnackbar } from "./shared.tsx";
 import "./index.css";
 import { applyRememberedTheme } from "./theme-memory.ts";
@@ -24,6 +25,9 @@ watchForUpdates();
 
 /* On a computer, Enter presses the screen's main button (0.654). */
 pressPrimaryOnEnter();
+
+const recordToken = recordTokenIn(window.location.search);
+const GuestRecording = React.lazy(() => import("./guest-recording.tsx"));
 
 /*
  * The last line of defence. A render error anywhere used to leave a blank
@@ -110,7 +114,9 @@ listenForErrors();
 createRoot(host).render(
   <React.StrictMode>
     <Recovery>
-      <ArabicTrainer />
+      {/* Somebody sent a link to record (0.914) gets that and nothing else,
+          whoever this browser is signed in as. */}
+      {recordToken ? <React.Suspense fallback={null}><GuestRecording token={recordToken} /></React.Suspense> : <ArabicTrainer />}
       {/* Can't reach the server, with Retry: one bar for every screen,
           the sign-in page included (0.636). */}
       <ReachSnackbar />

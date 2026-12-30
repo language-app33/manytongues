@@ -60,3 +60,15 @@ export function moduleFromSearch(search: string): string {
     return "";
   }
 }
+
+/*
+ * A link to record a module's words through, with no account (0.914): the
+ * site's address and a code of its own in `?record=`.
+ */
+export const recordLink = (origin: string, token: string): string => `${origin}/?record=${token}`;
+
+/** The code in an address's `?…` part, or "" when there is none. */
+export function recordTokenIn(search: string): string {
+  const t = new URLSearchParams(search || "").get("record") || "";
+  return /^[a-f0-9]{24}$/.test(t) ? t : "";
+}

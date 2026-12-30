@@ -120,11 +120,13 @@ export function readLexeme(slot: string, v: unknown): Lexeme | null {
   if (!Object.keys(forms).length) return null;
   const lat = readForms(v.lat);
   const audio = readAudio(v.audio);
+  const slowAudio = readAudio(v.slowAudio);
   return {
     slot: id,
     forms,
     ...(Object.keys(lat).length ? { lat } : null),
     ...(audio ? { audio } : null),
+    ...(slowAudio ? { slowAudio } : null),
   };
 }
 
@@ -214,6 +216,24 @@ export function readNoun(v: unknown): CountedNoun | null {
   };
 }
 
+/**
+ * A system with who is speaking on its recordings: a name only for a
+ * recording it holds, trimmed, at most forty characters, an empty one
+ * dropped — the rule a card's names are kept by (voiceMap on the server).
+ * Absent rather than empty where there is none.
+ */
+export function withVoices<T extends NumberSystem | TimeSystem>(sys: T, raw: unknown): T {
+  const { voices: _was, ...rest } = sys;
+  const out: Record<string, string> = {};
+  if (isObj(raw)) {
+    for (const h of clipsOfSystem(sys)) {
+      const name = capped(raw[h], 40).trim();
+      if (name) out[h] = name;
+    }
+  }
+  return (Object.keys(out).length ? { ...rest, voices: out } : rest) as T;
+}
+
 /* ---- the two documents ---- */
 
 const readPolicy = (v: unknown): AudioPolicy => (v === "components" ? "components" : "components");
@@ -246,7 +266,7 @@ export function readNumberSystem(v: unknown): NumberSystem | null {
   const id = capped(v.id, 64);
   const languageId = capped(v.languageId, 32) as LangId;
   if (!languageId) return null;
-  return {
+  return withVoices<NumberSystem>({
     id,
     owner: capped(v.owner, 64),
     languageId,
@@ -266,7 +286,7 @@ export function readNumberSystem(v: unknown): NumberSystem | null {
     rev: num(v.rev, 0),
     created: millis(v.created),
     updated: millis(v.updated),
-  };
+  }, v.voices);
 }
 
 const readMinuteExpr = (v: unknown): MinuteExpr | null => {
@@ -348,7 +368,7 @@ export function readTimeSystem(v: unknown): TimeSystem | null {
   const languageId = capped(v.languageId, 32) as LangId;
   if (!languageId) return null;
   const curated = readCurated(v.curatedAudio, (k) => TIME_KEY.test(k));
-  return {
+  return withVoices<TimeSystem>({
     id,
     owner: capped(v.owner, 64),
     languageId,
@@ -365,7 +385,7 @@ export function readTimeSystem(v: unknown): TimeSystem | null {
     rev: num(v.rev, 0),
     created: millis(v.created),
     updated: millis(v.updated),
-  };
+  }, v.voices);
 }
 
 /* ---- starting points ---- */
@@ -429,6 +449,7 @@ export function clipsOfSystem(sys: NumberSystem | TimeSystem | null | undefined)
   if (!sys) return out;
   for (const lex of Object.values(sys.lexemes || {})) {
     for (const list of Object.values(lex.audio || {})) for (const id of list || []) out.push(id);
+    for (const list of Object.values(lex.slowAudio || {})) for (const id of list || []) out.push(id);
   }
   for (const over of Object.values(sys.overrides || {})) for (const id of over.audio || []) out.push(id);
   for (const list of Object.values(sys.curatedAudio || {})) for (const id of list || []) out.push(id);

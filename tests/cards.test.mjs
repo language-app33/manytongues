@@ -135,6 +135,8 @@ test("filtering by recordings and by forms, together", () => {
   assert.deepEqual(ids({}), ["plain", "heard", "many", "heard-many"]);
   assert.deepEqual(ids({ audio: "with" }), ["heard", "heard-many"]);
   assert.deepEqual(ids({ audio: "without" }), ["plain", "many"]);
+  const partly = card({ id: "partly", forms: [{ ar: "a", clips: ["x"] }, { ar: "b" }] });
+  assert.deepEqual(["with", "some", "without"].filter((audio) => filterCards([partly], { audio }).length), ["some"], "one form of two is part of it");
   assert.deepEqual(ids({ forms: "one" }), ["plain", "heard"]);
   assert.deepEqual(ids({ forms: "several" }), ["many", "heard-many"]);
   /* The two narrow together rather than either winning. */
@@ -986,13 +988,21 @@ test("and so does one with another form of the same card among the tiles", () =>
   const one = form({ id: "b", ar: "كتاب", en: "book", number: "singular" });
   const many = form({ id: "b-f0", ar: "كتب", en: "books", number: "plural" });
   const other = form({ id: "x", ar: "باب", en: "door" });
-  /* Their meanings differ, so the prompt settles it on paper — but the
-     pair standing side by side is what invites the mistake, and the tag is
-     what turns "which of these?" into a question with one answer. */
+  /* Their meanings differ, so "book" has already said it is one: naming it
+     would say so twice (0.911, the owner's rule). */
   assert.equal(
     formIsAmbiguous({ unit: one, kin: [many], shown: [other, many], promptField: "en" }),
-    true
+    false
   );
+  /* Unless the card holds the word for a kind, "lemon" and "lemons", or
+     the prompt is not the English at all. */
+  assert.equal(formIsAmbiguous({ unit: one, kin: [many], shown: [many], promptField: "en", ofKind: true }), true);
+  assert.equal(formIsAmbiguous({ unit: one, kin: [many], shown: [many], promptField: "desc" }), true);
+  /* Chosen from what is shown, a form reading the same counts only where it
+     is among them (the owner's 8a). */
+  const fem = { ...one, id: "b-f1", ar: "كتابة", gender: "feminine" };
+  assert.equal(formIsAmbiguous({ unit: one, kin: [fem], shown: [other], promptField: "en", picks: true }), false);
+  assert.equal(formIsAmbiguous({ unit: one, kin: [fem], shown: [other, fem], promptField: "en", picks: true }), true);
   /* Somebody else's word beside it is just a wrong answer. */
   assert.equal(
     formIsAmbiguous({ unit: one, kin: [many], shown: [other], promptField: "en" }),
