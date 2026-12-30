@@ -158,6 +158,15 @@ test("the verb behind its person in the table goes small: 'I like', not 'I Like'
   assert.equal(meaningWithWho("", persons[0], persons), "I");
 });
 
+test("a teacher's own 'You do' says which you, so two rows never read the same (0.915)", () => {
+  const persons = [{ id: "i", label: "I" }, { id: "you-m", label: "you (m)" }, { id: "you-f", label: "you (f)" }, { id: "he", label: "he" }];
+  assert.equal(meaningWithWho("You do", persons[1], persons), "you (m) do");
+  assert.equal(meaningWithWho("You do", persons[2], persons), "you (f) do");
+  assert.equal(meaningWithWho("You (f) do", persons[2], persons), "You (f) do", "already said: as written");
+  assert.equal(meaningWithWho("She does", persons[2], persons), "She does", "somebody else: as written");
+  assert.equal(meaningWithWho("You do\u001F\nYou make", persons[2], persons), "you (f) do · make");
+});
+
 test("a form that means two things says its person once", () => {
   const persons = [{ id: "i", label: "I" }, { id: "she", label: "she" }];
   assert.equal(meaningWithWho("like\u001F\nlove", persons[0], persons), "I like · love");
