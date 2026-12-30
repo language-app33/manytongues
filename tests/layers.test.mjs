@@ -964,3 +964,15 @@ test("a teacher's card tile leads with the meaning and says its status quietly (
   assert.doesNotMatch(spaces, /className="at-statusbadge">\{statusWords\(/,
     "a tile still draws its status as the outlined label");
 });
+
+test("a rule for a card being read says it is one", () => {
+  /* `.reading` is on a card's screen while it is read. The verb exercise's
+     tiles were once named the same, and their play button's press, spread
+     over its tile, reached over that whole screen: any tap, the back arrow
+     among them, played a recording (0.921). */
+  const loose = [...css.matchAll(/([^{}]+)\{/g)]
+    .flatMap(([, selectors]) => selectors.split(",").map((x) => x.trim()))
+    .filter((s) => /\.reading(?![\w-])/.test(s) && !/\.at-screen[\w.-]*\.reading|\.cardform\.reading/.test(s));
+  assert.deepEqual(loose, []);
+  assert.match(rule(".at-vreading > .at-vtarget"), /position:\s*relative/, "nothing holds the press inside its tile");
+});

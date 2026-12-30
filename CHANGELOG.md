@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.921 — 30 December 2026
+## 0.922 — 30 December 2026
 
 **A teacher's card lists can be filtered by images.**
 
@@ -16,6 +16,15 @@ and moves once per batch of work you would notice, not once per commit.
   or **Without**. It is in every card list that has a Filter button: the
   Cards tab, a module's cards, and the list for adding cards to a module.
 - A card counts as having images when any of its forms has one.
+
+## 0.921 — 30 December 2026
+
+**Tapping around a card no longer plays its recording.**
+
+- On a card's page, a tap almost anywhere, even on the back arrow, could play
+  one of its recordings instead of doing what was tapped. It showed on cards
+  with recordings, most of all those with several forms, and so right after
+  saving an edit. Now only the play buttons play. It had been so since 0.917.
 
 ## 0.920 — 30 December 2026
 

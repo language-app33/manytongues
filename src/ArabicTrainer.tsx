@@ -12557,7 +12557,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
         const heard = answerRecs(audibleOf(form));
         return (
-          <li key={form.id} className={`at-vrow at-vpair${reading ? " reading" : ""}`}>
+          <li key={form.id} className={`at-vrow at-vpair${reading ? " at-vreading" : ""}`}>
             <span className={`at-vside${asked && !marking ? " waiting" : ""}`}>
               <span className="at-vperson" data-el="verb-row-english">
                 {asMeaning(meaningWithWho(form.en, person, persons))}
