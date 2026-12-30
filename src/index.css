@@ -3779,8 +3779,9 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    says; both are laid out from the start and unseen until they are wanted.
    The right side is as wide as its words, up to half, and the buttons have
    the rest: where that is narrow, "Read it right" takes two lines inside
-   its own height. */
-.at-vrow.at-vpair.reading { grid-template-columns: minmax(0, 1fr) fit-content(50%); }
+   its own height. A name of its own: a card being read is `.reading` too,
+   and there the press below reached over the whole screen (0.921). */
+.at-vrow.at-vpair.at-vreading { grid-template-columns: minmax(0, 1fr) fit-content(50%); }
 .at-vside { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
 .at-vside > .at-vperson { line-height:1.25; transition: transform 140ms ease-out; }
 .at-vreadmark { display:flex; gap:6px; max-width:100%; }
@@ -3796,28 +3797,28 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vside.waiting > .at-vreadmark { visibility:hidden; }
 .at-vside.waiting > .at-vperson { transform: translateY(20.5px); }
 @media (prefers-reduced-motion: reduce) { .at-vside > .at-vperson { transition:none; } }
-.reading > .at-vtarget { position:relative; }
-.reading .at-vsaid { display:grid; justify-items:end; align-items:center; }
-.reading .at-vsaid > * { grid-area: 1 / 1; }
-.reading .at-vheard.waiting { visibility:hidden; }
-.reading .at-vlat { line-height:20px; text-align:end; }
-.reading .at-vsaid > .at-vlat { padding:2px 0; }
-.reading .at-vhidden { line-height:20px; padding:1px 8px; }
-.reading .at-playrow.compact .at-playbig { height:39px; margin-top:0 !important; }
-.reading .at-playrow.compact:has(> .said) { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
-.reading .at-playrow.compact .at-playbig.said { height:auto; min-height:24px; flex:0 1 auto; padding:1px 8px;
+.at-vreading > .at-vtarget { position:relative; }
+.at-vreading .at-vsaid { display:grid; justify-items:end; align-items:center; }
+.at-vreading .at-vsaid > * { grid-area: 1 / 1; }
+.at-vreading .at-vheard.waiting { visibility:hidden; }
+.at-vreading .at-vlat { line-height:20px; text-align:end; }
+.at-vreading .at-vsaid > .at-vlat { padding:2px 0; }
+.at-vreading .at-vhidden { line-height:20px; padding:1px 8px; }
+.at-vreading .at-playrow.compact .at-playbig { height:39px; margin-top:0 !important; }
+.at-vreading .at-playrow.compact:has(> .said) { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
+.at-vreading .at-playrow.compact .at-playbig.said { height:auto; min-height:24px; flex:0 1 auto; padding:1px 8px;
   border-radius: var(--r-sm); font-size:16px; font-weight:400; white-space:normal; color: var(--text-soft); }
-.reading .at-playbig.said .at-ic { width:14px; height:14px; }
-.reading .at-playbig.said.gone { background:transparent; border-style:dashed; }
-.reading .at-playbig.said.gone .dot { color: var(--muted); opacity:.5; }
-.reading .at-playbig.said ~ .at-playbig { height:24px; padding:0 8px; border-radius: var(--r-sm); }
-.reading .at-playbig.said ~ .at-playbig .at-ic { width:14px; height:14px; }
+.at-vreading .at-playbig.said .at-ic { width:14px; height:14px; }
+.at-vreading .at-playbig.said.gone { background:transparent; border-style:dashed; }
+.at-vreading .at-playbig.said.gone .dot { color: var(--muted); opacity:.5; }
+.at-vreading .at-playbig.said ~ .at-playbig { height:24px; padding:0 8px; border-radius: var(--r-sm); }
+.at-vreading .at-playbig.said ~ .at-playbig .at-ic { width:14px; height:14px; }
 /* A small button, so the word above it plays it too: its press reaches
    over the whole right side, under the other takes and under a word that
    shows its marks on a tap (which plays it as well, see VerbTable). */
-.reading .at-playbig:first-child::after { content:""; position:absolute; inset:0; }
-.reading .at-playbig ~ .at-playbig { position:relative; z-index:1; }
-.reading .at-bareword { position:relative; z-index:1; }
+.at-vreading .at-playbig:first-child::after { content:""; position:absolute; inset:0; }
+.at-vreading .at-playbig ~ .at-playbig { position:relative; z-index:1; }
+.at-vreading .at-bareword { position:relative; z-index:1; }
 /* On a table come back for the forms misread: the rest, read right the
    first time, shown and not asked (0.806). */
 .at-vreadbefore { font-size: var(--fs-sm); color: var(--text-soft); }

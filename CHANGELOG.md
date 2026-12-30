@@ -8,6 +8,15 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.921 — 30 December 2026
+
+**Tapping around a card no longer plays its recording.**
+
+- On a card's page, a tap almost anywhere, even on the back arrow, could play
+  one of its recordings instead of doing what was tapped. It showed on cards
+  with recordings, most of all those with several forms, and so right after
+  saving an edit. Now only the play buttons play. It had been so since 0.917.
+
 ## 0.919 — 30 December 2026
 
 **Matching recordings to numbers gets its five recordings more often.**
