@@ -675,10 +675,10 @@ test("a level with nothing on it is passed straight through", () => {
      the reading and the grid are what open the writing. */
   assert.deepEqual(openTypes(["match", "ar2en", "en2ar"], (t) => ({ match: done, ar2en: done })[t]),
     ["ar2en", "match", "en2ar"]);
-  /* Every exercise on a level has to be there, not just one — and the
-     grid stands above reading the word alone. */
+  /* Two right answers on a level finish it, in any of its exercises: one
+     never answered does not hold it (0.924). */
   assert.deepEqual(openTypes(["match", "rec2en", "ar2en", "en2ar"], (t) => ({ match: done, ar2en: done, rec2en: freshState() })[t]),
-    ["rec2en", "ar2en"]);
+    ["rec2en", "ar2en", "match", "en2ar"]);
   assert.deepEqual(openTypes([], () => undefined), [], "nothing supported, nothing open");
   /* Level by level, and within a level in the order the caller gave: the
      ladder decides what is open, and the list's own order does not. */
@@ -994,27 +994,16 @@ test("a card is on one level, and every level below it is done", () => {
      carrying one by some accident of history changes nothing. */
   const oddly = at({ ar2en: sure({ passes: 2 }), match: done, tr2ar: done, en2ar: done });
   assert.equal(must(standing(oddly), "a standing").status, "cleared");
-  /* And how many top questions the passes are made on — one here — so a
-     card with several can say "on each of 3 questions" (0.598). */
-  assert.equal(must(standing(all), "a standing").questions, 1);
 });
 
-test("a card with several top questions counts them, and its passes are the fewest", () => {
-  /* Written from the meaning and from the picture: two top questions,
-     each making its own passes. The card reports the weaker, and says how
-     many there are, because "2 reviews to go" is two on each of them. */
+test("a card with several top questions makes its later days on any of them", () => {
   const done = sure();
-  const two = ["ar2en", "match", "tr2ar", "en2ar", "img2ar"];
   const rows = standings(
     climber({ ar2en: done, match: done, tr2ar: done, en2ar: sure({ passes: 1 }), img2ar: done }),
-    () => two,
+    () => ["ar2en", "match", "tr2ar", "en2ar", "img2ar"],
   );
-  const top = must(standing(rows), "a standing");
-  assert.equal(top.status, "cleared");
-  assert.equal(top.passes, 0, "the fewest");
-  assert.equal(top.questions, 2);
-  /* Lower rows carry neither. */
-  assert.deepEqual(rows.slice(0, -1).map((r) => r.questions), [0, 0, 0]);
+  assert.equal(must(standing(rows), "a standing").status, "cleared");
+  assert.equal(must(standing(rows), "a standing").passes, 1);
 });
 
 test("a level a card has no material for is not one of its levels", () => {
@@ -1069,7 +1058,7 @@ test("one miss does not shut the levels above, and a second does", () => {
   assert.deepEqual(ladder(done), ["done", "done", "done", "learning"], "nothing missed");
   assert.deepEqual(ladder(slipped(8)), ["done", "done", "done", "learning"],
     "one miss changes nothing about the ladder");
-  assert.deepEqual(ladder(slippedTwice(8)), ["learning", "paused", "paused", "paused"],
+  assert.deepEqual(ladder(slippedTwice(8)), ["learning", "none", "none", "none"],
     "a second miss on the same question shuts them");
 });
 
@@ -1104,55 +1093,12 @@ test("the grace is one slip, and the gap has nothing to do with it", () => {
   }
 });
 
-test("missing a question below twice pauses the levels above rather than losing them", () => {
+test("the count on a level is the right answers it has, of those it needs", () => {
   const done = sure();
-  /* Three levels up, the writing met once — then the reading is
-     forgotten, twice running. The levels above shut, and what was done
-     there is still done: nothing is lost, it is waiting. */
-  const rows = standings(
-    climber({
-      ar2en: slippedTwice(8),
-      match: done,
-      tr2ar: done,
-      en2ar: state({ phase: "learning", step: 1 }),
-    }),
-    rungs,
-  );
-  assert.deepEqual(rows.map((r) => r.status), ["learning", "paused", "paused", "paused"]);
-  /* The card is shown at the level it had reached, not at the rung it has
-     been dropped to: "level 4, paused" is the sentence that explains where
-     the writing went. */
-  assert.equal(must(standing(rows), "a standing").level, 4);
-  assert.equal(must(standing(rows), "a standing").status, "paused");
-  /* A level shut but never answered is simply not started, not paused —
-     there is nothing there to be waiting. */
-  const early = standings(climber({ ar2en: state({ phase: "learning", step: 1 }) }), rungs);
-  assert.deepEqual(early.map((r) => r.status), ["learning", "none", "none", "none"]);
-});
-
-test("the count on a level is what has to hold for the next one to open", () => {
-  const done = sure();
-  const at = (/** @type {Record<string, ExerciseState>} */ s) => standings(climber(s), rungs);
-  /* Counted over the level and everything under it, because that is what
-     openTypes asks. So the count reaching its total and the level being
-     done are the same fact, and cannot drift apart — with the top row the
-     one exception, where the count is full and the card reads as cleared
-     until its passes are made. */
-  /** @type {Record<string, ExerciseState>[]} */
-  const tables = [{}, { ar2en: done }, { ar2en: done, match: done }, { ar2en: done, match: done, tr2ar: done }];
-  for (const table of tables) {
-    for (const row of at(table)) {
-      assert.equal(row.done === row.of, row.status === "done",
-        `level ${row.level}: ${row.done} of ${row.of} but ${row.status}`);
-    }
-  }
-  assert.deepEqual(at({}).map((r) => `${r.done}/${r.of}`), ["0/1", "0/2", "0/3", "0/4"]);
-  assert.deepEqual(at({ ar2en: done }).map((r) => `${r.done}/${r.of}`), ["1/1", "1/2", "1/3", "1/4"]);
-  /* One rule for every level now, so the count only ever goes up: nothing
-     below can be put back to nothing by reaching a stricter rung, because
-     there is no stricter rung. */
-  assert.deepEqual(at({ ar2en: done, match: done }).map((r) => `${r.done}/${r.of}`),
-    ["1/1", "2/2", "2/3", "2/4"]);
+  const at = (/** @type {Record<string, ExerciseState>} */ s) => standings(climber(s), rungs).map((r) => `${r.done}/${r.of}`);
+  assert.deepEqual(at({}), ["0/2", "0/2", "0/2", "0/2"]);
+  assert.deepEqual(at({ ar2en: once() }), ["1/2", "0/2", "0/2", "0/2"]);
+  assert.deepEqual(at({ ar2en: done, match: once() }), ["2/2", "1/2", "0/2", "0/2"]);
 });
 
 test("a level is done exactly when the scheduler opens the one above it", () => {
@@ -1190,12 +1136,12 @@ test("a level is done exactly when the scheduler opens the one above it", () => 
 test("a family is only as far up the ladder as its weakest form", () => {
   const grown = { ar2en: sure(), match: sure(), tr2ar: sure(), en2ar: kept() };
   assert.equal(must(standing(standings(card({ s: grown }), rungs)), "a standing").status, "done");
-  /* And the passes are the weakest form's too, so one plural still making
-     them holds the card at cleared however finished its own word is. */
+  /* And the later days are the card's, made on whichever form comes round
+     (0.924). */
   const lagging = card({ s: grown, subs: [card({ id: "a-f1", s: { ...grown, en2ar: sure({ passes: 1 }) } })] });
   const behind = must(standing(standings(lagging, rungs)), "a standing");
-  assert.equal(behind.status, "cleared");
-  assert.equal(behind.passes, 1);
+  assert.equal(behind.status, "done");
+  assert.equal(behind.passes, 2);
   /* One plural nobody has met holds the whole card on the bottom level,
      exactly as it holds the card out of the session's higher levels. */
   const withSub = card({ s: grown, subs: [card({ id: "a-f0", s: {} })] });
@@ -1331,14 +1277,15 @@ test("at the top there is nothing to open, so the whole ladder is lifted", () =>
   assert.equal(learnt(LADDER, (k) => out[k]), false);
 });
 
-test("a key already solid is left alone, and the schedule it had is kept", () => {
+test("a level already done is left alone, and the schedule a question had is kept", () => {
   const had = {
-    ar2pick: sure({ interval: 12 }),
+    ar2pick: { ...once(), interval: 12 },
     ar2en: state({ phase: "learning", interval: 0 }),
-    rec2en: state({ phase: "relearning", interval: 3, hist: [1, 0] }),
+    rec2en: state({ phase: "relearning", interval: 3, hist: [0] }),
   };
   const out = liftLevel(LADDER, stateIn(had), "ar2en", still);
-  assert.equal("ar2pick" in out, false, "already solid: not written at all");
+  assert.equal(out.ar2pick.interval, 12, "the gap it had");
+  assert.deepEqual(liftLevel(LADDER, stateIn({ ar2pick: sure() }), "ar2en", still), {}, "already done: nothing written");
   assert.equal(out.ar2en.phase, "review");
   assert.equal(out.rec2en.phase, "review",
     "a key not in review is put there, so the question is not dealt again straight away");
@@ -1357,7 +1304,7 @@ test("a key already solid is left alone, and the schedule it had is kept", () =>
 test("too easy at the top counts as one review, and a second makes the form learnt", () => {
   /* Every key solid, no passes yet: a cleared form, its top review not due. */
   const had = Object.fromEntries(LADDER.map((k) => [k, sure({ due: T + 5 * DAY, passes: 0 })]));
-  const out = liftPass(LADDER, stateIn(had), still);
+  const out = liftPass(LADDER, stateIn(had), 1, still);
   assert.deepEqual(Object.keys(out).sort(), ["ctx2ar", "en2ar", "rec2ctx"], "the top level and nothing else");
   for (const s of Object.values(out)) assert.equal(s.passes, 1);
   const after = (/** @type {string} */ k) => out[k] || had[k];
@@ -1369,22 +1316,21 @@ test("too easy at the top counts as one review, and a second makes the form lear
   assert.equal(out.en2ar.due, T + 5 * DAY);
   assert.equal(out.en2ar.interval, had.en2ar.interval);
 
-  /* The second time, learnt — and never more than the two. */
-  const twice = liftPass(LADDER, (k) => out[k] || had[k], still);
+  /* The second time, on a later day, learnt. */
+  const twice = liftPass(LADDER, (k) => out[k] || had[k], 2, still);
   assert.equal(learnt(LADDER, (k) => twice[k] || out[k] || had[k]), true);
-  const thrice = liftPass(LADDER, (k) => twice[k] || out[k] || had[k], still);
-  assert.equal(thrice.en2ar.passes, PASSES_TO_LEARN);
+  assert.equal(twice.en2ar.passes, PASSES_TO_LEARN);
 });
 
 test("too easy on a top review that had come round moves the date on, so it is not dealt again tomorrow", () => {
   const had = Object.fromEntries(LADDER.map((k) => [k, sure({ interval: 6, due: T - DAY, passes: 0 })]));
-  const out = liftPass(LADDER, stateIn(had), still);
+  const out = liftPass(LADDER, stateIn(had), 1, still);
   assert.equal(out.en2ar.passes, 1);
   assert.ok(out.en2ar.due > T + DAY, "rescheduled as an easy answer, not left due");
   assert.ok(out.en2ar.interval > 6, "and the gap grew");
   /* A top key not yet in review — a card lifted straight to the top — is
      put there at a day, as liftLevel puts the keys below. */
-  const fresh = liftPass(LADDER, stateIn({}), still);
+  const fresh = liftPass(LADDER, stateIn({}), 1, still);
   assert.equal(fresh.en2ar.phase, "review");
   assert.equal(fresh.en2ar.passes, 1);
   assert.ok(fresh.en2ar.due >= T + DAY);

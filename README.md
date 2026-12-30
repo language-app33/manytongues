@@ -12,11 +12,17 @@ version for students until the changes are published too. Progress
 is tracked per exercise type, not per card, so knowing a word when you read
 it and knowing it when you hear it are scheduled separately.
 
-Three rules shape what a session asks, all of them in `src/scheduler.ts`:
+**The rules of progress — how a card moves up, moves back and is learnt —
+are in one file, `src/progress-rules.ts`, and nowhere else.** The file opens
+with the fourteen of them in plain words, and `tests/progress-rules.test.mjs`
+holds each one: it fails if other work changes a rule. Do not change either
+unless the owner has asked for that rule to change.
+
+Three rules shape what a session asks:
 
 - **A card is recognised before it is produced.** Every exercise type stands
-  on a level, and a form is asked the next level only once every exercise
-  it supports on the levels below has reached that level's bar:
+  on a level, and a card is asked the next level only once it has finished
+  the one below:
 
   | level | what it asks | exercises |
   |---|---|---|
@@ -25,46 +31,44 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   | 3 | write it from a cue | change a verb's person · {translit} → script · listen → script · listen → tone · choose the reply · put a scene in order |
   | 4 | write it from its meaning | English → script · fill the gap · phrase heard → script · type a scene's missing word |
 
-  **A level is done on four right answers across it** (since 0.833),
-  answered on any of its exercises, with every exercise right at least
-  once; a level of only one exercise asks two. One miss is forgiven; two
-  wrong running on the level start the count again, and shut the levels
-  above until it is recovered. The count is one tally per level, kept on
-  every exercise record of it (`lv`): `stepTally`, `rightsFor` and
-  `LEVEL_RIGHTS` in the scheduler, moved by `withTally` on every answer
-  `gradeInto` marks, and read through `solid`, so every reader of the
-  ladder sees it. A record from before keeps the old rule — two right
-  running on every exercise — until its level is next answered, when the
-  tally is seeded from its answers. A whole ladder can still be climbed in
-  one sitting, and a level a card has no material for is passed straight
-  through. Each exercise declares its own level in `src/languages.ts`;
-  `openTypes` in the scheduler reads them.
+  **Two right answers finish a level, in any of its exercises** (since
+  0.924; it was four, with every exercise right once). Where a card has
+  several forms — a plural, a feminine, the lines of a conversation, the
+  persons of a verb's tense — each form is right once on the level, two at
+  the least in all, and the card climbs as one: a form that is done waits
+  for the others (`formsWaiting`). One wrong answer changes nothing; two in
+  a row on the level the card is on move it back one level, or start the
+  count again on the first. A small spelling slip is neither right nor
+  wrong. The count is one tally per form and level, kept on every exercise
+  record of it (`lv`), and the level is read as a whole (`levelDone`), so
+  an exercise never asked, or one added later, holds nothing back. A record
+  from before counts were kept is read off its last answers. A whole ladder
+  can be climbed in one sitting, and a level a card has no material for is
+  passed straight through. Each exercise declares its own level in
+  `src/languages.ts`.
 
   **Clearing a card is bought with effort; keeping it is bought with
   time.** They used to be one thing. Every level waited on an interval — a
   day below, four days before the writing — so the ladder could only be
   climbed at the speed a calendar allows, eight days was the floor for
   anybody, and an evening's work bought nothing. The gap has not gone; it
-  is asked *after* the climb instead, where it means the most. A form that
-  has been up every level it has is **cleared**; it is **learnt** once every
-  exercise on the top of its own ladder has been answered right twice
-  more, each time on a question that came round of its own accord.
-  `cleared`, `passesMade` and `learnt` in the scheduler, counted in
-  `markedState` and gated on `cameRound` — the same line that already
-  stops an early answer growing a gap, which is why no amount of practice
-  in one evening can make a pass. Two passes: `PASSES_TO_LEARN`. And the
-  passes keep the ladder's own forgiveness: one miss leaves them where they
-  are, and two running put them back to nought (`missedTwice`). Until 0.368
-  one miss did, so practice that could never make a pass could always take
-  one, and a small set drilled many times a day lost its passes faster than
-  the calendar gave them back.
+  is asked *after* the climb instead, where it means the most. A card that
+  has been up every level it has is **cleared**; it is **learnt** once it
+  has been right on two later days (`DAYS_TO_LEARN`), each time on a review
+  that had come round, on whichever of its top questions and whichever of
+  its forms. A day counts once, and practice before a review is due counts
+  towards levels and never towards the days (`countsAsDay`, gated on
+  `cameRound`). Two wrong in a row take the days back with the level.
+
+  **While a card climbs its questions do not wait for the calendar**
+  (`dueWhile`), and the first review comes a day after the last level is
+  finished, whatever gap a question had built up on the way (`setReviews`).
+  Before 0.924 a tense waiting on one person had its gap grow to months, so
+  the two later days never came.
 
   The top of a form's ladder is the form's own, read with `topLevelOf`
   rather than from `TOP_LEVEL`, so a conversation that tops out at putting
-  a scene in order makes its passes there. Counting them at the top alone
-  is what keeps the badge off the deal of the cards — a session hands a
-  card two of its eight questions, so waiting on all of them would land
-  "learnt" whenever the last straggler happened to come up.
+  a scene in order makes its days there.
 
   **How long the gaps are.** One question — normally the card's top one,
   writing the word from its meaning — answered right every time, and each
@@ -95,16 +99,15 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     the date, and it makes no pass.
   - *Answering late* is worth what answering on time is; the next gap
     grows from the one asked for, not the one waited.
-  - *A near miss*, or being told the answer, still adds at least a day,
-    but lowers the ease, so every gap after grows more slowly.
+  - *A small spelling slip* leaves a review as it was: the question comes
+    back in the same session, and that answer is the one that counts. A
+    nearer miss of another kind, or being told the answer, still adds at
+    least a day, but lowers the ease, so every gap after grows more slowly.
   - *A miss* halves the gap and asks again in 10 minutes, and every 10
     minutes after until it is right, when the halved gap stands; it lowers
     the ease too. (On a question not yet past its first 10 minutes, a miss
-    asks again in 1 minute.) Two running on the top question take the
-    passes back to nought.
-  - *A card already in review* when it cleared — an old card, or one
-    lifted with "too easy" — keeps the gap it had, so its two passes can
-    be further apart than the table's.
+    asks again in 1 minute.) Two in a row take the card back
+    a level, and its passes to nought.
 
   `tests/gaps-readme.test.mjs` replays the table against the scheduler at
   both ends of the 5%, so it fails if one changes without the other.
@@ -122,8 +125,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   (since 0.453; the owner's rule). The whole of it:
 
   - *Who.* Any form that has passed every level below its own top —
-    Learnt, Cleared, or back on its top level after missing a top question
-    twice running. A form still below its top is asked as before.
+    Learnt, Cleared, or working on its top level. A form still below its top is asked as before.
   - *What.* Only its top-level questions: writing the word from its
     meaning, from its picture, into its phrase, from its phrase heard,
     and one per accepted spelling — whichever the card has.
@@ -133,10 +135,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     forms per card), as for any form; the rest wait for the next session.
     If none is due but the card is dealt anyway — marked high priority, a
     practice — it is asked its top questions regardless.
-  - *A slip.* A top question missed twice running takes the card off
-    Learnt and keeps it on its top level until that question is right
-    again. The easier questions do not come back; the one thing below the
-    top that can be missed is a review by ear, below.
+  - *Two wrong in a row* on its top level take the card back one level
+    (0.924), like any other card.
   - *By ear.* Once Learnt, every third review is *Listen → English* in
     the writing question's place (since 0.878), where the card has a
     recording and its courses ask in English. Right, the writing question
@@ -145,7 +145,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     and the matching grid: such a card is not used as an extra tile in
     another word's grid, since every tile there is marked.
   - *Unchanged.* What a card shows, the progress figures, how Learnt is
-    earned (two passes on every top question), and the review date kept
+    earned (two later days, on any top question), and the review date kept
     per question rather than per card — so a slip on one question brings
     back that question alone.
   - *Costs, accepted.* Get started, which asks recognition only,
@@ -196,15 +196,13 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   that has one, closed until it is asked for. Two questions ask for the
   word in the script and offer its transliteration: *English → script* and
   *fill the gap*. On those the nudge is the answer said another way, so an
-  answer written with it up is marked as a near miss: `hintTells` in
+  answer written with it up is marked as wrong: `hintTells` in
   `src/languages.ts`.
 
   **The same ladder is what a learner is shown.** `standings` in the
   scheduler reads a card as one row per level it has material on, each
-  *not started*, *learning*, *cleared*, *done* or *paused* — paused being
-  a level that had opened and has been shut again by a question further
-  down being missed twice running, which is the one thing about the ladder
-  nobody could otherwise make sense of. A
+  *not started*, *learning*, *cleared* or *done*, with how many right
+  answers it has of those it needs ("Level 2 · 1 of 2 right"). A
   level is *done* exactly when `openTypes` opens the one above it, so the
   screen and the scheduler cannot come to disagree; a test walks every
   combination to hold them together. The top row is the one exception,
@@ -222,7 +220,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   says what *moved*: `movedTo` in the scheduler judges one card across one
   answer, from the same standing every screen reads, and reports it as up
   a level, cleared or learnt — never as slipping, which is the card's own
-  screen's to say, as *paused*. `movesAmong` runs it over the cards an
+  screen's to say. `movesAmong` runs it over the cards an
   answer marked, which is the only moment both the before and the after
   exist; afterwards nothing on a card records the day it moved. It feeds
   two things at once: the screen at the end of a session, which lists them
@@ -332,7 +330,7 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   its ladder (`readsBare` in the scheduler); a sentence never has them.
   A learner taps a bare word to have its marks back for that question, or
   presses "Show the harakat" over options. That is free until the word is
-  Cleared, and says so; after that the question counts as a near miss
+  Cleared, and says so; after that the question counts as wrong
   (since 0.879). A line saying a word can be tapped is under a bare prompt
   in the learner's first three sessions with one. The answer screen puts a word's marks back. Display only: the
   stored card, the marking and the typing are unchanged. One exception:
@@ -437,9 +435,9 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
   its own: how far it has got, every card in it by where it stands, and two
   dates — at the learner's own pace, which it names in sittings, and the
   earliest possible, with the practice a day that takes. `workloadOf`
-  counts what the cards still need off where they stand: per question on a
-  card's ladder, the right answers still owed to have it right twice
-  running, plus the passes still to make at the top. Sessions are those
+  counts what the cards still need off where they stand: the right answers
+  each level still asks, over all a card's forms, plus the later days still
+  to make (`answersLeft`). Sessions are those
   questions over the length of a session times `PROGRESS_SHARE`, the part
   of a session that moves cards forward. The earliest is a calendar floor
   — `LEARN_DAYS` for a card not yet learnt, the wait for its passes for a
@@ -561,8 +559,8 @@ Three rules shape what a session asks, all of them in `src/scheduler.ts`:
     whoever has been asked it least, split by a seed that moves on a right
     answer (`drawPerson`). The person rides on the question (`person`), so
     a miss put back at the end of the session asks the same person again;
-  * **how far up the tense may go** — a level opens on two right answers
-    running, as everywhere, and once every person who can be asked
+  * **how far up the tense may go** — a level is finished by two right
+    answers, as everywhere, and once every person who can be asked
     something there has been answered right on it at least once (`capOf`,
     in the same map that holds a number part below its weakest word). Two
     persons spelt the same are one word, so a right answer on either

@@ -306,7 +306,6 @@ import {
   recentDays,
   freshState,
   hasLevelAbove,
-  learnt,
   liftLevel,
   liftPass,
   topLevelOf,
@@ -317,7 +316,6 @@ import {
   maturity,
   missedTwice,
   openTypes as openTypesOf,
-  passesMade,
   reachedLevel,
   solid,
   typicalDay,
@@ -468,7 +466,7 @@ import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf a
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
 import type { SkillCaps } from "./skills.ts";
-import { capOf, coveredAt, drawPerson, heldByTense, isTenseForm, needsTableAgain, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, withoutGotTable, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
+import { capOf, partsOn, coveredAt, drawPerson, heldByTense, isTenseForm, needsTableAgain, placesOfTense, rowOfTense, shaky, shakyPlaces, skillTableOf, tenseFormAt, tenseFormsOf, tenseRight, withTenses, withoutGotTable, PATTERN as TENSE_PATTERN } from "./tense-skills.ts";
 import type { Run } from "./spelling.ts";
 
 /*
@@ -524,7 +522,15 @@ export const cardStandings = (
       .filter((rows) => rows.length);
     return each.length ? each.reduce((low, rows) => (standingRank(standing(rows)) < standingRank(standing(low)) ? rows : low)) : [];
   }
-  if (isTenseCard(it)) return cappedAt(standingsOf(it, (u) => keys(u, settings)), SKILL_CAPS.get(leadOf(it).id) ?? null);
+  if (isTenseCard(it)) {
+    const rows = cappedAt(standingsOf(it, (u) => keys(u, settings)), SKILL_CAPS.get(leadOf(it).id) ?? null);
+    return rows.map((row) => {
+      /* And counted by its persons, each a form of it (rule 3), until every
+         one of them has been right on the level. */
+      const parts = row.status === "learning" ? personsOn(leadOf(it), row.level, settings) : null;
+      return parts && parts.right < parts.of ? { ...row, done: parts.right, of: parts.of } : row;
+    });
+  }
   const rows = standingsOf(it, (u) => keys(u, settings));
   if (!among || !rows.length) return rows;
   const words = it.parts ? partsOf(it, among, settings, keys).filter((p) => p.known === false).length : 0;
@@ -543,8 +549,17 @@ export const cardStandings = (
 
 /* How far along one standing is, for telling which of a verb's tenses is
    furthest behind: its level, then how it is going there. */
-const STATUS_RANK: Record<string, number> = { none: 0, paused: 1, learning: 2, cleared: 5, done: 9 };
+const STATUS_RANK: Record<string, number> = { none: 0, learning: 2, cleared: 5, done: 9 };
 const standingRank = (at: Standing | null): number => (at ? at.level * 10 + (STATUS_RANK[at.status] || 0) : -1);
+
+/* How many persons of a tense have been right on a level, of those who can
+   be asked there. Two spelt the same are one. */
+function personsOn(form: Form, level: number, settings: Settings): { right: number; of: number } | null {
+  const held = tenseHeld(form);
+  if (!held) return null;
+  const lang = langOf(settingsFor(settings, form));
+  return partsOn(held.tense, level, (cell) => availableTypes(cell, lang), lang);
+}
 
 /* A verb with its tenses taken off: its own word and persons, which are
    held, and whatever else it carries — its own sentences. */
@@ -616,7 +631,7 @@ export const asCounted = (items: Item[]): Item[] => items.flatMap((it) => tenseC
  * every member is cleared, or the card is not a part.
  *
  * Read as the lowest level a member has not finished, rather than its
- * standing: a member shown as "level 4, paused" is being asked level 2.
+ * standing, so that both say the same thing for every member.
  * A member that can be asked nothing holds nothing back, as everywhere.
  */
 export function weakestLevel(
@@ -950,6 +965,10 @@ export function mergeMoves(had: MoveNews[], fresh: MoveNews[]): MoveNews[] {
   return out;
 }
 
+/* The rules of progress themselves, in a file of their own. */
+import { answersLeft, cardCleared, dayGiven, dayToday, daysMade, dueWhile, formsWaiting, levelDone, rightsLeft, tallyAt, unfinishedLevel } from "./progress-rules.ts";
+import type { Climber } from "./progress-rules.ts";
+
 /* Marking an answer: what it counts as, and what that writes onto the card
    it was about. A module of its own so the one path that moves a learner's
    progress can be asked what it does without a browser — see grade.ts. */
@@ -1081,8 +1100,7 @@ const now = () => Date.now();
    The ladder, in the words a learner is shown
 
    One vocabulary for the whole app: a card is on a level, and it is either
-   not started there, learning it, done with it, or paused because a slip
-   further down has shut it. The four levels are the exercise table's own —
+   not started there, learning it, cleared or done with it. The four levels are the exercise table's own —
    see `level` on each definition in languages.ts — and these are their
    names, said once here rather than in each screen that shows one.
    ------------------------------------------------------------------ */
@@ -1119,11 +1137,11 @@ const now = () => Date.now();
  * is still checking.
  */
 /* Three groups since 0.705, in place of seven tiles: the four levels
-   together as Learning, then Cleared as "Almost there", then Learnt. The
+   together as Learning, then Cleared, then Learnt. The
    levels are still on each card's own page. */
 const LADDER_TILES: { key: string; label: string; note: string; icon: string; tone: string; bar: string }[] = [
   { key: "learning", label: "Learning", note: "You're still getting to know these.", icon: "help", tone: "var(--text)", bar: "at-sharebar-a" },
-  { key: "cleared", label: "Almost there", note: "Right at every level. A few more days and they're learnt.", icon: "check", tone: "var(--brass)", bar: "at-sharebar-b" },
+  { key: "cleared", label: "Cleared", note: "Right at every level. A few more days and they're learnt.", icon: "check", tone: "var(--brass)", bar: "at-sharebar-b" },
   { key: "done", label: "Learnt", note: "You still knew these days later.", icon: "verify", tone: "var(--jade)", bar: "at-sharebar-c" },
 ];
 
@@ -1132,12 +1150,10 @@ const STATUS_LABEL: Record<string, string> = {
   learning: "Learning",
   cleared: "Cleared",
   done: "Done",
-  paused: "Paused",
 };
 
 /* A level further up is a warmer colour, and a card with everything done
-   is the one that stands out. Paused borrows the colour of a miss, because
-   that is what it is: something slipped. */
+   is the one that stands out. */
 const LEVEL_COLOR: Record<number, string> = {
   1: "var(--text)",
   2: "var(--rose)",
@@ -1172,7 +1188,6 @@ const STATUS_COLOR: Record<string, string> = {
      with a card the app is still checking. */
   cleared: "var(--brass)",
   done: "var(--jade)",
-  paused: "var(--rose)",
 };
 
 /*
@@ -1180,10 +1195,7 @@ const STATUS_COLOR: Record<string, string> = {
  * of Progress is opened.
  *
  * Every card under a level tile is on that level, so what tells them apart
- * is how they are going there. Paused leads: it is the one that means
- * something went wrong, it is usually the shortest run, and a list is
- * paged — put it last and a learner with a hundred cards waiting on a
- * level would never reach the two that had slipped.
+ * is how they are going there.
  *
  * "Done" is not among them. A card whose level is done has moved up and is
  * under the next tile along; the ones with nothing left to open are under
@@ -1194,7 +1206,6 @@ const STATUS_COLOR: Record<string, string> = {
    a card at the top of its ladder is under its own tile, not inside a
    level's list. */
 const STATUS_RUNS = [
-  { key: "paused", label: STATUS_LABEL.paused },
   { key: "learning", label: STATUS_LABEL.learning },
   { key: "none", label: STATUS_LABEL.none },
 ];
@@ -1217,14 +1228,10 @@ function standingLabel(at: Standing | null): string {
     return `Cleared · ${heldWhat(at)} to learn`;
   }
   if (at.status === "cleared") {
-    /* On each of its top questions, where there are several: a word with
-       a picture is written from the meaning and from the picture, and
-       each makes its own passes. "2 reviews to go" over that card was
-       answered by a review session that moved one of them and left the
-       line as it was (0.598). */
-    const each = at.questions > 1 ? ` on each of ${at.questions} questions` : "";
-    return `Cleared · ${plural(PASSES_TO_LEARN - at.passes, "review")} to go${each}`;
+    return `Cleared · ${plural(PASSES_TO_LEARN - at.passes, "review")} to go`;
   }
+  /* How many right answers it has, of those that move it up (0.924). */
+  if (at.status === "learning") return `Level ${at.level} · ${at.done} of ${at.of} right`;
   return `Level ${at.level} · ${STATUS_LABEL[at.status] || at.status}`;
 }
 
@@ -1337,13 +1344,20 @@ export function askedUnits(item: Item) {
   return unitsOf(item).filter(({ unit }) => !isQuiet(unit) && !isHeld(unit) && isAsked(unit));
 }
 
-/* And of those, the ones a dealt session looks at: a form needs two
-   exercises to be worth one of the places a family gets.
+/* And of those, the ones a dealt session looks at: a card needs two
+   exercises to be practised at all, and where it has several forms each of
+   them is asked with whatever it has — a line of a conversation has one
+   question of its own, "Choose what you say next", and is still to be
+   right on it before the conversation moves up.
 
    Exported for the tests, which ask it what a card would actually be dealt
    — the one question a screenshot cannot answer. */
 export function drillableUnits(item: Item, settings: Settings) {
-  return askedUnits(item).filter(({ unit }) => enabledTypes(unit, settings).length >= 2);
+  const units = askedUnits(item)
+    .map((u) => ({ u, n: enabledTypes(u.unit, settings).length }))
+    .filter(({ n }) => n > 0);
+  const least = units.length > 1 && units.some(({ n }) => n >= 2) ? 1 : 2;
+  return units.filter(({ n }) => n >= least).map(({ u }) => u);
 }
 
 
@@ -2778,7 +2792,7 @@ export function easedUnits(items: Item[], settings: Settings): Set<string> {
         const mine = cellsIn(card, spec, of);
         if (!mine.length) continue;
         const supported = availableTypes(unit, lang);
-        if (!learnt(supported, (t) => statesOf(unit)[t])) continue;
+        if (!cleared(supported, (t) => statesOf(unit)[t]) || daysOf(card, (u) => availableTypes(u, lang)) < PASSES_TO_LEARN) continue;
         for (const cell of mine) out.add(cell.id);
       }
     }
@@ -2858,7 +2872,11 @@ const SENTENCE_SHARE = 1;
    stretch above again; the slipped word itself still waits to be cleared
    before any number is built on it. */
 const throughOnce = (s: ExerciseState | null | undefined): boolean =>
-  !!s && (solid(s) || (s.phase !== "new" && s.phase !== "learning"));
+  !!s && (solid(s) || !!(s.lv && s.lv.fell) || (s.phase !== "new" && s.phase !== "learning"));
+
+/* The later days a card has been right on, over all its forms: rule 8. */
+const daysOf = (card: Item, keys: (unit: Form) => string[]): number =>
+  daysMade(unitsOf(card).map(({ unit }) => ({ id: unit.id, keys: keys(unit), states: statesOf(unit) })));
 
 function wordsCleared(stretch: Item, items: Item[], lang: Lang): boolean {
   if (!stretch.parts || !stretch.parts.length) return false;
@@ -3425,7 +3443,7 @@ function cardLearnt(card: Item, lang: Lang): boolean {
   const unit = leadOf(card) as Form;
   const keys = availableTypes(unit, lang).flatMap((t) => keysFor(unit, t));
   const st = (k: string) => statesOf(unit)[k];
-  return keys.length > 0 && cleared(keys, st) && passesMade(keys, st) >= PASSES_TO_LEARN;
+  return keys.length > 0 && cleared(keys, st) && daysOf(card, (u) => availableTypes(u, lang).flatMap((t) => keysFor(u, t))) >= PASSES_TO_LEARN;
 }
 
 /*
@@ -3471,6 +3489,11 @@ function quietPronouns(items: Item[], settings: Settings, out: Set<string>) {
 /* How many of a chosen word's endings are new at once — see quietEndings. */
 const ENDINGS_AT_ONCE = 2;
 
+/* The levels of a tense counted as finished by "This was too easy", for
+   every person of it (rule 11). */
+const givenOn = (form: Form, keys: string[]) => (level: number): boolean =>
+  !!tallyAt(keys, level, (k) => statesOf(form)[k]).given;
+
 /*
  * One tense of a verb is ever new at a time, where the tenses are skills.
  *
@@ -3495,7 +3518,7 @@ function quietTenses(card: Item, spec: VerbSpec, lang: Lang, out: Set<string>) {
     const keys = withoutGotTable(form, availableTypes(form, lang).flatMap((t) => keysFor(form, t)));
     if (!keys.length) continue;
     const supports = (cell: Form) => availableTypes(cell, lang);
-    open = cleared(keys, (k) => statesOf(form)[k]) && capOf(tense, keys, supports, lang) == null;
+    open = cleared(keys, (k) => statesOf(form)[k]) && capOf(tense, keys, supports, lang, givenOn(form, keys)) == null;
   }
 }
 
@@ -3726,7 +3749,7 @@ function tenseKnown(card: Item, row: string, settings: Settings): boolean {
   const lang = langOf(settingsFor(settings, tenseForm));
   const keys = withoutGotTable(tenseForm, availableTypes(tenseForm, lang).flatMap((t) => keysFor(tenseForm, t)));
   if (!keys.length || !cleared(keys, (k) => statesOf(tenseForm)[k])) return false;
-  return capOf(tense, keys, (c) => availableTypes(c, lang), lang) == null;
+  return capOf(tense, keys, (c) => availableTypes(c, lang), lang, givenOn(tenseForm, keys)) == null;
 }
 
 /*
@@ -3870,6 +3893,7 @@ export function installIndexes(
   setQuietUnits(withFacesWaiting(quiet, items, settings, systems));
   setEasedUnits(easedUnits(items, settings));
   setSkillCaps(skillCapsOf(items, settings));
+  setFormsWaiting(formsWaitingOf(items, settings));
   /* And the path, last: it reads where each card stands, which the setters
      above decide. */
   setPathIndex(pathIndexOf(items, path.courses || [], path.decks || [], settings));
@@ -5759,6 +5783,11 @@ function skillLadder(unit: Form, lang: Lang): string[] {
   return [...new Set(out)];
 }
 
+/* Every one of these keys proven on its own, which is what the skill rules
+   ask: they do not read a level as a whole. */
+const eachSolid = (keys: string[], st: Record<string, ExerciseState>): boolean =>
+  keys.length > 0 && keys.every((k) => !!st[k] && solid(st[k]));
+
 /* And the keys its standing is read from: the same, or — where the form
    has made a pass writing the word from its meaning and is not cleared
    over them — that key alone, which keeps it Cleared, and Learnt once it
@@ -5766,7 +5795,7 @@ function skillLadder(unit: Form, lang: Lang): string[] {
 function skillStanding(unit: Form, lang: Lang): string[] {
   const ladder = skillLadder(unit, lang);
   const st = statesOf(unit);
-  if (ladder.length && cleared(ladder, (k) => st[k])) return ladder;
+  if (eachSolid(ladder, st)) return ladder;
   const before = clearedBefore(unit);
   return before ? [before] : ladder;
 }
@@ -5774,7 +5803,7 @@ function skillStanding(unit: Form, lang: Lang): string[] {
 /* Whether a form on the skill rules stands cleared. */
 const skillCleared = (unit: Form, lang: Lang): boolean => {
   const keys = skillStanding(unit, lang);
-  return keys.length > 0 && cleared(keys, (k) => statesOf(unit)[k]);
+  return eachSolid(keys, statesOf(unit));
 };
 
 /* What a form on the skill rules may be dealt now (R2, R4, R5, R9, R11). */
@@ -5851,7 +5880,10 @@ function onceThrough(unit: Form, lang: Lang): boolean {
     return !keys.length || keys.every((k) => throughOnce(statesOf(unit)[k]));
   }
   const types = availableTypes(unit, lang);
-  return !types.length || types.every((t) => throughOnce(statesOf(unit)[t]));
+  const st = (t: string) => statesOf(unit)[t];
+  const level = unfinishedLevel(types, st);
+  /* Every level done, or done once and since moved back from. */
+  return level == null || types.filter((t) => levelOf(t) === topLevelOf(types)).some((t) => throughOnce(st(t)));
 }
 
 /* Which exercise types this card's data can support.
@@ -6141,12 +6173,12 @@ function standingKeys(it: Form, settings: Settings): string[] {
       : keys;
     return met.length && met.length < keys.length && cleared(met, (k) => st[k]) ? met : keys;
   }
-  const counted = keys.filter((k) => {
-    const s = st[k];
-    if (s && solid(s)) return true;
-    const h = (s && s.hist) || [];
-    return h.some((x, i) => i > 0 && !x && !h[i - 1]);
-  });
+  /* A level finished, or moved back from: one that has only come with the
+     switch is not yet counted. */
+  const slipped = (k: string) => ((st[k] && st[k].hist) || []).some((x, i, h) => i > 0 && !x && !h[i - 1]);
+  const lowest = (level: number) =>
+    levelDone(keys, level, (k) => st[k]) || !!tallyAt(keys, level, (k) => st[k]).fell || keys.some((k) => levelOf(k) === level && slipped(k));
+  const counted = keys.filter((k) => lowest(levelOf(k)));
   const top = topLevelOf(keys);
   const off = all.filter(
     (k) => !keys.includes(k) && levelOf(k) > top && ((st[k] && st[k].passes) || 0) > 0,
@@ -6227,7 +6259,7 @@ function reachedTypes(it: Form, settings: Settings): string[] {
   const keys = laddered(it, settings);
   const st = statesOf(it);
   /* A song line's listening questions, one after another (0.848). */
-  return heardInTurn(openTypesOf(keys, (k) => st[k]), keys, (k) => !!st[k] && solid(st[k]));
+  return heardInTurn(openTypesOf(keys, (k) => st[k]), keys, (k) => !!st[k] && ((st[k].right || 0) > 0 || solid(st[k])));
 }
 
 /* And of those, the ones that may be put to somebody this minute.
@@ -6254,6 +6286,12 @@ function tableIsBack(it: Form, settings: Settings): boolean {
 /* What openTypes would say once the tense's table has been got: the one
    thing a question dealt to follow the table may be asked before it is. */
 function openPastPattern(it: Form, settings: Settings): string[] {
+  /* Nothing, while it waits for the card's other forms. */
+  return it && FORMS_WAITING.has(it.id) ? [] : dealtTypes(it, settings);
+}
+
+/* The same for the form on its own. */
+function dealtTypes(it: Form, settings: Settings): string[] {
   if (onSkillRules(it, langOf(settingsFor(settings, it)))) {
     if (isQuiet(it) || !isAsked(it)) return [];
     return skillDeal(it, langOf(settingsFor(settings, it))).filter((k) => typeAllowedNow(k, it));
@@ -6268,7 +6306,7 @@ function openPastPattern(it: Form, settings: Settings): string[] {
      quiet window, or a sentence whose blanks have no words ready for that
      level, leaves the top one reached nothing to ask, the level under it
      stands in rather than the card going unasked. */
-  if (cap != null) return open;
+  if (cap != null && !isTenseForm(it)) return open;
   const levels = [...new Set(open.map(levelOf))].sort((a, b) => b - a);
   const working = levels.find((l) => open.some((k) => levelOf(k) === l && fillableAt(it, k, settings)));
   return working === undefined ? open : open.filter((k) => levelOf(k) === working);
@@ -6297,11 +6335,9 @@ function atItsTop(it: Form, settings: Settings): boolean {
   if (onSkillRules(it, langOf(settingsFor(settings, it)))) return !isQuiet(it) && isAsked(it) && skillCleared(it, langOf(settingsFor(settings, it)));
   const ladder = laddered(it, settings);
   const top = topLevelOf(ladder);
-  const below = ladder.filter((k) => levelOf(k) < top);
-  return below.length > 0 && below.every((k) => {
-    const s = statesOf(it)[k];
-    return !!s && solid(s);
-  });
+  if (!ladder.some((k) => levelOf(k) < top)) return false;
+  const level = unfinishedLevel(ladder, (k) => statesOf(it)[k]);
+  return level == null || level === top;
 }
 
 /*
@@ -6381,8 +6417,85 @@ function tenseCapOf(form: Form, settings: Settings): number | null {
   const held = tenseHeld(form);
   if (!held) return null;
   const lang = langOf(settingsFor(settings, form));
-  return capOf(held.tense, laddered(form, settings), (cell) => availableTypes(cell, lang), lang);
+  const keys = laddered(form, settings);
+  return capOf(held.tense, keys, (cell) => availableTypes(cell, lang), lang, givenOn(form, keys));
 }
+
+/*
+ * The forms of a card in the groups that climb as one — rule 3: each of a
+ * verb's tenses on its own, and the rest of the card together. Off the card
+ * as given, persons and all, so that the marking can ask it of a card it
+ * has just written to.
+ */
+export function climbersOf(it: Item, settings: Settings): Climber[][] {
+  const spec = skillTableOf(LANGUAGES[String(it.lang || "")] || null);
+  const together: Climber[] = [];
+  const out: Climber[][] = [];
+  for (const { unit } of unitsOf(it)) {
+    const keys = laddered(unit, settings);
+    if (!keys.length) continue;
+    const climber: Climber = { id: unit.id, keys, states: statesOf(unit) };
+    const tense = isTenseForm(unit) && spec ? placesOfTense(it, spec, unit) : null;
+    if (!tense) {
+      together.push(climber);
+      continue;
+    }
+    const lang = langOf(settingsFor(settings, unit));
+    out.push([{ ...climber, short: capOf(tense, keys, (cell) => availableTypes(cell, lang), lang, givenOn(unit, keys)) }]);
+  }
+  return together.length ? out.concat([together]) : out;
+}
+
+/*
+ * The forms waiting for the others of their card — rule 3. Read over the
+ * forms that can be asked something now: one that cannot, a sentence whose
+ * blank no word is ready to fill or a listening question silenced for a
+ * quarter of an hour, holds nobody back.
+ */
+let FORMS_WAITING: Set<string> = new Set();
+
+function setFormsWaiting(ids: Set<string>) {
+  FORMS_WAITING = ids || new Set();
+}
+
+export function formsWaitingOf(items: Item[], settings: Settings): Set<string> {
+  const out: Set<string> = new Set();
+  for (const it of items) {
+    if (unitsOf(it).length < 2) continue;
+    const drilled = new Map(drillableUnits(it, settings).map(({ unit }) => [unit.id, unit]));
+    for (const group of climbersOf(it, settings)) {
+      if (group.length < 2) continue;
+      const able = group.filter((c) => {
+        const unit = drilled.get(c.id);
+        return !!unit && dealtTypes(unit, settings).some((t) => fillableAt(unit, t, settings));
+      });
+      for (const id of formsWaiting(able)) out.add(id);
+    }
+  }
+  return out;
+}
+
+/*
+ * When a form's question is due: on the level the form is working on, now
+ * (`dueWhile`), and otherwise when its schedule says.
+ */
+function dueOf(unit: Form, key: string, settings: Settings): Millis {
+  const s = stateOf(unit, key);
+  if (s.phase !== "review" || !((s.due || 0) > now())) return s.due || 0;
+  const own = unfinishedLevel(laddered(unit, settings), (k) => statesOf(unit)[k]);
+  const cap = isTenseForm(unit) ? SKILL_CAPS.get(unit.id) : undefined;
+  const level = cap == null ? own : own == null ? cap : Math.min(own, cap);
+  return dueWhile(level === levelOf(key), s, now());
+}
+
+/* How many right answers a form still needs on the level it is asked, where
+   its card has several forms; any other form is asked its usual two. */
+function leftOf(it: Item, unit: Form, settings: Settings): number {
+  const group = climbersOf(it, settings).find((g) => g.some((c) => c.id === unit.id));
+  return group && group.length > 1 ? rightsLeft(group, unit.id) ?? PER_UNIT : PER_UNIT;
+}
+
+const readyNow = (unit: Form, key: string, settings: Settings): boolean => dueOf(unit, key, settings) <= now();
 
 /*
  * Where each card of a pool stands, as the session mix reads it.
@@ -6413,8 +6526,7 @@ export function mixCardsOf(
     let lastSeen = 0;
     for (const { unit } of units) {
       for (const t of typesOf(unit)) {
-        const st = stateOf(unit, t);
-        dues.push(st.due || 0);
+        dues.push(dueOf(unit, t, settings));
       }
       /* Last seen over the whole ladder, not only what can be asked now. */
       for (const t of laddered(unit, settings)) lastSeen = Math.max(lastSeen, stateOf(unit, t).updated || 0);
@@ -7239,14 +7351,14 @@ export function buildSession({
   const planOf = (c: Card): Plan[] => {
     const { it } = c.card;
     const parent = c.card.units.filter((u) => !u.isSub);
-    const dueOf = (u: Unit) => dueRank(Math.min(...typesOf(u.unit).map((t) => stateOf(u.unit, t).due || 0)));
-    const subs = inOrder(c.card.units.filter((u) => u.isSub), dueOf);
+    const rankOf = (u: Unit) => dueRank(Math.min(...typesOf(u.unit).map((t) => dueOf(u.unit, t, settings))));
+    const subs = inOrder(c.card.units.filter((u) => u.isSub), rankOf);
     /* Which of a card's forms a session takes: the most overdue, chance
        between the ones equally due — so a masculine and its feminine come
        round in different sittings rather than always the two together. A
        card never met is met by its own form first. */
     const unmet = (u: Unit) => laddered(u.unit, settings).every((t) => stateOf(u.unit, t).phase === "new");
-    const formOf = () => (subs.length ? inOrder(parent.concat(subs), (u) => (!u.isSub && unmet(u) ? -1 : dueOf(u))) : parent);
+    const formOf = () => (subs.length ? inOrder(parent.concat(subs), (u) => (!u.isSub && unmet(u) ? -1 : rankOf(u))) : parent);
     /* A scene offers a line or two and not all of itself. Six lines would
        otherwise take a session over between them, and a conversation met
        two lines at a time across three evenings is learnt better than one
@@ -7272,9 +7384,12 @@ export function buildSession({
          not the ones that are not: answered early they count for nothing
          and take a place. Where none is due — a card asked for by name, a
          practice — it is asked them anyway, which is what it is there for. */
-      const due = atItsTop(unit, settings) ? offered.filter((t) => stateReady(stateOf(unit, t))) : offered;
+      const due = atItsTop(unit, settings) ? offered.filter((t) => readyNow(unit, t, settings)) : offered;
       const ordered = due.length ? due : offered;
-      const picked = asksAll ? ordered.slice() : ordered.slice(0, Math.min(PER_UNIT, ordered.length));
+      /* And where the card has several forms, only as often as this one
+         still needs: the level waits on the others, not on it. */
+      const asks = Math.min(PER_UNIT, leftOf(it, unit, settings));
+      const picked = asksAll ? ordered.slice() : ordered.slice(0, asks);
       /* Asked in the table's own order, which runs from recognition to
          production: which exercises a unit gets is a matter of chance,
          the order they come in is not. What went wrong is asked worst
@@ -7401,7 +7516,7 @@ export function buildSession({
     if (!it) return false;
     if (isUrgent(it, settings)) return true;
     return drillableUnits(it, settings).some(({ unit }) =>
-      typesOf(unit).some((t) => stateReady(stateOf(unit, t)))
+      typesOf(unit).some((t) => readyNow(unit, t, settings))
     );
   }).length;
 
@@ -7463,8 +7578,10 @@ export function buildSession({
  * A grid is filled out from what the learner has already met — in this
  * language, with the grid open to it, most overdue first — so that filling
  * one never introduces a card the rules for what is new did not admit. A
- * word whose grid still cannot be filled is asked something else instead,
- * which `substitute` chooses from what the queue does not already ask it.
+ * grid of recorded numbers that would still be short takes any other
+ * recorded number the learner has met (0.919). A word whose grid still
+ * cannot be filled is asked something else instead, which `substitute`
+ * chooses from what the queue does not already ask it.
  */
 function withGrids(
   list: Question[],
@@ -7510,6 +7627,12 @@ function withGrids(
     for (const [lang, asked] of byLang) {
       const mine = new Set(asked.map((u) => u.id));
       const spares: Form[] = [];
+      /* A grid of recorded numbers falls short easily: few numbers are
+         recorded, and most of those met are working another level. So any
+         that has been met may fill a place there, whatever level it is on,
+         but only once those working this one have run out. */
+      const numbers = specOf(type).needs.includes("heardFigures");
+      const known: Set<string> = new Set();
       for (const card of items) {
         if (!isDrillable(card, settings) || langIdOf(card, settings) !== lang) continue;
         if (isDialog(card) || hasSlots(card)) continue;
@@ -7522,7 +7645,12 @@ function withGrids(
              so a spare standing there has to be one that can be heard. */
           if (heard && (!(unit.recs || []).length || !typeAllowedNow(type, unit))) continue;
           const st = statesOf(unit)[type];
-          if (!st || st.phase === "new" || !openTypes(unit, settings).includes(type)) continue;
+          if (!st || st.phase === "new" || !openTypes(unit, settings).includes(type)) {
+            if (!numbers) continue;
+            const ladder = laddered(unit, settings);
+            if (!ladder.includes(type) || !ladder.some((t) => stateOf(unit, t).phase !== "new")) continue;
+            known.add(unit.id);
+          }
           if (!placeOf.has(unit.id)) placeOf.set(unit.id, { id: card.id, subId: isSub ? unit.id : null });
           spares.push(unit);
         }
@@ -7530,12 +7658,14 @@ function withGrids(
       const lg = langOf(settingsFor(settings, asked[0]));
       const { grids, dropped: out } = matchGroups({
         wanting: asked,
-        spares: inOrder(spares, (u) => dueRank(statesOf(u)[type].due || 0)),
+        spares: inOrder(spares, (u) => dueRank(stateOf(u, type).due || 0)),
         textOf: (u) => u.ar,
         /* What the other column shows: the meaning, or in a grid of
            recordings the word itself or the number in figures. */
         meaningOf: (u) => gridOther(type, u),
-        likeness: (a, b) => wordLikeness(a.ar, b.ar, lg),
+        /* The second is the spare. Taken so far down that the likest of the
+           `known` still stands behind every other: a likeness is 4 at most. */
+        likeness: (a, b) => wordLikeness(a.ar, b.ar, lg) - (known.has(b.id) ? 1000 : 0),
         familyOf: (u) => placeOf.get(u.id)?.id || u.id,
         meaningsOf: (u) => gridOthers(type, u),
         shapeOf: shapeOfUnit,
@@ -7905,10 +8035,14 @@ function pickableTypes(unit: Form, settings: Settings) {
   const passing = cleared(ladder, (t) => stateOf(unit, t));
   const top = topLevelOf(ladder);
   return inOrder(types, (t) => {
-    const ready = stateReady(stateOf(unit, t)) ? 0 : 2;
+    const ready = readyNow(unit, t, settings) ? 0 : 2;
     const gentle = fresh && !specOf(t).gentle ? 1 : 0;
     const waiting = passing && ready === 0 && levelOf(t) === top ? -1 : 0;
-    return ready + gentle + waiting;
+    /* Two right answers finish a level whichever exercises they are in, so
+       on the way up the ones not yet right come first (0.924): a level is
+       met in two ways rather than one twice over. */
+    const had = passing ? 0 : Math.min(9, stateOf(unit, t).right || 0) / 10;
+    return ready + gentle + waiting + had;
   });
 }
 
@@ -7958,8 +8092,7 @@ export function buildManualSession({ items, settings, ids, mode, count, minutes,
    Everything going wrong, and nothing else.
 
    The app already knows what a learner keeps missing — it is what shuts
-   the levels above a question and what the Progress screen calls *paused*
-   — and until now the only way to practise it was to remember which cards
+   the levels above a question — and until now the only way to practise it was to remember which cards
    they were, tick them by hand on the Build screen and choose Fix
    mistakes. A learner who could do that did not need the feature.
 
@@ -8586,16 +8719,10 @@ export function gradingFor(exercise: Question, settings: Settings) {
     type: exercise.type,
     level: levelOf(exercise.type),
     keepMet: needsMetRecord,
-    /* The ladder each marked form climbs, so a right answer given to a
-       cleared card's top question, when that question came round of its
-       own accord, counts towards the two passes that make it learnt. Per
-       form and not per card, because one answer marks several: a word
-       standing in somebody else's sentence is credited on its own ladder. */
-    keysOf: (unit: Form) =>
-      /* A tense still waiting on a person to be answered right on some
-         level is not up its ladder, whatever its own answers say, so it
-         makes no passes yet — see capOf. */
-      isTenseForm(unit) && SKILL_CAPS.get(unit.id) != null ? [] : laddered(unit, settings),
+    /* What each form climbs with, and which climb together: what the rules
+       in progress-rules.ts move along. */
+    keysOf: (unit: Form) => laddered(unit, settings),
+    climbersOf: (it: Item) => climbersOf(it, settings),
   };
 }
 
@@ -8650,10 +8777,10 @@ export const PROGRESS_SHARE = 0.5;
  * comes back within three hours gets a gap for them — so the fastest they
  * arrive is set by the most practice anybody does. Measured with the pace
  * simulation's learner at fifteen sittings a day, never wrong: about
- * thirty (see tests/pace.test.mjs, which holds this to the measurement).
+ * forty (see tests/pace.test.mjs, which holds this to the measurement).
  * The fastest, because this is the floor: the fewest days it could take.
  */
-export const NEW_PER_DAY = 30;
+export const NEW_PER_DAY = 40;
 
 /* How far ahead an answer is worth giving before it says "more than two years". */
 export const FORECAST_MAX_DAYS = 730;
@@ -8679,11 +8806,10 @@ export interface Workload {
 /**
  * What some cards still need, counted off where they stand.
  *
- * Per question on a card's ladder: nothing if it is right twice running
- * already, one more right answer if its last answer was right, two if not —
- * two in a row being what opens the level above. Then the passes still to
- * make on the top of the ladder, one question each. A card nothing can be
- * asked about, or already learnt, needs nothing.
+ * The right answers its levels still need, over all its forms, and then the
+ * later days still to make, one question each — `answersLeft` in
+ * progress-rules.ts. A card nothing can be asked about, or already learnt,
+ * needs nothing.
  *
  * The fewest days: every card not yet learnt takes LEARN_DAYS, except a
  * cleared one, which waits only for its passes — the next when its review
@@ -8713,21 +8839,17 @@ export function workloadOf(cards: Item[], settings: Settings, at: Millis = now()
     left += 1;
     let fresh = true;
     let passesLeft = 0;
+    const group: Climber[] = [];
     for (const { unit } of unitsOf(it)) {
       const keys = ladder(unit, settings);
       if (!keys.length) continue;
-      for (const k of keys) {
-        const st = stateOf(unit, k);
-        if (st.phase !== "new") fresh = false;
-        if (solid(st)) continue;
-        const hist = st.hist || [];
-        questions += hist.length && hist[hist.length - 1] ? 1 : 2;
-      }
-      if (toClear) continue;
-      const top = topLevelOf(keys);
-      const owed = Math.max(0, PASSES_TO_LEARN - passesMade(keys, (k) => stateOf(unit, k)));
-      questions += owed * keys.filter((k) => levelOf(k) === top).length;
-      passesLeft = Math.max(passesLeft, owed);
+      if (keys.some((k) => stateOf(unit, k).phase !== "new")) fresh = false;
+      group.push({ id: unit.id, keys, states: statesOf(unit) });
+    }
+    questions += answersLeft(group);
+    if (!toClear) {
+      passesLeft = Math.max(0, PASSES_TO_LEARN - daysMade(group));
+      questions += passesLeft;
     }
     if (fresh) unseen += 1;
     /* Waiting on the stretch below it, a number starts its climb only once
@@ -10863,7 +10985,7 @@ function NewWordSheet({ card, lang, english, costs, onClose }: {
   return (
     <PickSheet
       title="A word from another module"
-      lede={`${where.length ? `Taught in ${where.join(", ")}. ` : ""}${costs ? "Looking it up counts as a hint: a right answer here is a near miss." : ""}`.trim()}
+      lede={`${where.length ? `Taught in ${where.join(", ")}. ` : ""}${costs ? "Looking it up counts as a hint: the answer then counts as wrong." : ""}`.trim()}
       className="at-newwordsheet"
       onClose={onClose}
     >
@@ -11909,7 +12031,7 @@ export function quickWordsOf(items: Item[], settings: Settings): HeardWord[] {
     if (kindOf(it, lang) !== "word") continue;
     for (const { unit } of unitsOf(it)) {
       if (tenseHeld(unit) || setEntryOfUnit(unit) !== undefined || !(unit.recs || []).length) continue;
-      if (!learnt(standingKeys(unit, settings), (k) => statesOf(unit)[k])) continue;
+      if (!cleared(standingKeys(unit, settings), (k) => statesOf(unit)[k]) || daysOf(it, (u) => standingKeys(u, settings)) < PASSES_TO_LEARN) continue;
       if (!availableTypes(unit, lang).includes(EAR_KEY) || !canHearHere(unit)) continue;
       const en = asMeaning(splitAlternatives(String(unit.en || "")).find(Boolean) || "").trim();
       /* A different voice each time, where there are several. */
@@ -12542,7 +12664,7 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
         const heard = answerRecs(audibleOf(form));
         return (
-          <li key={form.id} className={`at-vrow at-vpair${reading ? " reading" : ""}`}>
+          <li key={form.id} className={`at-vrow at-vpair${reading ? " at-vreading" : ""}`}>
             <span className={`at-vside${asked && !marking ? " waiting" : ""}`}>
               <span className="at-vperson" data-el="verb-row-english">
                 {asMeaning(meaningWithWho(form.en, person, persons))}
@@ -15361,6 +15483,9 @@ export default function ArabicTrainer() {
      the lines above settle — see SKILL_CAPS. */
   const skillCaps = useMemo(() => skillCapsOf(asking, settings), [asking, settings]);
   setSkillCaps(skillCaps);
+  /* And which forms wait for the others of their card. */
+  const formsHeld = useMemo(() => formsWaitingOf(asking, settings), [asking, settings]);
+  setFormsWaiting(formsHeld);
 
   /* Every recording the cards refer to, for taking a course offline —
      less the ones the server has said it does not hold, which no download
@@ -15550,7 +15675,7 @@ export default function ArabicTrainer() {
              home screen promised and the session never brought (0.598). */
           askableTypes(unit, settings).some((t) => {
             const st = stateOf(unit, t);
-            return includeNew ? stateReady(st) : st.phase !== "new" && stateReady(st);
+            return readyNow(unit, t, settings) && (includeNew || st.phase !== "new");
           })
         );
       /* Met at all: anything on it ever answered. A level that has just
@@ -18744,7 +18869,7 @@ export default function ArabicTrainer() {
    * level asks more of — is counted as learnt, so the next level opens from
    * the next session; the next level itself is not touched. A form already
    * on the top level has its whole ladder made solid and gains one of the
-   * two reviews that make it learnt (liftPass, 0.598). The rule is
+   * two later days that make it learnt, once it is Cleared (liftPass, 0.598). The rule is
    * liftLevel's; what this adds is which form, which keys, and the write.
    * The keys are the form's own ladder (laddered), not the ones open right
    * now: a listening exercise silenced for a quarter of an hour is still a
@@ -18778,6 +18903,9 @@ export default function ArabicTrainer() {
     if (!stored) return;
     const keys = laddered(stored.unit, settings);
     const above = hasLevelAbove(keys, exercise.type);
+    /* Whether the card was Cleared already, and today counted already. */
+    let cleared_ = false;
+    let counted = false;
     /* Where the passes stand after the lift, for the message: nought where
        there was a level to open instead. Read inside the write, which
        `persist` runs there and then. */
@@ -18793,22 +18921,28 @@ export default function ArabicTrainer() {
         ? formsOf(it).find((x) => x.id === subId) || linesOf(it).find((x) => x.id === subId)
         : leadOf(it);
       if (!target) return cur;
-      const was = (k: string) => statesOf(target)[k];
-      /* At the top, the whole ladder is made solid as before — and the top
-         keys gain one of the reviews that make the form learnt, which is
-         what the owner chose "too easy" to mean there (0.598). See
-         liftPass for what it used to do instead. */
-      const lifted = above ? liftLevel(keys, was, exercise.type) : { ...liftLevel(keys, was, exercise.type), ...liftPass(keys, was) };
-      if (!above) passes = passesMade(keys, (k) => lifted[k] || was(k));
-      if (!Object.keys(lifted).length) return cur;
-      moved = true;
-      const grown = (x: Form) => ({ ...x, s: { ...x.s, ...lifted }, updated: now() });
-      if (subId && linesOf(it).some((x) => x.id === subId)) {
-        it.lines = linesOf(it).map((x) => (x.id === subId ? grown(x) : x));
+      const group = climbersOf(it, settings).find((g) => g.some((c) => c.id === target.id));
+      if (!group) return cur;
+      cleared_ = cardCleared(group);
+      /* A Cleared card counts one of its two later days; any other goes up
+         a level, all its forms together (rule 11). */
+      const lifts: Map<string, Record<string, ExerciseState>> = new Map();
+      if (cleared_) {
+        counted = dayToday(group, now());
+        if (counted) return cur;
+        passes = dayGiven(group, now());
+        lifts.set(target.id, liftPass(keys, (k) => statesOf(target)[k], passes));
       } else {
-        const asked = subId || leadOf(it).id;
-        it.forms = formsOf(it).map((x) => (x.id === asked ? grown(x) : x));
+        for (const c of group) {
+          const lifted = liftLevel(c.keys, (k) => c.states[k], exercise.type, undefined, c.short ?? null);
+          if (Object.keys(lifted).length) lifts.set(c.id, lifted);
+        }
       }
+      if (!lifts.size) return cur;
+      moved = true;
+      const grown = (x: Form) => (lifts.has(x.id) ? { ...x, s: { ...x.s, ...lifts.get(x.id) }, updated: now() } : x);
+      if (linesOf(it).length) it.lines = linesOf(it).map(grown);
+      it.forms = formsOf(it).map(grown);
       it.updated = now();
       next.items[idx] = it;
       return next;
@@ -18817,13 +18951,18 @@ export default function ArabicTrainer() {
        answer is marked as usual on Continue rather than spared (0.771;
        audit 0.601 #5). */
     if (!moved) {
-      flash("That level is already done, so nothing moved. Your answer counts as usual.", "warn");
+      flash(
+        counted
+          ? "Today already counts for this card. Your answer counts as usual."
+          : "That level is already done, so nothing moved. Your answer counts as usual.",
+        "warn",
+      );
       return;
     }
     setEasedFor(exercise);
     flash(
-      above
-        ? "Moved up a level. It comes back at the next one."
+      !cleared_
+        ? above ? "Moved up a level. It comes back at the next one." : "Every level done: cleared. Two reviews on later days and it's learnt."
         : passes >= PASSES_TO_LEARN
         ? "Counted as a review — learnt."
         : "Counted as a review. One more, when it comes round, and it's learnt.",
@@ -20526,13 +20665,13 @@ export default function ArabicTrainer() {
                     {/* How to get the marks back, while there is a word up
                         there without them (0.608). */}
                     {promptBare && qLang.marks && (
-                      <p className="at-asktag" data-el="question-marks-tip">
+                      <p className="at-asktag tip" data-el="question-marks-tip">
                         Tap a word to see its {qLang.marks.name}
                       </p>
                     )}
                     {/* What a look costs, said once it is taken (0.879). */}
                     {marksLent && marksFree && !checked && !selfReadScene && !marksAway && qLang.marks && (
-                      <p className="at-asktag" data-el="question-marks-free">
+                      <p className="at-asktag tip" data-el="question-marks-free">
                         {qLang.marks.name[0].toUpperCase() + qLang.marks.name.slice(1)} shown · free while you're learning this {item.kind && item.kind !== "word" ? item.kind : "word"}
                       </p>
                     )}
@@ -20637,7 +20776,7 @@ export default function ArabicTrainer() {
                             compact
                             autoPlay
                           />
-                          <p className="at-asktag" data-el="say-question">{spec.question}</p>
+                          <p className="at-sayq" data-el="say-question">{spec.question}</p>
                         </div>
                       ) : null
                     ) : spec.answerMode === "self" ? (
@@ -20926,33 +21065,33 @@ export default function ArabicTrainer() {
                       {/* Said rather than done quietly: the answer was
                           right and the spelling is theirs, but the word
                           was on the screen in another alphabet while they
-                          wrote it, so it is marked the way a near miss is
+                          wrote it, so it counts as wrong (rule 7 of progress-rules.ts)
                           and comes round again. A learner who is told that
                           can close the nudge next time. */}
                       {toldAnswer && (
                         <Help data-el="verdict-hinted">
                           Right — but the {String(qLang.translitLabel || "hint").toLowerCase()} was on
-                          screen, so this one counts as a near miss and comes round again.
+                          screen, so this one counts as wrong and comes round again.
                         </Help>
                       )}
                       {/* The same, for the vowel marks put back on a word
                           that was being read without them (0.608). */}
                       {meaningLeaned && (
                         <Help data-el="verdict-meaning-lent">
-                          Right — but the meaning was shown, so this one counts as a near miss and
+                          Right — but the meaning was shown, so this one counts as wrong and
                           comes round again.
                         </Help>
                       )}
                       {wordLeaned && (
                         <Help data-el="verdict-word-lent">
                           Right — but you looked up a word from another module, so this one counts
-                          as a near miss and comes round again.
+                          as wrong and comes round again.
                         </Help>
                       )}
                       {marksLeaned && qLang.marks && (
                         <Help data-el="verdict-marks-lent">
-                          Right — but the {qLang.marks.name} were shown, so this one counts as a near
-                          miss and comes round again.
+                          Right — but the {qLang.marks.name} were shown, so this one counts as wrong
+                          and comes round again.
                         </Help>
                       )}
                       {/* A right answer is already on screen in the box above,
@@ -21112,7 +21251,7 @@ export default function ArabicTrainer() {
                               Which form it is
                             </p>
                             {[...new Set([...learnNotes, ...(tagsAt.lentAnswer ? lentLines : []), ...(saidAt.lentAnswer ? saidLines : [])])].map((line) => (
-                              <p key={line} className="at-hint" data-el="also-form-text">
+                              <p key={line} className="at-formnote" data-el="also-form-text">
                                 {line}
                               </p>
                             ))}
@@ -22775,14 +22914,31 @@ function SessionResult({
  * The ladder, for one card.
  *
  * The one screen that answers "why am I not being asked to write this
- * yet?" — which the app had never answered anywhere, so a learner whose
- * writing had quietly closed after a slip had nothing to read at all.
+ * yet?": the level the card is on, how many right answers it has there and
+ * how many more it needs.
  *
  * A level the card has no material for is not a row: a scene has nothing
  * on the second or the fourth, and a word with no recording and no phrase
  * may have nothing on the third. The ladder passes those straight through,
  * so listing them would be listing work that does not exist.
  */
+/* What happens next on a card, in a sentence. */
+function nextStep(at: Standing, levels: Standing[]): string {
+  if (at.status === "done") return "Every level is done. The card still comes back, further and further apart.";
+  if (at.status === "cleared") {
+    return at.held && at.passes >= PASSES_TO_LEARN
+      ? "Every level is done. It is learnt once the numbers in it are cleared."
+      : `Every level is done. Be right on ${plural(PASSES_TO_LEARN - at.passes, "later day")}, when its review is due, and it is learnt.`;
+  }
+  const left = Math.max(1, at.of - (at.status === "learning" ? at.done : 0));
+  /* The next level it has anything to be asked on, which may not be the next number. */
+  const next = levels.find((r) => r.level > at.level);
+  const it = next ? `up to level ${next.level}` : "";
+  const then = it ? `moves it ${it}` : "makes it cleared";
+  const them = it ? `move it ${it}` : "make it cleared";
+  return left === 1 ? `One more right answer ${then}.` : `${left} ${at.done ? "more " : ""}right answers ${them}.`;
+}
+
 function CardLadder({ card, items, settings }: { card: Item; items?: Item[]; settings: Settings }) {
   const levels = cardStandings(card, settings, items);
   const at = standing(levels);
@@ -22798,11 +22954,7 @@ function CardLadder({ card, items, settings }: { card: Item; items?: Item[]; set
         ))}
       </div>
       <Help>
-        {at.status === "paused"
-          ? "Missing the same question twice running closes the levels above it. Nothing is lost — this opens again as soon as the level under it is back."
-          : at.status === "done"
-          ? "Every level is done. The card still comes back, just further and further apart."
-          : "Four right answers on a level, each way it is asked right at least once, move it up a level."}
+        {nextStep(at, levels)}
       </Help>
     </Section>
   );
@@ -22865,7 +23017,7 @@ function TenseLadder({ card, items, settings }: { card: Item; items?: Item[]; se
         ) : (
           <React.Fragment key={`${row.id}-notes`}>
             {row.waiting.length > 0 && (
-              <Help>{cap1(row.name)} moves up once each person has been answered right on this level. Still to come: {row.waiting.join(", ")}.</Help>
+              <Help>{cap1(row.name)} moves up once each person has been right on this level. Still to come: {row.waiting.join(", ")}.</Help>
             )}
             {row.shakyNames.length > 0 && (
               <Help>{cap1(row.name)}, going wrong lately: {row.shakyNames.join(", ")}. These come up more often until you get them right.</Help>
@@ -24137,19 +24289,9 @@ export function reviewLine(due: Millis, at: Millis = now()): string {
 /**
  * When a cleared card's next *counting* review comes round, as a moment.
  *
- * A pass is made on the top of each form's own ladder, answered right when
- * it came round — see `passesMade` and `markedState`. So the review a
- * cleared card is waiting on is one of those top-level questions, and not
- * whichever of its keys is soonest: a reading question falling due on
- * Tuesday moves the card no nearer to Learnt, and a line saying "First
- * review in 1d" over it would be pointing at the wrong question.
- *
- * **Only the questions still at the card's own count.** The card has made
- * as many passes as its weakest form, the way `standings` reads it, so a
- * top-level question already a pass ahead is not the one holding the card
- * back — its next review would be its own second, not the card's first,
- * and the ordinal the line puts beside this date would be wrong about it.
- * Of those still at the count, the soonest.
+ * One of the two later days is made on any question of a form's last
+ * level, right when its review is due, so it is the soonest of those. An
+ * easier question falling due moves the card no nearer to Learnt.
  *
  * Nought where none of them has a date, as `nextReviewAt`.
  */
@@ -24173,9 +24315,6 @@ export function nextPass(it: Item, settings: Settings): { at: Millis; retry: boo
     .map(({ unit }) => ({ unit, keys: standingKeys(unit, settings) }))
     .filter(({ keys }) => keys.length);
   if (!forms.length) return { at: 0, retry: false };
-  const made = Math.min(
-    ...forms.map(({ unit, keys }) => passesMade(keys, (k) => stateOf(unit, k))),
-  );
   let soonest = 0;
   let retry = false;
   for (const { unit, keys } of forms) {
@@ -24183,7 +24322,6 @@ export function nextPass(it: Item, settings: Settings): { at: Millis; retry: boo
     for (const key of keys) {
       if (levelOf(key) !== top) continue;
       const s = stateOf(unit, key);
-      if (((s && s.passes) || 0) > made) continue;
       const due = (s && s.due) || 0;
       if (!due) continue;
       if (!soonest || due < soonest) {
@@ -25295,8 +25433,7 @@ function ProgressTab({
             knows how many there are. */}
         {showing === "cleared" && (
           <Lede>
-            It takes {plural(PASSES_TO_LEARN, "review")} to move a card from Cleared to Learnt — on each of its
-            questions, where a card is asked more than one at the top.
+            Right on {plural(PASSES_TO_LEARN, "later day")}, when a review is due, moves a card from Cleared to Learnt.
           </Lede>
         )}
         <ItemList

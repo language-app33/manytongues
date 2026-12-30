@@ -21,9 +21,11 @@
  * Every function is a function of its arguments.
  */
 
-import type { Clock, ExerciseState, Form, Item, LevelTally } from "./types.ts";
+import type { Clock, ExerciseState, Form, Item } from "./types.ts";
 import { TYPES, levelOf } from "./languages.ts";
 import { leadOf, subFormsOf } from "./cards.ts";
+import { DAYS_TO_LEARN, RIGHTS_PER_LEVEL, countOn, daysMade, levelDone, levelGiven, levelsOf, unfinishedLevel } from "./progress-rules.ts";
+import type { Climber } from "./progress-rules.ts";
 
 export const DAY = 86400000;
 export const MIN = 60000;
@@ -481,195 +483,20 @@ export function missedTwice(s: ExerciseState): boolean {
 }
 
 /*
- * Right twice running, on the same question — and what opens the level
- * above it.
- *
- * The mirror of `missedTwice`, read off the same record and for the same
- * reason. Two rights on the end of `hist` is answered, put away, answered
- * again: not a guess, and not one lucky sitting. Two wrongs is the gap
- * that shuts the level. So the rule is one sentence in both directions —
- * **two right in a row opens a level, two wrong in a row closes it** —
- * and a single answer either way moves nothing, which is the grace
- * `holding` used to carry.
- *
- * Walking back from the end is what gives that grace without anything
- * stored. The most recent pair to agree with itself is the verdict: a
- * question right, right, then missed once reads back (0,1) — no pair —
- * then (1,1), and stands. Miss it again and the pair on the end is (0,0),
- * which closes the level exactly as it always did. A question that has
- * never managed two of either in a row has established nothing and is not
- * solid, which is also what an empty `hist` says and why a document
- * written before `hist` existed reads as uncleared rather than as
- * finished.
- *
- * **What this replaced.** A level used to open on a *gap*: through the
- * learning steps for the cued levels, four days of interval for writing
- * from the meaning. That made the ladder a clock rather than a record of
- * what the learner had done, and it is why an evening's work could not
- * move a word: the four-day bar on the top level and the four-day bar
- * under it ran end to end, so the fastest a card could be learnt was
- * eight days however hard anybody tried. The gap has not gone anywhere —
- * it is what `passes` below now asks, after the climb rather than during
- * it, and it is one of the two ways out of the front door; the other is
- * this rule, run up the whole ladder. See `throughDoor`.
+ * Whether one question's record says its level is done, for the readers
+ * that hold a single record. The level itself is read as a whole, by
+ * `levelDone` in progress-rules.ts, and that is what to use wherever the
+ * form's other questions are to hand.
  */
 export function solid(s: ExerciseState): boolean {
-  /* Since 0.833 a level is judged as a whole: see `stepTally` below. A
-     record that carries its level's tally answers for the level; one
-     written before that is read by the rule above until its level is next
-     answered. */
-  if (s.lv) return !!s.lv.ok;
+  if (s.lv) return !!s.lv.ok || s.lv.n >= (s.lv.need || RIGHTS_PER_LEVEL);
   const h = s.hist || [];
   for (let i = h.length - 1; i > 0; i--) {
     if (h[i] && h[i - 1]) return true;
     if (!h[i] && !h[i - 1]) return false;
   }
-  /*
-   * And a question answered before any of this was recorded is taken at
-   * its schedule's word.
-   *
-   * `hist` has been written on every marked answer since 0.155; the
-   * ladder only began reading it here. A card at a ninety-day gap that
-   * was last answered before that carries an empty history, and without
-   * this line it would read as having cleared nothing — the levels above
-   * would shut and a learner would be asked what a word they have known
-   * for a year means. Being in review is what the two cued levels used to
-   * ask, so this is the old bar, applied only where there is nothing else
-   * to go on.
-   *
-   * It is generous at the top, where the old bar was four days rather
-   * than review at all. Deliberately: the card reads as cleared and has
-   * its two passes still to make, which it makes on its next two reviews
-   * — which is what those reviews were always going to be. The
-   * alternative is taking a word away from somebody who has it.
-   *
-   * One answer is enough to leave this behind, and from then on the
-   * record decides. A history of one is information and is not treated as
-   * silence: it says the question has been answered once since the app
-   * started counting, which is not twice.
-   */
   return h.length === 0 && s.phase === "review";
 }
-
-/*
- * A level is done on a count of right answers across it (0.833, the
- * owner's rule).
- *
- * It used to be two right running on *every* exercise of the level, and a
- * card is asked two questions a session, so a level of three exercises
- * took three sessions at the least and the same card came back day after
- * day. Now the level keeps one tally:
- *
- * - **How many.** Four right answers, on any of its exercises — or two for
- *   each exercise where the level has fewer than two (`LEVEL_RIGHTS`,
- *   `rightsFor`), so no level asks more than the old rule did.
- * - **Every way once.** Each exercise on the level answered right at least
- *   once, so a word cannot climb without ever being heard, say, where the
- *   level asks for it.
- * - **One miss forgiven.** A wrong answer leaves the count where it is;
- *   two running on the level start it again, the same line `missedTwice`
- *   draws everywhere else.
- *
- * The tally lives on every exercise record of the level (`lv`), so that
- * `solid`, which every reader of the ladder goes through, can answer from
- * any one of them. The simulation behind the numbers: DECISIONS.md, "A
- * level is a count of right answers".
- */
-export const LEVEL_RIGHTS = 4;
-
-/** Right answers a level of `exercises` exercises needs. */
-export const rightsFor = (exercises: number): number => Math.max(1, Math.min(LEVEL_RIGHTS, 2 * exercises));
-
-/** One answer on a level, applied to its tally. */
-export function stepTally(t: LevelTally, key: string, right: boolean, keys: string[], at: number): LevelTally {
-  let { n, seen, miss } = t;
-  if (right) {
-    n += 1;
-    if (!seen.includes(key)) seen = seen.concat([key]);
-    miss = 0;
-  } else if (miss) {
-    n = 0;
-    seen = [];
-  } else {
-    miss = 1;
-  }
-  const ok = n >= rightsFor(keys.length) && keys.every((k) => seen.includes(k));
-  return { l: t.l, n, seen, miss, ok, at };
-}
-
-/*
- * The tally a level had before it kept one: read off each exercise's own
- * last answers. The right answers since each last missed twice running are
- * counted, as the tally would have counted them; the order between
- * exercises is not recorded, so the level is taken to have ended on a
- * right answer. A level the old rule had done is done here too, since two
- * right on every exercise is at least what the count asks.
- */
-function seedTally(level: number, keys: string[], stateOf: (key: string) => ExerciseState | null | undefined): LevelTally {
-  let n = 0;
-  const seen: string[] = [];
-  for (const k of keys) {
-    const h = (stateOf(k) || { hist: [] as number[] }).hist || [];
-    let from = 0;
-    for (let i = 1; i < h.length; i += 1) if (!h[i] && !h[i - 1]) from = i + 1;
-    const run = h.slice(from).filter(Boolean).length;
-    n += run;
-    if (run) seen.push(k);
-  }
-  return { l: level, n, seen, miss: 0, ok: false, at: 0 };
-}
-
-/**
- * The tally of the level `key` is on, as the records hold it: the freshest
- * copy among the level's exercises, or one seeded from their answers where
- * none has a copy yet.
- */
-export function levelTallyOf(
-  keys: string[],
-  key: string,
-  stateOf: (key: string) => ExerciseState | null | undefined,
-): LevelTally {
-  const level = levelOf(key);
-  const here = keys.filter((k) => levelOf(k) === level);
-  let best: LevelTally | null = null;
-  for (const k of here) {
-    const lv = stateOf(k)?.lv;
-    if (lv && lv.l === level && (!best || (lv.at || 0) > (best.at || 0))) best = lv;
-  }
-  return best ? { ...best, seen: best.seen.filter((k) => here.includes(k)) } : seedTally(level, here, stateOf);
-}
-
-/**
- * The records to write on a level once `key` on it has been answered:
- * the answered one as given, and every other exercise of the level that
- * has a record, each carrying the new tally. `before` is how the records
- * stood before the answer, `after` the answered record as marked.
- */
-export function withTally(
-  keys: string[],
-  key: string,
-  right: boolean,
-  before: (key: string) => ExerciseState | null | undefined,
-  after: ExerciseState,
-  at: number,
-): Record<string, ExerciseState> {
-  const level = levelOf(key);
-  const here = keys.filter((k) => levelOf(k) === level);
-  if (!here.includes(key)) return { [key]: after };
-  const tally = stepTally(levelTallyOf(keys, key, before), key, right, here, at);
-  const out: Record<string, ExerciseState> = { [key]: { ...after, lv: tally } };
-  for (const k of here) {
-    if (k === key) continue;
-    const s = before(k);
-    if (s) out[k] = { ...s, lv: tally };
-  }
-  return out;
-}
-
-/** A level's tally written as done, for a lift: see `liftLevel`. */
-const doneTally = (level: number, here: string[], at: number): LevelTally => ({
-  l: level, n: rightsFor(here.length), seen: here.slice(), miss: 0, ok: true, at,
-});
 
 /**
  * The states to write so that a form climbs one level of its ladder, and
@@ -709,6 +536,7 @@ export function liftLevel(
   stateOf: (key: string) => ExerciseState | null | undefined,
   key: string,
   clock: Clock = REAL_CLOCK,
+  short: number | null = null,
 ): Record<string, ExerciseState> {
   const at = timeOf(clock);
   const from = levelOf(key);
@@ -718,13 +546,14 @@ export function liftLevel(
   const out: Record<string, ExerciseState> = {};
   for (const k of under) {
     const s = stateOf(k) || freshState();
-    /* Left alone where already done, as before: callers read an empty
+    /* Left alone where the level is already done: callers read an empty
        result as nothing to lift. Each record written carries its level's
-       tally written done (0.833) — the freshest copy, so the next answer
-       on the level counts on from it. */
-    if (solid(s)) continue;
+       count written done — the freshest copy, so the next answer on the
+       level counts on from it. `short` is a level a form made of parts is
+       held on until each has been right there: it is given with the rest. */
+    if (levelDone(keys, levelOf(k), stateOf) && levelOf(k) !== short) continue;
     const here = keys.filter((x) => levelOf(x) === levelOf(k));
-    const lv = doneTally(levelOf(k), here, at);
+    const lv = levelGiven(levelOf(k), here, at);
     const hist = (s.hist || []).concat([1, 1]).slice(-6);
     const grown =
       s.phase === "review"
@@ -741,30 +570,19 @@ export const hasLevelAbove = (keys: string[], key: string): boolean =>
   keys.some((k) => levelOf(k) > levelOf(key));
 
 /**
- * The states to write so that "this was too easy" on a form already at
- * the top of its ladder counts as one of the reviews that make it learnt
- * (0.598) — the owner's choice, over the message merely saying "cleared".
+ * The states to write so that "this was too easy" on a Cleared card counts
+ * as one of the two later days that make it learnt (0.598).
  *
- * Until then the lift at the top wrote nothing a cleared form did not
- * have, told the learner the card was "counted as learnt", and — because
- * the lift takes the question out of the grading — threw away the very
- * answer that would have been the pass had the question come round. The
- * learner was set back a review for pressing the button.
- *
- * So each top-level key gains a pass, as `markedState` would give it for a
- * right answer that came round, capped at PASSES_TO_LEARN as there. Every
- * top key and not only the one asked, because a card's passes are read as
- * the weakest of its top keys (`passesMade`) and a lift that moved one of
- * three would move nothing the learner can see. A key whose review had
- * come round is rescheduled as an easy answer, so the card is not dealt
- * again next session and handed a second pass for the same sitting; one
- * answered early keeps its gap, as every early answer does (`reschedule`).
- * A key not yet in review is put there at a day, as `liftLevel` puts the
- * keys below.
+ * `days` is what the card's count comes to with it (`dayGiven` in
+ * progress-rules.ts), written on each of the form's top questions. A
+ * question whose review had come round is rescheduled as an easy answer, so
+ * the card is not dealt again next session; one answered early keeps its
+ * gap, as every early answer does (`reschedule`).
  */
 export function liftPass(
   keys: string[],
   stateOf: (key: string) => ExerciseState | null | undefined,
+  days: number,
   clock: Clock = REAL_CLOCK,
 ): Record<string, ExerciseState> {
   const at = timeOf(clock);
@@ -781,7 +599,8 @@ export function liftPass(
       s = { ...had, phase: "review", step: 0, interval, due: at + interval * DAY };
     }
     s.hist = (had.hist || []).concat([1]).slice(-6);
-    s.passes = Math.min(PASSES_TO_LEARN, (had.passes || 0) + 1);
+    s.passes = days;
+    s.passAt = at;
     s.updated = at;
     out[k] = s;
   }
@@ -792,31 +611,10 @@ export function liftPass(
    The ladder
 
    A form is recognised before it is produced. Every exercise stands on a
-   level — recognising the word alone, telling it apart from others,
-   production from a cue, production from the meaning — and a level is open
-   for a form only once every exercise on the levels below it that the form
-   supports has been answered right twice running. `solid`, above, and one
-   rule for all four levels rather than a table of bars.
-
-   **The ladder is climbed by answering, and kept by coming back.** Those
-   were one thing and are now two. A level used to open on a gap — through
-   the learning steps below, a four-day interval for the writing — which
-   meant the ladder could only be climbed at the speed a calendar allows:
-   four days for the lower levels to mature and four more for the top one,
-   in that order, so eight days was the floor for anybody however hard
-   they worked. An evening's work bought nothing a week's idleness did not.
-
-   Now an evening's work climbs the card, and what the gap used to prove
-   is asked afterwards instead, of the top of the ladder, where it means
-   the most: see `passes` below. A card that has cleared is not yet learnt.
-
-   Nothing about the order changed, and nothing about the grace. A form
-   with no recording has nothing on level three but its transliteration,
-   and that alone is what it must reach to open level four; a form with
-   nothing at all on a level passes straight through it. Missing a
-   question twice running still closes the levels above it until it is
-   recovered — one miss is forgiven, and that is `solid` read from the
-   other end.
+   level, and a level is open for a form once every level under it that the
+   form has material on is done. What finishes a level, what takes a card
+   back and what makes it learnt are the rules in progress-rules.ts; what
+   follows only reads them, for a form at a time.
    ------------------------------------------------------------------ */
 
 /**
@@ -832,17 +630,8 @@ export function openTypes(types: string[], stateOf: (type: string) => ExerciseSt
   const levels = [...new Set(types.map(levelOf))].sort((a, b) => a - b);
   for (const level of levels) {
     const here = types.filter((t) => levelOf(t) === level);
-    const lower = types.filter((t) => levelOf(t) < level);
-    /* Through `solid`, so one miss below does not shut this level and two
-       running do — see there. The screen reads the same judgement through
-       `standings`, and a test walks every combination to keep the two from
-       drifting. */
-    const reached = lower.every((t) => {
-      const s = stateOf(t);
-      return !!s && solid(s);
-    });
-    if (!reached) break;
     out.push(...here);
+    if (!levelDone(types, level, stateOf)) break;
   }
   return out;
 }
@@ -878,12 +667,8 @@ export function reachedLevel(
     return !!s && s.phase !== "new";
   });
   if (!met) return false;
-  return types
-    .filter((t) => levelOf(t) < level)
-    .every((t) => {
-      const s = stateOf(t);
-      return !!s && solid(s);
-    });
+  const at = unfinishedLevel(types, stateOf);
+  return at == null || at >= level;
 }
 
 /**
@@ -904,45 +689,18 @@ export const readsBare = (
 /* ------------------------------------------------------------------
    Cleared, and then learnt
 
-   The ladder says what a card may be asked. These two say what the
-   learner has actually got, and they are deliberately not the same thing:
-   a card is **cleared** when it has been up every level it has material
-   for, and **learnt** when it has come back twice since and been right.
-
-   Clearing is bought with effort and can all happen in one evening.
-   Being learnt cannot: the two passes are counted only on answers given
-   when the question came round of its own accord, which is the one thing
-   practising harder cannot manufacture — see `passes`, and the early
-   return in `reschedule` that is the same idea one layer down.
-
-   Which is the whole of what this release did. Effort used to buy
-   nothing, because the ladder was a clock; now effort buys the climb and
-   time buys the keeping, and the two are shown to the learner under those
-   two names.
+   A card is **cleared** when it has been up every level it has material
+   for, and **learnt** when it has been right on two later days since. The
+   first is bought with effort and can all happen in one evening; the second
+   only on days its review comes round. Rules 8 to 10 of progress-rules.ts.
    ------------------------------------------------------------------ */
 
-/**
- * Whether a form has been up every level it has material for.
- *
- * Every key solid — the same reading `openTypes` makes on its way up, run
- * to the top instead of stopping at the first closed level. A form nobody
- * has answered has cleared nothing, as in `reachedLevel` and for the same
- * reason.
- *
- * *Cleared* rather than *climbed*, which is what this was called for a
- * release: the ladder is still climbed, and the card is what gets
- * cleared. One word for the scheduler and the screen, which is the habit
- * the rest of this file keeps — see `standings`.
- */
+/** Whether a form has been up every level it has material for. */
 export function cleared(
   types: string[],
   stateOf: (type: string) => ExerciseState | null | undefined,
 ): boolean {
-  if (!types.length) return false;
-  return types.every((t) => {
-    const s = stateOf(t);
-    return !!s && solid(s);
-  });
+  return types.length > 0 && unfinishedLevel(types, stateOf) == null;
 }
 
 /**
@@ -958,49 +716,21 @@ export const topLevelOf = (types: string[]): number =>
   types.reduce((top, t) => Math.max(top, levelOf(t)), 0);
 
 /**
- * How many passes a form has made — nought, one or two.
- *
- * A pass is every exercise on the top of its ladder answered right, on
- * time, since the card cleared. Two of them and the card is learnt.
- *
- * **Counted per exercise and reported as the weakest**, which is what
- * makes "two passes" true of the card rather than of whichever question
- * happened to come up. Where a card's top level holds one exercise — most
- * of them — the two readings are the same number.
- *
- * **Why the top level alone.** The alternative was every question the
- * card has, and it makes the badge hostage to the deal: a session hands a
- * card two of its eight questions, so "learnt" would land whenever the
- * last straggler happened to be dealt rather than when anything was
- * proved. Writing the word from its meaning is the question that subsumes
- * the others, and it is the one worth waiting on. Since 0.453 it is also
- * the only one asked: a form past everything under its top is dealt its
- * top and nothing else (`atItsTop` in the app), so the top question is the
- * guard as well as the badge — missed twice running, it puts the passes
- * back to nought and the card back on its top level until it is passed
- * again.
+ * How many later days a form has been right on, on any of its top
+ * questions: nought, one or two (rule 8). A card with several forms counts
+ * them together — `daysMade` in progress-rules.ts.
  */
-export const PASSES_TO_LEARN = 2;
+export const PASSES_TO_LEARN = DAYS_TO_LEARN;
 
 export function passesMade(
   types: string[],
   stateOf: (type: string) => ExerciseState | null | undefined,
 ): number {
-  const top = types.filter((t) => levelOf(t) === topLevelOf(types));
-  if (!top.length) return 0;
-  return top.reduce((least, t) => {
-    const s = stateOf(t);
-    return Math.min(least, (s && s.passes) || 0);
-  }, PASSES_TO_LEARN);
+  const top = topLevelOf(types);
+  return Math.min(PASSES_TO_LEARN, Math.max(0, ...types.filter((t) => levelOf(t) === top).map((t) => stateOf(t)?.passes || 0)));
 }
 
-/**
- * Whether the learner has kept this form, and not merely cleared it.
- *
- * Cleared and two passes made. Both are read afresh, so a card that has
- * slipped back down the ladder is not learnt however many passes it once
- * had — the passes are still on it, and come back with it.
- */
+/** Whether a form is cleared and has made both days. */
 export function learnt(
   types: string[],
   stateOf: (type: string) => ExerciseState | null | undefined,
@@ -1211,36 +941,19 @@ export interface Standing {
   /** Which level, as the exercise table numbers them. */
   level: number;
   /**
-   * "none" — open, and nothing on it answered yet.
-   * "learning" — open, something answered, not all of it solid.
-   * "cleared" — the top of the ladder, up but not yet kept: every
-   *   question answered right twice running, and the passes still to
-   *   make. Only ever the top row, because it is the only one with
-   *   nothing above it to open.
-   * "done" — solid enough that the level above it opens, and at the top
-   *   of the ladder the card's passes made as well, which is *learnt*.
-   * "paused" — it had opened, and a slip further down has shut it again.
+   * "none" — not started, or not got to.
+   * "learning" — the level the card is on, with something answered on it.
+   * "cleared" — the last level finished, and the two later days still to
+   *   make. Only ever the top row.
+   * "done" — finished, and at the top of the ladder both days made as
+   *   well, which is *learnt*.
    */
   status: string;
   /**
-   * How many passes the card has made, of the two that turn cleared into
-   * learnt — on the top row only, and nought everywhere else.
-   *
-   * On the row rather than beside the list because that is where a screen
-   * reads it: the one line a card puts up is its standing, and "cleared,
-   * one pass of two" is the whole of what a learner needs told.
+   * How many of the two later days the card has made — on the top row
+   * only, and nought everywhere else.
    */
   passes: number;
-  /**
-   * How many top-level questions those passes are made on, over every
-   * form of the card — on the top row only, and nought everywhere else.
-   *
-   * A word with a picture has two (write it from the meaning, and from the
-   * picture); each makes its own passes, and the card reports the fewest.
-   * So "2 reviews to go" on such a card is two on each of them, and the
-   * line that says so needs the count (0.598).
-   */
-  questions: number;
   /**
    * How many words a number part is still waiting on, where it is one and
    * its words are not all learnt — on the top row only, and set by the
@@ -1254,12 +967,8 @@ export interface Standing {
    */
   heldFigures?: number;
   /**
-   * How many of the exercises that must hold for the next level to open
-   * are there yet, and how many there are. That is everything on this
-   * level *and under it*, because that is what openTypes asks: the
-   * writing wants four days from the reading too, not just from the
-   * level below it. So `done === of` is exactly "this level is done",
-   * and the two can never drift apart.
+   * How many right answers the card has on this level that count, and how
+   * many the level needs: "1 of 2 right".
    */
   done: number;
   of: number;
@@ -1272,113 +981,43 @@ export interface Standing {
  * given them — the caller decides whether that means everything the card
  * supports or only what the learner has switched on.
  *
- * A family is only as far up as its weakest form, the way familyMaturity
- * is: a plural nobody has met holds its card on the level that plural is
- * on. That is also what the scheduler does, so the screen agrees with it.
+ * The card climbs as one, so it is on the lowest level any of its forms has
+ * work on: rule 3 of progress-rules.ts, which is what is read here.
  */
 export function standings(it: Item, typesOf: (unit: Form) => string[]): Standing[] {
-  /* Every key the card climbs with, filed under its level. */
-  const at: Map<number, (ExerciseState | null | undefined)[]> = new Map();
-  /* And how many passes the card has made, which is its weakest form's —
-     read off each form's *own* top level rather than off the card's,
-     because a plural that tops out at writing from a cue makes its passes
-     there and has nothing on the level above to make them on. Same
-     reading `passesMade` makes, and a family is as far along as its
-     weakest form, the way the rest of this function has it. */
-  let passes = PASSES_TO_LEARN;
-  /* And how many top-level questions make them, over every form. */
-  let questions = 0;
-  for (const { unit } of unitsOf(it)) {
-    const keys = typesOf(unit);
-    if (keys.length) {
-      passes = Math.min(passes, passesMade(keys, (k) => unit.s && unit.s[k]));
-      const top = topLevelOf(keys);
-      questions += keys.filter((k) => levelOf(k) === top).length;
-    }
-    for (const t of keys) {
-      const level = levelOf(t);
-      at.set(level, (at.get(level) || []).concat([unit.s && unit.s[t]]));
-    }
-  }
-  const levels = [...at.keys()].sort((a, b) => a - b);
+  const group: Climber[] = unitsOf(it)
+    .map(({ unit }) => ({ id: unit.id, keys: typesOf(unit), states: unit.s || {} }))
+    .filter((c) => c.keys.length > 0);
+  const levels = levelsOf(group.flatMap((c) => c.keys));
+  const days = daysMade(group);
   const out: Standing[] = [];
-  /* The bottom level is open from the first session; each one after it
-     opens when the one below is done. Exactly openTypes' own loop. */
-  let open = true;
-  /* And whether everything under this level has been answered at least
-     once, which is what tells a level shut by a slip from one that was
-     never reached. A card whose plural has not been met holds its whole
-     family on the bottom level — the levels above it are not paused,
-     they have not been got to. */
-  let allMetBelow = true;
-  const answered = (s: ExerciseState | null | undefined) => !!s && s.phase !== "new";
+  let open: boolean = true;
   for (const level of levels) {
-    const here = at.get(level) || [];
-    /* Counted over this level and everything under it — see `done` above. */
-    const under = levels.filter((l) => l <= level).flatMap((l) => at.get(l) || []);
-    /* The same `solid` openTypes gates on, so a single miss neither shuts
-       a level nor reports one as paused. */
-    const done = under.filter((s) => !!s && solid(s)).length;
-    const met = here.some(answered);
-    const finished = done === under.length;
-    /* The top of the ladder is the one row with nothing above it to open,
-       so "done" there cannot mean what it means lower down. It is cleared
-       until the passes are made and learnt after — and the difference is
-       the whole of what this release added, said in the one place every
-       screen reads. */
+    const here = group.filter((c) => c.keys.some((k) => levelOf(k) === level));
+    const finished: boolean = open && here.every((c) => levelDone(c.keys, level, (k) => c.states[k]));
+    const met = here.some((c) => c.keys.some((k) => levelOf(k) === level && !!c.states[k] && c.states[k].phase !== "new"));
     const top = level === levels[levels.length - 1];
-    const kept = !top || passes >= PASSES_TO_LEARN;
+    const { right, of } = countOn(group, level);
     out.push({
       level,
-      status: finished
-        ? kept
-          ? "done"
-          : "cleared"
-        : !open
-        ? met && allMetBelow
-          ? "paused"
-          : "none"
-        : met
-        ? "learning"
-        : "none",
-      done,
-      of: under.length,
-      passes: top ? passes : 0,
-      questions: top ? questions : 0,
+      status: finished ? (top && days < PASSES_TO_LEARN ? "cleared" : "done") : open && met ? "learning" : "none",
+      done: right,
+      of,
+      passes: top ? days : 0,
     });
     open = finished;
-    allMetBelow = allMetBelow && here.every(answered);
   }
   return out;
 }
 
 /**
- * The one of them to put on a card: where the work is.
- *
- * Every level below the card's own is done and every level above it is
- * shut, so one level and one word is the whole of it — until a slip
- * further down shuts a level that had been opened, which is the one thing
- * a learner cannot otherwise make sense of. Then it is the highest level
- * they had got to, said to be paused, rather than the rung they have been
- * dropped to: "level four, paused" is the sentence that explains where the
- * writing went.
- *
- * Takes the list rather than the card, so a screen that shows both the
- * headline and the levels under it walks the card once.
- *
- * Null where the card has nothing to practise at all.
+ * The one of them to put on a card: the level it is on, or the top of its
+ * ladder where it is up all of them. Null where the card has nothing to
+ * practise at all.
  */
 export function standing(all: Standing[]): Standing | null {
   if (!all.length) return null;
-  const last = all[all.length - 1];
-  /* Cleared is the top row as much as done is, and it is where the work
-     is: the card is up the ladder and coming back to be kept. Reporting
-     the rung under it instead would say a learner had further to climb
-     than they have. */
-  if (last.status === "done" || last.status === "cleared") return last;
-  const paused = all.filter((s) => s.status === "paused");
-  if (paused.length) return paused[paused.length - 1];
-  return all.find((s) => s.status !== "done") || last;
+  return all.find((s) => s.status !== "done") || all[all.length - 1];
 }
 
 /* ------------------------------------------------------------------
@@ -1473,7 +1112,7 @@ export function recentDays(n: number, clock: Clock = REAL_CLOCK): string[] {
  * Null for everything else, which deliberately includes going *down*: a
  * card that slipped back is not reported here, so nothing built on this
  * can tell a learner their evening went backwards. What they have lost
- * is on the card's own screen, said as *paused*, where somebody looking
+ * is on the card's own screen, which says its level, where somebody looking
  * for the reason will find it.
  */
 export type Move = "up" | "cleared" | "learnt";

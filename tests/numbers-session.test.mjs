@@ -812,7 +812,7 @@ test("a listening question on a range is dealt a number somebody recorded", () =
   const made = generate({ composer: arComposer, sys, timeComposer: arTimeComposer, timeSys: TIME, now: 1750000000000 });
   const items = made.items.filter(isRangeSkill).map((/** @type {any} */ it) => ({
     ...it,
-    forms: [{ ...it.forms[0], s: Object.fromEntries(["num2fig", "time2fig"].map((t) => [t, solid()])) }],
+    forms: [{ ...it.forms[0], s: Object.fromEntries(["num2fig", "time2fig"].map((t) => [t, { ...solid(), hist: [1] }])) }],
   }));
   installIndexes(items, settings);
   const heard = [];
@@ -822,4 +822,64 @@ test("a listening question on a range is dealt a number somebody recorded", () =
   }
   assert.ok(heard.length > 0, "no listening question was dealt on the range with a recording in it");
   for (const ex of heard) assert.equal(ex.ask.value, 7);
+});
+
+/* ------------------------------------------------------------------
+   Matching recordings to figures, filled to five (0.919)
+   ------------------------------------------------------------------ */
+
+const FIG = "recfig";
+/** A recorded number, as far on as the given exercises say. */
+const recordedNumber = (/** @type {number} */ n, /** @type {string[]} */ met, recs = true) => ({
+  id: `sys:g:n.${n}`,
+  lang: "ar-PS",
+  kind: "word",
+  tags: ["deck"],
+  forms: [{
+    id: `sys:g:n.${n}-f~standalone`, ar: `عدد${"ابتثجحخدذرزس"[n % 12]}${n}`, en: String(n), lat: "", recs: recs ? [{ id: `clip${n}` }] : [],
+    /* The grid alone is right once, so the level is still being worked. */
+    s: Object.fromEntries(met.map((t) => [t, t === FIG && !met.includes("en2pick") ? { ...solid(), hist: [1] } : solid()])),
+  }],
+  locked: true,
+  drill: true,
+});
+const LEVEL_ONE = TYPES.filter((/** @type {string} */ t) => levelOf(t) === 1);
+const LEVEL_TWO = TYPES.filter((/** @type {string} */ t) => levelOf(t) === 2);
+const due = [20, 50, 90].map((n) => recordedNumber(n, [...LEVEL_ONE, FIG]));
+
+/** The grids of figures dealt over several sessions. */
+const figureGrids = (/** @type {any[]} */ items) => {
+  const got = over(items, 40).filter((/** @type {any} */ ex) => ex.type === FIG);
+  assert.ok(got.length > 0, "no grid of figures was dealt");
+  return got;
+};
+const numbersOf = (/** @type {any} */ ex) => [ex, ...ex.mates].map((x) => Number(String(x.id).split(".").pop()));
+
+test("a grid of recorded numbers is filled to five from numbers already met", () => {
+  /* Two past this level, one met only at the level under it. */
+  const known = [
+    recordedNumber(5, [...LEVEL_ONE, ...LEVEL_TWO]),
+    recordedNumber(9, [...LEVEL_ONE, ...LEVEL_TWO]),
+    recordedNumber(7, LEVEL_ONE.slice(0, 1)),
+  ];
+  for (const ex of figureGrids([...due, ...known])) assert.equal(numbersOf(ex).length, 5, `${numbersOf(ex)}`);
+});
+
+test("but never from a number not met, or one with no recording", () => {
+  const others = [recordedNumber(5, []), recordedNumber(9, [...LEVEL_ONE, ...LEVEL_TWO], false)];
+  for (const ex of figureGrids([...due, ...others])) {
+    /* A new number may be asked in its own right, but by level one first. */
+    assert.ok(!numbersOf(ex).includes(5), "a number never met was dealt in");
+    assert.ok(!numbersOf(ex).includes(9), "a number with nothing to play was dealt in");
+  }
+});
+
+test("and only once the numbers working this level have run out", () => {
+  const working = [30, 40].map((n) => recordedNumber(n, [...LEVEL_ONE, FIG]));
+  const known = [5, 9].map((n) => recordedNumber(n, [...LEVEL_ONE, ...LEVEL_TWO]));
+  for (const ex of figureGrids([...due, ...working, ...known])) {
+    const got = numbersOf(ex);
+    assert.equal(got.length, 5, `${got}`);
+    assert.ok(!got.includes(5) && !got.includes(9), `${got} took a known number first`);
+  }
 });

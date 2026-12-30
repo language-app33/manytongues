@@ -297,6 +297,8 @@ button {
 .at-answeralso .at-arabic { font-size:calc(30px * var(--sscale, 1)); line-height:calc(1.4 * var(--sleading, 1)); margin:4px 0; }
 .at-answeralso .at-en { font-size:calc(18px * var(--lscale, 1)); }
 .at-answeralso .at-latin { font-size:calc(17px * var(--lscale, 1)); }
+/* "Said to a woman" here is a value like the ones beside it, not a hint. */
+.at-answeralso .at-formnote { font-size:17px; line-height:1.4; color: var(--text-soft); margin:4px 0 0; }
 /* A number in the language's own figures — ٤٧ — which fill less of their
    box than a letter does, so they are set larger than the words beside
    them (0.910). */
@@ -2076,6 +2078,10 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 /* The recording under an answer, played by itself and here to play again. */
 .at-said { text-align:center; }
 .at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
+/* What the learner is asked to judge. It is the question of the exercise,
+   not a note under one, so it is larger than the instruction (0.923). */
+.at-sayq { font-family: var(--ui); font-size: var(--fs-xl); line-height:1.3; font-weight:700; color: var(--jade);
+  margin:16px 0 0; text-align:center; text-wrap:balance; }
 .at-heardagain { margin-top:10px; }
 .at-otheraccent { text-align:center; margin-top:4px; }
 .at-heardagain .at-playrow.compact { justify-content:center; }
@@ -2753,9 +2759,13 @@ textarea.at-input { font-size:15px; font-weight:500; line-height:1.7; resize:ver
   border-radius:999px; overflow:hidden; margin-bottom:20px; }
 .at-progress i { display:block; height:100%; background: var(--brass); border-radius:999px;
   transition:width 320ms cubic-bezier(.2,.9,.25,1); }
-/* Which form of a card is asked, under the word it is about. */
-.at-asktag { font-family: var(--ui); font-size: var(--fs-sm); font-weight:700; color: var(--jade);
+/* A note under the question that settles which answer is wanted: "Said to a
+   woman", "feminine", a teacher's clue. Nearly the size of the instruction,
+   because missing it costs the answer (0.920). `tip` is the same green for
+   a line about the marks, which nothing depends on, so it stays small. */
+.at-asktag { font-family: var(--ui); font-size:18px; line-height:1.35; font-weight:700; color: var(--jade);
   margin:4px 0 0; text-align:center; }
+.at-asktag.tip { font-size: var(--fs-sm); line-height:inherit; }
 .at-list { border:2px solid var(--line); border-radius: var(--r-lg); overflow:hidden; box-shadow: var(--shadow); }
 .at-item { display:flex; align-items:center; gap:10px; padding:8px 10px;
   border-bottom:2px solid var(--line); background: var(--surface); }
@@ -2857,7 +2867,7 @@ button.at-flag:hover { color: var(--text); border-color: var(--muted); }
 .at-rungstep { font-family: var(--ui); font-size:11px; font-weight:500; line-height:1.35;
   color: var(--muted); margin-top:3px; }
 /* The three groups' shares in one bar above them (0.705): Learning in
-   brass, Almost there in light green, Learnt in green. */
+   brass, Cleared in light green, Learnt in green. */
 .at-sharebar { display:flex; gap:2px; height:10px; border-radius:999px; overflow:hidden;
   background: var(--well); margin:0 0 12px; }
 .at-sharebar > span { display:block; height:100%; }
@@ -3176,6 +3186,7 @@ button.at-deckstat { width:100%; font:inherit; color:inherit; text-align:start; 
 .at[data-fit] { --ask: calc((var(--askbase) - 18px * var(--fit-size)) * var(--sscale, 1));
   --askl: calc((var(--askbase) - 18px * var(--fit-size)) * var(--lscale, 1));
   --pic-cap: calc(min(33vh, 240px) * (1 - .6 * var(--fit-size))); }
+.at[data-fit] .at-asktag:not(.tip) { font-size: calc(18px - 3px * var(--fit-size)); }
 .at[data-fit] .at-answerbox { margin-top: calc(14px - 8px * var(--fit-gap)); }
 .at[data-fit] .at-answerbox .at-input { height: calc(64px - 16px * var(--fit-size)); }
 .at[data-fit] .at-answerbox .at-input.ar { font-size: calc((40px - 10px * var(--fit-size)) * var(--sscale, 1)); }
@@ -3779,8 +3790,9 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
    says; both are laid out from the start and unseen until they are wanted.
    The right side is as wide as its words, up to half, and the buttons have
    the rest: where that is narrow, "Read it right" takes two lines inside
-   its own height. */
-.at-vrow.at-vpair.reading { grid-template-columns: minmax(0, 1fr) fit-content(50%); }
+   its own height. A name of its own: a card being read is `.reading` too,
+   and there the press below reached over the whole screen (0.921). */
+.at-vrow.at-vpair.at-vreading { grid-template-columns: minmax(0, 1fr) fit-content(50%); }
 .at-vside { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
 .at-vside > .at-vperson { line-height:1.25; transition: transform 140ms ease-out; }
 .at-vreadmark { display:flex; gap:6px; max-width:100%; }
@@ -3796,28 +3808,28 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-vside.waiting > .at-vreadmark { visibility:hidden; }
 .at-vside.waiting > .at-vperson { transform: translateY(20.5px); }
 @media (prefers-reduced-motion: reduce) { .at-vside > .at-vperson { transition:none; } }
-.reading > .at-vtarget { position:relative; }
-.reading .at-vsaid { display:grid; justify-items:end; align-items:center; }
-.reading .at-vsaid > * { grid-area: 1 / 1; }
-.reading .at-vheard.waiting { visibility:hidden; }
-.reading .at-vlat { line-height:20px; text-align:end; }
-.reading .at-vsaid > .at-vlat { padding:2px 0; }
-.reading .at-vhidden { line-height:20px; padding:1px 8px; }
-.reading .at-playrow.compact .at-playbig { height:39px; margin-top:0 !important; }
-.reading .at-playrow.compact:has(> .said) { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
-.reading .at-playrow.compact .at-playbig.said { height:auto; min-height:24px; flex:0 1 auto; padding:1px 8px;
+.at-vreading > .at-vtarget { position:relative; }
+.at-vreading .at-vsaid { display:grid; justify-items:end; align-items:center; }
+.at-vreading .at-vsaid > * { grid-area: 1 / 1; }
+.at-vreading .at-vheard.waiting { visibility:hidden; }
+.at-vreading .at-vlat { line-height:20px; text-align:end; }
+.at-vreading .at-vsaid > .at-vlat { padding:2px 0; }
+.at-vreading .at-vhidden { line-height:20px; padding:1px 8px; }
+.at-vreading .at-playrow.compact .at-playbig { height:39px; margin-top:0 !important; }
+.at-vreading .at-playrow.compact:has(> .said) { flex-direction:column; align-items:flex-end; flex-wrap:nowrap; gap:4px; }
+.at-vreading .at-playrow.compact .at-playbig.said { height:auto; min-height:24px; flex:0 1 auto; padding:1px 8px;
   border-radius: var(--r-sm); font-size:16px; font-weight:400; white-space:normal; color: var(--text-soft); }
-.reading .at-playbig.said .at-ic { width:14px; height:14px; }
-.reading .at-playbig.said.gone { background:transparent; border-style:dashed; }
-.reading .at-playbig.said.gone .dot { color: var(--muted); opacity:.5; }
-.reading .at-playbig.said ~ .at-playbig { height:24px; padding:0 8px; border-radius: var(--r-sm); }
-.reading .at-playbig.said ~ .at-playbig .at-ic { width:14px; height:14px; }
+.at-vreading .at-playbig.said .at-ic { width:14px; height:14px; }
+.at-vreading .at-playbig.said.gone { background:transparent; border-style:dashed; }
+.at-vreading .at-playbig.said.gone .dot { color: var(--muted); opacity:.5; }
+.at-vreading .at-playbig.said ~ .at-playbig { height:24px; padding:0 8px; border-radius: var(--r-sm); }
+.at-vreading .at-playbig.said ~ .at-playbig .at-ic { width:14px; height:14px; }
 /* A small button, so the word above it plays it too: its press reaches
    over the whole right side, under the other takes and under a word that
    shows its marks on a tap (which plays it as well, see VerbTable). */
-.reading .at-playbig:first-child::after { content:""; position:absolute; inset:0; }
-.reading .at-playbig ~ .at-playbig { position:relative; z-index:1; }
-.reading .at-bareword { position:relative; z-index:1; }
+.at-vreading .at-playbig:first-child::after { content:""; position:absolute; inset:0; }
+.at-vreading .at-playbig ~ .at-playbig { position:relative; z-index:1; }
+.at-vreading .at-bareword { position:relative; z-index:1; }
 /* On a table come back for the forms misread: the rest, read right the
    first time, shown and not asked (0.806). */
 .at-vreadbefore { font-size: var(--fs-sm); color: var(--text-soft); }
@@ -3983,9 +3995,10 @@ body.at-screening .at-dock, body:has(.at-bulkfloat) .at-dock, .at-hidden { displ
 .at-matchword.rtl > .at-matchtag, .at-matchword.rtl > .at-matchfix { text-align:right; }
 .at-matchfix { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--rose); line-height:1.3; }
 /* Which form a tile is, where two forms of one card are in the grid and
-   nothing else tells them apart. Small print in the interface font on both
+   nothing else tells them apart. In the interface font, quieter than the
+   word but as easy to read as a meaning (0.920), on both
    columns — it is a note about the word, never a second word. */
-.at-matchtag { font-family: var(--ui); font-size:12px; font-weight:600; color: var(--muted);
+.at-matchtag { font-family: var(--ui); font-size:14px; font-weight:600; color: var(--muted);
   line-height:1.3; }
 /* The grid of recordings: the play button stands where the word would, a
    little larger than in a list of clips because it is the whole of what

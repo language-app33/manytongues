@@ -62,7 +62,7 @@ const known = (/** @type {number} */ i) =>
     { ar2pick: st(1), ar2en: st(2) },
     { ar2pick: st(2), ar2en: st(2), en2pick: st(2), match: st(2), tr2ar: st(2), en2ar: st(2) },
     { ar2pick: st(4), ar2en: st(4), en2pick: st(4), match: st(4), tr2ar: st(4), en2ar: st(6) },
-    { ar2pick: st(2), ar2en: { ...st(3, false), hist: [true, false, false] } },
+    { ar2pick: { ...st(1, false), hist: [false] }, ar2en: { ...st(3, false), hist: [true, false, false] } },
   ][i % 5];
 
 const plain = () => Array.from({ length: 30 }, (_, i) => word(i, known(i)));

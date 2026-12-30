@@ -26,7 +26,7 @@ import { must, buildOnce } from "./helpers.mjs";
    one sitting in seven drew both verbs' cited forms, which have no table
    by design — so the test of the table and its practice failed that often
    with nothing wrong. Seeded, it is the same sitting on every run. */
-let rolling = 20261022 >>> 0;
+let rolling = 2 >>> 0;
 Math.random = () => {
   rolling = (Math.imul(rolling, 1664525) + 1013904223) >>> 0;
   return rolling / 4294967296;

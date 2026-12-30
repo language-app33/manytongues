@@ -143,6 +143,22 @@ test("filtering by recordings and by forms, together", () => {
   assert.deepEqual(ids({ audio: "without", forms: "several" }), ["many"]);
 });
 
+test("filtering by whether a card has images", () => {
+  const list = [
+    card({ id: "plain" }),
+    card({ id: "emptied", forms: [{ ar: "a", images: [] }] }),
+    card({ id: "seen", forms: [{ ar: "a", images: ["x"] }] }),
+    /* On any of its forms, not only its own word. */
+    card({ id: "plural-seen", forms: [{ ar: "a" }, { ar: "b", images: ["y"] }] }),
+  ];
+  const ids = (/** @type {Record<string, any>} */ f) =>
+    filterCards(list, f).map((/** @type {any} */ c) => c.id);
+  assert.deepEqual(ids({ images: "any" }).length, list.length);
+  assert.deepEqual(ids({ images: "with" }), ["seen", "plural-seen"]);
+  assert.deepEqual(ids({ images: "without" }), ["plain", "emptied"]);
+  assert.deepEqual(ids({ images: "with", forms: "several" }), ["plural-seen"], "alongside the others");
+});
+
 test("filtering by which decks a card is in, and which it is not", () => {
   /* The filter a teacher reaches for to find what a deck is missing, or
      what is in no deck at all and so reaches nobody. */
@@ -823,13 +839,10 @@ test("a cleared card's date is the review that counts towards learnt", () => {
 });
 
 /*
- * Where a card has two forms, each makes its passes on its own top level
- * and the card has made as many as the weaker of them. The form already a
- * pass ahead is not what the card is waiting on: its next review is its
- * own second, not the card's first, and "First review in 2d" over it
- * would be wrong about both.
+ * Where a card has two forms, its later days are the card's own (0.924):
+ * the next one is made on whichever form's top question comes round first.
  */
-test("and a form already a pass ahead is not the one a cleared card waits on", () => {
+test("and with several forms, it is whichever top question comes round first", () => {
   const settings = { language: "ar-PS" };
   const day = 24 * 60 * 60 * 1000;
   const lead = { id: "k", ar: "كِتاب", en: "book", lat: "kitaab", s: {} };
@@ -847,9 +860,8 @@ test("and a form already a pass ahead is not the one a cleared card waits on", (
 
   lead.s = { [leadTop]: { phase: "review", due: 2 * day, passes: 1 } };
   plural.s = { [pluralTop]: { phase: "review", due: 6 * day, passes: 0 } };
-  assert.equal(nextPassAt(/** @type {any} */ (card), settings), 6 * day);
+  assert.equal(nextPassAt(/** @type {any} */ (card), settings), 2 * day);
 
-  /* And once they are level, whichever of them comes round first. */
   plural.s = { [pluralTop]: { phase: "review", due: 6 * day, passes: 1 } };
   assert.equal(nextPassAt(/** @type {any} */ (card), settings), 2 * day);
 });

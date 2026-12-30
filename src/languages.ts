@@ -1109,7 +1109,7 @@ export const EX: Record<string, ExerciseSpec> = {
     label: "Say it out loud",
     short: "Say",
     needs: ["en", "recs"],
-    question: "Did yours sound like this?",
+    question: "Did you sound like this?",
     placeholder: "",
     promptField: "en",
     answerField: "ar",
@@ -4599,7 +4599,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       "Invisible characters that Arabic keyboards insert — right-to-left marks and zero-width joiners — are stripped before comparing, so an answer that looks correct is treated as correct.",
       "Words with several forms — plurals, feminines — are held on one card as separate forms. Each is learnt in its own right, and the card is not counted as learnt until all of them are.",
       "The on-screen keyboard follows the standard Arabic layout, with a separate row for harakat.",
-      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question. That is free until the word is cleared; after that the question counts as a near miss. Where the harakat are the only thing telling two of the student's words apart, they stay.",
+      "Students learn to read without harakat. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its harakat back for that question. That is free until the word is cleared; after that the question counts as wrong. Where the harakat are the only thing telling two of the student's words apart, they stay.",
     ],
   },
 
@@ -4898,7 +4898,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       "Invisible characters that Hebrew keyboards insert — right-to-left marks and zero-width joiners — are stripped before comparing, so an answer that looks correct is treated as correct.",
       "Words with several forms — plurals, feminines — are held on one card as separate forms. Each is learnt in its own right, and the card is not counted as learnt until all of them are.",
       "The on-screen keyboard follows the standard Israeli layout, with a separate row for niqqud.",
-      "Students learn to read without niqqud. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its niqqud back for that question, which then counts as a near miss. Where the niqqud are the only thing telling two of the student's words apart, they stay.",
+      "Students learn to read without niqqud. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its niqqud back for that question, which then counts as wrong. Where the niqqud are the only thing telling two of the student's words apart, they stay.",
     ],
   },
 };
@@ -5039,7 +5039,7 @@ export const TASHKEEL = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
    loses them from the second level of its ladder (`readsBare` in the
    scheduler); a sentence never has them. A learner who is stuck taps a
    word, or presses "Show the harakat" over the choices, and it is put
-   back for that question, which then counts as a near miss.
+   back for that question, which then counts as wrong.
 
    Display only. What is stored, what is marked and what the answer screen
    shows as the right answer all keep every mark the teacher wrote.

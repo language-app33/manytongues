@@ -31,9 +31,10 @@
  */
 
 import type { Clock, ExerciseState, Form, Item } from "./types.ts";
-import { PASSES_TO_LEARN, cameRound, cleared, freshState, heardInstead, missedTwice, reschedule, topLevelOf, withTally } from "./scheduler.ts";
-import { levelOf, typeOf } from "./languages.ts";
-import { WORD_SKILL_MAP } from "./word-skills.ts";
+import { cameRound, freshState, heardInstead, reschedule } from "./scheduler.ts";
+import { isSpellingSlip, setReviews, takeAnswer } from "./progress-rules.ts";
+import type { Changes, Climber } from "./progress-rules.ts";
+import { typeOf } from "./languages.ts";
 import { formsOf, leadOf } from "./cards.ts";
 import { linesOf } from "./dialogs.ts";
 import { PATTERN, countSlips } from "./tense-skills.ts";
@@ -68,25 +69,6 @@ export interface Answered {
   skipped?: boolean;
   /** Whether the nudge was open when the answer was sent. */
   hintAtAnswer?: boolean;
-  /**
-   * A spelling near miss on writing a word from its meaning, which leaves
-   * the run of right answers as it was (0.628) — see keepsRun.
-   */
-  keepsRun?: boolean;
-}
-
-/*
- * Writing a word from its meaning — from its English, its picture, a
- * phrase or its figures (the "write what you mean" exercises that make the
- * answer: see src/word-skills.ts). A near miss in spelling there is a word
- * known and mistyped, so it neither counts towards being right twice
- * running nor breaks it (0.628, F1 of the plan).
- */
-const KEEPS_RUN_REASONS = ["near", "harakat"];
-export function keepsRun(type: string, checked: Checked | null | undefined): boolean {
-  const m = WORD_SKILL_MAP[type];
-  return !!m && m.skill === "WM" && m.step === "produce" && !!checked && !checked.ok &&
-    KEEPS_RUN_REASONS.includes(String(checked.reason || ""));
 }
 
 /** What the marking of one answer comes to. */
@@ -279,11 +261,9 @@ export interface Asking {
   /** Which values are worth recording as met — the ones with no ladder. */
   keepMet?: (ref: string) => boolean;
   /**
-   * The schedule keys a form climbs with, for the one judgement this
-   * module cannot make on its own: whether the card had already climbed
-   * its whole ladder before this answer, and whether the question asked
-   * stands on the top of it. Both together are what lets an answer count
-   * towards a pass — see `markedState`.
+   * The schedule keys a form climbs with: what its levels are, for the
+   * rules in progress-rules.ts to move it along. A form on its own climbs
+   * on its own; `climbersOf` says which climb together.
    *
    * Passed as a function of the form rather than as a list, because one
    * answer marks several cards: a word standing in somebody else's
@@ -291,10 +271,14 @@ export interface Asking {
    * ladder of the sentence that carried it.
    *
    * Absent in a caller that does not care — a test marking one answer,
-   * say — and then nothing counts towards a pass, which is the safe way
-   * round: a pass never appears by accident.
+   * say — and then only the schedule moves.
    */
   keysOf?: (unit: Form) => string[];
+  /**
+   * The forms of a card in the groups that climb as one (rule 3), as the
+   * card given stands. Absent, each form climbs alone, over `keysOf`.
+   */
+  climbersOf?: (item: Item) => Climber[][];
   /**
    * The one question a lift has already moved up its ladder, where there
    * is one: the answer given to it is neither rewarded nor lapsed. Any
@@ -322,11 +306,16 @@ export function markedState(
   mark: Pick<Mark, "rating" | "correct" | "advance">,
   how: Answered = {},
   clock?: Clock,
-  counting?: boolean,
 ): ExerciseState {
   const { checked, skipped, hintAtAnswer } = how;
+  /* A small spelling slip is neither right nor wrong (rule 6), so a review
+     it was given on is still to be made: the question comes back in the
+     same session, and that answer is the one that counts. */
+  const slip = !mark.correct && isSpellingSlip(how);
   let s: ExerciseState;
-  if (mark.advance || mark.rating !== "good") {
+  if (slip && before.phase === "review") {
+    s = { ...before, reps: before.reps + 1 };
+  } else if (mark.advance || mark.rating !== "good") {
     s = reschedule(before, mark.rating, clock);
   } else {
     s = { ...before };
@@ -340,33 +329,7 @@ export function markedState(
   if (checked && !checked.ok && NEARLY.includes(String(checked.reason || ""))) {
     s.near = (s.near || 0) + 1;
   }
-  if (!how.keepsRun) s.hist = (s.hist || []).concat([mark.correct ? 1 : 0]).slice(-6);
-  /*
-   * And the pass, where this was the top of a cleared card's ladder.
-   *
-   * Three things have to be true together, and `counting` — worked out by
-   * the caller, which is the only place that can see the rest of the card
-   * — carries the two this function could not know: that the card had
-   * already climbed before this answer, and that the question is on the
-   * top of its own ladder. What is left here is the one the state itself
-   * knows: that the question came round rather than being practised.
-   *
-   * Two wrong answers running put it back to nought, wherever the card
-   * is — the same line the ladder draws, where one miss is forgiven and
-   * wrong, seen again, wrong again is what shuts a level (`missedTwice`).
-   * It used to be one miss, and that made the passes the one thing in the
-   * app a slip could take away: practice before a card is due cannot make
-   * a pass, but a miss in it took them all, so a learner drilling a small
-   * set many times a day lost passes faster than the calendar handed them
-   * back, and a number part waiting on twenty cards to be kept at once
-   * never was. A single miss still counts — it is in the record, and a
-   * second one straight after takes the passes. A typo never reaches this
-   * far: one letter out is re-asked instead. See `typoed` below.
-   */
-  if (missedTwice(s)) s.passes = 0;
-  else if (mark.correct && counting && mark.advance && cameRound(before, clock)) {
-    s.passes = Math.min(PASSES_TO_LEARN, (before.passes || 0) + 1);
-  }
+  if (!slip) s.hist = (s.hist || []).concat([mark.correct ? 1 : 0]).slice(-6);
   s.updated = now(clock);
   return s;
 }
@@ -410,7 +373,7 @@ export function withMark(
   state: ExerciseState,
   asking: Asking,
   filled?: Record<string, string> | null,
-  /* The other records of the level, carrying its new tally (0.833). */
+  /* The form's other records that the answer moved. */
   others: Record<string, ExerciseState> = {},
 ): Item {
   const at = now(asking.clock);
@@ -439,6 +402,33 @@ export function withMark(
   };
 }
 
+/* The groups a card's forms climb in: the caller's, or each form alone. */
+const groupsIn = (item: Item, target: Form, asking: Asking): Climber[][] => {
+  const held = asking.climbersOf ? asking.climbersOf(item) : [];
+  if (held.some((g) => g.some((c) => c.id === target.id))) return held;
+  const keys = (asking.keysOf && asking.keysOf(target)) || [];
+  return keys.length ? held.concat([[{ id: target.id, keys, states: target.s || {} }]]) : held;
+};
+
+/* What the rules changed, written onto a card's forms. */
+function withChanges(item: Item, changes: Changes, at: number): Item {
+  if (!Object.keys(changes).length) return item;
+  const put = <T extends Form>(x: T): T => {
+    const mine = changes[x.id];
+    if (!mine) return x;
+    const s: Record<string, ExerciseState> = { ...x.s };
+    for (const [k, what] of Object.entries(mine)) s[k] = { ...(s[k] || freshState()), ...what };
+    return { ...x, s, updated: at };
+  };
+  const lines = linesOf(item);
+  return {
+    ...item,
+    forms: formsOf(item).map(put),
+    ...(lines.length ? { lines: lines.map(put) } : null),
+    updated: at,
+  };
+}
+
 /**
  * Every mark of one answer, written into the cards.
  *
@@ -451,10 +441,17 @@ export function withMark(
  * A card named by a mark that is no longer here is passed over rather than
  * failing: a teacher can withdraw a card while it is on the screen, and
  * the answer to that is the rest of the grid, not an exception.
+ *
+ * The schedule of each question moves here; what the answer does to the
+ * card — its levels, its later days — is decided by progress-rules.ts and
+ * only written here.
  */
 export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] | null {
   const out = items.slice();
+  const at = now(asking.clock);
   let any = false;
+  /* Each card moved, as it stood before, and a form of it that was. */
+  const moved: Map<number, Form> = new Map();
   for (const mark of marks) {
     const idx = out.findIndex((i) => i.id === mark.id);
     if (idx < 0) continue;
@@ -471,37 +468,41 @@ export function gradeInto(items: Item[], marks: Mark[], asking: Asking): Item[] 
     }
     const key = mark.under || asking.type;
     const before = (target.s && target.s[key]) || freshState();
-    /* Whether this answer can count towards a pass: the form's own ladder,
-       already climbed, and the question asked standing on the top of it.
-       Read before the mark is written, so the answer that clears a card
-       is part of the clearing rather than the first pass of it. */
-    const keys = (asking.keysOf && asking.keysOf(target)) || [];
-    const counting =
-      keys.length > 0 &&
-      levelOf(key) === topLevelOf(keys) &&
-      cleared(keys, (k) => target.s && target.s[k]);
-    const runKept = keepsRun(typeOf(key), asking.how && asking.how.checked);
-    const after = markedState(before, mark, { ...asking.how, keepsRun: runKept }, asking.clock, counting);
-    /* And the level's tally, moved by this answer and copied onto every
-       exercise of the level (0.833) — wherever the answer joined the
-       record at all, which a first try at a typo does not. */
-    const tallied =
-      keys.length && !runKept
-        ? withTally(keys, key, !!mark.correct, (k) => (k === key ? before : target.s && target.s[k]), after, now(asking.clock))
-        : { [key]: after };
-    const { [key]: state, ...others } = tallied;
+    const after = markedState(before, mark, asking.how, asking.clock);
+    const slip = !mark.correct && isSpellingSlip(asking.how || {});
+    /* What it does to the card, read before the mark is written: the answer
+       that clears a card is part of the clearing, not the first of its
+       later days. */
+    const group = groupsIn(item, target, asking).find((g) => g.some((c) => c.id === target.id));
+    const changes = group && !slip
+      ? takeAnswer(group, target.id, key, !!mark.correct, at, mark.advance && cameRound(before, asking.clock))
+      : {};
+    const others: Record<string, ExerciseState> = {};
     /* And on a tense, the mistakes running that bring its table back. */
     if (typeOf(key) === PATTERN) {
-      if (mark.correct && state.slips) state.slips = 0;
-    } else if (!runKept) {
-      const table = countSlips(target, !!mark.correct, now(asking.clock));
+      if (mark.correct && after.slips) after.slips = 0;
+    } else if (!slip) {
+      const table = countSlips(target, !!mark.correct, at);
       if (table) others[PATTERN] = { ...others[PATTERN], ...table };
     }
     /* And the writing question this one stood in for (0.878). */
     const written = mark.insteadOf && mark.correct && mark.advance ? target.s && target.s[mark.insteadOf] : null;
     if (mark.insteadOf && written) others[mark.insteadOf] = heardInstead(written, asking.clock);
-    out[idx] = withMark(item, mark.subId, state, { ...asking, type: key }, mark.filled, others);
+    out[idx] = withChanges(withMark(item, mark.subId, after, { ...asking, type: key }, mark.filled, others), changes, at);
+    if (group && !moved.has(idx)) moved.set(idx, target);
     any = true;
+  }
+  /* And the reviews, once every mark is in: a tense is finished by the
+     person marked after it. */
+  for (const [idx, target] of moved) {
+    const were = groupsIn(items[idx], target, asking);
+    const are = groupsIn(out[idx], targetOf(out[idx], target.id) || target, asking);
+    const changes: Changes = {};
+    for (const group of are) {
+      const before = were.find((g) => g.some((c) => c.id === group[0].id));
+      if (before) Object.assign(changes, setReviews(before, group, at, freshState));
+    }
+    out[idx] = withChanges(out[idx], changes, at);
   }
   return any ? out : null;
 }

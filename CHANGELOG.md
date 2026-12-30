@@ -8,6 +8,85 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.924 — 30 December 2026
+
+**Cards move up by simpler rules, and no longer get stuck.**
+
+- **Two right answers finish a level**, in any exercises. It was four, with
+  every exercise right at least once, so a card could wait for ever on one
+  exercise that never came up, usually a matching one.
+- **A card with several forms climbs as one.** Each form is right once on
+  each level: a plural, a feminine, each person of a verb's tense, each line
+  of a conversation. "Choose what you say next" is asked again.
+- **Two wrong answers in a row move a card back one level**, a Learnt card
+  too. One wrong answer changes nothing. "Paused" is gone.
+- **A small spelling slip counts as neither right nor wrong**, in every
+  writing exercise. The question still comes back in the session.
+- **A Cleared card is Learnt after being right on two later days**, on any
+  of its hardest questions. Before, every one of those questions needed both
+  days. The first review now always comes a day after the last level.
+- **Each card shows its count**: "Level 2 · 1 of 2 right", and what it takes
+  to move up.
+- An answer written with a hint that shows it counts as wrong, and the screen
+  now says so rather than calling it a near miss.
+- "Almost there" on Progress is now called "Cleared", as everywhere else.
+- "This was too easy" moves the whole card up a level, all its forms with it.
+- Nothing you have earned is lost. Cards that were stuck move on by
+  themselves, so some will be a level higher than you remember. A card whose
+  forms were on different levels carries on from the lowest one.
+
+## 0.923 — 30 December 2026
+
+**"Did you sound like this?" is larger.**
+
+- In "Say it out loud", the question you answer after hearing the recording
+  is now clearly larger than the instruction at the top, since it is what
+  the exercise asks. It was the size of a note.
+- It now reads "Did you sound like this?" instead of "Did yours sound like
+  this?".
+
+## 0.922 — 30 December 2026
+
+**A teacher's card lists can be filtered by images.**
+
+- The Filter panel has a new choice, **Images**, under Recordings: **With**
+  or **Without**. It is in every card list that has a Filter button: the
+  Cards tab, a module's cards, and the list for adding cards to a module.
+- A card counts as having images when any of its forms has one.
+
+## 0.921 — 30 December 2026
+
+**Tapping around a card no longer plays its recording.**
+
+- On a card's page, a tap almost anywhere, even on the back arrow, could play
+  one of its recordings instead of doing what was tapped. It showed on cards
+  with recordings, most of all those with several forms, and so right after
+  saving an edit. Now only the play buttons play. It had been so since 0.917.
+
+## 0.920 — 30 December 2026
+
+**"Said to a woman" and notes like it are larger.**
+
+- The green note under a question that says which answer is wanted ("Said to
+  a woman", "feminine", a teacher's clue) is now nearly as large as the
+  instruction above it, in every exercise. With the phone's keyboard open on
+  a small phone it gets slightly smaller, so the answer box stays in view.
+- The same notes are larger on the tiles you match, and under "Which form it
+  is" in Learn more.
+
+## 0.919 — 30 December 2026
+
+**Matching recordings to numbers gets its five recordings more often.**
+
+- "Match each recording to its Arabic numeral" often came with three
+  recordings and five numerals, so the last pairs were easy to guess. It now
+  fills up to five recordings and seven numerals with other recorded numbers
+  you have already met, including ones you know well. The same goes for
+  matching recordings to Eastern Arabic numerals.
+- Those added numbers count like the rest, so a mistake on one is noted.
+- It can still be shorter where you have met fewer than five recorded
+  numbers. A number you have never met is not added.
+
 ## 0.918 — 30 December 2026
 
 **A sentence that says "Said to a woman" no longer says "feminine" as well.**
