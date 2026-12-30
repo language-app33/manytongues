@@ -178,7 +178,7 @@ export function RecordingRun<W extends RunWord>({ title, lang, words, named, onM
       ) : (
         <div className="at-runword" data-el="run-done">
           <span>{done ? `${plural(done, "recording")} made` : "Nothing recorded"}</span>
-          {list.length - done > 0 ? <Help>{`${plural(list.length - done, "word")} skipped, still on the list of what is missing.`}</Help> : null}
+          {list.length - done > 0 ? <Help>{`${plural(list.length - done, "word")} skipped, still on the list for next time.`}</Help> : null}
         </div>
       )}
       {leaving ? (

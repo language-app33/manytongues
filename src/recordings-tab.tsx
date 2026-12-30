@@ -14,6 +14,8 @@ import {
   Button, ClipList, ConfirmModal, Empty, Field, Help, MoreMenu, Notice, PickSheet, RadioGroup, Screen, Section, Segmented, plural, useSnackbar,
 } from "./shared.tsx";
 import { changeVoices, useVoices } from "./recording-screen.tsx";
+import { AskSheet, LinkScreen, useRecordLinks } from "./record-links.tsx";
+import type { RecordLink } from "./courses-api.ts";
 import { RecordingRun } from "./recording-run.tsx";
 import type { Made } from "./recording-run.tsx";
 import { clipsHeld, isMissing, recordedIn, slotsOfCard } from "./recorded.ts";
@@ -78,16 +80,20 @@ export async function putTake(slot: Slot, made: Made): Promise<Card> {
  * after another, and those recorded. For one voice, missing is what they
  * have not said, whoever else has.
  */
-export function ModuleRecordings({ group, lang, voice = "", onRecorded, onOpenCard, onClose }: {
+export function ModuleRecordings({ group, lang, voice = "", ask = false, onLinks, onRecorded, onOpenCard, onClose }: {
   group: RecordGroup;
   lang: Lang;
   voice?: string;
+  /** Whether somebody without an account can be asked: a space's module. */
+  ask?: boolean;
+  onLinks?: (links: RecordLink[]) => void;
   onRecorded: (card: Card) => void;
   onOpenCard: (id: string) => void;
   onClose: () => void;
 }) {
   const v = useVoices(lang.id);
   const [running, setRunning] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const missing = group.slots.filter((s) => isMissing(s, v, voice));
   const recorded = group.slots.filter((s) => !isMissing(s, v, voice));
@@ -97,6 +103,11 @@ export function ModuleRecordings({ group, lang, voice = "", onRecorded, onOpenCa
       <small>{s.en}</small>
     </button>
   );
+  const askButton = ask && !voice ? (
+    <div className="at-row at-mb3">
+      <Button icon="person" onClick={() => setAsking(true)}>Ask somebody to record</Button>
+    </div>
+  ) : null;
   return (
     <Screen title={group.title} onBack={onClose} backLabel="Back to Recordings">
       <p className="at-lede">{voice
@@ -108,11 +119,15 @@ export function ModuleRecordings({ group, lang, voice = "", onRecorded, onOpenCa
             <Button variant="primary" icon="mic" onClick={() => setRunning(true)}>{`Record ${plural(missing.length, "word")}`}</Button>
           </div>
           <Help className="at-mb3">One after another. Skip any, and stop whenever you like: what you recorded is kept, and students hear it straight away.</Help>
+          {askButton}
           <Section title={voice ? `Not recorded by ${voice}` : "Missing"} count={missing.length}>
             {missing.slice(0, shown).map((s) => <div className="at-voicerow" key={s.key}>{word(s)}</div>)}
             {missing.length > shown ? <Button variant="ghost" onClick={() => setShown(shown + PAGE)}>Show more</Button> : null}
           </Section>
         </>
+      ) : askButton}
+      {asking ? (
+        <AskSheet module={group} missing={group.slots.filter((s) => isMissing(s, v)).length} total={group.slots.length} onLinks={onLinks} onClose={() => setAsking(false)} />
       ) : null}
       {recorded.length ? (
         <Section title="Recorded" count={recorded.length}>
@@ -274,6 +289,10 @@ export function RecordingsTab({ langs, languages, cards, modules, systems, onRec
   }, [cards, modules, lang]);
   const [group, setGroup] = useState<string | null>(null);
   const shownGroup = groups.find((g) => g.id === group);
+  const [links, setLinks] = useRecordLinks(true);
+  const [openLink, setOpenLink] = useState("");
+  const shownLink = links.find((l) => l.token === openLink);
+  const ours = links.filter((l) => l.lang === lang).sort((a, b) => b.waiting.length - a.waiting.length || b.created - a.created);
   const listed = groups.map((g) => ({ g, left: g.slots.filter((s) => isMissing(s, v)).length }))
     .filter((x) => part === "modules" || x.left);
   const inNumbers = useMemo(() => clipsHeld(systems, lang), [systems, lang]);
@@ -318,6 +337,12 @@ export function RecordingsTab({ langs, languages, cards, modules, systems, onRec
       />
       {part === "missing" || part === "modules" ? (
         <div className="at-decklist2 at-mt4">
+          {part === "missing" ? ours.map((l) => (
+            <button type="button" className={`at-deckcard at-openrow${l.waiting.length ? " at-tohear" : ""}`} key={l.token} onClick={() => setOpenLink(l.token)}>
+              <span className="at-decktitle">{l.waiting.length ? `${plural(l.waiting.length, "recording")} to hear` : "Link sent, nothing yet"}</span>
+              <span className="at-deckmeta">{[[...new Set(l.waiting.map((w) => w.who))].join(", "), l.title].filter(Boolean).join(" · ")}</span>
+            </button>
+          )) : null}
           {listed.map(({ g, left }) => (
             <button type="button" className="at-deckcard at-openrow" key={g.id} onClick={() => setGroup(g.id)}>
               <span className="at-decktitle">{g.title}</span>
@@ -412,12 +437,17 @@ export function RecordingsTab({ langs, languages, cards, modules, systems, onRec
           onClose={() => { setOpen(null); setGroup(null); }}
         />
       ) : null}
+      {shownLink ? (
+        <LinkScreen link={shownLink} onLinks={setLinks} onKept={onRecorded} onClose={() => setOpenLink("")} />
+      ) : null}
       {shownGroup && languages[lang] ? (
         <ModuleRecordings
           key={`${shownGroup.id}/${open || ""}`}
           group={shownGroup}
           lang={languages[lang]}
           voice={open || ""}
+          ask={!!shownGroup.id}
+          onLinks={setLinks}
           onRecorded={onRecorded}
           onOpenCard={onOpenCard}
           onClose={() => setGroup(null)}

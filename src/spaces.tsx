@@ -13620,6 +13620,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           <ModuleRecordings
             group={groupOf(d, cards)}
             lang={langOfModule(d) as Lang}
+            ask={!d.personal}
             onRecorded={(card) => absorbSaved({ card })}
             onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
             onClose={() => setRecordingModule(null)}

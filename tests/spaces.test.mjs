@@ -318,6 +318,8 @@ const PLACED = {
     "report-shot",
     /* 0.848: a module shared with a student, tried in tests/module-share-server.test.mjs. */
     "module-share",
+    /* 0.914: recording through a link, tried in tests/recording-links.test.mjs. */
+    "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],
   own: [
     "reminder", "reminder-save", "reminder-move", "reminder-drop",

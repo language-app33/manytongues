@@ -50,6 +50,8 @@ import { isLiveIn } from "../../src/path.ts";
 import { readSet } from "../../src/sets.ts";
 /* Who speaks on a space's recordings, and with which accent (0.912). */
 import { withTake } from "../../src/record-on.ts";
+import { slotsOfCard } from "../../src/recorded.ts";
+import { isOpen, isSound, isToken, linkForTeacher, linkKey, linksKey, newLink, takeKey, withWaiting, wordsFor } from "../recording-links.js";
 import { NAME_MAX, NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
 
 /* Locking a deck is set aside for now: a locked deck's flag is kept, but
@@ -2516,6 +2518,45 @@ async function handle(req) {
       if (org.slug !== slug) return json({ ok: true, moved: org.slug });
       const logoData = org.logo ? (await store.get(K.image(org.logo), { type: "text" }).catch(() => null)) || "" : "";
       return json({ ok: true, org: { ...orgCard(org), logoData, closed: !!org.archived } });
+    }
+
+    /*
+     * Recording through a link, with no account (0.914): what it asks for,
+     * and one recording sent. See recording-links.js for what whoever holds
+     * a link can and cannot reach.
+     */
+    if (action === "guest-words" || action === "guest-take") {
+      const token = body.token;
+      const link = isToken(token) ? await readJson(store, linkKey(token)) : null;
+      if (!isOpen(link)) return json({ error: "link-closed" }, 404);
+      const org = await readJson(store, K.org(link.org));
+      const deck = await readJson(store, K.deck(link.deckId));
+      if (!org || org.archived || !deck) return json({ error: "link-closed" }, 404);
+      const cards = (await readManyJson(store, (deck.cardIds || []).map((/** @type {string} */ x) => K.card(x))))
+        .filter((c) => c && c.lang === link.lang).map(workingOf);
+      if (action === "guest-words") {
+        const by = await readJson(store, K.user(link.by));
+        return json({ ok: true, title: deck.title, lang: link.lang, space: org.name || "", by: (by && by.displayName) || "", words: wordsFor(link, cards) });
+      }
+      const data = String(body.data || "");
+      const hash = String(body.hash || "");
+      const who = String(body.who || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+      if (!who) return json({ error: "no-name" }, 400);
+      if (!data || data.length > MAX_CLIP_BYTES || !isSound(data, hash)) return json({ error: "bad-clip" }, 400);
+      const slot = cards.flatMap((c) => slotsOfCard(c)).find((x) => x.key === body.word);
+      if (!slot) return json({ error: "word-gone" }, 409);
+      /** @type {any} */
+      let r = { error: "link-closed" };
+      /* The sound first, under a name nothing reads yet; then the link says
+         it is there. Refused after all, it is taken away again. */
+      const next = await updateJson(store, linkKey(token), (/** @type {any} */ l) => {
+        r = l ? withWaiting(l, slot, { hash, who }) : { error: "link-closed" };
+        return "error" in r ? null : r.link;
+      });
+      if (!next || "error" in r) return json({ error: r.error }, 400);
+      await store.set(takeKey(token, r.id), data);
+      for (const id of r.dropped) await store.delete(takeKey(token, id)).catch(() => {});
+      return json({ ok: true });
     }
 
     /*
@@ -6240,6 +6281,86 @@ async function handle(req) {
     }
 
     /*
+     * The links to record through (0.914), for the space's teachers: every
+     * one with what waits on it, a new one, closing one, listening to a
+     * recording, and keeping or refusing some.
+     */
+    if (["record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide"].includes(action)) {
+      if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
+      const all = async () => {
+        const list = (await readManyJson(store, ((await readJson(store, linksKey(acting))) || []).map(linkKey))).filter(Boolean);
+        /* One closed with nothing left to hear is done with. */
+        return list.filter((l) => isOpen(l) || l.waiting.length).map(linkForTeacher);
+      };
+      if (action === "record-links") return json({ ok: true, links: await all() });
+      if (action === "record-link-new") {
+        const deck = await readModule(store, String(body.deckId || ""));
+        if (!deck || !(await canEditModule(store, deck, mine, iManage))) return json({ error: "not-yours" }, 403);
+        const link = newLink({ org: acting, deckId: deck.id, title: deck.title, lang: deck.lang, by: mine, all: body.all === true });
+        await writeJson(store, linkKey(link.token), link);
+        /* And the ones done with are let go here, where the list is written. */
+        const old = (await readManyJson(store, ((await readJson(store, linksKey(acting))) || []).map(linkKey))).filter(Boolean);
+        const over = old.filter((l) => !isOpen(l) && !l.waiting.length).map((l) => l.token);
+        await updateJson(store, linksKey(acting), (/** @type {any} */ cur) =>
+          (cur || []).filter((/** @type {string} */ t) => !over.includes(t)).concat([link.token]));
+        for (const t of over) await store.delete(linkKey(t)).catch(() => {});
+        return json({ ok: true, token: link.token, links: await all() });
+      }
+      const token = body.token;
+      const link = isToken(token) ? await readJson(store, linkKey(token)) : null;
+      if (!link || link.org !== acting) return json({ error: "link-closed" }, 404);
+      if (action === "record-link-close") {
+        await updateJson(store, linkKey(token), (/** @type {any} */ l) => (l ? { ...l, closed: l.closed || Date.now() } : null));
+        return json({ ok: true, links: await all() });
+      }
+      if (action === "record-link-take") {
+        const found = link.waiting.find((/** @type {any} */ w) => w.id === body.id);
+        const data = found ? await store.get(takeKey(token, found.id), { type: "text" }) : null;
+        return data ? json({ ok: true, data }) : json({ error: "no-clip" }, 404);
+      }
+      /* Kept ones go onto their cards one at a time; one whose word is gone
+         or whose card is somebody else's stays waiting, and is said. */
+      const ids = new Set((Array.isArray(body.ids) ? body.ids : []).map(String));
+      const cards = [];
+      let failed = "";
+      /** @type {any[]} */
+      const settled = [];
+      for (const w of link.waiting) {
+        if (!ids.has(w.id)) continue;
+        if (body.keep === true) {
+          const data = await store.get(takeKey(token, w.id), { type: "text" });
+          const card = await loadCard(w.cardId);
+          if (!data || !card) {
+            failed = "word-gone";
+            continue;
+          }
+          if (!(await mayEditCard(card))) {
+            failed = "not-yours";
+            continue;
+          }
+          if (!(await store.get(K.clip(w.hash), { type: "text" }))) await store.set(K.clip(w.hash), data);
+          CLIPS_HERE.add(w.hash);
+          const r = await recordOnto(card, w.slot, { hash: w.hash, who: w.who });
+          if ("error" in r) {
+            failed = r.error;
+            continue;
+          }
+          cards.push({ ...teacherView(r.card), decks: r.holding });
+        }
+        settled.push(w);
+      }
+      const gone = new Set(settled.map((w) => w.id));
+      await updateJson(store, linkKey(token), (/** @type {any} */ l) => (l ? {
+        ...l,
+        waiting: l.waiting.filter((/** @type {any} */ w) => !gone.has(w.id)),
+        /* A word kept is not asked for again; one refused is. */
+        done: body.keep === true ? l.done.concat(settled.map((w) => w.key)) : l.done,
+      } : null));
+      for (const id of gone) await store.delete(takeKey(token, id)).catch(() => {});
+      return json({ ok: true, cards, failed, links: await all() });
+    }
+
+    /*
      * A teacher's own set into the space's Material (0.696, 1a).
      *
      * Pronouns are copied, as a card is: the space gets cards of its own,
@@ -8431,6 +8552,12 @@ async function handle(req) {
         await updateJson(store, K.index("gone"), (/** @type {any} */ cur) => (cur || []).filter((/** @type {string} */ x) => !goneHere.includes(x)));
         if (org.inviteCode) await store.delete(K.code(org.inviteCode)).catch(() => {});
         for (const slug of [org.slug].concat(org.formerSlugs || [])) await store.delete(K.slug(slug)).catch(() => {});
+        for (const token of (await readJson(store, linksKey(id))) || []) {
+          const link = await readJson(store, linkKey(token));
+          for (const w of (link && link.waiting) || []) await store.delete(takeKey(token, w.id)).catch(() => {});
+          await store.delete(linkKey(token)).catch(() => {});
+        }
+        await store.delete(linksKey(id)).catch(() => {});
         await store.delete(K.org(id)).catch(() => {});
         await updateJson(store, K.index("orgs"), (/** @type {any} */ cur) => (cur || []).filter((/** @type {string} */ x) => x !== id));
         return json({ ok: true, deleted: { people: users.length, decks: modules.length } });

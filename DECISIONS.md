@@ -13241,3 +13241,21 @@ to it.
 A card is counted by what a student could hear: each form that is asked, each
 accepted answer, each line. Not a sentence with a blank, nor a line that is
 another card's sentence, which would be counted twice.
+
+## Recording through a link with no account (0.914)
+
+The app's first door that asks for no key and takes something in, so it is
+narrow. A link names one module and answers with its words and the names of
+the space and of whoever made it, never people, courses or progress. What
+comes in must be audio, no bigger than any recording, and match its own
+hash; a link holds at most four hundred waiting, and closes after thirty days
+unless somebody closes it before.
+
+What comes in waits under keys of its own, not among the space's recordings,
+until a teacher keeps it. Kept, it goes onto its card the way a run's does
+(`record-card`); refused, it is deleted. So nothing that reads recordings, on
+a device or on the server, could play one nobody has heard.
+
+Waiting recordings are in no backup: they are work on its way, and backing
+them up would have meant a new kind in every part of restoring. Deleting a
+space deletes them.

@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.914 — 30 December 2026
+
+**Somebody without an account can record words for you.**
+
+- **A module's Recordings has "Ask somebody to record".** It makes a link for
+  its missing words, or for all of them when you want another voice.
+- **Whoever opens the link says their name and records**, one word after
+  another. No account, and they see nothing but those words.
+- **You listen first.** What they sent waits at the top of Recordings: play
+  each one, keep it or not, or keep them all. Students hear nothing until
+  then. A word you didn't keep is asked for again.
+- **The link works for 30 days, or until you close it**, for anybody who has
+  it. What was sent before that stays for you to hear.
+
 ## 0.913 — 30 December 2026
 
 **Record a whole module's missing words, one after another.**
