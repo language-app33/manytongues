@@ -8,6 +8,16 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.923 — 30 December 2026
+
+**"Did you sound like this?" is larger.**
+
+- In "Say it out loud", the question you answer after hearing the recording
+  is now clearly larger than the instruction at the top, since it is what
+  the exercise asks. It was the size of a note.
+- It now reads "Did you sound like this?" instead of "Did yours sound like
+  this?".
+
 ## 0.922 — 30 December 2026
 
 **A teacher's card lists can be filtered by images.**

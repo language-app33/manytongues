@@ -1109,7 +1109,7 @@ export const EX: Record<string, ExerciseSpec> = {
     label: "Say it out loud",
     short: "Say",
     needs: ["en", "recs"],
-    question: "Did yours sound like this?",
+    question: "Did you sound like this?",
     placeholder: "",
     promptField: "en",
     answerField: "ar",

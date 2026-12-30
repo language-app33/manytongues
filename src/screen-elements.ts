@@ -110,7 +110,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["hint-value-text", "The nudge itself — whichever field the exercise reveals.", "kitaab"],
     ["say-answer", "On a word to say out loud, once said: the word, its recording playing, and the question.", ""],
     ["say-answer-text", "The word itself, written out once it has been said.", "كِتاب"],
-    ["say-question", "What the learner is asked to judge for themselves.", "Did yours sound like this?"],
+    ["say-question", "What the learner is asked to judge for themselves.", "Did you sound like this?"],
     ["say-hear", "Pressed once the word has been said: shows it and plays its recording.", "I've said it"],
     ["say-not-yet", "It did not sound like the recording: asked again once before the end.", "Not yet"],
     ["say-yes", "It did sound like the recording: on to the next question.", "Yes"],

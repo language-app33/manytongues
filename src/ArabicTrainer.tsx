@@ -20652,7 +20652,7 @@ export default function ArabicTrainer() {
                             compact
                             autoPlay
                           />
-                          <p className="at-asktag" data-el="say-question">{spec.question}</p>
+                          <p className="at-sayq" data-el="say-question">{spec.question}</p>
                         </div>
                       ) : null
                     ) : spec.answerMode === "self" ? (

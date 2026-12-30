@@ -2078,6 +2078,10 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 /* The recording under an answer, played by itself and here to play again. */
 .at-said { text-align:center; }
 .at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
+/* What the learner is asked to judge. It is the question of the exercise,
+   not a note under one, so it is larger than the instruction (0.923). */
+.at-sayq { font-family: var(--ui); font-size: var(--fs-xl); line-height:1.3; font-weight:700; color: var(--jade);
+  margin:16px 0 0; text-align:center; text-wrap:balance; }
 .at-heardagain { margin-top:10px; }
 .at-otheraccent { text-align:center; margin-top:4px; }
 .at-heardagain .at-playrow.compact { justify-content:center; }
