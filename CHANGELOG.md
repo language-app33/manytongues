@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.910 — 30 December 2026
+## 0.911 — 30 December 2026
 
 **"Masculine", "Said to a woman" and the like now show where you need them, and nowhere else.**
 
@@ -40,6 +40,22 @@ again; it now counts as a mistake straight away.
 
 For teachers: a sentence with "I" in it can be set to "By a man" or "By a
 woman", where "Said to" was.
+
+## 0.910 — 30 December 2026
+
+**Eastern Arabic numerals (١٢٣) are larger and easier to read.**
+
+- **A question that shows both kinds of numerals puts them one above the
+  other**: the Eastern Arabic numeral large, the Arabic numeral smaller
+  under it. They were side by side, with the Eastern Arabic one small. This
+  takes one more line.
+- **They are larger everywhere else in a session too**: where a question
+  shows only them, in the answer, and under "Learn more".
+- **١٠٠٠ is written with nothing in it**, as schoolbooks and prices write it.
+  From five figures up a small gap parts the thousands: ١٢ ٥٠٠. There was
+  a mark that phones drew in different places.
+- **Long Arabic numerals always have their commas**: 123,985,936. Some had
+  none. You can still type a number with or without them.
 
 ## 0.909 — 29 December 2026
 

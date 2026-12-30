@@ -14235,7 +14235,7 @@ const openPronounTables = async () => {
     await sleep(250);
   }
   check("a number at the top of its ladder is asked from Arabic's own figures alone",
-    prompts.some((t) => /^[٠-٩٬:]+$/.test(t)), `${prompts.join(" | ") || "no question came up"} — stopped ${stopped}`);
+    prompts.some((t) => /^[٠-٩\u00A0:]+$/.test(t)), `${prompts.join(" | ") || "no question came up"} — stopped ${stopped}`);
   check("and no number is put up in the English figures alone",
     !prompts.some((t) => /^[0-9,:]+$/.test(t)), prompts.join(" | "));
   root5.unmount();

@@ -42,7 +42,7 @@ import type {
   TimeSystem,
   Token,
 } from "./types.ts";
-import { askFor, blocking, countable, rangeChecks, renderAsk, probeOf, recsFrom, sayAlong, seeded } from "./range.ts";
+import { askFor, blocking, countable, grouped, rangeChecks, renderAsk, probeOf, recsFrom, sayAlong, seeded } from "./range.ts";
 import { COUNTING_WAS, NUMBER_CEILING, countingOf, partName, partsNow, stretchTag } from "./types.ts";
 
 /** A key may name a face with a bar in it; an id may not wear one. */
@@ -498,7 +498,7 @@ export function generate({ composer, sys, timeComposer, timeSys, now, numerals }
             audio: over.audio || (sys.curatedAudio || {})[key],
           },
         ],
-        en: digits,
+        en: grouped(digits),
         note: face ? labelForFace(face as FormKey) : undefined,
         numeral: numeralOf(digits, numerals),
         now,

@@ -414,6 +414,15 @@ export interface Asked {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
+ * The figures in a line with the commas English writes them with: 1,000,
+ * and "1,000 books". For the screen only (0.910). What renderAsk hands
+ * back stays plain, because a sentence's review is filed under its words
+ * and would be lost if they changed — see sentenceKey.
+ */
+export const grouped = (line: string): string =>
+  line.replace(/\d{4,}/g, (figures) => figures.replace(/\B(?=(\d{3})+$)/g, ","));
+
+/**
  * Render one asking.
  *
  * Total, like everything else here: an asking that cannot be rendered

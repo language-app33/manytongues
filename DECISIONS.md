@@ -13134,7 +13134,39 @@ the same layout and takes the name.
 - The song of a text is a file, not a recording of a word, and keeps its own
   field.
 
-## A form is named only where the question leaves it open (0.910)
+## Eastern Arabic figures: a gap, not a mark (0.910)
+
+**29 December 2026** · `numerals` on the Arabic pack, `grouped` in `src/numbers/range.ts`, `.at-own` in `src/index.css`
+
+The owner sent ١٬٠٠٠ · 1,000 from a phone, small and with the thousands mark
+sitting low like a comma. The character was the right one (U+066C); fonts
+draw it high or low, and specialists have argued for both.
+
+**The mark is a standard nobody much follows in print.** Palestinian
+schoolbooks, Omani budgets and Egyptian prices write ١٠٠٠ with nothing;
+Lebanese banknotes do it both ways; a Palestinian grade 4 pack leaves gaps
+to help children read. So: nothing up to four figures, a gap from five (5a,
+over nothing at all, the mark high, and the mark low).
+
+**The gap is U+00A0, a no-break space, and has to be one.** Bidi treats it
+as a separator inside a number. U+202F, the narrow one, does the same but
+vanished among zeros: ٠٠٠ ٠٠٠ read as six dots in a row. `.at-own` widens
+it a little more. An ordinary space between two groups of these figures puts the
+groups in the wrong order, in an English line as well.
+
+**Figures have a style of their own, `.at-own`.** They were set as English,
+at English's size and in whatever face the phone fell back to. They take
+the script's face and a larger size than a word, since they fill less of
+their box. Over an Arabic numeral, not beside it (1a), so a long one never
+breaks across the two.
+
+**Commas go into the English at the screen, not at the source.** A
+sentence's review is filed under its words (`sentenceKey`), so `renderAsk`
+stays plain and `fillForm` puts commas in only when `cased`. Done at the
+source, every reviewed sentence with a number of four figures would have
+lost its review.
+
+## A form is named only where the question leaves it open (0.911)
 
 **30 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
 

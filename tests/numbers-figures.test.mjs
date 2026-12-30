@@ -71,7 +71,8 @@ const statusOf = (/** @type {any} */ it) => must(standing(cardStandings(it, sett
 
 test("Arabic writes a number in its own figures, a clock's too", () => {
   assert.equal(ownFigures(AR, "47"), "٤٧");
-  assert.equal(ownFigures(AR, "1000"), "١٬٠٠٠");
+  assert.equal(ownFigures(AR, "1000"), "١٠٠٠");
+  assert.equal(ownFigures(AR, "10000"), "١٠\u00A0٠٠٠");
   assert.equal(ownFigures(AR, "07:15"), "٠٧:١٥");
   /* A language that writes them the English way has nothing to add. */
   assert.equal(ownFigures(LANGUAGES["he-IL"], "47"), "");
@@ -153,4 +154,21 @@ test("a language that writes numbers the English way is untouched", () => {
       assert.equal(form.rangeFigures, undefined);
     }
   }
+});
+
+test("English figures get their commas on the screen, and a sentence's review key does not see them", async () => {
+  const { grouped } = await import("../src/numbers/range.ts");
+  assert.equal(grouped("999"), "999");
+  assert.equal(grouped("1000"), "1,000");
+  assert.equal(grouped("123985936"), "123,985,936");
+  assert.equal(grouped("1500 books"), "1,500 books");
+  assert.equal(grouped("1,500 books"), "1,500 books");
+
+  const { fillForm } = await import("../src/variables.ts");
+  const form = { ar: "معي {{n}}", en: "I have {{n}}", lat: "" };
+  const number = { n: { id: "sys:s1:fill:numbers:1000:1500", ar: "ألف وخمسمية", en: "1500", lat: "" } };
+  assert.equal(fillForm(form, number).en, "I have 1,500");
+  assert.equal(fillForm(form, number, false).en, "I have 1500", "the words a review is filed under stay as they were");
+  /* A year on a teacher's own card is left as they wrote it. */
+  assert.equal(fillForm(form, { n: { id: "k1", ar: "١٩٦٧", en: "1967", lat: "" } }).en, "I have 1967");
 });

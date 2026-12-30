@@ -2064,7 +2064,7 @@ export function askLabel(
  * learner reported it. So the gender is named beside كلب, and كلبتين beside
  * كلبين.
  *
- * The count goes without saying (0.910, the owner's 7a): a picture of one
+ * The count goes without saying (0.911, the owner's 7a): a picture of one
  * dog shows that there is one. It was said from 0.660, for a picture of a
  * lemon that did not tell ليمونة from ليمون; since 0.888 a card can say its
  * word is for the kind, and there it is still said — "in general", "just
@@ -4469,8 +4469,11 @@ export const LANGUAGES: Record<LangId, Lang> = {
     composer: composerFor("ar-PS"),
     times: timeComposerFor("ar-PS"),
     /* Arabic's own figures, ٠ to ٩, which are what a learner meets on a
-       price or a bus: the digit for the digit, and the Arabic thousands
-       mark where English writes a comma. */
+       price or a bus: the digit for the digit. Nothing stands between the
+       thousands in ١٠٠٠, as nothing does in print; from five figures up a
+       small gap parts them (0.910, see DECISIONS.md). The gap is a
+       no-break space and no other: between two of these figures an
+       ordinary space puts the groups in the wrong order. */
     /* By the names they go by in English: these are Eastern Arabic
        numerals, and 123 are Arabic numerals. */
     numeralsLabel: "Eastern Arabic numerals",
@@ -4478,9 +4481,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     numeralsNote: "Arabic speakers often call these “Indian numerals”: أرقام هندية.",
     numerals: (n) =>
       Number.isInteger(n) && n >= 0
-        ? n
-            .toString()
-            .replace(/\B(?=(\d{3})+$)/g, "٬")
+        ? (n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, "\u00A0"))
             .replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)])
         : "",
     /* What each shade of not-quite-right is called here. The tiers are the
@@ -6170,7 +6171,7 @@ export function verdictWord(lang: Lang | null | undefined, key: keyof Verdicts) 
 
 /**
  * What a learner is told who wrote another form of the card than the one
- * the question named: "You wrote the masculine" (0.910, the owner's 13b,
+ * the question named: "You wrote the masculine" (0.911, the owner's 13b,
  * over naming both). The form that was wanted is right under it.
  */
 export function otherFormNote(wrote: string): string {
