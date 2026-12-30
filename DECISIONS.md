@@ -13300,3 +13300,14 @@ Numbers working the level still come first; the others only take places left
 over. They are marked like any tile, so two misses running on a number
 already learnt send it back, as they would anywhere. The grids of words are
 filled as before: words are many, and the question was about numbers.
+
+## The note that settles the answer is nearly the instruction's size (0.920)
+
+"Said to a woman" stood at 13px under a 28px question, and the owner asked
+for it, and every note like it, to be larger. All of them are one style
+(`.at-asktag`), so they moved together to 18px, one under the instruction's
+19: overlooking the note costs the answer. Two lines about the marks shared
+that style and stay small (`tip`), since nothing depends on them. The tags on
+matching tiles went from 12px to 14, the size of a meaning on a phone's tile,
+and "Which form it is" in Learn more from 14px to 17.
+Above a keyboard the note gives up to 3px with the rest (`--fit-size`).

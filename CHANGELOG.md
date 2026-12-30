@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.920 — 30 December 2026
+## 0.921 — 30 December 2026
 
 **A teacher's card lists can be filtered by images.**
 
@@ -16,6 +16,17 @@ and moves once per batch of work you would notice, not once per commit.
   or **Without**. It is in every card list that has a Filter button: the
   Cards tab, a module's cards, and the list for adding cards to a module.
 - A card counts as having images when any of its forms has one.
+
+## 0.920 — 30 December 2026
+
+**"Said to a woman" and notes like it are larger.**
+
+- The green note under a question that says which answer is wanted ("Said to
+  a woman", "feminine", a teacher's clue) is now nearly as large as the
+  instruction above it, in every exercise. With the phone's keyboard open on
+  a small phone it gets slightly smaller, so the answer box stays in view.
+- The same notes are larger on the tiles you match, and under "Which form it
+  is" in Learn more.
 
 ## 0.919 — 30 December 2026
 
