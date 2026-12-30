@@ -5,7 +5,11 @@ import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } fr
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, RecordingScreen, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { readVoices, setNamesUsed, setVoicesHere, voicesHere } from "./speakers.ts";
+import { namesUsed } from "./recorded.ts";
+import { RecordingsTab } from "./recordings-tab.tsx";
+import { RecordingScreen } from "./recording-screen.tsx";
 import { flushSync } from "react-dom";
 import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowHeard, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
@@ -7630,17 +7634,22 @@ const SHOW_IN_CONTEXT = false;
    sets tab says what a set is, the set itself that it is shared. */
 const SHARED_SET = "Any teacher here can edit it.";
 
+/* The tabs inside Material. */
+const isMaterial = (tab: string): boolean => ["decks", "cards", "wordsets", "recordings"].includes(tab);
+
 /**
  * Modules, Cards and Word sets, inside Material (0.550): their tab row.
  * The line about My space being retired went with My space (0.725). Word
  * sets is a tab of its own since 0.689, left off where no language taught
  * has one.
  */
-function ModulesOrCards({ tab, onTab, withSets }: {
+function ModulesOrCards({ tab, onTab, withSets, withRecordings }: {
   tab: string;
   onTab: (key: string) => void;
   /** Whether any language switched on has a word set to write. */
   withSets: boolean;
+  /** The space's voices and accents (0.912); not in a teacher's own space. */
+  withRecordings: boolean;
 }) {
   return (
     <>
@@ -7649,10 +7658,11 @@ function ModulesOrCards({ tab, onTab, withSets }: {
           ["decks", "Modules", "folder"],
           ["cards", "Cards", "cards"],
           ...(withSets ? [["wordsets", "Word sets", "hash"] as [string, string, string]] : []),
+          ...(withRecordings ? [["recordings", "Recordings", "mic"] as [string, string, string]] : []),
         ]}
         value={tab}
         onChange={onTab}
-        label={withSets ? "Modules, cards or word sets" : "Modules or cards"}
+        label="What to show of the material"
       />
     </>
   );
@@ -8185,6 +8195,7 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const recRow = recordingRow && !checking ? rows.find((r) => r.id === recordingRow) : null;
   const recordings = recRow ? (
     <RecordingScreen
+      lang={lang.id}
       name={recRow.ar.trim()}
       form={recRow}
       voices={recRow.voices}
@@ -8717,7 +8728,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      contents when it is asked for them, which is not something to do
      again on every keystroke. */
   const held: React.MutableRefObject<{ courses: Course[], decks: Module[], cards: Card[] } | null> = useRef(null);
-  if (held.current === null) held.current = recallSpace("teach", account.handle) || false;
+  if (held.current === null) {
+    held.current = recallSpace("teach", account.handle) || false;
+    /* And who spoke here, as last known: another space's voices are not this one's. */
+    setVoicesHere(readVoices(held.current && (held.current as any).voices));
+  }
   const last: { courses: Course[], decks: Module[], cards: Card[] } | null = held.current || null;
   /* Coming back from a trial: the tab, the deck and the card that was
      being read, in that order — the card sits on top of the screen it was
@@ -8966,7 +8981,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* Material's Word sets lists every teacher's shared sets (0.696): fetched
      each time the tab opens, so a set shared from another device is there. */
   useEffect(() => {
-    if (tab !== "wordsets" || mineSide) return;
+    if ((tab !== "wordsets" && tab !== "recordings") || mineSide) return;
     void loadSpaceSets().catch((e) => setError(API.explain(e)));
   }, [tab, mineSide, loadSpaceSets, setError]);
   /* Fetched already on Cards, the tab beside it, the first time (0.777):
@@ -9096,7 +9111,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* Fed from the state, so a card saved or a deck renamed is what comes
      back next time, not what the last fetch happened to return. */
   useEffect(() => {
-    rememberSpace("teach", account.handle, { courses, decks: modules, cards, missingClips });
+    rememberSpace("teach", account.handle, { courses, decks: modules, cards, missingClips, voices: voicesHere() });
   }, [account.handle, courses, modules, cards, missingClips]);
 
   /* What Sync now fetched for this space, when this space is the one being
@@ -9255,6 +9270,18 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      own pronouns there. */
   const minePronouns = allCards.some((c) => c.personal && isPronounCard(c));
   const setsHere = wordSetLangsOn.length > 0 && (!mineSide || minePronouns);
+  const recordingsHere = !mineSide && Object.keys(taughtOn).length > 0;
+  /* Every number system of the space: this teacher's own, and those the
+     other teachers share, which arrive as they are stored. */
+  const heldSystems = useMemo(() => {
+    const all = [
+      ...(systems ? [...systems.numbers, ...systems.times] : []),
+      ...((spaceSets && spaceSets.numbers) || []).flatMap((n) => [readNumberSystem(n.numbers), n.times ? readTimeSystem(n.times) : null]),
+    ].filter((x): x is NumberSystem | TimeSystem => !!x);
+    return [...new Map(all.map((x) => [x.id, x])).values()];
+  }, [systems, spaceSets]);
+  /* The names already on recordings, offered wherever one is made. */
+  useMemo(() => setNamesUsed(namesUsed(cards, heldSystems)), [cards, heldSystems]);
   /* And for making a card or a deck: with the switch on one language,
      that is the one — see langsToMakeIn. Exactly one is the only case
      where there is nothing to ask. None is not the same as one: it means
@@ -14039,11 +14066,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
            back later; what it shows is still built when it is asked for. */
         ...(SHOW_IN_CONTEXT ? [["context", "In context", "search"] as [string, string, string]] : []),
       ]}
-      tab={tab === "decks" || tab === "cards" || tab === "wordsets" ? (mineSide ? "myspace" : "material") : tab}
+      tab={isMaterial(tab) ? (mineSide ? "myspace" : "material") : tab}
       onTab={(k: string) => {
         if (k === "material" || k === "myspace") {
           setSide(k === "myspace" ? "mine" : "space");
-          if (tab !== "decks" && tab !== "cards" && tab !== "wordsets") setTab("decks");
+          if (!isMaterial(tab)) setTab("decks");
         } else {
           /* To do is about what students get, the space's side. */
           if (k === "courses") setSide("space");
@@ -14279,9 +14306,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           {/* Modules, Cards and Word sets: one strip, and the three under it
               as one set of panels, so a swipe shows the next coming in
               (0.765). In context is not one of them. */}
-          {(tab === "decks" || tab === "cards" || tab === "wordsets") && (
+          {isMaterial(tab) && (
             <>
-            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} />
+            <ModulesOrCards tab={tab} onTab={setTab} withSets={setsHere} withRecordings={recordingsHere} />
             <TabPanels value={tab} render={(tab) => (<>
           {tab === "cards" && (
             <>
@@ -14444,7 +14471,18 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             </>
           )}
 
-          {(tab === "decks" || (tab === "wordsets" && !setsHere)) && (
+          {/* The space's voices and accents (0.912). */}
+          {tab === "recordings" && recordingsHere && (
+            <RecordingsTab
+              langs={Object.keys(taughtOn)}
+              languages={languages}
+              cards={cards}
+              systems={heldSystems}
+              onOpenCard={(id) => openCard(cards.find((c) => c.id === id))}
+            />
+          )}
+
+          {(tab === "decks" || (tab === "wordsets" && !setsHere) || (tab === "recordings" && !recordingsHere)) && (
             <>
               {toSpace && (
                 <ConfirmModal

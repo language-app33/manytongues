@@ -12,6 +12,10 @@
  *     hold a note on how a word is said instead;
  *   * `english`: every language.
  *
+ * And from 0.911 (the owner's 18a) which accent they want to hear, once for
+ * each language whose recordings are in two or more. It changes only which
+ * of a word's recordings plays, never what is asked: see takes.ts.
+ *
  * One answer each for everything the learner studies, kept in the
  * learner's settings under `ways`. No answer is the app as it was before
  * the questions existed, which is also what the first answer to each says.
@@ -25,17 +29,24 @@
  */
 import { allowedBy } from "./course-practice.ts";
 import { EX } from "./languages.ts";
+import type { HeardAccents } from "./speakers.ts";
 import type { Lang } from "./types.ts";
 
 /** How much of a pronunciation: everywhere, behind the hint only, nowhere. */
 export type SaidWay = "lot" | "stuck" | "none";
 export type EnglishWay = "lot" | "little";
-export type WayQuestion = "latin" | "notes" | "english";
+type SaidQuestion = "latin" | "notes" | "english";
+export type WayQuestion = SaidQuestion | `accent:${string}`;
+/** The answer to an accent question that wants no accent before another. */
+export const ANY_ACCENT = "any";
 
 export interface Ways {
   latin?: SaidWay;
   notes?: SaidWay;
   english?: EnglishWay;
+  /** The accent wanted, by language, with its name: a learner of two spaces
+      has two ids for one accent. An empty id is no preference. */
+  accents?: Record<string, { id: string; name: string }>;
   /** The questions put to this person, answered or skipped. */
   asked?: WayQuestion[];
   /** An answer has at some time been other than the first, so practice may
@@ -44,7 +55,10 @@ export interface Ways {
 }
 
 export const NO_WAYS: Ways = {};
-const QUESTIONS: WayQuestion[] = ["latin", "notes", "english"];
+const QUESTIONS: SaidQuestion[] = ["latin", "notes", "english"];
+
+/** The language an accent question is about, or nothing for the others. */
+export const accentLang = (q: string): string => (q.startsWith("accent:") ? q.slice(7) : "");
 
 /** The stored answers, narrowed: settings are an open bag. */
 export function readWays(raw: unknown): Ways {
@@ -57,13 +71,32 @@ export function readWays(raw: unknown): Ways {
   if (latin) out.latin = latin;
   if (notes) out.notes = notes;
   if (r.english === "lot" || r.english === "little") out.english = r.english;
-  if (Array.isArray(r.asked)) out.asked = QUESTIONS.filter((q) => (r.asked as unknown[]).includes(q));
+  const accents = Object.entries(r.accents && typeof r.accents === "object" ? r.accents : {})
+    .filter(([, a]) => a && typeof a === "object")
+    .map(([lang, a]) => [lang, { id: String(a.id || ""), name: String(a.name || "") }] as const);
+  if (accents.length) out.accents = Object.fromEntries(accents);
+  if (Array.isArray(r.asked)) {
+    const asked = r.asked as unknown[];
+    out.asked = [
+      ...QUESTIONS.filter((q) => asked.includes(q)),
+      ...new Set(asked.filter((q): q is WayQuestion => typeof q === "string" && !!accentLang(q))),
+    ];
+  }
   if (r.moved === true) out.moved = true;
   return out;
 }
 
 /** The answers with one more given. */
-export function withWay(ways: Ways, q: WayQuestion, value: string): Ways {
+export function withWay(ways: Ways, q: WayQuestion, value: string, heard: HeardAccents = {}): Ways {
+  const lang = accentLang(q);
+  if (lang) {
+    const a = (heard[lang] || []).find((x) => x.id === value);
+    return readWays({
+      ...ways,
+      accents: { ...ways.accents, [lang]: a ? { id: a.id, name: a.name } : { id: "", name: "" } },
+      asked: [...(ways.asked || []), q],
+    });
+  }
   return readWays({
     ...ways,
     [q]: value,
@@ -79,28 +112,50 @@ export const withSkipped = (ways: Ways, qs: WayQuestion[]): Ways =>
 /** The answers given on the screens, put together at the end of them: one not
     given is skipped. Kept apart until then, so that going back to change an
     answer leaves no trace of the first one. */
-export const withAnswers = (ways: Ways, qs: WayQuestion[], given: Partial<Record<WayQuestion, string>>): Ways =>
+export const withAnswers = (ways: Ways, qs: WayQuestion[], given: Partial<Record<WayQuestion, string>>, heard: HeardAccents = {}): Ways =>
   qs.reduce((w, q) => {
     const value = given[q];
-    return value ? withWay(w, q, value) : withSkipped(w, [q]);
+    return value ? withWay(w, q, value, heard) : withSkipped(w, [q]);
   }, ways);
 
 type LangLike = Pick<Lang, "translitDrilled">;
 const usesLatin = (l: LangLike): boolean => l.translitDrilled !== false;
 
 /** The questions that mean something to somebody studying these languages. */
-export function questionsFor(langs: LangLike[]): WayQuestion[] {
+export function questionsFor(langs: (LangLike & { id?: string })[], heard: HeardAccents = {}): WayQuestion[] {
   if (!langs.length) return [];
-  return QUESTIONS.filter((q) => (q === "latin" ? langs.some(usesLatin) : q === "notes" ? !langs.every(usesLatin) : true));
+  const accents = langs.map((l) => l.id || "").filter((id) => (heard[id] || []).length > 1);
+  return [
+    ...QUESTIONS.filter((q) => (q === "latin" ? langs.some(usesLatin) : q === "notes" ? !langs.every(usesLatin) : true)),
+    ...accents.map((id): WayQuestion => `accent:${id}`),
+  ];
 }
 
 /** And of those, the ones not yet put to them. */
-export const questionsLeft = (ways: Ways, langs: LangLike[]): WayQuestion[] =>
-  questionsFor(langs).filter((q) => !ways[q] && !(ways.asked || []).includes(q));
+export const questionsLeft = (ways: Ways, langs: (LangLike & { id?: string })[], heard: HeardAccents = {}): WayQuestion[] =>
+  questionsFor(langs, heard).filter((q) => !answerTo(ways, q) && !(ways.asked || []).includes(q));
+
+/** What was answered, as the choice it was; nothing where nothing was. */
+export function answerTo(ways: Ways, q: WayQuestion, heard: HeardAccents = {}): string | undefined {
+  const lang = accentLang(q);
+  if (!lang) return ways[q as SaidQuestion];
+  const a = (ways.accents || {})[lang];
+  if (!a) return undefined;
+  const now = a.id ? (heard[lang] || []).find((x) => isAccentOf(ways, lang, x)) : undefined;
+  return now ? now.id : a.id || ANY_ACCENT;
+}
+
+/** Whether the learner asked to hear one accent of this language. */
+export const accentChosen = (ways: Ways, lang: string): boolean => !!((ways.accents || {})[lang] || { id: "" }).id;
+/** Whether this is the one. By name too: see `accents` above. */
+export const isAccentOf = (ways: Ways, lang: string, a: { id: string; name: string }): boolean => {
+  const want = (ways.accents || {})[lang];
+  return !!want && !!want.id && (want.id === a.id || want.name.toLocaleLowerCase() === a.name.toLocaleLowerCase());
+};
 
 /** Whether a question is about this language, for the example it is shown with. */
-export const isAbout = (q: WayQuestion, lang: LangLike): boolean =>
-  q === "english" || (q === "latin") === usesLatin(lang);
+export const isAbout = (q: WayQuestion, lang: LangLike & { id?: string }): boolean =>
+  accentLang(q) ? accentLang(q) === lang.id : q === "english" || (q === "latin") === usesLatin(lang);
 
 /** How a language's pronunciations are to be shown in practice. */
 export const saidWay = (ways: Ways, lang: LangLike): SaidWay => (usesLatin(lang) ? ways.latin : ways.notes) || "lot";
@@ -135,11 +190,21 @@ export function wayTitle(q: WayQuestion, langs: Lang[]): string {
   const names = langsNamed(q, langs);
   if (q === "latin") return `Do you like learning ${names} with Latin letters?`;
   if (q === "notes") return `Do you like pronunciation notes in ${names}?`;
+  if (accentLang(q)) return `Which accent do you want to hear in ${names}?`;
   return `Do you like learning ${names} through English?`;
 }
 
-/** What each question says in Settings, and its answers in both places. */
-export const WAY_WORDS: Record<WayQuestion, { title: string; options: { value: string; label: string }[] }> = {
+/** A question as Settings puts it, and its answers in both places. */
+export function wayWords(q: WayQuestion, heard: HeardAccents = {}): { title: string; options: { value: string; label: string }[] } {
+  const lang = accentLang(q);
+  if (!lang) return WAY_WORDS[q as SaidQuestion];
+  return {
+    title: "Which accent do you want to hear?",
+    options: [...(heard[lang] || []).map((a) => ({ value: a.id, label: a.name })), { value: ANY_ACCENT, label: "No preference" }],
+  };
+}
+
+const WAY_WORDS: Record<SaidQuestion, { title: string; options: { value: string; label: string }[] }> = {
   latin: {
     title: "Do you like learning with Latin letters?",
     options: [

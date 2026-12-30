@@ -434,6 +434,8 @@ import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
 import { cardHeld, isPathUnit, mergeReached, pathRows, reachesFurther } from "./path.ts";
 import { takeTurns } from "./takes.ts";
 import { evenBlob } from "./even-loudness.ts";
+import { heardAccent, readHeard, setHeardAccents } from "./speakers.ts";
+import type { HeardAccents } from "./speakers.ts";
 import { SAY_KEY, withSpeaking } from "./say-aloud.ts";
 import { QUICK_WORDS, quickPool } from "./quick-round.ts";
 import { QuickRound, type HeardWord } from "./quick-round-screen.tsx";
@@ -444,7 +446,7 @@ import { PracticeDaysScreen } from "./practice-days-screen.tsx";
 import { forgetReminderHere, keepReminder } from "./reminder.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice, usesEnglish } from "./course-practice.ts";
-import { LATIN_TYPES, NO_WAYS, questionsFor, questionsLeft, readWays, saidWay, waysAllow } from "./learn-ways.ts";
+import { LATIN_TYPES, NO_WAYS, accentChosen, isAccentOf, questionsFor, questionsLeft, readWays, saidWay, waysAllow } from "./learn-ways.ts";
 import type { SaidWay, Ways } from "./learn-ways.ts";
 import { WaysScreen, WaysSettings } from "./learn-ways-screen.tsx";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
@@ -2285,16 +2287,16 @@ function setHeard(e: SetEntry, kind: TurnKind): { recs: any[]; seq?: string[][];
   const voicesOf = (f: Form | null, recs: any[]) =>
     [...new Set(recs.map((r) => ((f && f.voices) || {})[r.id]).filter((v): v is string => !!v))];
   if (kind === "name") {
-    const recs = (own && own.recs) || [];
+    const recs = accentFirst((own && own.recs) || []);
     return recs.length ? { recs, voices: voicesOf(own, recs.slice(0, 1)) } : null;
   }
   if (!e.word) return null;
   if (kind === "word") {
-    const recs = e.word.form.recs || [];
+    const recs = accentFirst(e.word.form.recs || []);
     return recs.length ? { recs, voices: voicesOf(e.word.form, recs.slice(0, 1)) } : null;
   }
   if (!own) return null;
-  const pair = pairClips(e.view.set, e.word.form, own);
+  const pair = pairClips(e.view.set, { ...e.word.form, recs: accentFirst(e.word.form.recs || []) }, { ...own, recs: accentFirst(own.recs || []) });
   return pair ? { recs: [{ id: pair.groups[0][0], label: "", speed: "" }], seq: pair.groups, voices: pair.voices } : null;
 }
 
@@ -5324,7 +5326,28 @@ function canHearHere(unit?: Form) {
 function recsHere<T extends { id: string }>(recs: T[] | undefined): T[] {
   const list = recs || [];
   const here = list.filter((r) => clipHere(r.id));
-  return here.length ? here : list;
+  return accentFirst(here.length ? here : list);
+}
+
+/* The learner's accent first (0.912), for whatever takes the first. */
+function accentFirst<T extends { id: string }>(recs: T[]): T[] {
+  return recs.length > 1 && recs.some((r) => inTheirAccent(r.id))
+    ? [...recs].sort((a, b) => Number(inTheirAccent(b.id)) - Number(inTheirAccent(a.id)))
+    : recs;
+}
+
+/* Whether a recording is in the accent this learner chose to hear. */
+const inTheirAccent = (id: string): boolean => {
+  const a = heardAccent(id);
+  return !!a && isAccentOf(WAYS, a.lang, a);
+};
+
+/* The accent to name under an answer (0.911, the owner's 19a): only where
+   the learner chose one and heard another, which is the surprise worth a
+   word. Of the first recording the question plays. */
+export function otherAccent(recs: { id: string }[]): string {
+  const a = recs[0] && heardAccent(recs[0].id);
+  return a && accentChosen(WAYS, a.lang) && !isAccentOf(WAYS, a.lang, a) ? a.name : "";
 }
 
 /* How long "can't listen right now" lasts. Long enough to cover the walk, the
@@ -10988,35 +11011,22 @@ function audibleOf(unit: Form, turn = 0): any[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
   if (!seq || !seq.length) {
     if ((unit as Record<string, any>).setVoices) return unit.recs || NO_RECS;
-    return unit.recs && unit.recs.length > 1 ? takeTurns(recsHere(unit.recs), unit.voices, turn) : unit.recs || NO_RECS;
+    return unit.recs && unit.recs.length > 1 ? takeTurns(recsHere(unit.recs), unit.voices, turn, inTheirAccent) : unit.recs || NO_RECS;
   }
-  const first = (seq[0] || [])[0];
+  const first = voiceIn(seq[0]);
   return first ? [{ id: first, label: "", speed: "" }] : NO_RECS;
-}
-
-/* Who is speaking on what a question plays, where the teacher said: a
-   personal set's pair names one voice or two; any other card, the voice of
-   the recording it starts with (0.631). */
-export function voiceLineOf(unit: Form, turn = 0): string {
-  const set = (unit as Record<string, any>).setVoices as string[] | undefined;
-  const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
-  /* A time is its hour and its minutes, which may be two people. */
-  const names = set && set.length ? set : seq && seq.length ? [...new Set(seq.map((g) => (unit.voices || {})[(g || [])[0]]).filter((v): v is string => !!v))] : (() => {
-    const first = audibleOf(unit, turn)[0];
-    const v = first && unit.voices ? unit.voices[first.id] : "";
-    return v ? [v] : [];
-  })();
-  return names.length ? `Recorded by ${names.join(" and ")}` : "";
 }
 
 /** How many right answers a form has had in all: whose turn it is to speak. */
 const voiceTurnOf = (unit: Form): number =>
   Object.values(statesOf(unit)).reduce((n, s) => n + turnOf(s as ExerciseState), 0);
 
+/* Of a number's recordings for one piece of it, the one to play. */
+const voiceIn = (group: string[] | undefined): string => (group || []).find(inTheirAccent) || (group || [])[0] || "";
 function chainOf(unit: Form): string[] {
   const seq = (unit as Record<string, any>).recSeq as string[][] | undefined;
   if (!seq || seq.length < 2) return [];
-  return seq.slice(1).map((group) => (group || [])[0]).filter(Boolean);
+  return seq.slice(1).map(voiceIn).filter(Boolean);
 }
 
 /* How long after an answer is checked its recording starts: past the short
@@ -11849,7 +11859,7 @@ function ReadAgainScreen({ card, settings, onBack }: { card: Item; settings: Set
   const lines = linesOf(card);
   /* Read from start to end: the ordinary take of each line in turn. */
   const takes = lines
-    .map((l) => takeTurns(recsHere(l.recs || []), l.voices, voiceTurnOf(l))[0])
+    .map((l) => takeTurns(recsHere(l.recs || []), l.voices, voiceTurnOf(l), inTheirAccent)[0])
     .filter(Boolean);
   const english = englishModeFor(card.id) !== "hidden" && lines.some((l) => l.en);
   const said = saidIn(lang) !== "none" && lines.some((l) => l.lat);
@@ -11902,7 +11912,7 @@ export function quickWordsOf(items: Item[], settings: Settings): HeardWord[] {
       if (!availableTypes(unit, lang).includes(EAR_KEY) || !canHearHere(unit)) continue;
       const en = asMeaning(splitAlternatives(String(unit.en || "")).find(Boolean) || "").trim();
       /* A different voice each time, where there are several. */
-      if (en) out.push({ id: unit.id, en, recs: () => takeTurns(recsHere(unit.recs || []), unit.voices, Math.floor(Math.random() * 60)) });
+      if (en) out.push({ id: unit.id, en, recs: () => takeTurns(recsHere(unit.recs || []), unit.voices, Math.floor(Math.random() * 60), inTheirAccent) });
     }
   }
   return quickPool(out);
@@ -13261,6 +13271,8 @@ interface HeldMaterial {
   systems: unknown[];
   /* The optional columns the learner's spaces switched on (0.851). */
   columns: Record<string, string[]>;
+  /* The accents its recordings are in (0.912) — see speakers.ts. */
+  accents: HeardAccents;
   version: string;
   at: Millis;
 }
@@ -13278,6 +13290,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
       decks: Array.isArray(held.decks) ? held.decks : [],
       systems: Array.isArray(held.systems) ? held.systems : [],
       columns: columnsFrom(held.columns),
+      accents: readHeard(held.accents),
       version: held.reading === MATERIAL_READING ? String(held.version || "") : "",
       at: Number(held.at) || 0,
     };
@@ -13288,7 +13301,7 @@ function loadMaterial(handle?: string | null): HeldMaterial | null {
 
 function saveMaterial(
   handle: string,
-  held: { courses: Course[]; decks: Module[]; systems: unknown[]; columns: Record<string, string[]>; version: string },
+  held: { courses: Course[]; decks: Module[]; systems: unknown[]; columns: Record<string, string[]>; accents: HeardAccents; version: string },
 ) {
   try {
     localStorage.setItem(
@@ -13902,6 +13915,9 @@ export default function ArabicTrainer() {
     heldMaterial ? heldMaterial.columns : {},
   );
   setColumnSwitches(switchesOf(learnColumns));
+  /* The accents their recordings are in (0.912), kept the same way. */
+  const [accents, setAccents] = useState<HeardAccents>(heldMaterial ? heldMaterial.accents : {});
+  setHeardAccents(accents);
   const [courseBusy, setCourseBusy] = useState(false);
   const [courseError, setCourseError] = useState("");
   /* The last check of the courses could not reach the server: the Courses
@@ -16273,6 +16289,7 @@ export default function ArabicTrainer() {
         setCourseModules(r.decks);
         setSystems(r.systems);
         setLearnColumns(r.columns);
+        setAccents(r.accents);
         setServerLacks(r.missingClips);
         setServerLacks(r.missingImages, "image");
         /* Kept, so the next launch opens with them rather than with an
@@ -16282,6 +16299,7 @@ export default function ArabicTrainer() {
           decks: r.decks,
           systems: r.systems.flatMap((set) => [set.numbers, ...(set.times ? [set.times] : [])]),
           columns: r.columns,
+          accents: r.accents,
           version: r.version || "",
         });
         /* Folded against the cards as they are now, not as they were when
@@ -17016,6 +17034,10 @@ export default function ArabicTrainer() {
     wantsContext && exercise && exercise.ctx && item
       ? contextsFor(item.id).find((c) => c.id === exercise.ctx) || null
       : null;
+  /* What this question plays: the phrase's recordings, or the word's own. */
+  const heardRecs: any[] = !item ? NO_RECS
+    : context && spec && spec.promptField === "audio" ? takeTurns(recsHere(context.recs), context.voices, voiceTurn, inTheirAccent)
+      : audibleOf(item, voiceTurn);
   /* What the phrase means, where the question keeps it behind the nudge —
      see hintPhrase. Empty where the phrase was written without English:
      the line under the phrase then says the word's own meaning, as it
@@ -19212,7 +19234,7 @@ export default function ArabicTrainer() {
     .map((id) => LANGUAGES[id]);
   const waysHeard = !!account && !!syncCfg.token && !!syncCfg.lastSync;
   const waysToAsk = !TRYING && !session && space === "learn" && tab === "home" && !screen && !sentModule && waysHeard
-    ? questionsLeft(ways, wayLangs)
+    ? questionsLeft(ways, wayLangs, accents)
     : [];
   /* Just signed in: a moment is given for the courses and the answers to
      arrive, so Home does not flash up before the questions. Never long. */
@@ -19266,7 +19288,7 @@ export default function ArabicTrainer() {
   if (ready && account && waysToAsk.length) {
     return (
       <div className={`at ${settings.theme || "auto"}`}>
-        <WaysScreen questions={waysToAsk} ways={ways} langs={wayLangs} onDone={saveWays} />
+        <WaysScreen accents={accents} questions={waysToAsk} ways={ways} langs={wayLangs} onDone={saveWays} />
       </div>
     );
   }
@@ -20186,13 +20208,11 @@ export default function ArabicTrainer() {
                          dialect lives. */
                       <>
                         <AudioPrompt
-                          recs={context ? takeTurns(recsHere(context.recs), context.voices, voiceTurn) : audibleOf(item, voiceTurn)}
+                          recs={heardRecs}
                           after={context ? [] : chainOf(item)}
                           autoPlay
                           lead={leadSpeed(item, exercise.type)}
                         />
-                        {/* Who is speaking, where the teacher said (0.631). */}
-                        {!context && voiceLineOf(item, voiceTurn) ? <p className="at-hint" data-el="set-voice">{voiceLineOf(item, voiceTurn)}</p> : null}
                       </>
                     ) : spec.promptField === "holes" ? (
                       /* The text is in the answer box, holes and all, as a
@@ -20978,6 +20998,12 @@ export default function ArabicTrainer() {
                           />
                         </div>
                       )}
+                      {/* The accent it was in, where the learner chose
+                          another (0.911, the owner's 19a). */}
+                      {spec.picks !== "pair" && spec.verbDrill !== "row" &&
+                        (spec.promptField === "audio" || answerRecs(audibleOf(item, voiceTurn)).length > 0) && otherAccent(heardRecs) ? (
+                        <p className="at-hint at-otheraccent" data-el="other-accent">{otherAccent(heardRecs)} accent</p>
+                      ) : null}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
                         {/* The phrase it appeared in, whole, and what it
@@ -21751,7 +21777,7 @@ export default function ArabicTrainer() {
             settings={settings}
             setSetting={setSetting}
             waysFields={wayLangs.length ? (
-              <WaysSettings questions={questionsFor(wayLangs)} ways={ways} langs={wayLangs} onChange={saveWays} />
+              <WaysSettings accents={accents} questions={questionsFor(wayLangs, accents)} ways={ways} langs={wayLangs} onChange={saveWays} />
             ) : null}
             onReset={resetScheduling}
             sets={heldSets.filter((v) => v.lists.length > 0 && v.pictures.length > 0)}

@@ -1470,3 +1470,12 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-improveacts > .at-reviewmark:disabled { opacity:.5; cursor:not-allowed; }
 .at-improveask { display:flex; flex-direction:column; gap:8px; padding: var(--s3); border:2px solid var(--rose); border-radius: var(--r-sm); }
 .at-improveask > ul { margin:0; padding-inline-start:18px; color: var(--muted); }
+
+/* Material's Recordings (0.912). */
+.at-accentrow { display:flex; align-items:center; gap:8px; }
+.at-accentrow > span:first-child { flex:1; min-width:0; }
+.at-accentrow .at-decktitle, .at-accentrow .at-deckmeta { display:block; }
+.at-voicerow { padding:10px 0; border-bottom:1px solid var(--line); }
+.at-voiceword { display:flex; align-items:baseline; gap:10px; width:100%; min-height:36px; padding:0; background:none; border:0;
+  font:inherit; color:inherit; text-align:start; cursor:pointer; }
+.at-voiceword small { color: var(--muted); font-size:13px; }

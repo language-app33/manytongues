@@ -48,6 +48,8 @@ import { storedDescription, takesDescription } from "../../src/description.ts";
 import { isLiveIn } from "../../src/path.ts";
 /* Personal sets (0.629): the one reader of what a teacher saves. */
 import { readSet } from "../../src/sets.ts";
+/* Who speaks on a space's recordings, and with which accent (0.912). */
+import { NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
 
 /* Locking a deck is set aside for now: a locked deck's flag is kept, but
    nothing is refused because of it. Turn back on to bring locks back. */
@@ -1239,8 +1241,9 @@ async function readManyJson(store, keys, opts) {
  * @param {[string, number][]} fills  Each teacher's value revision — see K.fillsRev.
  * @param {[string, number][]} systems  Each number or time system's revision — see K.numSys.
  * @param {Record<string, string[]>} [columns]  The optional columns switched on, by language (0.851).
+ * @param {[string, any][]} [voices]  What each space says of its speakers and accents (0.912).
  */
-function materialVersion(courses, modules, fills = [], systems = [], columns = {}) {
+function materialVersion(courses, modules, fills = [], systems = [], columns = {}, voices = []) {
   const summary = {
     /* With its path, where it has one (0.613): an order changed, a unit
        published or opened early moves nothing else a device compares.
@@ -1285,6 +1288,9 @@ function materialVersion(courses, modules, fills = [], systems = [], columns = {
     /* And the columns the learner's spaces switched on (0.851): a tick on
        the Pronouns screen moves nothing else. Only where any is on. */
     ...(Object.keys(columns).length ? { columns } : {}),
+    /* And who speaks with which accent (0.912): set on the space, so it
+       moves no card. Only where a space says anything. */
+    ...(voices.length ? { voices } : {}),
   };
   return sha(JSON.stringify(summary)).slice(0, 24);
 }
@@ -3713,6 +3719,8 @@ async function handle(req) {
           ...(c.editedBy ? { editedByName: cardNames[c.editedBy] || c.editedBy } : null),
         })),
         missingClips,
+        /* What the space says of its speakers and accents (0.912). */
+        voices: readVoices(((await readJson(store, K.org(acting))) || {}).voices),
       });
     }
 
@@ -6132,6 +6140,34 @@ async function handle(req) {
     }
 
     /*
+     * The accents of a language, and who speaks with which (0.912): one
+     * list for the space, which any of its teachers may change. One change
+     * at a time, applied to the list as it stands, so two teachers naming
+     * people at once keep both. See src/speakers.ts.
+     */
+    if (action === "set-voices") {
+      if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
+      const lang = String(body.lang || "");
+      if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang)) return json({ error: "no-language" }, 400);
+      let refused = "";
+      const id = `a${randomBytes(6).toString("hex")}`;
+      const next = await updateJson(store, K.org(acting), (/** @type {any} */ o) => {
+        if (!o) return null;
+        const made = changedVoices(readVoices(o.voices), lang, body.change || {}, id);
+        if ("error" in made && typeof made.error === "string") {
+          refused = made.error;
+          return o;
+        }
+        refused = "";
+        return { ...o, voices: made };
+      });
+      if (!next) return json({ error: "no-space" }, 404);
+      if (refused) return json({ error: refused }, 400);
+      await taught();
+      return json({ ok: true, voices: readVoices(next.voices) });
+    }
+
+    /*
      * A teacher's own set into the space's Material (0.696, 1a).
      *
      * Pronouns are copied, as a card is: the space gets cards of its own,
@@ -6405,7 +6441,10 @@ async function handle(req) {
           columns[lang] = [...new Set((columns[lang] || []).concat(ids))].sort();
         }
       }
-      const version = materialVersion(courseRows, moduleRows, fillsAt, systemsAt, columns);
+      /** @type {Map<string, import("../../src/speakers.ts").SpaceVoices>} */
+      const voicesOf = new Map(spaceDocs.filter((d) => d && d.voices).map((d) => [String(d.id), readVoices(d.voices)]));
+      const version = materialVersion(courseRows, moduleRows, fillsAt, systemsAt, columns,
+        [...voicesOf].sort((a, b) => a[0].localeCompare(b[0])));
       const courses = courseRows.map((c) => ({
         ...c,
         /* Said outright, so the app never needs "absent means Main". */
@@ -6717,6 +6756,39 @@ async function handle(req) {
         bundled.push({ deckId: d.id, cards: own.concat(values) });
       }
 
+      /* Every speaker called what their space calls them now, and which
+         accent each recording is in (0.912), worked out here: a device is
+         told the accent of a recording, not who speaks how. */
+      /** @type {import("../../src/speakers.ts").HeardAccents} */
+      const accents = {};
+      if (voicesOf.size) {
+        const spaceOfDeck = (/** @type {string} */ id) => {
+          const c = moduleToCourse.get(id);
+          return voicesOf.get(c ? orgOf(c) : "");
+        };
+        for (const b of bundled) {
+          const held = spaceOfDeck(b.deckId);
+          if (!held) continue;
+          b.cards = b.cards.map((/** @type {any} */ c) => {
+            const v = held[c.lang] || NO_VOICES;
+            const lines = linesOf(c);
+            for (const part of [...formsOf(c), ...lines]) hearInto(accents, c.lang, v, clipsIn(part), part.voices);
+            return {
+              ...c,
+              forms: formsOf(c).map((/** @type {any} */ f) => withSaidNames(f, v)),
+              ...(lines.length ? { lines: lines.map((/** @type {any} */ l) => withSaidNames(l, v)) } : {}),
+            };
+          });
+        }
+        for (const [i, sys] of systems.entries()) {
+          const held = voicesOf.get(String(sys.org || orgOf(courseRows.find((c) => (c.teachers || []).includes(sys.owner)) || {})));
+          const v = held && held[sys.languageId];
+          if (!v) continue;
+          hearInto(accents, sys.languageId, v, clipsOfSystem(sys), sys.voices);
+          systems[i] = withSaidNames(sys, v);
+        }
+      }
+
       /* Which of their recordings the server does not hold: a student's
          device leaves those out of what it counts as still to download,
          since no download will ever bring them — see clipsMissing. */
@@ -6726,7 +6798,7 @@ async function handle(req) {
         bundled.flatMap((b) => b.cards.flatMap((/** @type {any} */ c) => formsOf(c).flatMap((/** @type {Record<string, any>} */ f) => (Array.isArray(f.images) ? f.images : [])))),
         "image",
       );
-      return json({ ok: true, version, teaches, teachesIn, courses, decks: modules, cards: bundled, systems, columns, missingClips, missingImages });
+      return json({ ok: true, version, teaches, teachesIn, courses, decks: modules, cards: bundled, systems, columns, accents, missingClips, missingImages });
     }
 
     /* Everything in a course is visible to everyone in it. */

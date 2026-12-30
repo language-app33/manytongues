@@ -2030,6 +2030,14 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
    grown to share the row the way an icon button is by default. */
 .at-clip > .at-icon { flex:0 0 auto; width:40px; min-height:36px; padding:0; border:0;
   background:transparent; color: var(--muted); }
+/* The panel's dots stand where the pencil did (0.912). */
+.at-clip > .at-morewrap { flex:0 0 auto; }
+/* Who is speaking, on the screen that records: one line and its Change. */
+.at-speaker { display:flex; align-items:center; gap:10px; border:2px solid var(--line); border-radius: var(--r-lg);
+  background: var(--surface); padding:10px 14px; margin:14px 0; }
+.at-speaker > .at-ic { flex:none; color: var(--muted); }
+.at-speakerwho { flex:1; min-width:0; overflow-wrap:anywhere; }
+.at-speakerwho small { display:block; font-size:12px; color: var(--muted); }
 .at-clipname:focus { outline:none; border-bottom:1px solid var(--brass); }
 .at-clipmeta { font-family: var(--mono); font-size:9px; color: var(--muted); white-space:nowrap; }
 .at-playbig { display:inline-flex; align-items:center; justify-content:center; gap:12px;
@@ -2069,6 +2077,7 @@ html.at-pagelocked, html.at-pagelocked body { overflow:hidden; }
 .at-said { text-align:center; }
 .at-said .at-playrow.compact { justify-content:center; margin:10px 0; }
 .at-heardagain { margin-top:10px; }
+.at-otheraccent { text-align:center; margin-top:4px; }
 .at-heardagain .at-playrow.compact { justify-content:center; }
 .at-grouphead { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
   margin:0 0 12px; }

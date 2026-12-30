@@ -79,7 +79,6 @@ import {
   CheckList,
   useSnackbar,
   useReach,
-  CLIP_KINDS,
   ClipList,
   clipsOf,
   voicedClips,
@@ -122,6 +121,7 @@ import { MAX_SONG_BYTES, cleanMarks, clock as songClock, lineAt, songStart, mega
 import type { Song } from "./song.ts";
 import type { SongPlayer } from "./shared.tsx";
 import { noConnection } from "./net.ts";
+import { RecordingScreen, blobToDataUrl, hashOf } from "./recording-screen.tsx";
 
 /* A blank form carries every grammatical value any language might use, so a
    card written in one language is not quietly stripped when opened in
@@ -1502,21 +1502,6 @@ export function ScriptInput({ lang, value, onChange, compact = false, label, box
   );
 }
 
-async function hashOf(blob: Blob) {
-  const buf = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function blobToDataUrl(blob: Blob) {
-  return new Promise<string>((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result));
-    r.onerror = () => rej(new Error("read-failed"));
-    r.readAsDataURL(blob);
-  });
-}
-
 /* Clips are addressed by the hash of their contents, so the same
    recording published twice is stored once. */
 
@@ -1779,352 +1764,6 @@ function Recordings({ form, onOpen }: {
         </Button>
       </div>
     </Field>
-  );
-}
-
-const NO_NAMES: string[] = [];
-
-/*
- * Making them: a screen of its own, one section per speed.
- *
- * One recorder rather than two, pointed at whichever section asked for it —
- * two would mean two live microphones the moment somebody pressed the
- * second button while the first was still running.
- *
- * Exported because the number system's editor records the same way: a
- * word is a word, and a second recorder written for a second screen would
- * be two microphones, two quota checks and two ideas of what a recording
- * is. What it is handed is a thing with `clips` on it, which a card's
- * form and a system's lexeme both are.
- *
- * Its bar reads "Recording for" and the word being recorded, so a teacher
- * who has opened it from a card can see whose recordings these are without
- * going back to look. Named by the caller, which is the one that knows what
- * the word is: an accepted answer, a line of a scene, a cell of a table.
- */
-export function RecordingScreen({ name, form, onChange, onClose, voices, names = NO_NAMES }: {
-  /** The word these recordings are of, as written on the card. */
-  name: string;
-  form: { clips?: string[], slowClips?: string[] };
-  onChange: (next: { clips: string[], slowClips: string[], voices: Record<string, string> }) => void;
-  onClose: () => void;
-  /**
-   * Who is speaking on each recording, by hash (0.632). The screen asks
-   * "Who is speaking?" and saves the name with each recording made while
-   * the box holds one. Required (0.908): it was optional, and the numbers
-   * screen left it out, so nobody could be named there. Every caller has to
-   * keep the names somewhere, and the type check is what says so.
-   */
-  voices: Record<string, string>;
-  /** Names used beside this word — on the card's other forms, the set's
-      other words — offered to tap with this word's own. */
-  names?: string[];
-}) {
-  const [recording, setRecording] = useState<"clips" | "slowClips" | "">("");
-  /* Who is speaking: the name on the most recent recording, to start. */
-  const named = voices;
-  const heardNow = [...(form.clips || []), ...(form.slowClips || [])];
-  const [who, setWho] = useState(() => {
-    for (let i = heardNow.length - 1; i >= 0; i--) if (named[heardNow[i]]) return named[heardNow[i]];
-    return "";
-  });
-  const usedNames = [...new Set(heardNow.map((h) => named[h]).concat(names).filter(Boolean))];
-  /* The recording being named after it was made, and the name as typed. */
-  const [naming, setNaming] = useState<{ id: string; said: string } | null>(null);
-  const saveName = () => {
-    if (!naming) return;
-    const kept: Record<string, string> = {};
-    for (const h of heardNow) {
-      const name = h === naming.id ? naming.said.trim().slice(0, 40) : named[h];
-      if (name) kept[h] = name;
-    }
-    onChange({ clips: form.clips || [], slowClips: form.slowClips || [], voices: kept });
-    setNaming(null);
-  };
-  /* Opened from a card being read: the takes, to listen to, and nothing
-     that makes or removes one. */
-  const locked = useContext(Locked);
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
-  const reach = useReach();
-  /* The latest store, for Retry: see ImageScreen's addRef. */
-  const storeRef = useRef<(blobs: Blob[], key: "clips" | "slowClips") => Promise<void>>(async () => {});
-  const rec: React.MutableRefObject<MediaRecorder | null> = useRef(null);
-  const tick: React.MutableRefObject<ReturnType<typeof setInterval> | null> = useRef(null);
-
-  useEffect(() => () => {
-    if (tick.current) clearInterval(tick.current);
-  }, []);
-
-  const listOf = (key: "clips" | "slowClips"): string[] => form[key] || [];
-  /* The names follow the recordings: one removed takes its name with it,
-     one made while the box holds a name is saved with that name. */
-  const put = (key: "clips" | "slowClips", next: string[], added: string[] = []) => {
-    const clips = key === "clips" ? next : form.clips || [];
-    const slowClips = key === "slowClips" ? next : form.slowClips || [];
-    const name = who.trim().slice(0, 40);
-    const kept: Record<string, string> = {};
-    for (const h of [...clips, ...slowClips]) {
-      if (added.includes(h)) {
-        if (name) kept[h] = name;
-      } else if (named[h]) kept[h] = named[h];
-    }
-    onChange({ clips, slowClips, voices: kept });
-  };
-
-  /* Several at once, from a drop or a multiple pick, are saved one after
-     another and added in a single change: adding each as it landed would
-     read the list from before the last one was added, and keep only the
-     final file. Whatever is not audio is left out and said so, rather than
-     uploaded as a recording nobody can play. */
-  async function store(blobs: Blob[], key: "clips" | "slowClips") {
-    const audio = blobs.filter((b) => !b.type || b.type.startsWith("audio/"));
-    const skipped = blobs.length - audio.length;
-    setError(
-      skipped
-        ? `${plural(skipped, "file")} left out — only audio can be a recording`
-        : ""
-    );
-    if (!audio.length) return;
-    const added: string[] = [];
-    try {
-      for (const blob of audio) {
-        setBusy(audio.length > 1 ? `Saving ${added.length + 1} of ${audio.length}…` : "Saving…");
-        const hash = await hashOf(blob);
-        /* Offline it is kept on this device and goes up before the card
-           that names it, the same as a picture (0.659). */
-        await API.putOrHold("clip", hash, await blobToDataUrl(blob));
-        added.push(hash);
-      }
-      reach.ok();
-    } catch (e) {
-      /* Those that went up are kept below; Retry sends the rest. */
-      const rest = audio.slice(added.length);
-      if (!reach.caught(e, () => storeRef.current(rest, key))) setError(API.explain(e));
-    } finally {
-      if (added.length) put(key, listOf(key).concat(added), added);
-      setBusy("");
-    }
-  }
-  storeRef.current = store;
-
-  async function begin(key: "clips" | "slowClips") {
-    setError("");
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
-      setError("This browser won't let the app use the microphone");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
-      const chunks: Blob[] = [];
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-      mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        store([new Blob(chunks, { type: mr.mimeType || "audio/webm" })], key);
-      };
-      rec.current = mr;
-      setElapsed(0);
-      setRecording(key);
-      const from = Date.now();
-      tick.current = setInterval(() => setElapsed(Date.now() - from), 100);
-      mr.start();
-      /* A slow reading is a longer one, so the cap allows for it: the old
-         fifteen seconds was set when there was one speed to record. */
-      setTimeout(() => mr.state !== "inactive" && end(), 25000);
-    } catch (e) {
-      setError(
-        String(e && (e as any).name) === "NotAllowedError"
-          ? "Microphone permission was refused"
-          : "Couldn't reach the microphone"
-      );
-    }
-  }
-
-  function end() {
-    if (tick.current) clearInterval(tick.current);
-    setRecording("");
-    if (rec.current && rec.current.state !== "inactive") rec.current.stop();
-  }
-
-  return (
-    <Screen
-      title={name.trim() ? `Recording for ${name.trim()}` : "Recording"}
-      onBack={onClose}
-      rise
-      backLabel="Back to the card"
-    >
-      {locked ? (
-        <Help>The recordings on this card. Press Edit on the card to add or remove one.</Help>
-      ) : (
-      <Help>
-        You can make one at regular speed, a slow one, or both — or neither:
-        a card with no recording is still a card, it just cannot be
-        practiced by ear.
-      </Help>
-      )}
-      <Notice kind="error">{error}</Notice>
-
-      {!locked && (
-        <Field label="Who is speaking?" lede="Saved with each recording you make or upload while a name is here. For one already made, press its pencil.">
-          <input className="at-input" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} aria-label="Who is speaking?" />
-          {usedNames.length > 0 && (
-            <div className="at-chips at-mt3">
-              {usedNames.map((n) => (
-                <Button key={n} size="sm" variant="ghost" onClick={() => setWho(n)}>{n}</Button>
-              ))}
-            </div>
-          )}
-        </Field>
-      )}
-
-      {CLIP_KINDS.map((kind) => {
-        const list = listOf(kind.key);
-        const mine = recording === kind.key;
-        return (
-          <section className="at-panel" key={kind.key}>
-            <p className="at-eyebrow">{kind.title}</p>
-            <Help>{kind.what}</Help>
-
-            {/* Numbered takes rather than named speeds: which speed these
-                are is the heading directly above them. */}
-            <ClipList
-              clips={list.map((id, i) => ({ id, named: !!named[id], label: named[id] ? `Take ${i + 1} · Recorded by ${named[id]}` : `Take ${i + 1}` }))}
-              onName={!locked ? (id) => setNaming({ id, said: named[id] || "" }) : undefined}
-              onChange={locked ? undefined : (next) =>
-                put(kind.key, next.map((c) => (typeof c === "string" ? c : c.id)))
-              }
-            />
-            {locked && !list.length && <Help>None.</Help>}
-
-            {!locked && (
-            <>
-            <div className="at-chips" style={{ marginTop: list.length ? 10 : 0 }}>
-              {mine ? (
-                <Button variant="danger" size="sm" onClick={end} icon="pause">
-                  Stop — {(elapsed / 1000).toFixed(1)}s
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() => begin(kind.key)}
-                  disabled={!!busy || !!recording}
-                  icon="mic"
-                >
-                  {busy || `Record ${kind.short.toLowerCase()}`}
-                </Button>
-              )}
-            </div>
-
-            {/* A box to drop files on beside every Record, because a
-                teacher who has the files already should never have to play
-                them into a microphone to get them onto the card. One per
-                speed, so where a file is dropped is which speed it is.
-                Pressed, it opens the file picker, which is how a phone —
-                with nothing to drag — gets the same thing. */}
-            <ClipDrop
-              label={kind.short}
-              disabled={!!busy || !!recording}
-              onFiles={(files) => store(files, kind.key)}
-            />
-            </>
-            )}
-          </section>
-        );
-      })}
-
-      {naming && (
-        <PickSheet
-          title="Who is speaking?"
-          lede="Leave it empty for no name."
-          onClose={() => setNaming(null)}
-        >
-          <input
-            className="at-input"
-            value={naming.said}
-            maxLength={40}
-            aria-label="Who is speaking on this recording?"
-            onChange={(e) => setNaming({ ...naming, said: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } }}
-          />
-          {usedNames.length > 0 && (
-            <div className="at-chips at-mt3">
-              {usedNames.map((n) => (
-                <Button key={n} size="sm" variant="ghost" onClick={() => setNaming({ ...naming, said: n })}>{n}</Button>
-              ))}
-            </div>
-          )}
-          <div className="at-row at-mt4">
-            <Button variant="primary" onClick={saveName}>Done</Button>
-          </div>
-        </PickSheet>
-      )}
-    </Screen>
-  );
-}
-
-/*
- * Where recording files are dropped, or picked, for one speed.
- *
- * A label around a hidden file input, so a press or Enter opens the picker
- * with nothing more written for it. Dragging sets a flag only to light the
- * box up; `depth` counts the enters and leaves, because the browser sends
- * a leave every time the pointer crosses onto the text inside.
- */
-function ClipDrop({ label, disabled, onFiles }: {
-  label: string;
-  disabled: boolean;
-  onFiles: (files: File[]) => void;
-}) {
-  const [over, setOver] = useState(false);
-  const depth = useRef(0);
-  const hasFiles = (e: React.DragEvent) =>
-    Array.from(e.dataTransfer.types || []).includes("Files");
-  return (
-    <label
-      className={`at-drop${over ? " over" : ""}${disabled ? " off" : ""}`}
-      onDragEnter={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current += 1;
-        if (!disabled) setOver(true);
-      }}
-      onDragOver={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = disabled ? "none" : "copy";
-      }}
-      onDragLeave={() => {
-        depth.current = Math.max(0, depth.current - 1);
-        if (!depth.current) setOver(false);
-      }}
-      onDrop={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current = 0;
-        setOver(false);
-        if (!disabled) onFiles(Array.from(e.dataTransfer.files || []));
-      }}
-    >
-      <Icon name="download" />
-      <span>
-        <strong>Drop {label.toLowerCase()} recordings here</strong>
-        <span className="at-drop-sub">or press to choose files — several at once is fine</span>
-      </span>
-      <input
-        type="file"
-        accept="audio/*"
-        multiple
-        className="at-hidden"
-        disabled={disabled}
-        onChange={(e) => {
-          const files = Array.from(e.target.files || []);
-          if (files.length) onFiles(files);
-          e.target.value = "";
-        }}
-      />
-    </label>
   );
 }
 
@@ -9136,6 +8775,7 @@ function FormFields({ lang, form: f, dims, of = "", title, role = "", acts, dril
     </div>
     {heard !== null && rows[heard] && (
       <RecordingScreen
+        lang={lang.id}
         name={String(rows[heard].text || "")}
         form={rows[heard] as { clips?: string[]; slowClips?: string[] }}
         /* Who is speaking is the form's, kept beside the recordings it
@@ -10996,7 +10636,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
  * closing one puts the form back exactly as it was left, scroll position
  * included. Drawn by the shell after the Screen, so they stand above it.
  */
-function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }) {
+function RecordingOverlays({ word, talk, lang }: { word: WordDraft; talk: SceneDraft; lang: string }) {
   const { recordingCell, setRecordingCell, cellHere, cells, setCells, shownSpec } = word;
   const { lines, recordingLine, setRecordingLine, setLine } = talk;
   return (
@@ -11005,6 +10645,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         form back exactly as it was left, scroll position included. */}
     {recordingLine !== null && lines[recordingLine] && (
       <RecordingScreen
+        lang={lang}
         name={String(lines[recordingLine].ar || "") || `line ${recordingLine + 1}`}
         form={lines[recordingLine]}
         voices={(lines[recordingLine] as { voices?: Record<string, string> }).voices || {}}
@@ -11019,6 +10660,7 @@ function RecordingOverlays({ word, talk }: { word: WordDraft; talk: SceneDraft }
         into the card would be overwritten by the next keystroke. */}
     {recordingCell && cellHere && (
       <RecordingScreen
+        lang={lang}
         /* Named by the word in the cell — the button that opens this is
            off until there is one. The cell's name in the table stands in
            only if that word has since been cleared. */
@@ -13870,7 +13512,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
       {/* Opened from a cell or a line while the card is read, they only
           play — see RecordingScreen. */}
       <Locked.Provider value={locked}>
-        <RecordingOverlays word={word} talk={talk} />
+        <RecordingOverlays word={word} talk={talk} lang={lang.id} />
       </Locked.Provider>
       {/* The card a new one looks like, opened to read over it (0.810, the
           owner's 10a): closing it comes back to the new card as it was

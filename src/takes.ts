@@ -12,6 +12,10 @@
  * one by the same person where there is one. `turn` is how many right
  * answers the card has had, so a question missed is asked again in the same
  * voice (see turnOf in the scheduler).
+ *
+ * `wanted` says which are in the accent the learner chose (0.911, the
+ * owner's 17a): where the word has it, only those take turns; where it has
+ * none, any voice is better than silence.
  */
 type Take = { id: string; speed?: string };
 
@@ -19,11 +23,15 @@ export function takeTurns<T extends Take>(
   recs: T[],
   voices: Record<string, string> | null | undefined,
   turn: number,
+  wanted: (id: string) => boolean = () => false,
 ): T[] {
   if (recs.length < 2) return recs;
   const who = (r: T) => (voices && voices[r.id]) || "";
-  const slow = recs.filter((r) => r.speed === "slow");
-  const regular = recs.filter((r) => r.speed !== "slow");
+  /* Those in the learner's accent where there are any, else them all. Each
+     speed on its own: a slow one in it is no reason to lose the ordinary. */
+  const theirs = (list: T[]) => { const own = list.filter((r) => wanted(r.id)); return own.length ? own : list; };
+  const slow = theirs(recs.filter((r) => r.speed === "slow"));
+  const regular = theirs(recs.filter((r) => r.speed !== "slow"));
   const pickOf = (list: T[]): T | null => {
     if (!list.length) return null;
     const people: Map<string, T[]> = new Map();

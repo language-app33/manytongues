@@ -8,6 +8,7 @@
  */
 import type { Card, Feedback, Flag, LangId, ReportDetails, User } from "./types.ts";
 import type { SetConfig } from "./sets.ts";
+import type { SpaceVoices, VoiceChange } from "./speakers.ts";
 import { renameLangIds } from "./lang-ids.ts";
 import { heldData, holdMedia, type HeldKind } from "./held-media.ts";
 import { noConnection, noteReached } from "./net.ts";
@@ -453,6 +454,9 @@ export const spaceWordSets = (): Promise<{ ok: true; pronouns: SharedPronouns[];
 /* A space's feminine plurals (0.851): any teacher of it, from Pronouns. */
 export const setSpaceColumns = (lang: LangId, columns: string[]): Promise<{ ok: true; lang: string; columns: string[] }> =>
   call("set-space-columns", { body: { lang, columns } });
+/** One change to who speaks here and with which accent (0.912). */
+export const setVoices = (lang: string, change: VoiceChange): Promise<{ ok: true; voices: SpaceVoices }> =>
+  call("set-voices", { body: { lang, change } });
 export const shareWordSet = (kind: WordSetKind, lang: LangId): Promise<{ ok: true; made?: number; updated?: number }> =>
   call("share-word-set", { body: { kind, lang } });
 /* The server calls this field "decks"; sending anything else means the
@@ -826,6 +830,10 @@ export function explain(err: unknown): string {
       "not-a-system": "That isn't a number system this app can read.",
       "no-system": "There are no numbers saved for that language yet.",
       "no-language": "Say which language these numbers are for.",
+      "no-name": "A name is needed.",
+      "accent-exists": "That accent is already in the list.",
+      "too-many-accents": "That is as many accents as the app can keep.",
+      "too-many-people": "That is as many people as the app can keep.",
       "bad-flag": "That isn't a kind of problem this app reports.",
       "note-required": "Say what went wrong and it can be looked into.",
       "name-required": "A name is needed.",

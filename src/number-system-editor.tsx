@@ -32,6 +32,7 @@
  * the numerals that agree with a feminine word are written. The tab says
  * so rather than opening onto boxes that would render nothing.
  */
+import { RecordingScreen } from "./recording-screen.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "./types.ts";
 import type {
@@ -56,7 +57,7 @@ import { readNouns, withNouns } from "./numbers/nouns.ts";
 import type { ReadNoun } from "./numbers/nouns.ts";
 import { Button, ConfirmModal, ModuleSwitch, Help, Icon, Meta, Notice, Screen, Section, Segmented, Tile, plural, useSnackbar } from "./shared.tsx";
 import { dimsFor } from "./languages.ts";
-import { RecordingScreen, ScriptInput } from "./card-editor.tsx";
+import { ScriptInput } from "./card-editor.tsx";
 
 /** A box's number in the language's own figures, under the one it is
     called by — "" where the pack has none or the box is not one number. */
@@ -439,6 +440,7 @@ export function NumberSystemEditor({
     const word = (lex && lex.forms[recording.key]) || "";
     return (
       <RecordingScreen
+        lang={draft.languageId}
         name={word || recording.slot}
         form={recTarget}
         voices={recTarget.voices}

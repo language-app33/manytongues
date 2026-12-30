@@ -45,6 +45,8 @@ import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 import { cleanMarks, clock, songOf } from "./song.ts";
 import type { Song } from "./song.ts";
 import { evenBlob } from "./even-loudness.ts";
+import type { HeardAccents } from "./speakers.ts";
+import { readHeard, readVoices, setVoicesHere, voiceOn } from "./speakers.ts";
 
 /* A card's song as the card stores it (0.843). */
 const songStored = (s: { clip: string; name: string; secs: number } | null): Song | undefined =>
@@ -345,13 +347,15 @@ export async function serverClipUrl(hash: string): Promise<string | null> {
 /* One recording, wherever it comes from. The teaching space holds server
    hashes; the learning space holds local ids that may need fetching. Passing
    the loader in means one player rather than three. */
-function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
+function ClipRow({ hash, label, index, onRemove, onName, onAgain, named, load }: {
   hash: string;
   label?: string | null;
   index: number;
   onRemove?: () => void;
   /** Opens the question of who is speaking on it (0.887). */
   onName?: () => void;
+  /** Makes it again, in its place (0.912). */
+  onAgain?: () => void;
   /** Whether it has a name already, which is what the pencil says. */
   named?: boolean;
   load?: (hash: string) => Promise<string | null>;
@@ -417,6 +421,25 @@ function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
     }
   }
 
+  const askRemove = () =>
+    setAsking(
+      askConfirm({
+        title: "Delete this recording?",
+        verb: "Delete it",
+        /* Reversible: the card holds it until it is saved, so this is
+           a plain confirm rather than one that asks for a typed
+           word. See confirmStrength. */
+        permanent: false,
+        body: (
+          <p>
+            It goes from the card when you save. Leave the card without
+            saving and the recording stays.
+          </p>
+        ),
+        action: onRemove || (() => {}),
+      })
+    );
+
   return (
     <div className="at-clip">
       {/* Pressable rather than a button, so a recording can be played on a
@@ -434,36 +457,23 @@ function ClipRow({ hash, label, index, onRemove, onName, named, load }: {
         {label || `Voice ${index + 1}`}
         {error ? ` — ${error}` : ""}
       </span>
-      {onName && (
-        <IconButton icon="edit" ghost label={named ? "Change who is speaking" : "Add who is speaking"} onClick={onName} />
-      )}
-      {onRemove && (
-        <button
-          className="at-x"
-          aria-label="Remove recording"
-          onClick={() =>
-            setAsking(
-              askConfirm({
-                title: "Delete this recording?",
-                verb: "Delete it",
-                /* Reversible: the card holds it until it is saved, so this is
-                   a plain confirm rather than one that asks for a typed
-                   word. See confirmStrength. */
-                permanent: false,
-                body: (
-                  <p>
-                    It goes from the card when you save. Leave the card without
-                    saving and the recording stays.
-                  </p>
-                ),
-                action: onRemove,
-              })
-            )
-          }
-        >
+      {/* On the recording screen, what can be done with it is one panel
+          (0.912): three icons in a row left no room for the name. */}
+      {onName ? (
+        <MoreMenu
+          label="What to do with this recording"
+          title={label || `Voice ${index + 1}`}
+          items={[
+            onAgain && { label: "Record again", icon: "mic", note: "The new one takes its place, with the same name.", onClick: onAgain },
+            { label: named ? "Change who is speaking" : "Add who is speaking", icon: "person", onClick: onName },
+            onRemove && { label: "Delete", icon: "delete", danger: true, onClick: askRemove },
+          ]}
+        />
+      ) : onRemove ? (
+        <button className="at-x" aria-label="Remove recording" onClick={askRemove}>
           ×
         </button>
-      )}
+      ) : null}
 
       {asking && (
         <ConfirmModal
@@ -1821,7 +1831,10 @@ export function clipsOf(form?: { clips?: string[]; slowClips?: string[] }) {
    a form's recordings; a question's player reads `voices` itself. */
 export function voicedClips(form?: { clips?: string[]; slowClips?: string[]; voices?: Record<string, string> }) {
   const voices = (form && form.voices) || {};
-  return clipsOf(form).map((c) => (voices[c.id] ? { ...c, label: `${c.label} · Recorded by ${voices[c.id]}` } : c));
+  return clipsOf(form).map((c) => {
+    const { name, accent } = voiceOn(c.id, voices[c.id] || "");
+    return name || accent ? { ...c, label: [c.label, name && `Recorded by ${name}`, accent].filter(Boolean).join(" · ") } : c;
+  });
 }
 
 /* Whether a form has any recording at all, whichever speed it is at. */
@@ -2543,11 +2556,13 @@ export function PlayButton({ state, onClick, className = "", label = "Play" }: {
 /**
  * @param props  Read-only lists — a card's own recordings — pass no loader.
  */
-export function ClipList({ clips, onChange, onName, load }: {
+export function ClipList({ clips, onChange, onName, onAgain, load }: {
   clips?: (string | { id: string, label?: string, named?: boolean })[];
   onChange?: (clips: (string | { id: string, label?: string })[]) => void;
-  /** Puts a pencil on each, for saying who is speaking on it (0.887). */
+  /** Puts a panel on each, for saying who is speaking on it (0.887). */
   onName?: (id: string) => void;
+  /** And for making it again, in its place (0.912). */
+  onAgain?: (id: string) => void;
   load?: (hash: string) => Promise<string | null>;
 }) {
   const list = clips || [];
@@ -2565,6 +2580,7 @@ export function ClipList({ clips, onChange, onName, load }: {
               index={i}
               load={load}
               onName={onName ? () => onName(id) : undefined}
+              onAgain={onAgain ? () => onAgain(id) : undefined}
               named={typeof clip !== "string" && !!clip.named}
               onRemove={
                 onChange
@@ -6625,7 +6641,10 @@ export async function pullTeaching(handle: string) {
     cards: fresh(k) ? value(k).cards || [] : before.cards,
     /* Which of those cards' recordings the server does not hold. */
     missingClips: fresh(k) ? value(k).missingClips || [] : before.missingClips || [],
+    /* And who speaks here, with which accent (0.912). */
+    voices: readVoices(fresh(k) ? value(k).voices : before.voices),
   };
+  setVoicesHere(shown.voices);
   deliverSpace("teach", handle, shown);
   const failed = [c, d, k].find((r) => r.status === "rejected");
   return { ...shown, failed: failed ? failed.reason : null };
@@ -7173,6 +7192,8 @@ export type CoursesPulled = Folded & {
   /* The optional columns the learner's spaces switched on, by language
      (0.851): Arabic's feminine plurals. */
   columns: Record<string, string[]>;
+  /* And the accents its recordings are in (0.912). */
+  accents: HeardAccents;
 };
 
 /** The switched-on columns by language, whatever came (0.851). */
@@ -7320,6 +7341,7 @@ export async function pullCourses(
     missingClips: Array.isArray(r.missingClips) ? r.missingClips.filter((h: unknown) => typeof h === "string") : [],
     missingImages: Array.isArray(r.missingImages) ? r.missingImages.filter((h: unknown) => typeof h === "string") : [],
     columns: columnsFrom(r.columns),
+    accents: readHeard(r.accents),
   };
 }
 

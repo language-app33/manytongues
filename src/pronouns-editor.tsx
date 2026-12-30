@@ -33,6 +33,7 @@
  * else: an empty reading is the automatic one, so a pronoun saved before
  * this reads correctly without being opened.
  */
+import { RecordingScreen } from "./recording-screen.tsx";
 import { useMemo, useRef, useState } from "react";
 import type { Card, Lang } from "./types.ts";
 import { verbOf } from "./languages.ts";
@@ -40,7 +41,7 @@ import { personsOf, picksOf, pronounLabel, pronounPersonsOf } from "./verbs.ts";
 import { formsOf } from "./cards.ts";
 import { beReadings } from "./variables.ts";
 import { Button, Icon, ModuleSwitch, Field, Help, Notice, PickSheet, Screen, plural, useReach } from "./shared.tsx";
-import { RecordingScreen, ScriptInput } from "./card-editor.tsx";
+import { ScriptInput } from "./card-editor.tsx";
 import * as API from "./courses-api.ts";
 
 /** What one row holds while it is being written. */
@@ -331,6 +332,7 @@ export function PronounsEditor({ lang, cards, busy, onSave, onRemove, onClose, m
     const row = rowAt(rows, recording);
     return (
       <RecordingScreen
+        lang={lang.id}
         name={row.ar || (p ? pronounLabel(p) : "")}
         form={row}
         voices={row.voices}
