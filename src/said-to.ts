@@ -140,7 +140,7 @@ export function listenerOf({ ar, en, lang, words, verbs, describes }: {
       if (exact.length) hits = exact;
     }
     let said = hits.length ? [] : pronouns.filter((p) => people.includes(p.person) && sameWord(lang, token, p.ar));
-    /* إنتَ and إنتِ, where the vowel is written (0.909). */
+    /* إنتَ and إنتِ, where the vowel is written (0.910). */
     if (new Set(said.map((p) => p.person)).size > 1 && /\p{M}/u.test(token)) {
       const word = token.replace(/[\p{P}\p{S}]+$/u, "");
       const exact = said.filter((p) => lang.check(word, p.ar, { tashkeel: "either", ignoreHamza: true }).reason === "exact");
@@ -151,7 +151,7 @@ export function listenerOf({ ar, en, lang, words, verbs, describes }: {
     if (each.length === 1) found.add(each[0]);
     /* A word that could be two of them settles nothing by itself. */
   }
-  /* Or by what it says they are: "Are you a teacher?" (0.909). */
+  /* Or by what it says they are: "Are you a teacher?" (0.910). */
   for (const w of saidOfWho("you", ar, en, lang, describes || [])) {
     const col = w.plural ? "you-pl" : w.gender === "feminine" ? "you-f" : "you-m";
     /* A language with two plural *you*s is told which by the word. */
@@ -237,7 +237,7 @@ export const saidToLine = (args: Asked): string => saidToPerson(peopleIn(args).l
 /**
  * The same sentence as another person would say it, or as it would be said
  * to another: what a learner wrote who had the words and the wrong person.
- * Each with the name of what they wrote, "masculine" (0.909).
+ * Each with the name of what they wrote, "masculine" (0.910).
  */
 export function saidOtherwise(args: Asked): { ar: string; wrote: string }[] {
   const { ar, en, lang, words, verbs, describes = [] } = args;

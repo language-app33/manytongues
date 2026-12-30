@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * What an exercise says about the form it wants (0.909): only what the
+ * What an exercise says about the form it wants (0.910): only what the
  * question leaves open, and nothing the learner can already see.
  */
 

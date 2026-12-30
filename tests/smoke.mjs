@@ -1852,6 +1852,12 @@ if (/Build a session/.test(document.body.textContent)) {
     const named = () =>
       [...document.querySelectorAll(".at-exercise [data-el]")].map((e) => e.getAttribute("data-el"));
 
+    /* A phone's keyboard is asked to leave the answer as typed (0.909). */
+    const field = document.querySelector('[data-el="answer-input"]');
+    const asked = ["autocorrect", "autocomplete", "autocapitalize", "spellcheck"].map((a) => field && field.getAttribute(a));
+    check("the answer box asks the keyboard not to correct, suggest or capitalise",
+      asked.join(" ") === "off off none false", asked.join(" "));
+
     const asking = named();
     for (const want of ["question-instruction", "question-prompt", "answer-box", "answer-input", "check-button", "dont-know-button"]) {
       check(`the question names ${want}`, asking.includes(want), asking.join(" "));

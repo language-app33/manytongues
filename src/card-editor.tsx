@@ -11704,7 +11704,7 @@ export function BlanksGuide({ lang }: { lang: Lang }) {
  */
 /*
  * Who a sentence with "you" in it is said to (0.891, the owner's 1a), and
- * who one with "I" in it is said by (0.909, the owner's 2a).
+ * who one with "I" in it is said by (0.910, the owner's 2a).
  *
  * English has one *you* where the language has several, so a question asked
  * from the English says which under it. The app reads it off the sentence
@@ -11725,7 +11725,7 @@ function ListenerRow({ word, lang, allCards }: { word: WordDraft; lang: Lang; al
   const ar = String(main.ar || "");
   const held = useMemo(() => heldPersons(allCards, lang), [allCards, lang]);
   /* Whoever its English speaks of without telling: the *you*s, and since
-     0.909 the two *I*s — "I'm tired" is another word from a woman. */
+     0.910 the two *I*s — "I'm tired" is another word from a woman. */
   const people = [...(asksSpeaker(en) ? speakersOf(lang) : []), ...(asksListener(en) ? listenersOf(lang) : [])];
   if (word.saidTo && !people.includes(word.saidTo)) people.push(word.saidTo);
   if (!listenersOf(lang).length || word.holes.length || !people.length) return null;

@@ -13134,9 +13134,9 @@ the same layout and takes the name.
 - The song of a text is a file, not a recording of a word, and keeps its own
   field.
 
-## A form is named only where the question leaves it open (0.909)
+## A form is named only where the question leaves it open (0.910)
 
-**29 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
+**30 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
 
 The owner asked for every exercise to be reviewed: the gender was too often
 missing where it was needed, or shown where it was not. The rule: a note only

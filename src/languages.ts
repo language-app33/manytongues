@@ -2064,7 +2064,7 @@ export function askLabel(
  * learner reported it. So the gender is named beside كلب, and كلبتين beside
  * كلبين.
  *
- * The count goes without saying (0.909, the owner's 7a): a picture of one
+ * The count goes without saying (0.910, the owner's 7a): a picture of one
  * dog shows that there is one. It was said from 0.660, for a picture of a
  * lemon that did not tell ليمونة from ليمون; since 0.888 a card can say its
  * word is for the kind, and there it is still said — "in general", "just
@@ -6170,7 +6170,7 @@ export function verdictWord(lang: Lang | null | undefined, key: keyof Verdicts) 
 
 /**
  * What a learner is told who wrote another form of the card than the one
- * the question named: "You wrote the masculine" (0.909, the owner's 13b,
+ * the question named: "You wrote the masculine" (0.910, the owner's 13b,
  * over naming both). The form that was wanted is right under it.
  */
 export function otherFormNote(wrote: string): string {

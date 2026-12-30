@@ -11396,6 +11396,17 @@ function SceneOrder({ card, lang, value, onChange, disabled }: {
 }
 
 /*
+ * What every box a learner answers in asks of a phone's keyboard: leave the
+ * answer as it was typed. A corrected word is marked as if the learner wrote
+ * it, and a suggested one gives away the spelling being asked for.
+ * `autoComplete` is the one that hides the suggestions on Android, where
+ * Chrome turns it into "no suggestions"; `autoCorrect` stops the correcting
+ * on both. A keyboard may still ignore any of them. Boxes for writing cards
+ * keep the help, which is the owner's choice (0.909).
+ */
+const AS_TYPED = { autoComplete: "off", autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
+
+/*
  * The whole text with holes (0.841): the text, its hidden words numbered
  * where they stood, and under it the words to put back — as tiles, tapped
  * in reading order, or typed one at a time. Each answer fills the next
@@ -11511,7 +11522,7 @@ function TextHoles({ card, lang, holes, value, onChange, disabled, typing }: {
             lang={lang.id}
             dir={lang.direction}
             aria-label={`Missing word ${next + 1}`}
-            autoComplete="off"
+            {...AS_TYPED}
             enterKeyHint="next"
             value={now}
             onChange={(e) => setNow(e.target.value)}
@@ -17214,7 +17225,7 @@ export default function ArabicTrainer() {
 
   /*
    * A word in a gap: which of its forms the sentence leaves open, and what
-   * the question says of the one it wants (0.909, the owner's 1a, 4a and
+   * the question says of the one it wants (0.910, the owner's 1a, 4a and
    * 9a). Worked out twice where the answer is chosen: among what is on
    * offer for the question, among them all for Learn more.
    */
@@ -17807,7 +17818,7 @@ export default function ArabicTrainer() {
     !!item && !!spec && (spec.promptField === "en" || spec.answerField === "en") && isVerbCell(item, qLang);
   /* The forms this one could be taken for, and so all its name has to
      tell it from: "masculine" and not "masculine singular" where the
-     English already says there is one (0.909). See form-notes.ts. */
+     English already says there is one (0.910). See form-notes.ts. */
   const alike = item && parentItem && !hasSlots(parentItem) ? alikeIn(item, parentItem) : [];
   const beside = (label: string) => personNote(!verbEnShown
     ? label
@@ -17849,7 +17860,7 @@ export default function ArabicTrainer() {
   const questionNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? pictured || formTagText : "";
   /*
    * And what is left to know once it is answered, in Learn more and not
-   * under the answer (0.909, the owner's 6): the form of a word whose
+   * under the answer (0.910, the owner's 6): the form of a word whose
    * English does not say it — "feminine" for معلمة, nothing for "Book".
    * Not under a verb's drills, whose tables and boxes name every person.
    */
@@ -18143,7 +18154,7 @@ export default function ArabicTrainer() {
     /* The word for the kind written for the word for one, عنب for عنبة,
        or the masculine for the feminine: a letter apart and no slip of a
        letter. It goes straight to the reply that says which it was (0.891,
-       and since 0.909 whatever the form). */
+       and since 0.910 whatever the form). */
     if (result.reason === "otherForm") return false;
     if (!spec || spec.answerMode !== "ar" || spec.answerField !== "ar") return false;
     const fold = qLang.letter;
@@ -18222,7 +18233,7 @@ export default function ArabicTrainer() {
       }
     }
     /* The sentence as a man would say it where a woman was meant, or said
-       to the wrong *you* (0.909, the owner's 3a): the words are known and
+       to the wrong *you* (0.910, the owner's 3a): the words are known and
        the person is not, so it is said to be that and not a slip of a
        letter. */
     if (!result.ok && !verbOwn && spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" && !skipped) {
@@ -20673,7 +20684,7 @@ export default function ArabicTrainer() {
                              phone and the pad writes into it. A computer's
                              own keys can still write the figures, below. */
                           inputMode={figures ? "numeric" : ownFigures ? "none" : undefined}
-                          autoComplete={figures || ownFigures ? "off" : undefined}
+                          {...AS_TYPED}
                           value={markedAnswer || typed}
                           readOnly={!!checked || ownFigures}
                           placeholder={figures ? "Type the number" : ownFigures ? ownPrompt : spec.placeholder}
@@ -21017,7 +21028,7 @@ export default function ArabicTrainer() {
                             its English nor its picture says it: "feminine",
                             "Your name: plural", "Said to a woman". It stood
                             under the answer on nearly every question, and
-                            the owner asked for it here instead (0.909). Not
+                            the owner asked for it here instead (0.910). Not
                             where the question said it. */}
                         {(learnNotes.length > 0 || tagsAt.lentAnswer || saidAt.lentAnswer) && (
                           <div className="at-answeralso" data-el="also-form">
@@ -23697,7 +23708,7 @@ export function formIsAmbiguous({ unit, kin, shown, promptField, answerField, pi
   answerField?: string;
   /** Whether the answer is chosen from what is shown. Then only a form
       among the tiles can be mistaken for it: "Dog: feminine" over bread,
-      tired and teacher told nobody anything (0.909, the owner's 8a). */
+      tired and teacher told nobody anything (0.910, the owner's 8a). */
   picks?: boolean;
   /** Whether the card holds the word for a kind, whose words are a letter
       apart in English too: "Lemon" and "Lemons". */
@@ -23709,7 +23720,7 @@ export function formIsAmbiguous({ unit, kin, shown, promptField, answerField, pi
      naming the form there names the answer. See formTagsAt. */
   const ids = new Set((shown || []).map((s) => s && s.id).filter(Boolean));
   /* And where the prompt is English that is not the other form's: "Books"
-     beside كتاب and كتب has already said "plural" (0.909). */
+     beside كتاب and كتب has already said "plural" (0.910). */
   const settled = (k: Record<string, any>) => promptField === "en" && !ofKind && !!normEn(String(k.en || "")) && !readAlike(unit, k, "en");
   if (!PROMPT_SHOWS_FORM.includes(promptField) && kin.some((k) => k && ids.has(k.id) && !settled(k))) return true;
   if (picks || !PROMPT_FIELDS.includes(promptField)) return false;

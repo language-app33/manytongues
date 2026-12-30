@@ -987,7 +987,7 @@ test("and so does one with another form of the same card among the tiles", () =>
   const many = form({ id: "b-f0", ar: "كتب", en: "books", number: "plural" });
   const other = form({ id: "x", ar: "باب", en: "door" });
   /* Their meanings differ, so "book" has already said it is one: naming it
-     would say so twice (0.909, the owner's rule). */
+     would say so twice (0.910, the owner's rule). */
   assert.equal(
     formIsAmbiguous({ unit: one, kin: [many], shown: [other, many], promptField: "en" }),
     false
