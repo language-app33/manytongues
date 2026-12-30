@@ -279,7 +279,7 @@ function withBracket(text: string, rest: string, who: string): string {
  * the *she* column reads "she ate" and nothing ever reads "she she ate".
  * The person alone where there is no meaning. A teacher's "You do" keeps
  * its words and gains the bracket it left out, or the rows for a man and for
- * a woman read the same (0.915).
+ * a woman read the same (0.916).
  *
  * A form's meaning is often typed to be read on its own, "Like", and put
  * behind the person as it stood it read "I Like" (reported, 0.821). So

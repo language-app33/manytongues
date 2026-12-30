@@ -158,7 +158,7 @@ test("the verb behind its person in the table goes small: 'I like', not 'I Like'
   assert.equal(meaningWithWho("", persons[0], persons), "I");
 });
 
-test("a teacher's own 'You do' says which you, so two rows never read the same (0.915)", () => {
+test("a teacher's own 'You do' says which you, so two rows never read the same (0.916)", () => {
   const persons = [{ id: "i", label: "I" }, { id: "you-m", label: "you (m)" }, { id: "you-f", label: "you (f)" }, { id: "he", label: "he" }];
   assert.equal(meaningWithWho("You do", persons[1], persons), "you (m) do");
   assert.equal(meaningWithWho("You do", persons[2], persons), "you (f) do");

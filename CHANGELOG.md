@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.915 — 30 December 2026
+## 0.916 — 30 December 2026
 
 **The verb tables always say which "you" a row is about.**
 
@@ -16,6 +16,14 @@ and moves once per batch of work you would notice, not once per commit.
   changes", two rows could both say "You do". They now say "You (m) do" and
   "You (f) do", and "You (pl) do" for several people. It happened where the
   card's English was written with "You" in it.
+
+## 0.915 — 30 December 2026
+
+**The keyboard stays open when you tap listen.**
+
+- **Tapping Play or Slow while typing an answer no longer closes the phone's
+  keyboard.** What you have typed stays, and you carry on from the same place.
+  The same goes for a song's player.
 
 ## 0.914 — 30 December 2026
 

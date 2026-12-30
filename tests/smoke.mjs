@@ -17562,6 +17562,11 @@ const openPronounTables = async () => {
     heroPlays.map((b) => `${b.getAttribute("aria-label")}=${(b.textContent || "").trim()}`).join(" | ") === "Regular=1 | Regular, take 2=2 | Slow=Slow" &&
       heroPlays[2].classList.contains("slow"),
     heroPlays.map((b) => `${b.getAttribute("aria-label")}=${(b.textContent || "").trim()}`).join(" | "));
+  /* 0.915: a press that took the focus closed the phone's keyboard on
+     somebody typing an answer. */
+  const press = new w.MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  heroPlays[0].dispatchEvent(press);
+  check("and pressing one leaves the focus where it was, so a phone's keyboard stays up", press.defaultPrevented);
   const unfilledLines = (readScreen() || document).querySelectorAll('[data-el="read-unfilled"]');
   check("and at most one line naming what is not filled in, at the foot",
     unfilledLines.length <= 1 && (!unfilledLines.length || !!unfilledLines[0].closest(".at-readfoot")),
