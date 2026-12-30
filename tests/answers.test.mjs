@@ -628,19 +628,21 @@ test("a card with two answers carries a schedule for each, where it shows one", 
 });
 
 test("the ladder reads a key the way it read a type", () => {
-  /* The second answer climbs its own ladder: right twice running at level
-     one on the first spelling does not open the level above on the
-     second. */
+  /* Two right answers finish a level, in any of its questions, and each
+     spelling's question is one of them (0.924). */
+  const once = { phase: "learning", interval: 0, hist: [1] };
   const done = { phase: "review", interval: 30, hist: [1, 1] };
   const keys = ["ar2en", "ar2en@1", "en2ar"];
   /** @type {Record<string, any>} */
-  const states = { ar2en: done };
+  const states = { ar2en: once };
   const open = openTypes(keys, (k) => states[k]);
-  /* Level 1 is open for both spellings — nothing below it to reach — and
-     level 4 is shut, because the second spelling has not been read yet. */
+  /* Level 1 is open for both spellings, and level 4 is shut: one right. */
   assert.deepEqual(open, ["ar2en", "ar2en@1"]);
 
-  states["ar2en@1"] = done;
+  states["ar2en@1"] = once;
+  assert.deepEqual(openTypes(keys, (k) => states[k]), ["ar2en", "ar2en@1", "en2ar"], "once each");
+  delete states["ar2en@1"];
+  states.ar2en = done;
   assert.deepEqual(openTypes(keys, (k) => states[k]), ["ar2en", "ar2en@1", "en2ar"]);
 });
 

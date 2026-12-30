@@ -213,6 +213,15 @@ questions, every time, and in an artifact page as the section above says:
 Where there is only one sensible fix, still say which it is and why, rather
 than presenting it as a list of one.
 
+## The rules of progress are locked
+
+How a card moves up, moves back and is learnt was agreed with the owner rule
+by rule (December 2026). The rules are in `src/progress-rules.ts` and nowhere
+else, and `tests/progress-rules.test.mjs` fails when one changes. **Change
+neither file's rules unless the owner has asked for that rule to change**,
+and never edit that test to make other work pass: undo what broke it. If a
+task seems to need a different rule, ask first.
+
 ## Reproduce before fixing
 
 **When a bug is reported, see it happen before changing code,** above all

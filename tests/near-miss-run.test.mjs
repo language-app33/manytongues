@@ -1,14 +1,12 @@
 // @ts-check
 /*
- * A spelling near-miss does not break the run when writing a word from its
- * meaning (0.628, stage F1 of the plan).
+ * A small spelling slip is neither right nor wrong (0.924, rule 6 of
+ * src/progress-rules.ts), in every exercise that is written.
  *
- * Right twice running is what proves a word written from its meaning. A
- * near miss there — one letter out, or the right letters with the wrong
- * harakat — used to count as a miss in that run, so right, near, right was
- * not two running. It now leaves the run as it was. Everything else about
- * a near miss stays: it is marked hard, counted as a near miss, and comes
- * round again.
+ * One letter out, or the right letters with the wrong harakat, leaves the
+ * count on the level as it was: right, slip, right is two right answers.
+ * Before, only writing a word from its meaning had this (0.628). A slip is
+ * still marked hard and counted as a near miss, and still comes round again.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -55,7 +53,8 @@ test("everything else about a near miss stays", () => {
   assert.equal(s.reps, 2, "and as an answer");
 });
 
-test("on any other exercise a near miss counts in the run as before", () => {
-  assert.equal(solid(run("ar2en", ["right", "near", "right"])), false);
-  assert.equal(solid(run("tr2ar", ["right", "near", "right"])), false, "writing from a cue is not writing from the meaning");
+test("and on every other written exercise too (0.924)", () => {
+  for (const type of ["ar2en", "tr2ar", "rec2ar"]) {
+    assert.equal(solid(run(type, ["right", "near", "right"])), true, type);
+  }
 });

@@ -1,10 +1,7 @@
 /*
- * A level is done on a count of right answers across it (0.833).
+ * A level's count, as the records of a card keep it (0.833). What the count
+ * asks is in progress-rules.test.mjs.
  *
- * The owner's rule, chosen after a simulation of a 36-card module: four
- * right answers on the level, on any of its exercises — or two for each
- * exercise where the level has fewer than two — with every exercise right
- * at least once; one miss forgiven, two running starting the count again.
  * And a card is asked the level it is working on, nothing under it; and a
  * session that could move nothing is asked about before it starts.
  */
@@ -19,7 +16,7 @@ const built = await buildOnce(["ArabicTrainer.tsx"]);
 const { buildSession, installIndexes, laddered } = await import(path.join(built, "ArabicTrainer.js"));
 const { levelOf } = await import(path.join(here, "..", "src", "languages.ts"));
 const { gradeInto } = await import(path.join(here, "..", "src", "grade.ts"));
-const { solid, stepTally, rightsFor, liftLevel, freshState, openTypes } = await import(path.join(here, "..", "src", "scheduler.ts"));
+const { solid, liftLevel, freshState, openTypes } = await import(path.join(here, "..", "src", "scheduler.ts"));
 const { mergeData } = await import(path.join(here, "..", "src", "sync.ts"));
 const { caughtUp, nextDueOf, untilWords } = await import(path.join(here, "..", "src", "session-mix.ts"));
 
@@ -44,43 +41,6 @@ const answer = (/** @type {any[]} */ items, /** @type {string} */ key, /** @type
 const statesOf = (/** @type {any[]} */ items) => items[0].forms[0].s;
 const open = (/** @type {any[]} */ items) => openTypes(KEYS, (/** @type {string} */ k) => statesOf(items)[k]);
 const reached = (/** @type {any[]} */ items, /** @type {number} */ l) => open(items).some((/** @type {string} */ k) => levelOf(k) === l);
-
-test("the plain word has two exercises on its first level, so the level asks four right", () => {
-  assert.equal(at(1).length, 2, `level 1: ${at(1).join(", ")}`);
-  assert.equal(rightsFor(2), 4);
-  assert.equal(rightsFor(3), 4, "never more than four");
-  assert.equal(rightsFor(1), 2, "a level of one exercise asks two, as it always did");
-});
-
-test("four right across the level opens the next, however they fall between its exercises", () => {
-  const [a, b] = at(1);
-  let items = ITEMS;
-  for (const k of [a, a, a]) items = answer(items, k, true);
-  assert.ok(!reached(items, 2), "three right, and one exercise never answered");
-  items = answer(items, b, true);
-  assert.ok(reached(items, 2), "four right, each exercise right once: open");
-});
-
-test("every exercise of the level has to be right at least once", () => {
-  const [a] = at(1);
-  let items = ITEMS;
-  for (let i = 0; i < 6; i += 1) items = answer(items, a, true);
-  assert.ok(!reached(items, 2), "six right on one exercise and none on the other");
-});
-
-test("one miss is forgiven, and two running start the count again", () => {
-  const [a, b] = at(1);
-  let items = ITEMS;
-  for (const [k, r] of /** @type {[string, boolean][]} */ ([[a, true], [b, true], [a, false], [a, true], [b, true]])) items = answer(items, k, r);
-  assert.ok(reached(items, 2), "right, right, wrong, right, right: four right, the miss forgiven");
-  items = answer(items, a, false);
-  items = answer(items, b, false);
-  assert.ok(!reached(items, 2), "two wrong running shut it again");
-  for (const k of [a, b, a]) items = answer(items, k, true);
-  assert.ok(!reached(items, 2), "and the count starts from nothing: three is not four");
-  items = answer(items, b, true);
-  assert.ok(reached(items, 2));
-});
 
 test("the tally is on every exercise of the level, so any one of them answers for it", () => {
   const [a, b] = at(1);
@@ -107,21 +67,10 @@ test("a lift writes the levels under the next one done", () => {
   }
 });
 
-test("a step is pure arithmetic: what it adds and what it shuts", () => {
-  const keys = ["x", "y", "z"];
-  let t = { l: 1, n: 0, seen: /** @type {string[]} */ ([]), miss: 0, ok: false, at: 0 };
-  for (const k of ["x", "y", "z", "x"]) t = stepTally(t, k, true, keys, 1);
-  assert.ok(t.ok, "four right over three exercises, each once");
-  t = stepTally(t, "x", false, keys, 2);
-  assert.ok(t.ok && t.n === 4, "one miss leaves it");
-  t = stepTally(t, "y", false, keys, 3);
-  assert.ok(!t.ok && t.n === 0 && t.seen.length === 0, "two start it again");
-});
-
 test("two devices answering different exercises of a level keep the freshest tally on both", () => {
   const [a, b] = at(1);
   const st = (/** @type {number} */ n, /** @type {number} */ when) => ({
-    ...freshState(), updated: when, lv: { l: 1, n, seen: [a, b], miss: 0, ok: n >= 4, at: when },
+    ...freshState(), updated: when, lv: { l: 1, n, seen: [a, b], miss: 0, ok: n >= 2, at: when },
   });
   const one = { ...ITEMS[0], updated: 1, forms: [{ ...ITEMS[0].forms[0], s: { [a]: st(4, 200), [b]: st(3, 100) } }] };
   const two = { ...ITEMS[0], updated: 1, forms: [{ ...ITEMS[0].forms[0], s: { [a]: st(2, 50), [b]: st(3, 150) } }] };

@@ -694,7 +694,7 @@ const settledWord = (
   const at = Date.now();
   const st = {
     phase: "review", step: 0, ease: 2.5, interval: 30, due: at + dueInDays * 86400000,
-    reps: 6, lapses: 0, right: 6, wrong: 0, skips: 0, near: 0, hints: 0, hist: [1],
+    reps: 6, lapses: 0, right: 6, wrong: 0, skips: 0, near: 0, hints: 0, hist: [1, 1],
     updated: at - seenMinutesAgo * 60000,
   };
   const w = word(id, `كلمة${id}`, `word ${id}`);

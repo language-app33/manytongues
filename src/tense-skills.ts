@@ -297,30 +297,49 @@ export function finishedWithoutExamples(card: unknown, spec: VerbSpec | null | u
   return tense.places.every((p) => coveredAt(tense, p, TOP_LEVEL, lang));
 }
 
+/** The persons of a tense who can be asked on a level, one for each spelling. */
+const askedOn = (tense: Tense, level: number, supports: (cell: Form) => string[], lang: Lang | null | undefined): TensePlace[] => {
+  const asked = tense.places.filter((p) => supports(p.form).some((k) => typeOf(k) !== PATTERN && levelOf(k) === level));
+  return asked.filter((p, i) => !asked.slice(0, i).some((q) => sameLetters(q.form, p.form, lang)));
+};
+
+/** How many of them have been right there, of how many there are. */
+export function partsOn(
+  tense: Tense,
+  level: number,
+  supports: (cell: Form) => string[],
+  lang: Lang | null | undefined,
+): { right: number; of: number } {
+  const asked = askedOn(tense, level, supports, lang);
+  return { right: asked.filter((p) => coveredAt(tense, p, level, lang)).length, of: asked.length };
+}
+
 /**
  * The level a tense is held on until every person of it has been answered
  * right there — or null where nothing holds it.
  *
- * A level opens on two right answers running, as everywhere; on a tense it
+ * A level is finished by two right answers, as everywhere; on a tense it
  * also waits until each person who can be asked something on the level
  * below has been answered right on it at least once, so a tense never moves
  * past a person it has never been asked. Read level by level from the
  * bottom, and only over the levels the tense has questions on; a person
  * with nothing to be asked on a level holds nothing back there.
  *
- * `supports` is what a person could be asked, as if alone.
+ * `supports` is what a person could be asked, as if alone; `given`, the
+ * levels "This was too easy" counted as finished for all of them.
  */
 export function capOf(
   tense: Tense | null,
   keys: string[],
   supports: (cell: Form) => string[],
   lang: Lang | null | undefined,
+  given: (level: number) => boolean = () => false,
 ): number | null {
   if (!tense) return null;
   const levels = [...new Set(keys.filter((k) => typeOf(k) !== PATTERN).map(levelOf))].sort((a, b) => a - b);
   for (const level of levels) {
     const asked = tense.places.filter((p) => supports(p.form).some((k) => typeOf(k) !== PATTERN && levelOf(k) === level));
-    if (!asked.length) continue;
+    if (!asked.length || given(level)) continue;
     if (!asked.every((p) => coveredAt(tense, p, level, lang))) return level;
   }
   return null;

@@ -1573,19 +1573,28 @@ export interface AdminOverview {
  */
 /**
  * One level's record of right answers, shared by its exercises (0.833).
- * See `stepTally` in the scheduler for how an answer moves it.
+ * See progress-rules.ts for how an answer moves it.
  */
 export interface LevelTally {
   /** The level this is the tally of. */
   l: number;
   /** Right answers since the count last started. */
   n: number;
+  /**
+   * How many finish it: two, or one for each form where a card has several
+   * (0.924). Absent on a count from before, which is read as two.
+   */
+  need?: number;
   /** The exercises answered right at least once since then. */
   seen: string[];
   /** The last answer on the level was wrong: one more starts the count again. */
   miss: number;
-  /** The level is done: `n` has reached what it needs and every exercise is in `seen`. */
+  /** The level is done: `n` has reached what it needs. */
   ok: boolean;
+  /** The count started again because of two wrong in a row (0.924). */
+  fell?: boolean;
+  /** Given by "This was too easy", for every part of it as well (0.924). */
+  given?: boolean;
   /** When it was written, which decides between two copies. */
   at: Millis;
 }
@@ -1616,37 +1625,28 @@ export interface ExerciseState {
    * The last six outings, 1 right and 0 wrong. Numbers rather than booleans
    * because they are what the stored documents already hold.
    *
-   * It carries the ladder as well as the record. Two of these right in a
-   * row is what opens the level above, and two wrong in a row is what
-   * shuts it — see `solid` and `missedTwice` in the scheduler.
+   * What a level's count is read off where it has none yet: see
+   * `tallyAt` in progress-rules.ts.
    */
   hist: number[];
   /**
-   * How many times this question has come round of its own accord, since
-   * the card climbed, and been answered right.
-   *
-   * Nought, one or two; two on every exercise at the top of a card's
-   * ladder is what makes the card *learnt* rather than merely climbed. Only
-   * an answer given when the question was actually due counts, so no
-   * amount of practice in one evening can make it up — see `passesMade`.
-   * A miss puts it back to nought.
-   *
-   * Absent on a document written before it existed, which reads as nought:
-   * a card climbed under the old rules has its passes still to make, and
-   * makes them on the next two reviews, which is what those reviews were
-   * always going to be.
+   * How many later days the card had been right on when this question was
+   * answered on one: nought, one or two. The card's own count is the most
+   * any of its top questions holds (`daysMade` in progress-rules.ts), and
+   * two make it *learnt*. Put back to nought when the card moves back.
    */
   passes?: number;
+  /** When it last counted as one of those days, so one day counts once (0.924). */
+  passAt?: Millis;
   /**
-   * Where this question's level stands, as one tally over every exercise on
+   * Where this question's level stands, as one count over every exercise on
    * it (0.833). Copied onto each exercise of the level whenever one of them
-   * is answered, so any one record can say whether the level is done; read
-   * by `solid` in the scheduler, and kept by the freshest `at` when two
-   * devices disagree (see `levelTallyOf` and the merge in sync.ts).
+   * is answered, so any one record can say whether the level is done, and
+   * kept by the freshest `at` when two devices disagree (see `tallyAt` in
+   * progress-rules.ts and the merge in sync.ts).
    *
-   * Absent on a document written before it existed: the level is then read
-   * by the old rule, two right running on every exercise, until one of its
-   * exercises is next answered, when the tally is seeded from `hist`.
+   * Absent on a document written before it existed: the count is then read
+   * off `hist`, until one of the level's exercises is next answered.
    */
   lv?: LevelTally;
   /**
@@ -2150,7 +2150,7 @@ export interface Doc {
   settingsUpdated?: Millis;
 }
 
-/** One day of a saved session: cards learning, almost there and learnt,
+/** One day of a saved session: cards learning, cleared and learnt,
     the ring's percentage, and when the line was written. */
 export type SavedDay = [learning: number, almost: number, learnt: number, pct: number, at: Millis];
 

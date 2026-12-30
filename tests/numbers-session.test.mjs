@@ -812,7 +812,7 @@ test("a listening question on a range is dealt a number somebody recorded", () =
   const made = generate({ composer: arComposer, sys, timeComposer: arTimeComposer, timeSys: TIME, now: 1750000000000 });
   const items = made.items.filter(isRangeSkill).map((/** @type {any} */ it) => ({
     ...it,
-    forms: [{ ...it.forms[0], s: Object.fromEntries(["num2fig", "time2fig"].map((t) => [t, solid()])) }],
+    forms: [{ ...it.forms[0], s: Object.fromEntries(["num2fig", "time2fig"].map((t) => [t, { ...solid(), hist: [1] }])) }],
   }));
   installIndexes(items, settings);
   const heard = [];
@@ -837,7 +837,8 @@ const recordedNumber = (/** @type {number} */ n, /** @type {string[]} */ met, re
   tags: ["deck"],
   forms: [{
     id: `sys:g:n.${n}-f~standalone`, ar: `عدد${"ابتثجحخدذرزس"[n % 12]}${n}`, en: String(n), lat: "", recs: recs ? [{ id: `clip${n}` }] : [],
-    s: Object.fromEntries(met.map((t) => [t, solid()])),
+    /* The grid alone is right once, so the level is still being worked. */
+    s: Object.fromEntries(met.map((t) => [t, t === FIG && !met.includes("en2pick") ? { ...solid(), hist: [1] } : solid()])),
   }],
   locked: true,
   drill: true,

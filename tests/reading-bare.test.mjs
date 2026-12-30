@@ -83,11 +83,11 @@ test("a word nobody has met keeps its harakat", () => {
 test("and keeps them while its meaning is being learnt", () => {
   assert.equal(readsBare(ladder, table({ ar2pick: state({ phase: "learning", hist: [1] }) })), false,
     "right once is not the level passed");
-  assert.equal(readsBare(ladder, table({ ar2pick: rightTwice })), false,
-    "every first-level question has to be passed, not one of them");
+  assert.equal(readsBare(ladder, table({ ar2pick: rightTwice })), true,
+    "right twice is, in any of its questions (0.924)");
 });
 
-test("it goes bare once every first-level question is right twice running", () => {
+test("it goes bare once the first level is passed", () => {
   assert.equal(readsBare(ladder, table({ ar2pick: rightTwice, ar2en: rightTwice })), true);
 });
 
@@ -97,7 +97,7 @@ test("and stays bare on the levels above, and when a first-level question comes 
 });
 
 test("two misses running on the first level put the harakat back until it is recovered", () => {
-  const slipped = { ar2pick: rightTwice, ar2en: state({ phase: "learning", hist: [1, 1, 0, 0] }) };
+  const slipped = { ar2en: state({ phase: "learning", hist: [1, 1, 0, 0] }) };
   assert.equal(readsBare(ladder, table(slipped)), false);
 });
 

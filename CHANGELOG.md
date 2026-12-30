@@ -8,6 +8,33 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.924 — 30 December 2026
+
+**Cards move up by simpler rules, and no longer get stuck.**
+
+- **Two right answers finish a level**, in any exercises. It was four, with
+  every exercise right at least once, so a card could wait for ever on one
+  exercise that never came up, usually a matching one.
+- **A card with several forms climbs as one.** Each form is right once on
+  each level: a plural, a feminine, each person of a verb's tense, each line
+  of a conversation. "Choose what you say next" is asked again.
+- **Two wrong answers in a row move a card back one level**, a Learnt card
+  too. One wrong answer changes nothing. "Paused" is gone.
+- **A small spelling slip counts as neither right nor wrong**, in every
+  writing exercise. The question still comes back in the session.
+- **A Cleared card is Learnt after being right on two later days**, on any
+  of its hardest questions. Before, every one of those questions needed both
+  days. The first review now always comes a day after the last level.
+- **Each card shows its count**: "Level 2 · 1 of 2 right", and what it takes
+  to move up.
+- An answer written with a hint that shows it counts as wrong, and the screen
+  now says so rather than calling it a near miss.
+- "Almost there" on Progress is now called "Cleared", as everywhere else.
+- "This was too easy" moves the whole card up a level, all its forms with it.
+- Nothing you have earned is lost. Cards that were stuck move on by
+  themselves, so some will be a level higher than you remember. A card whose
+  forms were on different levels carries on from the lowest one.
+
 ## 0.923 — 30 December 2026
 
 **"Did you sound like this?" is larger.**

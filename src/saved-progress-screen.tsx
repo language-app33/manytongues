@@ -16,7 +16,7 @@ import type { SavedHistory } from "./types.ts";
 /* The three groups the Progress tab has, in its words and its colours. */
 const GROUPS: { key: "learning" | "almost" | "learnt"; label: string; tone: string }[] = [
   { key: "learning", label: "Learning", tone: "at-sharebar-a" },
-  { key: "almost", label: "Almost there", tone: "at-sharebar-b" },
+  { key: "almost", label: "Cleared", tone: "at-sharebar-b" },
   { key: "learnt", label: "Learnt", tone: "at-sharebar-c" },
 ];
 

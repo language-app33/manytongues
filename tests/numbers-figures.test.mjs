@@ -28,7 +28,7 @@ const { generate, fileIntoModules, componentId, isRangeSkill } = await import(
 const { arComposer } = await import(path.join(here, "..", "src", "numbers", "ar-PS.ts"));
 const { arTimeComposer } = await import(path.join(here, "..", "src", "numbers", "ar-PS.time.ts"));
 const { askFor, renderAsk } = await import(path.join(here, "..", "src", "numbers", "range.ts"));
-const { LANGUAGES, TYPES } = await import(path.join(here, "..", "src", "languages.ts"));
+const { LANGUAGES, TYPES, levelOf } = await import(path.join(here, "..", "src", "languages.ts"));
 const { freshState, standing } = await import(path.join(here, "..", "src", "scheduler.ts"));
 
 const load = (/** @type {string} */ name) =>
@@ -111,13 +111,14 @@ test("a stretch and the clock are written out from their figures too", () => {
   assert.ok(times.includes("own2time") && !times.includes("fig2time"));
 });
 
-test("a number learnt from the English figures is not learnt until it is from its own", () => {
-  /* Everything it had before this kept, both passes made — and nothing on
-     the Arabic figures yet, which is a learner from before this release. */
-  assert.notEqual(statusOf(keptBut(three, ["own2ar"])), "done");
-  assert.equal(statusOf(keptBut(three, [])), "done");
-  assert.notEqual(statusOf(keptBut(stretch, ["own2num"])), "done");
-  assert.equal(statusOf(keptBut(stretch, [])), "done");
+test("a question a number gains later does not take away that it was learnt", () => {
+  /* A learner from before the Arabic figures were asked: a level finished
+     stays finished when a question is added to it (0.924). */
+  for (const [it, key] of /** @type {[any, string][]} */ ([[three, "own2ar"], [stretch, "own2num"]])) {
+    const others = laddered(it.forms[0], settings).filter((/** @type {string} */ k) => k !== key && levelOf(k) === levelOf(key));
+    if (others.length) assert.equal(statusOf(keptBut(it, [key])), "done", key);
+    assert.equal(statusOf(keptBut(it, [])), "done");
+  }
 });
 
 test("answering a number from its figures credits its words on the same question", () => {

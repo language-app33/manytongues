@@ -13311,3 +13311,39 @@ that style and stay small (`tip`), since nothing depends on them. The tags on
 matching tiles went from 12px to 14, the size of a meaning on a phone's tile,
 and "Which form it is" in Learn more from 14px to 17.
 Above a keyboard the note gives up to 3px with the rest (`--fit-size`).
+
+## The rules of progress are few, and in one file (0.924)
+
+The owner felt stuck on the same exercises. No answer was ever lost: cards
+were waiting on things that could not happen. A level needed every exercise
+right once, so a module's last words waited for a matching grid that needs
+three words on their level; a conversation counted its reply lines and never
+asked them, a line having one exercise where two were wanted; and a tense
+waiting on one person had its reviews drift months apart.
+
+The owner chose each rule from a page of options, asking for few and simple
+ones: two right answers a level in any exercise (over four, which halved the
+pace for numbers in the simulation); one rule for every card with several
+forms, each right once a level and the card climbing as one (over a rule for
+verbs alone); two wrong in a row back one level (over starting the level
+again); slips counting neither way; two later days on any top question. They
+are in `src/progress-rules.ts` alone, with a test that states each, because
+the owner asked that other work not be able to change one by accident.
+
+**What it costs.** A word can climb without meeting every exercise it has: in
+twenty simulated days about one in three of a noun's lower-level questions
+was never asked. A form further on than its siblings waits for them. And two
+passes on two questions of one level no longer both have to be made.
+
+**A level is read as a whole, off its freshest count**, rather than question
+by question. That is what lets an exercise never asked hold nothing back
+without writing records for questions nobody answered, which a sync would
+have dropped.
+
+**A climbing question is always due** (`dueWhile`), and the first review is a
+day after the last level (`setReviews`), whatever gap it had. Without it 4 of
+20 verbs were learnt in 60 simulated days; with it, all of them in 25.
+
+**Simulated**, a learner who forgets, two sessions a day, 20 days: 30 nouns,
+all learnt (18 before); 20 adjectives, all (10 before); 8 conversations, all
+(none before). Measured before release, not in the test suite.
