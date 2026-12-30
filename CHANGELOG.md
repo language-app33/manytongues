@@ -8,6 +8,49 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.918 — 30 December 2026
+
+**A sentence that says "Said to a woman" no longer says "feminine" as well.**
+
+- "Where do you live?" said both, one above the other. Now only "Said to a
+  woman" shows, and the same for a man, for several people and for who is
+  speaking. Under a picture, "female" goes in the same way.
+- "feminine" still shows on a sentence where nothing else tells you which one
+  is wanted.
+
+## 0.917 — 30 December 2026
+
+**Checking a form no longer makes its tile grow.**
+
+- In "Read each form, then check how it is said", **Read it right** and
+  **Misread** now sit under the English, so every tile keeps its height and
+  the forms below stay where they are. On a narrow phone "Read it right" is
+  written on two lines. The same goes for "Read each one, then tap to
+  check", the exercise on word endings.
+- A form you marked as misread turns red instead of green.
+- **How a form is said is now its play button**, where it has a recording.
+  Tapping the word above it plays it too. A slow recording has its own
+  small button under it, and that tile is a little taller from the start.
+- When the table comes back for the forms you misread, "Read right last
+  time" is under the English as well.
+
+## 0.916 — 30 December 2026
+
+**The verb tables always say which "you" a row is about.**
+
+- In "Read each form, then check how it is said" and "See how this verb
+  changes", two rows could both say "You do". They now say "You (m) do" and
+  "You (f) do", and "You (pl) do" for several people. It happened where the
+  card's English was written with "You" in it.
+
+## 0.915 — 30 December 2026
+
+**The keyboard stays open when you tap listen.**
+
+- **Tapping Play or Slow while typing an answer no longer closes the phone's
+  keyboard.** What you have typed stays, and you carry on from the same place.
+  The same goes for a song's player.
+
 ## 0.914 — 30 December 2026
 
 **Somebody without an account can record words for you.**

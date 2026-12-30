@@ -13259,3 +13259,30 @@ a device or on the server, could play one nobody has heard.
 Waiting recordings are in no backup: they are work on its way, and backing
 them up would have meant a new kind in every part of restoring. Deleting a
 space deletes them.
+
+## A form's tile holds the room for its buttons from the start (0.917)
+
+Uncovering a form in "Read the forms" added a row of buttons under it, and
+a player where it had a recording: a tile of 86px became 127, or 183, and
+every form below moved. The owner asked for tiles that keep their height,
+and chose the marking buttons under the English, where there was empty
+space (1a, over a tick and a cross, buttons at the foot of the screen, or
+"Misread" alone), with "Read it right" kept in full; and the recording
+joined to how the form is said (2a, over a round button beside the word,
+which ran into "Misread" on a small phone).
+
+Both are laid out from the start and only unseen, rather than fitted into a
+fixed height: long English, a slow take or a wide form still takes the
+lines it needs, but takes them before anything is tapped. The cost is that
+such a tile is taller while it is still covered. The lines of a
+conversation, which also grow when tapped, were left as they are (3a): the
+growth is a line of text, and room for it would double every line.
+
+## Who a sentence is said to stands in for its gender (0.918)
+
+A sentence card with a man's and a woman's form got two notes: the form's own
+gender, from the card's grammar, and "Said to a woman", read off the sentence.
+Of the two the owner had already kept the second for words in blanks (0.907),
+so a whole sentence now does the same (`openBesideSaid`). The gender is
+dropped only for forms that line tells this one from. Two forms said to the
+same person, as a man's and a woman's "I love you" are, still name it.

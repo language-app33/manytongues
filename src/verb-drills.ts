@@ -259,12 +259,27 @@ function plainVerb(word: string): string {
   return word[0] === word[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out;
 }
 
+/* A meaning the teacher started with its person, with the table's bracket
+   put in where theirs left it out: "you do" under *you (f)* is "you (f)
+   do". One about a different person, or with a bracket already, is left as
+   they wrote it. */
+function withBracket(text: string, rest: string, who: string): string {
+  if (rest.startsWith("(")) return text;
+  const words = text.split(/\s+/);
+  const head = words.slice(0, words.length - rest.split(/\s+/).length).join(" ");
+  const bare = who.replace(/\(.*?\)/g, "").trim().toLowerCase();
+  return head.toLowerCase().replace(/[,:]$/, "") === bare ? `${who} ${rest}` : text;
+}
+
 /**
  * What a form means with who it is about on the front, for the tense laid
- * out with the English on one side (0.652). The teacher's own meaning where it already starts with a person
+ * out with the English on one side (0.652). The teacher's own meaning where
+ * it already starts with a person
  * — "she ate" — and otherwise the person put in front of it, so "ate" on
  * the *she* column reads "she ate" and nothing ever reads "she she ate".
- * The person alone where there is no meaning.
+ * The person alone where there is no meaning. A teacher's "You do" keeps
+ * its words and gains the bracket it left out, or the rows for a man and for
+ * a woman read the same (0.916).
  *
  * A form's meaning is often typed to be read on its own, "Like", and put
  * behind the person as it stood it read "I Like" (reported, 0.821). So
@@ -285,7 +300,9 @@ export function meaningWithWho(en: unknown, person: VerbPerson, persons: VerbPer
   }
   const who = String((person && person.label) || "").trim();
   if (!text) return who;
-  if (!who || withoutWho(text, persons) !== text) return text;
+  if (!who) return text;
+  const bare = withoutWho(text, persons);
+  if (bare !== text) return /\(/.test(who) ? withBracket(text, bare, who) : text;
   const [first, ...rest] = text.split(/\s+/);
   return [who, fitCase(first, false, false), ...rest].join(" ");
 }
@@ -325,13 +342,7 @@ export function meaningOfCell(unit: Form | null | undefined, card: unknown, lang
     .map((one) => {
       if (!one) return one;
       const rest = withoutWho(one, persons);
-      if (rest !== one) {
-        /* The teacher's own person, with the table's bracket where theirs
-           left it out; a different person is left as they wrote it. */
-        const words = one.split(/\s+/);
-        const head = words.slice(0, words.length - rest.split(/\s+/).length).join(" ");
-        return head.toLowerCase().replace(/[,:]$/, "") === bare ? `${who} ${rest}` : one;
-      }
+      if (rest !== one) return withBracket(one, rest, who);
       const [first, ...more] = one.split(/\s+/);
       const verb = third ? first : plainVerb(first);
       return [who, fitCase(verb, false, false), ...more].join(" ");

@@ -2169,6 +2169,16 @@ export function useSong(
 }
 
 
+/*
+ * A press on a player leaves the focus where it is (0.915), so the keyboard
+ * on a phone stays up while a recording is listened to and the caret stays
+ * where it was. The press still clicks. A slider is let through: cancelling
+ * its press would stop it being dragged.
+ */
+const keepFocus = (e: React.MouseEvent) => {
+  if ((e.target as HTMLElement).tagName !== "INPUT") e.preventDefault();
+};
+
 /* The player a text's song is heard through (0.843). Always left to right:
    it is a timeline, whatever language the text is in. */
 export function SongBar({ player, name, controls, title, lead = false, "data-el": el }: {
@@ -2210,7 +2220,7 @@ export function SongBar({ player, name, controls, title, lead = false, "data-el"
     />
   );
   return (
-    <div className={`at-song${lead ? " lead" : ""}`} data-el={el} dir="ltr">
+    <div className={`at-song${lead ? " lead" : ""}`} data-el={el} dir="ltr" onMouseDown={keepFocus}>
       {title}
       {controls ? (
         <>
@@ -2276,13 +2286,16 @@ const SAY_LOADING_MS = 400;
 
 /* A recording to listen to, at one speed or both — the player a practice
    question opens with, and a teacher's card being read. */
-export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", after, load, compact = false }: {
+export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", after, load, compact = false, said = "" }: {
   /** Where a recording's playable address comes from: this device's copy
       in a session, the server's on a teacher's card. */
   load?: (id: string) => Promise<string | null>;
   /** A card being read: the same Regular and Slow, at a button's size,
       for the end of a line rather than a row of their own. */
   compact?: boolean;
+  /** How the recording is said, written on the first button of a compact
+      one: the words are then what is pressed to hear them (0.917). */
+  said?: string;
   recs?: any[];
   autoPlay?: boolean;
   /** How long to wait before it plays by itself, in milliseconds. */
@@ -2463,6 +2476,7 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
+  if (!list.length && said) return <span className="at-vlat">{said}</span>;
   if (!list.length) return compact ? null : <Notice kind="warn">No recording for this form.</Notice>;
 
   /* Read (0.760, the owner's 12a and 13a): a button per take. Regular ones
@@ -2474,18 +2488,23 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
   };
 
   return (
-    <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`}>
-      {takes.map(({ i, slow }) => {
+    <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`} onMouseDown={keepFocus}>
+      {takes.map(({ i, slow }, nth) => {
         const mine = idx === i;
+        /* The words stay on the button whatever becomes of the clip. */
+        const words = compact && nth === 0 ? said : "";
+        const gone = mine && state === "missing";
         return (
           <Pressable
             key={list[i].id}
-            aria-label={compact
+            aria-label={words
+              ? `Play ${words}${gone ? ", not on this device" : ""}`
+              : compact
               ? `${slow ? "Slow" : "Regular"}${nthOf(i, slow) > 1 ? `, take ${nthOf(i, slow)}` : ""}`
               : undefined}
             className={`at-playbig${takes.length > 1 ? " twin" : ""}${
               takes.length > 1 && slow !== leadSlow ? " quiet" : ""
-            }${compact && slow ? " slow" : ""}${compact && mine && state === "loading" ? " waiting" : ""}`}
+            }${compact && slow ? " slow" : ""}${words ? " said" : ""}${words && gone ? " gone" : ""}${compact && mine && state === "loading" ? " waiting" : ""}`}
             aria-busy={mine && state === "loading" ? true : undefined}
             onClick={() => {
               /* Pressing the one that is playing stops it; pressing the
@@ -2512,7 +2531,9 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
             </span>
             {/* A small one has no room for the word: it grew to twice its
                 width and back. Its icon pulses instead. */}
-            {mine && state === "loading" && !compact
+            {words
+              ? <span className="at-vlat">{words}</span>
+              : mine && state === "loading" && !compact
               ? "Loading"
               : mine && state === "missing"
               ? "Not on this device"
