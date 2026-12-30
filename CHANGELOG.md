@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.919 — 30 December 2026
+## 0.920 — 30 December 2026
 
 **A teacher's card lists can be filtered by images.**
 
@@ -16,6 +16,19 @@ and moves once per batch of work you would notice, not once per commit.
   or **Without**. It is in every card list that has a Filter button: the
   Cards tab, a module's cards, and the list for adding cards to a module.
 - A card counts as having images when any of its forms has one.
+
+## 0.919 — 30 December 2026
+
+**Matching recordings to numbers gets its five recordings more often.**
+
+- "Match each recording to its Arabic numeral" often came with three
+  recordings and five numerals, so the last pairs were easy to guess. It now
+  fills up to five recordings and seven numerals with other recorded numbers
+  you have already met, including ones you know well. The same goes for
+  matching recordings to Eastern Arabic numerals.
+- Those added numbers count like the rest, so a mistake on one is noted.
+- It can still be shorter where you have met fewer than five recorded
+  numbers. A number you have never met is not added.
 
 ## 0.918 — 30 December 2026
 
