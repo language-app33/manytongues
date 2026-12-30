@@ -7463,8 +7463,10 @@ export function buildSession({
  * A grid is filled out from what the learner has already met — in this
  * language, with the grid open to it, most overdue first — so that filling
  * one never introduces a card the rules for what is new did not admit. A
- * word whose grid still cannot be filled is asked something else instead,
- * which `substitute` chooses from what the queue does not already ask it.
+ * grid of recorded numbers that would still be short takes any other
+ * recorded number the learner has met (0.919). A word whose grid still
+ * cannot be filled is asked something else instead, which `substitute`
+ * chooses from what the queue does not already ask it.
  */
 function withGrids(
   list: Question[],
@@ -7510,6 +7512,12 @@ function withGrids(
     for (const [lang, asked] of byLang) {
       const mine = new Set(asked.map((u) => u.id));
       const spares: Form[] = [];
+      /* A grid of recorded numbers falls short easily: few numbers are
+         recorded, and most of those met are working another level. So any
+         that has been met may fill a place there, whatever level it is on,
+         but only once those working this one have run out. */
+      const numbers = specOf(type).needs.includes("heardFigures");
+      const known: Set<string> = new Set();
       for (const card of items) {
         if (!isDrillable(card, settings) || langIdOf(card, settings) !== lang) continue;
         if (isDialog(card) || hasSlots(card)) continue;
@@ -7522,7 +7530,12 @@ function withGrids(
              so a spare standing there has to be one that can be heard. */
           if (heard && (!(unit.recs || []).length || !typeAllowedNow(type, unit))) continue;
           const st = statesOf(unit)[type];
-          if (!st || st.phase === "new" || !openTypes(unit, settings).includes(type)) continue;
+          if (!st || st.phase === "new" || !openTypes(unit, settings).includes(type)) {
+            if (!numbers) continue;
+            const ladder = laddered(unit, settings);
+            if (!ladder.includes(type) || !ladder.some((t) => stateOf(unit, t).phase !== "new")) continue;
+            known.add(unit.id);
+          }
           if (!placeOf.has(unit.id)) placeOf.set(unit.id, { id: card.id, subId: isSub ? unit.id : null });
           spares.push(unit);
         }
@@ -7530,12 +7543,14 @@ function withGrids(
       const lg = langOf(settingsFor(settings, asked[0]));
       const { grids, dropped: out } = matchGroups({
         wanting: asked,
-        spares: inOrder(spares, (u) => dueRank(statesOf(u)[type].due || 0)),
+        spares: inOrder(spares, (u) => dueRank(stateOf(u, type).due || 0)),
         textOf: (u) => u.ar,
         /* What the other column shows: the meaning, or in a grid of
            recordings the word itself or the number in figures. */
         meaningOf: (u) => gridOther(type, u),
-        likeness: (a, b) => wordLikeness(a.ar, b.ar, lg),
+        /* The second is the spare. Taken so far down that the likest of the
+           `known` still stands behind every other: a likeness is 4 at most. */
+        likeness: (a, b) => wordLikeness(a.ar, b.ar, lg) - (known.has(b.id) ? 1000 : 0),
         familyOf: (u) => placeOf.get(u.id)?.id || u.id,
         meaningsOf: (u) => gridOthers(type, u),
         shapeOf: shapeOfUnit,

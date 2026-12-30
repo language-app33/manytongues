@@ -13286,3 +13286,17 @@ Of the two the owner had already kept the second for words in blanks (0.907),
 so a whole sentence now does the same (`openBesideSaid`). The gender is
 dropped only for forms that line tells this one from. Two forms said to the
 same person, as a man's and a woman's "I love you" are, still name it.
+
+## A grid of recorded numbers is filled from any number met (0.919)
+
+A grid takes its company from words with that grid open and already begun,
+which leaves out a number that has climbed past level two, or has only been
+met at level one. Few numbers are recorded, so the grids of figures came out
+at three, with five numerals to choose from. The owner chose to fill them to
+five with any recorded number met (1a, over more numerals beside three
+recordings, or leaving it).
+
+Numbers working the level still come first; the others only take places left
+over. They are marked like any tile, so two misses running on a number
+already learnt send it back, as they would anywhere. The grids of words are
+filled as before: words are many, and the question was about numbers.
