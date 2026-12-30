@@ -12490,6 +12490,11 @@ const NO_KEYS: string[] = [];
    The recording is the form's own, so it is the verb without the pronoun
    unless the teacher recorded both.
 
+   Uncovering a form changes no tile's height (0.917): "Read it right" and
+   "Misread" sit under the English, and a form's recording is joined to how
+   it is said, which is then the play button. Both hold their room from the
+   start, unseen, so this is so whatever wraps.
+
    Shown to be read and not asked ("See how this verb changes"), the letters
    that change from person to person are coloured (0.879). In "Read the
    forms" they are not: there the learner reads the word whole. */
@@ -12527,6 +12532,9 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         const asked = !!reading && reading.asked.has(form.id) && saysHow(form, lang);
         const shown = !reading || !asked || checked || reading.revealed.has(form.id);
         const mark = reading ? reading.marks[form.id] : undefined;
+        /* Whether its two buttons are there to press. Until then they hold
+           their place unseen, so a tile is one height throughout. */
+        const marking = !!reading && asked && (reading.revealed.has(form.id) || checked);
         const pronoun = (pronouns && pronouns[person.id]) || null;
         const formLat = (reading ? saidIn(lang) !== "none" : saidIn(lang) === "lot") ? String(form.lat || "").trim() : "";
         /* How the whole right side is said: the pronoun's reading with the
@@ -12534,11 +12542,55 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
         const lat = formLat ? [pronoun ? pronoun.lat : "", formLat].filter(Boolean).join(" ") : "";
         const heard = answerRecs(audibleOf(form));
         return (
-          <li key={form.id} className="at-vrow at-vpair">
-            <span className="at-vperson" data-el="verb-row-english">
-              {asMeaning(meaningWithWho(form.en, person, persons))}
+          <li key={form.id} className={`at-vrow at-vpair${reading ? " reading" : ""}`}>
+            <span className={`at-vside${asked && !marking ? " waiting" : ""}`}>
+              <span className="at-vperson" data-el="verb-row-english">
+                {asMeaning(meaningWithWho(form.en, person, persons))}
+              </span>
+              {reading && reading.again && !asked && saysHow(form, lang) && (
+                <span className="at-vreadbefore" data-el="verb-read-before">
+                  Read right last time
+                </span>
+              )}
+              {asked && reading && (
+                <span
+                  className="at-vreadmark"
+                  data-el="verb-read-mark"
+                  aria-hidden={marking ? undefined : true}
+                >
+                  <Button
+                    size="sm"
+                    variant={mark === true ? "primary" : undefined}
+                    disabled={checked || !marking}
+                    aria-pressed={mark === true}
+                    onClick={() => reading.onMark(form.id, true)}
+                  >
+                    <span className="at-vreadit">Read it</span> right
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={mark === false ? "danger" : undefined}
+                    disabled={checked || !marking}
+                    aria-pressed={mark === false}
+                    onClick={() => reading.onMark(form.id, false)}
+                  >
+                    Misread
+                  </Button>
+                </span>
+              )}
             </span>
-            <span className="at-vtarget">
+            <span
+              className="at-vtarget"
+              /* A word whose marks are hidden takes the tap that shows them;
+                 in an uncovered tile that tap plays it as well, like one
+                 anywhere else on this side. */
+              onClick={reading && shown && heard.length
+                ? (e) => {
+                    if (!(e.target as Element).closest(".at-bareword")) return;
+                    e.currentTarget.querySelector<HTMLElement>(".at-playbig")?.click();
+                  }
+                : undefined}
+            >
               <span className="at-vform" lang={lang.id} dir={lang.direction} style={script} data-el="verb-row-form">
                 {pronoun ? (
                   <>
@@ -12549,15 +12601,21 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
               </span>
               {lat || heard.length ? (
                 <span className="at-vsaid">
+                  {reading && heard.length ? (
+                    /* There from the start, unseen, so that uncovering it
+                       takes no more room; a player of its own once shown,
+                       which is what lets it start by itself. */
+                    <span
+                      key={shown ? "heard" : "room"}
+                      className={`at-vheard${shown ? "" : " waiting"}`}
+                      data-el="verb-recording"
+                      aria-hidden={shown ? undefined : true}
+                    >
+                      <AudioPrompt recs={heard} compact said={lat} autoPlay={shown && justHeard === form.id} />
+                    </span>
+                  ) : null}
                   {shown ? (
-                    <>
-                      {lat ? <span className="at-vlat">{lat}</span> : null}
-                      {reading && heard.length ? (
-                        <span className="at-vheard" data-el="verb-recording">
-                          <AudioPrompt recs={heard} compact autoPlay={justHeard === form.id} />
-                        </span>
-                      ) : null}
-                    </>
+                    lat && !(reading && heard.length) ? <span className="at-vlat">{lat}</span> : null
                   ) : lat ? (
                     <button
                       type="button"
@@ -12583,33 +12641,6 @@ function VerbTable({ tense, lang, reading, checked, pronouns }: {
                 </span>
               ) : null}
             </span>
-            {reading && reading.again && !asked && saysHow(form, lang) && (
-              <span className="at-vreadbefore" data-el="verb-read-before">
-                Read right last time
-              </span>
-            )}
-            {asked && reading && (reading.revealed.has(form.id) || checked) && (
-              <span className="at-vreadmark" data-el="verb-read-mark">
-                <Button
-                  size="sm"
-                  variant={mark === true ? "primary" : undefined}
-                  disabled={checked}
-                  aria-pressed={mark === true}
-                  onClick={() => reading.onMark(form.id, true)}
-                >
-                  Read it right
-                </Button>
-                <Button
-                  size="sm"
-                  variant={mark === false ? "primary" : undefined}
-                  disabled={checked}
-                  aria-pressed={mark === false}
-                  onClick={() => reading.onMark(form.id, false)}
-                >
-                  Misread
-                </Button>
-              </span>
-            )}
           </li>
         );
       })}
@@ -17861,7 +17892,7 @@ export default function ArabicTrainer() {
     ? unitsOf(parentItem).map((u) => u.unit)
         .filter((u) => u.id !== item.id && isOffered(u) && (spec.promptField !== "en" || holdsKind(parentItem) || sameEnglish(item, u)))
     : alike;
-  /* Less what "Said to a woman" on the same screen has settled (0.917). */
+  /* Less what "Said to a woman" on the same screen has settled (0.918). */
   const besideSaid = (others: Record<string, any>[]) =>
     item && parentItem && (saidAt.lentQuestion || saidAt.lentAnswer)
       ? openBesideSaid({

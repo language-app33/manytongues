@@ -119,7 +119,7 @@ test("your name says who it is said to as a sentence does", () => {
 });
 
 test("a sentence that says who it is said to does not add its gender", () => {
-  /* The owner's screenshot: "feminine" over "Said to a woman" (0.917). */
+  /* The owner's screenshot: "feminine" over "Said to a woman" (0.918). */
   const m = { gender: "masculine", number: "singular" }, f = { gender: "feminine", number: "singular" };
   const open = (/** @type {any[]} */ forms, /** @type {number} */ i, /** @type {string[]} */ lines, picked = "") => {
     const card = { id: "s", lang: "ar-PS", kind: "sentence", forms: forms.map(([text, en, g], n) => ({ id: `s${n}`, ar: text, en, ...g })) };

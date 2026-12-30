@@ -62,7 +62,7 @@ export function personNote(label: string, unit: Unit | null | undefined): string
 
 /**
  * The forms a sentence could still be taken for once "Said to a woman" is
- * under it (0.917). وين ساكن and وين ساكنة are one sentence said to a man
+ * under it (0.918). وين ساكن and وين ساكنة are one sentence said to a man
  * and to a woman, so that line settles which, and "feminine" over it said
  * the same thing again. A form said to the same person is still open: a
  * man's and a woman's "I love you", both said to a woman.
