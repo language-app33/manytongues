@@ -10366,8 +10366,8 @@ const openPronounTables = async () => {
     orderWords());
   click(seg("Sort by", /^Recordings$/));
   await sleep(150);
-  check("picking Recordings says With first or Without first, and the list behind has not moved",
-    orderWords() === "With first | Without first" && order() === before && orderSays() === "Newest changes",
+  check("picking Recordings says Most or Least recorded first, and the list behind has not moved",
+    orderWords() === "Most recorded first | Least recorded first" && order() === before && orderSays() === "Newest changes",
     `${orderWords()} · ${orderSays()}`);
   click(seg("Sort by", /^Forms$/));
   await sleep(150);
@@ -10851,12 +10851,12 @@ const openPronounTables = async () => {
         return !atFoot && (!inHead || /Made by|last changed/.test(inHead.textContent || ""));
       })(),
       "(a made-by line at the foot)");
-    /* The three dots: Rename, Share with a student (0.848), Export and Delete, and nothing else. */
+    /* The three dots: Rename, Share with a student (0.848), Recordings (0.913), Export and Delete, and nothing else. */
     click(must(moduleSheet(), "the deck").querySelector('.at-screenhead [aria-label="More for this deck"]'));
     await sleep(150);
     const sheetLines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((b) => (b.textContent || "").trim());
-    check("its three dots hold exactly Rename, Share with a student, Export and Delete this deck",
-      sheetLines.join(" | ") === "Rename this deck | Share with a student | Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
+    check("its three dots hold exactly Rename, Share with a student, Recordings, Export and Delete this deck",
+      sheetLines.join(" | ") === "Rename this deck | Share with a student | Recordings | Export | Delete this deck", sheetLines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
     check("and no pencil beside the name", !must(moduleSheet(), "the deck").querySelector('.at-formacts [aria-label="Rename this deck"]'));
