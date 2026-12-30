@@ -8,6 +8,69 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.912 — 30 December 2026
+
+**Recordings know their accent, and learners can choose the one they hear.**
+
+For learners:
+
+- **"Which accent do you want to hear?"** is asked with "How you like to
+  learn", once, and only where your courses have recordings in two accents or
+  more. "No preference" is one of the answers, and Settings changes it.
+- **Your accent plays whenever the word has it.** When it doesn't, you hear
+  another, and the answer says which: "Hebron accent".
+- **"Recorded by" is gone from exercises.** It stays on a card's own page.
+- **Recordings start and end with the voice**: the silence before and after is
+  no longer played, on old recordings too.
+
+For teachers:
+
+- **Material has a new tab, Recordings.** Under Accents, write the list of
+  accents once for each language. Under Voices is everybody who recorded: tap
+  one to hear their recordings, give them their accent, or change their name
+  everywhere at once. Two spellings of one person become one the same way.
+- **"Who is speaking?" is one line that remembers the last person.** Change
+  opens the list of people, so a name is typed once.
+- **A new recording plays back when you stop**, and is kept unless you record
+  it again.
+- **Each recording has three dots**: Record again (same name, same speed),
+  change who is speaking or its accent, and Delete.
+
+Recordings without a name stay as they are.
+
+## 0.911 — 30 December 2026
+
+**"Masculine", "Said to a woman" and the like now show where you need them, and nowhere else.**
+
+Now said in the question:
+
+- **"Fill the gap" says which form it wants** when two forms fit, such as
+  "masculine" for آسف. So do gaps in conversations and texts.
+- **Whole sentences say who is speaking or spoken to**: "I'm tired today"
+  says "Said by a woman", "Are you a teacher?" says "Said to a man". This
+  needs the word that changes to be on one of your cards.
+- "Your name" on its own says "Said to a man" instead of "you (masculine)".
+
+No longer said where it told you nothing:
+
+- Nothing stands under the answer. **What form the word was is in "Learn
+  more"**, only when the English or the picture doesn't already say it. "Said
+  to a woman" after a sentence you read is there too.
+- "Dog" says "masculine", not "masculine singular". A picture says "male" or
+  "female" and no longer how many.
+- When you choose from options, the form is named only if another form of the
+  word is among them.
+- A gap says nothing when its sentence already settles it: "The girl is ____".
+- "She writes" no longer says "you (masculine)", and "Write the missing form"
+  no longer repeats the person.
+
+When you write the wrong form, the reply is now short, "You wrote the
+masculine", in sentences too. There it used to say "one letter out" and ask
+again; it now counts as a mistake straight away.
+
+For teachers: a sentence with "I" in it can be set to "By a man" or "By a
+woman", where "Said to" was.
+
 ## 0.910 — 30 December 2026
 
 **Eastern Arabic numerals (١٢٣) are larger and easier to read.**

@@ -57,10 +57,10 @@ test("read from the cards of that language", () => {
   assert.deepEqual(heldPersons([pronoun, { ...pronoun, lang: "he-IL" }], LANGUAGES["ar-PS"]).words, { "you-pl": ["إنتو"] });
 });
 
-test("a kind card's reply says both in words", () => {
+test("a kind card's reply says it in words", () => {
   assert.equal(KIND_COUNTS.singular, "just one");
-  assert.equal(otherFormNote("in general", "just one"), "Nearly. That is the word in general. This asks for just one.");
-  assert.equal(otherFormNote("just one", "in general"), "Nearly. That is the word for just one. This asks for the word in general.");
+  assert.equal(otherFormNote("in general"), "You wrote the word in general");
+  assert.equal(otherFormNote("just one"), "You wrote the word for just one");
 });
 
 test("a value with two meanings stands in a sentence as the first", () => {

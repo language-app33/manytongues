@@ -276,7 +276,7 @@ test("export takes nothing from another space", async () => {
 const PLACED = {
   crossed: [
     "course-decks", "deck-cards", "course-word-sets", "rename-deck", "lock-deck", "set-deck-parts",
-    "set-course-word-set", "delete-deck", "attach-deck", "detach-deck", "save-card", "card-status",
+    "set-course-word-set", "set-voices", "delete-deck", "attach-deck", "detach-deck", "save-card", "card-status",
     "review-card", "delete-card", "delete-cards", "join-course", "my-courses", "my-decks", "my-cards",
     "my-material", "my-reports", "dismiss-reports", "admin-overview", "admin-reissue-key",
     "admin-delete-user", "admin-delete-course", "admin-rename-course", "admin-course-language",

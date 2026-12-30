@@ -13165,3 +13165,60 @@ sentence's review is filed under its words (`sentenceKey`), so `renderAsk`
 stays plain and `fillForm` puts commas in only when `cased`. Done at the
 source, every reviewed sentence with a number of four figures would have
 lost its review.
+
+## A form is named only where the question leaves it open (0.911)
+
+**30 December 2026** · `src/form-notes.ts`, `src/said-to.ts`
+
+The owner asked for every exercise to be reviewed: the gender was too often
+missing where it was needed, or shown where it was not. The rule: a note only
+where the learner could not otherwise know which word is wanted; only what
+the question leaves open, be it English, a picture or a recording; never what
+can already be seen or heard. The choices, by the numbers on the page:
+
+- **1a, 4a: gaps name the form.** In a conversation the gap is only a word,
+  so whichever of the learner's cards holds it says what it is.
+- **2a: "Said by a woman" and "Said to a woman" on written sentences**, read
+  from a word that changes with the person. It is looked for in the English,
+  right after "I'm" or "are you", because "I have a new car" has a feminine
+  *new* that says nothing of the speaker. A wrong line is worse than none.
+- **3a, 13b: "You wrote the masculine"**, with no second try. "One letter
+  out" pointed at spelling. Over "Feminine, not masculine", which was
+  recommended.
+- **5a: descriptions are left as they are.**
+- **6: nothing under the answer; Learn more has it**, and only where the
+  English or picture does not say it. This also moves the "Said to…" line of
+  0.907 from under the answer.
+- **7a: only what is open.** A picture no longer says how many, which 0.660
+  had brought back for a lemon; a card can now say its word is for the kind,
+  and there the count stays, as it does where two counts share a picture.
+- **8a, 9a:** among options, only beside another form of the word; in a gap,
+  not where *he*, *she* or a noun before it settles the gender. A pronoun's
+  vowel alone does not count, since the learner may not be shown it.
+- **10a, 11a, 12a:** a verb in a gap is whoever the sentence says; "Write the
+  missing form" does not repeat its person; "Your name" says "Said to a man".
+
+## Voices and accents live on the space, not on the cards (0.912)
+
+A recording's speaker was already a name kept beside it, in every form,
+line, number and time that holds one. Accents could have gone the same way.
+Instead a space keeps one small register by language (`voices` on its
+document): the accents, the people with their usual accent and the names they
+went by, and the few recordings whose accent is not their speaker's, by the
+recording's hash. Names on cards are never rewritten; they are read through
+the register wherever they are shown.
+
+What it buys: renaming a person or an accent is one write, reaches cards
+other teachers own, and can't clash with somebody editing a card. Every
+place that already carried a name (merging, exports, personal copies) needed
+no new field. What it costs: a card copied to another space arrives with its
+name and without its accent, and a rename can't be undone by editing a card.
+
+A learner's device is told only which recordings are in which accent, by the
+first sixteen letters of their hash. The learner's choice keeps the accent's
+name beside its id, so one accent written in two spaces is one choice.
+
+The silence round a voice is cut when a recording is played, beside the
+evening out of its loudness, and the stored file is untouched: it reaches
+everything recorded before, and a margin that turns out wrong is changed in
+one place. A recording a device can't decode plays whole, as made.

@@ -681,7 +681,7 @@ test("another form of the card than the one named is nearly right, and says whic
   assert.equal(v.near, true);
   assert.equal(v.rating, "hard");
   const { otherFormNote, verdictText } = await import("../src/languages.ts");
-  const note = otherFormNote("masculine", "feminine");
-  assert.equal(note, "Nearly — that is the masculine. This one asks for the feminine.");
+  const note = otherFormNote("masculine");
+  assert.equal(note, "You wrote the masculine");
   assert.equal(verdictText({ ok: false, reason: "otherForm", note }), note);
 });

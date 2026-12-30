@@ -131,7 +131,7 @@ const BEFORE = 0.12;
 const AFTER = 0.22;
 
 /**
- * The same sound without the silence before and after the voice (0.911, the
+ * The same sound without the silence before and after the voice (0.912, the
  * owner's 6a): the gap between a tap and the first word, which a learner sat
  * through every time.
  *

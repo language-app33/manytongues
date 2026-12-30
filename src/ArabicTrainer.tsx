@@ -462,7 +462,8 @@ import { tickCapitals } from "./capitals.ts";
 import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
 import type { PronounAsk } from "./dropped-pronoun.ts";
-import { asksListener, heldPersons, listenersOf, saidToLine } from "./said-to.ts";
+import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, saidOtherwise } from "./said-to.ts";
+import { alikeIn, gapNote, labelAmong, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
 import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
@@ -5342,7 +5343,7 @@ const inTheirAccent = (id: string): boolean => {
   return !!a && isAccentOf(WAYS, a.lang, a);
 };
 
-/* The accent to name under an answer (0.911, the owner's 19a): only where
+/* The accent to name under an answer (0.912, the owner's 19a): only where
    the learner chose one and heard another, which is the surprise worth a
    word. Of the first recording the question plays. */
 export function otherAccent(recs: { id: string }[]): string {
@@ -17250,6 +17251,33 @@ export default function ArabicTrainer() {
   }, [item, parentItem, spec, qLang.id]);
 
   /*
+   * A word in a gap: which of its forms the sentence leaves open, and what
+   * the question says of the one it wants (0.911, the owner's 1a, 4a and
+   * 9a). Worked out twice where the answer is chosen: among what is on
+   * offer for the question, among them all for Learn more.
+   */
+  const inGap = !!spec && (spec.promptField === "context" || spec.promptField === "gap");
+  const gapOf = (offered?: (k: Record<string, any>) => boolean) => {
+    const none = { label: "", open: [] as Record<string, any>[], unit: null as Record<string, any> | null, card: null as unknown };
+    if (!inGap || !spec || !item || !parentItem) return none;
+    const mine = (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
+    const held = () => heldPersons(mine, qLang);
+    if (spec.promptField === "context") {
+      if (!context || hasSlots(parentItem)) return none;
+      const open = isVerbCell(item, qLang) || alikeIn(item, parentItem).length;
+      if (!open) return none;
+      const around = { ar: String(context.ar || ""), en: String(context.en || "") };
+      return { ...gapNote({ unit: item, card: parentItem, around, lang: qLang, held: held(), offered }), unit: item, card: parentItem };
+    }
+    const line = dialog && item.gap ? (linesOf(dialog)[item.gap.line] as Record<string, any> | undefined) : undefined;
+    if (!line) return none;
+    const words = mine.filter((c) => !isDialog(c) && kindOf(c, qLang) === "word" && !hasSlots(c));
+    return sceneGapNote({ word: String(item.ar || ""), cards: words, around: { ar: String(line.ar || ""), en: String(line.en || "") }, lang: qLang, held: held(), offered });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gapOpen = useMemo(() => gapOf(), [item, parentItem, spec, context, qLang.id]);
+
+  /*
    * The card's other forms the prompt reads the same as, where the prompt
    * does say which one it wants: "Not good" with "feminine" under it, and
    * the masculine beside it on the card. Written instead, that form is the
@@ -17258,7 +17286,11 @@ export default function ArabicTrainer() {
    * twins, and right.
    */
   const namedKin = useMemo(() => {
-    if (!item || !parentItem || !spec || spec.picks || hasSlots(parentItem)) return [] as Form[];
+    if (!item || !parentItem || !spec || spec.picks) return [] as Form[];
+    if (inGap) return gapOpen.open as Form[];
+    if (hasSlots(parentItem)) return [] as Form[];
+    /* A picture that says "female", and the male written. */
+    if (spec.promptField === "image") return (pictureLabel(item, parentItem, qLang) ? alikeIn(item, parentItem) : []) as Form[];
     if (!askLabel(item, parentItem, qLang) || twins.length) return [] as Form[];
     /* On a card holding the word for a kind, which says what it wants
        every time: any of its other words is the right word in the wrong
@@ -17273,7 +17305,7 @@ export default function ArabicTrainer() {
       told: false,
     }) as Form[];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, parentItem, spec, qLang.id, twins]);
+  }, [item, parentItem, spec, qLang.id, twins, gapOpen]);
 
   /*
    * The learner's other cards that this question cannot tell from the one
@@ -17746,6 +17778,14 @@ export default function ArabicTrainer() {
 
   /* This language's cards, for the readings below and the pronoun check. */
   const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
+  /* What tells who a whole sentence is said by and to — see said-to.ts. */
+  const peopleAsk = () => {
+    if (!item || !parentItem || kindOf(parentItem, qLang) === "word" || isDialog(parentItem) || !listenersOf(qLang).length) return null;
+    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
+    const en = String(item.en || "");
+    if (!picked && !asksListener(en) && !asksSpeaker(en)) return null;
+    return { picked, ar: String(item.ar || ""), en, lang: qLang, ...heldPersons(ofLang(), qLang) };
+  };
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
      line would go, whether or not that one has anything to say. */
@@ -17753,15 +17793,11 @@ export default function ArabicTrainer() {
   /* And a sentence written out whole, by the teacher's pick or by what it
      says itself (0.891, the owner's 1a). */
   const saidRead = useMemo(() => {
-    if (!item || !parentItem || !spec || spec.picks === "pair" || kindOf(parentItem, qLang) === "word" || isDialog(parentItem)) return "";
-    if (!listenersOf(qLang).length) return "";
-    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
-    const en = String(item.en || "");
-    if (!picked && !asksListener(en)) return "";
-    return saidToLine({ picked, ar: String(item.ar || ""), en, lang: qLang, ...(picked ? { words: {}, verbs: [] } : heldPersons(ofLang(), qLang)) });
+    const ask = spec && spec.picks !== "pair" ? peopleAsk() : null;
+    return ask ? saidLinesOf(ask) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, parentItem, spec, qLang.id]);
-  const saidLines = saidFilled.length ? saidFilled : saidRead ? [saidRead] : [];
+  const saidLines = saidFilled.length ? saidFilled : saidRead;
   /* What the words in this sentence's blanks are, where their English
      leaves it open — see lentTags. Said under the prompt and again beside
      the answer, which is where a learner reported looking for it. */
@@ -17772,6 +17808,12 @@ export default function ArabicTrainer() {
   );
 
   const kindAsked = kindNamed(item, parentItem, spec);
+  /* Whether another form is among the answers to choose from. */
+  const isOffered = (k: Record<string, any>) =>
+    (choices as Record<string, any>[]).some((c) => !!c && (c.id === k.id || (!!k.ar && c.ar === k.ar)));
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gapAsked = useMemo(() => (spec && spec.picks ? gapOf(isOffered) : gapOpen), [gapOpen, choices]);
 
   const tellForm = useMemo(() => {
     if (!item || !parentItem || !spec) return false;
@@ -17784,6 +17826,8 @@ export default function ArabicTrainer() {
       shown: (choices as Record<string, any>[]).concat(grid.words || []),
       promptField: spec.promptField || "",
       answerField: spec.answerField || "",
+      picks: !!spec.picks,
+      ofKind: holdsKind(parentItem),
     });
   }, [item, parentItem, spec, choices, grid]);
 
@@ -17799,9 +17843,18 @@ export default function ArabicTrainer() {
   const enSaid = item ? englishSaid(item, qLang) : "";
   const verbEnShown =
     !!item && !!spec && (spec.promptField === "en" || spec.answerField === "en") && isVerbCell(item, qLang);
-  const formTagText = !verbEnShown
-    ? formLabelText
-    : labelBeside(formLabelText, spec && spec.promptField === "en" ? String(item.en || "") : enSaid);
+  /* The forms this one could be taken for, and so all its name has to
+     tell it from: "masculine" and not "masculine singular" where the
+     English already says there is one (0.911). See form-notes.ts. */
+  const alike = item && parentItem && !hasSlots(parentItem) ? alikeIn(item, parentItem) : [];
+  const beside = (label: string) => personNote(!verbEnShown
+    ? label
+    : labelBeside(label, spec && spec.promptField === "en" ? String(item && item.en || "") : enSaid), item);
+  const rivals = item && parentItem && spec && spec.picks
+    ? unitsOf(parentItem).map((u) => u.unit)
+        .filter((u) => u.id !== item.id && isOffered(u) && (spec.promptField !== "en" || holdsKind(parentItem) || sameEnglish(item, u)))
+    : alike;
+  const formTagText = beside(kindAsked || !item || !parentItem ? formLabelText : labelAmong(item, rivals, parentItem, qLang));
   /* The other people a verb form spelt alike is, each with its person:
      بتحب is *she likes* and *you like*, both marked right, so the answer
      says both, each with what its own name adds (0.842). */
@@ -17817,7 +17870,9 @@ export default function ArabicTrainer() {
     }
   }
   /* A picture says only what it cannot show — see pictureLabel. */
-  const pictured = item && parentItem && spec && spec.promptField === "image" ? pictureLabel(item, parentItem, qLang) : "";
+  const pictured = item && parentItem && spec && spec.promptField === "image"
+    ? pictureLabel(item, parentItem, qLang, spec.picks ? rivals : undefined)
+    : "";
   const tagsAt = formTagsAt({
     label: formLabelText,
     pictured,
@@ -17827,9 +17882,28 @@ export default function ArabicTrainer() {
     lent: lentLines.length > 0,
     promptField: (spec && spec.promptField) || "",
   });
+  /* The one note with the question. Said once: a sentence's own line may
+     already be it. */
+  const questionNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? pictured || formTagText : "";
+  /*
+   * And what is left to know once it is answered, in Learn more and not
+   * under the answer (0.911, the owner's 6): the form of a word whose
+   * English does not say it — "feminine" for معلمة, nothing for "Book".
+   * Not under a verb's drills, whose tables and boxes name every person.
+   */
+  const learnNotes: string[] = (() => {
+    if (!item || !parentItem || !spec || questionNote || spec.verbDrill || spec.picks === "person") return [];
+    if (inGap) return [gapOpen.label].filter(Boolean);
+    if (["pairs", "scene", "sentence", "sentenceMeaning", "sungLine", "example", "holes", "tense", "shift"].includes(spec.promptField)) return [];
+    if (spec.promptField === "image" || spec.answerField === "images") return [pictureLabel(item, parentItem, qLang)].filter(Boolean);
+    if (twinsSaid.length) {
+      return [{ en: enSaid, tag: alike.length ? formTagText : "" }, ...twinsSaid].filter((t) => t.tag).map((t) => say("blankForm", { word: t.en, form: t.tag }));
+    }
+    return alike.length ? [beside(labelAmong(item, alike, parentItem, qLang))].filter(Boolean) : [];
+  })();
   /* Which card it means, where the form's own name has not said enough. */
   const siblingClue = spec && !spec.picks
-    ? clueFor(parentItem, siblings, spec.answerField || "", item, tagsAt.question && !!(pictured || formTagText))
+    ? clueFor(parentItem, siblings, spec.answerField || "", item, !!questionNote)
     : "";
   /*
    * What a sentence's pronoun is read from: every way the space's Pronouns
@@ -18104,10 +18178,11 @@ export default function ArabicTrainer() {
    */
   const typoNow = (result: { ok?: boolean; reason?: string }) => {
     if (result.ok || retried || skipped || toldAnswer) return false;
-    /* The word for the kind written for the word for one, عنب for عنبة:
-       a letter apart and no slip of a letter. It goes straight to the
-       reply that says which it was (0.891). */
-    if (result.reason === "otherForm" && holdsKind(parentItem)) return false;
+    /* The word for the kind written for the word for one, عنب for عنبة,
+       or the masculine for the feminine: a letter apart and no slip of a
+       letter. It goes straight to the reply that says which it was (0.891,
+       and since 0.911 whatever the form). */
+    if (result.reason === "otherForm") return false;
     if (!spec || spec.answerMode !== "ar" || spec.answerField !== "ar") return false;
     const fold = qLang.letter;
     if (!fold) return false;
@@ -18180,9 +18255,21 @@ export default function ArabicTrainer() {
           ...result,
           ok: false,
           reason: "otherForm",
-          note: otherFormNote(askLabel(wrote, parentItem, qLang), askLabel(item, parentItem, qLang)),
+          note: otherFormNote(wroteLabel(wrote, (inGap && gapOpen.unit) || item, (inGap && gapOpen.card) || parentItem, qLang)),
         };
       }
+    }
+    /* The sentence as a man would say it where a woman was meant, or said
+       to the wrong *you* (0.911, the owner's 3a): the words are known and
+       the person is not, so it is said to be that and not a slip of a
+       letter. */
+    if (!result.ok && !verbOwn && spec && !spec.picks && spec.promptField === "en" && spec.answerField === "ar" && !skipped) {
+      const ask = peopleAsk();
+      const given = (ar: string) => checkAnswer(typed, { ...item, ar, answers: undefined, lat: "" }, exercise.type, qSettings).ok;
+      const spare = pronounAsk();
+      const wrote = ask && saidOtherwise(ask).find((o) =>
+        given(o.ar) || (spare && droppedOf({ ...spare, item: { ...item, ar: o.ar } as Form }).some(given)));
+      if (wrote) result = { ...result, ok: false, reason: "otherForm", note: otherFormNote(wrote.wrote) };
     }
     /*
      * Another card's answer: the question is asked again and nothing is
@@ -20329,9 +20416,9 @@ export default function ArabicTrainer() {
 
                         And nothing at all where the language declares no
                         grammar to say it with: Vietnamese has none. */}
-                    {tagsAt.question && (pictured || formTagText) && (
+                    {questionNote && !(saidAt.lentQuestion && saidLines.includes(questionNote)) && (
                       <p className="at-asktag" data-el="question-form-tag">
-                        {pictured || formTagText}
+                        {questionNote}
                       </p>
                     )}
                     {/* Which card it means, where another card the learner
@@ -20871,15 +20958,10 @@ export default function ArabicTrainer() {
                             />
                           ) : twinsSaid.length ? (
                             /* Each person the word can be, one under the
-                               other, with its own name under it. */
-                            [{ id: String(item.id), en: enSaid, tag: formTagText }, ...twinsSaid].map((t) => (
+                               other. */
+                            [{ id: String(item.id), en: enSaid }, ...twinsSaid].map((t) => (
                               <div key={t.id}>
                                 <Field value={t.en} field="en" kind={item.kind} name="answer-value-text" />
-                                {t.tag && (
-                                  <p className="at-asktag" data-el="answer-form-tag">
-                                    {t.tag}
-                                  </p>
-                                )}
                               </div>
                             ))
                           ) : (
@@ -20891,30 +20973,6 @@ export default function ArabicTrainer() {
                             />
                           )}
                         </div>
-                      )}
-                      {/* What the words in the sentence's blanks were, where
-                          their English leaves it open: "Your name: plural".
-                          A learner answered *their* twice and reported that
-                          the answer never said who was being spoken to —
-                          see lentTags. Shown whatever the verdict, since a
-                          right answer in English was no less ambiguous. */}
-                      {/* Which form of the card it was, on every question
-                          about a card with more than one: "feminine",
-                          "you · plural". The prompt says so only where it
-                          has to; this is where a learner looks for it —
-                          see formTagsAt. */}
-                      {/* Not on "who is it?": the chips already mark every
-                          person the form could be, and the name of the one
-                          form asked, under the praise, read as if it were
-                          the only right one (a learner's report, 0.805). */}
-                      {/* Nor under a drill asked of a whole tense: the form
-                          named would be the one it is filed under, which
-                          means nothing beside a table of them all (0.827). */}
-                      {tagsAt.answer && formTagText && spec.picks !== "person" && spec.verbDrill !== "row" &&
-                        !(answerRepeated && twinsSaid.length) && (
-                        <p className="at-asktag" data-el="answer-form-tag">
-                          {formTagText}
-                        </p>
                       )}
                       {/* What the form means, on "who is it?". It stood in
                           the question from 0.605, asked for by a learner;
@@ -20929,14 +20987,6 @@ export default function ArabicTrainer() {
                         ) : (
                           <MeaningTap onOpen={() => setMeaningFor(exercise)} />
                         )
-                      )}
-                      {tagsAt.lentAnswer && (
-                        <p className="at-asktag" data-el="answer-fill-tag">
-                          {lentLines.join(" · ")}
-                        </p>
-                      )}
-                      {saidAt.lentAnswer && (
-                        <p className="at-asktag" data-el="answer-said">{saidLines.join(" · ")}</p>
                       )}
                       {/* Which of the accepted answers they wrote, where the
                           card accepts more than one and they differ in
@@ -20999,13 +21049,31 @@ export default function ArabicTrainer() {
                         </div>
                       )}
                       {/* The accent it was in, where the learner chose
-                          another (0.911, the owner's 19a). */}
+                          another (0.912, the owner's 19a). */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" &&
                         (spec.promptField === "audio" || answerRecs(audibleOf(item, voiceTurn)).length > 0) && otherAccent(heardRecs) ? (
                         <p className="at-hint at-otheraccent" data-el="other-accent">{otherAccent(heardRecs)} accent</p>
                       ) : null}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && (
                       <AlsoBox>
+                        {/* What the word or the sentence is, where neither
+                            its English nor its picture says it: "feminine",
+                            "Your name: plural", "Said to a woman". It stood
+                            under the answer on nearly every question, and
+                            the owner asked for it here instead (0.911). Not
+                            where the question said it. */}
+                        {(learnNotes.length > 0 || tagsAt.lentAnswer || saidAt.lentAnswer) && (
+                          <div className="at-answeralso" data-el="also-form">
+                            <p className="at-alsolabel" data-el="also-form-label">
+                              Which form it is
+                            </p>
+                            {[...new Set([...learnNotes, ...(tagsAt.lentAnswer ? lentLines : []), ...(saidAt.lentAnswer ? saidLines : [])])].map((line) => (
+                              <p key={line} className="at-hint" data-el="also-form-text">
+                                {line}
+                              </p>
+                            ))}
+                          </div>
+                        )}
                         {/* The phrase it appeared in, whole, and what it
                             means. A gap question showed that meaning with
                             the gap; every other question held it back
@@ -23659,7 +23727,7 @@ export function kindNamed(
   return spec.promptField === "en" && spec.answerField === "ar" && (isGeneral(unit) || unit.number === "singular");
 }
 
-export function formIsAmbiguous({ unit, kin, shown, promptField, answerField }: {
+export function formIsAmbiguous({ unit, kin, shown, promptField, answerField, picks = false, ofKind = false }: {
   unit: Record<string, any> | null | undefined;
   /** The card's other forms. */
   kin: Record<string, any>[];
@@ -23670,14 +23738,24 @@ export function formIsAmbiguous({ unit, kin, shown, promptField, answerField }: 
       forms reading alike in the prompt are taken to want different
       answers. */
   answerField?: string;
+  /** Whether the answer is chosen from what is shown. Then only a form
+      among the tiles can be mistaken for it: "Dog: feminine" over bread,
+      tired and teacher told nobody anything (0.911, the owner's 8a). */
+  picks?: boolean;
+  /** Whether the card holds the word for a kind, whose words are a letter
+      apart in English too: "Lemon" and "Lemons". */
+  ofKind?: boolean;
 }): boolean {
   if (!unit || !kin.length) return false;
   /* A prompt showing the word itself — in the script, its transliteration,
      or heard — already says which form it is, kin among the tiles or not;
      naming the form there names the answer. See formTagsAt. */
   const ids = new Set((shown || []).map((s) => s && s.id).filter(Boolean));
-  if (!PROMPT_SHOWS_FORM.includes(promptField) && kin.some((k) => k && ids.has(k.id))) return true;
-  if (!PROMPT_FIELDS.includes(promptField)) return false;
+  /* And where the prompt is English that is not the other form's: "Books"
+     beside كتاب and كتب has already said "plural" (0.911). */
+  const settled = (k: Record<string, any>) => promptField === "en" && !ofKind && !!normEn(String(k.en || "")) && !readAlike(unit, k, "en");
+  if (!PROMPT_SHOWS_FORM.includes(promptField) && kin.some((k) => k && ids.has(k.id) && !settled(k))) return true;
+  if (picks || !PROMPT_FIELDS.includes(promptField)) return false;
   /* Two forms reading alike in the prompt *and* in the answer leave
      nothing to choose between: either answer is the answer. "bafham" filed
      once for "I" and once for "I (f)", both "I understand", put "I" over
@@ -23776,7 +23854,8 @@ export function formTagsAt({ label, ambiguous, kin, lent, promptField, pictured 
   /* Nor a verb's example, whose words already say which form is in the
      gap — and naming its person would be its English given away. */
   const none = ["pairs", "scene", "gap", "sentence", "sentenceMeaning", "example"].includes(promptField);
-  const question = promptField === "image" ? !!pictured : !none && !!label && ambiguous;
+  /* A gap is asked about with its sentence — see gapNote. */
+  const question = promptField === "image" ? !!pictured : !none && promptField !== "context" && !!label && ambiguous;
   const lentQuestion = !none && lent && !PROMPT_SHOWS_FORM.includes(promptField);
   return {
     question,

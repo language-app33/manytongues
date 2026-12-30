@@ -62,6 +62,7 @@ const out = await buildOnce(
     "improve-screen.tsx",
     /* And the recording screen, driven on its own at the foot (0.632). */
     "card-editor.tsx",
+    "recording-screen.tsx",
     /* And Hebrew's Endings screen, driven on its own at the foot (0.852). */
     "endings-editor.tsx",
     /* And a person's folded tile on an admin's list, driven on its own in
@@ -9964,7 +9965,7 @@ const openPronounTables = async () => {
   await sleep(450);
 
   const toScript = [...document.querySelectorAll(".at-try")]
-    .find((b) => /^Try English →/.test(b.getAttribute("aria-label") || ""));
+    .find((b) => /^Try English → Arabic$/.test(b.getAttribute("aria-label") || ""));
   click(toScript);
   await sleep(600);
 
@@ -10002,7 +10003,7 @@ const openPronounTables = async () => {
      still on the screen, and saying it twice was reported as crowding it
      — see formTagsAt. */
   check("and the answer leaves the form to the tag still under the prompt",
-    !document.querySelector('[data-el="answer-form-tag"]') && /^masculine\b/.test(tag()),
+    !document.querySelector('[data-el="also-form"]') && /^masculine\b/.test(tag()),
     tag() || "(nothing said)");
   click(buttonNamed(/^Continue$/));
   await sleep(700);
@@ -12690,7 +12691,7 @@ const openPronounTables = async () => {
       const verdict = host.querySelector('[data-el="verdict"]');
       const ok = !!verdict && verdict.classList.contains("ok");
       if (host.querySelector('[data-el="also-heading"]')) met.more.push(kind);
-      const formTag = host.querySelector('[data-el="answer-form-tag"]');
+      const formTag = host.querySelector('[data-el="also-form"]');
       if (kind === "who" && formTag) met.whoTag.push((formTag.textContent || "").trim());
       if ((kind === "read" || kind === "row") && formTag) met.tableTag.push(`${kind}:${(formTag.textContent || "").trim()}`);
       if (kind !== "other") met.verdicts.push(`${kind}:${ok ? "ok" : (verdict && verdict.textContent) || "none"}`);
@@ -17184,11 +17185,11 @@ const openPronounTables = async () => {
 
 /* ---- who is speaking, on a recording (0.632) ----
    The recording screen, mounted on its own: a recording uploaded while
-   "Who is speaking?" holds a name is saved with it; one uploaded with the
-   box empty is saved with none. */
+   "Who is speaking?" holds a name is saved with it; one uploaded with
+   nobody there is saved with none. */
 {
   const before = errors.length;
-  const { RecordingScreen } = await import(path.join(out, "card-editor.js"));
+  const { RecordingScreen } = await import(path.join(out, "recording-screen.js"));
   /* The screen reads an upload with a FileReader, which this walk's
      globals do not carry; lent from the page for the walk. */
   const hadReader = /** @type {any} */ (globalThis).FileReader;
@@ -17203,7 +17204,7 @@ const openPronounTables = async () => {
   /** @type {Record<string, string>} */
   let voices = {};
   const draw = () => r.render(React.createElement(RecordingScreen, {
-    name: "book", form, voices,
+    name: "book", lang: "ar-PS", form, voices,
     onChange: (/** @type {any} */ next) => {
       changes.push(next);
       form = { clips: next.clips, slowClips: next.slowClips };
@@ -17216,8 +17217,27 @@ const openPronounTables = async () => {
   await sleep(300);
   /* A screen sits over the whole app, so it is found in the document. */
   const scr = () => [...document.querySelectorAll(".at-screen")].find((el) => /Recording for book/.test(el.textContent || "")) || host;
-  const who = /** @type {HTMLInputElement | null} */ (scr().querySelector('input[aria-label="Who is speaking?"]'));
-  check("the recording screen asks who is speaking", !!who, (scr().textContent || "").slice(0, 200));
+  const button = (/** @type {string} */ label) => /** @type {any} */ (document.querySelector(`button[aria-label="${label}"]`));
+  /* The sheet that asks who: a name typed, or "No name" picked. */
+  const answerWho = async (/** @type {string} */ name) => {
+    const box = /** @type {HTMLInputElement | null} */ (document.querySelector('input[aria-label="Name of somebody new"]'));
+    const sheet = box && box.closest(".at-sheet");
+    if (!box || !sheet) return false;
+    if (name) {
+      must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(box, name);
+      box.dispatchEvent(new w.Event("input", { bubbles: true }));
+    } else click(/** @type {any} */ ([...sheet.querySelectorAll("label")].find((l) => /^No name/.test(l.textContent || ""))?.querySelector("input")));
+    await sleep(150);
+    click(/** @type {any} */ ([...sheet.querySelectorAll("button")].find((x) => x.textContent === "Done")));
+    await sleep(300);
+    return true;
+  };
+  const speaker = async (/** @type {string} */ name) => {
+    click(button("Change who is speaking"));
+    await sleep(250);
+    return answerWho(name);
+  };
+  check("the recording screen asks who is speaking", /Who is speaking\?/.test(scr().textContent || "") && !!button("Change who is speaking"), (scr().textContent || "").slice(0, 200));
   const upload = async (/** @type {string} */ content) => {
     const input = /** @type {HTMLInputElement | null} */ (scr().querySelector('input[type="file"]'));
     const file = new w.File([content], "take.webm", { type: "audio/webm" });
@@ -17229,46 +17249,31 @@ const openPronounTables = async () => {
     }
     await sleep(600);
   };
-  if (who) {
-    must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(who, "Layla");
-    who.dispatchEvent(new w.Event("input", { bubbles: true }));
-    await sleep(150);
-  }
+  await speaker("Layla");
   await upload("first take");
   const first = changes[changes.length - 1];
   const firstHash = first && first.clips && first.clips[0];
   check("a recording made with a name is saved with it", !!firstHash && first.voices && first.voices[firstHash] === "Layla", JSON.stringify(first));
-  const box = /** @type {HTMLInputElement | null} */ (scr().querySelector('input[aria-label="Who is speaking?"]'));
-  if (box) {
-    must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(box, "");
-    box.dispatchEvent(new w.Event("input", { bubbles: true }));
-    await sleep(150);
-  }
+  await speaker("");
   await upload("second take");
   const second = changes[changes.length - 1];
   const secondHash = second && second.clips && second.clips[1];
-  check("one made with the box empty is saved with no name, and the first keeps its own",
+  check("one made with nobody named is saved with no name, and the first keeps its own",
     !!secondHash && second.voices && !(secondHash in second.voices) && second.voices[firstHash] === "Layla", JSON.stringify(second));
   check("and the list says who recorded the first", /Recorded by Layla/.test(scr().textContent || ""), (scr().textContent || "").slice(0, 300));
-  /* And named after the fact (0.887): the pencil beside a recording. */
-  const nameIt = async (/** @type {string} */ pencil, /** @type {string} */ name) => {
-    click(/** @type {any} */ (scr().querySelector(`button[aria-label="${pencil}"]`)));
-    await sleep(200);
-    const said = /** @type {HTMLInputElement | null} */ (document.querySelector('input[aria-label="Who is speaking on this recording?"]'));
-    if (!said) return false;
-    must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set?.call(said, name);
-    said.dispatchEvent(new w.Event("input", { bubbles: true }));
-    await sleep(100);
-    const sheet = said.closest(".at-sheet");
-    click(/** @type {any} */ ([...(sheet ? sheet.querySelectorAll("button") : [])].find((b) => b.textContent === "Done")));
-    await sleep(200);
-    return true;
+  /* And named after the fact (0.887), from what a recording's dots hold. */
+  const nameIt = async (/** @type {number} */ at, /** @type {string} */ name) => {
+    click(/** @type {any} */ (scr().querySelectorAll('button[aria-label="What to do with this recording"]')[at]));
+    await sleep(250);
+    click(/** @type {any} */ ([...document.querySelectorAll("button")].find((x) => /^(Add|Change) who is speaking$/.test((x.textContent || "").trim()))));
+    await sleep(250);
+    return answerWho(name);
   };
-  const asked = await nameIt("Add who is speaking", "Sami");
+  const asked = await nameIt(1, "Sami");
   check("a recording already made can be given its speaker, and the other keeps its own",
     asked && voices[secondHash] === "Sami" && voices[firstHash] === "Layla" && form.clips.length === 2, JSON.stringify(voices));
-  await nameIt("Change who is speaking", "");
-  check("and an empty name takes it off again", !(firstHash in voices) && voices[secondHash] === "Sami", JSON.stringify(voices));
+  await nameIt(0, "");
+  check("and 'No name' takes it off again", !(firstHash in voices) && voices[secondHash] === "Sami", JSON.stringify(voices));
   r.unmount();
   host.remove();
   /** @type {any} */ (globalThis).FileReader = hadReader;

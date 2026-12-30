@@ -12,7 +12,7 @@
  *     hold a note on how a word is said instead;
  *   * `english`: every language.
  *
- * And from 0.911 (the owner's 18a) which accent they want to hear, once for
+ * And from 0.912 (the owner's 18a) which accent they want to hear, once for
  * each language whose recordings are in two or more. It changes only which
  * of a word's recordings plays, never what is asked: see takes.ts.
  *

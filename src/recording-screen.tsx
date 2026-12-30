@@ -1,6 +1,6 @@
 /*
  * Making recordings: the one screen every recording is made on, and the
- * pieces of it (moved out of the card editor in 0.911).
+ * pieces of it (moved out of the card editor in 0.912).
  *
  * `useRecorder` is the only microphone in the app and `usePlayBack` plays
  * back what it has just heard (the owner's 5a): stopping a recording plays
@@ -281,9 +281,9 @@ export function SpeakerLine({ lang, who, onWho, also }: {
   const name = saidName(v, who);
   const accent = name ? v.accents.find((a) => a.id === (speakerOf(v, name) || {}).accent) : undefined;
   return (
-    <div className="at-speaker">
+    <div className="at-whospeaks">
       <Icon name="person" />
-      <span className="at-speakerwho">
+      <span className="at-whosaid">
         <small>Who is speaking?</small>
         <b>{name || "No name"}</b>{accent ? ` · ${accent.name}` : ""}
       </span>

@@ -13,7 +13,7 @@
  * answers the card has had, so a question missed is asked again in the same
  * voice (see turnOf in the scheduler).
  *
- * `wanted` says which are in the accent the learner chose (0.911, the
+ * `wanted` says which are in the accent the learner chose (0.912, the
  * owner's 17a): where the word has it, only those take turns; where it has
  * none, any voice is better than silence.
  */

@@ -1580,7 +1580,7 @@ test("Vietnamese is plain Vietnamese, with all six tones, and its old id is carr
   assert.equal(renameLangIds(already), already);
 });
 
-test("a picture names the count and the gender where the card has others", () => {
+test("a picture names the gender where the card has the other, and the count only where it cannot show it", () => {
   /* كلبة asked from a picture of a dog with nothing saying female (0.651),
      and ليمونة from a picture of a lemon with nothing saying singular
      (0.660, twice). */
@@ -1590,10 +1590,10 @@ test("a picture names the count and the gender where the card has others", () =>
   const dog = { ...f("k", "كَلب", "Dog", "singular", "masculine"), category: "noun",
     subs: [f("k-f0", "كَلبة", "Dog", "singular", "feminine"), f("k-f1", "كلبين", "Two dogs", "dual", "masculine"),
       f("k-f2", "كلاب", "Dogs", "plural", "masculine"), f("k-f3", "كَلبتين", "Two dogs", "dual", "feminine")] };
-  assert.equal(pictureLabel(dog.subs[0], dog, ar), "singular, female");
-  assert.equal(pictureLabel(dog, dog, ar), "singular, male");
-  assert.equal(pictureLabel(dog.subs[3], dog, ar), "dual, female", "two female dogs beside two male ones");
-  assert.equal(pictureLabel(dog.subs[2], dog, ar), "plural", "no female plural beside it: only the count");
+  assert.equal(pictureLabel(dog.subs[0], dog, ar), "female");
+  assert.equal(pictureLabel(dog, dog, ar), "male");
+  assert.equal(pictureLabel(dog.subs[3], dog, ar), "female", "two female dogs beside two male ones");
+  assert.equal(pictureLabel(dog.subs[2], dog, ar), "", "no female plural beside it, and the picture shows how many");
   /* Its other form with no gender, or no number, filled in (0.873): the
      same picture of a dog, reported again. */
   const half = (/** @type {any} */ masc) => {
@@ -1606,11 +1606,18 @@ test("a picture names the count and the gender where the card has others", () =>
   const plant = { ...f("p", "نَبتِة", "Plant", "singular", "feminine"), category: "noun",
     subs: [f("p-f0", "نباتات", "plants", "plural", "feminine"), f("p-f1", "نَبتِتين", "Two plants", "dual", "feminine")] };
   assert.equal(askLabel(plant.subs[1], plant, ar), "dual", "said beside the answer, as before");
-  assert.equal(pictureLabel(plant.subs[1], plant, ar), "dual", "and under the picture");
+  assert.equal(pictureLabel(plant.subs[1], plant, ar), "", "and not under a picture of two");
   const lemon = { ...f("l", "ليمونة", "Lemon", "singular", "feminine"), category: "noun",
     subs: [f("l-f0", "ليمون", "Lemons", "plural", "masculine")] };
-  assert.equal(pictureLabel(lemon, lemon, ar), "singular");
-  assert.equal(pictureLabel(lemon.subs[0], lemon, ar), "plural");
+  assert.equal(pictureLabel(lemon, lemon, ar), "");
+  assert.equal(pictureLabel(lemon.subs[0], lemon, ar), "");
+  /* Two counts sharing one picture: it cannot show which is meant. */
+  const both = { ...lemon, images: ["p"], subs: [{ ...lemon.subs[0], images: ["p"] }] };
+  assert.equal(pictureLabel(both, both, ar), "singular");
+  assert.equal(pictureLabel(both.subs[0], both, ar), "plural");
+  /* Among the answers on offer, only one of those can be mistaken for it. */
+  assert.equal(pictureLabel(dog, dog, ar, []), "");
+  assert.equal(pictureLabel(dog, dog, ar, [dog.subs[0]]), "male");
   // A word with one form, or an uncountable one, says nothing.
   const water = { ...f("w", "مَيّ", "Water", "uncountable", "feminine"), category: "noun" };
   assert.equal(pictureLabel(water, water, ar), "");

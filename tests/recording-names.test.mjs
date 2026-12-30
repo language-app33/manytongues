@@ -113,5 +113,5 @@ test("there is one recorder in the app, so every place that records asks for the
   const src = path.join(import.meta.dirname, "..", "src");
   const mics = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx|js)$/.test(f))
     .flatMap((f) => (readFileSync(path.join(src, f), "utf8").match(/getUserMedia\(/g) || []).map(() => f));
-  assert.deepEqual(mics, ["card-editor.tsx"]);
+  assert.deepEqual(mics, ["recording-screen.tsx"]);
 });
