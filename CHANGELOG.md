@@ -8,6 +8,14 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.915 — 30 December 2026
+
+**The keyboard stays open when you tap listen.**
+
+- **Tapping Play or Slow while typing an answer no longer closes the phone's
+  keyboard.** What you have typed stays, and you carry on from the same place.
+  The same goes for a song's player.
+
 ## 0.914 — 30 December 2026
 
 **Somebody without an account can record words for you.**

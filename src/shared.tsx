@@ -2169,6 +2169,16 @@ export function useSong(
 }
 
 
+/*
+ * A press on a player leaves the focus where it is (0.915), so the keyboard
+ * on a phone stays up while a recording is listened to and the caret stays
+ * where it was. The press still clicks. A slider is let through: cancelling
+ * its press would stop it being dragged.
+ */
+const keepFocus = (e: React.MouseEvent) => {
+  if ((e.target as HTMLElement).tagName !== "INPUT") e.preventDefault();
+};
+
 /* The player a text's song is heard through (0.843). Always left to right:
    it is a timeline, whatever language the text is in. */
 export function SongBar({ player, name, controls, title, lead = false, "data-el": el }: {
@@ -2210,7 +2220,7 @@ export function SongBar({ player, name, controls, title, lead = false, "data-el"
     />
   );
   return (
-    <div className={`at-song${lead ? " lead" : ""}`} data-el={el} dir="ltr">
+    <div className={`at-song${lead ? " lead" : ""}`} data-el={el} dir="ltr" onMouseDown={keepFocus}>
       {title}
       {controls ? (
         <>
@@ -2474,7 +2484,7 @@ export function AudioPrompt({ recs, autoPlay, autoPlayIn = 0, lead = "regular", 
   };
 
   return (
-    <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`}>
+    <div className={`at-playrow${takes.length > 1 ? " twin" : ""}${compact ? " compact" : ""}`} onMouseDown={keepFocus}>
       {takes.map(({ i, slow }) => {
         const mine = idx === i;
         return (
