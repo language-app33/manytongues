@@ -463,7 +463,7 @@ import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
 import type { PronounAsk } from "./dropped-pronoun.ts";
 import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, saidOtherwise } from "./said-to.ts";
-import { alikeIn, gapNote, labelAmong, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
+import { alikeIn, gapNote, labelAmong, openBesideSaid, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
 import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
@@ -17779,12 +17779,12 @@ export default function ArabicTrainer() {
   /* This language's cards, for the readings below and the pronoun check. */
   const ofLang = () => (items as Item[]).filter((it) => it && langIdOf(it, settings) === qLang.id).map((it) => ({ ...it, lang: qLang.id }));
   /* What tells who a whole sentence is said by and to — see said-to.ts. */
-  const peopleAsk = () => {
-    if (!item || !parentItem || kindOf(parentItem, qLang) === "word" || isDialog(parentItem) || !listenersOf(qLang).length) return null;
-    const picked = item.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
-    const en = String(item.en || "");
+  const peopleAsk = (unit: Form | null | undefined = item) => {
+    if (!unit || !parentItem || kindOf(parentItem, qLang) === "word" || isDialog(parentItem) || !listenersOf(qLang).length) return null;
+    const picked = unit.id === leadOf(parentItem).id ? String((parentItem as any).saidTo || "") : "";
+    const en = String(unit.en || "");
     if (!picked && !asksListener(en) && !asksSpeaker(en)) return null;
-    return { picked, ar: String(item.ar || ""), en, lang: qLang, ...heldPersons(ofLang(), qLang) };
+    return { picked, ar: String(unit.ar || ""), en, lang: qLang, ...heldPersons(ofLang(), qLang) };
   };
   /* Who the sentence is said by, to or about, where its English cannot
      say (0.851): "Said by a woman". A quiet line, where the blanks' own
@@ -17798,6 +17798,13 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, parentItem, spec, qLang.id]);
   const saidLines = saidFilled.length ? saidFilled : saidRead;
+  const saidAt = formTagsAt({
+    label: "",
+    ambiguous: false,
+    kin: 0,
+    lent: saidLines.length > 0,
+    promptField: (spec && spec.promptField) || "",
+  });
   /* What the words in this sentence's blanks are, where their English
      leaves it open — see lentTags. Said under the prompt and again beside
      the answer, which is where a learner reported looking for it. */
@@ -17854,7 +17861,21 @@ export default function ArabicTrainer() {
     ? unitsOf(parentItem).map((u) => u.unit)
         .filter((u) => u.id !== item.id && isOffered(u) && (spec.promptField !== "en" || holdsKind(parentItem) || sameEnglish(item, u)))
     : alike;
-  const formTagText = beside(kindAsked || !item || !parentItem ? formLabelText : labelAmong(item, rivals, parentItem, qLang));
+  /* Less what "Said to a woman" on the same screen has settled (0.917). */
+  const besideSaid = (others: Record<string, any>[]) =>
+    item && parentItem && (saidAt.lentQuestion || saidAt.lentAnswer)
+      ? openBesideSaid({
+          unit: item, others, said: saidLines, card: parentItem, lang: qLang,
+          linesOf: (k) => { const ask = peopleAsk(k as Form); return ask ? saidLinesOf(ask) : []; },
+        })
+      : others;
+  const rivalsOpen = besideSaid(rivals);
+  const alikeOpen = rivals === alike ? rivalsOpen : besideSaid(alike);
+  const saidTells = rivals.length > 0 && !rivalsOpen.length;
+  /* A picture is told apart from every form of the card, so all of them. */
+  const others = item && parentItem ? unitsOf(parentItem).map((u) => u.unit).filter((u) => u.id !== item.id) : [];
+  const pictureTold = others.length > 0 && !!saidLines.length && !besideSaid(others).length;
+  const formTagText = saidTells ? "" : beside(kindAsked || !item || !parentItem ? formLabelText : labelAmong(item, rivalsOpen, parentItem, qLang));
   /* The other people a verb form spelt alike is, each with its person:
      بتحب is *she likes* and *you like*, both marked right, so the answer
      says both, each with what its own name adds (0.842). */
@@ -17884,7 +17905,7 @@ export default function ArabicTrainer() {
   });
   /* The one note with the question. Said once: a sentence's own line may
      already be it. */
-  const questionNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? pictured || formTagText : "";
+  const questionNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? (pictured ? (pictureTold ? "" : pictured) : formTagText) : "";
   /*
    * And what is left to know once it is answered, in Learn more and not
    * under the answer (0.911, the owner's 6): the form of a word whose
@@ -17895,15 +17916,15 @@ export default function ArabicTrainer() {
     if (!item || !parentItem || !spec || questionNote || spec.verbDrill || spec.picks === "person") return [];
     if (inGap) return [gapOpen.label].filter(Boolean);
     if (["pairs", "scene", "sentence", "sentenceMeaning", "sungLine", "example", "holes", "tense", "shift"].includes(spec.promptField)) return [];
-    if (spec.promptField === "image" || spec.answerField === "images") return [pictureLabel(item, parentItem, qLang)].filter(Boolean);
+    if (spec.promptField === "image" || spec.answerField === "images") return pictureTold ? [] : [pictureLabel(item, parentItem, qLang)].filter(Boolean);
     if (twinsSaid.length) {
       return [{ en: enSaid, tag: alike.length ? formTagText : "" }, ...twinsSaid].filter((t) => t.tag).map((t) => say("blankForm", { word: t.en, form: t.tag }));
     }
-    return alike.length ? [beside(labelAmong(item, alike, parentItem, qLang))].filter(Boolean) : [];
+    return alikeOpen.length ? [beside(labelAmong(item, alikeOpen, parentItem, qLang))].filter(Boolean) : [];
   })();
   /* Which card it means, where the form's own name has not said enough. */
   const siblingClue = spec && !spec.picks
-    ? clueFor(parentItem, siblings, spec.answerField || "", item, !!questionNote)
+    ? clueFor(parentItem, siblings, spec.answerField || "", item, !!questionNote || (tagsAt.question && (saidTells || pictureTold)))
     : "";
   /*
    * What a sentence's pronoun is read from: every way the space's Pronouns
@@ -17921,14 +17942,6 @@ export default function ArabicTrainer() {
     const ask = pronounAsk();
     return ask ? droppedOf(ask) : [];
   };
-
-  const saidAt = formTagsAt({
-    label: "",
-    ambiguous: false,
-    kin: 0,
-    lent: saidLines.length > 0,
-    promptField: (spec && spec.promptField) || "",
-  });
 
   /*
    * Which of the accepted answers the learner wrote.

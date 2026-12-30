@@ -8,6 +8,16 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.917 — 30 December 2026
+
+**A sentence that says "Said to a woman" no longer says "feminine" as well.**
+
+- "Where do you live?" said both, one above the other. Now only "Said to a
+  woman" shows, and the same for a man, for several people and for who is
+  speaking. Under a picture, "female" goes in the same way.
+- "feminine" still shows on a sentence where nothing else tells you which one
+  is wanted.
+
 ## 0.916 — 30 December 2026
 
 **The verb tables always say which "you" a row is about.**

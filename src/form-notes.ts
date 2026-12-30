@@ -24,7 +24,7 @@ import {
   askLabel, contextTokens, holdsKind, isVerbCell, normEn, plainWordOf, spelledGrammar, spelledPerson, unsaidOfPerson, verbOf,
 } from "./languages.ts";
 import { colOf, isCell, personAt, rowOf } from "./verbs.ts";
-import { saidToPerson } from "./variables.ts";
+import { linesSayTraits, saidToPerson } from "./variables.ts";
 import { listenerOf, traitsOf, type Held } from "./said-to.ts";
 
 type Unit = Record<string, any>;
@@ -58,6 +58,36 @@ export function labelAmong(unit: Unit, open: Unit[], card: unknown, lang: Lang):
 export function personNote(label: string, unit: Unit | null | undefined): string {
   const line = saidToPerson(colOf(unit));
   return line ? label.replace(/^you \([^)]*\)$/, line) : label;
+}
+
+/**
+ * The forms a sentence could still be taken for once "Said to a woman" is
+ * under it (0.917). وين ساكن and وين ساكنة are one sentence said to a man
+ * and to a woman, so that line settles which, and "feminine" over it said
+ * the same thing again. A form said to the same person is still open: a
+ * man's and a woman's "I love you", both said to a woman.
+ *
+ * `linesOf` is what the other form would say in its place. Where nothing
+ * can be read off it, the line has settled the matter if it already says
+ * this form's own gender and count.
+ */
+export function openBesideSaid({ unit, others, said, linesOf, card, lang }: {
+  unit: Unit;
+  others: Unit[];
+  /** The lines on the screen with it. */
+  said: string[];
+  linesOf: (form: Unit) => string[];
+  card: unknown;
+  lang: Lang;
+}): Unit[] {
+  if (!said.length || !others.length) return others;
+  const mine = traitsOf(unit, card, lang);
+  return others.filter((k) => {
+    const theirs = linesOf(k);
+    if (theirs.length) return said.every((line) => theirs.includes(line));
+    const its = traitsOf(k, card, lang);
+    return !linesSayTraits(said, mine) || (its.gender === mine.gender && its.plural === mine.plural);
+  });
 }
 
 /* Words that could each be who a gap's sentence is about. */

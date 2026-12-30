@@ -13259,3 +13259,12 @@ a device or on the server, could play one nobody has heard.
 Waiting recordings are in no backup: they are work on its way, and backing
 them up would have meant a new kind in every part of restoring. Deleting a
 space deletes them.
+
+## Who a sentence is said to stands in for its gender (0.917)
+
+A sentence card with a man's and a woman's form got two notes: the form's own
+gender, from the card's grammar, and "Said to a woman", read off the sentence.
+Of the two the owner had already kept the second for words in blanks (0.907),
+so a whole sentence now does the same (`openBesideSaid`). The gender is
+dropped only for forms that line tells this one from. Two forms said to the
+same person, as a man's and a woman's "I love you" are, still name it.

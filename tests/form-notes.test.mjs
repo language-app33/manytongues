@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gapNote, labelAmong, alikeIn, personNote, sceneGapNote, wroteLabel } from "../src/form-notes.ts";
+import { gapNote, labelAmong, alikeIn, openBesideSaid, personNote, sceneGapNote, wroteLabel } from "../src/form-notes.ts";
 import { heldPersons, listenersOf, peopleIn, saidLinesOf, saidOtherwise, speakersOf } from "../src/said-to.ts";
 import { LANGUAGES, askLabel, otherFormNote } from "../src/languages.ts";
 import { asItem } from "./form-notes-cards.mjs";
@@ -116,6 +116,32 @@ test("your name says who it is said to as a sentence does", () => {
   assert.equal(askLabel(form, name, ar), "you (masculine)");
   assert.equal(personNote("you (masculine)", form), "Said to a man");
   assert.equal(personNote("masculine", dog.forms[0]), "masculine");
+});
+
+test("a sentence that says who it is said to does not add its gender", () => {
+  /* The owner's screenshot: "feminine" over "Said to a woman" (0.917). */
+  const m = { gender: "masculine", number: "singular" }, f = { gender: "feminine", number: "singular" };
+  const open = (/** @type {any[]} */ forms, /** @type {number} */ i, /** @type {string[]} */ lines, picked = "") => {
+    const card = { id: "s", lang: "ar-PS", kind: "sentence", forms: forms.map(([text, en, g], n) => ({ id: `s${n}`, ar: text, en, ...g })) };
+    const unit = card.forms[i];
+    return openBesideSaid({
+      unit, others: alikeIn(unit, card), said: lines, card, lang: ar,
+      linesOf: (k) => said(k.ar, k.en, k.id === "s0" ? picked : ""),
+    }).length;
+  };
+  const read = [["وين بتكتب؟", "Where do you write?", m], ["وين بتكتبي؟", "Where do you write?", f]];
+  assert.equal(open(read, 1, ["Said to a woman"]), 0);
+  assert.equal(open(read, 0, ["Said to a man"]), 0);
+  assert.equal(open(read, 1, []), 1, "with no line, the gender is still said");
+  /* The other form cannot be read, but the line is this one's gender. */
+  const live = [["وين ساكن؟", "Where do you live?", m], ["وين ساكنة؟", "Where do you live?", f]];
+  assert.equal(open(live, 0, ["Said to a man"]), 0);
+  assert.equal(open(live, 1, ["Said to a man"]), 1, "the line is about somebody else");
+  /* Both said to a woman, by a man or by a woman: still open. */
+  const both = [["إنتِ معي؟ أنا هون", "Are you with me?", m], ["إنتِ معي؟ أنا هونا", "Are you with me?", f]];
+  assert.equal(open(both, 1, ["Said to a woman"]), 1);
+  /* And where the teacher picked who the first is said to. */
+  assert.equal(open(live, 1, ["Said to a woman"], "you-m"), 0);
 });
 
 void [girl, car, fresh];

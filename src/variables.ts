@@ -1070,6 +1070,22 @@ export const listenerSaid = (lines: string[], en: string, label: string): boolea
     ([person, words]) => lines.includes(SAID_ALWAYS[person]) && label.split(" ").every((w) => words.includes(w)),
   );
 
+/* And of an *I* or a *we*. */
+const SPEAKER_GRAMMAR: Record<string, string[]> = {
+  "i": ["masculine", "singular"],
+  "i-f": ["feminine", "singular"],
+  "we": ["masculine", "plural"],
+  "we-f": ["feminine", "plural"],
+};
+
+/** Whether one of these lines says a form's own gender and count: "Said to
+    a woman" does of a feminine one. A form that has neither, no. */
+export const linesSayTraits = (lines: string[], { gender, plural }: { gender: string; plural: boolean }): boolean =>
+  (!!gender || plural) &&
+  Object.entries({ ...LISTENER_GRAMMAR, ...SPEAKER_GRAMMAR }).some(
+    ([person, [ofGender, count]]) => saysOf(lines, person) && plural === (count === "plural") && (!gender || gender === ofGender),
+  );
+
 /** The line for a sentence said to one of the *you*s, by its column, or ""
     for anybody else — see said-to.ts. */
 export const saidToPerson = (person: string | null | undefined): string =>
