@@ -97,7 +97,7 @@ export const WORD_SKILL_MAP: Record<string, SkillOf> = {
  * Every other exercise this release has, named so that a new one cannot be
  * forgotten: a form that supports any of these stays on the four levels
  * (S3). Verb drills, conversations and their lines, sentences of a scene,
- * and number and time ranges.
+ * number and time ranges, and a pair of people, which is two words at once.
  */
 export const NOT_A_WORD_SKILL: string[] = [
   "vpattern", "vread", "vwho", "vwhorec", "vrow", "vshift",
@@ -105,7 +105,7 @@ export const NOT_A_WORD_SKILL: string[] = [
   "num2fig", "fig2pick", "rec2fig", "fig2own", "ar2own", "fig2num", "own2num", "count2phrase",
   "time2fig", "time2dial", "rec2dial", "clock2own", "time2own", "fig2time", "own2time", "clock2time",
   "dig2fig", "fig2dig",
-  "senbuild",
+  "senbuild", "whosays",
 ];
 
 export const skillOf = (type: string): SkillOf | null => WORD_SKILL_MAP[type] || null;

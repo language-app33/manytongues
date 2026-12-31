@@ -12,6 +12,10 @@
  *     hold a note on how a word is said instead;
  *   * `english`: every language.
  *
+ * And from 0.925 which words for *I* are theirs, in a language where a man
+ * and a woman say different ones (see people.ts): what they write is then
+ * their own, and what they read or hear is anybody's.
+ *
  * And from 0.912 (the owner's 18a) which accent they want to hear, once for
  * each language whose recordings are in two or more. It changes only which
  * of a word's recordings plays, never what is asked: see takes.ts.
@@ -31,11 +35,14 @@ import { allowedBy } from "./course-practice.ts";
 import { EX } from "./languages.ts";
 import type { HeardAccents } from "./speakers.ts";
 import type { Lang } from "./types.ts";
+import type { Speaker } from "./people.ts";
 
 /** How much of a pronunciation: everywhere, behind the hint only, nowhere. */
 export type SaidWay = "lot" | "stuck" | "none";
 export type EnglishWay = "lot" | "little";
-type SaidQuestion = "latin" | "notes" | "english";
+/** Which words for *I* are the learner's: the ones a man uses, or a woman. */
+export type SelfWay = "man" | "woman";
+type SaidQuestion = "latin" | "notes" | "english" | "self";
 export type WayQuestion = SaidQuestion | `accent:${string}`;
 /** The answer to an accent question that wants no accent before another. */
 export const ANY_ACCENT = "any";
@@ -44,6 +51,8 @@ export interface Ways {
   latin?: SaidWay;
   notes?: SaidWay;
   english?: EnglishWay;
+  /** In a language whose word for *I* is a man's or a woman's (0.925). */
+  self?: SelfWay;
   /** The accent wanted, by language, with its name: a learner of two spaces
       has two ids for one accent. An empty id is no preference. */
   accents?: Record<string, { id: string; name: string }>;
@@ -55,7 +64,7 @@ export interface Ways {
 }
 
 export const NO_WAYS: Ways = {};
-const QUESTIONS: SaidQuestion[] = ["latin", "notes", "english"];
+const QUESTIONS: SaidQuestion[] = ["self", "latin", "notes", "english"];
 
 /** The language an accent question is about, or nothing for the others. */
 export const accentLang = (q: string): string => (q.startsWith("accent:") ? q.slice(7) : "");
@@ -71,6 +80,7 @@ export function readWays(raw: unknown): Ways {
   if (latin) out.latin = latin;
   if (notes) out.notes = notes;
   if (r.english === "lot" || r.english === "little") out.english = r.english;
+  if (r.self === "man" || r.self === "woman") out.self = r.self;
   const accents = Object.entries(r.accents && typeof r.accents === "object" ? r.accents : {})
     .filter(([, a]) => a && typeof a === "object")
     .map(([lang, a]) => [lang, { id: String(a.id || ""), name: String(a.name || "") }] as const);
@@ -101,7 +111,8 @@ export function withWay(ways: Ways, q: WayQuestion, value: string, heard: HeardA
     ...ways,
     [q]: value,
     asked: [...(ways.asked || []), q],
-    moved: ways.moved || value !== "lot",
+    /* Which words are theirs takes no exercise away. */
+    moved: ways.moved || (q !== "self" && value !== "lot"),
   });
 }
 
@@ -118,7 +129,11 @@ export const withAnswers = (ways: Ways, qs: WayQuestion[], given: Partial<Record
     return value ? withWay(w, q, value, heard) : withSkipped(w, [q]);
   }, ways);
 
-type LangLike = Pick<Lang, "translitDrilled">;
+type LangLike = Pick<Lang, "translitDrilled" | "people">;
+/* Only where one of its pairs is a man's or a woman's to say. */
+const asksSelf = (l: LangLike): boolean => (l.people || []).some((r) => !!r.by);
+/** Whose words the learner says, or nothing while they have not said. */
+export const selfOf = (ways: Ways): Speaker | "" => (ways.self === "man" ? "m" : ways.self === "woman" ? "f" : "");
 const usesLatin = (l: LangLike): boolean => l.translitDrilled !== false;
 
 /** The questions that mean something to somebody studying these languages. */
@@ -126,7 +141,7 @@ export function questionsFor(langs: (LangLike & { id?: string })[], heard: Heard
   if (!langs.length) return [];
   const accents = langs.map((l) => l.id || "").filter((id) => (heard[id] || []).length > 1);
   return [
-    ...QUESTIONS.filter((q) => (q === "latin" ? langs.some(usesLatin) : q === "notes" ? !langs.every(usesLatin) : true)),
+    ...QUESTIONS.filter((q) => (q === "self" ? langs.some(asksSelf) : q === "latin" ? langs.some(usesLatin) : q === "notes" ? !langs.every(usesLatin) : true)),
     ...accents.map((id): WayQuestion => `accent:${id}`),
   ];
 }
@@ -155,7 +170,7 @@ export const isAccentOf = (ways: Ways, lang: string, a: { id: string; name: stri
 
 /** Whether a question is about this language, for the example it is shown with. */
 export const isAbout = (q: WayQuestion, lang: LangLike & { id?: string }): boolean =>
-  accentLang(q) ? accentLang(q) === lang.id : q === "english" || (q === "latin") === usesLatin(lang);
+  accentLang(q) ? accentLang(q) === lang.id : q === "self" ? asksSelf(lang) : q === "english" || (q === "latin") === usesLatin(lang);
 
 /** How a language's pronunciations are to be shown in practice. */
 export const saidWay = (ways: Ways, lang: LangLike): SaidWay => (usesLatin(lang) ? ways.latin : ways.notes) || "lot";
@@ -188,6 +203,8 @@ export function langsNamed(q: WayQuestion, langs: Lang[]): string {
     is about (0.906). Settings names them on a line above instead. */
 export function wayTitle(q: WayQuestion, langs: Lang[]): string {
   const names = langsNamed(q, langs);
+  /* The owner's 12c: about them, and naming no word they have not met. */
+  if (q === "self") return "Which words for \u201cI\u201d should you learn?";
   if (q === "latin") return `Do you like learning ${names} with Latin letters?`;
   if (q === "notes") return `Do you like pronunciation notes in ${names}?`;
   if (accentLang(q)) return `Which accent do you want to hear in ${names}?`;
@@ -205,6 +222,13 @@ export function wayWords(q: WayQuestion, heard: HeardAccents = {}): { title: str
 }
 
 const WAY_WORDS: Record<SaidQuestion, { title: string; options: { value: string; label: string }[] }> = {
+  self: {
+    title: "Which words for \u201cI\u201d should you learn?",
+    options: [
+      { value: "man", label: "The ones a man uses" },
+      { value: "woman", label: "The ones a woman uses" },
+    ],
+  },
   latin: {
     title: "Do you like learning with Latin letters?",
     options: [

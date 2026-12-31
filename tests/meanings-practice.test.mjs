@@ -14,7 +14,7 @@ const root = path.join(here, "..");
 
 const built = await buildOnce(["ArabicTrainer.tsx"]);
 
-const { enabledTypes, installIndexes, siblingsAsked } = await import(path.join(built, "ArabicTrainer.js"));
+const { enabledTypes, installIndexes, siblingsAsked, genderAsked } = await import(path.join(built, "ArabicTrainer.js"));
 const { DEFAULT_LANGUAGE, EX } = await import(path.join(root, "src", "languages.ts"));
 const { clueFor } = await import(path.join(root, "src", "meanings.ts"));
 
@@ -111,4 +111,36 @@ test("where the form is named, the line about other answers is not there too", (
   assert.equal(clueFor(darling, sibs, "ar", lead(darling), false), "More than one answer for this — not حَبيبي");
   assert.equal(clueFor(darling, sibs, "ar", lead(darling), true), "");
   assert.equal(clueFor({ ...darling, clue: "to a woman" }, sibs, "ar", lead(darling), true), "to a woman");
+});
+
+test("where the word's other gender is on another card, the question says which gender it wants", () => {
+  const word = (/** @type {string} */ id, /** @type {string} */ ar, /** @type {string} */ en, more = {}, /** @type {any[]} */ also = []) => {
+    const c = card(id, ar, en, 20);
+    Object.assign(c.forms[0], more);
+    c.category = "noun";
+    also.forEach(([a, e, m], i) => c.forms.push({ ...lead(card(`${id}-${i + 1}`, a, e, 20)), ...m }));
+    return c;
+  };
+  const asked = (/** @type {any[]} */ cards, spec = EX.en2ar) => {
+    installIndexes(cards, settings);
+    return cards.map((c) => genderAsked(c, lead(c), spec, settings));
+  };
+  const m = { gender: "masculine", number: "singular" };
+  const f = { gender: "feminine", number: "singular" };
+  /* The owner's report: "My dear", "not حبيبتي" under it. */
+  assert.deepEqual(asked([word("a", "حَبيبي", "My dear", m), word("b", "حَبيبتي", "My dear", f)]), ["masculine", "feminine"]);
+  /* Nobody wrote the gender down: the spelling says it. */
+  assert.deepEqual(asked([word("a", "حبيبي", "My dear"), word("b", "حَبيبتي", "My dear")]), ["masculine", "feminine"]);
+  assert.deepEqual(asked([word("a", "تعبان", "Tired"), word("b", "تعبانة", "Tired")]), ["masculine", "feminine"]);
+  /* Only the other card says it, on a form that is not its first. */
+  const both = word("both", "حَبيبي", "My dear", m, [["حَبيبتي", "My dear", f]]);
+  assert.equal(asked([word("b", "حَبيبتي", "My dear"), both])[0], "feminine");
+  assert.equal(asked([word("a", "حَبيبي", "My dear"), both])[0], "masculine");
+  /* The answer is the English: nothing to add. */
+  assert.deepEqual(asked([word("a", "حَبيبي", "My dear", m), word("b", "حَبيبتي", "My dear", f)], EX.ar2en), ["", ""]);
+  /* Two words for one meaning keep "not …", two things of differing gender too. */
+  assert.deepEqual(asked([word("a", "صح", "right"), word("b", "يمين", "right")]), ["", ""]);
+  assert.deepEqual(asked([word("a", "سيارة", "car", f), word("b", "أوتوموبيل", "car", m)]), ["", ""]);
+  /* Two people are told apart by it, whatever their letters. */
+  assert.deepEqual(asked([word("a", "ابن عمي", "my cousin", m), word("b", "بنت عمي", "my cousin", f)]), ["masculine", "feminine"]);
 });

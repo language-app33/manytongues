@@ -863,6 +863,24 @@ Three rules shape what a session asks:
   DECISIONS.md, "Hebrew's endings, 'Who is it?', pronouns singular first"
   and "Pronouns in context".
 
+  **Vietnamese's "I" and "you" are pairs of people (0.925).** A language
+  whose pack has `people` (rows of `src/people.ts`, filled in by the pack)
+  has a People word set in place of Pronouns, edited in
+  `src/people-editor.tsx` and saved as one card a row, with the row's id as
+  the card's `person`. A pair's card holds both its words, and lends them to
+  the blanks `person-i` and `person-you` together; `person-he`,
+  `person-she`, `person-us`, `person-we` and `person-they` are filled from
+  the others. Those blanks are written in the sentence only, never in its
+  English, and the line under the question says who is meant. A pair is
+  asked its meaning and "Who says what?" (`whosays`, `src/who-says.tsx`),
+  no other exercise. What the learner says is limited to the pairs of the
+  sex they chose (`self` in `src/learn-ways.ts`); what they read or hear is
+  not. In a conversation both blanks play one member of the cast, the
+  couple (`COUPLE` in `src/cast.ts`): whoever speaks first says one pair, and
+  whoever answers says the pair with its words the other way round, or the
+  same one where the row is `mutual`. Why: DECISIONS.md, "Who is talking to
+  whom is part of the question".
+
   **A blank says whether its words carry a pronoun on the end.** A noun
   with its attached pronouns written out lends every one of them, so
   "how was {{day}}?" used to be met as *day*, *my day* and *his day* in

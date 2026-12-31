@@ -8,6 +8,73 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.927 — 31 December 2026
+
+**A question says which gender it wants, instead of what it does not want.**
+
+- Asked to write "My dear", where the masculine and the feminine are on two
+  cards, the line under it now says "masculine" or "feminine". It used to
+  say "More than one answer for this — not حبيبتي".
+- It works even where the teacher did not fill in the gender, when the two
+  words differ only by the feminine ending (حبيبي and حبيبتي, تعبان and
+  تعبانة).
+- "Not …" stays for two different words with one meaning, such as صح and
+  يمين for "right", where a gender would not tell them apart.
+- Writing the other gender, where it has a card of its own, is still not counted
+  as a mistake: the question is asked again.
+
+## 0.926 — 31 December 2026
+
+**In a Vietnamese conversation, the two people swap "I" and "you".**
+
+- For students: when one person says *em* to *anh*, the other now answers as
+  *anh* to *em*. Before, both people used the same word for "I", as though
+  they were the same person. Two people of the same age still say the same
+  words to each other (*tôi* and *bạn*).
+- For teachers: write "I" and "you" as blanks in every line of a
+  conversation, as in a sentence. "Who is who" shows them as one choice,
+  with how many pairs of people the conversation works for, and there is
+  nothing to set for them line by line.
+- A pair is used in a conversation only when the People list also has its
+  answer. In the list as it comes, talking to *bác*, *ông* or *bà* has none,
+  so those are used where one person does the talking, not where both do.
+  Add the answer as a pair of your own to use them.
+- With three people talking, the third uses the same words as the second.
+- A name is still not matched to who says it: the app does not know whether
+  a name is a man's or a woman's. Turn down the sentences that don't fit
+  when you approve them, and conversations leave them out too.
+
+## 0.925 — 31 December 2026
+
+**Vietnamese "I" and "you" follow who is talking to whom.**
+
+For teachers:
+
+- **A new word set, People**, under Material, Word sets. It comes filled in
+  with the usual pairs, such as em and anh for a man a little older, in five
+  steps from people your own age to family. Untick what you don't teach,
+  change any word, record it, or add a pair of your own. Save it, then put it
+  in a module.
+- **Write a sentence once and leave "I" and "you" open.** The blanks "I",
+  "you", "he", "she", "they" and two kinds of "we" are filled from the
+  People set, and "I" and "you" always change together. You read and approve
+  the sentences before students meet them, as with any blank.
+- A phrase is no longer offered three boxes for younger, same age and elder.
+  A card that already has them keeps working.
+
+For students:
+
+- **One question when you start Vietnamese**: which words for "I" to learn,
+  the ones a man uses or the ones a woman uses. It is in Settings too.
+- **A line says who is meant**: "Said to a man a little older". When you
+  write, you speak as yourself. When you read or listen, it can be anyone.
+- **New exercise, "Who says what?"**: you are told who is talking to whom and
+  pick the word for "I" and the word for "you".
+- New pairs open one step at a time, once the step before is learnt.
+
+Arabic and Hebrew are unchanged, and so are Vietnamese sentences written with
+fixed words.
+
 ## 0.924 — 30 December 2026
 
 **Cards move up by simpler rules, and no longer get stuck.**

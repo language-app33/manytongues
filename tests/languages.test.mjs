@@ -743,7 +743,9 @@ test("the gentle types are read off the definitions, not kept beside them", () =
     "ex2en",
     /* And who a verb's form is about, chosen from the persons of its tense. */
     "vwho", "vwhorec",
-    "match", "recmatch", "recfig", "recown", "en2pick", "img2pick", "ctx2pick",
+    "match", "recmatch", "recfig", "recown", "en2pick",
+    /* And which word is I and which is you, for a pair of people (0.925). */
+    "whosays", "img2pick", "ctx2pick",
     /* And the word chosen for its description, in the language itself. */
     "def2pick",
     "dlgwhole",

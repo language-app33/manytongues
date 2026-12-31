@@ -32,6 +32,7 @@
  */
 import type { Range as SkillRange } from "./numbers/types.ts";
 import type { SetConfig } from "./sets.ts";
+import type { PeopleRow } from "./people.ts";
 export type { SkillRange };
 
 /**
@@ -128,6 +129,11 @@ export interface ExerciseSpec {
    * languages.ts, and `barOf` reads it off the level an exercise stands
    * on. Nothing can disagree with anything.
    */
+  /**
+   * Asked only of a pair on the People screen: which of two words is *I*
+   * and which is *you* (0.925). See people.ts.
+   */
+  people?: boolean;
   /** Still defined so stored states can be read. */
   retired?: boolean;
   /** Asks a derived property rather than the word. */
@@ -503,6 +509,12 @@ export interface GrammarDim {
    * every form, which is where the agreement rules read it.
    */
   perCard?: boolean;
+  /**
+   * No longer offered, and still read wherever a card has it: an editor
+   * shows it only on a card already carrying a value. Not `retired`, which
+   * stops naming it in a question too.
+   */
+  onlyKept?: boolean;
   retired?: boolean;
   /**
    * What is particular about one value, where something is.
@@ -717,6 +729,10 @@ export interface Lang {
    */
   collective?: [string, string];
   verdicts: Verdicts;
+  /** The people a sentence is between, in a language whose *I* and *you*
+      are chosen for the two of them: the People screen's rows (0.925).
+      See people.ts. */
+  people?: PeopleRow[];
   derived: Derived[];
   similarityKey: (word: string) => string;
   similarityMode: string;
@@ -762,6 +778,14 @@ export interface Lang {
   /** Other ways of writing a sentence that are marked right, for the
    *  teacher's lists — see alsoAcceptedInAt. */
   alsoAccepted?: (ar: string, meaning?: string | null) => string[];
+  /**
+   * How a word's feminine is written beside its masculine, where the
+   * spelling alone says it: the letter it ends in (حبيبة beside حبيب), and
+   * what that letter becomes before an ending (حبيبتي beside حبيبي). For
+   * two cards with one meaning and no gender written on them — see
+   * genderAmong in src/form-notes.ts.
+   */
+  feminine?: { last: string; before: string; endings: string[] };
   /** The article this language glues to a word, as it is written, for a line of help. */
   article?: string;
   /** The word without its article, where it is one word and begins with one; null otherwise. */

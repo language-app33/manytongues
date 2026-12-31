@@ -174,6 +174,18 @@ export function siblingsOf(
 }
 
 /*
+ * Every form of the other cards that means what this one means.
+ *
+ * siblingsOf keeps one form to a card, which is enough to rule a card out
+ * and not to say which form is wanted: beside a card holding حبيبي and
+ * حبيبتي, it finds the first, and the second is what has to be told apart.
+ */
+export function sameMeaningForms(index: SiblingIndex, card: Item, unit: Form, lang: string): Sibling[] {
+  const all = meaningKeysOf(unit).flatMap((k) => index.meaning.get(`${lang}\u0000${k}`) || []);
+  return all.filter((s, i) => s.card.id !== card.id && all.findIndex((o) => o.unit === s.unit) === i);
+}
+
+/*
  * The first thing a form answers in a field: its first meaning, or its
  * first spelling. What a question names a sibling by.
  */
@@ -221,7 +233,8 @@ export function clueFor(card: Item | null | undefined, siblings: Sibling[], answ
   if (!siblings.length) return "";
   const written = String((card && card.clue) || "").trim();
   if (written) return written;
-  /* Where "feminine" is under the prompt already (`told`), nothing more
+  /* Where "feminine" is under the prompt already (`told`), whether the
+     card's own forms or another card's made it needed, nothing more
      (0.873, the owner's 3a): "More than one answer for this" beside it read
      as a contradiction, and a learner said so. The other card's answer is
      still never marked wrong; it is asked again. */
@@ -243,7 +256,7 @@ export function clueFor(card: Item | null | undefined, siblings: Sibling[], answ
 
 /* The words of an answer as a learner would type them: without vowel
    marks, tones or capitals, so عيدْ and عيد are one word. */
-function bareWords(text: string): string[] {
+export function bareWords(text: string): string[] {
   return wordKey(text).normalize("NFD").replace(/\p{M}/gu, "").split(" ").filter(Boolean);
 }
 

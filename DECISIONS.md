@@ -13347,3 +13347,77 @@ day after the last level (`setReviews`), whatever gap it had. Without it 4 of
 **Simulated**, a learner who forgets, two sessions a day, 20 days: 30 nouns,
 all learnt (18 before); 20 adjectives, all (10 before); 8 conversations, all
 (none before). Measured before release, not in the test suite.
+
+## Who is talking to whom is part of the question (0.925)
+
+Vietnamese has no one word for "I" or "you": *em* and *anh*, *cháu* and
+*bà*, chosen by age and sex, and always as two halves of one choice. The app
+had treated that as a form of a phrase, with boxes for a younger person, a
+peer and an elder. That says nothing about who is speaking, asks the teacher
+to type every phrase three times, and leaves "I thank you" with no right
+answer.
+
+**A pair is one card, not two words.** *Em* alone has no meaning to ask: it
+is "I" to an older man and "you" from him. So the card is the pair with whom
+it is said to, both blanks are filled from the same one (`pairedWith`,
+`combosIn`), and it is never asked to be typed from English.
+
+**The words come filled in**, unlike pronouns, which a teacher writes: who
+says what to whom is the thing a teacher would have to look up or argue
+about. They can change, switch off, record or add. A pair switched off keeps
+its recordings and progress. The list wants a Vietnamese speaker's eye:
+*con* for *cháu* in the south, *bác* and *cô* by family, are choices.
+
+**The learner is asked which words, not what they are.** The question says
+that the words differ for men and women and names neither *anh* nor *chị*,
+which a beginner has not met. Unanswered, nobody is assumed: the
+pairs of both are asked, and the line says who is speaking.
+
+**You are yourself when you write and anyone when you read or listen**, since
+a learner hears both sides of a conversation and says one.
+
+**The pairs open in steps** (`quietPeople`), as plurals wait for singulars.
+A sentence is asked only of the pairs that are open, so it is met again as
+new ones come. The cost: a sentence with "I" and "you" cannot be learnt in
+all its pairs until the ladder is.
+
+**A tile is never one some speakers would accept** (`also` on a row): *bác*
+is not offered as a wrong answer where *cô* is right.
+
+**The three old forms are no longer offered** (`onlyKept`) but a card that
+has them is still asked, since removing a teacher's words was not the ask.
+
+**In a conversation the two people are one choice (0.926).** Each blank used
+to be a character of its own, so an open "I" gave both speakers one word. The
+two blanks are now the couple, drawn once, and turned round for whoever
+answers. The answer has to be a pair the teacher has, not one worked out
+from the first: every line shown is a sentence they could read and approve,
+and what is said back to *bác* or *ông* is a choice (*cháu*, *con*, *em*).
+The cost is that a pair with no answer sits out of conversations. A third
+speaker answers as the second does, since a scene says nothing of who is
+older than whom.
+
+**Names are not matched to the speaker.** Nothing on a Vietnamese name says
+man or woman, and many are both. The teacher's list already asks about each
+sentence with each name, and a scene is only filled with lines they approved.
+
+## The gender is named when the word's other gender is on another card (0.927)
+
+The form tag ("masculine") was worked out from the asked card's own forms
+only. With حبيبي and حبيبتي on two cards, neither had a form to be told
+from, so `clueFor` spoke instead: "More than one answer for this — not
+حبيبتي". The owner asked for the gender. `genderAmong`
+(`src/form-notes.ts`) reads it off the form, else off the same word on the
+other card, else off the spelling (`Lang.feminine`: ة, and ت before an
+ending), and `questionNote` shows it where the card's own forms gave no
+tag. As since 0.873, a note there silences the "not …" line.
+
+It looks at every form of the other cards with the meaning
+(`sameMeaningForms`), not at `siblingsOf`, which keeps the first form of
+each card and so missed a second one.
+
+Two nouns that are things and share no word (سيارة, أوتوموبيل) keep "not
+…": their genders differ, but that is grammar to recall and not which word
+is wanted. A teacher's own clue still comes first, and nothing is added
+where "Said to a woman" has said it. The other card's answer is still
+asked again unmarked.

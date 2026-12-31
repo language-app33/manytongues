@@ -37,6 +37,8 @@ import { ALT_SEP, GENERAL, SHOWN_SEP, isGeneral, splitAlternatives } from "./ans
 import { formsOf, leadOf } from "./cards.ts";
 import { mixed, spansThrough } from "./numbers/spans.ts";
 import { grouped } from "./numbers/range.ts";
+import { isPeopleCard, isPeopleSlot, peopleSlotsOf } from "./people.ts";
+import type { Speaker } from "./people.ts";
 
 /*
  * What a slot looks like: {{name}}, and nothing cleverer.
@@ -112,7 +114,7 @@ export const READING_SLOTS = [PRONOUN_IS_SLOT, IS_PRONOUN_SLOT];
  * the owner's 5a).
  */
 export const hasPronounBlank = (card: unknown): boolean =>
-  slotsOf(card as WithSlots).some((n) => n === PRONOUN_SLOT || READING_SLOTS.includes(n));
+  slotsOf(card as WithSlots).some((n) => n === PRONOUN_SLOT || READING_SLOTS.includes(n) || isPeopleSlot(n));
 
 /*
  * And *this* and *these*, read the same three ways.
@@ -417,6 +419,10 @@ export function readingsOf(
  */
 export function fillsOf(card: WithSlots | null | undefined, kind = ""): string[] {
   if (isSentence(card)) return [];
+  /* A row of the People screen fills the blanks for its people and no
+     other: "em · anh" is two words, and neither is a pronoun to drop into
+     `{{pronoun}}`. See people.ts. */
+  if (isPeopleCard(card)) return peopleSlotsOf(card);
   const out = fillNames(card);
   /* And the card's own ID, which is the one name that reaches this card
      and no other: `{{colour-red}}` is a sentence asking for that word
@@ -585,7 +591,7 @@ export function refClash(
   /* The two ways of reading a pronoun are spoken for as `{{word}}` is:
      every pronoun fills them already. And an adjective's, by every
      adjective. */
-  if (RESERVED_READINGS.includes(want)) return { kind: "category" };
+  if (RESERVED_READINGS.includes(want) || isPeopleSlot(want)) return { kind: "category" };
   if (kinds.includes(want)) return { kind: "category" };
   for (const card of pool || []) {
     if (String((card && card.id) || "") === self) continue;
@@ -1005,6 +1011,12 @@ export interface Value {
    * which under it: "Said by a man". See speakerVariants in review.ts.
    */
   speaker?: boolean;
+  /** Who is meant, in a line of its own, where the value is one of a pair
+      of people: "Said to a man a little older" (0.925). See people.ts. */
+  said?: string;
+  /** Which of the two can say it, where only one can; and when it opens. */
+  by?: Speaker;
+  step?: number;
   /** Keeps "(f)" in its English wherever it stands: a verb's own example
       sentence, which has no line under it to say it instead (0.851). */
   keepsNote?: boolean;
@@ -1042,6 +1054,7 @@ export const personOfValue = (v: Value | null | undefined): string =>
 
 /** The line a value adds under its sentence, or "". */
 export function saidOf(v: Value | null | undefined): string {
+  if (v && v.said) return v.said;
   const p = personOfValue(v);
   if (!p) return "";
   return SAID_ALWAYS[p] || (v && v.speaker ? SAID_SPEAKER[p] || "" : "");
@@ -1260,11 +1273,15 @@ export const isSentence = (card: WithSlots | null | undefined): boolean => {
 export function slotTrouble(
   form: WithSlots | null | undefined,
 ): { field: string; missing: string[]; extra: string[] } | null {
-  const all = slotsOf(form);
-  if (!all.length) return null;
+  const every = slotsOf(form);
+  if (!every.length) return null;
   for (const field of FILLED_FIELDS) {
     const written = text(form, field).trim();
     if (!written) continue;
+    /* *I thank you* is the English of every pair of people, so the English
+       is written plainly, with no blank for them — see people.ts. The
+       script is where they change. */
+    const all = field === "ar" ? every : every.filter((s) => !isPeopleSlot(s) || slotsIn(written).includes(s));
     const here = slotsIn(written).map((n) => verbBlankOf(n, all) || n).filter((n, i, list) => list.indexOf(n) === i);
     const missing = all.filter((s) => !here.includes(s));
     const extra = here.filter((s) => !all.includes(s));
@@ -1581,6 +1598,17 @@ export function valueOf(card: WithSlots | null | undefined, fields: string[] = [
 /** The greatest number both divide by. */
 const commonOf = (a: number, b: number): number => (b ? commonOf(b, a % b) : a);
 
+/* The blank that is the other half of this one's pair. */
+const pairedWith = (slot: string): string =>
+  slot === "person-i" ? "person-you" : slot === "person-you" ? "person-i" : "";
+
+/** How many different fillings these blanks make: the product of what each
+    can take, with the two halves of a pair of people counted once. */
+export const combosIn = (slots: string[], have: Record<string, unknown[]>): number =>
+  slots.length
+    ? slots.reduce((n, slot, i) => n * (slots.slice(0, i).includes(pairedWith(slot)) ? 1 : ((have && have[slot]) || []).length), 1)
+    : 0;
+
 /*
  * Which value each slot takes, this time round.
  *
@@ -1611,6 +1639,15 @@ export function valuesForTurn(
   /* How many combinations the slots before this one make. */
   let before = 1;
   for (const slot of slots) {
+    /* *I* and *you* are one choice: the second takes the other word of the
+       pair the first took. See people.ts. */
+    const other = pairedWith(slot);
+    if (other && out[other]) {
+      const same = ((have && have[slot]) || []).find((v) => v.id === out[other].id);
+      if (!same) return null;
+      out[slot] = same;
+      continue;
+    }
     /* A number blank over several stretches takes them in turn — see
        mixed. */
     const list = mixed(slot, (have && have[slot]) || []);
@@ -2091,7 +2128,7 @@ export function fillForm<T extends WithSlots>(
     const slot = m[1].toLowerCase();
     return values[slot] ? slot : verbBlankOf(slot, Object.keys(values)) || slot;
   }));
-  const said = [...new Set(Object.entries(values).filter(([k]) => !english || used.has(k)).map(([, v]) => saidOf(v)).filter(Boolean))];
+  const said = [...new Set(Object.entries(values).filter(([k]) => !english || used.has(k) || isPeopleSlot(k)).map(([, v]) => saidOf(v)).filter(Boolean))];
   if (said.length) out.said = said;
   return out as T;
 }

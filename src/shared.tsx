@@ -16,6 +16,7 @@ import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, askLabel, cap, categoryLabel, dimValues, holdsKind, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { holesOf, isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
+import { peopleSlotLabel } from "./people.ts";
 import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, saidToPerson, slotsOf, splitSlots } from "./variables.ts";
 import { reviewOf } from "./review.ts";
 import type { Reader, TableGroup } from "./card-facts.ts";
@@ -1545,7 +1546,7 @@ function Written({ text }: { text?: string | null }) {
       {runs.map((run, i) =>
         run.slot ? (
           <span className="at-slot" key={i}>
-            {run.slot}
+            {peopleSlotLabel(run.slot) || run.slot}
           </span>
         ) : (
           <React.Fragment key={i}>{run.text}</React.Fragment>
@@ -4435,7 +4436,7 @@ function ReadBlanks({ card, lang, cards }: {
         /* And which blank it agrees with, where the teacher linked it. */
         const link = slotLinks(lead)[slot] || "";
         return (
-          <ReadRow key={slot} label={<span className="at-slot">{slot}</span>}>
+          <ReadRow key={slot} label={<span className="at-slot">{peopleSlotLabel(slot) || slot}</span>}>
             <>
             {only ? <p className="at-hint">{`${slot} · ${only}`}</p> : null}
             {link ? <p className="at-hint">{`${slot} · ${link === NO_PARTNER ? "nothing" : link}`}</p> : null}

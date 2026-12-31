@@ -20,6 +20,7 @@ import type { Lang } from "./types.ts";
 import { splitAlternatives } from "./answers.ts";
 import { ENGLISH_SUBJECT, sameWord, subjectOf } from "./dropped-pronoun.ts";
 import { formsOf } from "./cards.ts";
+import { bareWords } from "./meanings.ts";
 import {
   askLabel, contextTokens, holdsKind, isVerbCell, normEn, plainWordOf, spelledGrammar, spelledPerson, unsaidOfPerson, verbOf,
 } from "./languages.ts";
@@ -51,6 +52,62 @@ export function labelAmong(unit: Unit, open: Unit[], card: unknown, lang: Lang):
   const whole = askLabel(unit, card, lang);
   if (!whole || isCell(unit)) return whole;
   return spelledGrammar(unit, open, lang, holdsKind(card)) || whole;
+}
+
+/* Whether one spelling is the other's feminine, by the letters alone:
+   حبيبة beside حبيب, حبيبتي beside حبيبي. */
+function feminineOf(fem: string, masc: string, lang: Lang): boolean {
+  const how = lang.feminine;
+  const bare = (w: string) => bareWords(w).join(" ");
+  const [f, m] = [bare(fem), bare(masc)];
+  if (!how || !f || !m) return false;
+  if (f === m + how.last) return true;
+  return how.endings.some((end) => m.length > end.length && m.endsWith(end) && f === m.slice(0, -end.length) + how.before + end);
+}
+
+/**
+ * The gender a question asks for, where the word's other gender is on
+ * *another* card with the same meaning (0.927): "masculine" for حبيبي
+ * beside a card for حبيبتي, both "My dear". A learner's forms are often on
+ * cards of their own, and the question then said "More than one answer for
+ * this — not حبيبتي", which gives a riddle where a word would do.
+ *
+ * Read off what the cards say; then off the same word on the other card,
+ * where only that one says it; then off the spelling, where neither does.
+ * "" where the genders are the same or not known — two different words for
+ * one meaning, which is what "not …" is for. So are two things that only
+ * happen to differ in gender, as two words for *car* do: "feminine" there
+ * is grammar to recall and not which word is wanted.
+ */
+export function genderAmong(unit: Unit, card: unknown, others: { unit: Unit; card: unknown }[], lang: Lang): string {
+  const words = (u: Unit) => splitAlternatives(String(u.ar || "")).filter(Boolean);
+  const plain = (u: Unit) => words(u).map((w) => bareWords(w).join(" "));
+  const same = (a: Unit, b: Unit) => plain(a).some((w) => plain(b).includes(w));
+  const pairs = (fem: Unit, masc: Unit) => words(fem).some((f) => words(masc).some((m) => feminineOf(f, m, lang)));
+  const all = [{ unit, card }, ...others];
+  const genderOf = (me: { unit: Unit; card: unknown }): string => {
+    const own = traitsOf(me.unit, me.card, lang).gender;
+    if (own) return own;
+    const twin = all.find((o) => o !== me && same(o.unit, me.unit) && !!traitsOf(o.unit, o.card, lang).gender);
+    if (twin) return traitsOf(twin.unit, twin.card, lang).gender;
+    if (all.some((o) => pairs(me.unit, o.unit))) return "feminine";
+    return all.some((o) => pairs(o.unit, me.unit)) ? "masculine" : "";
+  };
+  const mine = genderOf(all[0]);
+  if (!mine) return "";
+  const thing = (c: unknown) => {
+    const human = String(((formsOf(c) as Unit[])[0] || {}).human || "");
+    return (c as Unit).category === "noun" && human !== "person" && human !== "animal";
+  };
+  const oneWord = (o: { unit: Unit; card: unknown }) =>
+    pairs(o.unit, unit) || pairs(unit, o.unit) ||
+    words(o.unit).flatMap(bareWords).some((w) => words(unit).flatMap(bareWords).includes(w)) ||
+    !(thing(card) && thing(o.card));
+  const open = all.slice(1).find((o) => {
+    const its = same(o.unit, unit) ? "" : genderOf(o);
+    return !!its && its !== mine && oneWord(o);
+  });
+  return open ? spelledGrammar({ gender: mine }, [{ gender: genderOf(open) }], lang) : "";
 }
 
 /** "Your name: you (masculine)" is said as a sentence says it: "Said to a
