@@ -4633,6 +4633,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     alsoAccepted: alsoAcceptedInAt,
     /* A card holds the plain word; see arPlainWord. */
     article: "\u0627\u0644",
+    feminine: { last: "ة", before: "ت", endings: ["ي", "ك", "كي", "ه", "ها", "نا", "كم", "كو", "كن", "هم", "هن"] },
     plainWord: arPlainWord,
     textWord: arTextWord,
     gluedWords: arGluedWords,
@@ -4947,6 +4948,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     keys: { rows: HE_KEY_ROWS, extras: HE_EXTRAS, marks: HE_MARKS, marksLabel: "◌ָ ◌ַ ◌ִ" },
     /* A card holds the plain word; see hePlainWord. */
     article: "\u05D4",
+    feminine: { last: "ה", before: "ת", endings: ["י", "ך", "ו", "נו", "כם", "כן", "ם", "ן"] },
     plainWord: hePlainWord,
     gluedWords: heGluedWords,
     check: (given, expected, settings) => checkHe(given, expected, settings),

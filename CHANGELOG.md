@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.927 — 31 December 2026
+
+**A question says which gender it wants, instead of what it does not want.**
+
+- Asked to write "My dear", where the masculine and the feminine are on two
+  cards, the line under it now says "masculine" or "feminine". It used to
+  say "More than one answer for this — not حبيبتي".
+- It works even where the teacher did not fill in the gender, when the two
+  words differ only by the feminine ending (حبيبي and حبيبتي, تعبان and
+  تعبانة).
+- "Not …" stays for two different words with one meaning, such as صح and
+  يمين for "right", where a gender would not tell them apart.
+- Writing the other gender, where it has a card of its own, is still not counted
+  as a mistake: the question is asked again.
+
 ## 0.926 — 31 December 2026
 
 **In a Vietnamese conversation, the two people swap "I" and "you".**

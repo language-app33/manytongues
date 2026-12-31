@@ -355,6 +355,7 @@ import {
   EMPTY_SIBLINGS,
   answersAlike,
   clueFor,
+  sameMeaningForms,
   leavesWordToSibling,
   onlyAboutWord,
   siblingAnswerNote,
@@ -425,7 +426,7 @@ import {
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
-import { asMeaning, cellEnglish, combosIn, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, listenerSaid, metAt, refOf, saysOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
+import { asMeaning, cellEnglish, combosIn, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, linesSayTraits, listenerSaid, metAt, refOf, saysOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
 import type { Value } from "./variables.ts";
 import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
@@ -463,7 +464,7 @@ import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
 import type { PronounAsk } from "./dropped-pronoun.ts";
 import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, saidOtherwise } from "./said-to.ts";
-import { alikeIn, gapNote, labelAmong, openBesideSaid, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
+import { alikeIn, gapNote, genderAmong, labelAmong, openBesideSaid, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
 import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
@@ -4032,6 +4033,15 @@ export function siblingsAsked(card: Item | null | undefined, unit: Form | null |
   return siblingsOf(SIBLINGS, card, unit, side, langIdOf(card, settings)).filter(
     (s) => !answersAlike(unit, s.unit, answerField) && !acceptedHere(s.unit, unit, answerField, lang, settings),
   );
+}
+
+/* Which gender of a word is wanted, where its other gender is on another of
+   the learner's cards — see genderAmong. */
+export function genderAsked(card: Item | null | undefined, unit: Form | null | undefined, spec: ExerciseSpec | null | undefined, settings: Settings): string {
+  if (!card || !unit || !spec || spec.picks || spec.promptField !== "en" || spec.answerField === "en") return "";
+  const id = langIdOf(card, settings);
+  const lang = LANGUAGES[id];
+  return lang ? genderAmong(unit, card, sameMeaningForms(SIBLINGS, card, unit, id), lang) : "";
 }
 
 /*
@@ -18177,7 +18187,17 @@ export default function ArabicTrainer() {
   });
   /* The one note with the question. Said once: a sentence's own line may
      already be it. */
-  const questionNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? (pictured ? (pictureTold ? "" : pictured) : formTagText) : "";
+  const ownNote = inGap ? (spec && spec.picks ? gapAsked : gapOpen).label : tagsAt.question ? (pictured ? (pictureTold ? "" : pictured) : formTagText) : "";
+  /* Or the word's other gender is on another card (0.927): "masculine",
+     and not "not حبيبتي". Nothing where a clue the teacher wrote, or
+     "Said to a woman", has said it. */
+  const cardGender = useMemo(
+    () => (!item || !parentItem || hasSlots(parentItem) || String((parentItem as any).clue || "").trim() ? "" : genderAsked(parentItem, item, spec, settings)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item, parentItem, spec, siblingState],
+  );
+  const genderSaid = !!cardGender && saidAt.lentQuestion && linesSayTraits(saidLines, { gender: cardGender, plural: false });
+  const questionNote = ownNote || (genderSaid || tagsAt.question ? "" : cardGender);
   /*
    * And what is left to know once it is answered, in Learn more and not
    * under the answer (0.911, the owner's 6): the form of a word whose
@@ -18196,7 +18216,7 @@ export default function ArabicTrainer() {
   })();
   /* Which card it means, where the form's own name has not said enough. */
   const siblingClue = spec && !spec.picks
-    ? clueFor(parentItem, siblings, spec.answerField || "", item, !!questionNote || (tagsAt.question && (saidTells || pictureTold)))
+    ? clueFor(parentItem, siblings, spec.answerField || "", item, !!questionNote || genderSaid || (tagsAt.question && (saidTells || pictureTold)))
     : "";
   /*
    * What a sentence's pronoun is read from: every way the space's Pronouns

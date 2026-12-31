@@ -778,6 +778,14 @@ export interface Lang {
   /** Other ways of writing a sentence that are marked right, for the
    *  teacher's lists — see alsoAcceptedInAt. */
   alsoAccepted?: (ar: string, meaning?: string | null) => string[];
+  /**
+   * How a word's feminine is written beside its masculine, where the
+   * spelling alone says it: the letter it ends in (حبيبة beside حبيب), and
+   * what that letter becomes before an ending (حبيبتي beside حبيبي). For
+   * two cards with one meaning and no gender written on them — see
+   * genderAmong in src/form-notes.ts.
+   */
+  feminine?: { last: string; before: string; endings: string[] };
   /** The article this language glues to a word, as it is written, for a line of help. */
   article?: string;
   /** The word without its article, where it is one word and begins with one; null otherwise. */
