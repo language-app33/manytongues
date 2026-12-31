@@ -200,7 +200,7 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
       <div className="at-mt3">
         <CheckList options={[{ id: "terms", title: "I'm 16 or older, and I agree to the terms." }]}
           chosen={agreed ? ["terms"] : []} onToggle={(_id, was) => setAgreed(!was)} />
-        <Help>Read the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">how your information is used</a>.</Help>
+        <Help>Read the <a className="at-linkbtn" href="/terms" target="_blank" rel="noreferrer">terms</a> and <a className="at-linkbtn" href="/privacy" target="_blank" rel="noreferrer">how your information is used</a>.</Help>
       </div>
       <Notice kind="error">{error}</Notice>
       <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || !agreed || busy}>
