@@ -36,6 +36,6 @@ up. The steps below are done once. Menu names are Brevo's, as of December
    Settings, add your own email and type the code you get. If none comes,
    Railway's log says `email not sent`, with the reason's number.
 
-**Leave `OPEN_SIGNUP` alone for now.** Setting it to `on` lets any teacher
-open a space, and the privacy page and terms have to be final first:
-no yellow blanks left, and the draft line taken off.
+**`OPEN_SIGNUP` opens the app to the public.** Setting it to `on` lets any
+teacher open a space. Try it on beta first. The live app needs all of these
+variables too, with a key of its own.

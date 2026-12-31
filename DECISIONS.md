@@ -13590,3 +13590,12 @@ Accents are marked as Vietnamese tones are, letter by letter as harakat are:
 left off is incomplete, wrong is wrong. Ñ, ä, ö and ü are the exceptions,
 because año/ano and schön/schon are different words; the cost is that a
 student with no ñ key must use the on-screen one.
+
+## The privacy page opens without a name or an address (0.938)
+
+The owner wanted to open without waiting for a finished policy. Dropping
+the page was the other way, and California's law asks many sites for one,
+so it stays, saying what is kept and giving an email address. The name, the
+mailing address and the clause on which state's law applies are left out.
+The cost: less certainty in a dispute, and no lawyer has read either page.
+`TERMS` keeps its date: nobody could agree to the draft, sign-up was off.

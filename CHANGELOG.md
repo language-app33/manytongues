@@ -8,6 +8,13 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.938 — 31 December 2026
+
+**The privacy page and terms are no longer drafts.** The blanks for a name,
+mailing address and state are gone, and people write to
+contact@manytongues.co. The line on which state's law applies is out until
+there is a state to name.
+
 ## 0.937 — 31 December 2026
 
 **French, German, Italian, Portuguese and Spanish, with basic cards.**
