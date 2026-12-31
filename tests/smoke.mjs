@@ -4883,6 +4883,30 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     click(buttonNamed(/^Leave$/));
     await sleep(300);
   }
+  /* Put back on their second level first. The walks above answer with "I
+     don't know", and two of those in a row move a card back a level (0.924):
+     whether these three had been met twice by now was a draw, and with them
+     on their first level the grid and the gap-fill are never asked. Handed
+     over as another device's newer progress, and fetched with Sync now. */
+  {
+    const again = Object.fromEntries(Object.entries(choosing()).map(([t, st]) => [t, { ...st, updated: Date.now() }]));
+    const remote = must(remoteDocs.get(realToken), "the synced document");
+    remote.data = {
+      ...remote.data,
+      items: remote.data.items.map((/** @type {any} */ i) => (PICKED_OUT.includes(i.id) ? { ...reworded(i, { s: again }), updated: Date.now() } : i)),
+    };
+    remote.etag = "e-second-level";
+    click(document.querySelector(".at-cornerbtn"));
+    await sleep(150);
+    click([...document.querySelectorAll(".at-cline .at-cact")][0] || null);
+    await sleep(300);
+    click(document.querySelector(".at-cornerbtn"));
+    w.dispatchEvent(new w.Event("focus"));
+    await sleep(1600);
+    const held = JSON.parse(localStorage.getItem("arabic-trainer:arabic-trainer-v3") || "null");
+    const onTwo = (held.items || []).filter((/** @type {any} */ i) => PICKED_OUT.includes(i.id) && ((lead(i).s || {}).match || {}).lv?.l === 2);
+    check("the cards this walk is about are on their second level", onTwo.length === PICKED_OUT.length, `${onTwo.length} of ${PICKED_OUT.length}`);
+  }
   await setPriority(PICKED_OUT, true);
   click(buttonNamed(/^Home$/));
   await sleep(300);
@@ -4987,18 +5011,23 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     } else if (document.querySelector('[data-el="answer-match"]')) {
       grid = (await playGrid()) || grid;
     } else if (document.querySelector('[data-el="answer-input"]')) {
-      /* كتاب's first level, written: what it means, read or heard (only
-         كتاب has a recording here). Answered right, for the reason the
-         tiles above are: giving up on one of these twice running shuts
-         the level the gap-fill sits on, and whether the gap-fill comes up
-         before that is the order of the queue, which is a draw. Every
-         other written question is still given up on. */
+      /* A word the walk knows, written: what it means, or the word for a
+         meaning, read or heard (only كتاب has a recording here). Answered
+         right, for the reason the tiles above are: two given up on in a row
+         move a card back a level (0.924), which shuts the grid and the
+         gap-fill, and whether they come up before that is the order of the
+         queue, which is a draw. Every other written question is still given
+         up on. */
       const shownText = ((document.querySelector('[data-el="question-prompt-text"]') || {}).textContent || "").trim();
-      const firstLevel = /Write in English/.test(asked) && shownText === "كتاب" || /Listen, then write it in English/.test(asked);
+      const known = /^Listen, then write it in English/.test(asked) ? "book"
+        : /^Listen, then write/.test(asked) ? "كتاب"
+          : /^Write in English/.test(asked) ? (FIXTURE_PAIRS.find(([ar]) => ar === shownText) || [])[1]
+            : /^Write in Arabic/.test(asked) ? (FIXTURE_PAIRS.find(([, en]) => en === shownText.toLowerCase()) || [])[0]
+              : undefined;
       const box = /** @type {any} */ (document.querySelector('[data-el="answer-input"]'));
-      if (firstLevel && box) {
+      if (known && box) {
         const setValue = must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the input's value descriptor").set;
-        must(setValue, "the input's value setter").call(box, "book");
+        must(setValue, "the input's value setter").call(box, known);
         box.dispatchEvent(new w.Event("input", { bubbles: true }));
         await sleep(40);
         click(document.querySelector('[data-el="check-button"]'));
