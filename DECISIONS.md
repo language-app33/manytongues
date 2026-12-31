@@ -13400,3 +13400,24 @@ older than whom.
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
 sentence with each name, and a scene is only filled with lines they approved.
+
+## The gender is named when the word's other gender is on another card (0.927)
+
+The form tag ("masculine") was worked out from the asked card's own forms
+only. With حبيبي and حبيبتي on two cards, neither had a form to be told
+from, so `clueFor` spoke instead: "More than one answer for this — not
+حبيبتي". The owner asked for the gender. `genderAmong`
+(`src/form-notes.ts`) reads it off the form, else off the same word on the
+other card, else off the spelling (`Lang.feminine`: ة, and ت before an
+ending), and `questionNote` shows it where the card's own forms gave no
+tag. As since 0.873, a note there silences the "not …" line.
+
+It looks at every form of the other cards with the meaning
+(`sameMeaningForms`), not at `siblingsOf`, which keeps the first form of
+each card and so missed a second one.
+
+Two nouns that are things and share no word (سيارة, أوتوموبيل) keep "not
+…": their genders differ, but that is grammar to recall and not which word
+is wanted. A teacher's own clue still comes first, and nothing is added
+where "Said to a woman" has said it. The other card's answer is still
+asked again unmarked.
