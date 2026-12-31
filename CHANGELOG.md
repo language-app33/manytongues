@@ -8,6 +8,12 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.936 — 31 December 2026
+
+**Marked blanks on the draft privacy page and terms**, for the name, mailing
+address and state of whoever runs ManyTongues. The terms now have a line on
+which law applies.
+
 ## 0.935 — 31 December 2026
 
 **A privacy page and terms, as drafts, and email through Brevo.**

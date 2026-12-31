@@ -37,4 +37,5 @@ up. The steps below are done once. Menu names are Brevo's, as of December
    Railway's log says `email not sent`, with the reason's number.
 
 **Leave `OPEN_SIGNUP` alone for now.** Setting it to `on` lets any teacher
-open a space, and the privacy page and terms have to be final first.
+open a space, and the privacy page and terms have to be final first:
+no yellow blanks left, and the draft line taken off.
