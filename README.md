@@ -2254,6 +2254,7 @@ src/
                    tests/css-usage.test.mjs
 server/
   index.js         the process: routes /api, serves dist/, nothing else
+  limits.js        what one visitor may try, and how much may be in hand
   store.js         documents on disk, with the conditional writes sync needs.
                    Flushed, and one version back kept beside each document,
                    so a host dying mid-write costs nothing

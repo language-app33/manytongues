@@ -137,6 +137,37 @@ function underLock(key, work) {
   return next;
 }
 
+/*
+ * How many files are open at once (0.931).
+ *
+ * One answer can be made of thousands of records, and each was opened the
+ * moment it was asked for: sixty students arriving together ran the process
+ * out of files, and everybody was told "500". Sixty-four at a time is as
+ * fast, since the disk answers no more than that at once anyway.
+ */
+const MAX_OPEN = 64;
+let opened = 0;
+/** @type {(() => void)[]} */
+const waiting = [];
+/**
+ * @template T
+ * @param {() => Promise<T>} work
+ * @returns {Promise<T>}
+ */
+async function inTurn(work) {
+  if (opened >= MAX_OPEN) await new Promise((go) => waiting.push(() => go(undefined)));
+  else opened += 1;
+  try {
+    return await work();
+  } finally {
+    /* The place is handed on rather than given back, so nobody arriving
+       now goes ahead of somebody who was waiting. */
+    const next = waiting.shift();
+    if (next) next();
+    else opened -= 1;
+  }
+}
+
 /** @param {string} name */
 export function getStore(name) {
   const dir = path.join(ROOT, encodeURIComponent(name));
@@ -147,7 +178,7 @@ export function getStore(name) {
   /** @param {string} key */
   async function readRaw(key) {
     try {
-      return await readFile(fileFor(dir, key), "utf8");
+      return await inTurn(() => readFile(fileFor(dir, key), "utf8"));
     } catch (err) {
       if (err && /** @type {NodeJS.ErrnoException} */ (err).code === "ENOENT") return null;
       throw err;
@@ -296,7 +327,7 @@ export function getStore(name) {
             if (etagOf(current) !== opts.onlyIfMatch) return { modified: false };
           }
         }
-        await writeRaw(key, text);
+        await inTurn(() => writeRaw(key, text));
         return { modified: true, etag: etagOf(text) };
       });
     },

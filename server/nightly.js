@@ -29,7 +29,7 @@
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import { tmpdir } from "node:os";
@@ -206,59 +206,120 @@ export async function packFolder(root, file, passphrase, now = Date.now()) {
 }
 
 /**
+ * The file's lines, unlocked and unpacked as they are read: never the whole
+ * of it at once, so a copy can be of any size (0.931). It used to be made
+ * into one string, which stops at 512 MB, and a copy larger than that was
+ * made every night and could not be put back.
+ *
+ * What it gives is not to be trusted until it has run to the end: only
+ * there is it known that the passphrase was right and the file whole.
+ * @param {string} file
+ * @param {string} passphrase
+ */
+async function* linesOf(file, passphrase) {
+  const { size } = await stat(file);
+  const headed = MAGIC.length + SALT + IV;
+  const handle = await open(file, "r");
+  const head = Buffer.alloc(headed);
+  const tag = Buffer.alloc(TAG);
+  try {
+    await handle.read(head, 0, headed, 0);
+    if (size < headed + TAG || !head.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("not a nightly copy");
+    await handle.read(tag, 0, TAG, size - TAG);
+  } finally {
+    await handle.close();
+  }
+  const decipher = createDecipheriv(
+    "aes-256-gcm", scryptSync(passphrase, head.subarray(MAGIC.length, MAGIC.length + SALT), 32), head.subarray(MAGIC.length + SALT),
+  );
+  decipher.setAuthTag(tag);
+  const gunzip = createGunzip();
+  /** @type {unknown} */
+  let failed = null;
+  const flowing = pipeline(createReadStream(file, { start: headed, end: size - TAG - 1 }), decipher, gunzip).catch((e) => {
+    failed = e;
+  });
+  /** @type {Buffer[]} */
+  let part = [];
+  try {
+    for await (const chunk of gunzip) {
+      let from = 0;
+      for (let at = chunk.indexOf(10); at >= 0; at = chunk.indexOf(10, from)) {
+        part.push(chunk.subarray(from, at));
+        yield Buffer.concat(part).toString("utf8");
+        part = [];
+        from = at + 1;
+      }
+      if (from < chunk.length) part.push(chunk.subarray(from));
+    }
+  } catch (e) {
+    failed = failed || e;
+  }
+  await flowing;
+  if (failed) throw new Error("wrong passphrase, or the file is damaged");
+  if (part.length) yield Buffer.concat(part).toString("utf8");
+}
+
+/**
  * A packed file unlocked and unpacked into `dir`, which must be empty or
  * absent. Throws on a wrong passphrase, a damaged file or one cut short,
- * and writes nothing in those cases that it has not first checked.
+ * and writes nothing in those cases: it is read twice, once to check the
+ * whole of it and once to write.
  * @param {string} file
  * @param {string} dir
  * @param {string} passphrase
  * @returns {Promise<{ files: number, bytes: number, takenAt: number }>}
  */
 export async function unpackInto(file, dir, passphrase) {
-  const whole = await readFile(file);
-  if (whole.length < MAGIC.length + SALT + IV + TAG || !whole.subarray(0, MAGIC.length).equals(MAGIC)) {
-    throw new Error("not a nightly copy");
+  const targetOf = (/** @type {string} */ p) => {
+    const target = path.resolve(dir, p);
+    if (!target.startsWith(path.resolve(dir) + path.sep)) throw new Error(`a path outside the folder: ${p}`);
+    return target;
+  };
+  let takenAt = 0;
+  let files = 0;
+  let seen = 0;
+  /** @type {any} */
+  let end = null;
+  /** @type {Error | null} */
+  let wrong = null;
+  for await (const line of linesOf(file, passphrase)) {
+    /* What is wrong inside waits until the end, where a wrong passphrase
+       is told apart from it. */
+    if (!line || wrong) continue;
+    try {
+      const row = JSON.parse(line);
+      seen += 1;
+      if (seen === 1) {
+        if (row.format !== "manytongues-nightly") throw new Error("not a nightly copy");
+        takenAt = row.takenAt;
+      } else if (row.end) end = row;
+      else {
+        if (end) throw new Error("the copy is incomplete");
+        targetOf(row.p);
+        files += 1;
+      }
+    } catch (e) {
+      wrong = /** @type {Error} */ (e);
+    }
   }
-  const salt = whole.subarray(MAGIC.length, MAGIC.length + SALT);
-  const iv = whole.subarray(MAGIC.length + SALT, MAGIC.length + SALT + IV);
-  const body = whole.subarray(MAGIC.length + SALT + IV, whole.length - TAG);
-  const decipher = createDecipheriv("aes-256-gcm", scryptSync(passphrase, salt, 32), iv);
-  decipher.setAuthTag(whole.subarray(whole.length - TAG));
-  /* The whole of it checked before anything is written: GCM says whether
-     the passphrase is right and the file whole only at the end. */
-  let plain;
-  try {
-    plain = Buffer.concat([decipher.update(body), decipher.final()]);
-  } catch (e) {
-    throw new Error("wrong passphrase, or the file is damaged");
-  }
-  const text = await new Promise((resolve, reject) => {
-    /** @type {Buffer[]} */
-    const parts = [];
-    const gunzip = createGunzip();
-    gunzip.on("data", (c) => parts.push(c));
-    gunzip.on("end", () => resolve(Buffer.concat(parts).toString("utf8")));
-    gunzip.on("error", reject);
-    gunzip.end(plain);
-  });
-  const rows = String(text).split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  const head = rows[0];
-  const end = rows[rows.length - 1];
-  if (!head || head.format !== "manytongues-nightly") throw new Error("not a nightly copy");
-  const entries = rows.slice(1, -1);
-  if (!end || !end.end || end.files !== entries.length) throw new Error("the copy is incomplete");
+  if (wrong) throw wrong;
+  if (!seen) throw new Error("not a nightly copy");
+  if (!end || end.files !== files) throw new Error("the copy is incomplete");
   const present = await readdir(dir).catch(() => []);
   if (present.length) throw new Error(`${dir} is not empty`);
   let bytes = 0;
-  for (const { p, d } of entries) {
-    const target = path.resolve(dir, p);
-    if (!target.startsWith(path.resolve(dir) + path.sep)) throw new Error(`a path outside the folder: ${p}`);
+  for await (const line of linesOf(file, passphrase)) {
+    if (!line) continue;
+    const row = JSON.parse(line);
+    if (typeof row.p !== "string") continue;
+    const target = targetOf(row.p);
     await mkdir(path.dirname(target), { recursive: true });
-    const data = Buffer.from(d, "base64");
+    const data = Buffer.from(row.d, "base64");
     bytes += data.length;
     await writeFile(target, data);
   }
-  return { files: entries.length, bytes, takenAt: head.takenAt };
+  return { files, bytes, takenAt };
 }
 
 /* ---------------- one night's copy ---------------- */

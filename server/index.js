@@ -20,6 +20,7 @@ import { dataRoot, dataRootFrom, dataRootDurable } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
+import { hand, placeOf } from "./limits.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -94,6 +95,12 @@ function readBody(req) {
     const chunks = [];
     let size = 0;
     let over = false;
+    /* What of it is counted as held (see limits.js), given back once. */
+    let held = 0;
+    const letGo = () => {
+      hand.give(held);
+      held = 0;
+    };
     req.on("data", (/** @type {Buffer} */ chunk) => {
       if (over) return;
       size += chunk.length;
@@ -110,14 +117,32 @@ function readBody(req) {
          * written on a socket that is still open.
          */
         chunks.length = 0;
+        letGo();
         req.resume();
         reject(Object.assign(new Error("too-large"), { tooLarge: true }));
         return;
       }
+      if (!hand.take(chunk.length)) {
+        over = true;
+        chunks.length = 0;
+        letGo();
+        req.resume();
+        reject(Object.assign(new Error("busy"), { busy: true }));
+        return;
+      }
+      held += chunk.length;
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    req.on("end", () => {
+      letGo();
+      resolve(Buffer.concat(chunks));
+    });
+    /* A connection dropped half way ends in neither: it is only closed. */
+    req.on("close", letGo);
+    req.on("error", (err) => {
+      letGo();
+      reject(err);
+    });
   });
 }
 
@@ -135,6 +160,9 @@ function toRequest(req, body) {
        Headers API still has to be fed one value at a time. */
     for (const one of Array.isArray(value) ? value : [value]) headers.append(name, one);
   }
+  /* Where it came from, worked out here once: set, never appended, so what a
+     visitor sends under this name is written over. */
+  headers.set("x-place", placeOf(headers.get("x-forwarded-for"), req.socket.remoteAddress));
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   return new Request(url.toString(), {
     method: req.method,
@@ -221,7 +249,7 @@ async function serveStatic(res, urlPath, method) {
 }
 
 export function createApp() {
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       const urlPath = new URL(req.url || "/", "http://localhost").pathname;
 
@@ -236,6 +264,9 @@ export function createApp() {
         } catch (err) {
           if (typeof err === "object" && err && "tooLarge" in err) {
             return asJson(res, { error: "too-large" }, 413);
+          }
+          if (typeof err === "object" && err && "busy" in err) {
+            return asJson(res, { error: "busy" }, 503);
           }
           throw err;
         }
@@ -260,6 +291,10 @@ export function createApp() {
       res.end();
     }
   });
+  /* A request that has not all arrived in two minutes is let go (Node allows
+     five). A song on a slow phone takes well under one. */
+  server.requestTimeout = 120 * 1000;
+  return server;
 }
 
 /*
@@ -353,7 +388,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   /* Before anything is served, so no request reads a language by an id the
      app no longer knows. */
   await migrateOnStart();
-  await retireOnStart();
   const server = createApp();
   closeOn(server);
   server.listen(PORT, () => {
@@ -365,6 +399,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error("nightly copy could not be scheduled; serving anyway:", err);
     }
     startReminders();
+    /* After the site answers, never before it (0.931): it looks at people's
+       material, and what grows with the site must not hold up its start. */
+    retireOnStart();
     console.log(`serving ${DIST}`);
     console.log(`storing data under ${dataRoot} (from ${dataRootFrom})`);
     /* The failure this guards against is silent: accounts are made, courses

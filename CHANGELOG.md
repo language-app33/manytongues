@@ -8,6 +8,35 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.931 — 31 December 2026
+
+**Ready for many more people, and for strangers.** The first part of getting
+the app ready to open to everyone.
+
+For everyone:
+
+- **Updating the site no longer takes it away for longer as it grows.** With
+  100 teachers and 1,000 students it would have been off for a minute at
+  every update; the check that took that long now runs after the site is
+  back.
+- **Many people opening the app at the same moment are all answered.** Sixty
+  at once used to get errors. Tried with 2,000 teachers and 20,000 students
+  stored, and 300 students arriving together.
+
+For whoever runs the site:
+
+- **A nightly copy of any size can be put back.** Past about 400 MB it was
+  made every night and could not be restored.
+- **Nothing is stored for someone without an account.** Before, anybody on
+  the internet could fill the disk.
+- **Codes and keys can't be guessed by trying them all.** After 40 different
+  wrong ones from the same place, the app asks for ten minutes' wait. Typing
+  the same wrong code again, or a class joining together, doesn't count
+  against anyone.
+- New invitation and course codes have three words instead of two, and new
+  sign-in keys end in eight characters. The ones people already have go on
+  working.
+
 ## 0.930 — 31 December 2026
 
 **Any card can be duplicated.**

@@ -11,6 +11,7 @@ import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
+import { MAX_WRONG_ADMIN, mustWait, wasWrong } from "../limits.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 /* The one list of grammatical fields a card may carry, shared with the app so
@@ -145,16 +146,21 @@ function jsonTagged(req, body) {
   });
 }
 
-/* Five words. Roughly 24 bits per word from a 30-word list is thin, so the
+/* Four words. Roughly 24 bits per word from a 30-word list is thin, so the
    words carry a numeric tail as well. */
 function makeKey() {
   const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
-  return `${pick()}-${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
+  /* Eight digits at the end since 0.931, four before: enough that trying
+     them is hopeless however many accounts there are. */
+  return `${pick()}-${pick()}-${pick()}-${pick()}-${randomBytes(4).toString("hex")}`;
 }
 
 function makeCode() {
   const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
-  return `${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
+  /* Three words since 0.931; the older codes, of two, go on working. With
+     many spaces there are many codes to hit upon, and a wrong guess is only
+     slowed down (limits.js), never impossible. */
+  return `${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
 }
 
 /* A handle is chosen once from the display name and never changes, because
@@ -744,13 +750,20 @@ async function readJson(store, key, opts = {}) {
      was written over with the one course made next. */
   if (raw === null || raw === undefined) return null;
   try {
-    return JSON.parse(raw);
+    const rec = JSON.parse(raw);
+    noteWhere(key, rec);
+    return rec;
   } catch (e) {
     throw Object.assign(new Error(`unreadable record: ${key}`), { unreadable: true });
   }
 }
 /** @type {(store: Store, key: string, value: unknown) => Promise<any>} */
-const writeJson = (store, key, value) => store.set(key, JSON.stringify(value));
+const writeJson = async (store, key, value) => {
+  const done = await store.set(key, JSON.stringify(value));
+  noteWhere(key, value);
+  await notePersonal(store, key, value);
+  return done;
+};
 
 /*
  * A record read, changed, and written back — without another request's
@@ -804,9 +817,71 @@ async function updateJson(store, key, change) {
     const next = change(current);
     if (next === null) return current;
     const done = await store.set(key, JSON.stringify(next), held ? { onlyIfMatch: held.etag } : { onlyIfNew: true });
-    if (done && done.modified) return next;
+    if (done && done.modified) {
+      noteWhere(key, next);
+      await notePersonal(store, key, next);
+      return next;
+    }
   }
   throw new Error(`could not update ${key}`);
+}
+
+/*
+ * Which spaces each person, course and deck is in (0.931), so that a
+ * request reads its own space and not the site.
+ *
+ * Every list was made by reading every course and deck there is and
+ * dropping those of other spaces. With one school that is the same thing;
+ * with a hundred, each student's phone asked for all hundred's records
+ * every minute. A record says where it belongs each time it is read or
+ * written, and that is remembered here. It only chooses what to read:
+ * `inScope` still decides what is shown, from the record itself, and one
+ * not remembered yet is read to find out.
+ *
+ * In memory, because one process serves the site and all its writes come
+ * through this file.
+ */
+/** @type {Map<string, string | string[]>} */
+const WHERE = new Map();
+/** @param {string} key @param {any} rec */
+function noteWhere(key, rec) {
+  if (!rec || typeof rec !== "object") return;
+  if (key.startsWith("user:")) WHERE.set(key, memberOf(rec).slice());
+  else if (key.startsWith("course:") || key.startsWith("deck:")) WHERE.set(key, orgOf(rec));
+}
+
+/**
+ * The ids under an index that this request could be shown: all of them
+ * outside a space.
+ * @param {Store} store
+ * @param {"users" | "courses" | "decks"} what
+ * @returns {Promise<string[]>}
+ */
+async function readIndexHere(store, what) {
+  const ids = await readIndex(store, what);
+  const at = orgScope.getStore();
+  if (!at || !at.org) return ids;
+  const spaces = at.wide && at.orgs.length ? at.orgs : [at.org];
+  const keyOf = what === "users" ? K.user : what === "courses" ? K.course : K.deck;
+  const unknown = ids.filter((id) => !WHERE.has(keyOf(id)));
+  /* One that cannot be read is left in, for its own reader to say so. */
+  if (unknown.length) await Promise.all(unknown.map((id) => readJson(store, keyOf(id)).catch(() => null)));
+  return ids.filter((id) => {
+    const w = WHERE.get(keyOf(id));
+    return w === undefined || (Array.isArray(w) ? w.some((o) => spaces.includes(o)) : spaces.includes(w));
+  });
+}
+
+/* Whoever has My space material (0.931), for retireMySpace: written down
+   as it is made, so clearing it need not look through everybody's cards. */
+const PERSONAL = "stamp:personal-owners";
+/** @param {Store} store @param {string} key @param {any} rec */
+async function notePersonal(store, key, rec) {
+  if (!rec || !rec.personal || !rec.owner || !(key.startsWith("card:") || key.startsWith("deck:"))) return;
+  await updateJson(store, PERSONAL, (/** @type {any} */ cur) => {
+    const owners = (cur && cur.owners) || [];
+    return owners.includes(rec.owner) ? null : { ...(cur || {}), owners: owners.concat([rec.owner]) };
+  });
 }
 
 /*
@@ -1131,7 +1206,7 @@ function linksOf(module, courses) {
  * @returns {Promise<Course[]>}
  */
 async function everyCourse(store) {
-  const ids = await readIndex(store, "courses");
+  const ids = await readIndexHere(store, "courses");
   return (await readManyJson(store, ids.map((id) => K.course(id)))).filter((c) => c && inScope(c));
 }
 
@@ -1347,7 +1422,7 @@ async function systemKeysOf(store, handle) {
  */
 async function dropFromRosters(store, handle) {
   let found = false;
-  for (const id of await readIndex(store, "courses")) {
+  for (const id of await readIndexHere(store, "courses")) {
     await updateJson(store, K.course(id), (/** @type {Course | null} */ c) => {
       if (!c || !inScope(c) || !(c.teachers.includes(handle) || c.students.includes(handle))) return null;
       found = true;
@@ -1501,9 +1576,10 @@ async function wipeAccount(store, handle, how = {}) {
  * @param {Store} store
  * @param {string} handle
  * @param {string} org
+ * @param {string[]} [among]  The decks to look among, where the caller knows.
  * @returns {Promise<number>} how many cards and decks went
  */
-async function clearPersonal(store, handle, org) {
+async function clearPersonal(store, handle, org, among) {
   const here = (/** @type {any} */ rec) => !org || orgOf(rec) === org;
   const listed = (await readJson(store, K.myCards(handle))) || [];
   const cards = (await readManyJson(store, listed.map((/** @type {string} */ id) => K.card(id)))).filter(
@@ -1527,8 +1603,8 @@ async function clearPersonal(store, handle, org) {
   }
   /* A deck borrowing course cards (66b) goes alone: those cards are the
      space's. */
-  const moduleIds = await readIndex(store, "decks");
-  const modules = (await readManyJson(store, moduleIds.map((id) => K.deck(id)))).filter(
+  const moduleIds = among || (await readIndex(store, "decks"));
+  const modules = (await readManyJson(store, moduleIds.map((/** @type {string} */ id) => K.deck(id)))).filter(
     (d) => d && d.owner === handle && d.personal && here(d)
   );
   for (const d of modules) await store.delete(K.deck(d.id)).catch(() => {});
@@ -1550,11 +1626,29 @@ async function clearPersonal(store, handle, org) {
  */
 export async function retireMySpace() {
   const store = getStore(STORE);
-  const handles = new Set(await readIndex(store, "users"));
-  const decks = await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)));
-  for (const d of decks) if (d && d.personal && d.owner) handles.add(d.owner);
+  const noted = await readJson(store, PERSONAL);
+  /** @type {string[]} */
+  let owners = (noted && noted.owners) || [];
+  /* Once, everybody, for what was made before it was written down. */
+  if (!noted || !noted.all) {
+    const decks = await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)));
+    owners = [...new Set([
+      ...owners, ...(await readIndex(store, "users")), ...decks.filter((d) => d && d.personal && d.owner).map((d) => d.owner),
+    ])];
+  }
+  /* The decks looked through once for everyone, not once for each. */
+  const personal = new Set();
+  if (owners.length) {
+    for (const d of await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)))) {
+      if (d && d.personal) personal.add(d.id);
+    }
+  }
   let gone = 0;
-  for (const h of handles) gone += await clearPersonal(store, h, "");
+  for (const h of owners) gone += await clearPersonal(store, h, "", [...personal]);
+  /* Whoever made something meanwhile stays on the list for next time. */
+  await updateJson(store, PERSONAL, (/** @type {any} */ cur) => ({
+    all: true, owners: ((cur && cur.owners) || []).filter((/** @type {string} */ h) => !owners.includes(h)),
+  }));
   return gone;
 }
 
@@ -2500,6 +2594,12 @@ async function handle(req) {
     const action = url.searchParams.get("action") || "";
     const store = getStore(STORE);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    /* Wrong codes and keys, counted by where they come from (0.931): see
+       limits.js. Asked before anything is looked up. */
+    const place = req.headers.get("x-place") || "";
+    const slowDown = () => json({ error: "slow-down" }, 429);
+    const TRIES = new Set(["signup", "signin", "whoami", "guest-words", "guest-take", "join-course", "join-space"]);
+    if (place && TRIES.has(action) && mustWait(place)) return slowDown();
 
     /* ================= accounts ================= */
 
@@ -2528,6 +2628,7 @@ async function handle(req) {
     if (action === "guest-words" || action === "guest-take") {
       const token = body.token;
       const link = isToken(token) ? await readJson(store, linkKey(token)) : null;
+      if (!link && place) wasWrong(place, `link:${token}`);
       if (!isOpen(link)) return json({ error: "link-closed" }, 404);
       const org = await readJson(store, K.org(link.org));
       const deck = await readJson(store, K.deck(link.deckId));
@@ -2573,6 +2674,7 @@ async function handle(req) {
       const handles = await readIndex(store, "users");
       const given = String(body.code || "").replace(/\s+/g, "").toLowerCase();
       const target = await codeTarget(store, given);
+      if (!target && given && place) wasWrong(place, `code:${given}`);
       if (!target && (given || handles.length)) return json({ error: given ? "bad-code" : "code-required" }, 403);
       const orgId = !target ? MAIN : target.kind === "org" ? target.org.id : orgOf(target.course);
       const org = await readJson(store, K.org(orgId));
@@ -2632,7 +2734,11 @@ async function handle(req) {
       await ensureMain(store);
       await repairAdminMemberships(store);
       const found = await currentUser(req, store);
-      if (!found) return json({ error: "bad-key" }, 401);
+      if (!found) {
+        const tried = req.headers.get("x-key");
+        if (tried && place) wasWrong(place, `key:${tried}`);
+        return json({ error: "bad-key" }, 401);
+      }
       /* Suspended across the whole app by the super admin (0.578). */
       if (!found.admin && found.suspendedApp) return json({ error: "suspended-app" }, 403);
       /* No sign-in link for whoever runs a space or is the App admin
@@ -2654,6 +2760,7 @@ async function handle(req) {
       const code = String(url.searchParams.get("code") || "").replace(/\s+/g, "").toLowerCase();
       if (!me.admin && !active.length && code) {
         const joined = await joinByCode(store, me, code);
+        if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${code}`);
         if (joined.ok) {
           me = (await readJson(store, K.user(me.handle))) || me;
           ({ orgDocs, active } = await standingOf(store, me));
@@ -2712,7 +2819,12 @@ async function handle(req) {
     }
 
     const me = await currentUser(req, store);
-    if (!me) return json({ error: "bad-key" }, 401);
+    if (!me) {
+      /* A key tried here rather than at sign-in is a key tried. */
+      const tried = req.headers.get("x-key");
+      if (tried && place) wasWrong(place, `key:${tried}`);
+      return place && mustWait(place) ? slowDown() : json({ error: "bad-key" }, 401);
+    }
     if (!me.admin && me.suspendedApp) return json({ error: "suspended-app" }, 403);
     const mine = me.handle;
     const iAmAdmin = !!me.admin;
@@ -3050,7 +3162,9 @@ async function handle(req) {
 
     /* One-time promotion, so the first admin can exist at all. */
     if (action === "claim-admin") {
+      if (mustWait("admin-key", MAX_WRONG_ADMIN)) return slowDown();
       if (!process.env.ADMIN_KEY || String(body.adminKey || "") !== process.env.ADMIN_KEY) {
+        wasWrong("admin-key", String(body.adminKey || ""));
         return json({ error: "not-allowed" }, 401);
       }
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur ? { ...cur, admin: true } : null));
@@ -3445,7 +3559,7 @@ async function handle(req) {
      */
     async function spaceWordSets() {
       const courses = (await everyCourse(store)).filter((c) => orgOf(c) === acting);
-      const decks = here(await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id))))
+      const decks = here(await readManyJson(store, (await readIndexHere(store, "decks")).map((id) => K.deck(id))))
         .filter((d) => d && orgOf(d) === acting && !d.personal);
       const people = [...new Set(courses.flatMap((c) => c.teachers || []).concat(decks.map((d) => d.owner)))].filter(Boolean);
       /** @type {{ owner: string, lang: string, cards: any[] }[]} */
@@ -3709,8 +3823,8 @@ async function handle(req) {
       await liftTags(mine);
       /** @type {string[]} */
       const ids = (await readJson(store, K.myCards(mine))) || [];
-      const moduleIds = await readIndex(store, "decks");
-      const courseIds = await readIndex(store, "courses");
+      const moduleIds = await readIndexHere(store, "decks");
+      const courseIds = await readIndexHere(store, "courses");
       const [cardRows, moduleRows, courseRows] = await Promise.all([
         readManyJson(store, ids.map((id) => K.card(id))).then(here),
         readManyJson(store, moduleIds.map((id) => K.deck(id))).then(here),
@@ -5331,7 +5445,7 @@ async function handle(req) {
     }
 
     if (action === "my-decks") {
-      const ids = await readIndex(store, "decks");
+      const ids = await readIndexHere(store, "decks");
       const rows = here(await readManyJson(store, ids.map((id) => K.deck(id)))).filter(Boolean);
 
       /* Mine, plus every deck in a course I teach — those are mine to work on
@@ -5949,11 +6063,12 @@ async function handle(req) {
          spaces on its way from one screen to another. */
       const given = String(body.code || "").replace(/\s+/g, "").toLowerCase();
       const joined = await joinByCode(store, me, given);
+      if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${given}`);
       return json(joined.body, joined.status);
     }
 
     if (action === "my-courses") {
-      const ids = await readIndex(store, "courses");
+      const ids = await readIndexHere(store, "courses");
       const out = (await readManyJson(store, ids.map((id) => K.course(id))))
         .filter((c) => c && inScope(c) && (trying || inCourse(c, mine)))
         .map((c) => {
@@ -6506,7 +6621,7 @@ async function handle(req) {
     if (action === "my-material") {
       const known = String(url.searchParams.get("version") || "");
       /** @type {string[]} */
-      const courseIds = (await readJson(store, K.index("courses"), EVENTUAL)) || [];
+      const courseIds = await readIndexHere(store, "courses");
       const allCourses = (
         await readManyJson(store, courseIds.map((id) => K.course(id)), EVENTUAL)
       ).filter((c) => c && inScope(c));
@@ -7064,7 +7179,7 @@ async function handle(req) {
       const own = (await readJson(store, K.myCards(mine))) || [];
       const courses = await everyCourse(store);
       const teaching = new Set(courses.filter((c) => isTeacher(c, mine)).flatMap((c) => c.decks || []));
-      const moduleRows = (await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id))))
+      const moduleRows = (await readManyJson(store, (await readIndexHere(store, "decks")).map((id) => K.deck(id))))
         .filter((d) => d && inScope(d));
       /* An administrator may take anything, as a backup would. */
       const admin = iManage;
@@ -7339,9 +7454,9 @@ async function handle(req) {
       if (!iAmAdmin && !(iRunThis && SPACE_ADMIN_MAY.has(action))) return json({ error: "admin-only" }, 403);
 
       if (action === "admin-overview") {
-        const userIds = await readIndex(store, "users");
-        const courseIds = await readIndex(store, "courses");
-        const moduleIds = await readIndex(store, "decks");
+        const userIds = await readIndexHere(store, "users");
+        const courseIds = await readIndexHere(store, "courses");
+        const moduleIds = await readIndexHere(store, "decks");
         const flagIds = await readIndex(store, "flags");
 
         const [courseRows, userRows, moduleRows, flagRows] = await Promise.all([

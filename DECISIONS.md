@@ -13457,3 +13457,39 @@ The copy goes into the original's modules, unlike another meaning, and is
 only a filled-in new card until it is saved. It can be saved untouched; the
 note about a card that looks like it is not shown for the original, since
 the teacher has just asked for the likeness.
+
+## Open to strangers: what is read, stored and tried (0.931)
+
+From the launch review of 31 December 2026 (the owner's 1a and 2a: fix the
+whole list before opening, and keep the file store rather than move to a
+database). It was measured first, on made-up sites.
+
+**A request reads its own space.** Every list read every course and deck on
+the site and dropped other spaces' ones. `readIndexHere` chooses by a map of
+record to space kept in memory (`WHERE`), filled as records are read and
+written. It narrows what is read and never decides what is shown: `inScope`
+still does, from the record. It rests on one process serving the site, as
+the store's locks already do. A cache of the records themselves was not
+added: it would have to be right about every write, and reading twenty small
+files is not what was slow.
+
+**My space is cleared after the site answers**, and only for whoever is
+written down as having some (`stamp:personal-owners`). It went through every
+deck once per account, before listening: 16 seconds at 550 accounts, 60 at
+1,100. A restore writes through `writeJson` and so is written down too.
+
+**Different wrong answers are counted, not requests** (`server/limits.js`).
+A class shares one address and a phone with a replaced key repeats it for
+days; neither is guessing. The right code is refused too while waiting, or
+the refusal would say which guess was right. The address is the first in
+`x-forwarded-for`, which Railway's edge writes; its `X-Real-IP` was said by
+their staff to be wrong behind the CDN.
+
+**The sync door asks the courses store whether the token is an account's.**
+This ends what `sync.js` still said of itself, that there are no accounts.
+Reading and deleting are left open, since a token nobody has finds nothing.
+
+**The nightly copy is read twice when put back**, once to check the whole of
+it and once to write, instead of being held in memory. It is still sent in
+one piece, which S3 takes up to 5 GB: sending in parts is wanted before the
+stored material reaches that.
