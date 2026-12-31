@@ -4,8 +4,9 @@
  * address. None of it shows on a site that cannot send email.
  */
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import * as API from "./courses-api.ts";
-import { Button, Field, Help, LanguageRadio, Lede, Notice } from "./shared.tsx";
+import { Button, CheckList, Field, Help, LanguageRadio, Lede, Notice } from "./shared.tsx";
 import { DEFAULT_LANGUAGE, LANGUAGES } from "./languages.ts";
 import type { LangId, User } from "./types.ts";
 
@@ -278,4 +279,42 @@ export function OwnEmail({ me, confirm = false }: { me: User; confirm?: boolean 
       {inner}
     </Field>
   );
+}
+
+/* Said already in this sitting: the account kept on the device learns it at
+   the next launch. */
+const agreedIn = new Set<string>();
+
+/**
+ * What a teacher who opened a space does before inviting anyone (5a, 10a):
+ * confirms their email, and says they have permission for students under
+ * 16. Wrapped around every link and code that lets somebody in; anywhere
+ * else it shows what it holds and nothing of its own.
+ */
+export function BeforeInviting({ children }: { children: ReactNode }) {
+  const me = API.loadAccount();
+  const here = API.currentOrg();
+  const space = me && ((me.orgs || []).find((o) => o.id === here) || (typeof me.org === "object" && me.org.id === here ? me.org : null)) as API.OrgCard | null;
+  const [, setAgreed] = useState(false);
+  const { busy, error, go } = useGo();
+  if (me && space && space.unconfirmed) {
+    return me.byEmail && !me.emailOk
+      ? <OwnEmail me={me} confirm />
+      : <Help>Whoever opened this space has to confirm their email before students can join.</Help>;
+  }
+  if (space && space.askAges && !agreedIn.has(here)) {
+    return (
+      <>
+        <CheckList
+          options={[{ id: "ages", title: "If any of my students are under 16, I have their parents' or school's permission.", disabled: busy }]}
+          onToggle={() => void go(async () => {
+            await API.agesAgreed();
+            agreedIn.add(here);
+            setAgreed(true);
+          })} />
+        <Notice kind="error">{error}</Notice>
+      </>
+    );
+  }
+  return <>{children}</>;
 }

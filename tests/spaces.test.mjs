@@ -320,10 +320,13 @@ const PLACED = {
     "module-share",
     /* 0.932: how full a space is, tried in tests/storage.test.mjs. */
     "space-storage",
+    /* 0.933, 0.934: email, opening a space, and what goes with it, tried in tests/email.test.mjs. */
+    "doors", "email-code", "email-signin", "signup-space", "ages-agreed", "admin-counts",
     /* 0.914: recording through a link, tried in tests/recording-links.test.mjs. */
     "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],
   own: [
+    "email-set", "email-confirm", "email-remove",
     "reminder", "reminder-save", "reminder-move", "reminder-drop",
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",
     "my-systems", "save-system", "sign-system", "delete-system",

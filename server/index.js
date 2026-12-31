@@ -205,6 +205,9 @@ const asJson = (res, body, status) => {
   res.end(text);
 };
 
+/** Pages that are not the app: public/help.html is at /help. */
+const PAGES = new Set(["/help"]);
+
 /**
  * @param {ServerResponse} res
  * @param {string} urlPath
@@ -214,11 +217,13 @@ async function serveStatic(res, urlPath, method) {
   /* Resolve first, then check the result is still inside dist: that catches
      traversal however it was spelled, including encoded forms. */
   const decoded = decodeURIComponent(urlPath);
-  const target = path.resolve(DIST, `.${decoded}`);
-  const inside = target === DIST || target.startsWith(DIST + path.sep);
+  const asked = path.resolve(DIST, `.${decoded}`);
+  const inside = asked === DIST || asked.startsWith(DIST + path.sep);
 
   let file = null;
   if (inside) {
+    /* The pages outside the app are asked for without their ending (0.934). */
+    const target = PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
     const found = await stat(target).catch(() => null);
     if (found && found.isDirectory()) {
       const index = path.join(target, "index.html");

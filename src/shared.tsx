@@ -1777,7 +1777,7 @@ export function flagTitle(kind: string) {
  * Both take the person's own words: the option alone says nothing anybody
  * could act on.
  */
-export type FeedbackKind = "broken" | "idea";
+export type FeedbackKind = "broken" | "idea" | "content";
 export const FEEDBACK_KINDS: { key: FeedbackKind; title: string; what: string; asks: true }[] = [
   {
     key: "broken",
@@ -1789,6 +1789,12 @@ export const FEEDBACK_KINDS: { key: FeedbackKind; title: string; what: string; a
     key: "idea",
     title: "I have an idea of something to improve",
     what: "Something new the app could do, or a way to make it easier to use.",
+    asks: true,
+  },
+  {
+    key: "content",
+    title: "Something here shouldn't be in the app",
+    what: "Offensive or unsafe material, or somebody's work used without permission. It goes to whoever runs ManyTongues, not to your teacher.",
     asks: true,
   },
 ];

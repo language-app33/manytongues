@@ -158,6 +158,39 @@ test("a student adds an email, nobody else sees it, and it goes with the account
   assert.match(post[post.length - 1].text, /no account/);
 });
 
+test("a content report reaches the App admin, with somewhere to answer", async () => {
+  process.env.ALERT_TO = "owner@example.com";
+  const s = (await open("Nour", "nour@example.com")).json;
+  const say = () => call("send-feedback", s.key, { kind: "content", note: "This picture is mine." });
+  await say();
+  assert.deepEqual(post.slice(1).map((m) => m.to), ["owner@example.com"]);
+  assert.ok(!post[1].text.includes("mine"));
+  const read = async () => (await call("admin-all-reports", boss.key)).json.feedback.find((/** @type {any} */ f) => f.kind === "content");
+  assert.equal((await read()).email, undefined, "an address nobody confirmed was given out");
+  assert.equal((await call("email-confirm", s.key, { email: "nour@example.com", ticket: s.ticket, code: String(post[0].text).match(/\d{6}/)?.[0] })).status, 200);
+  assert.equal((await read()).email, "nour@example.com");
+});
+
+test("the under-16 promise is asked once, and only of a space its teacher opened", async () => {
+  const s = (await open("Hala", "hala@example.com")).json;
+  const org = async (/** @type {string} */ key) => (await call("whoami", key)).json.user.org;
+  assert.equal((await org(s.key)).askAges, true);
+  assert.equal((await call("ages-agreed", s.key, {})).status, 200);
+  assert.equal((await org(s.key)).askAges, undefined);
+  assert.equal((await org(boss.key)).askAges, undefined);
+});
+
+test("people are counted by the day, and only the App admin reads it", async () => {
+  const today = async () => Object.values((await call("admin-counts", boss.key)).json.counts)[0];
+  const before = await today();
+  const s = (await open("Rami", "rami@example.com")).json;
+  await call("practiced", s.key, {});
+  await call("practiced", s.key, {});
+  const now = await today();
+  assert.deepEqual([now.accounts - before.accounts, now.spaces - before.spaces, (now.practised || 0) - (before.practised || 0)], [1, 1, 1]);
+  assert.equal((await call("admin-counts", s.key)).status, 403);
+});
+
 test("twenty new spaces a day, and an address already taken gets another", async () => {
   await getStore("arabic-courses").set("newspaces", JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: 19 }));
   const s = await open("Sara Haddad", "sara2@example.com");

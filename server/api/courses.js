@@ -12,6 +12,7 @@ import {
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
 import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
+import { noteContentReport } from "../alerts.js";
 import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -605,7 +606,8 @@ const K = {
  * would fill the admin screen with whatever anyone posted.
  */
 const FLAG_KINDS = ["strict", "data", "easy", "other"];
-const FEEDBACK_KINDS = ["broken", "idea"];
+/* "content" (0.934): something in the app that should not be there. */
+const FEEDBACK_KINDS = ["broken", "idea", "content"];
 const FLAG_NOTE_MAX = 500;
 
 /*
@@ -2051,7 +2053,28 @@ const orgCard = (org) => ({
   /* The optional columns its teachers switched on, by language (0.851):
      Arabic's feminine plurals. See set-space-columns. */
   columns: spaceColumnsOf(org),
+  /* What a teacher who opened a space does before inviting anyone (0.933,
+     0.934; 5a, 10a): confirm their email, and say they have permission for
+     students under 16. Absent where there is nothing to do. */
+  ...(org.unconfirmed ? { unconfirmed: true } : {}),
+  ...(org.selfMade && !org.ages ? { askAges: true } : {}),
 });
+
+/**
+ * How many a day (0.934; 15a): accounts made, spaces opened, people who
+ * practised. Numbers and nothing else: not who, nor from where.
+ * @param {Store} store @param {"accounts" | "spaces" | "practised"} what
+ */
+async function countOne(store, what) {
+  const day = new Date().toISOString().slice(0, 10);
+  await updateJson(store, "counts", (/** @type {any} */ cur) => {
+    const next = { ...(cur || {}) };
+    const at = next[day] || {};
+    next[day] = { ...at, [what]: (at[what] || 0) + 1 };
+    for (const old of Object.keys(next).sort().slice(0, -400)) delete next[old];
+    return next;
+  }).catch(() => {});
+}
 
 /* The columns a space may switch on, by language (0.851). */
 const SPACE_COLUMNS = { "ar-PS": ["you-pl-f", "they-f"] };
@@ -2123,7 +2146,7 @@ function ensureMain(store) {
  * starting with a letter; never a name the app itself answers to.
  */
 const RESERVED_SLUGS = new Set([
-  "api", "assets", "main", "admin", "new", "join", "www", "app", "static", "index",
+  "api", "assets", "help", "privacy", "terms", "about", "main", "admin", "new", "join", "www", "app", "static", "index",
   "favicon", "logo", "apple-touch-icon", "icon-192", "icon-512", "icon-512-maskable",
   "icon-beta-180", "icon-beta-192", "icon-beta-512", "icon-beta-512-maskable",
   "manifest", "manifest.webmanifest", "sw", "registersw", "workbox",
@@ -2942,6 +2965,8 @@ async function handle(req) {
         await writeJson(store, K.code(course.teacherCode), course.id);
         await indexAdd(store, "courses", course.id);
       }
+      await countOne(store, "accounts");
+      await countOne(store, "spaces");
       /* The account is made whether or not the email goes: it can be sent
          again from inside. */
       const sent = await sendCode(store, email, `own:${handle}`, place);
@@ -2987,6 +3012,7 @@ async function handle(req) {
       await writeJson(store, K.user(handle), { ...user, keyHash: sha(key) });
       await writeJson(store, K.keyOf(sha(key)), handle);
       await updateJson(store, K.index("users"), (/** @type {any} */ cur) => (cur || []).concat([handle]));
+      await countOne(store, "accounts");
       /* A course code puts them on the course, as the code says. */
       if (target && target.kind === "course") {
         const as = target.asTeacher ? "teachers" : "students";
@@ -3224,6 +3250,8 @@ async function handle(req) {
     if (action === "practiced") {
       const said = Array.isArray(body.orgs) ? body.orgs.map(String) : null;
       const where = said ? said.filter((/** @type {string} */ o) => memberOf(me).includes(o)) : [acting];
+      const day = (/** @type {number} */ t) => new Date(t).toISOString().slice(0, 10);
+      if (day(Number(/** @type {any} */ (me).lastLearned) || 0) !== day(Date.now())) await countOne(store, "practised");
       await touch(store, me, "lastLearned", where);
       return json({ ok: true });
     }
@@ -3479,6 +3507,7 @@ async function handle(req) {
         await store.delete(K.feedback(id)).catch(() => {});
         await forgetShots(store, id);
       }
+      if (kind === "content") void noteContentReport();
       return json({ ok: true, id: item.id });
     }
 
@@ -6674,6 +6703,13 @@ async function handle(req) {
      * the space gets that column. Unticking hides it; nothing written is
      * deleted. Arabic only, and only the columns it declares.
      */
+    /* Said once for the space, by one of its teachers (0.934; 10a). */
+    if (action === "ages-agreed") {
+      if (!iManage && !(await teachesHere())) return json({ error: "not-teaching" }, 403);
+      await updateJson(store, K.org(acting), (/** @type {any} */ o) => (o && !o.ages ? { ...o, ages: { at: Date.now(), by: mine } } : null));
+      return json({ ok: true });
+    }
+
     if (action === "set-space-columns") {
       if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
       const lang = String(body.lang || "");
@@ -7966,6 +8002,10 @@ async function handle(req) {
       /* Whether the copy off the server is being made, and when it last
          worked (0.774). Only the names of settings that are missing, never
          their values. */
+      if (action === "admin-counts") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        return json({ ok: true, counts: (await readJson(store, "counts")) || {} });
+      }
       if (action === "admin-nightly-status") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         return json({ ok: true, nightly: await readNightlyStatus(dataRoot) });
@@ -8817,8 +8857,12 @@ async function handle(req) {
           .filter(Boolean)
           .map((f) => ({ ...f, org: orgOf(f) }));
         /* And feedback about the app (0.552), which is only ever read here. */
-        const feedback = (await readManyJson(store, (await readIndex(store, "feedback")).map((x) => K.feedback(x))))
+        const said = (await readManyJson(store, (await readIndex(store, "feedback")).map((x) => K.feedback(x))))
           .filter(Boolean);
+        /* Where to answer them (0.934; 12a), as their account has it now:
+           never written on the feedback, so it goes when they take it off. */
+        const by = await readManyJson(store, said.map((f) => K.user(f.handle)));
+        const feedback = said.map((f, i) => (by[i] && by[i].emailOk ? { ...f, email: by[i].email } : f));
         return json({ ok: true, orgs, flags, feedback });
       }
 
@@ -9058,6 +9102,7 @@ async function handle(req) {
         await writeJson(store, K.user(handle), { ...user, keyHash: sha(key) });
         await writeJson(store, K.keyOf(sha(key)), handle);
         await indexAdd(store, "users", handle);
+        await countOne(store, "accounts");
 
         /* Putting them straight into a course, so inviting a teacher is one
            action rather than three.

@@ -20,7 +20,7 @@ import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
-import { EmailSignIn, OwnEmail, TeacherSignUp, useDoors } from "./email-screens.tsx";
+import { BeforeInviting, EmailSignIn, TeacherSignUp, useDoors } from "./email-screens.tsx";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
@@ -572,7 +572,7 @@ export function Onboarding({ onDone, place = {} }: {
             </form>
             <Help className="at-mt3">
               Lost your key? Ask your space's admin for a new one. Everyone else:
-              contact@manytongues.co
+              contact@manytongues.co. <a href="/help">Help</a>
             </Help>
             <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
               Back
@@ -2857,7 +2857,7 @@ function CourseSettings({
             {/* Both codes first (the owner's 4a): Teaching's People tab
                 starts with the student code; the teacher code is the
                 administrator's to hand out. */}
-            <div className="at-formblock">
+            <div className="at-formblock"><BeforeInviting>
               <CodeBox
                 label="Student code"
                 code={c.code}
@@ -2872,7 +2872,7 @@ function CourseSettings({
                 onNew={() => onNewCode("teacher")}
                 hint="Send this privately. It lets someone add and change the material."
               />
-            </div>
+            </BeforeInviting></div>
             <div className="at-formblock">
               <div className="at-formhead">
                 <span className="at-formnum">Who is in it</span>
@@ -3048,6 +3048,25 @@ function scriptStyle(languages: Record<LangId, Lang>, langId?: LangId) {
  * it is the copy that survives the server being lost. Says when the last
  * one was made, and a failure since then in the warning colour.
  */
+/** How many joined, opened a space and practised, day by day (0.934; 15a). */
+function DailyCounts() {
+  const [counts, setCounts] = useState<Awaited<ReturnType<typeof API.dailyCounts>>["counts"] | null>(null);
+  useEffect(() => {
+    let live = true;
+    API.dailyCounts().then((r) => live && setCounts(r.counts || {}), () => {});
+    return () => { live = false; };
+  }, []);
+  if (!counts) return null;
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  const total = (what: "accounts" | "spaces" | "practised", n: number) => days.slice(0, n).reduce((t, d) => t + ((counts[d] || {})[what] || 0), 0);
+  return (
+    <Section head title="How many people" lede="Numbers only: nobody's name is counted.">
+      <p>Today: {plural(total("accounts", 1), "new account")}, {plural(total("spaces", 1), "new space")}, {total("practised", 1)} practised.</p>
+      <p>Last 14 days: {plural(total("accounts", 14), "new account")}, {plural(total("spaces", 14), "new space")}, {Math.round(total("practised", 14) / 14)} practising on an average day.</p>
+    </Section>
+  );
+}
+
 function NightlyLine() {
   const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -3581,13 +3600,13 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             <div className="at-ruled">
               {data && data.invite ? (
                 <Section head title="Invite people">
-                {account.byEmail && !account.emailOk ? <OwnEmail me={account} confirm /> : <InviteLink invite={data.invite} busy={busy}
+                <BeforeInviting><InviteLink invite={data.invite} busy={busy}
                   onReplace={() => setConfirm({
                     title: "Replace the invitation link?",
                     confirmLabel: "Replace the link",
                     body: <p>The old link will stop working. Anyone who already joined stays.</p>,
                     action: () => API.newInvite(),
-                  })} />}
+                  })} /></BeforeInviting>
                 </Section>
               ) : null}
               <Section head title="This space's people">
@@ -4158,6 +4177,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
           {superMode && tab === "app" && account.admin && (
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
+            <DailyCounts />
             <Section head title="Backup">
               <NightlyLine />
               <Help>
@@ -8587,6 +8607,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
   return (
     <Screen title="Invite your class" onBack={onClose} backLabel="Back" className="at-invite">
       <div data-el="invite-class">
+        <BeforeInviting>
         <Help>Send this to your class. Opening it joins the course.</Help>
         <div className="at-codebox long">
           <b data-el="invite-link">{link}</b>
@@ -8600,6 +8621,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
           <IconButton icon="copy" label="Copy the student code" className="at-invitecopy" disabled={!code}
             onClick={() => void copy(code, "Student code copied").then((ok) => { if (ok && onInvited) onInvited(); })} />
         </p>
+        </BeforeInviting>
         <div className="at-invitejoined" data-el="invite-joined">
           {students.length ? (
             <>
@@ -16371,6 +16393,12 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                     meta={`Submitted by ${f.handleName || f.handle} · ${nameOf(f.org)} · ${dateTime(f.at)}${f.screen ? ` · on ${f.screen}` : ""}`}
                     actions={
                       <>
+                        {f.email ? (
+                          <a className="at-linkbtn" onClick={(e) => e.stopPropagation()}
+                            href={`mailto:${f.email}?subject=${encodeURIComponent("Your ManyTongues feedback")}&body=${encodeURIComponent(`\n\nYou wrote:\n${f.note || ""}`)}`}>
+                            Reply
+                          </a>
+                        ) : null}
                         <IconButton
                           icon="copy"
                           label="Copy this message"

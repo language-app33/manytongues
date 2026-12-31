@@ -13538,3 +13538,21 @@ does say an address is taken, since the person has to be sent to sign in.
 A teacher who signs up is in at once and their space is closed to everyone
 else until they confirm (5a). It has no key to save, so its account page
 shows none.
+
+## Counting, under-16s and reports (0.934)
+
+**Counts are three numbers a day in one record** (15a): nothing says who, so
+there is nothing to ask consent for and nothing to delete with an account.
+Somebody is counted as practising once a day, by the day their last practice
+was stamped. Kept 400 days.
+
+**The under-16 box is asked around every link and code** (10a), by
+BeforeInviting, and only in a space its teacher opened. It is a promise by
+the teacher and not a lock: the server does not refuse a student for it,
+since the student could do nothing about it. The email is a lock.
+
+**A report about content is feedback, not a card report**, because a card
+report goes to the teacher who made the card (8a).
+
+**Someone's email is never written on their feedback**, only looked up when
+the App admin reads it, so taking it off the account takes it from there.

@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.934 — 31 December 2026
+
+**Ready for people nobody has met: reporting, under-16s, help and numbers.**
+
+- **You → Share feedback has a third choice: "Something here shouldn't be in
+  the app".** For offensive or unsafe material, or somebody's work used
+  without permission. It goes to the App admin, not to the teacher.
+- **A help page, at /help**, linked from where a sign-in key is typed. It
+  opens without an account.
+
+For teachers who open their own space:
+
+- **Before the first invitation, a box to tick:** "If any of my students are
+  under 16, I have their parents' or school's permission." Once for the
+  space. Spaces the App admin made are not asked.
+
+For the App admin:
+
+- **Reply** on a piece of feedback, when whoever sent it has added their
+  email. It opens your own email app.
+- **Super admin → App shows how many people joined, opened a space and
+  practised**, today and over 14 days. Numbers only: no names, no cookies.
+
 ## 0.933 — 31 December 2026
 
 **Signing in by email, and teachers opening a space of their own.** None of

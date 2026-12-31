@@ -81,3 +81,16 @@ export async function noteStart(root) {
 }
 /** Stopping because it was asked to. @param {string} root */
 export const noteStop = (root) => rm(path.join(root, ".running"), { force: true }).catch(() => {});
+
+let lastContent = 0;
+/** Somebody reported something that should not be here (0.934; 8a): said at once, as it may need to come down. */
+export async function noteContentReport(now = Date.now()) {
+  const to = addressOf(process.env.ALERT_TO);
+  if (!to || !mailReady() || now - lastContent < HOUR) return;
+  lastContent = now;
+  await sendMail({
+    to,
+    subject: "Something in ManyTongues was reported",
+    text: "Somebody reported something in the app that they say shouldn't be there. It is in Super admin, under Reports, in Feedback.\n",
+  }).catch((err) => console.error("alert not sent:", err.message));
+}

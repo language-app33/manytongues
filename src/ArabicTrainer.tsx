@@ -13417,7 +13417,7 @@ function FeedbackScreen({ onClose, onSend }: {
       onNote={setNote}
       needsNote
       ready={ready}
-      placeholder={picked === "idea" ? "It would help if…" : "When I tap…, nothing happens"}
+      placeholder={picked === "idea" ? "It would help if…" : picked === "content" ? "Which card, picture or person, and what is wrong" : "When I tap…, nothing happens"}
       shots={shots}
       onShots={setShots}
       onClose={onClose}

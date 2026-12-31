@@ -2224,7 +2224,9 @@ export type WireDoc = Partial<Doc>;
 /** Something a person said about the app itself, from the You menu. */
 export interface Feedback {
   id: string;
-  kind: "broken" | "idea";
+  kind: "broken" | "idea" | "content";
+  /** Where to answer, when their account has a confirmed email (0.934). */
+  email?: string;
   note: string;
   handle: string;
   handleName: string;

@@ -43,6 +43,10 @@ export interface OrgCard {
   improve?: boolean;
   /** Whether this account runs it (0.610). Only on whoami's list of yours. */
   runs?: boolean;
+  /** Opened by its teacher, whose email isn't confirmed yet (0.933). */
+  unconfirmed?: boolean;
+  /** Nobody has said yet that students under 16 have permission (0.934). */
+  askAges?: boolean;
   /** The optional columns its teachers switched on, by language (0.851):
       Arabic's feminine plurals. Absent from an older server: none. */
   columns?: Record<string, string[]>;
@@ -313,6 +317,9 @@ export const signUpSpace = (given: { displayName: string; email: string; languag
 export const setEmail = (email: string, key?: string): Promise<{ ticket: string }> => call("email-set", { body: { email }, key });
 export const confirmEmail = (email: string, ticket: string, code: string, key?: string) =>
   call("email-confirm", { body: { email, ticket, code }, key });
+/* Permission for students under 16, said once for a space (0.934). */
+export const agesAgreed = () => call("ages-agreed", { body: {} });
+export const dailyCounts = (): Promise<{ counts: Record<string, { accounts?: number; spaces?: number; practised?: number }> }> => call("admin-counts");
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address
