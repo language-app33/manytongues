@@ -15195,7 +15195,7 @@ export default function ArabicTrainer() {
       ]);
     }
     return unsentCount() === 0;
-   
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runSync, writeNow]);
   /* The device emptied for whoever comes next: no practice, no sync key,
      no sync owed, and no memory of which material it last received, which
