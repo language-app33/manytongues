@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.937 — 31 December 2026
+
+**French, German, Italian, Portuguese and Spanish, with basic cards.**
+
+- **A course or a module can be in any of the five.** A teacher writes words,
+  phrases and plain sentences with their meaning, and adds recordings,
+  pictures, a description and a pronunciation note as in every language.
+  Students read, listen to, write and say them.
+- **What they don't have yet:** verb tables, numbers, pronouns, grammar,
+  conversations and sentences with blanks. Where the language is chosen, and
+  on the card, a line says so. The module's Quality tab is left out.
+- **Accents.** One left off is forgiven and shown; one typed wrong is wrong.
+  Ñ in Spanish and ä, ö, ü in German are letters of their own and are not
+  forgiven, though ae, oe, ue and ss are accepted in German. Capitals,
+  apostrophes and hyphens are not marked.
+- On-screen keys carry each language's accented letters.
+
 ## 0.936 — 31 December 2026
 
 **Marked blanks on the draft privacy page and terms**, for the name, mailing

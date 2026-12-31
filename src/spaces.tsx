@@ -9540,8 +9540,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     [cards, lendable, langOfModule, sentenceParts, lentById, readingOfModule],
   );
   const qualities: Map<string, Quality> = useMemo(
-    () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
-    [tab, modules, qualityOf],
+    () => (tab === "decks" ? new Map(modules.filter((d) => !(langOfModule(d) || ({} as Lang)).basicOnly).map((d) => [d.id, qualityOf(d)])) : new Map()),
+    [tab, modules, qualityOf, langOfModule],
   );
   /* The score each tile shows, and the list can be ordered by (0.874). */
   const scores: Map<string, number | null> = useMemo(
@@ -12959,7 +12959,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
-        onSaveText={saveText}
+        /* A text is an advanced card, which a language with basic cards
+           only has none of (0.937). */
+        onSaveText={lang.basicOnly ? undefined : saveText}
         meaningsOptional={noEnglish}
       />
     );
@@ -13265,7 +13267,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     /* And from its first word since 0.857 (the owner's 7a on Improve), so
        that Improve, behind a hold on this tab, is there when a module needs
        it most. The number itself still waits for a sentence or a recording. */
-    const hasQuality = !!openQuality && openQuality.score !== null;
+    /* Never where cards are basic only (0.937): most of what it suggests
+       is written on an advanced card. */
+    const hasQuality = !!openQuality && openQuality.score !== null && !(langOfModule(d) || ({} as Lang)).basicOnly;
     const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
     const moduleTabs: [string, string, string][] = [
       ["cards", "Cards", "cards"],

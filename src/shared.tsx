@@ -6197,7 +6197,7 @@ export function TileChoice<T extends string>({ options, value, onChange, label, 
 /* The languages, through the one above. Two radio groups written out side
    by side is how they came to disagree about their own markup. */
 export function LanguageRadio({ languages, value, onChange, label = "Language", name = "lang", lede }: {
-  languages: Record<string, { id: LangId, name: string }>;
+  languages: Record<string, { id: LangId, name: string, basicOnly?: boolean }>;
   value?: LangId;
   onChange: (id: LangId) => void;
   label?: string;
@@ -6212,7 +6212,7 @@ export function LanguageRadio({ languages, value, onChange, label = "Language", 
       name={name}
       value={value}
       onChange={onChange}
-      options={Object.values(languages).map((L) => ({ value: L.id, label: L.name }))}
+      options={Object.values(languages).map((L) => ({ value: L.id, label: L.name, ...(L.basicOnly ? { note: "Words, phrases and plain sentences, for now." } : null) }))}
     />
   );
 }

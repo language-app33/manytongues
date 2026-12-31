@@ -10707,9 +10707,11 @@ function Keyboard({ onKey, onBack, onClear, onHide, lang }: {
         <button type="button" className="at-key util" onClick={onBack} aria-label="Backspace">
           ⌫
         </button>
-        <button type="button" className="at-key util" onClick={() => setMarks((m) => !m)}>
-          {marks ? "hide" : L.keys.marksLabel}
-        </button>
+        {marksList.length ? (
+          <button type="button" className="at-key util" onClick={() => setMarks((m) => !m)}>
+            {marks ? "hide" : L.keys.marksLabel}
+          </button>
+        ) : null}
         <button type="button" className="at-key util" onClick={onClear}>
           clear
         </button>

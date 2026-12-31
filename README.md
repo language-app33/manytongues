@@ -1,8 +1,10 @@
 # ManyTongues
 
 A spaced-repetition app for learning languages, built as a progressive web
-app. It started as an Arabic trainer and now also supports Vietnamese;
-adding another language is a matter of describing it in one file.
+app. It started as an Arabic trainer and now also supports Vietnamese
+and Hebrew in full, and French, German, Italian, Portuguese and Spanish with
+basic cards only (`basicPack` in `src/languages.ts`); adding another language
+is a matter of describing it in one file.
 
 Teachers publish decks of cards to a course; students join with a code and
 the material appears on their devices, along with any recordings. A card is

@@ -270,6 +270,7 @@ export function unknownWords(cards: Card[], lang: Lang): Missing[] {
    Asked both ways round, because peeling is not symmetrical: الكتاب peels
    to كتاب and كتاب does not peel to الكتاب. */
 function sameWord(a: string, b: string, lang: Lang): boolean {
+  if (!supportsContext(lang)) return a === b;
   const matches = lang.context.matches;
   return matches(a, b) || matches(b, a);
 }

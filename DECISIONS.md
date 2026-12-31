@@ -13573,3 +13573,20 @@ public/privacy.html with it. Which terms a teacher agreed to is kept on
 their account, by the date at the head of the page.
 
 **Brevo needs HTML even for plain words**, so the text is sent as both.
+
+## Five languages with basic cards only (0.937)
+
+The owner wanted the homepage to name more than three languages, and chose
+French, Spanish, Italian, Portuguese and German with basic cards rather than
+an "another language" choice, which would have marked answers by rules nobody
+could state. Each is a pack like the others, made by `basicPack` and marked
+`basicOnly`: no tables, no composer, no grammar, so everything built on those
+is absent without being switched off anywhere. Three things had to be told:
+the card editor's advanced box, the Quality tab, and the exercises that ask a
+word inside a phrase, all of which rest on what only an advanced card says.
+Plain sentences are ordinary basic cards.
+
+Accents are marked as Vietnamese tones are, letter by letter as harakat are:
+left off is incomplete, wrong is wrong. Ñ, ä, ö and ü are the exceptions,
+because año/ano and schön/schon are different words; the cost is that a
+student with no ñ key must use the on-screen one.

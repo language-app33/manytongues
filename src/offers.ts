@@ -245,6 +245,10 @@ function drilledBy(spec: ExerciseSpec, lang: Lang, unit?: Form): boolean {
     if (!verbTableOffers(lang, spec)) return false;
     if (unit && !drillTable(lang, unit)) return false;
   }
+  /* A word is asked inside a phrase where the phrase's card says it teaches
+     the word, which is said on an advanced card: a language with basic cards
+     only has nowhere to say it (0.937). */
+  if (lang.basicOnly && spec.needs.some((n) => n === "contexts" || n === "contextAudio")) return false;
   const attr = quizAttrOf(lang);
   /* Only where the language has named something to listen for — and, when
      a particular card is in hand, where its spelling actually yields it. */

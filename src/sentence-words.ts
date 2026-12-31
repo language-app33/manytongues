@@ -52,7 +52,7 @@ const bareWord = (token: string): string => token.replace(/^[\p{P}\p{S}]+|[\p{P}
 
 export function sentenceWords(text: string, cards: Item[], lang: Lang, selfId: string = ""): SentenceWords {
   const tokens = supportsContext(lang) ? contextTokens(String(text || ""), lang) : [];
-  if (!tokens.length) return { tokens, hits: [], bare: [] };
+  if (!tokens.length || !supportsContext(lang)) return { tokens, hits: [], bare: [] };
   const covered: boolean[] = tokens.map(() => false);
   const hits: WordHit[] = [];
   for (const card of cards || []) {
