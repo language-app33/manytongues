@@ -257,6 +257,8 @@ export interface OnboardingPlace {
   unknown?: boolean;
   /** From an invite link, `?join=`. */
   joinCode?: string;
+  /** From a button on the public pages, `?start=` (0.939). */
+  start?: "" | "teach" | "signin";
   /** From a sign-in link, `#key=` (0.638). */
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
@@ -273,7 +275,7 @@ export function Onboarding({ onDone, place = {} }: {
 }) {
   const org = place.org;
   const [step, setStep] = useState(
-    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : "choose"
+    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : place.start === "teach" ? "teacher" : "choose"
   ); // link | choose | new | existing | key | email | teacher
   const doors = useDoors();
   const [name, setName] = useState("");
@@ -462,7 +464,7 @@ export function Onboarding({ onDone, place = {} }: {
         )}
         {!elsewhere && step === "teacher" && (
           <>
-            <TeacherSignUp onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
+            <TeacherSignUp doors={doors} onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
             <Notice kind="error">{error}</Notice>
           </>
         )}

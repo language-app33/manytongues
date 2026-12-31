@@ -7,15 +7,23 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import * as API from "./courses-api.ts";
 import { Button, CheckList, Field, Help, LanguageRadio, Lede, Notice } from "./shared.tsx";
+import { keptCard, likelyLang, placeFirstCard, suits } from "./first-card.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES } from "./languages.ts";
 import type { LangId, User } from "./types.ts";
 
+export interface Doors {
+  email: boolean;
+  signup: boolean;
+  /** Whether the site has answered. */
+  known: boolean;
+}
+
 /** Which ways in this site offers; neither until it has answered. */
-export function useDoors() {
-  const [doors, setDoors] = useState({ email: false, signup: false });
+export function useDoors(): Doors {
+  const [doors, setDoors] = useState<Doors>({ email: false, signup: false, known: false });
   useEffect(() => {
     let live = true;
-    API.doors().then((r) => live && setDoors({ email: !!r.email, signup: !!r.signup }), () => {});
+    API.doors().then((r) => live && setDoors({ email: !!r.email, signup: !!r.signup, known: true }), () => {});
     return () => {
       live = false;
     };
@@ -147,13 +155,30 @@ export function EmailSignIn({ onKey, onBack }: { onKey: (key: string) => Promise
 }
 
 /** A teacher opening a space: three things asked, then the code, which can wait. */
-export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promise<void>; onBack: () => void }) {
+export function TeacherSignUp({ doors, onKey, onBack }: { doors: Doors; onKey: (key: string) => Promise<void>; onBack: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [lang, setLang] = useState<LangId>(DEFAULT_LANGUAGE);
+  const [card] = useState(keptCard);
+  const [lang, setLang] = useState<LangId>(() => likelyLang(window.location.search, card) || DEFAULT_LANGUAGE);
   const [agreed, setAgreed] = useState(false);
   const [made, setMade] = useState<{ key: string; ticket: string } | null>(null);
   const { busy, error, go } = useGo();
+  if (!doors.signup) {
+    /* Come straight from the homepage (0.939), before the site has
+       answered, or while it is not taking new teachers yet. */
+    return (
+      <>
+        <h2>Open your own space</h2>
+        {doors.known ? (
+          <Lede>
+            New spaces aren't open yet. Write to <a className="at-linkbtn" href="mailto:contact@manytongues.co?subject=I'd%20like%20to%20teach%20with%20ManyTongues">contact@manytongues.co</a> and
+            you'll hear when they are.
+          </Lede>
+        ) : <Lede>One moment…</Lede>}
+        <Button variant="ghost" wide className="at-mt3" onClick={onBack}>Back</Button>
+      </>
+    );
+  }
   if (made) {
     return (
       <>
@@ -183,12 +208,14 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
             displayName: name.trim(), email, language: lang, agreed,
             spaceName: `${name.trim()}'s ${L.name}`, courseTitle: L.name,
           });
+          if (suits(card, lang)) await placeFirstCard(card, lang, r.key);
           setMade({ key: r.key, ticket: r.ticket });
         });
       }}
     >
       <h2>Open your own space</h2>
       <Lede>For teachers. Your students join it with a link from you.</Lede>
+      {suits(card, lang) ? <Notice kind="ok">Your card will be waiting: {card.word}, “{card.mean}”.</Notice> : null}
       <Field label="Your name" lede="Your students see this.">
         <input className="at-input" autoComplete="name" placeholder="Sara" aria-label="Your name" value={name} autoFocus
           onChange={(e) => setName(e.target.value)} />

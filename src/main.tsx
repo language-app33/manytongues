@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { storage, requestPersistence } from "./storage.ts";
 import { watchForUpdates } from "./updates.ts";
 import ArabicTrainer from "./ArabicTrainer.tsx";
+import { wantsHomepage } from "./front-door.ts";
+import { loadAccount } from "./courses-api.ts";
 import { recordTokenIn } from "./sign-in-link.ts";
 import { ReachSnackbar } from "./shared.tsx";
 import "./index.css";
@@ -105,13 +107,27 @@ class Recovery extends React.Component<RecoveryProps, RecoveryState> {
   }
 }
 
+/* Nobody signed in, at the plain address, in a browser: the homepage
+   (0.939). The worker answers "/" with the app, so the app hands over. */
+function goesToHomepage(): boolean {
+  return wantsHomepage({
+    path: window.location.pathname,
+    search: window.location.search,
+    hash: window.location.hash,
+    signedIn: !!loadAccount(),
+    installed: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
+    online: navigator.onLine,
+  });
+}
+
 const host = document.getElementById("root");
 if (!host) throw new Error("No #root element: index.html is not the one this build expects.");
 
 /* Errors nobody caught, kept for a report to tell (0.838). */
 listenForErrors();
 
-createRoot(host).render(
+if (goesToHomepage()) window.location.replace(`/home${window.location.hash}`);
+else createRoot(host).render(
   <React.StrictMode>
     <Recovery>
       {/* Somebody sent a link to record (0.914) gets that and nothing else,

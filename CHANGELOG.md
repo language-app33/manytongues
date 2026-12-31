@@ -8,6 +8,25 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.939 — 31 December 2026
+
+**A homepage for teachers.**
+
+- **The plain address now opens a homepage** for anyone who has not signed in
+  on that browser. People who are signed in, who open the app from its icon,
+  or who follow a link from their teacher get the app as before.
+- **A visitor can make a card there and answer its exercises**, eleven of
+  them, with their own voice and picture. Nothing they put in leaves their
+  device until they open a space. A picture never does.
+- **A page for teachers of each of the eight languages**, a comparison with
+  Quizlet and one with Anki, and a page about why ManyTongues exists.
+- **“Sign in” and “Start teaching” open the app's own screens.** A teacher who
+  opens a space finds the card they made on the homepage in it, with its
+  recording, in a first module of their course.
+- While opening a space is switched off, “Start teaching” says so and gives
+  an address to write to.
+- Still to fill in: the language Taleb was learning, and a photo.
+
 ## 0.938 — 31 December 2026
 
 **The privacy page and terms are no longer drafts.** The blanks for a name,

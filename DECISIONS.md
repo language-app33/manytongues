@@ -13599,3 +13599,31 @@ so it stays, saying what is kept and giving an email address. The name, the
 mailing address and the clause on which state's law applies are left out.
 The cost: less certainty in a dispute, and no lawyer has read either page.
 `TERMS` keeps its date: nobody could agree to the draft, sign-up was off.
+
+## The homepage and the app share the plain address (0.939)
+
+`/` is the homepage for a visitor and the app for everybody else, and no one
+place can tell them apart: the server cannot see who is signed in, and a
+browser that has opened the app once is answered by its service worker
+without asking the server. So the rule (`src/front-door.ts`) is applied
+three times. The server gives the homepage unless the address carries
+something the app reads; the homepage, before it draws, sends on anyone
+signed in, or in the installed app, or with a sign-in key after `#`; and the
+app, before it draws, sends a visitor to `/home`, which the worker leaves to
+the server and which shows itself as `/`. Offline, the app stays, since the
+homepage could not be fetched.
+
+The language pages are under `/for/` and the comparisons under `/compare/`
+because a space may already be called `french`.
+
+The pages are plain HTML put together from `site/parts` at build time, not
+React: they have to be light for a first visit, readable by a search engine,
+and kept out of the installed app's offline copy. Fonts are served from here,
+so that a visit tells no other company anything. The beta site asks search
+engines to stay away.
+
+The card a visitor makes waits in localStorage, with its recording, and is
+put in the new space by the browser, through the same requests the app makes
+(`src/first-card.ts`). The page's own example is put in only when the course
+is in its language. If it fails, the space is open all the same and nothing
+is said. The picture is never kept: Taleb asked that it stay in the browser.

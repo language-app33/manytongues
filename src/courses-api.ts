@@ -317,6 +317,15 @@ export const signUpSpace = (given: { displayName: string; email: string; languag
 export const setEmail = (email: string, key?: string): Promise<{ ticket: string }> => call("email-set", { body: { email }, key });
 export const confirmEmail = (email: string, ticket: string, code: string, key?: string) =>
   call("email-confirm", { body: { email, ticket, code }, key });
+/* The card made on the homepage, put in the space just opened (0.939),
+   before the device holds the account: hence the key. */
+export const firstCard = async (key: string, title: string, lang: LangId, card: Partial<Card>, clip?: { hash: string; data: string }) => {
+  const course = (await call("my-courses", { key })).courses.find((c: { teaching?: boolean }) => c.teaching);
+  const module = (await call("create-deck", { key, body: { title, description: "", lang } })).deck;
+  await call("attach-deck", { key, body: { deckId: module.id, courseId: course.id } });
+  if (clip) await call("put-clip", { key, body: clip });
+  await call("save-card", { key, body: { card, decks: [module.id], publish: true } });
+};
 /* Permission for students under 16, said once for a space (0.934). */
 export const agesAgreed = () => call("ages-agreed", { body: {} });
 export const dailyCounts = (): Promise<{ counts: Record<string, { accounts?: number; spaces?: number; practised?: number }> }> => call("admin-counts");

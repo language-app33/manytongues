@@ -169,6 +169,7 @@ function ChunkFallback() {
 }
 import * as API from "./courses-api.ts";
 import { keyFromHash, moduleFromSearch, signInLink } from "./sign-in-link.ts";
+import { startIn } from "./front-door.ts";
 import { whereRows, langsSummary } from "./places.ts";
 import type { WhereRow } from "./places.ts";
 import {
@@ -14037,6 +14038,12 @@ export default function ArabicTrainer() {
      has already said where to be. */
   const pickedSpace = useRef(false);
   const openedTo = useRef(new URLSearchParams(window.location.search).has("open") || !!moduleFromSearch(window.location.search));
+  /* What the public pages' buttons put in the address (0.939) has done its
+     work once somebody is signed in. */
+  useEffect(() => {
+    if (!accountKey || window.location.pathname !== "/") return;
+    if (/^\?(app|start)\b/.test(window.location.search)) window.history.replaceState(null, "", "/");
+  }, [accountKey]);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("open")) return;
@@ -19740,6 +19747,7 @@ export default function ArabicTrainer() {
               org: addressSpace || undefined,
               unknown: addressUnknown,
               joinCode: address.join,
+              start: startIn(window.location.search),
               linkKey,
               linkReady: !address.slug || !!addressSpace || addressUnknown,
               onLinkFailed: clearSentModule,

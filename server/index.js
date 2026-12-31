@@ -21,6 +21,7 @@ import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
+import { asksForApp } from "../src/front-door.ts";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +68,7 @@ const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
@@ -82,6 +84,8 @@ const TYPES = {
 /** @param {string} urlPath */
 function cacheFor(urlPath) {
   if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  /* The public pages' pictures and fonts: named by hand, so kept a day. */
+  if (/^\/site\/.+\.(jpg|png|woff2)$/.test(urlPath)) return "public, max-age=86400";
   if (urlPath === "/sw.js" || urlPath === "/reminder-sw.js" || urlPath === "/manifest.webmanifest") return "no-cache";
   return "public, max-age=0, must-revalidate";
 }
@@ -208,6 +212,37 @@ const asJson = (res, body, status) => {
 /** Pages that are not the app: public/help.html is at /help. */
 const PAGES = new Set(["/help", "/privacy", "/terms"]);
 
+/* The public pages (0.939), made by site/pages.mjs into dist/site. "/home"
+   is where the app sends somebody who has not signed in, past its own
+   worker, which answers "/" with the app: see src/front-door.ts. */
+/** @type {Record<string, string>} */
+const PUBLIC = { "/": "home", "/home": "home", "/about": "about", "/compare/quizlet": "compare-quizlet", "/compare/anki": "compare-anki" };
+for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese", "spanish", "vietnamese"]) PUBLIC[`/for/${l}`] = `for-${l}`;
+
+/** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
+function originOf(req) {
+  const host = String(req.headers.host || "");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return "";
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  return `${proto === "https" ? "https" : "http"}://${host}`;
+}
+
+/**
+ * One of the public pages, or false when this address is not one, or asks
+ * for the app (`/?join=…`).
+ * @param {ServerResponse} res @param {IncomingMessage} req @param {URL} url
+ */
+async function servePublic(res, req, url) {
+  const name = PUBLIC[url.pathname];
+  if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
+  const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
+  if (html === null) return false;
+  const body = Buffer.from(html.replaceAll("%ORIGIN%", originOf(req)));
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length });
+  res.end(req.method === "HEAD" ? undefined : body);
+  return true;
+}
+
 /**
  * @param {ServerResponse} res
  * @param {string} urlPath
@@ -301,6 +336,7 @@ export function createApp() {
         return asJson(res, { error: "method" }, 405);
       }
 
+      if (await servePublic(res, req, new URL(req.url || "/", "http://localhost"))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);

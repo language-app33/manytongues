@@ -95,7 +95,7 @@ export default [
 
   /* The server: Node, no React, no DOM. */
   {
-    files: ["server/**/*.js", "scripts/**/*.mjs", "*.config.js", "vite.config.js"],
+    files: ["server/**/*.js", "scripts/**/*.mjs", "site/**/*.mjs", "*.config.js", "vite.config.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "module",
@@ -109,9 +109,10 @@ export default [
     },
   },
 
-  /* The tests: Node plus a jsdom window the smoke harness installs. */
+  /* The tests: Node plus a jsdom window the smoke harness installs. And the
+     public pages' script, which runs in both (0.939). */
   {
-    files: ["tests/**/*.mjs"],
+    files: ["tests/**/*.mjs", "public/site/*.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "module",
