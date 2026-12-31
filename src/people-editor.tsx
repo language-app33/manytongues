@@ -8,10 +8,11 @@
  * its words are written straight into their boxes, saved, and the group put
  * in a module without the others.
  *
- * A group arrives filled in with the usual words, all of them on, and
- * nothing is a card until the group is saved, or put in a module, which
- * saves it: that writes every row that is on. From then on a row can be
- * changed, recorded or switched off, and a pair of the teacher's own added.
+ * The rows are there and their boxes are empty, as every word set's are
+ * (0.929, the owner's ask; they used to arrive filled in). A row is a card
+ * once its words are written and the group is saved, or put in a module,
+ * which saves it. It can be recorded or switched off, and a pair of the
+ * teacher's own added.
  * Switching a row off keeps its card, so its recordings and what students
  * know of it are there if it comes back.
  *
@@ -90,16 +91,15 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
     return known.concat(added.filter((a) => !known.some((k) => k.id === a.id)));
   }, [held, lang.people, added]);
 
-  /* A row as its card has it, or as it arrives. Once anything in its group
-     is saved, a row with no card is one the teacher left off. */
+  /* A row as its card has it, or empty: to be taught, and still to write. */
   const onFile = (row: PeopleRow): Row => {
     const card = held[row.id];
     const lead = (card ? formsOf(card)[0] || {} : {}) as Record<string, any>;
-    const ar = String(lead.ar || "") || row.ar;
+    const ar = String(lead.ar || "");
     const two = isPair(row) ? wordsOfPair(ar) : { i: ar, you: "" };
     return {
       ...two,
-      on: card ? !isPersonOff(card) : !groups.has(row.step),
+      on: card ? !isPersonOff(card) : true,
       clips: Array.isArray(lead.clips) ? lead.clips : [],
       slowClips: Array.isArray(lead.slowClips) ? lead.slowClips : [],
       voices: lead.voices || {},
@@ -123,24 +123,18 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
   const here = rows.filter((row) => row.step === step);
   const chosen = [...(groups.get(step) || [])];
 
-  /* What Save would write: every row that differs from its card, and in a
-     group not saved yet, every row that is on. */
+  /* What Save would write: every whole row that differs from its card. */
   const changed = here.filter((row) => {
     const now = rowAt(row);
     if (!held[row.id]) return now.on && whole(row, now);
     return whole(row, now) && !sameRow(now, onFile(row));
   });
-  /* What leaving would lose: the words a group arrives with are not that. */
-  const dirty = changed.length > 0 && here.some((row) => drafts[row.id] && !sameRow(drafts[row.id], onFile(row)));
 
   /** Whether all of it went through. `also` is a module a group not saved
       yet is being put in, which saves it. */
   async function save(also: string[] = []): Promise<boolean> {
     setError("");
     const into = [...new Set([...chosen, ...also])];
-    /* Held as they are now: the first card saved makes the rest of its
-       group read as left off. */
-    setDrafts((d) => ({ ...d, ...Object.fromEntries(changed.map((row) => [row.id, rowAt(row)])) }));
     try {
       for (const [n, row] of changed.entries()) {
         setSaving(changed.length > 1 ? `${n + 1} of ${changed.length}` : "Saving\u2026");
@@ -169,7 +163,8 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
           now.on ? into : [],
         );
       }
-      setDrafts({});
+      /* A pair with one word written is not saved, and stays in its box. */
+      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !changed.some((row) => row.id === id))));
       reach.ok();
       return true;
     } catch (e) {
@@ -207,7 +202,7 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
       /* Nothing here is edited, so it has no Save: each group is written,
          saved and put in a module on its own page. */
       <Screen title={`People \u00b7 ${lang.name}`} onBack={onClose} className="cardform">
-        <Help>Who says what to whom, already filled in. Open a group to change its words or put it in a module.</Help>
+        <Help>Who says what to whom. Open a group to write its words, then put it in a module.</Help>
         <div className="at-row at-mb3">
           <Button variant="ghost" size="sm" onClick={() => setHow(true)}>How sentences use them</Button>
         </div>
@@ -228,22 +223,23 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
           {Array.from({ length: lastStep(rows) }, (_, n) => n + 1).map((n) => {
             const own = rows.filter((row) => row.step === n);
             const on = own.filter((row) => rowAt(row).on);
+            const written = on.filter((row) => whole(row, rowAt(row)));
             const inModules = (groups.get(n) || new Set()).size;
             return (
               <Tile
                 key={n}
-                title={groups.has(n) && on.length
+                title={written.length && written.length === on.length
                   ? <><span className="at-numtick" aria-hidden="true"><Icon name="check" size={16} /></span>{peopleStepName(n)}</>
                   : peopleStepName(n)}
                 meta={
                   <span className="at-numstates">
-                    {on.length ? (
-                      <span className="at-numstate at-numsample1" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{on.map((row) => wordsIn(row, rowAt(row))).join(", ")}</span>
+                    {written.length ? (
+                      <span className="at-numstate at-numsample1" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{written.map((row) => wordsIn(row, rowAt(row))).join(", ")}</span>
                     ) : null}
                     <span className="at-numstate">
                       {!groups.has(n)
-                        ? "Filled in, ready to save"
-                        : `${on.length ? `${on.length} of ${own.length} in use` : "None in use"} \u00b7 ${inModules ? `in ${plural(inModules, "module")}` : "in no module yet"}`}
+                        ? "Not started"
+                        : `${!on.length ? "None in use" : written.length === on.length ? `All ${on.length} written` : `${written.length} of ${on.length} written`} \u00b7 ${inModules ? `in ${plural(inModules, "module")}` : "in no module yet"}`}
                     </span>
                   </span>
                 }
@@ -268,7 +264,7 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
   return (
     <Screen
       title={peopleStepName(step)}
-      onBack={() => (dirty ? setLeaving(true) : leave())}
+      onBack={() => (changed.length ? setLeaving(true) : leave())}
       className="cardform named"
       action={
         <Button variant="primary" size="sm" disabled={!changed.length || !!saving || busy} onClick={() => void save()}>
@@ -281,12 +277,16 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
       {modules && onModule ? (
         <PartBlock
           title="Modules"
-          role={`The modules this group is in, saved straight away.${groups.has(step) ? "" : " Adding it to one saves its words too."}`}
+          role={`The modules this group is in, saved straight away.${groups.has(step) || !changed.length ? "" : " Adding it to one saves its words too."}`}
         >
-          <ModuleSwitch of="group" modules={modules} chosen={chosen} saving={moving} onToggle={toModule} />
+          {groups.has(step) || changed.length ? (
+            <ModuleSwitch of="group" modules={modules} chosen={chosen} saving={moving} onToggle={toModule} />
+          ) : (
+            <Help>Write some of its words first, then this group can go in a module.</Help>
+          )}
         </PartBlock>
       ) : null}
-      <PartBlock title="Words" role={"Untick what you don\u2019t teach."}>
+      <PartBlock title="Words" role={"Write the words you teach, and untick what you don\u2019t."}>
         {here.map((row) => {
           const now = rowAt(row);
           const label = peopleLabel(row);
@@ -297,12 +297,12 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
                 <input
                   type="checkbox"
                   checked={now.on}
-                  aria-label={`Teach ${wordsIn(row, now)}: ${label}`}
+                  aria-label={whole(row, now) ? `Teach ${wordsIn(row, now)}: ${label}` : `Teach: ${label}`}
                   onChange={(e) => set(row, { on: e.target.checked })}
                 />
                 <span className="at-tickbody">
                   <b>{label}</b>
-                  {now.on ? null : <span className="at-hint" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{wordsIn(row, now)}</span>}
+                  {now.on || !whole(row, now) ? null : <span className="at-hint" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{wordsIn(row, now)}</span>}
                 </span>
               </label>
               {now.on ? (

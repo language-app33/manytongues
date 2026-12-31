@@ -13362,11 +13362,12 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
-**The words come filled in**, unlike pronouns, which a teacher writes: who
-says what to whom is the thing a teacher would have to look up or argue
-about. They can change, switch off, record or add. A pair switched off keeps
-its recordings and progress. The list wants a Vietnamese speaker's eye:
-*con* for *cháu* in the south, *bác* and *cô* by family, are choices.
+**The words came filled in until 0.929.** The reason was that who says what
+to whom is what a teacher would have to look up or argue about. The owner
+asked for empty boxes, since no other word set is filled in. The rows still
+say who is meant, so what is left to write is the words; a set already saved
+keeps them. An empty row is never "left off": it is a gap, as in Numbers. A
+pair switched off keeps its recordings and progress.
 
 **The learner is asked which words, not what they are.** The question says
 that the words differ for men and women and names neither *anh* nor *chị*,

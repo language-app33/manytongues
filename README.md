@@ -864,7 +864,7 @@ Three rules shape what a session asks:
   and "Pronouns in context".
 
   **Vietnamese's "I" and "you" are pairs of people (0.925).** A language
-  whose pack has `people` (rows of `src/people.ts`, filled in by the pack)
+  whose pack has `people` (rows of `src/people.ts`: who is spoken to; the teacher writes the words)
   has a People word set in place of Pronouns, edited in
   `src/people-editor.tsx` and saved as one card a row, with the row's id as
   the card's `person`. Each step is a group with a page of its own and goes

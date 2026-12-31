@@ -4398,8 +4398,9 @@ function numberTableOf(id: LangId): VerbSpec {
 }
 
 /*
- * Vietnamese (the owner's 2a, 5a and 7b). The usual pairs, for a teacher to
- * change: which of them a family says differs from region to region.
+ * Vietnamese (the owner's 2a, 5a and 7b). Who a teacher writes words for,
+ * with the usual ones, which the boxes do not show (0.929): what a family
+ * says differs from region to region.
  */
 const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", mutual: true, also: ["mình", "cậu"] },

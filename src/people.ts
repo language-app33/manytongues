@@ -36,7 +36,9 @@ export interface PeopleRow {
   id: string;
   /** When it opens, first to last. A step waits for the one before it. */
   step: number;
-  /** The word, or the two of a pair with PAIR_SEP between. */
+  /** The usual word, or the two of a pair with PAIR_SEP between: never put
+      in a teacher's boxes (0.929), only among the other tiles of "Who says
+      what?", and what `also` is about. */
   ar: string;
   /** Whom a pair is said to, or what *he* or *she* is: "a man a little
       older", "a little older than you". */

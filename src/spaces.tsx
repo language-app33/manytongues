@@ -5503,7 +5503,7 @@ type WordSet = {
   written: number;
   total: number;
   /** How much is written, in its own words where a count says nothing: the
-      people arrive filled in, and are what the teacher saved (0.925). */
+      people are as many as the teacher wrote (0.925). */
   said?: string;
   /** What `written` and `total` count: "part" for numbers, "pronoun". */
   unit: string;
@@ -5511,7 +5511,7 @@ type WordSet = {
   open: () => void;
 };
 /** "9 of 12 ranges written · in 2 decks", as a word set's tile says it. */
-const peopleSaid = (n: number): string => (n ? `${n} in use` : "Filled in, ready to save");
+const peopleSaid = (n: number): string => (n ? `${n} written` : "Not started");
 function wordSetLine(s: WordSet): string {
   /* "Not started" rather than "0 of 11 written" (0.732, the owner's 7a). */
   const done = s.said ? s.said : s.written === s.total
@@ -12576,7 +12576,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         id: `${PEOPLE}${n + 1}`,
         title: peopleGroupName(n + 1),
         disabled: !own.length,
-        meta: own.length ? undefined : "Open People and save this group first",
+        meta: own.length ? undefined : "None written yet",
         on: own.some((c) => (c.decks || []).includes(d.id)),
         saving: setSaving[`${PEOPLE}${n + 1}`],
       };

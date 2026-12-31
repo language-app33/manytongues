@@ -10,10 +10,13 @@ and moves once per batch of work you would notice, not once per commit.
 
 ## 0.929 — 31 December 2026
 
-**The Vietnamese People word set has seven groups, in a new order.**
+**The Vietnamese People word set starts empty, in seven groups.**
 
 For teachers:
 
+- **The boxes are empty until you write in them**, as in every other word
+  set. Each still says who it is for, such as "To a man a little older". A
+  group can go in a module once some of its words are written.
 - **"I" and "you" are apart from "he", "she", "we" and "they".** A unit can
   teach *em* and *anh* without *anh ấy*, and leave it for later. The groups
   are now: Your own age, A little older or younger, We and they, Your
@@ -24,8 +27,7 @@ For teachers:
   from *ông*).
 - Words already saved keep their recordings, their ticks and their modules.
   A module that had one of the old groups now shows its words under two or
-  three of the new ones. In "He and she", the words of an age you had not
-  saved yet are unticked: tick the ones you teach.
+  three of the new ones. Words you had not saved yet are now empty boxes.
 - "Add a pair" is on the groups that hold pairs.
 
 For students: what they know is kept. Words not started yet may come in a
