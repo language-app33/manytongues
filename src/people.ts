@@ -50,6 +50,9 @@ export interface PeopleRow {
   /** Words some speakers would say here too: never put beside the right two
       as a wrong answer. */
   also?: string[];
+  /** Two people of an age, who say the same words to each other: *tôi* and
+      *bạn* both ways. Every other pair is answered with its words swapped. */
+  mutual?: boolean;
 }
 
 /** Between the two words of a pair, on its card and on the screen. */
@@ -90,6 +93,9 @@ export const kindOfRow = (id: string): PeopleKind | "" => {
   return (["pair", "he", "she", "both", "we", "us", "they"] as string[]).includes(kind) ? (kind as PeopleKind) : "";
 };
 export const isPairCard = (card: Held): boolean => isPeopleCard(card) && kindOfRow(personId(card)) === "pair";
+
+/** Whether a blank is *I* or *you*: one of the two of a conversation. */
+export const isCoupleSlot = (name: string): boolean => name === "person-i" || name === "person-you";
 
 /** The blanks one row fills, off its id. */
 export const peopleSlotsOf = (card: Held): string[] => {

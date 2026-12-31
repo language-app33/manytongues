@@ -13386,3 +13386,17 @@ is not offered as a wrong answer where *cô* is right.
 
 **The three old forms are no longer offered** (`onlyKept`) but a card that
 has them is still asked, since removing a teacher's words was not the ask.
+
+**In a conversation the two people are one choice (0.926).** Each blank used
+to be a character of its own, so an open "I" gave both speakers one word. The
+two blanks are now the couple, drawn once, and turned round for whoever
+answers. The answer has to be a pair the teacher has, not one worked out
+from the first: every line shown is a sentence they could read and approve,
+and what is said back to *bác* or *ông* is a choice (*cháu*, *con*, *em*).
+The cost is that a pair with no answer sits out of conversations. A third
+speaker answers as the second does, since a scene says nothing of who is
+older than whom.
+
+**Names are not matched to the speaker.** Nothing on a Vietnamese name says
+man or woman, and many are both. The teacher's list already asks about each
+sentence with each name, and a scene is only filled with lines they approved.

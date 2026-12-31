@@ -875,7 +875,11 @@ Three rules shape what a session asks:
   asked its meaning and "Who says what?" (`whosays`, `src/who-says.tsx`),
   no other exercise. What the learner says is limited to the pairs of the
   sex they chose (`self` in `src/learn-ways.ts`); what they read or hear is
-  not. Why: DECISIONS.md, "Who is talking to whom is part of the question".
+  not. In a conversation both blanks play one member of the cast, the
+  couple (`COUPLE` in `src/cast.ts`): whoever speaks first says one pair, and
+  whoever answers says the pair with its words the other way round, or the
+  same one where the row is `mutual`. Why: DECISIONS.md, "Who is talking to
+  whom is part of the question".
 
   **A blank says whether its words carry a pronoun on the end.** A noun
   with its attached pronouns written out lends every one of them, so

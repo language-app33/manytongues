@@ -11,7 +11,8 @@ import { buildOnce } from "./helpers.mjs";
 import { LANGUAGES, dimsFor, exOf } from "../src/languages.ts";
 import * as P from "../src/people.ts";
 import { combosIn, fillForm, fillsOf, refClash, slotTrouble, valuesForTurn } from "../src/variables.ts";
-import { sentencesOf } from "../src/review.ts";
+import { reviewPool, sentencesOf } from "../src/review.ts";
+import { castFill, castOf, castReport, cleanRoles, filledScene } from "../src/cast.ts";
 import { fillersFor, groupPronouns } from "../src/card-facts.ts";
 import { offersFor } from "../src/offers.ts";
 import { answerTo, questionsFor, readWays, selfOf, wayTitle, wayWords, withWay } from "../src/learn-ways.ts";
@@ -213,4 +214,90 @@ test("Arabic and Hebrew have none of this, and Vietnamese offers the old three f
   assert.ok(dimsFor(vi, null).every((d) => d.onlyKept));
   /* And an ordinary form is filled as it was. */
   assert.deepEqual(/** @type {any} */ (fillForm({ ar: "اسمي {{name}}", en: "My name is {{name}}" }, { name: { ar: "سارة", en: "Sarah", lat: "" } })).said, undefined);
+});
+
+/* ---- in a conversation (0.926) ---- */
+
+const nameOf = (/** @type {string} */ id) => ({
+  id, lang: "vi", kind: "word", category: "person", fills: ["person"], drill: false, tags: [], created: 200,
+  forms: [{ id, ar: id, en: id, lat: "", lang: "vi", s: {} }],
+});
+const says = (/** @type {string} */ id, /** @type {number} */ who, /** @type {string} */ ar, /** @type {any} */ roles = undefined) =>
+  ({ id, who, ar, en: "x", lat: "", ...(roles ? { roles } : {}) });
+/** Every filling of a scene in turn, as the lines read. */
+const played = (/** @type {any[]} */ lines, /** @type {any} */ over = {}, /** @type {any[]} */ pool = ALL, /** @type {any} */ gateOf = undefined) => {
+  const card = { id: "sc", lang: "vi", lines, ...over };
+  const owners = new Map();
+  const wiring = {
+    card,
+    poolOf: (/** @type {any} */ l) => {
+      const { values, owner } = reviewPool(l, pool, vi);
+      for (const [k, v] of owner) owners.set(k, v);
+      return values;
+    },
+    ownerOf: (/** @type {any} */ v) => owners.get(String(v.id || v.ar)) || null,
+    langFor: () => vi,
+    gateOf,
+  };
+  const out = new Map();
+  for (let turn = 0; turn < 60; turn++) {
+    const took = castFill({ ...wiring, turn });
+    if (!took) continue;
+    const full = filledScene(card, took).lines;
+    out.set(full.map((/** @type {any} */ l) => l.ar).join(" | "), full);
+  }
+  return { out, report: castReport(wiring) };
+};
+const TALK = [says("a", 0, "Chào {{person-you}}, {{person-i}} mệt"), says("b", 1, "Chào {{person-you}}"), says("c", 1, "{{person-i}} đói"), says("d", 0, "{{person-you}} đói")];
+
+test("in a conversation the two people say each other's words the other way round", () => {
+  const { out, report } = played(TALK);
+  const all = [...out.keys()];
+  assert.ok(all.includes("Chào chị, em mệt | Chào em | Chị đói | Chị đói"), all.join("\n"));
+  assert.ok(all.includes("Chào em, anh mệt | Chào anh | Em đói | Em đói"));
+  assert.ok(all.includes("Chào bạn, tôi mệt | Chào tôi | Bạn đói | Bạn đói") === false, "tôi is never called back");
+  assert.ok(all.includes("Chào bạn, tôi mệt | Chào bạn | Tôi đói | Bạn đói"), "people of an age say the same words");
+  /* Every one of them is a pair the teacher has, answered by one they have. */
+  assert.ok(!all.some((t) => /bà|ông|bác/i.test(t)), "a pair with no answer written is not drawn");
+  assert.equal(report.members.length, 1, "I and you are one choice");
+  assert.equal(report.members[0].words, all.length);
+  /* Each line says who it is said to from the side of whoever says it. */
+  const two = out.get("Chào chị, em mệt | Chào em | Chị đói | Chị đói");
+  assert.deepEqual(two[0].said, ["Said to a woman a little older"]);
+  assert.deepEqual(two[1].said, ["Said by a woman to someone a little younger"]);
+});
+
+test("nobody answers in a text or where one person does all the talking", () => {
+  const text = [...played([says("a", 0, "{{person-i}} đói"), says("b", 1, "{{person-i}} chào {{person-you}}")], { sceneKind: "text" }).out.keys()];
+  assert.ok(text.includes("Cháu đói | Cháu chào bà"), text.join("\n"));
+  assert.ok(text.every((t) => { const [one, two] = t.split(" | "); return one.split(" ")[0] === two.split(" ")[0]; }));
+  assert.ok([...played([says("a", 0, "{{person-i}} chào {{person-you}}"), says("b", 1, "Chào")]).out.keys()].includes("Cháu chào bà | Chào"));
+});
+
+test("a pair whose answer is switched off or missing is not drawn, and a scene with none says so", () => {
+  const some = ALL.filter((c) => ["pp-pair-em-anh", "pp-pair-anh-em", "pp-pair-em-chi"].includes(c.person));
+  assert.deepEqual([...played(TALK, {}, some).out.keys()].sort(), ["Chào anh, em mệt | Chào em | Anh đói | Anh đói", "Chào em, anh mệt | Chào anh | Em đói | Em đói"]);
+  const alone = played(TALK, {}, some.slice(0, 1));
+  assert.equal(alone.out.size, 0);
+  assert.equal(alone.report.members[0].words, 0);
+});
+
+test("the two names are two people, and a name the teacher struck for a speaker is not said", () => {
+  const lines = [says("a", 0, "{{person-i}} tên là {{person}}"), says("b", 1, "{{person-i}} tên là {{person}}", { person: "person~2" })];
+  const pool = ALL.filter((c) => /pp-pair-(em-anh|anh-em)$/.test(c.person)).concat(/** @type {any} */ ([nameOf("Lan"), nameOf("Nam"), nameOf("Mai")]));
+  /* Struck on the teacher's own list, by the fingerprint it gives. */
+  const list = lines.flatMap((l) => sentencesOf({ lang: "vi", lines }, l, pool, vi).list);
+  const wrong = (/** @type {any} */ x) => /Anh tên là (Lan|Mai)/.test(String(x.ar));
+  const no = list.filter(wrong).map((x) => x.key);
+  const ok = list.filter((x) => !wrong(x)).map((x) => x.key);
+  assert.ok(no.length > 0);
+  const all = [...played(lines, {}, pool, () => ({ ok, no })).out.keys()];
+  assert.ok(all.length > 0);
+  assert.ok(all.every((t) => !/Anh tên là (Lan|Mai)/.test(t)), all.join("\n"));
+});
+
+test("a role kept on I or you from before says nothing, and is not kept", () => {
+  const line = says("b", 1, "{{person-i}} đói", { "person-i": "person-i~2" });
+  assert.equal(cleanRoles(line), undefined);
+  assert.equal(castOf({ lines: [says("a", 0, "{{person-you}} đói"), line] }).length, 1);
 });

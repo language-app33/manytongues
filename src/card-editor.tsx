@@ -55,10 +55,10 @@ import {
 } from "./languages.ts";
 import { CONVERSATION, MAX_SPEAKERS, TEXT, gapTokens, isDialog, isText, namedPart, pickedFrom, pickedLine, proseOf, sceneKindOf, sideOf } from "./dialogs.ts";
 import type { SceneKind } from "./dialogs.ts";
-import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
+import { COUPLE, castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
-import { isPeopleSlot, peopleSlotLabel, peopleSlots } from "./people.ts";
+import { isCoupleSlot, isPeopleSlot, peopleSlotLabel, peopleSlots } from "./people.ts";
 import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
@@ -8201,7 +8201,8 @@ function WithHoles({ text }: { text?: string }) {
  * blank, any member it already plays, and somebody new of its kind.
  */
 function CastChoice({ talk, index: i, line: l }: { talk: SceneDraft; index: number; line: Record<string, any> }) {
-  const holes = slotsOf(l);
+  /* *I* and *you* are whoever is talking, which the speaker already says. */
+  const holes = slotsOf(l).filter((slot) => !isCoupleSlot(slot));
   if (!holes.length) return null;
   const all = castOf({ lines: talk.lines }).map((m) => m.member);
   return (
@@ -11992,10 +11993,10 @@ function CastBlock({ talk, lang, allCards }: { talk: SceneDraft; lang: Lang; all
      on every keystroke in a field it does not: a scene's cast walks the
      whole collection. */
   const shape = JSON.stringify(
-    talk.written.map((l) => [l.id, l.ar, l.en, l.lat, l.roles || null, l.tenses || null]),
-  );
+    talk.written.map((l) => [l.id, l.ar, l.en, l.lat, l.roles || null, l.tenses || null, l.who || 0]),
+  ) + (talk.text ? TEXT : "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const scene = useMemo(() => ({ lines: talk.written }), [shape]);
+  const scene = useMemo(() => ({ lines: talk.written, ...(talk.text ? { sceneKind: TEXT } : {}) }), [shape]);
   const wiring = useMemo(() => {
     const owners = new Map<string, { card: Record<string, any>; form: Record<string, any> }>();
     return {
@@ -12032,7 +12033,9 @@ function CastBlock({ talk, lang, allCards }: { talk: SceneDraft; lang: Lang; all
                 {[...new Set(m.parts.map((p) => p.line + 1))].join(", ")}
               </span>
               <em className={m.words ? "" : "unmet"}>
-                {m.words ? `${plural(m.words, "word")} could be ${m.label}` : "No word fits every blank this plays"}
+                {m.member === COUPLE
+                  ? m.words ? `${plural(m.words, "pair")} of people` : "No pair can say all of this"
+                  : m.words ? `${plural(m.words, "word")} could be ${m.label}` : "No word fits every blank this plays"}
               </em>
             </div>
           </li>

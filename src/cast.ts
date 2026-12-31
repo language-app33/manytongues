@@ -34,6 +34,15 @@
  *
  * **Two members never draw the same card.** Two characters are two people.
  *
+ * ***I* and *you* are the two people talking (0.926).** Where a language
+ * chooses them for the pair (see people.ts), every *I* and *you* of a scene
+ * is one member, whatever the lines say: the couple. It draws one pair,
+ * said by whoever uses one of the blanks first, and whoever answers says
+ * the pair with the same two words the other way round, or the same pair
+ * where the two are of an age. A pair nobody has written the answer to is
+ * not drawn, since a teacher could not have read what is said back. A
+ * third speaker answers as the second does. In a text nobody answers.
+ *
  * **Every line is still a sentence its teacher approved.** A member draws
  * from what the blank would have drawn from on its own, never wider, and
  * each filled line is checked against the review that line answers to —
@@ -46,7 +55,8 @@
  * review each line answers to; this decides.
  */
 import type { Lang } from "./types.ts";
-import { linesOf } from "./dialogs.ts";
+import { isText, linesOf } from "./dialogs.ts";
+import { isCoupleSlot, peopleRowOf, wordsOfPair } from "./people.ts";
 import type { Review } from "./review.ts";
 import { SCAN_LIMIT, finishTook, passes, sentenceKey } from "./review.ts";
 import type { Value } from "./variables.ts";
@@ -80,8 +90,12 @@ export const memberNumber = (member: string): number => {
   return Number.isFinite(n) && n > 1 ? n : 1;
 };
 
+/** The member every *I* and *you* of a scene plays: the two people talking. */
+export const COUPLE = "person-i";
+
 /** Which member a blank of a line plays. */
 export function roleIn(line: Held | null | undefined, slot: string): string {
+  if (isCoupleSlot(slot)) return COUPLE;
   const said = line && line.roles && typeof line.roles === "object" ? line.roles[slot] : "";
   return memberName(said) || slot;
 }
@@ -109,7 +123,7 @@ export function cleanRoles(line: Held | null | undefined): Record<string, string
   const holes = slotsOf(line || {});
   for (const slot of holes) {
     const member = roleIn(line, slot);
-    if (member !== slot) out[slot] = member;
+    if (member !== slot && !isCoupleSlot(slot)) out[slot] = member;
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -169,6 +183,7 @@ export function newMember(card: Held | null | undefined, slot: string): string {
  * for, numbered only where the scene has more than one of that name.
  */
 export function memberLabel(member: string, all: string[] = []): string {
+  if (member === COUPLE) return "\u201cI\u201d and \u201cyou\u201d";
   const base = memberBase(member);
   const same = all.filter((m) => memberBase(m) === base);
   return same.length > 1 || memberNumber(member) > 1 ? `${base} ${memberNumber(member)}` : base;
@@ -213,8 +228,8 @@ const keyOf = (value: Value, ownerOf: (v: Value) => Owner | null): string => {
  * The cards each member could draw: those with a form every blank it plays
  * admits, in the order the first of those blanks lists them.
  */
-export function candidatesOf(input: Pick<CastInput, "card" | "poolOf" | "ownerOf">): Map<string, Candidate[]> {
-  const { card, poolOf, ownerOf } = input;
+export function candidatesOf(input: Pick<CastInput, "card" | "poolOf" | "ownerOf"> & Partial<Pick<CastInput, "langFor">>): Map<string, Candidate[]> {
+  const { card, poolOf, ownerOf, langFor } = input;
   const lines = linesOf(card);
   const pools = new Map<number, Record<string, Value[]>>();
   const poolAt = (i: number) => {
@@ -237,6 +252,36 @@ export function candidatesOf(input: Pick<CastInput, "card" | "poolOf" | "ownerOf
     });
     const first = byPart[0] || new Map<string, Value[]>();
     const list: Candidate[] = [];
+    if (member === COUPLE) {
+      /* The first to say one of the two says the pair, and anybody else
+         says what is answered to it. */
+      const whoAt = (p: Part) => (isText(card) ? 0 : Number(lines[p.line].who) || 0);
+      const opener = parts.length ? whoAt(parts[0]) : 0;
+      const pairs: Map<string, { i: string; you: string; mutual: boolean }> = new Map();
+      for (const m of byPart) for (const [key, [v]] of m) {
+        const owner = pairs.has(key) ? null : ownerOf(v);
+        if (!owner) continue;
+        const lang = langFor ? langFor(owner.card) : null;
+        const row = peopleRowOf(owner.card, (lang && lang.people) || undefined);
+        pairs.set(key, { ...wordsOfPair(String(owner.form.ar || "")), mutual: !!(row && row.mutual) });
+      }
+      const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      const answering = parts.some((p) => whoAt(p) !== opener);
+      for (const key of first.keys()) {
+        const said = pairs.get(key);
+        if (!said) continue;
+        const back = !answering || said.mutual ? [key]
+          : [...pairs].filter(([, p]) => same(p.i, said.you) && same(p.you, said.i)).map(([k]) => k);
+        for (const answer of back) {
+          const forms = byPart.map((m, n) => m.get(whoAt(parts[n]) === opener ? key : answer));
+          if (!forms.every((f) => f)) continue;
+          list.push({ key, forms: forms as Value[][] });
+          break;
+        }
+      }
+      out.set(member, list);
+      continue;
+    }
     for (const key of first.keys()) {
       if (!byPart.every((m) => m.has(key))) continue;
       list.push({ key, forms: byPart.map((m) => m.get(key) as Value[]) });
@@ -349,7 +394,7 @@ export interface MemberReport {
  * name the scene has more than one member of, whether there are enough
  * different words behind them for each to have their own.
  */
-export function castReport(input: Pick<CastInput, "card" | "poolOf" | "ownerOf">): {
+export function castReport(input: Pick<CastInput, "card" | "poolOf" | "ownerOf"> & Partial<Pick<CastInput, "langFor">>): {
   members: MemberReport[];
   short: string[];
 } {

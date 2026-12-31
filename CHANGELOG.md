@@ -8,6 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.926 — 31 December 2026
+
+**In a Vietnamese conversation, the two people swap "I" and "you".**
+
+- For students: when one person says *em* to *anh*, the other now answers as
+  *anh* to *em*. Before, both people used the same word for "I", as though
+  they were the same person. Two people of the same age still say the same
+  words to each other (*tôi* and *bạn*).
+- For teachers: write "I" and "you" as blanks in every line of a
+  conversation, as in a sentence. "Who is who" shows them as one choice,
+  with how many pairs of people the conversation works for, and there is
+  nothing to set for them line by line.
+- A pair is used in a conversation only when the People list also has its
+  answer. In the list as it comes, talking to *bác*, *ông* or *bà* has none,
+  so those are used where one person does the talking, not where both do.
+  Add the answer as a pair of your own to use them.
+- With three people talking, the third uses the same words as the second.
+- A name is still not matched to who says it: the app does not know whether
+  a name is a man's or a woman's. Turn down the sentences that don't fit
+  when you approve them, and conversations leave them out too.
+
 ## 0.925 — 31 December 2026
 
 **Vietnamese "I" and "you" follow who is talking to whom.**

@@ -4402,7 +4402,7 @@ function numberTableOf(id: LangId): VerbSpec {
  * change: which of them a family says differs from region to region.
  */
 const VI_PEOPLE: PeopleRow[] = [
-  { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", also: ["mình", "cậu"] },
+  { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", mutual: true, also: ["mình", "cậu"] },
   { id: "pp-both-ban", step: 1, ar: "bạn ấy", to: "your age" },
   { id: "pp-us", step: 1, ar: "chúng ta", to: "we, and you too", line: "We, and you too" },
   { id: "pp-we", step: 1, ar: "chúng tôi", to: "we, but not you", line: "We, but not you" },
@@ -4434,7 +4434,7 @@ const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-pair-con-me", step: 5, ar: "con · mẹ", to: "your mother", line: "Said to your mother" },
   { id: "pp-pair-bo-con", step: 5, ar: "bố · con", to: "your child", theirs: "his child", by: "m", line: "Said by a father to his child" },
   { id: "pp-pair-me-con", step: 5, ar: "mẹ · con", to: "your child", theirs: "her child", by: "f", line: "Said by a mother to her child" },
-  { id: "pp-pair-minh-cau", step: 5, ar: "mình · cậu", to: "a close friend", also: ["tôi", "bạn"] },
+  { id: "pp-pair-minh-cau", step: 5, ar: "mình · cậu", to: "a close friend", mutual: true, also: ["tôi", "bạn"] },
 ];
 
 export const LANGUAGES: Record<LangId, Lang> = {
