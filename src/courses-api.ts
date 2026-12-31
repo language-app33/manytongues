@@ -311,7 +311,7 @@ export const doors = (): Promise<{ email: boolean; signup: boolean }> => call("d
 export const emailCode = (email: string): Promise<{ ticket: string }> => call("email-code", { body: { email }, key: "" });
 export const emailSignIn = (email: string, ticket: string, code: string): Promise<{ key: string }> =>
   call("email-signin", { body: { email, ticket, code }, key: "" });
-export const signUpSpace = (given: { displayName: string; email: string; language: string; spaceName: string; courseTitle: string }): Promise<{ key: string; ticket: string }> =>
+export const signUpSpace = (given: { displayName: string; email: string; language: string; spaceName: string; courseTitle: string; agreed: boolean }): Promise<{ key: string; ticket: string }> =>
   call("signup-space", { body: given, key: "" });
 /* `key` is given while signing up, before the device holds the account. */
 export const setEmail = (email: string, key?: string): Promise<{ ticket: string }> => call("email-set", { body: { email }, key });
@@ -849,6 +849,7 @@ export function explain(err: unknown): string {
       "email-needed": "This is how you sign in, so it can be changed but not removed.",
       "confirm-first": "Confirm your email first. It is under You → Settings.",
       "space-unconfirmed": "This space isn't open to students yet. Ask your teacher to confirm their email.",
+      "terms-first": "Tick the box to agree to the terms first.",
       "signup-closed": "New spaces can't be opened here yet.",
       "full-today": "A lot of teachers joined today, so no more spaces can be opened. Please come back tomorrow.",
       busy: "The app is very busy. Try again in a moment.",

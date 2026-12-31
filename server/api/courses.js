@@ -1031,7 +1031,7 @@ const withoutMemberships = (u) => {
   const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t,
     /* Their email and the devices signed in with it (0.933): the owner's own
        to see, added back by ownEmail for them alone. */
-    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, ...safe } = u;
+    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a, ...safe } = u;
   return safe;
 };
 /** What an account is told about its own email. @param {any} u @param {string} [key] */
@@ -1046,6 +1046,8 @@ const ownEmail = (u, key = "") => ({
 const MAX_MAIL_KEYS = 10;
 /** What a teacher who signs up gets to store (the owner's 7a: "let's start with 50MB"). */
 const FREE_BYTES = 50 * 1024 * 1024;
+/** The date at the head of public/terms.html: change both together. */
+const TERMS = "2026-12-31";
 /** Spaces strangers may open in a day, all together (the homepage's 11a). */
 const NEW_SPACES_A_DAY = 20;
 
@@ -2906,6 +2908,7 @@ async function handle(req) {
       if (!displayName) return json({ error: "name-required" }, 400);
       const email = addressOf(body.email);
       if (!email) return json({ error: "bad-email" }, 400);
+      if (body.agreed !== true) return json({ error: "terms-first" }, 400);
       if (await store.get(mailKey(email), { type: "text" })) return json({ error: "email-used" }, 409);
       const day = 24 * 60 * 60 * 1000;
       if (place && !mayAgain(`space:${place}`, 5, day)) return slowDown();
@@ -2938,6 +2941,8 @@ async function handle(req) {
         handle, displayName, admin: false, org: id, orgs: [id], created: now, lastSeen: now,
         /* There is no key to save: the email is the way back in. */
         keySaved: true, email, emailOk: false, byEmail: true,
+        /* Which terms they agreed to, and when (0.935). */
+        terms: { of: TERMS, at: now },
       };
       const inviteCode = makeCode();
       const org = {

@@ -206,7 +206,7 @@ const asJson = (res, body, status) => {
 };
 
 /** Pages that are not the app: public/help.html is at /help. */
-const PAGES = new Set(["/help"]);
+const PAGES = new Set(["/help", "/privacy", "/terms"]);
 
 /**
  * @param {ServerResponse} res

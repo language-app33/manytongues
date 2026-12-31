@@ -4,17 +4,17 @@
  */
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { mainInviteCode } from "./helpers.mjs";
+import { mainInviteCode, must } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-email-"));
 process.env.DATA_DIR = dir;
 process.env.ADMIN_KEY = "letmein";
 const { createApp } = await import("../server/index.js");
 const { getStore } = await import("../server/store.js");
-const { setSender } = await import("../server/email.js");
+const { brevoBody, setSender } = await import("../server/email.js");
 const { forgiveAll } = await import("../server/limits.js");
 const server = createApp();
 await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
@@ -49,7 +49,7 @@ beforeEach(() => {
   process.env.OPEN_SIGNUP = "on";
 });
 const open = (/** @type {string} */ name, /** @type {string} */ email) =>
-  call("signup-space", "", { displayName: name, email, language: "ar-PS", spaceName: `${name}'s Arabic` });
+  call("signup-space", "", { displayName: name, email, agreed: true, language: "ar-PS", spaceName: `${name}'s Arabic` });
 
 test("with no way to send email, none of this is offered", async () => {
   setSender(null);
@@ -133,6 +133,25 @@ test("an address written on an account is not its own until confirmed", async ()
   assert.equal((await call("email-confirm", real.key, { email: "real@example.com", ticket: real.ticket, code: last() })).status, 200);
   const again = await call("email-set", squat.key, { email: "real@example.com" });
   assert.equal((await call("email-confirm", squat.key, { email: "real@example.com", ticket: again.json.ticket, code: last() })).json.error, "email-used");
+});
+
+test("nobody opens a space without agreeing to the terms", async () => {
+  assert.equal((await call("signup-space", "", { displayName: "Zed", email: "zed@example.com" })).json.error, "terms-first");
+  assert.equal(post.length, 0);
+});
+
+test("the terms agreed to are the ones on the page, and each page is where it is linked", async () => {
+  const read = (/** @type {string} */ f) => readFile(new URL(f, import.meta.url), "utf8");
+  const [, y, m, d] = must((await read("../server/api/courses.js")).match(/const TERMS = "(\d+)-(\d+)-(\d+)"/), "the date of the terms");
+  const said = new Date(Date.UTC(+y, +m - 1, +d)).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  for (const page of ["terms", "privacy"]) assert.ok((await read(`../public/${page}.html`)).includes(said), `${page} does not say ${said}`);
+});
+
+test("Brevo is sent the same words twice, with nothing in them read as code", () => {
+  const b = brevoBody({ to: "a@example.com", subject: "Hi", text: "One <b>\n\nTwo & three\nfour\n" }, "ManyTongues <hello@example.com>");
+  assert.deepEqual([b.sender, b.to], [{ name: "ManyTongues", email: "hello@example.com" }, [{ email: "a@example.com" }]]);
+  assert.equal(b.htmlContent, "<html><body><p>One &lt;b&gt;</p><p>Two &amp; three<br>four</p></body></html>");
+  assert.deepEqual(brevoBody({ to: "a@example.com", subject: "", text: "" }, "hello@example.com").sender, { email: "hello@example.com" });
 });
 
 test("a student adds an email, nobody else sees it, and it goes with the account", async () => {

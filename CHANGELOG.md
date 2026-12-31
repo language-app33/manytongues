@@ -8,6 +8,19 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.935 — 31 December 2026
+
+**A privacy page and terms, as drafts, and email through Brevo.**
+
+- **/privacy and /terms**, in plain words, linked with Help at the end of
+  You → Settings. Both say they are drafts until they have been reviewed.
+- **ManyTongues is for people of 13 and over.** United States law asks for a
+  parent's checked permission below that, which the app has no way to take.
+- A teacher opening a space ticks that they are 16 or older and agree to the
+  terms. Before the first invitation they tick that their students are 13 or
+  older, with permission for any under 16.
+- The app's emails go through Brevo, once it is set up. Still switched off.
+
 ## 0.934 — 31 December 2026
 
 **Ready for people nobody has met: reporting, under-16s, help and numbers.**

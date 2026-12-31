@@ -13556,3 +13556,20 @@ report goes to the teacher who made the card (8a).
 
 **Someone's email is never written on their feedback**, only looked up when
 the App admin reads it, so taking it off the account takes it from there.
+
+## Privacy, terms and age, for an owner in the United States (0.935)
+
+The owner is in the United States (16) and chose Brevo (17).
+
+**Nobody under 13.** The owner's 10a let younger students in through their
+teacher. US law (COPPA) wants a parent's verified permission under 13, and
+the FTC says a school may give it for them but advises against leaving it to
+one teacher. A private teacher's tick would not do, so the tick now says 13.
+Put to the owner as question 19; 13 to 15 is as 10a had it.
+
+**The pages say what the app does and nothing more.** Whoever adds a service
+that receives anything about people, or keeps something new, changes
+public/privacy.html with it. Which terms a teacher agreed to is kept on
+their account, by the date at the head of the page.
+
+**Brevo needs HTML even for plain words**, so the text is sent as both.

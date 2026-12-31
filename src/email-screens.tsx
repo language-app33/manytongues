@@ -151,6 +151,7 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [lang, setLang] = useState<LangId>(DEFAULT_LANGUAGE);
+  const [agreed, setAgreed] = useState(false);
   const [made, setMade] = useState<{ key: string; ticket: string } | null>(null);
   const { busy, error, go } = useGo();
   if (made) {
@@ -175,11 +176,11 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim() || !email.trim() || busy) return;
+        if (!name.trim() || !email.trim() || !agreed || busy) return;
         void go(async () => {
           const L = LANGUAGES[lang];
           const r = await API.signUpSpace({
-            displayName: name.trim(), email, language: lang,
+            displayName: name.trim(), email, language: lang, agreed,
             spaceName: `${name.trim()}'s ${L.name}`, courseTitle: L.name,
           });
           setMade({ key: r.key, ticket: r.ticket });
@@ -196,8 +197,13 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
         <EmailBox value={email} onChange={setEmail} />
       </Field>
       <LanguageRadio languages={LANGUAGES} value={lang} onChange={setLang} label="What do you teach?" name="signup-lang" />
+      <div className="at-mt3">
+        <CheckList options={[{ id: "terms", title: "I'm 16 or older, and I agree to the terms." }]}
+          chosen={agreed ? ["terms"] : []} onToggle={(_id, was) => setAgreed(!was)} />
+        <Help>Read the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">how your information is used</a>.</Help>
+      </div>
       <Notice kind="error">{error}</Notice>
-      <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || busy}>
+      <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || !agreed || busy}>
         {busy ? "Opening…" : "Open my space"}
       </Button>
       <Button variant="ghost" wide className="at-mt3" onClick={onBack}>Back</Button>
@@ -306,7 +312,7 @@ export function BeforeInviting({ children }: { children: ReactNode }) {
     return (
       <>
         <CheckList
-          options={[{ id: "ages", title: "If any of my students are under 16, I have their parents' or school's permission.", disabled: busy }]}
+          options={[{ id: "ages", title: "All my students are 13 or older. For any under 16, I have a parent's or school's permission.", disabled: busy }]}
           onToggle={() => void go(async () => {
             await API.agesAgreed();
             agreedIn.add(here);

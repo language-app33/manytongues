@@ -27100,6 +27100,7 @@ function AccountSettings({
           <span className="at-formnum">Version</span>
         </div>
         <AppVersion />
+        <Help><a href="/help">Help</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></Help>
       </div>
 
       {/* Headed like the others, with its heading as the button that opens

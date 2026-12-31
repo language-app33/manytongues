@@ -103,7 +103,7 @@ export default defineConfig({
         // The practice reminder (0.882): shown by the worker, app shut.
         importScripts: ["reminder-sw.js"],
         // Never let the offline shell answer a sync request.
-        navigateFallbackDenylist: [/^\/api\//, /^\/help$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(help|privacy|terms)$/],
       },
     }),
   ],

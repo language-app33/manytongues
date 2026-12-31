@@ -2,7 +2,7 @@
  * Email: what sends it, and the six-digit codes that sign somebody in (0.933;
  * the public launch, the owner's 4a, 5a and 6a).
  *
- * Off until the server is told how to send: with no RESEND_API_KEY and
+ * Off until the server is told how to send: with no BREVO_API_KEY and
  * MAIL_FROM the app shows nothing about email and works as it always did.
  *
  * **A code belongs to the device that asked for it.** Asking hands that
@@ -26,7 +26,7 @@ export const CODE_TRIES = 5;
 /** Codes one address may be sent in an hour, whoever asks. */
 export const CODES_AN_HOUR = 5;
 
-export const mailReady = (env = process.env) => sender !== null || !!(env.RESEND_API_KEY && env.MAIL_FROM);
+export const mailReady = (env = process.env) => sender !== null || !!(env.BREVO_API_KEY && env.MAIL_FROM);
 /** Whether a teacher may open a space on their own. The owner switches it on. */
 export const signupOpen = (env = process.env) => env.OPEN_SIGNUP === "on" && mailReady(env);
 
@@ -44,13 +44,30 @@ export const setSender = (fn) => {
   sender = fn;
 };
 
+/**
+ * What Brevo is asked to send (the owner's 17). It wants HTML whatever else
+ * it is given, so the same words go as both.
+ * @param {Mail} mail @param {string} from  "Name <address>", or an address alone.
+ */
+export function brevoBody(mail, from) {
+  const named = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  const plain = mail.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return {
+    sender: named ? { ...(named[1] ? { name: named[1] } : {}), email: named[2].trim() } : { email: from.trim() },
+    to: [{ email: mail.to }],
+    subject: mail.subject,
+    textContent: mail.text,
+    htmlContent: `<html><body><p>${plain.trim().replace(/\n\n+/g, "</p><p>").replace(/\n/g, "<br>")}</p></body></html>`,
+  };
+}
+
 /** @param {Mail} mail */
 export async function sendMail(mail) {
   if (sender) return sender(mail);
-  const res = await fetch("https://api.resend.com/emails", {
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [mail.to], subject: mail.subject, text: mail.text }),
+    headers: { "api-key": String(process.env.BREVO_API_KEY), "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(brevoBody(mail, String(process.env.MAIL_FROM))),
     signal: AbortSignal.timeout(10000),
   });
   /* Its answer can repeat the address, so only the number is logged. */
