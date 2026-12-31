@@ -5527,6 +5527,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     click(dots);
     await sleep(150);
     const lines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((x) => (x.textContent || "").trim());
+    check("and hold Duplicate (0.930)", lines.includes("Duplicate"), lines.join(" | ") || "(no sheet)");
     check("and hold Export", lines.includes("Export"), lines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);

@@ -99,7 +99,7 @@ import { asMeaning, cardRef, droppedIn, fillNames, hasPronounBlank, hasSlots, is
 import { fillersFor, groupPronouns, isEndingGroup, isPronounCard, isPronounGroup, isSetCard, isTwinPronoun, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
 import { linkReport, pairsIn } from "./context-links.ts";
-import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
+import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, duplicateOf, holdsRecordings, meaningsOnCard, splitByMeaning } from "./meanings.ts";
 import { buildContextIndex } from "./context-index.ts";
 import { offersFor } from "./offers.ts";
 /* A language's numbers and its clock, written on one screen. Reached
@@ -8910,6 +8910,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
        it was found in, linked to it once it is saved, so they count for
        it as an added card's do. */
     linkInto?: { id: string; line?: number }[];
+    /* A copy being made (0.930): the card it was made from. */
+    copyOf?: string;
   } | null>(() => {
     /* On the way back from a trial, the card the trial was asked about,
        found in the copy this space had in hand when it left — nothing to
@@ -9765,6 +9767,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       />
     );
   };
+  /* A copy of a card, opened as a new one in the same modules and saved
+     only when the teacher saves it (0.930). Not in My space, where nothing
+     new is made (0.712) and Copy to the space is offered instead, and not a
+     card a word set writes: a set has one card for each of its words. */
+  const canDuplicate = (c: Card) => !c.personal && !isSetCard(c);
+  const duplicate = (c: Card) => {
+    setEditing({ card: duplicateOf(c), decks: c.decks || [], lang: c.lang, opened: Date.now(), copyOf: c.id });
+    snack(holdsRecordings(c) ? "This is a copy, not saved yet. The recordings were left out." : "This is a copy, not saved yet.");
+  };
   /* Edit and the rest, on a card's tile and at the end of its row: behind
      three dots, as on a module's tile (0.714, the owner's 3a), so the tile
      is the card rather than two buttons. `also` is what a list adds — a
@@ -9775,6 +9786,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       title={leadOf(c).ar || "This card"}
       items={[
         { label: "Edit", icon: "edit", onClick: () => setEditing({ card: c, decks: c.decks || [] }) },
+        canDuplicate(c) && { label: "Duplicate", icon: "copy", onClick: () => duplicate(c) },
         ...also,
         del && { label: "Delete", icon: "delete", danger: true, onClick: () => setConfirm({ kind: "cards", ids: [c.id], action: () => {} }) },
       ]}
@@ -11012,6 +11024,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           return c && c.id ? <StatusMenu card={c} disabled={busy || off} onStatus={(to) => setStatus(c, to)} /> : null;
         }}
         onExport={editing.card && editing.card.id ? () => exportCards([editing.card!.id]) : undefined}
+        onDuplicate={editing.card && editing.card.id && canDuplicate(editing.card) ? () => duplicate(editing.card as Card) : undefined}
+        copyOf={editing.copyOf}
         /* A My space card into the space (0.549, 3a): teachers and admins. */
         onToSpace={editing.card && editing.card.id && editing.card.personal && !personalOnly
           ? (move: boolean) => {
@@ -11272,7 +11286,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                    included, which has an id from here on. Drawn afresh, so
                    the screen is the card and nothing left over from the
                    writing of it. */
-                setEditing((e) => (e ? { ...e, card: savedNow, decks: savedNow.decks || [], draft: undefined, making: undefined, locked: true, opened: Date.now() } : e));
+                setEditing((e) => (e ? { ...e, card: savedNow, decks: savedNow.decks || [], draft: undefined, making: undefined, copyOf: undefined, locked: true, opened: Date.now() } : e));
               }
               /* Whether the card just saved turns up in phrases already
                  written. Counted against the list with the new card in

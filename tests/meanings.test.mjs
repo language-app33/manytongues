@@ -135,6 +135,8 @@ import {
   anotherWordDraft,
   cardsLike,
   cardsSharingChange,
+  duplicateOf,
+  holdsRecordings,
   carryWordChanges,
   meaningsOnCard,
   sharedWith,
@@ -167,6 +169,36 @@ test("another meaning keeps the word, its forms and recordings, and empties what
     ["صَبِر", "sabir", "", ["a"], undefined],
     ["صبر", "subur", "", ["b"], undefined],
   ]);
+});
+
+test("a duplicate keeps everything written, and leaves the recordings and the ID (0.930)", () => {
+  const copy = /** @type {any} */ (duplicateOf({
+    ...teacherCard(), status: "published", rev: 4, owner: "t1", person: "i", review: { ok: [] },
+    forms: [{ ...teacherCard().forms[0], voices: { a: "Rana" }, answers: [{ ar: "صَبِر", clips: ["x"] }] }, teacherCard().forms[1]],
+  }));
+  assert.deepEqual(copy, {
+    id: "", lang: "ar-PS", clue: "the plant", decks: ["d1"], category: "noun",
+    forms: [
+      { id: "", ar: "صَبِر", en: "cactus", lat: "sabir", images: ["pic"], answers: [{ ar: "صَبِر" }] },
+      { id: "pl", ar: "صبر", en: "cacti", lat: "subur" },
+    ],
+  });
+});
+
+test("a duplicated scene keeps its lines, without its song; a picked line stays as its sentence says it", () => {
+  const scene = /** @type {any} */ ({
+    id: "s1", lang: "ar-PS", sceneKind: "text", speakers: ["A"], you: null, song: { clips: ["m"] },
+    forms: [{ ar: "", en: "At home", lat: "" }],
+    lines: [
+      { id: "l1", ar: "أ", en: "a", lat: "a", clips: ["c"], at: [1.5], holes: [0] },
+      { id: "l2", ar: "ب", en: "b", lat: "b", clips: ["d"], from: "sen1" },
+    ],
+  });
+  const copy = /** @type {any} */ (duplicateOf(scene));
+  assert.equal(copy.song, undefined);
+  assert.deepEqual(copy.lines, [{ id: "l1", ar: "أ", en: "a", lat: "a", holes: [0] }, scene.lines[1]]);
+  assert.equal(holdsRecordings(scene), true);
+  assert.equal(holdsRecordings(/** @type {any} */ ({ ...copy, lines: [copy.lines[0]] })), false);
 });
 
 test("another word for the meaning starts with the meaning only", () => {

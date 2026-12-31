@@ -8,6 +8,24 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.930 — 31 December 2026
+
+**Any card can be duplicated.**
+
+For teachers:
+
+- **Duplicate** is in the three dots of every word, sentence, conversation
+  and text, in your lists, in a module and on the open card.
+- It opens a copy with everything filled in, in the same modules. Nothing is
+  made until you save it, and it starts as a draft unless you publish it.
+- The recordings, a text's song and the card's ID are left out, since they
+  belong to the original. In a conversation or text, a line picked from a
+  sentence card keeps that sentence's recordings.
+- Cards of a word set (pronouns, numbers, People) can't be duplicated. Cards
+  in My space keep "Copy to the space" instead.
+
+For students: nothing changes.
+
 ## 0.929 — 31 December 2026
 
 **The Vietnamese People word set starts empty, in seven groups.**

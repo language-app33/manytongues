@@ -387,6 +387,48 @@ export function anotherMeaningOf(card: Card): Card {
   } as Card;
 }
 
+/* Whether anything on the card was recorded, a text's song included. */
+export const holdsRecordings = (card: Card): boolean =>
+  !!card.song || /"(clips|slowClips)":\["/.test(JSON.stringify([card.forms || [], card.lines || []]));
+
+/* A form or a line without its recordings: its own, and those of each of
+   its accepted answers. When a line is sung goes too, since the song does. */
+const unrecorded = (form: Record<string, any>): Record<string, any> => {
+  const { clips: _clips, slowClips: _slow, voices: _voices, at: _at, review: _review, ...rest } = form;
+  return Array.isArray(rest.answers) ? { ...rest, answers: rest.answers.map(unrecorded) } : rest;
+};
+
+/*
+ * A copy of any card — a word, a sentence or a scene — to change into
+ * another one (0.930).
+ *
+ * Everything the teacher wrote comes, pictures included. Left behind are
+ * the recordings, which say the original's words and would be wrong the
+ * moment one is changed; its ID, which only one card may answer to; what
+ * the server or a word set writes about the original; and its status, so
+ * the copy starts as a draft. The forms keep their names: they are only
+ * unique within a card, and a table's cells are found by them.
+ *
+ * A line picked from a sentence card stays picked, and so says what that
+ * card says, recordings included: it is the sentence's, not the copy's.
+ */
+export function duplicateOf(card: Card): Card {
+  const {
+    ref: _ref, review: _review, splitFrom: _splitFrom, together: _together,
+    person: _person, enIs: _enIs, enAsk: _enAsk, withEndings: _withEndings, derived: _derived, value: _value,
+    song: _song, status: _status, changes: _changes, changed: _changed, pending: _pending,
+    rev: _rev, created: _created, updated: _updated,
+    owner: _owner, ownerName: _ownerName, editedBy: _editedBy, editedByName: _editedByName,
+    ...rest
+  } = card;
+  return {
+    ...rest,
+    id: "",
+    forms: formsOf(card).map((f) => unrecorded(f)),
+    ...(Array.isArray(card.lines) ? { lines: card.lines.map((l) => (l.from ? l : unrecorded(l))) } : {}),
+  } as Card;
+}
+
 /* And for another word with the same meaning: the meaning, and nothing
    else, since the word and everything about it is new. */
 export function anotherWordDraft(card: Card | null, lead: Form | null): Record<string, string> {

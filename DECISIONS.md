@@ -13444,3 +13444,16 @@ Two nouns that are things and share no word (سيارة, أوتوموبيل) kee
 is wanted. A teacher's own clue still comes first, and nothing is added
 where "Said to a woman" has said it. The other card's answer is still
 asked again unmarked.
+
+## A duplicated card leaves its recordings behind (0.930)
+
+"Add another meaning" (0.395) carries the recordings, because the word stays
+the same. Duplicate is for making a different card out of this one, so its
+words are expected to change, and a recording of the old words is worse than
+none (the reason "Duplicate this form" leaves them too). The cost is
+recording again where the words did not change.
+
+The copy goes into the original's modules, unlike another meaning, and is
+only a filled-in new card until it is saved. It can be saved untouched; the
+note about a card that looks like it is not shown for the original, since
+the teacher has just asked for the likeness.
