@@ -872,6 +872,73 @@ async function readIndexHere(store, what) {
   });
 }
 
+/*
+ * How much a space's recordings and pictures take (0.932; the launch, 7a),
+ * for a space that has a limit: `limit` on its record, in bytes, and none
+ * where there is none, as in every space the App admin made.
+ *
+ * Counted off what its cards and numbers name, so replacing a recording or
+ * deleting a card gives the room back at once and there is no running
+ * total to drift. What was sent in the last day and is on no card yet is
+ * counted too, or a limit could be passed by never saving the card.
+ *
+ * In bytes of the file itself, three quarters of what is stored, which is
+ * text: what a teacher sees on their phone is what is counted here.
+ */
+const RECENT = 86400000;
+const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4);
+const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
+/** @param {Store} store @param {string} org */
+async function spaceStorage(store, org) {
+  const doc = await readJson(store, K.org(org));
+  const [people, moduleIds] = [await readIndexHere(store, "users"), await readIndexHere(store, "decks")];
+  const lists = await readManyJson(store, people.map((h) => K.myCards(h)));
+  const decks = (await readManyJson(store, moduleIds.map((id) => K.deck(id)))).filter((d) => d && orgOf(d) === org);
+  const ids = [...new Set(lists.flatMap((l) => l || []).concat(decks.flatMap((d) => d.cardIds || [])))];
+  const cards = (await readManyJson(store, ids.map((id) => K.card(id)))).filter((c) => c && orgOf(c) === org);
+  const systemKeys = (await Promise.all(people.map((h) => systemKeysOf(store, h)))).flat();
+  const systems = (await readManyJson(store, systemKeys)).filter(Boolean);
+  const songs = new Set(cards.flatMap(songsOfCard));
+  const clips = new Set([...cards.flatMap(clipsOfCard), ...systems.flatMap(clipsOfSystem)]);
+  const images = new Set(cards.flatMap(imagesOfCard));
+  const sizeOf = async (/** @type {string} */ key) => fileBytes((await store.size(key)) || 0);
+  const sum = async (/** @type {string[]} */ keys) => (await Promise.all(keys.map(sizeOf))).reduce((n, x) => n + x, 0);
+  /** @type {Record<string, { n: number, at: number }>} */
+  const recent = (await readJson(store, recentKey(org))) || {};
+  const waiting = Object.entries(recent).filter(([h, r]) => r.at > Date.now() - RECENT && !clips.has(h) && !images.has(h));
+  const by = {
+    songs: await sum([...songs].map(K.clip)),
+    recordings: await sum([...clips].filter((h) => !songs.has(h)).map(K.clip)),
+    pictures: await sum([...images].map(K.image)),
+    waiting: waiting.reduce((n, [, r]) => n + r.n, 0),
+  };
+  return {
+    limit: Number(doc && doc.limit) || 0,
+    used: by.songs + by.recordings + by.pictures + by.waiting,
+    by,
+    holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h),
+  };
+}
+
+/**
+ * Whether this space has room for one more recording or picture, noting it
+ * as on its way if so. Always, in a space without a limit.
+ * @param {Store} store @param {string} org @param {string} hash @param {string} data
+ */
+async function roomFor(store, org, hash, data) {
+  const doc = await readJson(store, K.org(org));
+  if (!doc || !doc.limit) return true;
+  const n = fileBytes(data.length);
+  const now = await spaceStorage(store, org);
+  if (now.holds(hash)) return true;
+  if (now.used + n > now.limit) return false;
+  await updateJson(store, recentKey(org), (/** @type {any} */ cur) => ({
+    ...Object.fromEntries(Object.entries(cur || {}).filter(([, r]) => r.at > Date.now() - RECENT)),
+    [hash]: { n, at: Date.now() },
+  }));
+  return true;
+}
+
 /* Whoever has My space material (0.931), for retireMySpace: written down
    as it is made, so clearing it need not look through everybody's cards. */
 const PERSONAL = "stamp:personal-owners";
@@ -6453,6 +6520,10 @@ async function handle(req) {
             failed = "not-yours";
             continue;
           }
+          if (!(await roomFor(store, acting, w.hash, data))) {
+            failed = "space-full";
+            continue;
+          }
           if (!(await store.get(K.clip(w.hash), { type: "text" }))) await store.set(K.clip(w.hash), data);
           CLIPS_HERE.add(w.hash);
           const r = await recordOnto(card, w.slot, { hash: w.hash, who: w.who });
@@ -7282,6 +7353,20 @@ async function handle(req) {
 
     /* ================= clips ================= */
 
+    /** Recordings and pictures are for cards, so they are taken from whoever
+        can make one here (0.932): a student had no use for it, and could
+        fill the disk. */
+    async function mayUpload() {
+      return iManage || (await everyCourse(store)).some((c) => isTeacher(c, mine));
+    }
+
+    /* How full the space is (0.932): its teachers and admins may ask. */
+    if (action === "space-storage") {
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      const { limit, used, by } = await spaceStorage(store, acting);
+      return json({ ok: true, storage: { limit, used, by } });
+    }
+
     if (action === "put-clip") {
       const hash = String(body.hash || "");
       const data = String(body.data || "");
@@ -7291,6 +7376,8 @@ async function handle(req) {
       if (body.song === true) {
         if (!data || data.length > MAX_SONG_CHARS || !data.startsWith("data:audio/")) return json({ error: "bad-song" }, 400);
       } else if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.clip(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
       await store.set(K.clip(hash), data);
@@ -7350,6 +7437,8 @@ async function handle(req) {
       if (!data || data.length > MAX_IMAGE_BYTES || !IMAGE_DATA.test(data)) {
         return json({ error: "bad-image" }, 400);
       }
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.image(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
       await store.set(K.image(hash), data);
@@ -7449,7 +7538,7 @@ async function handle(req) {
         "admin-overview", "admin-create-user", "admin-reissue-key", "admin-rename-course",
         "admin-course-language", "admin-new-code", "admin-card", "admin-delete-flags",
         "admin-suspend-user", "admin-reactivate-user", "admin-new-invite", "admin-hand-over",
-        "admin-purge-former", "admin-remove-member",
+        "admin-purge-former", "admin-remove-member", "admin-delete-org",
       ]);
       if (!iAmAdmin && !(iRunThis && SPACE_ADMIN_MAY.has(action))) return json({ error: "admin-only" }, 403);
 
@@ -7581,7 +7670,7 @@ async function handle(req) {
         /* And who has left the space (30c). */
         const former = (await readJson(store, K.former(acting))) || [];
         /* And the space's invitation, for its admins to share (37a). */
-        const invite = actingOrgDoc ? { code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
+        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
         return jsonTagged(req, { ok: true, users, courses, decks: modules, flags, former, invite, linkSlug: actingOrgDoc ? actingOrgDoc.slug : "" });
       }
 
@@ -8516,6 +8605,8 @@ async function handle(req) {
             ...(body.colour !== undefined ? { colour: colourOf(body.colour) } : {}),
             ...(body.sets !== undefined ? { sets: !!body.sets } : {}),
             ...(body.improve !== undefined ? { improve: !!body.improve } : {}),
+            /* What it may store, in megabytes; 0 for no limit (0.932). */
+            ...(Number.isFinite(body.limitMb) && body.limitMb >= 0 ? { limit: Math.round(body.limitMb * 1024 * 1024) } : {}),
             ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))] } : {}),
           };
         });
@@ -8594,17 +8685,23 @@ async function handle(req) {
        * storage, where one deleted wrongly costs another space its audio.
        */
       if (action === "admin-delete-org") {
-        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         const id = String(body.id || "");
-        if (memberOf(me).includes(id)) return json({ error: "own-space" }, 400);
+        /* Whoever runs a space alone may delete it, and so leave with
+           nothing of theirs kept (0.932). With another admin it is not one
+           person's to end. */
+        if (!iAmAdmin && id !== acting) return json({ error: "admin-only" }, 403);
+        if (iAmAdmin && memberOf(me).includes(id)) return json({ error: "own-space" }, 400);
         const org = await readJson(store, K.org(id));
         if (!org) return json({ error: "no-space" }, 404);
+        if (!iAmAdmin && (org.admins || []).some((/** @type {string} */ h) => h !== mine)) return json({ error: "other-admins" }, 409);
         if (String(body.confirm || "") !== org.name) return json({ error: "confirm-name" }, 400);
         const scopeNow = orgScope.getStore();
         if (scopeNow) scopeNow.org = id;
 
         const handles = await readIndex(store, "users");
         const users = (await readManyJson(store, handles.map((h) => K.user(h)))).filter((u) => u && memberOf(u).includes(id));
+        /* Never the App admin's own account along with somebody's space. */
+        if (!iAmAdmin && users.some((u) => u.admin)) return json({ error: "admin-inside" }, 409);
         /* Every card of this org, gathered before any account goes: from
            its decks, and from everyone's own lists (a card can be in no
            deck, and an App admin's card can be in this org). */
@@ -8673,6 +8770,7 @@ async function handle(req) {
           await store.delete(linkKey(token)).catch(() => {});
         }
         await store.delete(linksKey(id)).catch(() => {});
+        await store.delete(recentKey(id)).catch(() => {});
         await store.delete(K.org(id)).catch(() => {});
         await updateJson(store, K.index("orgs"), (/** @type {any} */ cur) => (cur || []).filter((/** @type {string} */ x) => x !== id));
         return json({ ok: true, deleted: { people: users.length, decks: modules.length } });

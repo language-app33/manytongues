@@ -636,6 +636,8 @@ export interface OrgRow extends OrgCard {
   inviteCode: string;
   created: number;
   archived?: number;
+  /** What it may store, in bytes (0.932); none where absent or 0. */
+  limit?: number;
   people: { handle: string; displayName: string }[];
 }
 export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admin-orgs");
@@ -644,7 +646,7 @@ export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admi
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
   Promise<{ ok: true; org: OrgRow; admin: User; key: string }> =>
   call("admin-create-org", { body: { name, slug, adminName, logo, colour, selfAdmin } });
-export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean }) =>
+export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }) =>
   call("admin-update-org", { body: { id, ...change } });
 export const orgAdmins = (id: string, change: { add?: string; remove?: string }) =>
   call("admin-org-admins", { body: { id, ...change } });
@@ -658,6 +660,12 @@ export interface OrgUsage {
 }
 export const exportOrgManifest = (id: string) => call("admin-export-org-manifest", { body: { id } });
 export const orgUsage = (id: string): Promise<{ ok: true; usage: OrgUsage }> => call("admin-org-usage", { body: { id } });
+/* How full the space is (0.932), in bytes of the files themselves. */
+export interface SpaceStorage {
+  limit: number; used: number;
+  by: { songs: number; recordings: number; pictures: number; waiting: number };
+}
+export const spaceStorage = (): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage");
 /* ---- running a space (0.544) ---- */
 export const newInvite = (): Promise<{ ok: true; inviteCode: string }> => call("admin-new-invite", { body: {} });
 export const suspendUser = (handle: string, org?: string) => call("admin-suspend-user", { body: { handle }, org });
@@ -870,6 +878,9 @@ export function explain(err: unknown): string {
       "reminder-unready": "This browser couldn't set the reminder up. Close the app, open it again, and try once more.",
       "title-required": "A title is needed.",
       "too-large": "That is too big to store.",
+      "space-full": "Your space is full, so this wasn't added. Nothing else is lost. Admin → People shows what takes the room.",
+      "other-admins": "Someone else runs this space with you. Ask them, or the super admin, before it can be deleted.",
+      "admin-inside": "The super admin is in this space, so ask them to delete it.",
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
       "bad-clip": "That recording is too big to store.",
       "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",

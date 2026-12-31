@@ -4880,6 +4880,7 @@ test("a recording the server never received is named to the teacher and the stud
 
 test("the server says how big recordings and pictures are, and leaves out the ones it does not hold", async () => {
   const someoneElse = await someone("Omar");
+  await teaching(someoneElse.handle);
   const clip = "c".repeat(63) + "3";
   const image = "d".repeat(63) + "4";
   const absent = "e".repeat(63) + "5";

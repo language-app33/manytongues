@@ -3060,8 +3060,10 @@ function NightlyLine() {
   );
 }
 
-export function AdminSpace({ account, spaceName, languages, onClose, superMode = false }: {
+export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, superMode = false }: {
   account: User;
+  /** The space was deleted by whoever ran it (0.932): their account may have gone with it. */
+  onDeleted?: () => void | Promise<void>;
   /** The space this is open in: where a restore puts material from before spaces. */
   spaceName?: string | null;
   /** Super admin (0.547): the App admin's own tools, whichever space they are in. */
@@ -3835,6 +3837,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                   ask={setConfirm}
                 />
               ) : null}
+              {data && data.invite && !account.admin ? <OwnSpace invite={data.invite} ask={setConfirm} onDeleted={onDeleted} /> : null}
             </div>
           )}
 
@@ -15473,6 +15476,20 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
           />
         </Field>
       </Section>
+      <Section title="Storage limit" lede="For its pictures, recordings and songs. When it is reached, nothing is deleted, but no more can be added.">
+        <RadioGroup
+          name={`space-limit-${org.id}`}
+          label="Storage limit"
+          quiet
+          value={String(Math.round((org.limit || 0) / (1024 * 1024)))}
+          options={[...new Set([0, 50, 200, 500, 2048, Math.round((org.limit || 0) / (1024 * 1024))])]
+            .map((mb) => ({ value: String(mb), label: mb ? sizeWords(mb * 1024 * 1024) : "None" }))}
+          onChange={(v) => {
+            if (busy || Number(v) === Math.round((org.limit || 0) / (1024 * 1024))) return;
+            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${sizeWords(Number(v) * 1024 * 1024)}` : "No limit");
+          }}
+        />
+      </Section>
       <Section title="Invite people">
       <CodeBox long label="Invitation link" hint="Anyone with it can make an account in this space."
         code={`${window.location.origin}/${org.slug}?join=${org.inviteCode}`} />
@@ -15689,6 +15706,82 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
   );
 }
 
+
+/*
+ * How full a space is (0.932): only where it has a limit.
+ */
+function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
+  const { limit, used, by } = storage;
+  if (!limit) return null;
+  const part = Math.min(1, used / limit);
+  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
+  return (
+    <>
+      <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
+        <i style={{ width: `${part * 100}%` }} />
+      </div>
+      <p className="at-readvalue">{sizeWords(used)} of {sizeWords(limit)} used</p>
+      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
+      {part >= 0.8 ? (
+        <div className="at-mt3"><Notice kind="warn">
+          {part >= 1 ? "Your space is full." : "Your space is nearly full."} When it is, everything in it goes on working, but
+          no picture, recording or song can be added. Taking some off cards makes room.
+        </Notice></div>
+      ) : null}
+    </>
+  );
+}
+
+/*
+ * A space as whoever runs it can see to it themselves (0.932): how full it
+ * is, and deleting it. The App admin has both on the space's own screen.
+ */
+function OwnSpace({ invite, ask, onDeleted }: {
+  invite: { id: string; name: string };
+  ask: (p: Pending) => void;
+  onDeleted: () => void | Promise<void>;
+}) {
+  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
+  useEffect(() => {
+    let live = true;
+    API.spaceStorage().then((r) => live && setStorage(r.storage), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <>
+      {storage && storage.limit ? <Section head title="Storage"><StorageMeter storage={storage} /></Section> : null}
+      <Section head title="Delete this space">
+        <Help>To keep your cards first, select them under Material and choose Export.</Help>
+        <div className="at-row at-mt3"><Button
+          variant="danger"
+          onClick={() => ask({
+            title: `Delete ${invite.name} for good?`,
+            confirmLabel: "Delete the space",
+            confirmWord: invite.name,
+            closeAfter: true,
+            body: (
+              <>
+                <p>
+                  Every course, module and card in it is deleted, and so is every account that is only in this space,
+                  yours included, with its practice history.
+                </p>
+                <p>This can't be undone.</p>
+              </>
+            ),
+            action: async () => {
+              await API.deleteOrg(invite.id, invite.name);
+              await onDeleted();
+            },
+          })}
+        >
+          Delete this space
+        </Button></div>
+      </Section>
+    </>
+  );
+}
 
 /*
  * A space's storage figures, its backup and its restore (0.546; 60a, 63a;

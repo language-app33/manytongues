@@ -13493,3 +13493,22 @@ Reading and deleting are left open, since a token nobody has finds nothing.
 it and once to write, instead of being held in memory. It is still sent in
 one piece, which S3 takes up to 5 GB: sending in parts is wanted before the
 stored material reaches that.
+
+## A space's storage is counted off its cards (0.932)
+
+The owner chose a limit with a meter, "but let's start with 50MB" (7a). The
+limit is on the space, since that is what a teacher who signs up will have,
+and no space has one until it is set, so nothing that exists is suddenly
+full.
+
+It is counted from what the cards and number systems name at the moment of
+asking. A running total would have needed every way a recording leaves a
+card to remember to subtract. What that costs is reading a space's cards at
+each upload, which a 50 MB space has few of. Uploads on no card yet are
+noted for a day (`recentmedia:<org>`), or never saving the card would be a
+way round it. The files of recordings no card names are not deleted, as
+before: another space may use the same bytes.
+
+**A space admin may delete a space they run alone.** The App admin's own
+account is never deleted along with it: it is refused while they are in it.
+Nights of the nightly copy still hold it for thirty days.

@@ -22072,6 +22072,20 @@ export default function ArabicTrainer() {
               spaceName={shownSpace && shownSpace.name}
               languages={LANGUAGES}
               onClose={() => setSpace("learn")}
+              /* In another space too, the account stays and starts there;
+                 otherwise it went with this one, and its practice, so there
+                 is nothing to send first (0.932). */
+              onDeleted={async () => {
+                if ((account.orgs || []).length > 1) {
+                  window.location.assign("/");
+                  return;
+                }
+                await clearDevice();
+                API.clearAccount();
+                setAccount(null);
+                setSpace("learn");
+                setScreen(null);
+              }}
             />
           </React.Suspense>
         )}

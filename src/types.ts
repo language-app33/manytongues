@@ -1584,7 +1584,7 @@ export interface AdminOverview {
   /** Who has left the space this overview is of (0.544). */
   former?: FormerMember[];
   /** The space's invitation link and its admins (0.544). */
-  invite?: { code: string; slug: string; name: string; admins: string[] } | null;
+  invite?: { id: string; code: string; slug: string; name: string; admins: string[] } | null;
   /** The space's address, for its students' sign-in links (0.640). */
   linkSlug?: string;
 }

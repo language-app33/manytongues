@@ -8,6 +8,28 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.932 — 31 December 2026
+
+**A limit on what a space can store, and a way for its admin to delete it.**
+
+For whoever runs a space:
+
+- **Admin → People shows how full the space is**, where it has a limit, and
+  what takes the room: pictures, recordings, songs. When it is full nothing
+  is deleted; pictures and sound just can't be added until some are taken
+  off cards.
+- **Delete this space**, at the foot of the same page: everything in it, and
+  every account that is in no other space. It asks for the space's name
+  first. It is refused while somebody else runs the space too.
+
+For the App admin:
+
+- **Super admin → Spaces → a space → Storage limit**: none, 50 MB, 200 MB,
+  500 MB or 2 GB. Every space there is today has none. Spaces teachers open
+  for themselves will start at 50 MB, once they can.
+- Only teachers and admins can send recordings and pictures; a student's
+  account could before, though no screen offered it.
+
 ## 0.931 — 31 December 2026
 
 **Ready for many more people, and for strangers.** The first part of getting
