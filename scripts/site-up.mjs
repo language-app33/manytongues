@@ -26,7 +26,12 @@ async function wrong() {
   try {
     /* The app's own answer, so a host's "nothing here" page is not taken for it. */
     const res = await fetch(`${SITE}/api/version`, { signal: AbortSignal.timeout(15000), headers: { "cache-control": "no-cache" } });
-    if (!res.ok) return `it answered with an error (${res.status})`;
+    /* Who answered is for the log: "railway-edge" is Railway with no app
+       behind the address, and anything else is not Railway at all. */
+    if (!res.ok) {
+      console.log(`${res.status} from ${res.headers.get("server") || "a server that doesn't say what it is"}, at ${res.url}`);
+      return `it answered with an error (${res.status})`;
+    }
     const said = await res.json().catch(() => null);
     return said && typeof said === "object" ? "" : "something answered, but not the app";
   } catch (err) {
