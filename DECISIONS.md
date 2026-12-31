@@ -13397,6 +13397,16 @@ The cost is that a pair with no answer sits out of conversations. A third
 speaker answers as the second does, since a scene says nothing of who is
 older than whom.
 
+**A group of the people is put in a module by itself (0.928).** The owner
+asked for People to work as Numbers does. The groups are the steps of the
+ladder, read off each card's row, so nothing new is stored on a module and
+a set saved whole is simply in it five times over. A pair of the teacher's
+own keeps its group in its id (`ownPairId`), since that is the one thing its
+card is sure to keep. Putting a group in saves it if it was not, as a range
+of the numbers goes in before it is written; the cost of a Save for each
+group is that the whole set can no longer be saved in one tap. A module
+still holds one teacher's people: adding a group takes out another's.
+
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
 sentence with each name, and a scene is only filled with lines they approved.

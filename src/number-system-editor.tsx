@@ -666,7 +666,7 @@ export interface PartModule {
  * a screen with the same ruling — see `.at-screen.cardform` — so the two
  * screens a teacher moves between read as one design.
  */
-function PartBlock({ title, role, children }: { title: string; role?: React.ReactNode; children?: React.ReactNode }) {
+export function PartBlock({ title, role, children }: { title: string; role?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="at-formblock">
       <div className="at-formhead">

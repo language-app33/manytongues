@@ -61,7 +61,7 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { isPeopleCard, isPersonOff } from "./people.ts";
+import { isPeopleCard, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
 import { aboutPerson, asMeaning, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
@@ -1516,6 +1516,8 @@ export interface PronounGroup {
   /** Which set it is: the pronouns, or Arabic's endings (0.851), which
       are listed the same way. Absent for the pronouns. */
   kind?: "endings";
+  /** Which group of the people it is (0.928): each is an entry of its own. */
+  step?: number;
 }
 
 /** Whether a set's entry is the endings' (0.851) rather than the pronouns'. */
@@ -1550,6 +1552,10 @@ export const isPronounGroup = (item: unknown): item is PronounGroup =>
  * standing where the first of them stood — so a list sorted newest first
  * puts the set where its newest pronoun would have gone, and a filter that
  * leaves three of them leaves an entry of three.
+ *
+ * The people of a language are an entry for each of their groups (0.928),
+ * one after another where the first stood, since a module takes them a
+ * group at a time as it takes a range of the numbers.
  *
  * `scope` is appended to the entry's id, for a list that is one deck's.
  */
@@ -1590,16 +1596,26 @@ export function groupPronouns<T extends Held>(cards: T[], scope = ""): (T | Pron
     const members = members0.filter((c) => !isPersonOff(c)).sort((a, b) => at(a) - at(b));
     if (!members.length) continue;
     const word = (c: T, field: string) => (splitAlternatives(str(leadOf(c)[field]))[0] || "").trim();
-    const join = (field: string, by: string) => members.map((c) => word(c, field)).filter(Boolean).join(by);
-    out.push({
-      id: `${set === "ending" ? ENDING_GROUP : PRONOUN_GROUP}${lang}${scope ? `@${scope}` : ""}`,
+    const join = (own: T[], field: string, by: string) => own.map((c) => word(c, field)).filter(Boolean).join(by);
+    const entry = (own: T[], name: string, step = 0): PronounGroup => ({
+      id: `${set === "ending" ? ENDING_GROUP : PRONOUN_GROUP}${lang}${step ? `#${step}` : ""}${scope ? `@${scope}` : ""}`,
       lang,
       pronounGroup: true,
-      name: set === "ending" ? "Attached pronouns" : members.some(isPeopleCard) ? "People" : "Pronouns",
-      forms: [{ ar: join("ar", " \u00b7 "), en: join("en", set === "ending" ? "; " : ", "), lat: join("lat", " \u00b7 ") }],
-      members: members.map((c) => str(c.id)),
+      name,
+      /* A pair has the dot between its own two words. */
+      forms: [{ ar: join(own, "ar", step ? ", " : " \u00b7 "), en: join(own, "en", set === "ending" ? "; " : ", "), lat: join(own, "lat", " \u00b7 ") }],
+      members: own.map((c) => str(c.id)),
       ...(set === "ending" ? { kind: "endings" as const } : {}),
+      ...(step ? { step } : {}),
     });
+    if (members.some(isPeopleCard)) {
+      const stepOf = (c: T) => peopleStepOf(c, language?.people);
+      for (const step of [...new Set(members.map(stepOf))].sort((a, b) => a - b)) {
+        out.push(entry(members.filter((c) => stepOf(c) === step), peopleGroupName(step), step));
+      }
+      continue;
+    }
+    out.push(entry(members, set === "ending" ? "Attached pronouns" : "Pronouns"));
   }
   return out;
 }

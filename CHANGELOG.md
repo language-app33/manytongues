@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.928 — 31 December 2026
+
+**The Vietnamese People word set works like Numbers: one page for each group.**
+
+For teachers:
+
+- **People opens on its five groups**, from "Your own age" to "Family and
+  close friends". Each opens on a page of its own.
+- **The words are in boxes on that page**, ready to change or record, with
+  no "Change" button first. The tick beside each one is still there.
+- **Each group goes in a module by itself**, from its own page or from the
+  module's "Add word sets". Adding a group you have not saved yet saves its
+  words too.
+- A module, and your list of cards, show each group as a separate item, so
+  one can be removed and the others kept.
+- "Add a pair" adds it to the group you are on.
+- Each group is saved on its own page, so there is no longer one Save for
+  the whole set.
+- A People set already in a module stays there, with all its groups.
+
+For students: nothing changes in what they have. Given only some of the groups,
+they start with the earliest one they have.
+
 ## 0.927 — 31 December 2026
 
 **A question says which gender it wants, instead of what it does not want.**

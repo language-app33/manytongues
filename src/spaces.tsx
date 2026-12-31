@@ -107,7 +107,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import { PeopleEditor, hasPeople } from "./people-editor.tsx";
-import { isPersonOff } from "./people.ts";
+import { PEOPLE_STEPS, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
 import { EndingsEditor } from "./endings-editor.tsx";
 import { endingSlotsOf, endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
@@ -8987,6 +8987,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   const [numbering, setNumbering] = useState<LangId | null>(null);
   /* Which language's pronouns are open. */
   const [pronouning, setPronouning] = useState<LangId | null>(null);
+  /* Which group of the people it opens on, or 0 for the list of them. */
+  const [peopleStep, setPeopleStep] = useState(0);
   /* Which language's endings are open (0.851), and whether the picker of
      words to practise them on is up. */
   const [ending, setEnding] = useState<LangId | null>(null);
@@ -9735,13 +9737,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      way. "Word set" is a quiet line at the foot, no longer a gold label. */
   /* The endings (0.851) are listed as the pronouns are, and open their
      own screen. */
-  const openSet = (group: PronounGroup) =>
-    isEndingGroup(group) ? setEnding(group.lang as LangId) : setPronouning(group.lang as LangId);
+  const openSet = (group: PronounGroup) => {
+    setPeopleStep(group.step || 0);
+    if (isEndingGroup(group)) setEnding(group.lang as LangId);
+    else setPronouning(group.lang as LangId);
+  };
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
     <MoreMenu
-      label={isEndingGroup(group) ? "More for these attached pronouns" : group.name === "People" ? "More for people" : "More for these pronouns"}
+      label={isEndingGroup(group) ? "More for these attached pronouns" : group.step ? "More for people" : "More for these pronouns"}
       title={group.name}
-      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : group.name === "People" ? "Edit people" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
+      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : group.step ? "Edit people" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
     />
   );
   const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
@@ -9754,7 +9759,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         lang={languages[group.lang as LangId]}
         meta={left
           ? <span className="at-statusbadge quiet">{`${plural(left, isEndingGroup(group) ? "ending" : "pronoun")} still to write`}</span>
-          : `Word set · ${group.name === "People" ? peopleSaid(group.members.length) : plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
+          : group.step ? group.name : `Word set · ${plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
         onClick={() => openSet(group)}
         corner={corner || pronounMenu(group, also)}
       />
@@ -11445,10 +11450,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const earliest = [...all].sort((a, b) => (Number(a.created) || 0) - (Number(b.created) || 0))[0];
     const whose = owner || (owners.includes(account.handle) ? account.handle : earliest ? ownerOf(earliest) : "");
     const own = owner || owners.length > 1 ? all.filter((c) => ownerOf(c) === whose) : all;
-    const group = groupPronouns(own).find(isPronounGroup);
-    const order = group ? group.members : [];
+    /* The people are an entry for each group, in order (0.928). */
+    const order = groupPronouns(own).filter(isPronounGroup).flatMap((g) => g.members);
     return order.map((id) => own.find((c) => c.id === id)).filter(Boolean) as Card[];
   };
+  const stepIn = (langId: LangId, c: Card) => peopleStepOf(c, (languages[langId] || {}).people);
   /* One teacher's endings (0.851), chosen the way the pronouns are. */
   const endingCardsOf = (langId: LangId | undefined, owner?: string | null): Card[] => {
     const all = cards.filter((c) => isEndingCard(c) && c.lang === langId);
@@ -11517,6 +11523,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         decks: inLang.filter((d) => holding.has(d.id)).length,
         open: () => {
           setSetOwner(owner || null);
+          setPeopleStep(0);
           setPronouning(langId);
         },
       });
@@ -11558,11 +11565,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      every pronoun card of the language, as Add existing cards does it. */
   /* A module holds one teacher's pronouns (0.696): putting a set in takes
      any other teacher's out, and taking them out takes out every one. */
-  const pronounsInModule = (langId: LangId, moduleId: string, on: boolean, set?: Card[]) =>
+  /* And of the people one group (0.928), given its step: the module keeps
+     the other groups it has of the same teacher's. */
+  const pronounsInModule = (langId: LangId, moduleId: string, on: boolean, set?: Card[], step = 0) =>
     run(async () => {
-      const chosen = set || pronounCardsOf(langId);
+      const chosen = (set || pronounCardsOf(langId)).filter((c) => !step || stepIn(langId, c) === step);
       const ids = new Set(chosen.map((c) => c.id));
-      const others = cards.filter((c) => isPronounCard(c) && c.lang === langId && !ids.has(c.id));
+      const ownerOf = (c: Card) => String(c.owner || account.handle);
+      const whose = chosen.length ? ownerOf(chosen[0]) : "";
+      const others = cards.filter((c) => isPronounCard(c) && c.lang === langId && !ids.has(c.id) &&
+        (!step || stepIn(langId, c) === step || (on && ownerOf(c) !== whose)));
       for (const card of chosen.concat(others)) {
         const inNow = card.decks || [];
         const want = on && ids.has(card.id);
@@ -11677,6 +11689,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             by: p.name,
             open: () => {
               setSetOwner(owner);
+              setPeopleStep(0);
               setPronouning(langId);
             },
           });
@@ -11817,7 +11830,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           busy={busy}
           onClose={closeSet}
           modules={setInModules}
-          onModule={(moduleId, on) => void pronounsInModule(pronouning, moduleId, on, setCards.filter((c) => !isPersonOff(c)))}
+          startAt={peopleStep}
+          onModule={(moduleId, on, step) => pronounsInModule(pronouning, moduleId, on, setCards.filter((c) => !isPersonOff(c)), step)}
           onSave={saveOne}
         />
       );
@@ -12430,13 +12444,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         )
       );
     }
-    const pron = pronounCardsOf(langId);
+    /* The people go in and out a group at a time, by pronounsInModule. */
+    const people = hasPeople(languages[langId as LangId]);
+    const pron = people ? [] : pronounCardsOf(langId);
     for (const card of pron) {
       const inNow = card.decks || [];
       if (pronounsOn === inNow.includes(d.id)) continue;
       absorbSaved(await saveNamed(card, pronounsOn ? inNow.concat([d.id]) : inNow.filter((x) => x !== d.id)));
     }
-    setModuleDraft((dd) => (dd ? { ...dd, parts, pronouns: pronounsOn ? pron.map((c) => c.id) : [] } : dd));
+    setModuleDraft((dd) => (dd ? { ...dd, parts, ...(people ? {} : { pronouns: pronounsOn ? pron.map((c) => c.id) : [] }) } : dd));
   };
   /* Add existing cards: the teacher's cards in the deck's language, ticked
      where they are in it already. Nothing changes until Done. The word
@@ -12551,20 +12567,35 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const pronSet = wordSetsOf(langId).find((s) => s.kind === "pronouns");
     const pronOn = was.pronouns.length > 0;
     const PRON = "builtin:pronouns";
+    /* The people, a row for each group (0.928), as the numbers have one
+       for each range. */
+    const PEOPLE = "builtin:people:";
+    const groups = hasPeople(languages[langId]) ? PEOPLE_STEPS.map((_, n) => {
+      const own = pron.filter((c) => stepIn(langId, c) === n + 1);
+      return {
+        id: `${PEOPLE}${n + 1}`,
+        title: peopleGroupName(n + 1),
+        disabled: !own.length,
+        meta: own.length ? undefined : "Open People and save this group first",
+        on: own.some((c) => (c.decks || []).includes(d.id)),
+        saving: setSaving[`${PEOPLE}${n + 1}`],
+      };
+    }) : [];
     const ends = endingCardsOf(langId);
     const endSet = wordSetsOf(langId).find((s) => s.kind === "endings");
     const endOn = ends.some((c) => (c.decks || []).includes(d.id));
     const END = "builtin:endings";
     const rows = parts.map((r): { id: string; title: string; meta?: string; on: boolean; saving?: "add" | "drop"; disabled?: boolean } =>
       ({ id: r.id, title: partName(r), meta: ready.has(r.id) ? undefined : "Words still to write", on: was.parts.includes(r.id), saving: setSaving[r.id] }))
-      .concat(pronSet ? [{
+      .concat(groups)
+      .concat(pronSet && !groups.length ? [{
         id: PRON,
         title: pronSet.name,
         /* Nothing to put in a module until one is written: a module holds
            the pronouns as their cards. */
         disabled: !pron.length,
         meta: !pron.length
-          ? pronSet.said ? "Open People and save it first" : "None written yet"
+          ? "None written yet"
           : pronSet.written < pronSet.total
             ? `${pronSet.written} of ${plural(pronSet.total, "pronoun")} written`
             : undefined,
@@ -12591,6 +12622,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       const row = rows.find((r) => r.id === id);
       const name = row ? row.title : "Word set";
       setSetSaving({ [id]: on ? "drop" : "add" });
+      if (id.startsWith(PEOPLE)) {
+        void pronounsInModule(langId, d.id, !on, undefined, Number(id.slice(PEOPLE.length))).finally(() => setSetSaving({}));
+        return;
+      }
       if (id === END) {
         void endingsInModule(langId, d.id, !on).finally(() => setSetSaving({}));
         return;
@@ -12620,12 +12655,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   const removeFromModule = (d: Module, items: any[]) => {
     const was = draftOf(d);
     /* The endings' entry (0.851) goes as its cards: the set is nothing
-       but them, and the words come with it only while it is in. */
-    const endingsOut = items.filter((x) => isEndingGroup(x)).flatMap((g: PronounGroup) =>
+       but them, and the words come with it only while it is in. A group
+       of the people (0.928) the same, leaving the other groups. */
+    const endingsOut = items.filter((x) => isEndingGroup(x) || (isPronounGroup(x) && x.step)).flatMap((g: PronounGroup) =>
       g.members.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as Card[]);
     const cardsOut = (items.filter((x) => !isNumberPart(x) && !isPronounGroup(x)) as Card[]).concat(endingsOut);
     const partsOut = items.filter(isNumberPart).map((x: any) => x.part);
-    const pronOut = items.some((x) => isPronounGroup(x) && !isEndingGroup(x));
+    const pronOut = items.some((x) => isPronounGroup(x) && !isEndingGroup(x) && !x.step);
     const builtins = partsOut.length > 0 || pronOut;
     const pronOn = was.pronouns.length > 0;
     const said = items.length === 1

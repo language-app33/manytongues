@@ -108,8 +108,27 @@ test("a row switched off is lent nowhere and not listed in the set", () => {
   const f = frame();
   assert.equal(sentencesOf(f, f.forms[0], [off], vi).combos, 0);
   const set = /** @type {any} */ (groupPronouns([off, cardOf(row("pp-pair-toi-ban"))])[0]);
-  assert.equal(set.name, "People");
+  assert.equal(set.name, "People \u00b7 Your own age");
   assert.deepEqual(set.members, ["c-pp-pair-toi-ban"]);
+});
+
+test("each group of the people is an entry of its own, in order, and holds every row once", () => {
+  const book = { id: "n", lang: "vi", category: "noun", forms: [{ id: "n", ar: "sách", en: "book" }] };
+  const listed = /** @type {any[]} */ (groupPronouns([...ALL].reverse().concat([book]), "deck-1"));
+  assert.deepEqual(listed.map((x) => x.step || x.id), [1, 2, 3, 4, 5, "n"]);
+  assert.equal(new Set(listed.map((x) => x.id)).size, 6);
+  assert.deepEqual(listed.slice(0, 5).flatMap((x) => x.members), ALL.map((c) => c.id));
+});
+
+test("a pair of the teacher's own stays in the group it was added to, and an older one in the last", () => {
+  const at = (/** @type {string} */ id) => P.peopleRowOf({ category: "pronoun", person: id, name: "a teacher" }, ROWS);
+  const mine = P.ownPairId("m", "abcdefgh", 2);
+  assert.match(mine, /^[a-z0-9_-]{1,24}$/);
+  assert.equal(at(mine)?.step, 2);
+  assert.equal(at(mine)?.by, "m");
+  assert.equal(at(P.ownPairId("", "2bcdefgh", 3))?.step, 3);
+  assert.equal(at("pp-pair-x-f-2bcdefgh")?.step, 5);
+  assert.equal(at("pp-pair-x-f-2bcdefgh")?.by, "f");
 });
 
 test("Who says what? is a pair's, and a pair is asked nothing it cannot answer", () => {
@@ -151,6 +170,12 @@ test("a step opens once the one before it is cleared", () => {
   const next = ROWS.map((r) => cardOf(r, r.step === 1 ? { s: known } : {}));
   T.installIndexes(next, settings);
   assert.deepEqual([...new Set([...types(next)].map((id) => stepOf(id)))].sort(), [3, 4, 5]);
+});
+
+test("a group learnt without the earlier ones is asked straight away", () => {
+  const second = ALL.filter((c) => row(c.person).step === 2);
+  T.installIndexes(second, settings);
+  assert.equal(types(second).size, 0);
 });
 
 test("a sentence uses only the pairs cleared, and what is written is one's own", () => {

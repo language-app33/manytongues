@@ -111,12 +111,15 @@ export const wordsOfPair = (ar: string): { i: string; you: string } => {
 };
 export const pairOf = (i: string, you: string): string => `${i.trim()}${PAIR_SEP}${you.trim()}`;
 
-/* A pair of the teacher's own: anyone's, a man's or a woman's to say, and
-   whom it is said to in the teacher's words, which is the card's name. */
-export const ownPairId = (by: Speaker | "", seed: string): string => `${OWN_PAIR}${by || "x"}-${seed}`.slice(0, 24);
+/* A pair of the teacher's own: anyone's, a man's or a woman's to say, the
+   group it was added to (0.928; one from before says none and is in the
+   last), and whom it is said to in the teacher's words, which is the
+   card's name. */
+export const ownPairId = (by: Speaker | "", seed: string, step?: number): string =>
+  `${OWN_PAIR}${by || "x"}${step || ""}-${seed}`.slice(0, 24);
 export const isOwnPair = (id: string): boolean => String(id || "").startsWith(OWN_PAIR);
 
-/** The last step, which a teacher's own pairs join. */
+/** The last step, which a teacher's own pair joins where it names none. */
 export const lastStep = (rows: PeopleRow[]): number => Math.max(1, ...rows.map((r) => r.step));
 
 /** The table's row for a card, or the one its own fields make. */
@@ -126,10 +129,10 @@ export function peopleRowOf(card: Held, rows: PeopleRow[] | undefined): PeopleRo
   const known = (rows || []).find((r) => r.id === id);
   if (known) return known;
   if (!isOwnPair(id)) return null;
-  const by = id.slice(OWN_PAIR.length)[0];
+  const [by = "", ...at] = id.slice(OWN_PAIR.length).split("-")[0];
   return {
     id,
-    step: lastStep(rows || []),
+    step: Number(at.join("")) || lastStep(rows || []),
     ar: "",
     to: String((card && card.name) || "").trim() || "someone",
     ...(by === "m" || by === "f" ? { by } : {}),
@@ -229,7 +232,8 @@ export function whoTiles(ar: string, others: string[], turn: number, also: strin
   return words.sort((a, b) => a.localeCompare(b, "vi"));
 }
 
-/** What each step of the ladder is called on the teacher's screen. */
+/** What each step of the ladder is called on the teacher's screen. Each is
+    a group with a page of its own, put in a module by itself (0.928). */
 export const PEOPLE_STEPS = [
   "Your own age",
   "A little older or younger",
@@ -237,3 +241,9 @@ export const PEOPLE_STEPS = [
   "Your grandparents\u2019 age",
   "Family and close friends",
 ];
+export const peopleStepName = (step: number): string => PEOPLE_STEPS[step - 1] || "Others";
+/** A group as a module's lists name it, beside "Numbers 0 to 10". */
+export const peopleGroupName = (step: number): string => `People \u00b7 ${peopleStepName(step)}`;
+/** Which group a card is in. A row the language no longer has is with the last. */
+export const peopleStepOf = (card: Held, rows: PeopleRow[] | undefined): number =>
+  (peopleRowOf(card, rows) || { step: lastStep(rows || []) }).step;
