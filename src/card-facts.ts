@@ -61,7 +61,8 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { aboutPerson, asMeaning, cardRef, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
+import { isPeopleCard, isPersonOff } from "./people.ts";
+import { aboutPerson, asMeaning, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
 /* A card, a form of one, a turn of one, or a half-written draft — open for
@@ -552,7 +553,7 @@ export function fillersOn(
  * a number rather than a hung phone.
  */
 export const combosOf = (holes: string[], fillers: Record<string, Value[]>): number =>
-  holes.length ? holes.reduce((n, slot) => n * ((fillers[slot] || []).length), 1) : 0;
+  combosIn(holes, fillers);
 
 /**
  * The most filled examples of a card any screen will draw at once.
@@ -1576,21 +1577,25 @@ export function groupPronouns<T extends Held>(cards: T[], scope = ""): (T | Pron
     const key = `${set} ${lang}`;
     if (placed.has(key)) continue;
     placed.add(key);
-    const language = LANGUAGES[lang as keyof typeof LANGUAGES];
+    const language = LANGUAGES[lang as keyof typeof LANGUAGES] as Lang | undefined;
+    const members0 = bySet.get(key) || [];
     /* Each list of endings in turn — the plural nouns' after (0.852). */
-    const order = set === "ending" ? endingSlotsOf(attachedOf(language)).map((s) => s.key) : personsOf(verbOf(language)).map((p) => p.id);
+    const order = members0.some(isPeopleCard) ? (language?.people || []).map((r) => r.id) : set === "ending" ? endingSlotsOf(attachedOf(language)).map((s) => s.key) : personsOf(verbOf(language)).map((p) => p.id);
     const at = (c: T) => {
       const i = order.indexOf(str(c.person));
       return i < 0 ? order.length : i;
     };
-    const members = [...(bySet.get(key) || [])].sort((a, b) => at(a) - at(b));
+    /* The people a teacher switched off keep their cards and are not in
+       the set (0.925). */
+    const members = members0.filter((c) => !isPersonOff(c)).sort((a, b) => at(a) - at(b));
+    if (!members.length) continue;
     const word = (c: T, field: string) => (splitAlternatives(str(leadOf(c)[field]))[0] || "").trim();
     const join = (field: string, by: string) => members.map((c) => word(c, field)).filter(Boolean).join(by);
     out.push({
       id: `${set === "ending" ? ENDING_GROUP : PRONOUN_GROUP}${lang}${scope ? `@${scope}` : ""}`,
       lang,
       pronounGroup: true,
-      name: set === "ending" ? "Attached pronouns" : "Pronouns",
+      name: set === "ending" ? "Attached pronouns" : members.some(isPeopleCard) ? "People" : "Pronouns",
       forms: [{ ar: join("ar", " \u00b7 "), en: join("en", set === "ending" ? "; " : ", "), lat: join("lat", " \u00b7 ") }],
       members: members.map((c) => str(c.id)),
       ...(set === "ending" ? { kind: "endings" as const } : {}),

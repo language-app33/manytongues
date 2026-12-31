@@ -13,8 +13,8 @@ const WORD = ["ar2pick", "ar2en", "tr2ar", "match", "en2pick", "en2ar"];
 test("a script of its own is asked about Latin letters, Vietnamese about its notes", () => {
   assert.deepEqual(questionsFor([ar]), ["latin", "english"]);
   assert.deepEqual(questionsFor([he]), ["latin", "english"]);
-  assert.deepEqual(questionsFor([vi]), ["notes", "english"]);
-  assert.deepEqual(questionsFor([vi, ar]), ["latin", "notes", "english"]);
+  assert.deepEqual(questionsFor([vi]), ["self", "notes", "english"]);
+  assert.deepEqual(questionsFor([vi, ar]), ["self", "latin", "notes", "english"]);
   assert.deepEqual(questionsFor([]), [], "nobody without a course is asked");
 });
 
@@ -50,7 +50,7 @@ test("the answers are put together at the end, those not given as skipped", () =
 });
 
 test("each question is put once, answered or skipped, and a later course brings only what is new", () => {
-  let w = withWay(NO_WAYS, "notes", "stuck");
+  let w = withWay(withWay(NO_WAYS, "self", "man"), "notes", "stuck");
   assert.deepEqual(questionsLeft(w, [vi]), ["english"]);
   w = withSkipped(w, ["english"]);
   assert.deepEqual(questionsLeft(w, [vi]), []);

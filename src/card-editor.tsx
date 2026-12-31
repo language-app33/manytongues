@@ -58,6 +58,7 @@ import type { SceneKind } from "./dialogs.ts";
 import { castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
+import { isPeopleSlot, peopleSlotLabel, peopleSlots } from "./people.ts";
 import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
 import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
@@ -893,6 +894,7 @@ function readOut(from: HTMLElement | DocumentFragment | null): string {
  * person*.
  */
 export function blankLabel(name: string): string {
+  if (isPeopleSlot(name)) return peopleSlotLabel(name);
   const m = String(name || "").match(/^(.+)-(who|plain|to)$/);
   if (!m) return name;
   const [, base, read] = m;
@@ -2852,7 +2854,7 @@ interface BlankOffer {
   note: string;
   /** How many words are behind it today — nothing is a hole that starves. */
   words: number;
-  kind: "any" | "category" | "group" | "card" | "numbers";
+  kind: "any" | "category" | "group" | "card" | "numbers" | "people";
   /** What the row is called, where that is not its name — Numbers, and
       Counting things, whose names are the blank that is every stretch. */
   label?: string;
@@ -2906,7 +2908,7 @@ interface BlankWiring {
   /** Opens the sheet, which hands back a name to put where it was asked
       for. Left out where no new blank can be made — a verb's examples,
       which have the one gap. */
-  onNew?: (put: (name: string) => void) => void;
+  onNew?: (put: (name: string) => void, script?: boolean) => void;
 }
 
 /*
@@ -3016,7 +3018,9 @@ function BlankBar({ wiring, value, onChange, label, lang, script = false, box }:
    * half the field cannot say — the blanks the rest of the card leaves
    * and this field does not, each a tap from agreeing.
    */
-  const offered = wiring.names.filter((name) => !here.includes(name));
+  /* And not one of the people under the English or the note: they are left
+     open in the script alone — see slotTrouble. */
+  const offered = wiring.names.filter((name) => !here.includes(name) && (script || !isPeopleSlot(name)));
 
   const tap = (name: string) => put(name, caret());
 
@@ -3152,7 +3156,7 @@ function BlankBar({ wiring, value, onChange, label, lang, script = false, box }:
             type="button"
             className="at-blankadd"
             aria-label={`Put a blank into ${label}`}
-            onClick={() => wiring.onNew && wiring.onNew((name) => put(name, caret()))}
+            onClick={() => wiring.onNew && wiring.onNew((name) => put(name, caret()), !!script)}
           >
             <Icon name="add" size={16} />
             Blank
@@ -3324,6 +3328,7 @@ function BlankScreen({ lang, offers, onPick, onClose, behindOf, start = null, ta
   /* A number row answers to any number blank typed, and to its own label. */
   const matches = (o: BlankOffer) =>
     o.name.includes(name) || readingsOf(o).some((r) => r.name.includes(name)) ||
+    (o.kind === "people" && String(o.label || "").toLowerCase().includes(name)) ||
     (o.kind === "numbers" && (String(o.label || "").toLowerCase().includes(name) ||
       (!!readSpan(name) && readSpan(name)!.counted === !!o.counted)));
   const shown = name ? offers.filter(matches) : offers;
@@ -3346,6 +3351,7 @@ function BlankScreen({ lang, offers, onPick, onClose, behindOf, start = null, ta
     group: "Group",
     card: "One card",
     numbers: "Number ranges",
+    people: "People",
   };
   const behind = (words: number) => (
     <em className={words ? "" : "unmet"}>
@@ -8175,7 +8181,7 @@ function WithHoles({ text }: { text?: string }) {
       {splitSlots(text).map((run, i) =>
         run.slot ? (
           <span className="at-slot" key={i}>
-            {run.slot}
+            {blankLabel(run.slot)}
           </span>
         ) : (
           <React.Fragment key={i}>{run.text}</React.Fragment>
@@ -8211,7 +8217,7 @@ function CastChoice({ talk, index: i, line: l }: { talk: SceneDraft; index: numb
         return (
           <div className="at-castpick" key={slot}>
             <span className="at-castslot">
-              <span className="at-slot">{slot}</span>
+              <span className="at-slot">{blankLabel(slot)}</span>
             </span>
             <Segmented
               label={`Who ${slot} is in line ${i + 1}`}
@@ -9158,7 +9164,8 @@ function FormBlock({ word, lang, index: i, form: f, title, role, of = "", canCop
     <FormFields
       lang={lang}
       form={f}
-      dims={dims || answerDims(lang, word.category)}
+      /* One no longer offered only where this card already has it. */
+      dims={dims || answerDims(lang, word.category).filter((d) => !d.onlyKept || word.forms.some((x) => !!(x as Record<string, any>)[d.field]))}
       of={of}
       title={title}
       role={role}
@@ -9456,7 +9463,7 @@ const FILLERS_SHOWN = 8;
  * the size of the words around it.
  */
 function BlankName({ name }: { name: string }) {
-  return <span className="at-blankname">{name}</span>;
+  return <span className="at-blankname">{blankLabel(name)}</span>;
 }
 
 /** Several of them, in a sentence: "name and food". */
@@ -9494,16 +9501,16 @@ function BlankChip({ slot, values, lang }: {
         aria-expanded={open}
         /* The name alone, to a screen reader, is the chip saying nothing a
            sighted teacher is not also told by what opens under it. */
-        aria-label={`${slot} · ${said}`}
+        aria-label={`${blankLabel(slot)} · ${said}`}
         onClick={() => setOpen((v) => !v)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
       >
-        {slot}
+        {blankLabel(slot)}
       </Pressable>
       {open && (
         <Popover className="at-blankfills" role="tooltip">
-          <p className="at-eyebrow">{`${slot} · ${said}`}</p>
+          <p className="at-eyebrow">{`${blankLabel(slot)} · ${said}`}</p>
           {shown.length > 0 && (
             <ul className="at-filllist">
               {shown.map((value, i) => (
@@ -9516,7 +9523,7 @@ function BlankChip({ slot, values, lang }: {
                     {value.ar}
                   </b>
                   {value.lat ? <em>{value.lat}</em> : null}
-                  {value.en ? <i>{asMeaning(value.en)}</i> : null}
+                  {value.said || value.en ? <i>{value.said || asMeaning(value.en)}</i> : null}
                 </li>
               ))}
             </ul>
@@ -10192,12 +10199,22 @@ function BlanksBlock({ word, lang, capitals = null }: {
                  out of sentences on their own cards; or none of them has a
                  form of the kind this blank asks for. See whyStarved. */
               const by = (why: string) => starved.filter((slot) => (starvedWhy[slot] || "nothing") === why);
-              const none = by("nothing").concat(starved.filter((slot) => starvedWhy[slot] === ""));
+              const empty = by("nothing").concat(starved.filter((slot) => starvedWhy[slot] === ""));
+              /* The people come from a screen of their own (0.925). */
+              const people = empty.filter(isPeopleSlot);
+              const none = empty.filter((slot) => !isPeopleSlot(slot));
               const kept = by("kept-out");
               const shapeless = by("no-such-form");
               const asked = (slot: string) => rowsLine(lang, blankRows[slot] || []);
               return (
                 <>
+                  {people.length > 0 && (
+                    <p className="at-formneed unmet">
+                      Nothing fills <BlankNames names={people} joiner="or" /> yet, so
+                      this card cannot be practised. Open People in Word sets and
+                      save it: the usual words are already filled in.
+                    </p>
+                  )}
                   {none.length > 0 && (
                     <p className="at-formneed unmet">
                       Nothing fills <BlankNames names={none} joiner="or" /> yet, so
@@ -11408,7 +11425,7 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
    * because a sheet raised from inside a field would be unmounted by the
    * very change it makes.
    */
-  const [putting, setPutting] = useState<{ put: (name: string) => void } | null>(null);
+  const [putting, setPutting] = useState<{ put: (name: string) => void; script: boolean } | null>(null);
   /*
    * The blanks a chip is offered for: the ones this card already writes,
    * in any of its fields, plus none.
@@ -11426,8 +11443,13 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
       const row = examplesRowOf(word.tensed.get(h) || null);
       return row && (word.blankRows[h] || []).includes(row) ? [`${h}-who`, `${h}-plain`, `${h}-to`] : [h];
     }),
-    onNew: (put) => setPutting({ put }),
+    onNew: (put, script) => setPutting({ put, script: !!script }),
   };
+  /* The people a sentence is between, first on the list: *I* and *you* are
+     what a Vietnamese sentence most often leaves open (0.925). */
+  const peopleOffers = peopleSlots().map(({ slot, label, note }): BlankOffer => ({
+    name: slot, label, kind: "people", note, words: word.behindOf(slot),
+  }));
   /* A number blank already in the sentence, tapped: its ranges, to change. */
   const [changing, setChanging] = useState<string | null>(null);
   const tapBlank = (name: string) => {
@@ -11480,7 +11502,7 @@ function SentenceEditor({ word, lang, allCards, selfId }: {
       {putting && (
         <BlankScreen
           lang={lang}
-          offers={word.blankOffer}
+          offers={putting.script && !!lang.people ? peopleOffers.concat(word.blankOffer) : word.blankOffer}
           behindOf={word.behindOf}
           onPick={(name, rows) => {
             putting.put(name);

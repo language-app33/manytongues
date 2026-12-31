@@ -39,6 +39,8 @@ import { formsOf, leadOf, subFormsOf, wordOf } from "./cards.ts";
 import { agreedValue, asSubject, citedCell, colOf, isCell, isRowLead, ownerOf, personAt, personsOf, rowIdsOf, rowOf, standsInRows, tensesOf } from "./verbs.ts";
 import { aboutPerson, ADJECTIVE_IS_SLOT, ADJECTIVE_SLOT, beReadings, fitEnglish, isLent, readAs } from "./variables.ts";
 import type { Value } from "./variables.ts";
+import { isPairCard, isPeopleCard, peopleValue } from "./people.ts";
+import type { PeopleRow } from "./people.ts";
 /*
  * How each language builds its numbers and tells the time.
  *
@@ -123,7 +125,7 @@ export const TYPES = [
   "vpattern", "vread",
   "ar2pick", "ar2en", "rec2en", "rec2img", "rec2who", "ex2en", "vwho", "vwhorec",
   /* 2: which one is it */
-  "match", "recmatch", "recfig", "recown", "en2pick", "img2pick", "ctx2pick", "def2pick", "vrow",
+  "match", "recmatch", "recfig", "recown", "en2pick", "whosays", "img2pick", "ctx2pick", "def2pick", "vrow",
   /* 3: write it from a cue */
   "tr2ar", "rec2ar", "rec2attr", "vshift",
   /* 4: write it from its meaning */
@@ -557,6 +559,24 @@ export const EX: Record<string, ExerciseSpec> = {
     answerMode: "choice",
     picks: "word",
     gentle: true,
+  },
+  /* The two words of a pair of people, each tapped into its place: *I* and
+     then *you* (0.925, the owner's 6a). One line says who is talking to
+     whom; six tiles hold the words. Only of a pair on the People screen,
+     which a language without one never has. */
+  whosays: {
+    level: 2,
+    instruction: "Who says what?",
+    label: "Who says what?",
+    short: "I·you",
+    needs: ["ar", "en"],
+    question: "Which word is “I”, and which is “you”?",
+    placeholder: "",
+    promptField: "en",
+    answerField: "ar",
+    answerMode: "people",
+    gentle: true,
+    people: true,
   },
   /* A picture in place of the English, and the word picked out of four —
      "English → choose" with the meaning shown rather than translated. */
@@ -1653,6 +1673,9 @@ export function answerShape(
   lang: { guessKind?: (text: string) => string } | null = null,
 ): string {
   if (unit && NUMBER_TEXT.test(String(unit.en || "").trim())) return "number";
+  /* A pair of people keeps company with pairs, and *he* or *we* with its
+     own kind: "em · anh" among nouns is found without knowing it. */
+  if (card && isPeopleCard(card)) return isPairCard(card) ? "pair" : "person";
   if (card) return kindOf(card, lang);
   return guessKind((unit && (unit.ar || unit.en || unit.lat)) || "", lang);
 }
@@ -2954,6 +2977,10 @@ export const GRAMMAR: Record<string, GrammarDim> = {
     label: "Said to",
     field: "register",
     required: false,
+    /* Offered no more since 0.925: a sentence is written once, with its
+       people left open, and filled for each pair (see people.ts). A card
+       typed three ways before that keeps its three ways. */
+    onlyKept: true,
     options: [
       ["em", "someone younger"],
       ["peer", "a peer"],
@@ -3774,6 +3801,12 @@ export const lendsInto = (
        nothing: "I" is the one pronoun, and asks for its own two forms
        where they differ (see speakerVariants in src/review.ts). */
     const held0 = card as Record<string, unknown> | null | undefined;
+    /* A row of the People screen: one half of the pair in each blank, with
+       the line that says who is meant. No column: no verb here agrees. */
+    if (isPeopleCard(held0)) {
+      const put = peopleValue(held0, value.ar, slot, lang ? lang.people : undefined);
+      return put ? [{ id: value.id, lat: "", keepsCase: true, ...put }] : [];
+    }
     if (held0 && String(held0.category || "") === "pronoun" && held0.person) {
       const p = (verbOf(lang)?.persons || []).find((x) => x.id === String(held0.person));
       if (p && p.samePronoun) return [];
@@ -4364,6 +4397,46 @@ function numberTableOf(id: LangId): VerbSpec {
   );
 }
 
+/*
+ * Vietnamese (the owner's 2a, 5a and 7b). The usual pairs, for a teacher to
+ * change: which of them a family says differs from region to region.
+ */
+const VI_PEOPLE: PeopleRow[] = [
+  { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", also: ["mình", "cậu"] },
+  { id: "pp-both-ban", step: 1, ar: "bạn ấy", to: "your age" },
+  { id: "pp-us", step: 1, ar: "chúng ta", to: "we, and you too", line: "We, and you too" },
+  { id: "pp-we", step: 1, ar: "chúng tôi", to: "we, but not you", line: "We, but not you" },
+  { id: "pp-they", step: 1, ar: "họ", to: "they" },
+
+  { id: "pp-pair-em-anh", step: 2, ar: "em · anh", to: "a man a little older" },
+  { id: "pp-pair-em-chi", step: 2, ar: "em · chị", to: "a woman a little older" },
+  { id: "pp-pair-anh-em", step: 2, ar: "anh · em", to: "someone a little younger", by: "m" },
+  { id: "pp-pair-chi-em", step: 2, ar: "chị · em", to: "someone a little younger", by: "f" },
+  { id: "pp-he-anh", step: 2, ar: "anh ấy", to: "a little older than you" },
+  { id: "pp-she-chi", step: 2, ar: "chị ấy", to: "a little older than you" },
+  { id: "pp-both-em", step: 2, ar: "em ấy", to: "a little younger than you" },
+
+  { id: "pp-pair-chau-chu", step: 3, ar: "cháu · chú", to: "a man a little younger than your parents", also: ["con", "bác"] },
+  { id: "pp-pair-chau-co", step: 3, ar: "cháu · cô", to: "a woman your parents\u2019 age", also: ["con", "bác"] },
+  { id: "pp-pair-chau-bac", step: 3, ar: "cháu · bác", to: "someone older than your parents", also: ["con"] },
+  { id: "pp-pair-chu-chau", step: 3, ar: "chú · cháu", to: "someone a generation younger", by: "m", also: ["bác", "con"] },
+  { id: "pp-pair-co-chau", step: 3, ar: "cô · cháu", to: "someone a generation younger", by: "f", also: ["bác", "con"] },
+  { id: "pp-he-chu", step: 3, ar: "chú ấy", to: "a little younger than your parents" },
+  { id: "pp-she-co", step: 3, ar: "cô ấy", to: "your parents\u2019 age" },
+  { id: "pp-both-bac", step: 3, ar: "bác ấy", to: "older than your parents" },
+
+  { id: "pp-pair-chau-ong", step: 4, ar: "cháu · ông", to: "a man your grandparents\u2019 age", also: ["con"] },
+  { id: "pp-pair-chau-ba", step: 4, ar: "cháu · bà", to: "a woman your grandparents\u2019 age", also: ["con"] },
+  { id: "pp-he-ong", step: 4, ar: "ông ấy", to: "your grandparents\u2019 age" },
+  { id: "pp-she-ba", step: 4, ar: "bà ấy", to: "your grandparents\u2019 age" },
+
+  { id: "pp-pair-con-bo", step: 5, ar: "con · bố", to: "your father", line: "Said to your father" },
+  { id: "pp-pair-con-me", step: 5, ar: "con · mẹ", to: "your mother", line: "Said to your mother" },
+  { id: "pp-pair-bo-con", step: 5, ar: "bố · con", to: "your child", theirs: "his child", by: "m", line: "Said by a father to his child" },
+  { id: "pp-pair-me-con", step: 5, ar: "mẹ · con", to: "your child", theirs: "her child", by: "f", line: "Said by a mother to her child" },
+  { id: "pp-pair-minh-cau", step: 5, ar: "mình · cậu", to: "a close friend", also: ["tôi", "bạn"] },
+];
+
 export const LANGUAGES: Record<LangId, Lang> = {
   "ar-PS": {
     id: "ar-PS",
@@ -4673,6 +4746,9 @@ export const LANGUAGES: Record<LangId, Lang> = {
        adjective, which is what a category naming a table the pack has not
        got means. Described in its own words: see VI_CATEGORY_NOTES. */
     categories: VI_CATEGORIES,
+    /* Who says what to whom, which is what *I* and *you* are here. See
+       people.ts. */
+    people: VI_PEOPLE,
     /* Regular, so eleven boxes and three bare multiplier words; the
        irregularity is all in company. See src/numbers/vi.ts. */
     composer: composerFor("vi"),
@@ -4735,7 +4811,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
     longSentence: 20,
     /* Nothing is plural or feminine here. What a teacher writes as a second
        form is the same word said to somebody else — see `register`. */
-    formsNote: "A form is one way of saying the word, such as to someone younger or to an elder.",
+    formsNote: "A form is another way of saying the same thing.",
     fontStack: '"Be Vietnam Pro", "Noto Sans", system-ui, sans-serif',
     keys: { rows: VI_KEY_ROWS, extras: VI_EXTRAS, marks: VI_MARKS, marksLabel: "◌̀ ◌́ ◌̉" },
     check: (given, expected, settings) => checkViet(given, expected, settings),

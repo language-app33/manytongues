@@ -106,6 +106,8 @@ import { offersFor } from "./offers.ts";
    through the registry, never by naming a language — see src/numbers/. */
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
+import { PeopleEditor, hasPeople } from "./people-editor.tsx";
+import { isPersonOff } from "./people.ts";
 import { EndingsEditor } from "./endings-editor.tsx";
 import { endingSlotsOf, endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
@@ -5500,15 +5502,19 @@ type WordSet = {
   name: string;
   written: number;
   total: number;
+  /** How much is written, in its own words where a count says nothing: the
+      people arrive filled in, and are what the teacher saved (0.925). */
+  said?: string;
   /** What `written` and `total` count: "part" for numbers, "pronoun". */
   unit: string;
   decks: number;
   open: () => void;
 };
 /** "9 of 12 ranges written · in 2 decks", as a word set's tile says it. */
+const peopleSaid = (n: number): string => (n ? `${n} in use` : "Filled in, ready to save");
 function wordSetLine(s: WordSet): string {
   /* "Not started" rather than "0 of 11 written" (0.732, the owner's 7a). */
-  const done = s.written === s.total
+  const done = s.said ? s.said : s.written === s.total
     ? `All ${plural(s.total, s.unit)} written`
     : s.written === 0
     ? "Not started"
@@ -9200,7 +9206,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* And those whose verbs change with the person, which are the ones with
      pronouns to write — see hasPronouns. */
   const pronounLangs = useMemo(
-    () => Object.keys(taught).filter((id) => hasPronouns(taught[id])),
+    () => Object.keys(taught).filter((id) => hasPronouns(taught[id]) || hasPeople(taught[id])),
     [taught]
   );
 
@@ -9733,9 +9739,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     isEndingGroup(group) ? setEnding(group.lang as LangId) : setPronouning(group.lang as LangId);
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
     <MoreMenu
-      label={isEndingGroup(group) ? "More for these attached pronouns" : "More for these pronouns"}
+      label={isEndingGroup(group) ? "More for these attached pronouns" : group.name === "People" ? "More for people" : "More for these pronouns"}
       title={group.name}
-      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
+      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : group.name === "People" ? "Edit people" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
     />
   );
   const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
@@ -9748,7 +9754,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         lang={languages[group.lang as LangId]}
         meta={left
           ? <span className="at-statusbadge quiet">{`${plural(left, isEndingGroup(group) ? "ending" : "pronoun")} still to write`}</span>
-          : `Word set · ${plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
+          : `Word set · ${group.name === "People" ? peopleSaid(group.members.length) : plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
         onClick={() => openSet(group)}
         corner={corner || pronounMenu(group, also)}
       />
@@ -11496,15 +11502,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         },
       });
     }
-    if (lang && hasPronouns(lang)) {
+    if (lang && (hasPronouns(lang) || hasPeople(lang))) {
       const own = pronounCardsOf(langId, owner);
+      const people = hasPeople(lang);
       const holding = new Set(own.flatMap((c) => c.decks || []));
       out.push({
         kind: "pronouns",
         lang: langId,
-        name: "Pronouns",
+        name: people ? "People" : "Pronouns",
+        ...(people ? { said: peopleSaid(own.length) } : {}),
         written: own.length,
-        total: pronounPersonsOf(verbOf(lang)).length,
+        total: people ? own.length : pronounPersonsOf(verbOf(lang)).length,
         unit: "pronoun",
         decks: inLang.filter((d) => holding.has(d.id)).length,
         open: () => {
@@ -11655,15 +11663,17 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
               setEnding(langId);
             },
           });
-        } else if (lang && hasPronouns(lang)) {
+        } else if (lang && (hasPronouns(lang) || hasPeople(lang))) {
           const p = spaceSets.pronouns.find((x) => x.lang === langId && x.owner === owner);
           if (!p) continue;
           const total = pronounPersonsOf(verbOf(lang)).length;
           const decks = new Set(p.cards.flatMap((c) => c.decks || [])).size;
           rows.push({
             key: "pronouns",
-            title: "Pronouns",
-            meta: `${p.cards.length >= total ? `All ${plural(total, "pronoun")} written` : `${p.cards.length} of ${plural(total, "pronoun")} written`} · ${decks ? `in ${plural(decks, "module")}` : "in no module yet"}`,
+            title: own.name,
+            meta: hasPeople(lang)
+              ? `${peopleSaid(p.cards.filter((c) => !isPersonOff(c)).length)} · ${decks ? `in ${plural(decks, "module")}` : "in no module yet"}`
+              : `${p.cards.length >= total ? `All ${plural(total, "pronoun")} written` : `${p.cards.length} of ${plural(total, "pronoun")} written`} · ${decks ? `in ${plural(decks, "module")}` : "in no module yet"}`,
             by: p.name,
             open: () => {
               setSetOwner(owner);
@@ -11761,7 +11771,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     }, on ? "Switched on for the whole space" : "Switched off; nothing written is lost"));
   if (pronouning) {
     const pLang = languages[pronouning];
-    if (!pLang || !hasPronouns(pLang)) {
+    if (!pLang || !(hasPronouns(pLang) || hasPeople(pLang))) {
       setPronouning(null);
       return null;
     }
@@ -11782,19 +11792,44 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       cards.filter((x) => isTwinPronoun(x) && x.lang === pronouning && String(x.owner || account.handle) === setWhose && !setCards.includes(x)),
     );
     const forOwner = setOwner && setOwner !== account.handle ? setOwner : "";
+    const setInModules = modules
+      .filter((d) => ((langOfModule(d) || {}).id || d.lang) === pronouning)
+      .map((d) => ({ id: d.id, title: String(d.title || ""), locked: !!d.locked, cardCount: d.cardCount || 0 }));
+    const saveOne = async (card: Partial<Card>, inModules: string[]) => {
+      const r = await sendOrKeep(card, inModules, !card.id && forOwner ? { forOwner } : {});
+      absorbSaved(r);
+      if (shared) void loadSpaceSets().catch(() => {});
+      return r;
+    };
+    const closeSet = () => {
+      setPronouning(null);
+      setSetOwner(null);
+    };
+    /* The same set, for a language whose *I* and *you* are chosen for the
+       two of them (0.925): with the ones switched off, which no list has. */
+    if (hasPeople(pLang)) {
+      const off = cards.filter((x) => isPersonOff(x) && x.lang === pronouning && String(x.owner || account.handle) === setWhose && !setCards.includes(x));
+      return (
+        <PeopleEditor
+          lang={pLang}
+          sharedNote={mineSide ? undefined : SHARED_SET}
+          cards={setCards.concat(off)}
+          busy={busy}
+          onClose={closeSet}
+          modules={setInModules}
+          onModule={(moduleId, on) => void pronounsInModule(pronouning, moduleId, on, setCards.filter((c) => !isPersonOff(c)))}
+          onSave={saveOne}
+        />
+      );
+    }
     return (
       <PronounsEditor
         lang={pLang}
         sharedNote={mineSide ? undefined : SHARED_SET}
         cards={editorCards}
         busy={busy}
-        onClose={() => {
-          setPronouning(null);
-          setSetOwner(null);
-        }}
-        modules={modules
-          .filter((d) => ((langOfModule(d) || {}).id || d.lang) === pronouning)
-          .map((d) => ({ id: d.id, title: String(d.title || ""), locked: !!d.locked, cardCount: d.cardCount || 0 }))}
+        onClose={closeSet}
+        modules={setInModules}
         onModule={(moduleId, on) => void pronounsInModule(pronouning, moduleId, on, setCards)}
         switches={columns[pronouning] || []}
         onSwitch={switchColumn(pronouning)}
@@ -11809,12 +11844,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             /* kept for next time */
           }
         }}
-        onSave={async (card, inModules) => {
-          const r = await sendOrKeep(card, inModules, !card.id && forOwner ? { forOwner } : {});
-          absorbSaved(r);
-          if (shared) void loadSpaceSets().catch(() => {});
-          return r;
-        }}
+        onSave={saveOne}
       />
     );
   }
@@ -12529,12 +12559,12 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       ({ id: r.id, title: partName(r), meta: ready.has(r.id) ? undefined : "Words still to write", on: was.parts.includes(r.id), saving: setSaving[r.id] }))
       .concat(pronSet ? [{
         id: PRON,
-        title: "Pronouns",
+        title: pronSet.name,
         /* Nothing to put in a module until one is written: a module holds
            the pronouns as their cards. */
         disabled: !pron.length,
         meta: !pron.length
-          ? "None written yet"
+          ? pronSet.said ? "Open People and save it first" : "None written yet"
           : pronSet.written < pronSet.total
             ? `${pronSet.written} of ${plural(pronSet.total, "pronoun")} written`
             : undefined,
@@ -13366,7 +13396,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
               if (!pronounsHere || here.some((c) => hasPronounBlank(c))) return null;
               return (
                 <p className="at-hint at-mb3" data-el="module-pronouns-warning">
-                  {"No sentence in this module has a pronoun blank yet. "}
+                  {hasPeople(languages[langId])
+                    ? "No sentence in this module leaves \u201cI\u201d or \u201cyou\u201d open yet. "
+                    : "No sentence in this module has a pronoun blank yet. "}
                   <button type="button" className="at-linkbtn" disabled={!!busy} onClick={newCard}>
                     Write one
                   </button>

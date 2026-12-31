@@ -48,7 +48,7 @@ import { agreementOf, blankAdmits, grammarFields, kindOf, lendsForm, lendsInto, 
 import { countedWith, standsAlone } from "./numbers/generate.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
-import { aboutPerson, besideAdjectives, cellEnglish, fillForm, fillsOf, lentBy, readAs, readingOf, readingsOf, refOf, slotsOf, speaks, valuesForTurn } from "./variables.ts";
+import { aboutPerson, besideAdjectives, cellEnglish, combosIn, fillForm, fillsOf, lentBy, readAs, readingOf, readingsOf, refOf, slotsOf, speaks, valuesForTurn } from "./variables.ts";
 import {
   agreedCell, agreedValue, agreeWith, asSubject, colOf, followable, linkedPartner, linkedToNothing, ownSlot, partnerOf, personsOf,
   rowIdsOf, rowOf, slotLinks, slotRows, subjectSlot, twinOf,
@@ -611,7 +611,7 @@ export function sentencesOf(
   const own = ownSlot(part);
   const drawn = slotsOf(part).filter((slot) => slot !== own);
   const { values, owner } = reviewPool(part, pool, lang);
-  const combos = drawn.length ? drawn.reduce((n, slot) => n * (values[slot] || []).length, 1) : 0;
+  const combos = combosIn(drawn, values);
   const walk = Math.min(combos, limit);
   const list: Sentence[] = [];
   const had = new Set<string>();

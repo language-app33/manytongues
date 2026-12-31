@@ -20,6 +20,7 @@ function WayExample({ q, langs, brief }: { q: WayQuestion; langs: Lang[]; brief?
   const lang = about[0];
   if (!lang) return null;
   if (accentLang(q)) return <>You hear it wherever a word was recorded in it, and another accent where it wasn't.</>;
+  if (q === "self") return <>In {lang.name} they differ for men and women.</>;
   const [one, two] = lang.waySamples;
   if (q === "latin") {
     /* One example from each, where the question is about two languages. */
@@ -71,7 +72,8 @@ function WayFor({ q, langs }: { q: WayQuestion; langs: Lang[] }) {
    question has a letter of the language, which is what is left. */
 function WayPicture({ q, value, lang }: { q: WayQuestion; value: string; lang?: Lang }) {
   const icon =
-    accentLang(q) ? (value === ANY_ACCENT ? "group" : "person")
+    q === "self" ? "person"
+      : accentLang(q) ? (value === ANY_ACCENT ? "group" : "person")
       : value === "stuck" ? "help"
       : q === "notes" ? (value === "lot" ? "notes" : "notesOff")
         : q === "english" && value === "lot" ? "english"
@@ -170,7 +172,7 @@ export function WaysSettings({ accents, questions, ways, langs, onChange }: {
             lede={<WayExample q={q} langs={langs} />}
             name={`set-way-${q}`}
             options={wayWords(q, accents).options}
-            value={answerTo(ways, q, accents) || (accentLang(q) ? ANY_ACCENT : "lot")}
+            value={answerTo(ways, q, accents) || (accentLang(q) ? ANY_ACCENT : q === "self" ? "" : "lot")}
             onChange={(v) => onChange(withWay(ways, q, v, accents))}
           />
         </Fragment>

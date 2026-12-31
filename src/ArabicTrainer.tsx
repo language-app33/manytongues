@@ -425,7 +425,7 @@ import {
   withAnswer as oneAnswer,
   fillerVariants,
 } from "./answers.ts";
-import { asMeaning, cellEnglish, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, listenerSaid, refOf, saysOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
+import { asMeaning, cellEnglish, combosIn, fieldsLost, fillForm, fillsOf, hasSlots, isSentence, lentBy, listenerSaid, metAt, refOf, saysOf, slotsOf, valuesAt, valuesForTurn, valuesOf } from "./variables.ts";
 import type { Value } from "./variables.ts";
 import { agreeTook, countTook, finishTook, leadsOf, lineGate, passes, reviewOf, sentenceKey, SCAN_LIMIT, speakerVariants } from "./review.ts";
 import { castFill as castScene, filledScene, hasCast } from "./cast.ts";
@@ -444,7 +444,9 @@ import { PracticeDaysScreen } from "./practice-days-screen.tsx";
 import { forgetReminderHere, keepReminder } from "./reminder.ts";
 import { changingLetters, colouredRuns } from "./changing-letters.ts";
 import { allowedTypes, englishShown, readPractice, usesEnglish } from "./course-practice.ts";
-import { LATIN_TYPES, NO_WAYS, accentChosen, isAccentOf, questionsFor, questionsLeft, readWays, saidWay, waysAllow } from "./learn-ways.ts";
+import { isPairCard, isPeopleCard, isPeopleSlot, isPersonOff, kindOfRow, pairOf, peopleMayAsk, peopleRowOf, peopleScene, saidBySelf, whoTiles, wordsOfPair } from "./people.ts";
+import { WhoSays } from "./who-says.tsx";
+import { LATIN_TYPES, NO_WAYS, accentChosen, isAccentOf, questionsFor, questionsLeft, readWays, saidWay, selfOf, waysAllow } from "./learn-ways.ts";
 import type { SaidWay, Ways } from "./learn-ways.ts";
 import { WaysScreen, WaysSettings } from "./learn-ways-screen.tsx";
 import { KEPT_PREFIX as FIRST_STEPS_PREFIX, keyOf as firstStepsKey, readKept as readFirstSteps } from "./first-steps.ts";
@@ -1802,13 +1804,43 @@ function askedIn(unit: Form, slot: string, list: Value[]): Value[] {
  * at the bottom it may take a word merely met, and at the top only one the
  * learner can already write from its meaning.
  */
-function fillsAt(unit: Form, key: string, langId?: LangId): Record<string, Value[]> {
+function fillsAt(unit: Form, key: string, langId?: LangId, stepped = true): Record<string, Value[]> {
   const level = levelOf(key);
+  const spec = specOf(key);
   const out: Record<string, Value[]> = {};
   for (const [slot, list] of Object.entries(fillsFor(unit, langId))) {
-    out[slot] = valuesAt(list, slot, level, clearedOfValue, unit && unit.met);
+    const at = valuesAt(list, slot, level, clearedOfValue, unit && unit.met);
+    out[slot] = isPeopleSlot(slot) ? peopleAt(at, slot, unit, !!spec && spec.answerField === "ar", stepped) : at;
   }
   return out;
+}
+
+/*
+ * Which of the people a sentence may be between, this time (0.925).
+ *
+ * What a learner writes or picks in the language, they say themselves (the
+ * owner's 4a): a pair whose "I" is a man's word is not put to a woman, who
+ * says the other one, while either is read or heard from anybody. Where
+ * nothing in the blank is theirs, it takes what there is.
+ *
+ * And a step at a time (5a). A pair the learner practises on its own waits
+ * its turn there and is in a blank once cleared, so nothing more is asked
+ * of it here; a pair only ever met in sentences has the sentence's own
+ * record, and its step opens once one from each step before it was met.
+ */
+function peopleAt(list: Value[], slot: string, unit: Form, saying: boolean, stepped: boolean): Value[] {
+  const self = selfOf(WAYS);
+  const own = saying ? list.filter((v) => saidBySelf(v, self)) : list;
+  const mine = own.length ? own : list;
+  if (!stepped || !mine.length) return mine;
+  const loose = mine.filter((v) => clearedOfValue(v) == null);
+  const steps = [...new Set(loose.map((v) => v.step || 1))].sort((a, b) => a - b);
+  let open = steps[0] ?? 0;
+  for (const step of steps) {
+    open = step;
+    if (!loose.some((v) => (v.step || 1) === step && metAt(unit && unit.met, slot, v) > 0)) break;
+  }
+  return mine.filter((v) => clearedOfValue(v) != null || (v.step || 1) <= open);
 }
 
 /*
@@ -3280,6 +3312,7 @@ export function quietUnits(items: Item[], settings: Settings): Set<string> {
   }
   quietEndings(items, settings, out);
   quietPronouns(items, settings, out);
+  quietPeople(items, settings, out);
   return out;
 }
 
@@ -3478,6 +3511,42 @@ function quietPronouns(items: Item[], settings: Settings, out: Set<string>) {
     if (!singular.length || singular.every((c) => cardLearnt(c, lang))) continue;
     for (const card of cards) {
       if (!plural(card)) continue;
+      const met = Object.values(statesOf(leadOf(card) as Form)).some(
+        (st) => !!st && (st.phase !== "new" || (st.reps || 0) > 0),
+      );
+      if (!met) for (const { unit } of unitsOf(card)) out.add(unit.id);
+    }
+  }
+}
+
+/*
+ * The people, a step at a time (0.925, the owner's 5a): the pair for
+ * somebody of your own age, then a little older or younger, then your
+ * parents' age and on. A step opens once every card held of the ones
+ * before it is cleared. Quiet rather than missing, and never one already
+ * met, as the pronouns above.
+ */
+function quietPeople(items: Item[], settings: Settings, out: Set<string>) {
+  const byLang: Map<string, { lang: Lang; cards: { card: Item; step: number }[] }> = new Map();
+  for (const card of items) {
+    if (!isPeopleCard(card) || isPersonOff(card)) continue;
+    const lang = langOf(settingsFor(settings, card));
+    const row = peopleRowOf(card, lang.people);
+    if (!row) continue;
+    const held = byLang.get(lang.id) || { lang, cards: [] };
+    held.cards.push({ card, step: row.step });
+    byLang.set(lang.id, held);
+  }
+  for (const { lang, cards } of byLang.values()) {
+    const clear = ({ card }: { card: Item }) => {
+      const unit = leadOf(card) as Form;
+      const keys = availableTypes(unit, lang).flatMap((t) => keysFor(unit, t));
+      return !keys.length || cleared(keys, (k) => statesOf(unit)[k]);
+    };
+    const waiting = cards.filter((c) => !clear(c)).map((c) => c.step);
+    const open = waiting.length ? Math.min(...waiting) : Infinity;
+    for (const { card, step } of cards) {
+      if (step <= open) continue;
       const met = Object.values(statesOf(leadOf(card) as Form)).some(
         (st) => !!st && (st.phase !== "new" || (st.reps || 0) > 0),
       );
@@ -4167,8 +4236,10 @@ function countMates(items: Item[], settings: Settings): Map<string, number> {
  * making — and the word being asked for is left out, since the drawing
  * puts it back itself.
  */
+const peopleShape = (shape: string): string => (shape === "pair" || shape === "person" ? shape : "");
 function wordPool(items: Item[], settings: Settings, langId: LangId, answer: Form) {
   const out = [];
+  const company = peopleShape(shapeOfUnit(answer));
   for (const card of items) {
     if (isDialog(card) || langIdOf(card, settings) !== langId) continue;
     /* Not a frame, and not a value. Filling is done for the card being
@@ -4177,6 +4248,9 @@ function wordPool(items: Item[], settings: Settings, langId: LangId, answer: For
        card the teacher marked as not practised on its own has no business
        being one of the words a learner is asked to tell apart. */
     if (hasSlots(card) || card.drill === false) continue;
+    /* And pairs of people only among pairs, *he* and *we* only among their
+       own: see answerShape, which counts the company the same way. */
+    if (peopleShape(isPeopleCard(card) ? answerShape(card, null, null) : "") !== company) continue;
     /* A verb's forms with their persons, as the asked one is — see
        castMeaning. Only a copy: the card's own form is left as written. */
     const lang = LANGUAGES[String(card.lang || "")] || LANGUAGES[langId] || null;
@@ -4399,6 +4473,21 @@ function fillFor(
      a frame shown as the phrase a word turned up in. See filledContext. */
   turn?: number,
 ): Record<string, Value> | null {
+  const took = fillWith(unit, type, card, preview, turn, true);
+  /* A step of the people whose every sentence the teacher struck would
+     hold the ones after it for good, so where it leaves nothing the steps
+     are let go — see peopleAt. */
+  return took || preview || !slotsOf(unit).some(isPeopleSlot) ? took : fillWith(unit, type, card, preview, turn, false);
+}
+
+function fillWith(
+  unit: Form,
+  type: string,
+  card: Item | null,
+  preview: boolean,
+  turn: number | undefined,
+  stepped: boolean,
+): Record<string, Value> | null {
   const slots = slotsOf(unit);
   const seen = turn ?? turnOf(unit.s && unit.s[type]);
   /* The verb's own place is not filled from the cards: it is filled from
@@ -4408,7 +4497,7 @@ function fillFor(
      blank, filled by the verbs like any other. */
   const own = ownSlot(unit);
   const drawn = slots.filter((slot) => slot !== own);
-  const pool = preview ? fillsFor(unit) : fillsAt(unit, type);
+  const pool = preview ? fillsFor(unit) : fillsAt(unit, type, undefined, stepped);
   /*
    * A card a teacher has reviewed is asked only in the sentences they
    * approved — see review.ts. The turn is where the walk starts rather
@@ -4434,7 +4523,7 @@ function fillFor(
    * frame that cannot be asked is never answered. So the walk moves on,
    * and the same count still lands on the same sentence.
    */
-  const combos = drawn.reduce((n, slot) => n * (pool[slot] || []).length, 1);
+  const combos = drawn.length ? combosIn(drawn, pool) : 1;
   const walk = drawn.length ? Math.min(combos, SCAN_LIMIT) : 1;
   const twinFor = twinFinder(card);
   for (let i = 0; i < walk; i++) {
@@ -4536,7 +4625,7 @@ function gatedFill(
   seen: number,
   type: string,
 ): Record<string, Value> | null {
-  const combos = drawn.length ? drawn.reduce((n, slot) => n * (pool[slot] || []).length, 1) : 0;
+  const combos = combosIn(drawn, pool);
   const walk = Math.min(combos, SCAN_LIMIT);
   const ownerOf = (v: Value) => VALUE_OWNER.get(refOf(v)) || null;
   const langFor = (c: Record<string, any>) => LANGUAGES[String(c.lang || "")] || activeLang();
@@ -5045,6 +5134,14 @@ function castMeaning(
   if (!spec) return resolved;
   if (spec.promptField !== "en" && spec.picks !== "meaning" && spec.picks !== "pair") {
     return resolved;
+  }
+  /* "Who says what?": who is talking to whom, in place of the meaning. */
+  if (spec.people) {
+    const lang = LANGUAGES[String((resolved.parent && resolved.parent.lang) || "")] || activeLang();
+    const row = peopleRowOf(resolved.parent, lang.people);
+    if (!row) return resolved;
+    const unit = ({ ...resolved.unit, en: peopleScene(row, selfOf(WAYS)) } as any);
+    return { ...resolved, unit, parent: resolved.isSub ? resolved.parent : withLead(resolved.parent, unit) };
   }
   const seen = turnOf(resolved.unit.s && resolved.unit.s[type]);
   /* A verb's form said with its person, "you (f) can" for "can" — see
@@ -5960,6 +6057,9 @@ function availableTypes(
       && (!EX[t].verbDrill || drillFits(verbCardOf(it), it, t, lang, isHeld(it)))
       /* And "Who is it?" heard, only of a pronoun — see asksWhoItIs. */
       && (!EX[t].pronoun || asksWhoItIs(verbCardOf(it), lang))
+      /* A pair of people is asked as a pair, and "Who says what?" of
+         nothing else — see people.ts. */
+      && peopleMayAsk(verbCardOf(it), t)
       /* Reading or spelling a word another card of the learner's has
          too is asked on that card — see siblingStateOf. */
       && !(WORD_LEFT.has(it.id) && onlyAboutWord(EX[t]))
@@ -17692,6 +17792,22 @@ export default function ArabicTrainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog && dialog.id, at, item && item.id, exercise && exercise.type, exercise && exercise.ctx, asking.length, siblingCards.join(" "), systems, nearForms]);
 
+  /* The tiles of "Who says what?", held while it is on screen. */
+  const whoSaysTiles = useMemo(
+    () => (spec && spec.people && item
+      ? whoTiles(
+          String(item.ar || ""),
+          (asking as Item[]).filter((c) => isPairCard(c) && !isPersonOff(c) && langIdOf(c, settings) === qLang.id).map((c) => String(leadOf(c).ar || ""))
+            /* A learner's first pair has no other pairs to stand among. */
+            .concat((qLang.people || []).filter((r) => kindOfRow(r.id) === "pair").map((r) => r.ar)),
+          (statesOf(item)[(exercise && exercise.type) || ""] || {}).reps || 0,
+          (peopleRowOf(item, qLang.people) || {}).also,
+        )
+      : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item && item.id, exercise],
+  );
+
   /* A question to choose the answer to, with fewer than two answers to
      choose between, is not asked: it is taken out and a backup stands in.
      See withoutQuestionAt. */
@@ -18363,9 +18479,17 @@ export default function ArabicTrainer() {
     return typoed(typed, accepted, (ch) => fold(ch, qSettings));
   };
 
+  const pairWords = (ar: string): [string, string] => {
+    const { i, you } = wordsOfPair(ar);
+    return [i, you];
+  };
   function submit() {
     if (!item || checked) return;
-    const verbOwn = verbVerdict();
+    /* A pair of people is right as tapped or not at all: the two words are
+       on the screen, and only which is which was asked. */
+    const verbOwn = spec && spec.people
+      ? pairOf(...pairWords(typed)) === pairOf(...pairWords(String(item.ar || ""))) ? { ok: true, reason: "exact" } : { ok: false, reason: "wrong" }
+      : verbVerdict();
     let result =
       verbOwn
         ? verbOwn
@@ -20726,6 +20850,16 @@ export default function ArabicTrainer() {
                         onChange={(h, m) =>
                           setTyped(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
                         }
+                      />
+                    ) : spec.answerMode === "people" ? (
+                      <WhoSays
+                        key={`${item.id}-${qi}`}
+                        tiles={whoSaysTiles}
+                        right={String(item.ar || "")}
+                        lang={qLang}
+                        value={typed}
+                        disabled={!!checked}
+                        onChange={setTyped}
                       />
                     ) : spec.answerMode === "words" ? (
                       <WordOrder

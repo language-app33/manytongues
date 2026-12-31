@@ -30,6 +30,7 @@ import { DIALOG_NEEDS, dialogNeedMet, isText, roleOf } from "./dialogs.ts";
 import { saidAnswers } from "./answers.ts";
 import { slotsOf } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
+import { peopleMayAsk } from "./people.ts";
 import { asksWhoItIs, drillTable } from "./verb-drills.ts";
 import { EX, TYPES, answerFields, derivedValue, exOf, needLabel, quizAttrOf, tablesOf } from "./languages.ts";
 import { inExamplesRow } from "./examples.ts";
@@ -359,6 +360,9 @@ export function offersFor({
     /* And "Who is it?" heard is a pronoun's alone (0.853): any other card
        is not waiting for anything. */
     if (spec.pronoun && !asksWhoItIs(card, lang)) continue;
+    /* And "Who says what?" a pair of people's alone, which is asked little
+       else (0.925): see people.ts. */
+    if (!peopleMayAsk(card as Record<string, unknown> | null, type)) continue;
     /* And a question about a verb's example is asked only of a form in a
        row practised in examples, or one that has an example — the other
        tenses' are optional (0.872) — so a card with none is not

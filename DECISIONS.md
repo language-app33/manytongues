@@ -13347,3 +13347,42 @@ day after the last level (`setReviews`), whatever gap it had. Without it 4 of
 **Simulated**, a learner who forgets, two sessions a day, 20 days: 30 nouns,
 all learnt (18 before); 20 adjectives, all (10 before); 8 conversations, all
 (none before). Measured before release, not in the test suite.
+
+## Who is talking to whom is part of the question (0.925)
+
+Vietnamese has no one word for "I" or "you": *em* and *anh*, *cháu* and
+*bà*, chosen by age and sex, and always as two halves of one choice. The app
+had treated that as a form of a phrase, with boxes for a younger person, a
+peer and an elder. That says nothing about who is speaking, asks the teacher
+to type every phrase three times, and leaves "I thank you" with no right
+answer.
+
+**A pair is one card, not two words.** *Em* alone has no meaning to ask: it
+is "I" to an older man and "you" from him. So the card is the pair with whom
+it is said to, both blanks are filled from the same one (`pairedWith`,
+`combosIn`), and it is never asked to be typed from English.
+
+**The words come filled in**, unlike pronouns, which a teacher writes: who
+says what to whom is the thing a teacher would have to look up or argue
+about. They can change, switch off, record or add. A pair switched off keeps
+its recordings and progress. The list wants a Vietnamese speaker's eye:
+*con* for *cháu* in the south, *bác* and *cô* by family, are choices.
+
+**The learner is asked which words, not what they are.** The question says
+that the words differ for men and women and names neither *anh* nor *chị*,
+which a beginner has not met. Unanswered, nobody is assumed: the
+pairs of both are asked, and the line says who is speaking.
+
+**You are yourself when you write and anyone when you read or listen**, since
+a learner hears both sides of a conversation and says one.
+
+**The pairs open in steps** (`quietPeople`), as plurals wait for singulars.
+A sentence is asked only of the pairs that are open, so it is met again as
+new ones come. The cost: a sentence with "I" and "you" cannot be learnt in
+all its pairs until the ladder is.
+
+**A tile is never one some speakers would accept** (`also` on a row): *bác*
+is not offered as a wrong answer where *cô* is right.
+
+**The three old forms are no longer offered** (`onlyKept`) but a card that
+has them is still asked, since removing a teacher's words was not the ask.
