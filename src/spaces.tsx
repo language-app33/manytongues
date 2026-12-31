@@ -20,6 +20,7 @@ import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
+import { EmailSignIn, OwnEmail, TeacherSignUp, useDoors } from "./email-screens.tsx";
 import { DESC_MAX } from "./description.ts";
 import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
@@ -273,7 +274,8 @@ export function Onboarding({ onDone, place = {} }: {
   const org = place.org;
   const [step, setStep] = useState(
     place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : "choose"
-  ); // link | choose | new | existing | key
+  ); // link | choose | new | existing | key | email | teacher
+  const doors = useDoors();
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -430,7 +432,17 @@ export function Onboarding({ onDone, place = {} }: {
             {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
             {!closed && !place.unknown ? (
               <Button variant="primary" wide onClick={() => setStep("new")}>
-                Set up
+                {doors.email ? "I have a code or an invitation" : "Set up"}
+              </Button>
+            ) : null}
+            {!org && !place.unknown && doors.signup ? (
+              <Button wide className="at-mt3" onClick={() => setStep("teacher")}>
+                I'm a teacher: open my own space
+              </Button>
+            ) : null}
+            {doors.email ? (
+              <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("email")}>
+                Sign in by email
               </Button>
             ) : null}
             <Button variant="ghost" wide
@@ -439,6 +451,19 @@ export function Onboarding({ onDone, place = {} }: {
             >
               I already have a sign-in key
             </Button>
+          </>
+        )}
+
+        {!elsewhere && step === "email" && (
+          <>
+            <EmailSignIn onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
+            <Notice kind="error">{error}</Notice>
+          </>
+        )}
+        {!elsewhere && step === "teacher" && (
+          <>
+            <TeacherSignUp onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
+            <Notice kind="error">{error}</Notice>
           </>
         )}
 
@@ -3556,13 +3581,13 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             <div className="at-ruled">
               {data && data.invite ? (
                 <Section head title="Invite people">
-                <InviteLink invite={data.invite} busy={busy}
+                {account.byEmail && !account.emailOk ? <OwnEmail me={account} confirm /> : <InviteLink invite={data.invite} busy={busy}
                   onReplace={() => setConfirm({
                     title: "Replace the invitation link?",
                     confirmLabel: "Replace the link",
                     body: <p>The old link will stop working. Anyone who already joined stays.</p>,
                     action: () => API.newInvite(),
-                  })} />
+                  })} />}
                 </Section>
               ) : null}
               <Section head title="This space's people">

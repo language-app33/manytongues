@@ -998,6 +998,13 @@ export interface User {
   linkKey?: string;
   /** Where this account's practice is kept: the digest of its key, which a device signed in by link cannot work out (0.640). */
   syncToken?: string;
+  /** The account's own email (0.933), sent to its owner alone; `emailOk` once confirmed. */
+  email?: string;
+  emailOk?: boolean;
+  /** Made with an email and no key to save. */
+  byEmail?: boolean;
+  /** This device signed in by a code: its key is its own, and not one to save. */
+  byCode?: boolean;
   /** While suspended: when, by whom, why, and the courses to put back (0.544). */
   suspended?: {
     at: Millis;

@@ -1,0 +1,83 @@
+/*
+ * An email to the owner when the app is failing (0.933; the public launch,
+ * 11a). One an hour at most, and nothing about anybody in it: which part
+ * failed and how often, never what was sent to it.
+ *
+ * It cannot say that the whole site is down, since then nothing here runs;
+ * it says so afterwards, when the site starts again without having been
+ * stopped (see noteStart).
+ */
+import { rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { addressOf, mailReady, sendMail } from "./email.js";
+
+const HOUR = 60 * 60 * 1000;
+/** Failures in ten minutes before it is worth an email: one is a hiccup. */
+export const ENOUGH = 5;
+const RECENT = 10 * 60 * 1000;
+
+/** @type {{ at: number, where: string }[]} */
+let failures = [];
+let lastSent = 0;
+/** For tests. */
+export const forgetFailures = () => {
+  failures = [];
+  lastSent = 0;
+};
+
+/** @param {string} subject @param {string} text @param {number} now */
+async function tell(subject, text, now) {
+  const to = addressOf(process.env.ALERT_TO);
+  if (!to || !mailReady() || now - lastSent < HOUR) return false;
+  lastSent = now;
+  try {
+    await sendMail({ to, subject, text });
+    return true;
+  } catch (err) {
+    console.error("alert not sent:", /** @type {Error} */ (err).message);
+    return false;
+  }
+}
+
+/**
+ * A request that failed through a fault of ours.
+ * @param {string} where  The part asked: the endpoint and its action.
+ * @param {number} [now]
+ */
+export async function noteFailure(where, now = Date.now()) {
+  /* Anybody can ask for any address, so only a plain name is kept. */
+  const name = /^[a-z0-9/ -]{1,60}$/.test(where) ? where : "something";
+  failures = failures.filter((f) => now - f.at < RECENT).slice(-999);
+  failures.push({ at: now, where: name });
+  if (failures.length < ENOUGH) return false;
+  /** @type {Record<string, number>} */
+  const count = {};
+  for (const f of failures) count[f.where] = (count[f.where] || 0) + 1;
+  const lines = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([w, n]) => `${n} × ${w}`);
+  return tell(
+    "ManyTongues is having problems",
+    `${failures.length} requests failed in the last ten minutes:\n\n${lines.join("\n")}\n\nRailway's log has the details. You won't get another email about it for an hour.\n`,
+    now,
+  );
+}
+
+/**
+ * The site starting. A mark is left while it runs and taken away when it is
+ * asked to stop, so finding one means it stopped some other way.
+ * @param {string} root
+ */
+export async function noteStart(root) {
+  const mark = path.join(root, ".running");
+  const crashed = !!(await stat(mark).catch(() => null));
+  await writeFile(mark, new Date().toISOString()).catch(() => {});
+  if (crashed) {
+    await tell(
+      "ManyTongues stopped and started again",
+      "The app stopped without being asked to, and is running again now. It may have been down for a short while. Railway's log says why.\n",
+      Date.now(),
+    );
+  }
+  return crashed;
+}
+/** Stopping because it was asked to. @param {string} root */
+export const noteStop = (root) => rm(path.join(root, ".running"), { force: true }).catch(() => {});

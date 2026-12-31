@@ -1,0 +1,281 @@
+/*
+ * Email on screen (0.933; the public launch, 3a, 4a, 5a and 6a): signing in
+ * with a six-digit code, a teacher opening a space, and an account's own
+ * address. None of it shows on a site that cannot send email.
+ */
+import { useEffect, useState } from "react";
+import * as API from "./courses-api.ts";
+import { Button, Field, Help, LanguageRadio, Lede, Notice } from "./shared.tsx";
+import { DEFAULT_LANGUAGE, LANGUAGES } from "./languages.ts";
+import type { LangId, User } from "./types.ts";
+
+/** Which ways in this site offers; neither until it has answered. */
+export function useDoors() {
+  const [doors, setDoors] = useState({ email: false, signup: false });
+  useEffect(() => {
+    let live = true;
+    API.doors().then((r) => live && setDoors({ email: !!r.email, signup: !!r.signup }), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return doors;
+}
+
+/** One go at something, with its button's busy state and what went wrong. */
+function useGo() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const go = async (what: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await what();
+    } catch (e) {
+      setError(API.explain(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, setError, go };
+}
+
+function EmailBox({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+  return (
+    <input
+      className="at-input"
+      type="email"
+      inputMode="email"
+      autoComplete="email"
+      autoCapitalize="none"
+      spellCheck={false}
+      placeholder="sara@example.com"
+      aria-label="Email"
+      value={value}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+/**
+ * The code that was sent, typed in. Filled by the phone itself where it
+ * offers to, and sent as soon as it has six digits.
+ */
+function CodeEntry({ email, onCode, onAgain, action }: {
+  email: string;
+  onCode: (code: string) => Promise<void>;
+  onAgain: () => Promise<void>;
+  action: string;
+}) {
+  const [code, setCode] = useState("");
+  const [again, setAgain] = useState(false);
+  const { busy, error, setError, go } = useGo();
+  const send = (c: string) => go(() => onCode(c));
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code.length === 6 && !busy) void send(code);
+      }}
+    >
+      <Help>We sent a six-digit code to {email}. It can take a minute, and may be in your spam folder.</Help>
+      <input
+        className="at-input at-mt3"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        aria-label="Six-digit code"
+        placeholder="123456"
+        value={code}
+        onChange={(e) => {
+          const c = e.target.value.replace(/\D+/g, "").slice(0, 6);
+          setCode(c);
+          setError("");
+          if (c.length === 6 && c !== code && !busy) void send(c);
+        }}
+      />
+      <Notice kind="error">{error}</Notice>
+      {again && !error ? <Notice kind="ok">Sent again.</Notice> : null}
+      <Button variant="primary" wide className="at-mt4" type="submit" disabled={code.length !== 6 || busy}>
+        {busy ? "Checking…" : action}
+      </Button>
+      <Button variant="ghost" wide className="at-mt3" disabled={busy}
+        onClick={() => go(async () => {
+          setAgain(false);
+          await onAgain();
+          setCode("");
+          setAgain(true);
+        })}
+      >
+        Send another code
+      </Button>
+    </form>
+  );
+}
+
+/** Signing in with a code. Hands on the key this device was given. */
+export function EmailSignIn({ onKey, onBack }: { onKey: (key: string) => Promise<void>; onBack: () => void }) {
+  const [email, setEmail] = useState("");
+  const [ticket, setTicket] = useState("");
+  const { busy, error, go } = useGo();
+  const ask = async () => setTicket((await API.emailCode(email)).ticket);
+  return (
+    <>
+      <h2>Sign in by email</h2>
+      {ticket ? (
+        <CodeEntry email={email} action="Sign in" onAgain={ask}
+          onCode={async (code) => onKey((await API.emailSignIn(email, ticket, code)).key)} />
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (email.trim() && !busy) void go(ask);
+          }}
+        >
+          <Lede>We'll send you a code to type here.</Lede>
+          <EmailBox value={email} onChange={setEmail} autoFocus />
+          <Notice kind="error">{error}</Notice>
+          <Button variant="primary" wide className="at-mt4" type="submit" disabled={!email.trim() || busy}>
+            {busy ? "Sending…" : "Send me a code"}
+          </Button>
+        </form>
+      )}
+      <Button variant="ghost" wide className="at-mt3" onClick={ticket ? () => setTicket("") : onBack}>Back</Button>
+    </>
+  );
+}
+
+/** A teacher opening a space: three things asked, then the code, which can wait. */
+export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promise<void>; onBack: () => void }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [lang, setLang] = useState<LangId>(DEFAULT_LANGUAGE);
+  const [made, setMade] = useState<{ key: string; ticket: string } | null>(null);
+  const { busy, error, go } = useGo();
+  if (made) {
+    return (
+      <>
+        <h2>Confirm your email</h2>
+        <CodeEntry email={email} action="Confirm"
+          onAgain={async () => {
+            const r = await API.setEmail(email, made.key);
+            setMade({ ...made, ticket: r.ticket });
+          }}
+          onCode={async (code) => {
+            await API.confirmEmail(email, made.ticket, code, made.key);
+            await onKey(made.key);
+          }} />
+        <Button variant="ghost" wide className="at-mt3" onClick={() => void onKey(made.key)}>Do this later</Button>
+        <Help>You can make cards straight away. Students can join once your email is confirmed.</Help>
+      </>
+    );
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim() || !email.trim() || busy) return;
+        void go(async () => {
+          const L = LANGUAGES[lang];
+          const r = await API.signUpSpace({
+            displayName: name.trim(), email, language: lang,
+            spaceName: `${name.trim()}'s ${L.name}`, courseTitle: L.name,
+          });
+          setMade({ key: r.key, ticket: r.ticket });
+        });
+      }}
+    >
+      <h2>Open your own space</h2>
+      <Lede>For teachers. Your students join it with a link from you.</Lede>
+      <Field label="Your name" lede="Your students see this.">
+        <input className="at-input" autoComplete="name" placeholder="Sara" aria-label="Your name" value={name} autoFocus
+          onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Email" lede="You sign in with it. Students don't see it.">
+        <EmailBox value={email} onChange={setEmail} />
+      </Field>
+      <LanguageRadio languages={LANGUAGES} value={lang} onChange={setLang} label="What do you teach?" name="signup-lang" />
+      <Notice kind="error">{error}</Notice>
+      <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || busy}>
+        {busy ? "Opening…" : "Open my space"}
+      </Button>
+      <Button variant="ghost" wide className="at-mt3" onClick={onBack}>Back</Button>
+    </form>
+  );
+}
+
+/* The account as the server has it now, kept, and the app started again on
+   it: what the email changed is read all over the app. */
+async function startAgain() {
+  const key = API.currentAccountKey();
+  const r = await API.whoAmI(key, API.lastSpace());
+  API.saveAccount({ ...r.user, key });
+  window.location.reload();
+}
+
+/**
+ * An account's own address: written, confirmed, changed or removed. In
+ * Your account, and in place of the invitation link while a space waits
+ * for it (`confirm`).
+ */
+export function OwnEmail({ me, confirm = false }: { me: User; confirm?: boolean }) {
+  const doors = useDoors();
+  const waiting = !!me.email && !me.emailOk;
+  const [email, setEmail] = useState(waiting ? me.email || "" : "");
+  const [ticket, setTicket] = useState("");
+  const [open, setOpen] = useState(waiting);
+  const { busy, error, go } = useGo();
+  if (!doors.email) return null;
+  const ask = async () => setTicket((await API.setEmail(email)).ticket);
+  const inner = ticket ? (
+    <CodeEntry email={email} action="Confirm" onAgain={ask}
+      onCode={async (code) => {
+        await API.confirmEmail(email, ticket, code);
+        await startAgain();
+      }} />
+  ) : open ? (
+    <>
+      <div className={confirm ? "at-mt3" : ""}><EmailBox value={email} onChange={setEmail} /></div>
+      <Notice kind="error">{error}</Notice>
+      <div className="at-row at-mt3">
+        <Button variant="primary" size="sm" disabled={!email.trim() || busy} onClick={() => go(ask)}>
+          {busy ? "Sending…" : "Send me a code"}
+        </Button>
+        {waiting ? null : <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>}
+      </div>
+    </>
+  ) : (
+    <>
+      {me.email ? <p className="at-handle">{me.email}</p> : null}
+      <Notice kind="error">{error}</Notice>
+      <div className="at-row at-mt3">
+        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>{me.email ? "Change it" : "Add my email"}</Button>
+        {me.email && !me.byEmail ? (
+          <Button variant="ghost" size="sm" disabled={busy}
+            onClick={() => go(async () => {
+              await API.removeEmail();
+              await startAgain();
+            })}
+          >
+            Remove it
+          </Button>
+        ) : null}
+      </div>
+    </>
+  );
+  if (confirm) {
+    return (
+      <>
+        <Help>Confirm your email to invite students. We'll send you a code.</Help>
+        {inner}
+      </>
+    );
+  }
+  return (
+    <Field label="Email"
+      lede={waiting ? "Not confirmed yet." : me.email ? "You can sign in with it. Teachers and classmates don't see it." : "Add it to sign in without your key. Teachers and classmates don't see it."}
+    >
+      {inner}
+    </Field>
+  );
+}

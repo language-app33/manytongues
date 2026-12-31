@@ -1,0 +1,171 @@
+/*
+ * Signing in by email, and teachers opening their own space (0.933; the
+ * public launch, 3a, 4a, 5a, 6a and 7a).
+ */
+import { test, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { mainInviteCode } from "./helpers.mjs";
+
+const dir = await mkdtemp(path.join(tmpdir(), "manytongues-email-"));
+process.env.DATA_DIR = dir;
+process.env.ADMIN_KEY = "letmein";
+const { createApp } = await import("../server/index.js");
+const { getStore } = await import("../server/store.js");
+const { setSender } = await import("../server/email.js");
+const { forgiveAll } = await import("../server/limits.js");
+const server = createApp();
+await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+const origin = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}`;
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((r) => server.close(() => r(undefined)));
+  await rm(dir, { recursive: true, force: true });
+});
+
+/** @param {string} action @param {string} [key] @param {unknown} [body] @param {string} [org] */
+async function call(action, key, body, org) {
+  const res = await fetch(`${origin}/api/courses?action=${action}`, {
+    method: body ? "POST" : "GET",
+    headers: { "content-type": "application/json", ...(key ? { "x-key": key } : {}), ...(org ? { "x-org": org } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, json: await res.json() };
+}
+const code = await mainInviteCode(origin, "letmein");
+const boss = (await call("signup", "", { displayName: "Boss", code })).json;
+await call("claim-admin", boss.key, { adminKey: "letmein" });
+
+/** @type {import("../server/email.js").Mail[]} */
+let post = [];
+/** The code in the last email. */
+const last = () => String((post[post.length - 1] || {}).text).match(/\d{6}/)?.[0] || "";
+beforeEach(() => {
+  post = [];
+  forgiveAll();
+  setSender(async (m) => void post.push(m));
+  process.env.OPEN_SIGNUP = "on";
+});
+const open = (/** @type {string} */ name, /** @type {string} */ email) =>
+  call("signup-space", "", { displayName: name, email, language: "ar-PS", spaceName: `${name}'s Arabic` });
+
+test("with no way to send email, none of this is offered", async () => {
+  setSender(null);
+  assert.deepEqual((await call("doors")).json, { ok: true, email: false, signup: false });
+  assert.equal((await open("Early", "early@example.com")).status, 403);
+  assert.equal((await call("email-code", "", { email: "early@example.com" })).status, 503);
+  setSender(async () => {});
+  delete process.env.OPEN_SIGNUP;
+  assert.deepEqual((await call("doors")).json, { ok: true, email: true, signup: false });
+  assert.equal((await open("Early", "early@example.com")).json.error, "signup-closed");
+});
+
+test("a teacher opens a space, and students can join once the email is confirmed", async () => {
+  const made = await open("Sara Haddad", "Sara@Example.com");
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const key = made.json.key;
+  const me = (await call("whoami", key)).json.user;
+  assert.deepEqual([me.orgAdmin, me.email, me.emailOk, me.byEmail, me.byCode], [true, "sara@example.com", false, true, false]);
+  assert.equal(me.org.slug, "sara-haddad");
+  assert.equal((await call("space-storage", key)).json.storage.limit, 50 * 1024 * 1024);
+
+  const seen = (await call("admin-overview", key)).json;
+  assert.equal(seen.courses.length, 1);
+  const student = () => call("signup", "", { displayName: "Omar", code: seen.courses[0].code });
+  assert.equal((await student()).json.error, "space-unconfirmed");
+  assert.equal((await call("admin-create-user", key, { displayName: "Omar" })).json.error, "confirm-first");
+
+  const wrong = last() === "111111" ? "222222" : "111111";
+  assert.equal((await call("email-confirm", key, { email: me.email, ticket: made.json.ticket, code: wrong })).json.error, "bad-mail-code");
+  assert.equal((await call("email-confirm", key, { email: me.email, ticket: made.json.ticket, code: last() })).status, 200);
+  assert.equal((await student()).status, 200);
+  assert.equal((await call("admin-create-user", key, { displayName: "Lina" })).status, 200);
+
+  /* The address is taken now, for a space and for anyone else's account. */
+  assert.equal((await open("Other", "sara@example.com")).json.error, "email-used");
+  assert.equal((await call("email-remove", key, {})).json.error, "email-needed");
+});
+
+test("a code signs in on a new device, once, and only on the device that asked", async () => {
+  const first = await call("email-code", "", { email: "sara@example.com" });
+  const c = last();
+  assert.equal(post[0].to, "sara@example.com");
+  assert.ok(!JSON.stringify(first.json).includes(c), "the answer gave the code away");
+  const other = await call("email-code", "", { email: "sara@example.com" });
+  /* The first code with the second device's ticket is nobody's. */
+  if (last() !== c) assert.equal((await call("email-signin", "", { email: "sara@example.com", ticket: other.json.ticket, code: c })).status, 403);
+  const got = await call("email-signin", "", { email: "sara@example.com", ticket: first.json.ticket, code: c });
+  assert.equal(got.status, 200);
+  const me = (await call("whoami", got.json.key)).json.user;
+  assert.deepEqual([me.displayName, me.byCode], ["Sara Haddad", true]);
+  assert.ok(me.syncToken, "practice is found from the new device");
+  assert.equal((await call("email-signin", "", { email: "sara@example.com", ticket: first.json.ticket, code: c })).status, 403);
+});
+
+test("five wrong tries end a code, and an address gets five an hour", async () => {
+  const email = "sara@example.com";
+  const asked = await call("email-code", "", { email });
+  const right = last();
+  for (let i = 0; i < 5; i++) await call("email-signin", "", { email, ticket: asked.json.ticket, code: right === "000000" ? "000001" : "000000" });
+  assert.equal((await call("email-signin", "", { email, ticket: asked.json.ticket, code: right })).status, 403);
+  let r = asked;
+  for (let i = 0; i < 6 && r.status === 200; i++) r = await call("email-code", "", { email });
+  assert.deepEqual([r.status, r.json.error], [429, "mail-wait"]);
+});
+
+test("nobody is told whether an address has an account, except by that address", async () => {
+  const r = await call("email-code", "", { email: "nobody@example.com" });
+  assert.deepEqual(Object.keys(r.json).sort(), ["ok", "ticket"]);
+  assert.equal(r.status, 200);
+  assert.equal(last(), "", "a code was sent for no account");
+  assert.match(post[0].text, /no account/);
+});
+
+test("an address written on an account is not its own until confirmed", async () => {
+  /* Somebody opens a space under an address that is not theirs. */
+  const squat = (await open("Squatter", "real@example.com")).json;
+  assert.ok(squat.key);
+  await call("email-code", "", { email: "real@example.com" });
+  assert.match(post[post.length - 1].text, /no account/);
+  const real = (await open("Real", "real@example.com")).json;
+  assert.equal((await call("email-confirm", real.key, { email: "real@example.com", ticket: real.ticket, code: last() })).status, 200);
+  const again = await call("email-set", squat.key, { email: "real@example.com" });
+  assert.equal((await call("email-confirm", squat.key, { email: "real@example.com", ticket: again.json.ticket, code: last() })).json.error, "email-used");
+});
+
+test("a student adds an email, nobody else sees it, and it goes with the account", async () => {
+  const lena = (await call("signup", "", { displayName: "Lena", code })).json;
+  const set = await call("email-set", lena.key, { email: "lena@example.com" });
+  assert.equal((await call("email-confirm", lena.key, { email: "lena@example.com", ticket: set.json.ticket, code: last() })).status, 200);
+  const plain = (await call("signup", "", { displayName: "Maya", code })).json;
+  for (const action of ["my-courses", "my-material", "whoami"]) {
+    assert.ok(!JSON.stringify((await call(action, plain.key)).json).includes("lena@"), action);
+  }
+  assert.ok(!JSON.stringify((await call("admin-overview", boss.key)).json).includes("lena@"), "in a space's people");
+  assert.ok(!JSON.stringify((await call("whoami", lena.key)).json).includes("mailKeys"));
+
+  /* A new key ends the devices signed in by email as well. */
+  const asked = await call("email-code", "", { email: "lena@example.com" });
+  const by = (await call("email-signin", "", { email: "lena@example.com", ticket: asked.json.ticket, code: last() })).json.key;
+  assert.equal((await call("whoami", by)).status, 200);
+  const renewed = (await call("admin-reissue-key", boss.key, { handle: lena.user.handle })).json;
+  assert.equal((await call("whoami", by)).status, 401);
+
+  await call("delete-account", renewed.key, {});
+  await call("email-code", "", { email: "lena@example.com" });
+  assert.match(post[post.length - 1].text, /no account/);
+});
+
+test("twenty new spaces a day, and an address already taken gets another", async () => {
+  await getStore("arabic-courses").set("newspaces", JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: 19 }));
+  const s = await open("Sara Haddad", "sara2@example.com");
+  assert.match((await call("whoami", s.json.key)).json.user.org.slug, /^sara-haddad-[0-9a-f]{4}$/);
+  assert.equal((await open("Late", "late@example.com")).json.error, "full-today");
+});
+
+test("no address is written in the name of a stored file", async () => {
+  const names = await readdir(path.join(dir, "arabic-courses"));
+  assert.deepEqual(names.filter((n) => n.includes("example")), []);
+});

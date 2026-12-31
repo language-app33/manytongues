@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.933 — 31 December 2026
+
+**Signing in by email, and teachers opening a space of their own.** None of
+it shows until the site is told how to send email, and opening spaces has a
+switch of its own. Until then the app is as it was.
+
+Once email is on:
+
+- **Sign in by email.** Type your email, then the six-digit code it gets.
+  Sign-in keys and links go on working.
+- **You → Settings → Email.** Anyone can add their email to sign in with
+  it, change it or remove it. Teachers and classmates never see it.
+
+Once opening spaces is on:
+
+- **"I'm a teacher: open my own space"** on the first screen. It asks for a
+  name, an email and the language taught, and the space is ready at once,
+  with a course in it and 50 MB to store things in.
+- **Students can join once the teacher has confirmed their email.** Until
+  then Admin → People asks for that where the invitation link goes.
+- Twenty new spaces a day at most, all teachers together.
+
+For the App admin, once an address for it is set: **an email when the app is
+failing**, or has stopped and started by itself. One an hour at most, with
+nobody's details in it.
+
 ## 0.932 — 31 December 2026
 
 **A limit on what a space can store, and a way for its admin to delete it.**

@@ -72,7 +72,10 @@ export function wasWrong(place, what, now = Date.now()) {
 }
 
 /** For tests: everybody forgiven. */
-export const forgiveAll = () => places.clear();
+export const forgiveAll = () => {
+  places.clear();
+  done.clear();
+};
 
 /*
  * How much of what people are sending may be held at once. A body is kept
@@ -97,3 +100,22 @@ export const hand = {
     return inHand;
   },
 };
+
+/*
+ * Things a place may do only so often, right or wrong (0.933): being sent
+ * an email, opening a space.
+ */
+/** @type {Map<string, number[]>} */
+const done = new Map();
+/**
+ * Whether this may be done once more, counting it if so.
+ * @param {string} what @param {number} max @param {number} windowMs @param {number} [now]
+ */
+export function mayAgain(what, max, windowMs, now = Date.now()) {
+  const times = (done.get(what) || []).filter((t) => now - t < windowMs);
+  if (times.length >= max) return false;
+  done.delete(what);
+  if (done.size >= MAX_PLACES) done.delete(/** @type {string} */ (done.keys().next().value));
+  done.set(what, times.concat([now]));
+  return true;
+}

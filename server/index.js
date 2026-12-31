@@ -21,6 +21,7 @@ import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
+import { noteFailure, noteStart, noteStop } from "./alerts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -248,6 +249,16 @@ async function serveStatic(res, urlPath, method) {
   res.end(method === "HEAD" ? undefined : body);
 }
 
+/** The part of the site a request asked for, for an alert. @param {IncomingMessage} req */
+function partOf(req) {
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    return url.pathname in ROUTES ? `${url.pathname} ${url.searchParams.get("action") || ""}`.trim() : "a page";
+  } catch (err) {
+    return "a page";
+  }
+}
+
 export function createApp() {
   const server = createServer(async (req, res) => {
     try {
@@ -271,6 +282,7 @@ export function createApp() {
           throw err;
         }
         const response = await handler(toRequest(req, body));
+        if (response.status === 500) void noteFailure(partOf(req));
         return await sendResponse(res, response);
       }
 
@@ -287,6 +299,7 @@ export function createApp() {
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);
+      void noteFailure(partOf(req));
       if (!res.headersSent) return asJson(res, { error: "server" }, 500);
       res.end();
     }
@@ -326,6 +339,7 @@ function closeOn(server) {
       /* A second signal means impatience, and should be obeyed. */
       if (closing) process.exit(0);
       closing = true;
+      void noteStop(dataRoot);
       console.log(`${signal} — finishing what's in flight, then stopping`);
       const cutoff = setTimeout(() => {
         console.log("took too long; stopping anyway");
@@ -392,6 +406,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   closeOn(server);
   server.listen(PORT, () => {
     console.log(`manytongues listening on ${PORT}`);
+    void noteStart(dataRoot);
     /* The copy off the server, every night (0.774). Never stops the site. */
     try {
       startNightly({ root: dataRoot });

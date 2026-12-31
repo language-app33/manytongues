@@ -13512,3 +13512,29 @@ before: another space may use the same bytes.
 **A space admin may delete a space they run alone.** The App admin's own
 account is never deleted along with it: it is refused while they are in it.
 Nights of the nightly copy still hold it for thirty days.
+
+## Signing in by email (0.933)
+
+The owner chose a six-digit code, with keys and links going on working (4a).
+
+**A device signed in by code gets a key of its own**, beside the account's.
+The account's key is stored only as a digest, so it cannot be handed out
+again, and replacing it would sign out every other device. Ten at most, the
+oldest going first, and a new key from an admin ends them all. Practice is
+found through `syncToken`, as it is for sign-in links.
+
+**An address written on an account is not its own until confirmed.** Two
+people may write the same one; the first to type the code sent to it has it.
+Signing in by email works only for a confirmed one, or somebody could open a
+space under a stranger's address and wait for them to walk into it.
+
+**A code is only good on the device that asked for it**, so nobody can use
+up a stranger's five tries. The answer to asking is the same whether or not
+an account has the address; the email itself says which. Opening a space
+does say an address is taken, since the person has to be sent to sign in.
+
+**No words a stranger typed go in an email**, not even their name.
+
+A teacher who signs up is in at once and their space is closed to everyone
+else until they confirm (5a). It has no key to save, so its account page
+shows none.

@@ -19,6 +19,8 @@ const ENDPOINT = "/api/courses";
 const KEY_STORE = "arabic-account";
 
 let currentKey = "";
+/** The key this device signed in with, for keeping the account again after it changed (0.933). */
+export const currentAccountKey = () => currentKey;
 
 /** @param key  Null when there is no account: `|| ""` takes it. */
 export function setKey(key?: string | null) {
@@ -299,6 +301,20 @@ async function call(
    space whose address is open, so a code from elsewhere is caught (0.543). */
 export const signUp = (displayName: string, code?: string, org?: string) =>
   call("signup", { body: { displayName, code: code || "", org: org || "" }, key: "" });
+/* ---- email (0.933) ---- */
+/** Which ways in the site offers: whether it can send email, and whether a teacher may open a space. */
+export const doors = (): Promise<{ email: boolean; signup: boolean }> => call("doors", { key: "" });
+export const emailCode = (email: string): Promise<{ ticket: string }> => call("email-code", { body: { email }, key: "" });
+export const emailSignIn = (email: string, ticket: string, code: string): Promise<{ key: string }> =>
+  call("email-signin", { body: { email, ticket, code }, key: "" });
+export const signUpSpace = (given: { displayName: string; email: string; language: string; spaceName: string; courseTitle: string }): Promise<{ key: string; ticket: string }> =>
+  call("signup-space", { body: given, key: "" });
+/* `key` is given while signing up, before the device holds the account. */
+export const setEmail = (email: string, key?: string): Promise<{ ticket: string }> => call("email-set", { body: { email }, key });
+export const confirmEmail = (email: string, ticket: string, code: string, key?: string) =>
+  call("email-confirm", { body: { email, ticket, code }, key });
+export const removeEmail = () => call("email-remove", { body: {} });
+
 /* `org` is the space to land in, when the account may use it: the address
    open, or the one last used on this device. `code` lets an account with
    no space it may use get back in with the invitation it followed
@@ -817,6 +833,17 @@ export function explain(err: unknown): string {
       "bad-key": "That sign-in key isn't recognised.",
       "key-only": "Whoever runs a space signs in with their key, not a link. Type your sign-in key instead.",
       "slow-down": "That is a lot of wrong tries. Wait ten minutes, then try again.",
+      "bad-email": "That doesn't look like an email address.",
+      "bad-mail-code": "That code isn't right, or it is too old. Check it, or send another.",
+      "mail-wait": "That is a lot of emails. Wait an hour, then try again.",
+      "mail-failed": "The email couldn't be sent. Try again in a moment.",
+      "no-email": "Email isn't switched on here.",
+      "email-used": "That email already has an account. Sign in by email instead.",
+      "email-needed": "This is how you sign in, so it can be changed but not removed.",
+      "confirm-first": "Confirm your email first. It is under You → Settings.",
+      "space-unconfirmed": "This space isn't open to students yet. Ask your teacher to confirm their email.",
+      "signup-closed": "New spaces can't be opened here yet.",
+      "full-today": "A lot of teachers joined today, so no more spaces can be opened. Please come back tomorrow.",
       busy: "The app is very busy. Try again in a moment.",
       "bad-code": "Nothing has that code. Check it with whoever gave it to you.",
       "code-required": "You need a code to join: an invitation link, or a course code from your teacher.",

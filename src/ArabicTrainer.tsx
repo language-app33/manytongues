@@ -10,6 +10,7 @@ import { LEVEL_SESSION } from "./back-swipe.ts";
 import { useTypingFit } from "./typing-fit.ts";
 import { usePictureFit } from "./picture-fit.ts";
 import { say } from "./wording.ts";
+import { OwnEmail } from "./email-screens.tsx";
 import {
   APP_COMMIT,
   APP_RELEASE,
@@ -25910,6 +25911,11 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
         <p className="at-handle">{me.handle}</p>
       </FormField>
 
+      <OwnEmail me={me} />
+
+      {/* Not on a device signed in by a code (0.933), whose key is only its
+          own, nor for an account made with an email, which was given none. */}
+      {me.byCode || me.byEmail ? null : (
       <FormField
         label="Sign-in key"
         lede={
@@ -25948,6 +25954,7 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
           </Button>
         )}
       </FormField>
+      )}
 
       {link ? (
         <FormField
@@ -27056,7 +27063,7 @@ function AccountSettings({
         <AccountPanel me={account} onRename={onRename}>
           {/* Signing out is ordinary housekeeping, not a danger: it leaves
               everything on the server exactly as it is. */}
-          <FormField label="Sign out" lede="Make sure to save your sign-in key somewhere before signing out!">
+          <FormField label="Sign out" lede={account.emailOk ? "You can sign in again by email." : account.byEmail ? "Confirm your email first: it is the only way back in." : "Make sure to save your sign-in key somewhere before signing out!"}>
             <Button onClick={() => setLoggingOut(true)}>Sign out</Button>
           </FormField>
         </AccountPanel>
@@ -27067,8 +27074,12 @@ function AccountSettings({
             confirmLabel="Sign out"
             body={
               <p>
-                You'll need your sign-in key{account.keyOnly === false ? " or your sign-in link" : ""} to get back in, and nobody can recover it for you except
-                your space's admin. Your account, courses and progress stay exactly as they are.
+                {account.emailOk
+                  ? `You can sign in again with a code sent to ${account.email}.`
+                  : account.byEmail
+                  ? "Your email isn't confirmed, so you could not get back in. Confirm it first."
+                  : `You'll need your sign-in key${account.keyOnly === false ? " or your sign-in link" : ""} to get back in, and nobody can recover it for you except your space's admin.`}
+                {" "}Your account, courses and progress stay exactly as they are.
               </p>
             }
             onCancel={() => setLoggingOut(false)}

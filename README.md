@@ -1917,6 +1917,9 @@ Environment variables:
 | `PORT` | port to listen on. Defaults to 3000; most hosts set this for you. |
 | `DATA_DIR` | where documents are written. Overrides an attached volume. |
 | `ADMIN_KEY` | if set, an account can promote itself to administrator once by entering it. |
+| `RESEND_API_KEY`, `MAIL_FROM` | sending email (0.933), through Resend: its key, and who it is from, such as `ManyTongues <hello@example.com>`. Without both, nothing about email shows. |
+| `ALERT_TO` | the address told when the app is failing or has restarted by itself (0.933): one email an hour at most, with nothing about anybody in it. Needs email. |
+| `OPEN_SIGNUP` | `on` lets any teacher open a space of their own (0.933). Needs email. Anything else, and spaces are made by the App admin as before. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.774): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
 
 ### Version numbers
