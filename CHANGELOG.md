@@ -8,6 +8,13 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.937 — 31 December 2026
+
+**A check from outside that says when the site is down.** Every ten minutes
+or so GitHub asks the live site whether it is working. If it isn't, GitHub
+emails the owner of the repository, and again when it is back. It begins
+once this release is in main.
+
 ## 0.936 — 31 December 2026
 
 **Marked blanks on the draft privacy page and terms**, for the name, mailing

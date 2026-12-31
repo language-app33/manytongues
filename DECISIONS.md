@@ -13573,3 +13573,14 @@ public/privacy.html with it. Which terms a teacher agreed to is kept on
 their account, by the date at the head of the page.
 
 **Brevo needs HTML even for plain words**, so the text is sent as both.
+
+## Watching the site from outside (0.937)
+
+The app can say it is failing only while it runs (11a). GitHub asks it
+instead, since that needs no new account: a schedule on this repository,
+which being public pays nothing for it. **It speaks by opening an issue**
+rather than by failing, because a failed run is an email every ten minutes
+for as long as the site is down, and an issue is one, with one more when it
+closes. The issue is public, so it says only that the site is down. A
+schedule can run late, and GitHub stops one after 60 days without activity
+in the repository.
