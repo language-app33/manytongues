@@ -8,6 +8,29 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.929 — 31 December 2026
+
+**The Vietnamese People word set has seven groups, in a new order.**
+
+For teachers:
+
+- **"I" and "you" are apart from "he", "she", "we" and "they".** A unit can
+  teach *em* and *anh* without *anh ấy*, and leave it for later. The groups
+  are now: Your own age, A little older or younger, We and they, Your
+  parents' age, Your grandparents' age, He and she, Family and close
+  friends.
+- **"We and they" comes third**, since it needs no other word first. "He and
+  she" comes after the ages, since it is built from their words (*ông ấy*
+  from *ông*).
+- Words already saved keep their recordings, their ticks and their modules.
+  A module that had one of the old groups now shows its words under two or
+  three of the new ones. In "He and she", the words of an age you had not
+  saved yet are unticked: tick the ones you teach.
+- "Add a pair" is on the groups that hold pairs.
+
+For students: what they know is kept. Words not started yet may come in a
+different order.
+
 ## 0.928 — 31 December 2026
 
 **The Vietnamese People word set works like Numbers: one page for each group.**

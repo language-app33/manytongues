@@ -344,7 +344,10 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
           }}
         />
       ) : null}
-      <Button variant="ghost" icon="add" onClick={() => setAdding({ to: "", by: "", i: "", you: "" })}>Add a pair</Button>
+      {/* Only among pairs: "he" and "we" are not said to anybody. */}
+      {here.some(isPair) ? (
+        <Button variant="ghost" icon="add" onClick={() => setAdding({ to: "", by: "", i: "", you: "" })}>Add a pair</Button>
+      ) : null}
       {adding ? (
         <PickSheet title="Add a pair" onClose={() => setAdding(null)}>
           <Field label="Said to" hint="As students will read it: “Said to a teacher”.">

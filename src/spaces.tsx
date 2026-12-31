@@ -107,7 +107,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import { PeopleEditor, hasPeople } from "./people-editor.tsx";
-import { PEOPLE_STEPS, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
+import { PEOPLE_GROUPS, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
 import { EndingsEditor } from "./endings-editor.tsx";
 import { endingSlotsOf, endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
@@ -12570,7 +12570,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     /* The people, a row for each group (0.928), as the numbers have one
        for each range. */
     const PEOPLE = "builtin:people:";
-    const groups = hasPeople(languages[langId]) ? PEOPLE_STEPS.map((_, n) => {
+    const groups = hasPeople(languages[langId]) ? PEOPLE_GROUPS.map((_, n) => {
       const own = pron.filter((c) => stepIn(langId, c) === n + 1);
       return {
         id: `${PEOPLE}${n + 1}`,

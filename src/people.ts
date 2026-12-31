@@ -116,7 +116,7 @@ export const pairOf = (i: string, you: string): string => `${i.trim()}${PAIR_SEP
    last), and whom it is said to in the teacher's words, which is the
    card's name. */
 export const ownPairId = (by: Speaker | "", seed: string, step?: number): string =>
-  `${OWN_PAIR}${by || "x"}${step || ""}-${seed}`.slice(0, 24);
+  `${OWN_PAIR}${by || "x"}${(PEOPLE_GROUPS[(step || 0) - 1] || { key: "" }).key}-${seed}`.slice(0, 24);
 export const isOwnPair = (id: string): boolean => String(id || "").startsWith(OWN_PAIR);
 
 /** The last step, which a teacher's own pair joins where it names none. */
@@ -129,10 +129,10 @@ export function peopleRowOf(card: Held, rows: PeopleRow[] | undefined): PeopleRo
   const known = (rows || []).find((r) => r.id === id);
   if (known) return known;
   if (!isOwnPair(id)) return null;
-  const [by = "", ...at] = id.slice(OWN_PAIR.length).split("-")[0];
+  const [by = "", at = ""] = id.slice(OWN_PAIR.length).split("-")[0];
   return {
     id,
-    step: Number(at.join("")) || lastStep(rows || []),
+    step: PEOPLE_GROUPS.findIndex((g) => g.key === (KEY_BEFORE[at] || at)) + 1 || lastStep(rows || []),
     ar: "",
     to: String((card && card.name) || "").trim() || "someone",
     ...(by === "m" || by === "f" ? { by } : {}),
@@ -232,16 +232,27 @@ export function whoTiles(ar: string, others: string[], turn: number, also: strin
   return words.sort((a, b) => a.localeCompare(b, "vi"));
 }
 
-/** What each step of the ladder is called on the teacher's screen. Each is
-    a group with a page of its own, put in a module by itself (0.928). */
-export const PEOPLE_STEPS = [
-  "Your own age",
-  "A little older or younger",
-  "Your parents\u2019 age",
-  "Your grandparents\u2019 age",
-  "Family and close friends",
+/**
+ * The steps of the ladder, each a group with a page of its own, put in a
+ * module by itself (0.928): the pairs by the age of who is spoken to, with
+ * *we* and *they* early, since they need no other word, and *he* and *she*
+ * once the words they are made of are met (0.929, the owner's order).
+ *
+ * `key` is what a teacher's own pair keeps of its group, so that a group
+ * can move without taking the pairs in another with it.
+ */
+export const PEOPLE_GROUPS: { key: string; name: string }[] = [
+  { key: "o", name: "Your own age" },
+  { key: "n", name: "A little older or younger" },
+  { key: "w", name: "We and they" },
+  { key: "p", name: "Your parents\u2019 age" },
+  { key: "g", name: "Your grandparents\u2019 age" },
+  { key: "h", name: "He and she" },
+  { key: "f", name: "Family and close friends" },
 ];
-export const peopleStepName = (step: number): string => PEOPLE_STEPS[step - 1] || "Others";
+/* 0.928 kept the group's number, of the five there were. */
+const KEY_BEFORE: Record<string, string> = { 1: "o", 2: "n", 3: "p", 4: "g", 5: "f" };
+export const peopleStepName = (step: number): string => (PEOPLE_GROUPS[step - 1] || { name: "Others" }).name;
 /** A group as a module's lists name it, beside "Numbers 0 to 10". */
 export const peopleGroupName = (step: number): string => `People \u00b7 ${peopleStepName(step)}`;
 /** Which group a card is in. A row the language no longer has is with the last. */

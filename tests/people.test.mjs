@@ -115,9 +115,9 @@ test("a row switched off is lent nowhere and not listed in the set", () => {
 test("each group of the people is an entry of its own, in order, and holds every row once", () => {
   const book = { id: "n", lang: "vi", category: "noun", forms: [{ id: "n", ar: "sách", en: "book" }] };
   const listed = /** @type {any[]} */ (groupPronouns([...ALL].reverse().concat([book]), "deck-1"));
-  assert.deepEqual(listed.map((x) => x.step || x.id), [1, 2, 3, 4, 5, "n"]);
-  assert.equal(new Set(listed.map((x) => x.id)).size, 6);
-  assert.deepEqual(listed.slice(0, 5).flatMap((x) => x.members), ALL.map((c) => c.id));
+  assert.deepEqual(listed.map((x) => x.step || x.id), [1, 2, 3, 4, 5, 6, 7, "n"]);
+  assert.equal(new Set(listed.map((x) => x.id)).size, 8);
+  assert.deepEqual(listed.slice(0, 7).flatMap((x) => x.members), ALL.map((c) => c.id));
 });
 
 test("a pair of the teacher's own stays in the group it was added to, and an older one in the last", () => {
@@ -126,8 +126,10 @@ test("a pair of the teacher's own stays in the group it was added to, and an old
   assert.match(mine, /^[a-z0-9_-]{1,24}$/);
   assert.equal(at(mine)?.step, 2);
   assert.equal(at(mine)?.by, "m");
-  assert.equal(at(P.ownPairId("", "2bcdefgh", 3))?.step, 3);
-  assert.equal(at("pp-pair-x-f-2bcdefgh")?.step, 5);
+  assert.equal(at(P.ownPairId("", "2bcdefgh", 4))?.step, 4);
+  assert.equal(at("pp-pair-x-f-2bcdefgh")?.step, 7);
+  /* One that 0.928 numbered among its five groups is still with the same people. */
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => at(`pp-pair-x-m${n}-2bcdefgh`)?.step), [1, 2, 4, 5, 7]);
   assert.equal(at("pp-pair-x-f-2bcdefgh")?.by, "f");
 });
 
@@ -169,7 +171,14 @@ test("a step opens once the one before it is cleared", () => {
   const known = Object.fromEntries(["ar2pick", "whosays", "en2pick", "en2ar", "rec2ar"].map((k) => [k, CLEARED]));
   const next = ROWS.map((r) => cardOf(r, r.step === 1 ? { s: known } : {}));
   T.installIndexes(next, settings);
-  assert.deepEqual([...new Set([...types(next)].map((id) => stepOf(id)))].sort(), [3, 4, 5]);
+  assert.deepEqual([...new Set([...types(next)].map((id) => stepOf(id)))].sort(), [3, 4, 5, 6, 7]);
+});
+
+test("the pairs are apart from he, she, we and they", () => {
+  const names = P.PEOPLE_GROUPS.map((g) => g.name);
+  assert.equal(P.lastStep(ROWS), names.length);
+  assert.deepEqual(names.filter((_, n) => ROWS.some((r) => r.step === n + 1 && P.kindOfRow(r.id) !== "pair")), ["We and they", "He and she"]);
+  assert.ok(ROWS.every((r) => (P.kindOfRow(r.id) === "pair") !== /^(We|He) and/.test(P.peopleStepName(r.step))));
 });
 
 test("a group learnt without the earlier ones is asked straight away", () => {

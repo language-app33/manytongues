@@ -13407,6 +13407,18 @@ of the numbers goes in before it is written; the cost of a Save for each
 group is that the whole set can no longer be saved in one tap. A module
 still holds one teacher's people: adding a group takes out another's.
 
+**The groups are the pairs by age, with the third person apart (0.929).**
+The owner asked how the groups compare with teaching elsewhere. Four
+beginners' courses were looked at (one only by its contents page): the
+choice is explained by age, sex and standing, no two share an order, and one
+covers *he* and *she* apart from *I* and *you*. In the age groups, *anh ấy* could not wait for a
+later unit than *em · anh*. So *we* and *they* are third (they need no other
+word), and *he* and *she* sixth, after the words they are made of and before
+the family's, which none of them use. A group for the teacher (*em · thầy*)
+was offered, since three of the four begin with it, and the owner left it
+out. A teacher's own pair keeps its group by a letter rather than a number,
+so the order can change again; the numbers 0.928 wrote are still read.
+
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
 sentence with each name, and a scene is only filled with lines they approved.

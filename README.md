@@ -868,7 +868,7 @@ Three rules shape what a session asks:
   has a People word set in place of Pronouns, edited in
   `src/people-editor.tsx` and saved as one card a row, with the row's id as
   the card's `person`. Each step is a group with a page of its own and goes
-  in a module by itself (0.928): `groupPronouns` lists an entry for each,
+  in a module by itself (`PEOPLE_GROUPS`, 0.928): `groupPronouns` lists an entry for each,
   with its `step`. A pair's card holds both its words, and lends them to
   the blanks `person-i` and `person-you` together; `person-he`,
   `person-she`, `person-us`, `person-we` and `person-they` are filled from
