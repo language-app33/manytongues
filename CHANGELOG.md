@@ -8,6 +8,36 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.959 — 1 January 2027
+
+**Fill in many cards in a row, and add new ones the same way.**
+
+- **Fill in, card by card.** In a module's cards or in Cards: Select, pick
+  the cards, and it is first under Actions. Tick what to fill in (the word,
+  its English, a recording, an image, its kind, its description, its groups,
+  its plural and other forms); each box says how many of the cards lack it.
+  The cards then come one after another with only those boxes, what is
+  already there shown and editable, and recording done on the spot.
+- **Each card is saved as you move on,** and nothing reaches students until
+  Publish at the end. Stopping halfway loses nothing.
+- **Sentences are reviewed in the same run.** Tick "Sentences to review" and
+  after the last card come the sentences waiting on the cards you picked, or
+  using one of their words, including those you have just made possible. One
+  card's sentences to a screen: strike the odd ones, approve the rest in one
+  tap.
+- **Add several cards works the same way.** Tick the boxes once, then write
+  one new card after another for as long as you like, then review and publish.
+  New verbs, plurals and groups can be made there too. Pasting a song or a
+  text is as it was.
+
+Trade-off: a list of words can no longer be pasted into Add several cards,
+nor its cards seen together while you write. Cards you had begun in the old
+list on a device come first in the new one. A new card with nothing but its
+word stays a draft, and so does one written without a connection.
+
+To check by hand: recording in a run on a real iPhone and Android phone, and
+that the keyboard leaves the box you write in visible.
+
 ## 0.958 — 1 January 2027
 
 **Signing in, tidied after an audit.**

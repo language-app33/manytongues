@@ -10761,6 +10761,9 @@ key (5a).
 
 **30 November 2026** · `src/add-cards.ts`, `AddCardsScreen` in `src/spaces.tsx`, `QuickRecord` in `src/card-editor.tsx`
 
+*The list, its check screen and its paste were replaced in 0.959: see
+"Filling in cards one after another". The text tab is as described.*
+
 The first of four releases that get a new teacher going (the plan called
 them 0.785–0.788; 0.785 had already shipped, so they are 0.786–0.789).
 The owner chose a list of cards written at once, not one centred on
@@ -13854,3 +13857,36 @@ belongs to the key that typed the code. Somebody who can't read the old
 address has one way round, a new key from the App admin; a space's admin
 can't give it. Codes past the daily share for unknown addresses are refused
 silently, as any other answer would say whether an account has the address.
+
+## Filling in cards one after another (0.959)
+
+**1 January 2027** · `src/fill-in.ts`, `src/fill-card.tsx`, `src/fill-in-screen.tsx`, `src/card-body.ts`
+
+The owner's answers: from Select only (1a); every box, other forms too, each
+saying how many cards lack it (2c); every picked card shown, filled or not
+(3b); one card a screen with all its ticked boxes (4a) and all its forms
+(5b); saved on moving on, published at the end (6b); the sentences of the
+picked sentence cards and any using a picked word (7b), a card's to a screen
+(8a), after the last card (9b); new cards made one after another from the
+start, with no list (10b).
+
+- **The draft is the editor's own.** `FillCard` holds `useWordDraft` and
+  `useSceneDraft` and saves through `cardBody`, which the editor's save now
+  uses too, so a card filled in here is the card its page would have saved. A
+  plain card stays plain (`basicCard`) unless something fuller is said on it.
+- **A form's box is named by its label** (`form:plural`), not by where it is
+  stored: a noun's plural is a form and an adjective's a table cell, and they
+  are one thing to tick.
+- **A save sends only what changed** (`touched`), into `changes` on a
+  published card, so a run never overwrites what somebody else edited.
+- **The sentences are worked out after the last save,** never before, since
+  the cards just filled in are what makes new ones.
+- **A new card is the same screen with no id.** Its boxes are those of every
+  kind of word put together; one that only some kinds have ticks the kind as
+  well. A verb is asked its card name, which the editor requires, and its
+  first tense where none was ticked: without either its tile was blank.
+- **Publish skips a new card with only its word** (`readyCard`), the rule Add
+  cards always had. One queued offline has no id to publish by, so it arrives
+  as a draft and the last screen says so.
+- **Rows kept by the old list** are read still (`readKept`) and seed the first
+  new cards, each leaving the device as it is saved.

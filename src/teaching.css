@@ -1281,33 +1281,16 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-idfoldtext b { font-size:15px; }
 .at-idfoldtext i { font-style:normal; font-size:13px; color: var(--muted); }
 
-/* Add cards (0.786): a list of cards, each a box with its word, the five
-   things it can have as small labels, and whatever of them is open. */
-.at-addrow { border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised);
-  padding:10px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px; }
+/* Add cards (0.786): a text pasted and checked. */
 .at-addtop { display:flex; align-items:center; gap:6px; }
 .at-addword { flex:1; min-width:0; font-size:20px; }
 .at-addremove { flex-shrink:0; }
-.at-addchips { display:flex; flex-wrap:wrap; gap:6px; }
-.at-addchip { min-height:34px; padding:0 12px; border-radius:999px; border:1.5px solid var(--line);
-  background:none; color: var(--muted); font-family: var(--ui); font-size:13px; font-weight:700; }
-.at-addchip.on { border-color: var(--jade-soft); background: var(--jade-bg); color: var(--jade); }
-.at-addchip:focus-visible { outline:3px solid var(--brass); outline-offset:2px; }
-.at-addpics { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.at-addthumb { width:48px; height:48px; border-radius:8px; object-fit:cover; background: var(--line); display:inline-block; }
 .at-addquiet { background:none; border:0; padding:6px 2px; color: var(--muted); font-family: var(--ui);
   font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .at-addquiet:disabled { opacity:.6; }
 .at-addfoot { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
 .at-addfoot .at-addquiet { align-self:center; }
 .at-addstart { margin-bottom:14px; }
-/* The check screen: a line per card, what it has, and a rose "nothing yet". */
-.at-addchecklist { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
-.at-addcheckrow { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:start;
-  padding:10px 12px; border:2px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--text); }
-.at-addcheckrow b { font-size:19px; }
-.at-addhas { font-family: var(--ui); font-size:13px; color: var(--muted); }
-.at-addhas.none { color: var(--rose); font-weight:700; }
 .at-addsum { font-family: var(--ui); font-size:15px; font-weight:700; color: var(--text); }
 /* Try it as a student (0.787), under a deck's or a course's facts. */
 .at-trystudent { margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -1504,6 +1487,20 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-runbutton { display:grid; place-items:center; width:92px; height:92px; border-radius:50%; border:0; cursor:pointer;
   background: var(--jade); color: var(--onjade); }
 .at-runbutton.on { background: var(--rose); }
+/* Fill in cards (0.959): the same screen, holding boxes as well as a word. */
+.at-fillnew { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:8px; }
+.at-fillcount { color: var(--text-soft); font-size:15px; }
+.at-fillscreen .at-fillword { flex:none; min-height:0; padding:0 0 14px; animation:none; }
+.at-fillword bdi { font-size:40px; }
+.at-fillmic { display:flex; margin-top:8px; align-items:center; gap:14px; color: var(--text-soft); font-size:15px; }
+.at-fillmic > .at-runbutton { flex:none; width:60px; height:60px; }
+.at-fillmic > .at-runbutton:disabled { opacity:.4; cursor:default; }
+.at-fillhead { justify-content:space-between; gap:12px; }
+.at-fillsaid { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; margin:0; color: var(--text-soft); font-size:15px; }
+.at-fillframe { margin-bottom:20px; }
+.at-fillsaid bdi { font-size:26px; line-height:1.45; color: var(--text); }
+.at-fillsaid b { flex-basis:100%; color: var(--text); font-size:18px; }
+.at-fillsaid i { font-style:italic; }
 /* What came back through a link (0.914). */
 .at-tohear { border-color: var(--jade); }
 .at-takerow { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }

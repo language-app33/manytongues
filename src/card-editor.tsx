@@ -173,7 +173,7 @@ const blankLine = (taken: { id?: string }[] = []) => ({
    list is local state seeded from the stored string —
    deriving it on every render would drop an added field the moment it was
    added, because an empty answer joins to nothing. */
-function Alternatives({ value, onChange, render, of = "", addLabel = "Add another accepted answer", moreLabel = "", headed = null }: {
+export function Alternatives({ value, onChange, render, of = "", addLabel = "Add another accepted answer", moreLabel = "", headed = null }: {
   /** The Basic tab: this heading over the boxes with the + on its line,
       and each box after the first headed "Another accepted answer" with
       its − on that line. */
@@ -694,7 +694,7 @@ export const translitHint = (lang: Lang): string => {
   return ex ? `${name} (e.g. ${ex})` : name;
 };
 /* And English's: one of the language's own sample meanings. */
-const englishHint = (lang: Lang): string =>
+export const englishHint = (lang: Lang): string =>
   `e.g. ${((lang.sample || [])[0] || { en: "book" }).en || "book"}`;
 
 /*
@@ -787,7 +787,7 @@ export function PictureViewer({ hashes, start = 0, onClose }: { hashes: string[]
  * the word's box at the top of a card being read, and in a row of the
  * forms table (0.760).
  */
-function PictureRow({ hashes, className, picClass }: { hashes: string[]; className: string; picClass: string }) {
+export function PictureRow({ hashes, className, picClass }: { hashes: string[]; className: string; picClass: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!hashes.length) return null;
   return (
@@ -1073,7 +1073,7 @@ const BlankTap = createContext<((name: string) => void) | null>(null);
  * same class, the same label, one line, and what it hands up is the string
  * the card is saved with.
  */
-function BlankText({ value, onChange, onRemove, className = "", style, dir, lang, label, placeholder, box }: {
+export function BlankText({ value, onChange, onRemove, className = "", style, dir, lang, label, placeholder, box }: {
   value?: string;
   onChange: (value: string) => void;
   /**
@@ -2900,7 +2900,7 @@ interface Reading {
 }
 
 /** What a field needs in order to have blanks put into it. */
-interface BlankWiring {
+export interface BlankWiring {
   /** Every blank this card knows, in the order the card writes them. */
   names: string[];
   /** What the English field's bar offers instead, where that differs: a
@@ -2923,7 +2923,7 @@ interface BlankWiring {
  * of them in the language's own script with a keypad hanging off it — and
  * a component that drew all three would be a fourth description of them.
  */
-function BlankField({ wiring, value, onChange, label, lang, script = false, children }: {
+export function BlankField({ wiring, value, onChange, label, lang, script = false, children }: {
   wiring: BlankWiring;
   value: string;
   onChange: (v: string) => void;
@@ -6939,7 +6939,7 @@ export type SceneDraft = ReturnType<typeof useSceneDraft>;
    with, and none of that is guessable from the list of words. */
 const SUBTYPE_LEDE = "Noun, verb, adjective… Choosing one adds the right boxes for its forms.";
 
-function WordKind({ word }: { word: WordDraft }) {
+export function WordKind({ word }: { word: WordDraft }) {
   const { category, chooseCategory, categoryOffer, categorySaid, pronounOf } = word;
   /* The answer, even where it is no longer one of the answers offered: a
      retired kind is still what the card is until somebody changes it. */
@@ -7120,7 +7120,7 @@ function WordGrammar({ lang, word, bare = false }: { lang: Lang; word: WordDraft
  * has to be described before its forms make sense; shut on a saved one.
  * Opening and shutting it is not a change to the card.
  */
-function WordGrammarRow({ lang, word, startOpen }: { lang: Lang; word: WordDraft; startOpen: boolean }) {
+export function WordGrammarRow({ lang, word, startOpen }: { lang: Lang; word: WordDraft; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const { category, categoryOffer } = word;
   if (!cardDims(lang, category).length || (categoryOffer.length && !category)) return null;
@@ -7840,7 +7840,7 @@ const storedHelp = (spec: VerbSpec | null): string => {
    Drawn by the stylesheet, so the field's name reads the same as ever. */
 const Req = () => <span className="at-reqstar" aria-hidden="true" />;
 
-function NameBlock({ word, talk, scene }: { word: WordDraft; talk: SceneDraft; scene: boolean }) {
+export function NameBlock({ word, talk, scene }: { word: WordDraft; talk: SceneDraft; scene: boolean }) {
   /* A scene's name is its title, kept where it always was. */
   const value = scene ? talk.title : word.name;
   const set = scene ? talk.setTitle : word.setName;
@@ -8184,7 +8184,7 @@ function SceneBlock({ talk }: { talk: SceneDraft }) {
 
 /* A line's words with its blanks drawn as the pills they are everywhere
    else, for a line the editor shows rather than edits. */
-function WithHoles({ text }: { text?: string }) {
+export function WithHoles({ text }: { text?: string }) {
   return (
     <>
       {splitSlots(text).map((run, i) =>
@@ -9073,7 +9073,7 @@ function FormsSection({ lang, folded = false, bare = false, children }: {
  * has both a classifier and such a table, and the day one does, the field
  * should be there rather than quietly gone.
  */
-function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) {
+export function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) {
   const { forms, setForm, category, sentence } = word;
   const f = forms[0];
   const lexical = lang && lang.lexical;
@@ -9949,7 +9949,7 @@ function TagSheet({ word, rows, maker, full, onClose }: {
  * everywhere. Neither is safe to assume, so neither is the default and
  * both buttons say what they will do rather than yes and no.
  */
-function RenameAsk({ word }: { word: WordDraft }) {
+export function RenameAsk({ word }: { word: WordDraft }) {
   const { asking, answerAsk, dropAsk } = word;
   if (!asking) return null;
   const what = asking.kind === "id" ? "name" : "group";
@@ -9992,7 +9992,7 @@ function RenameAsk({ word }: { word: WordDraft }) {
  * and taking it off a card takes nothing else off — not the word, not its
  * recordings, and not a day of anybody's progress on it.
  */
-function StripAsk({ word }: { word: WordDraft }) {
+export function StripAsk({ word }: { word: WordDraft }) {
   const { dropping, answerStrip, dropStrip } = word;
   if (!dropping) return null;
   return (
@@ -10039,6 +10039,50 @@ function tableHeading(spec: { label?: string } | null | undefined): string {
   return `Its ${(spec && spec.label) || "table"}`;
 }
 
+/** The groups a card is in, and the sheet they are chosen in: on a card's
+    own page, and on its turn in Fill in cards (0.959). */
+export function GroupTags({ word, offered, full, open, onOpen }: {
+  word: WordDraft;
+  offered: { name: string; used: number; wrote: number }[];
+  full: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  return (
+    <TagList
+      word={word}
+      rows={offered}
+      full={full}
+      open={open}
+      onOpen={() => onOpen(true)}
+      onClose={() => onOpen(false)}
+      /* The box that creates a custom tag, under that heading: it
+         was at the top of the section, over the default tags it
+         has nothing to do with. */
+      maker={
+        !word.holes.length && !full ? (typed, onType) => (
+          <BlankNameBox
+            label="Find or make a group"
+            placeholder="Find a group, or name a new one"
+            value={typed}
+            onType={onType}
+            /* Every name already on the list, the default tags
+               included — a tag called `noun` would be a second
+               thing answering to `{{noun}}` — and every ID a card
+               answers to, for the same reason (see refsTaken). */
+            taken={offered
+              .map((b) => b.name)
+              .concat(word.defaultTags.map((t) => t.name))
+              .concat(word.refsTaken)
+              .concat(word.refName ? [word.refName] : [])}
+            onName={word.addFill}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
 function BlanksBlock({ word, lang, capitals = null }: {
   word: WordDraft;
   lang: Lang;
@@ -10048,7 +10092,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
   capitals?: { on: boolean; onChange: (on: boolean) => void } | null;
 }) {
   const {
-    holes, starved, starvedWhy, combos, fillers, pool, fills, fillsOffer, addFill,
+    holes, starved, starvedWhy, combos, fillers, pool, fills, fillsOffer,
     main, trouble, sentence, strayHoles, tensed, blankRows, setBlankRow,
     endsBehind, setBlankEnds, blankLinks, setBlankLink, agreeing, blankWish, setBlankWishFor,
   } = word;
@@ -10609,37 +10653,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
 
             <Help>Wherever a sentence has a blank for one of these groups, this card can fill it.</Help>
 
-            <TagList
-              word={word}
-              rows={offered}
-              full={full}
-              open={tagsOpen}
-              onOpen={() => setTagsOpen(true)}
-              onClose={() => setTagsOpen(false)}
-              /* The box that creates a custom tag, under that heading: it
-                 was at the top of the section, over the default tags it
-                 has nothing to do with. */
-              maker={
-                !holes.length && !full ? (typed, onType) => (
-                  <BlankNameBox
-                    label="Find or make a group"
-                    placeholder="Find a group, or name a new one"
-                    value={typed}
-                    onType={onType}
-                    /* Every name already on the list, the default tags
-                       included — a tag called `noun` would be a second
-                       thing answering to `{{noun}}` — and every ID a card
-                       answers to, for the same reason (see refsTaken). */
-                    taken={offered
-                      .map((b) => b.name)
-                      .concat(word.defaultTags.map((t) => t.name))
-                      .concat(word.refsTaken)
-                      .concat(word.refName ? [word.refName] : [])}
-                    onName={addFill}
-                  />
-                ) : undefined
-              }
-            />
+            <GroupTags word={word} offered={offered} full={full} open={tagsOpen} onOpen={setTagsOpen} />
 
           </>
         </div>
@@ -12639,9 +12653,11 @@ type CardTab = "overview" | "content" | "sentences" | "more" | "exercises" | "se
  * the card's own word, the same form both tabs write, so ticking "Build an
  * advanced card" carries it over with nothing to copy.
  */
-function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5" }: {
+export function DescriptionBlock({ word, lang, alone, startOpen = false, className = "at-formblock at-mt5" }: {
   word: WordDraft;
   lang: Lang;
+  /** Its boxes, rather than the row with Add: where it was asked for. */
+  startOpen?: boolean;
   /** Whether the card is one form, which is when it is asked. */
   alone: boolean;
   className?: string;
@@ -12658,7 +12674,7 @@ function DescriptionBlock({ word, lang, alone, className = "at-formblock at-mt5"
      something most cards never have. Decided once, when the block first
      draws, so emptying the boxes while typing does not fold them away
      under the teacher's fingers. */
-  const [open, setOpen] = useState(() => !!(desc.trim() || String(f[DESC_EN] || "").trim()));
+  const [open, setOpen] = useState(() => startOpen || !!(desc.trim() || String(f[DESC_EN] || "").trim()));
   if (locked && !desc.trim()) return <Unfilled name="description" />;
   if (!locked && !open) {
     return (

@@ -1509,6 +1509,11 @@ button.at-filterchip:hover, button.at-filterchip:focus-visible { border-color: v
 .at-screen.at-movescreen .at-screenbody { padding-bottom:0; }
 .at-screen.at-movescreen .at-screenfoot { padding-bottom: calc(16px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--bg) 75%, transparent); }
+/* Fill in cards and Add cards (0.959): the two buttons at the foot stay over
+   the boxes as they scroll, with nothing showing under them. */
+.at-screen.at-fillscreen .at-screenbody { padding-bottom:0; scroll-padding-bottom:104px; }
+.at-screen.at-fillscreen .at-screenfoot { margin-top:auto; padding: 20px 0 calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 82%, transparent); }
 .at-addwide { display:flex; width:100%; justify-content:center; margin-top:10px; }
 /* A unit's courses (0.740): one plain row per course, its place under the
    name, and the words "Open course" with an arrow at the right. */

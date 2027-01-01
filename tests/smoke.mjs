@@ -6187,13 +6187,13 @@ const openPronounTables = async () => {
       foot ? (foot.textContent || "").trim() : "(no foot bar)");
     await openActions();
     check("and Actions opens a panel named for the selection, listing every bulk action with Delete last",
-      actionRows().join(" | ") === "Add to a module | Remove from a module | Add to groups | Remove from groups | Change status | Export | Delete" &&
+      actionRows().join(" | ") === "Fill in, card by card | Add to a module | Remove from a module | Add to groups | Remove from groups | Change status | Export | Delete" &&
         ((document.querySelector(".at-actionsheet .at-modaltitle") || {}).textContent || "") === "1 selected" &&
         !!document.querySelector(".at-actionsheet .at-sheetact:last-child.danger"),
       actionRows().join(" | ") || "(no panel)");
     const pictures = [...document.querySelectorAll(".at-actionsheet .at-sheetact path")].map((p) => p.getAttribute("d"));
     check("each with a picture of its own",
-      pictures.length === 7 && new Set(pictures).size === 7, `${new Set(pictures).size} different of ${pictures.length}`);
+      pictures.length === 8 && new Set(pictures).size === 8, `${new Set(pictures).size} different of ${pictures.length}`);
   }
   await bulkAction(/^Add to a module$/);
   await sleep(150);
@@ -11028,8 +11028,8 @@ const openPronounTables = async () => {
     click(pick);
     await sleep(200);
     await openActions();
-    check("on the deck's own screen, a ticked card can be taken out of the deck",
-      actionRows()[0] === "Remove from this deck",
+    check("on the deck's own screen, a ticked card can be filled in, or taken out of the deck",
+      actionRows().slice(0, 2).join(" | ") === "Fill in, card by card | Remove from this deck",
       actionRows().join(" | ") || `(no panel: selecting ${started}, tick ${!!pick}, foot ${!!document.querySelector(".at-bulkfloat")})`);
     click(document.querySelector('.at-actionsheet [aria-label="Close"]'));
     await sleep(150);
@@ -16286,88 +16286,91 @@ const openPronounTables = async () => {
       dotRows2.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
-    /* Add cards (0.786): a list written at once, checked, then published. */
+    /* Add cards (0.786; one after another since 0.959): boxes ticked, then
+       a blank card each time, saved as a draft as it is left. */
     {
-      click(scr ? [...scr.querySelectorAll('[role="tab"]')].find((t) => /^Cards/.test((t.textContent || "").trim())) || null : null);
-      await sleep(250);
-      const box2 = scr ? scr.querySelector('[data-el="module-empty"]') : null;
-      click(box2 ? [...box2.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
-      await sleep(400);
+      const reopen = async () => {
+        /* The module's screen is drawn afresh once Add cards closes, so it
+           is looked up each time. */
+        const now = [...document.querySelectorAll(".at-screen.cardform")].pop();
+        click(now ? [...now.querySelectorAll('[role="tab"]')].find((t) => /^Cards/.test((t.textContent || "").trim())) || null : null);
+        await sleep(250);
+        const box3 = now ? now.querySelector('[data-el="module-empty"]') : null;
+        click(box3 ? [...box3.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
+        await sleep(400);
+      };
       const adding = () => [...document.querySelectorAll(".at-screen")].find((sc) =>
         /^Add cards$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
-      const rowsNow = () => [...((adding() || document).querySelectorAll('[data-el="add-row"]'))];
+      const inAdding = (/** @type {string} */ sel) => /** @type {any[]} */ ([...((adding() || document.createElement("div")).querySelectorAll(sel))]);
+      const button = (/** @type {RegExp} */ re) => inAdding("button").find((b) => re.test((b.textContent || "").trim())) || null;
       const put = (/** @type {any} */ el, /** @type {string} */ v) => {
         const setter = must(Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value"), "the value descriptor").set;
         must(setter, "the value setter").call(el, v);
         el.dispatchEvent(new w.Event("input", { bubbles: true }));
       };
-      const word = (/** @type {number} */ i) => /** @type {any} */ ((rowsNow()[i] || document).querySelector(".at-addword"));
-      check("Add several cards opens Add cards, with one empty card, its box focused, and no deck to name",
-        !!adding() && rowsNow().length === 1 && document.activeElement === word(0) &&
-          !/Goes into the deck/.test((adding() || {}).textContent || ""),
-        adding() ? `${rowsNow().length} rows · focus ${(document.activeElement || {}).className}` : "(no screen)");
-      const chips = (/** @type {number} */ i) => [...((rowsNow()[i] || document).querySelectorAll(".at-addchip"))].map((b) => (b.textContent || "").trim());
-      check("and each card offers its five things to add",
-        chips(0).join(" | ") === "+ Meaning | + Description | + Picture | + Recording | + Transliteration", chips(0).join(" | "));
-      put(word(0), "كتاب");
-      word(0).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await sleep(200);
-      check("Next on the first card makes a second, and moves to it",
-        rowsNow().length === 2 && document.activeElement === word(1), `${rowsNow().length} rows`);
-      put(word(1), "قلم");
-      click([...((rowsNow()[0] || document).querySelectorAll(".at-addchip"))].find((b) => /Meaning/.test(b.textContent || "")) || null);
-      await sleep(150);
-      put(/** @type {any} */ ((rowsNow()[0] || document).querySelector('input[aria-label="Meaning of card 1"]')), "book");
-      await sleep(150);
-      const foot = () => [...((adding() || document).querySelectorAll(".at-btn.primary"))].map((b) => (b.textContent || "").trim());
-      check("two cards, one with a meaning: the meaning is ticked, and the foot says Check 2 cards",
-        chips(0)[0] === "Meaning \u2713" && foot().includes("Check 2 cards") &&
-          /Five or more cards let every exercise work/.test((adding() || {}).textContent || ""),
-        `${chips(0)[0]} · ${foot().join(" | ")}`);
-      click([...((adding() || document).querySelectorAll(".at-btn.primary"))].find((b) => /^Check 2 cards$/.test((b.textContent || "").trim())) || null);
-      await sleep(300);
-      const checkScr = [...document.querySelectorAll(".at-screen")].find((sc) =>
-        /^Check your cards$/.test(((sc.querySelector(".at-screenhead h2") || {}).textContent || "").trim()));
-      const lines = checkScr ? [...checkScr.querySelectorAll('[data-el="add-check-row"]')].map((b) => (b.textContent || "").trim()) : [];
-      const sum = ((checkScr && checkScr.querySelector('[data-el="add-check-sum"]')) || {}).textContent || "";
-      check("the check screen says what each card has, 1 ready and 1 kept as a draft",
-        lines.join(" | ") === "كتابmeaning | قلمnothing yet" && sum === "1 is ready. 1 will be kept as a draft." &&
-          !!checkScr && [...checkScr.querySelectorAll(".at-btn.primary")].some((b) => /^Publish 1 card$/.test((b.textContent || "").trim())),
-        `${lines.join(" | ")} · ${sum}`);
-      click(checkScr ? checkScr.querySelector('[aria-label="Back to the list"]') : null);
-      await sleep(200);
-      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
-      await sleep(300);
-      check("and Back keeps the list on this device",
-        [...Array(localStorage.length).keys()].some((i) => /^arabic-trainer:add-cards:/.test(localStorage.key(i) || "") &&
-          /كتاب/.test(localStorage.getItem(localStorage.key(i) || "") || "")),
-        "(nothing kept)");
-      /* A word typed with its article is offered without it (0.839). */
-      const reopen = async () => {
-        /* The module's screen is drawn afresh once Add cards closes, so it
-           is looked up again rather than kept from above. */
-        const now = [...document.querySelectorAll(".at-screen.cardform")].pop();
-        const box3 = now ? now.querySelector('[data-el="module-empty"]') : null;
-        click(box3 ? [...box3.querySelectorAll("button")].find((b) => /^Add several cards$/.test((b.textContent || "").trim())) || null : null);
-        await sleep(400);
-      };
       await reopen();
-      click([...((adding() || document).querySelectorAll("button"))].find((b) => /Another card/.test(b.textContent || "")) || null);
-      await sleep(200);
-      const last = rowsNow().length - 1;
-      put(word(last), "الكتاب");
+      const rowsOf = () => inAdding(".at-tickrow").map((b) => (b.textContent || "").trim());
+      const on = () => inAdding(".at-tickrow").filter((b) => b.querySelector("input:checked") || b.getAttribute("aria-checked") === "true" || b.classList.contains("on")).map((b) => (b.textContent || "").trim());
+      check("Add several cards opens on the boxes to tick, English ticked, the word itself never in question, and no deck to name",
+        !!adding() && ["Transliteration", "English", "Recording", "Image", "Kind of word", "Groups"].every((t) => rowsOf().includes(t)) &&
+          !rowsOf().includes("Arabic") && on().includes("English") && !on().includes("Image") && !/Goes into the deck/.test((adding() || {}).textContent || ""),
+        `${rowsOf().join(" | ")} · on: ${on().join(" | ")}`);
+      click(button(/^Start$/));
+      await sleep(400);
+      const word = () => inAdding('[data-el="fill-form"] input')[0];
+      const english = () => inAdding('input[aria-label="English"]')[0];
+      const count = () => ((inAdding('[data-el="fill-count"]')[0] || {}).textContent || "");
+      check("Start opens one blank card with the boxes ticked, its word's box focused, and nowhere to go until it is written",
+        count() === "Card 1" && !!word() && document.activeElement === word() && !!english() && !!button(/^Next card$/) && button(/^Next card$/).disabled &&
+          !/Add an image/.test((adding() || {}).textContent || ""),
+        `${count()} · focus ${(document.activeElement || {}).className}`);
+      /* A word typed with its article is offered without it (0.839). */
+      put(word(), "الكتاب");
       await sleep(150);
-      const offer = (rowsNow()[last] || document).querySelector('[data-el="plain-offer"]');
+      const offer = inAdding('[data-el="plain-offer"]')[0];
       check("a word typed with its article is offered without it, with Keep beside it",
-        !!offer && /Save it as كتاب\?/.test(offer.textContent || "") && /Keep الكتاب/.test(offer.textContent || ""),
-        offer ? (offer.textContent || "").trim() : `(no offer) ${rowsNow().length} rows`);
+        !!offer && /Save it as كتاب\?/.test(offer.textContent || "") && /Keep الكتاب/.test(offer.textContent || ""), offer ? (offer.textContent || "").trim() : "(no offer)");
       click(offer ? [...offer.querySelectorAll("button")].find((b) => /^Save as/.test((b.textContent || "").trim())) || null : null);
       await sleep(150);
       check("and Save as puts the plain word in the box, and the offer goes",
-        !!word(last) && word(last).value === "كتاب" && !(rowsNow()[last] || document).querySelector('[data-el="plain-offer"]'),
-        word(last) ? word(last).value : "(no box)");
-      click(adding() ? /** @type {any} */ (adding()).querySelector('[aria-label="Back"]') : null);
-      await sleep(300);
+        !!word() && word().value === "كتاب" && !inAdding('[data-el="plain-offer"]').length, word() ? word().value : "(no box)");
+      put(english(), "book");
+      await sleep(150);
+      const wereSaved = savedCards.length;
+      /* The server's answer to a new draft, which stays out of the module's
+         list here so that the text below still starts from an empty one. */
+      saveReply = (opts) => {
+        const body = JSON.parse(opts.body || "{}");
+        const card = { ...body.card, id: "k-added-1", status: body.status };
+        savedCards.push(card);
+        const reply = { ok: true, card: { ...card, decks: [] }, decks: [] };
+        return { ok: true, status: 200, json: async () => reply, text: async () => JSON.stringify(reply) };
+      };
+      click(button(/^Next card$/));
+      await sleep(600);
+      const first = savedCards.slice(wereSaved);
+      check("Next card saves it as a plain card, and opens another blank one",
+        first.length === 1 && first[0].forms[0].ar === "كتاب" && first[0].forms[0].en === "book" && !first[0].sentence && !first[0].category &&
+          count() === "Card 2 \u00b7 1 saved" && !!word() && word().value === "",
+        `${first.length} saved · ${count()} · ${((adding() || {}).textContent || "").slice(0, 160)}`);
+      put(english(), "pen");
+      await sleep(100);
+      click(button(/^Done$/));
+      await sleep(250);
+      check("a card with no word is not saved, and says so", savedCards.length === wereSaved + 1 && /The card needs its Arabic\./.test((adding() || {}).textContent || ""),
+        ((adding() || {}).textContent || "").slice(0, 160));
+      put(english(), "");
+      await sleep(100);
+      click(button(/^Done$/));
+      await sleep(400);
+      if (button(/^Not now$/)) { click(button(/^Not now$/)); await sleep(250); }
+      check("Done comes to the end: what was added, and Publish or keep as a draft",
+        /1 card added/.test((adding() || {}).textContent || "") && !!button(/^Publish$/) && !!button(/^Keep as draft$/),
+        ((adding() || {}).textContent || "").slice(0, 200));
+      saveReply = null;
+      click(button(/^Keep as draft$/));
+      await sleep(500);
+      check("and keeping it as a draft goes back to the module", !adding(), "Add cards is still open");
       /* A text into cards (0.840): pasted, cut into lines, checked, published. */
       await reopen();
       click(adding() ? [...(/** @type {any} */ (adding())).querySelectorAll('[role="tab"]')].find((t) => /^A text$/.test((t.textContent || "").trim())) || null : null);
