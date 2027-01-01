@@ -329,6 +329,20 @@ export const firstCard = async (key: string, title: string, lang: LangId, card: 
 /* Permission for students under 16, said once for a space (0.934). */
 export const agesAgreed = () => call("ages-agreed", { body: {} });
 export const dailyCounts = (): Promise<{ counts: Record<string, { accounts?: number; spaces?: number; practised?: number }> }> => call("admin-counts");
+/* How teachers use the app, by name, and students as figures (0.949). */
+export interface TeacherUse {
+  handle: string; name: string; languages: LangId[]; courses: number; modules: number;
+  cards: number; students: number; days: number; bytes: number;
+}
+export interface Usage {
+  /** How many days there has been something to count, thirty at most. */
+  span: number;
+  teachers: TeacherUse[];
+  languages: Record<LangId, number>;
+  students: { n: number; languages: Record<LangId, number>; days: number };
+}
+export const usage = (): Promise<{ usage: Usage; months: Record<string, { teachers: number; students: number; cards: number }> }> =>
+  call("admin-usage", { slow: true });
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address

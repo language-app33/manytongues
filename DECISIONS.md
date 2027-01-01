@@ -13720,6 +13720,23 @@ in the repository.
 It asks www.manytongues.co: without www, only the front page answered when
 this was written, by a forward that is not the app.
 
+## Teachers are counted by name, students are not (0.949)
+
+The owner wanted to know how the app is used, first without names and then,
+since only they see it, by name. Everything but how often somebody comes was
+already stored, so it is worked out when the page is opened and no second
+copy exists to drift. The cost: the page reads every teacher's cards, so it
+takes longer as the site grows.
+
+A teacher's account keeps which of the last 30 days they came. For students,
+some of them 13, only the day's total goes up, which gives the average the
+owner chose and no record of one student.
+
+The owner was offered a note in the app before this applied, as the privacy
+page promises for changes that matter, and answered with new words for the
+page instead. Replaces "numbers, not names" (0.947) for teachers: the privacy
+page now says what passes through Brevo.
+
 ## The first 100 teachers are worked out, not listed (0.950)
 
 The homepage promises "Free forever for the first 100 teachers and their

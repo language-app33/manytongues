@@ -3044,6 +3044,100 @@ function DailyCounts() {
   );
 }
 
+/** A figure with its name beside it. */
+const Figure = ({ label, children }: { label: string; children?: React.ReactNode }) => (
+  <div className="at-whenrow"><span className="at-whenlabel">{label}</span><span className="at-whenvalue">{children}</span></div>
+);
+const USE_SORTS = ([
+  ["days", "Days here"], ["students", "Students"], ["cards", "Cards"], ["modules", "Modules"], ["courses", "Courses"], ["bytes", "Space used"],
+] as const).map(([value, label]) => ({ value: value as string, label, down: "Most first", up: "Fewest first", saysDown: `${label}, most first`, saysUp: `${label}, fewest first` }));
+
+/**
+ * How teachers use the app (0.949): the averages, then each teacher by
+ * name, students as figures only, and how each month ended.
+ */
+function TeacherUsage({ languages, onPerson }: { languages: Record<LangId, Lang>; onPerson: (name: string) => void }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof API.usage>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [sort, setSort] = useState({ value: "days", down: true });
+  useEffect(() => {
+    let live = true;
+    API.usage().then((r) => live && setData(r), () => live && setFailed(true));
+    return () => { live = false; };
+  }, []);
+  if (failed) return <Section head title="How teachers use it"><Help>Could not get the figures. Open this page again to retry.</Help></Section>;
+  if (!data) return <Section head title="How teachers use it"><Help>Counting…</Help></Section>;
+  const { usage: { span, teachers, students, languages: taught }, months } = data;
+  const name = (l: string) => (languages[l] ? languages[l].name : l);
+  const spoken = (n: Record<string, number>) =>
+    Object.entries(n).sort((a, b) => b[1] - a[1]).map(([l, k]) => `${name(l)} ${k}`).join(" · ") || "None yet";
+  const each = (k: "courses" | "modules" | "cards" | "students" | "days" | "bytes") =>
+    teachers.length ? teachers.reduce((t, x) => t + x[k], 0) / teachers.length : 0;
+  const round = (n: number) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString();
+  const lastDays = span < 30 ? `Days here, of ${span} counted so far` : "Days here, of the last 30";
+  const sorted = teachers.slice().sort((a, b) => {
+    const k = sort.value as "days";
+    return (sort.down ? b[k] - a[k] : a[k] - b[k]) || a.name.localeCompare(b.name);
+  });
+  return (
+    <>
+      <Section head title="How teachers use it" lede="Averages for each teacher. Anybody who teaches a course, runs a space or has made a module counts as one.">
+        <Figure label="Teachers">{teachers.length}</Figure>
+        <Figure label="Languages">{spoken(taught)}</Figure>
+        <Figure label="Courses each">{round(each("courses"))}</Figure>
+        <Figure label="Modules each">{round(each("modules"))}</Figure>
+        <Figure label="Cards each">{round(each("cards"))}</Figure>
+        <Figure label="Students each">{round(each("students"))}</Figure>
+        <Figure label={lastDays}>{round(each("days"))}</Figure>
+        <Figure label="Space each">{sizeWords(each("bytes"))}</Figure>
+      </Section>
+      <Section head title="Students" lede="Everybody who doesn't teach. Nobody is named, and only the totals are kept.">
+        <Figure label="Students">{students.n}</Figure>
+        <Figure label="Languages">{spoken(students.languages)}</Figure>
+        <Figure label={lastDays}>{round(students.days)}</Figure>
+      </Section>
+      <Section head title="Month by month" lede="How things stood at the end of each month, and today for this one.">
+        {Object.keys(months).length ? (
+          <div className="at-tablewrap"><table className="at-cardtable">
+            <thead><tr>{["Month", "Teachers", "Students", "Cards"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>
+              {Object.keys(months).sort().reverse().map((m) => (
+                <tr key={m}>
+                  <td>{new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</td>
+                  <td>{months[m].teachers.toLocaleString()}</td><td>{months[m].students.toLocaleString()}</td><td>{months[m].cards.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        ) : <Help>The first figures are kept within a day.</Help>}
+      </Section>
+      <Section head title="One by one">
+        <ItemList
+          noun="teacher"
+          items={sorted}
+          itemKey={(t) => t.handle}
+          match={(t, nq) => `${t.name} ${t.handle} ${t.languages.map(name).join(" ")}`.toLowerCase().includes(nq)}
+          empty="No teacher matches."
+          sort={{ value: sort.value, down: sort.down, options: USE_SORTS, onApply: (value, down) => setSort({ value, down }) }}
+          renderItem={(t) => (
+            <Tile
+              title={t.name}
+              meta={t.languages.map(name).join(", ") || "No language yet"}
+              onOpen={() => onPerson(t.handle)}
+              footer={(
+                <div className="at-deckmeta">
+                  <div>{plural(t.courses, "course")} · {plural(t.modules, "module")} · {plural(t.cards, "card")}</div>
+                  <div>{plural(t.students, "student")} · here {t.days} of {plural(span, "day")} · {t.bytes ? sizeWords(t.bytes) : "no space used"}</div>
+                </div>
+              )}
+            />
+          )}
+        />
+      </Section>
+    </>
+  );
+}
+
 function NightlyLine() {
   const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -3093,6 +3187,8 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
   onClose: () => void;
 }) {
   const [tab, setTab] = useState(superMode ? "orgs" : "courses");
+  /* Somebody tapped among the teachers, to be found in People (0.949). */
+  const [findPerson, setFindPerson] = useState("");
   const [data, setData] = useState<import("./types.ts").AdminOverview | null>(recallSpace("admin", account.handle));
   /* See useRun: what is done here refreshes the overview after it. */
   const { run, busy, setBusy, error, setError } = useRun({ refresh: () => refresh() });
@@ -3475,14 +3571,17 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             ["flags", "Reports", "flag"],
           ]}
       tab={tab}
-      onTab={setTab}
+      onTab={(t) => {
+        setFindPerson("");
+        setTab(t);
+      }}
       error={error}
       busy={busy}
       dialog={confirmModal}
     >
 
           {superMode && tab === "orgs" && account.admin && <SpacesTab />}
-          {superMode && tab === "everyone" && account.admin && <EveryonePeople me={account.handle} />}
+          {superMode && tab === "everyone" && account.admin && <EveryonePeople me={account.handle} find={findPerson} />}
           {superMode && tab === "allflags" && account.admin && <EveryReport languages={languages} />}
 
           {tab === "courses" && (
@@ -4155,6 +4254,10 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
             <DailyCounts />
+            <TeacherUsage languages={languages} onPerson={(who) => {
+              setFindPerson(who);
+              setTab("everyone");
+            }} />
             <Section head title="Backup">
               <NightlyLine />
               <Help>
@@ -15869,7 +15972,7 @@ function SpaceExtras({ org }: { org: API.OrgRow }) {
  */
 type Person = User & { org: string; orgs?: string[]; suspendedIn?: Record<string, unknown>; suspendedApp?: unknown; linkSlug?: string };
 
-function EveryonePeople({ me }: { me: string }) {
+function EveryonePeople({ me, find = "" }: { me: string; find?: string }) {
   const [data, setData] = useState<{
     orgs: API.SuperOrg[];
     /* Every space each person is in, and their suspension in each
@@ -15879,7 +15982,7 @@ function EveryonePeople({ me }: { me: string }) {
   /* Adding an existing person to a space (memberships): who, and where. */
   const [adding, setAdding] = useState<User | null>(null);
   const [addTo, setAddTo] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(find);
   /* See useRun and useConfirm: a yes runs, then the list is read again. */
   const { run, busy, setBusy, error, setError } = useRun({ refresh: () => load() });
   const { setConfirm, modal: confirmModal } = useConfirm(run, { busy });

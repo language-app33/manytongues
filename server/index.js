@@ -14,7 +14,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import courses, { retireMySpace } from "./api/courses.js";
+import courses, { keepUsageMonth, retireMySpace } from "./api/courses.js";
 import sync from "./api/sync.js";
 import { dataRoot, dataRootFrom, dataRootDurable, getStore } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
@@ -25,7 +25,7 @@ import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
-import { startWatching } from "./resources.js";
+import { startUsageMonths, startWatching } from "./resources.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -481,6 +481,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     startReminders();
     startWatching(dataRoot);
+    startUsageMonths(keepUsageMonth);
     /* After the site answers, never before it (0.931): it looks at people's
        material, and what grows with the site must not hold up its start. */
     retireOnStart();

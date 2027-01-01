@@ -21,6 +21,25 @@ promises to keep free forever.
   Anybody who signed up while it was there keeps it, and it doesn't come
   back if a teacher leaves.
 
+## 0.949 — 1 January 2027
+
+**Super admin shows how teachers use the app.** Under App: averages for each
+teacher, then every teacher by name, with the languages they teach, their
+courses, modules, cards and students, on how many of the last 30 days they
+opened the app, and the space they use. The list can be searched and put in
+order of any of these, and tapping a teacher finds them in People.
+
+- **Students are totals only:** how many, which languages, and how often they
+  come on average.
+- **Each month's totals are kept**, from this month on.
+- Days are counted from the day this is put out, as they weren't kept before.
+
+**The email about a new teacher says who it is**, and their space's name.
+Students who join are still only a number.
+
+**The privacy page says so.** Some information is collected to understand how
+the app is used and improve it, and it is never sold or shared with others.
+
 ## 0.948 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes
