@@ -6,10 +6,14 @@
  * It cannot say that the whole site is down, since then nothing here runs;
  * it says so afterwards, when the site starts again without having been
  * stopped (see noteStart).
+ *
+ * Since 0.947 also when it is running low on something (server/resources.js
+ * takes the readings) and when people sign up.
  */
 import { readFileSync, rmSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isBeta } from "../scripts/version.mjs";
 import { addressOf, mailReady, sendMail } from "./email.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -26,18 +30,26 @@ export const forgetFailures = () => {
   lastSent = 0;
 };
 
-/** @param {string} subject @param {string} text @param {number} now */
-async function tell(subject, text, now) {
-  const to = addressOf(process.env.ALERT_TO);
-  if (!to || !mailReady() || now - lastSent < HOUR) return false;
-  lastSent = now;
+/** Whether there is somebody to tell, and a way to. */
+const canTell = () => !!addressOf(process.env.ALERT_TO) && mailReady();
+
+/** To the owner, saying when it is beta that writes. Never throws. @param {string} subject @param {string} text */
+async function toOwner(subject, text) {
+  if (!canTell()) return false;
   try {
-    await sendMail({ to, subject, text });
+    await sendMail({ to: addressOf(process.env.ALERT_TO), subject: `${isBeta() ? "[Beta] " : ""}${subject}`, text });
     return true;
   } catch (err) {
     console.error("alert not sent:", /** @type {Error} */ (err).message);
     return false;
   }
+}
+
+/** @param {string} subject @param {string} text @param {number} now */
+async function tell(subject, text, now) {
+  if (!canTell() || now - lastSent < HOUR) return false;
+  lastSent = now;
+  return toOwner(subject, text);
 }
 
 /**
@@ -113,12 +125,132 @@ export function noteStop(root) {
 let lastContent = 0;
 /** Somebody reported something that should not be here (0.934; 8a): said at once, as it may need to come down. */
 export async function noteContentReport(now = Date.now()) {
-  const to = addressOf(process.env.ALERT_TO);
-  if (!to || !mailReady() || now - lastContent < HOUR) return;
+  if (!canTell() || now - lastContent < HOUR) return;
   lastContent = now;
-  await sendMail({
-    to,
-    subject: "Something in ManyTongues was reported",
-    text: "Somebody reported something in the app that they say shouldn't be there. It is in Super admin, under Reports, in Feedback.\n",
-  }).catch((err) => console.error("alert not sent:", err.message));
+  await toOwner(
+    "Something in ManyTongues was reported",
+    "Somebody reported something in the app that they say shouldn't be there. It is in Super admin, under Reports, in Feedback.\n",
+  );
 }
+
+/* ---------------- new people (0.947) ---------------- */
+
+/*
+ * Kept in the data folder, as the app restarts with every new version and
+ * people waiting to be told of would be lost. Changes one after the other.
+ */
+/** @type {Promise<unknown>} */
+let queue = Promise.resolve();
+/** @template T @param {() => Promise<T>} fn @returns {Promise<T>} */
+function inTurn(fn) {
+  const run = queue.then(fn);
+  queue = run.catch((err) => console.error("alert not kept:", err.message));
+  return run;
+}
+/** @param {string} file @returns {Promise<any>} */
+const readKept = (file) => readFile(file, "utf8").then((t) => JSON.parse(t)).catch(() => ({}));
+
+/** @param {number} n @param {string} one @param {string} many */
+const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+
+/**
+ * People who signed up. The first is told at once, and whoever comes within
+ * the hour after it goes in one email: the same few hundred emails a day
+ * carry everybody's sign-in codes. Numbers only, as the privacy page says
+ * names and addresses are for the app alone.
+ * @param {string} root
+ * @param {"space" | "code" | null} how  A teacher opening a space, somebody joining with a code, or nobody new: only send what waits.
+ * @param {number} [now]
+ */
+export const noteSignup = (root, how, now = Date.now()) =>
+  canTell()
+    ? inTurn(async () => {
+        const file = path.join(root, ".signups-told");
+        const kept = await readKept(file);
+        const space = (kept.space || 0) + (how === "space" ? 1 : 0);
+        const code = (kept.code || 0) + (how === "code" ? 1 : 0);
+        if (!space && !code) return false;
+        let next = { at: kept.at || 0, space, code };
+        let sent = false;
+        if (now - next.at >= HOUR) {
+          const lines = [
+            space ? `${count(space, "A teacher", "teachers")} opened ${space === 1 ? "a space" : "spaces"} of their own.` : "",
+            code ? `${count(code, "Somebody", "people")} joined with a code from a space or a course.` : "",
+          ].filter(Boolean);
+          sent = await toOwner(
+            count(space + code, "Somebody signed up to ManyTongues", "people signed up to ManyTongues"),
+            `${lines.join("\n")}\n\nYou can see who in Super admin.\n`,
+          );
+          if (sent) next = { at: now, space: 0, code: 0 };
+        }
+        if (how || sent) await writeFile(file, JSON.stringify(next));
+        return sent;
+      }).catch(() => false)
+    : Promise.resolve(false);
+
+/* ---------------- running low (0.947) ---------------- */
+
+/** How full is worth an email, and how full is worth another. */
+export const LOW = 0.8;
+export const VERY_LOW = 0.95;
+const DAY = 24 * HOUR;
+
+/** What each thing is called, what happens when it runs out, and how many readings in a row count: a busy minute is not a shortage. */
+const KINDS = {
+  disk: { name: "storage", readings: 1, then: "When it is full, nothing new can be saved: no cards, recordings or practice. Give the volume more room in Railway." },
+  memory: { name: "memory", readings: 2, then: "When it runs out, the app stops and starts again. Railway shows its memory under Metrics." },
+  processor: { name: "processor", readings: 3, then: "The app is slow for everybody while this lasts. Railway shows it under Metrics." },
+};
+/** @typedef {keyof typeof KINDS} Kind */
+/** @type {Partial<Record<Kind, number[]>>} */
+let recent = {};
+/** For tests. */
+export const forgetReadings = () => {
+  recent = {};
+};
+
+/**
+ * How full each thing is, from 0 to 1. Told once when it passes 80%, once
+ * more past 95%, and once a week while it stays there. Back under 80% for a
+ * day, it starts over.
+ * @param {string} root
+ * @param {Partial<Record<Kind, number>>} levels
+ * @param {number} [now]
+ */
+export const noteLevels = (root, levels, now = Date.now()) =>
+  canTell()
+    ? inTurn(async () => {
+        const file = path.join(root, ".low-told");
+        const kept = await readKept(file);
+        let changed = false;
+        let sent = false;
+        for (const kind of /** @type {Kind[]} */ (Object.keys(KINDS))) {
+          const level = levels[kind];
+          if (level === undefined) continue;
+          const { name, readings, then } = KINDS[kind];
+          const last = [...(recent[kind] || []), level].slice(-readings);
+          recent[kind] = last;
+          /* The lowest of them, so that all of them have to be high. */
+          const held = last.length < readings ? 0 : Math.min(...last);
+          const step = held >= VERY_LOW ? 2 : held >= LOW ? 1 : 0;
+          const told = kept[kind];
+          if (!step) {
+            if (told && now - told.at >= DAY) {
+              delete kept[kind];
+              changed = true;
+            }
+            continue;
+          }
+          if (told && step <= told.step && now - told.at < 7 * DAY) continue;
+          const ok = await toOwner(
+            `ManyTongues is ${step === 2 ? "almost out of" : "running low on"} ${name}`,
+            `${Math.floor(held * 100)}% of the app's ${name} is in use.\n\n${then}\n`,
+          );
+          if (!ok) continue;
+          kept[kind] = { step, at: now };
+          changed = sent = true;
+        }
+        if (changed) await writeFile(file, JSON.stringify(kept));
+        return sent;
+      }).catch(() => false)
+    : Promise.resolve(false);

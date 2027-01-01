@@ -8,12 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.946 — 1 January 2027
+## 0.948 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes
 or so GitHub asks the live site whether it is working. If it isn't, GitHub
 emails the owner of the repository, and again when it is back. It begins
 once this release is in main.
+
+## 0.947 — 1 January 2027
+
+**The App admin gets an email when somebody signs up, and when the app is
+running low.**
+
+- **New people.** The first is told at once; anybody who signs up within the
+  hour after that comes in one email together. It says how many teachers
+  opened a space and how many people joined with a code, never their names.
+  People an admin adds by hand are not counted.
+- **Running low.** An email when storage, memory or processor passes 80%,
+  another past 95%, and a reminder each week while it stays there.
+- **Emails about beta say so**, with [Beta] at the start of the subject.
+
+They go where the emails about failures already go, and need email set up.
 
 ## 0.945 — 1 January 2027
 
