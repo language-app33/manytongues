@@ -13910,3 +13910,12 @@ transliterations alone would otherwise make cards with nothing to ask.
 was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
+
+## The address is www.manytongues.co (0.962)
+
+The name without www can't reach the app from GoDaddy: Railway gives a name
+to point at, never a number, and a root domain there can only point at a
+number. GoDaddy's forward covers the front page and drops the rest. The ways
+round it are another DNS company or a forwarding service, and the owner chose
+neither for now. So www is the address, and everything shown says so. A
+teacher who types a space's address without www gets GoDaddy's error.

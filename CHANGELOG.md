@@ -8,6 +8,12 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.962 — 1 January 2027
+
+**A space's address is shown with www**, as www.manytongues.co/your-space,
+wherever the app or the homepage gives one. Without www, only the front page
+opens, so an address copied by hand from the old wording could fail.
+
 ## 0.961 — 1 January 2027
 
 **No more checkboxes in the Vietnamese People word set.**
