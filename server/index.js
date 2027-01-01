@@ -231,8 +231,8 @@ for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese"
 const UNLISTED = { "x-robots-tag": "noindex" };
 const BETA = isBeta();
 
-/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string} at */
-const nowhere = (at) => /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
+/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string | null} at */
+const nowhere = (at) => at === null || /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
 
 /** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
 function originOf(req) {
@@ -260,6 +260,23 @@ async function servePublic(res, req, url) {
   return true;
 }
 
+/** An address with its escapes read, or null where they are broken. @param {string} at */
+const plainly = (at) => {
+  try {
+    return decodeURIComponent(at);
+  } catch (err) {
+    return null;
+  }
+};
+/** What was asked for, or null for an address that can't be one. @param {IncomingMessage} req */
+const addressOf = (req) => {
+  try {
+    return new URL(req.url || "/", "http://localhost");
+  } catch (err) {
+    return null;
+  }
+};
+
 /**
  * @param {ServerResponse} res
  * @param {string} urlPath
@@ -268,14 +285,14 @@ async function servePublic(res, req, url) {
 async function serveStatic(res, urlPath, method) {
   /* Resolve first, then check the result is still inside dist: that catches
      traversal however it was spelled, including encoded forms. */
-  const decoded = decodeURIComponent(urlPath);
+  const decoded = plainly(urlPath);
   const asked = path.resolve(DIST, `.${decoded}`);
-  const inside = asked === DIST || asked.startsWith(DIST + path.sep);
+  const inside = decoded !== null && (asked === DIST || asked.startsWith(DIST + path.sep));
 
   let file = null;
   if (inside) {
     /* The pages outside the app are asked for without their ending (0.934). */
-    const target = PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
+    const target = decoded !== null && PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
     const found = await stat(target).catch(() => null);
     if (found && found.isDirectory()) {
       const index = path.join(target, "index.html");
@@ -308,7 +325,7 @@ async function serveStatic(res, urlPath, method) {
 
   res.writeHead(200, {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
-    "cache-control": cacheFor(file ? decoded : "/index.html"),
+    "cache-control": cacheFor(file && decoded !== null ? decoded : "/index.html"),
     "content-length": body.length,
     ...(BETA || served === shell ? UNLISTED : {}),
   });
@@ -328,7 +345,9 @@ function partOf(req) {
 export function createApp() {
   const server = createServer(async (req, res) => {
     try {
-      const urlPath = new URL(req.url || "/", "http://localhost").pathname;
+      /* A broken address is the visitor's mistake, not a failure of ours,
+         which would be counted towards an email (0.961; audit 13, 36a). */
+      const urlPath = addressOf(req)?.pathname ?? "/%";
 
       if (urlPath === "/api/version") return await serveVersion(res);
 
@@ -362,7 +381,8 @@ export function createApp() {
         return asJson(res, { error: "method" }, 405);
       }
 
-      if (await servePublic(res, req, new URL(req.url || "/", "http://localhost"))) return;
+      const url = addressOf(req);
+      if (url && (await servePublic(res, req, url))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);

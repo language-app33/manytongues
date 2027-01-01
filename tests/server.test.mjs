@@ -7,7 +7,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { must, nameOfFile, somebody } from "./helpers.mjs";
+import { must, aPicture, nameOfFile, somebody } from "./helpers.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -4251,18 +4251,17 @@ test("a method the server does not serve is refused as JSON", () => {
    carry them, and `?audio=` is how one is addressed. The three methods
    and the refusals were reached by nothing. */
 
-test("a recording is written, read back and removed under its own key", async () => {
+test("a recording kept before 0.961 is read back and removed, and no new one is taken", async () => {
   const token = createHash("sha256").update("a clip passphrase").digest("hex");
   const id = "clip_abc-123";
   const data = "data:audio/webm;base64,AAAABBBB";
+  const { writeSyncAudioIfAbsent } = await import("../server/api/sync.js");
 
   const missing = await api(`/api/sync?audio=${id}`, { token });
   assert.equal(missing.status, 404, missing.text);
   assert.equal(missing.json.error, "not-found");
 
-  const put = await api(`/api/sync?audio=${id}`, { method: "POST", token, body: { data } });
-  assert.equal(put.status, 200, put.text);
-
+  assert.equal(await writeSyncAudioIfAbsent(token, id, data), true);
   const got = await api(`/api/sync?audio=${id}`, { token });
   assert.equal(got.status, 200, got.text);
   assert.equal(got.json.data, data);
@@ -4271,42 +4270,19 @@ test("a recording is written, read back and removed under its own key", async ()
   /* A recording is keyed by the passphrase as well as its own id, so
      another person's token finds nothing under the same name. */
   const elsewhere = createHash("sha256").update("somebody else").digest("hex");
-  const theirs = await api(`/api/sync?audio=${id}`, { token: elsewhere });
-  assert.equal(theirs.status, 404);
+  assert.equal((await api(`/api/sync?audio=${id}`, { token: elsewhere })).status, 404);
 
   const gone = await api(`/api/sync?audio=${id}`, { method: "DELETE", token });
   assert.equal(gone.status, 200, gone.text);
   assert.equal((await api(`/api/sync?audio=${id}`, { token })).status, 404);
-});
 
-test("a recording with a name that is not one, or nothing in it, is refused", async () => {
-  const token = createHash("sha256").update("another clip passphrase").digest("hex");
+  /* Nothing counted what was sent here, and the app sends none (audit 13). */
+  const put = await api(`/api/sync?audio=${id}`, { method: "POST", token, body: { data } });
+  assert.deepEqual([put.status, put.json.error], [410, "not-kept"], put.text);
+  assert.equal((await api(`/api/sync?audio=${id}`, { token })).status, 404, "it was stored anyway");
 
   const badId = await api("/api/sync?audio=has%20a%20space", { token });
-  assert.equal(badId.status, 400);
-  assert.equal(badId.json.error, "bad-id");
-
-  const empty = await api("/api/sync?audio=c1", { method: "POST", token, body: { data: "" } });
-  assert.equal(empty.status, 400);
-  assert.equal(empty.json.error, "no-data");
-
-  const notJson = await fetch(`${origin}/api/sync?audio=c1`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-sync-token": token },
-    body: "{ not json",
-  });
-  assert.equal(notJson.status, 400);
-  assert.equal((await notJson.json()).error, "bad-json");
-});
-
-test("a recording past the limit is refused by size, and nothing is stored", async () => {
-  const token = createHash("sha256").update("a third clip passphrase").digest("hex");
-  const huge = await api("/api/sync?audio=big", {
-    method: "POST", token, body: { data: "x".repeat(4 * 1024 * 1024 + 1) },
-  });
-  assert.equal(huge.status, 413, huge.text.slice(0, 120));
-  assert.equal(huge.json.error, "too-large");
-  assert.equal((await api("/api/sync?audio=big", { token })).status, 404, "it was stored anyway");
+  assert.deepEqual([badId.status, badId.json.error], [400, "bad-id"]);
 });
 
 test("a document can be forgotten, which is how an old key is cleared", async () => {
@@ -4416,7 +4392,7 @@ test("a custom tag that names a subtype is folded into the subtype, and stored s
 
 test("an image is stored under its hash, once, and fetched by it", async () => {
   const teacher = await anAdmin("Lina");
-  const data = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const data = aPicture();
   const hash = nameOfFile(data);
   const first = await api("/api/courses?action=put-image", {
     method: "POST", key: teacher.key, body: { hash, data },
@@ -4441,12 +4417,12 @@ test("anything that is not a picture, or too large a one, is refused as an image
     ["f".repeat(64), "data:audio/webm;base64,AAAA", "a recording"],
     ["1".repeat(64), "data:image/svg+xml;base64,PHN2Zz4=", "an SVG, which can carry script"],
     ["2".repeat(64), "not a data url", "plain text"],
-    ["3".repeat(64), "data:image/jpeg;base64," + "A".repeat(1536 * 1024), "one over the limit"],
+    ["3".repeat(64), "data:image/jpeg;base64," + "A".repeat(1536 * 1024), "one over the limit", "image-heavy"],
   ];
-  for (const [hash, data, what] of cases) {
+  for (const [hash, data, what, why = "bad-image"] of cases) {
     const r = await put(hash, data);
     assert.equal(r.status, 400, `${what} was stored`);
-    assert.equal(r.json.error, "bad-image", what);
+    assert.equal(r.json.error, why, what);
     const back = await api(`/api/courses?action=image&hash=${hash}`, { key: teacher.key });
     assert.equal(back.status, 404, `${what} is fetchable`);
   }
@@ -4883,7 +4859,7 @@ test("the server says how big recordings and pictures are, and leaves out the on
   await teaching(someoneElse.handle);
   const absent = "e".repeat(63) + "5";
   const clipData = "data:audio/webm;base64," + "A".repeat(400);
-  const imageData = "data:image/png;base64," + "B".repeat(200);
+  const imageData = aPicture(30);
   const clip = nameOfFile(clipData);
   const image = nameOfFile(imageData);
   await api("/api/courses?action=put-clip", { method: "POST", key: someoneElse.key, body: { hash: clip, data: clipData } });

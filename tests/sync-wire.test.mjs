@@ -18,7 +18,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { syncOnce, drainRemote, forgetRemote, pullClip, pushClip, MAX_DOC_BYTES } from "../src/sync.ts";
+import { syncOnce, drainRemote, forgetRemote, pullClip, MAX_DOC_BYTES } from "../src/sync.ts";
 import { TYPES } from "../src/languages.ts";
 import { must } from "./helpers.mjs";
 
@@ -389,18 +389,6 @@ test("a recording that is there comes back as its data", () => {
 
 test("and any other answer about a recording is a failure, by status", () => {
   serverSaying([{ status: 500, body: { error: "server" } }]);
-  return assert.rejects(pullClip(TOKEN, "c1"), { message: "clip-pull-500" })
-    .then(() => {
-      serverSaying([{ status: 413, body: { error: "too-large" } }]);
-      return assert.rejects(pushClip(TOKEN, "c1", "data:audio/webm;base64,AAAA"), { message: "clip-push-413" });
-    });
+  return assert.rejects(pullClip(TOKEN, "c1"), { message: "clip-pull-500" });
 });
 
-test("a recording is sent under its own id, with the data in the body", () => {
-  const sent = serverSaying([{ body: { ok: true, id: "c1" } }]);
-  return pushClip(TOKEN, "c1", "data:audio/webm;base64,AAAA").then((ok) => {
-    assert.equal(ok, true);
-    assert.match(sent[0].url, /audio=c1/);
-    assert.equal(must(sent[0].body, "the body").data, "data:audio/webm;base64,AAAA");
-  });
-});

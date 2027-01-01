@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as API from "./courses-api.ts";
 import { COPY_REFUSED, Icon, Screen, useSnackbar } from "./shared.tsx";
+import { whyNot } from "./images.ts";
 import { copyTextAndPicture, joinShots, MAX_SHOTS, shotFromFile } from "./report-shots.ts";
 import { shotPlan, type ShotNumbers } from "./flag-export.ts";
 
@@ -31,7 +32,7 @@ export function ShotPicker({ shots, onChange }: { shots: string[]; onChange: (ne
         next = next.concat([await shotFromFile(f)]);
       }
     } catch (e) {
-      setError("That picture couldn't be read. Try another screenshot.");
+      setError(whyNot(e));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
