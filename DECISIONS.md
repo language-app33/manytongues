@@ -13692,7 +13692,7 @@ killing it. So the mark names its deployment, and only the same one starting
 twice is a crash. What is given up: a version that crashes and is replaced
 before the host restarts it is not told.
 
-## Watching the site from outside (0.945)
+## Watching the site from outside (0.946)
 
 The app can say it is failing only while it runs (11a). GitHub asks it
 instead, since that needs no new account: a schedule on this repository,

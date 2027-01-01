@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.945 — 1 January 2027
+## 0.946 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes
 or so GitHub asks the live site whether it is working. If it isn't, GitHub
