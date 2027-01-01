@@ -29,6 +29,12 @@ Trade-off: with few cards, a grid can have four pairs instead of five. With
 very few, two forms of one card can still be offered, rather than fewer
 answers. Catch up still asks every form that is due, as before.
 
+## 0.963 — 1 January 2027
+
+**A space's address is shown with www**, as www.manytongues.co/your-space,
+wherever the app or the homepage gives one. Without www, only the front page
+opens, so an address copied by hand from the old wording could fail.
+
 ## 0.962 — 1 January 2027
 
 **What people send, checked after an audit.**
