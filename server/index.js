@@ -346,7 +346,7 @@ export function createApp() {
   const server = createServer(async (req, res) => {
     try {
       /* A broken address is the visitor's mistake, not a failure of ours,
-         which would be counted towards an email (0.961; audit 13, 36a). */
+         which would be counted towards an email (0.962; audit 13, 36a). */
       const urlPath = addressOf(req)?.pathname ?? "/%";
 
       if (urlPath === "/api/version") return await serveVersion(res);

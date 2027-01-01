@@ -21,7 +21,7 @@ export const IMAGE_SIDE = 1024;
    side, as a JPEG on white — transparency has nothing to show through to
    in a JPEG, and white is what the card behind it is in the light theme. */
 export class PictureError extends Error {
-  /** Why, for whoever picked it (0.961; the owner's 39a). */
+  /** Why, for whoever picked it (0.962; the owner's 39a). */
   why: string;
   constructor(why: string) {
     super("bad-image");

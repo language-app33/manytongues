@@ -39,7 +39,7 @@ export const nameOfFile = (data) =>
 
 /**
  * A picture the server takes: the head of a PNG, `wide` dots across, so that
- * each width is a different file (0.961).
+ * each width is a different file (0.962).
  * @param {number} [wide] @returns {string}
  */
 export function aPicture(wide = 10) {

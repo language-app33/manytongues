@@ -98,7 +98,7 @@ const MAX_IMAGE_BYTES = 1536 * 1024;
    data URL's own header, so an image key cannot be used to park anything
    else on the server. */
 /**
- * Why a picture can't be kept, or "" when it can (0.961; the owner's 39a).
+ * Why a picture can't be kept, or "" when it can (0.962; the owner's 39a).
  * @param {string} data  Its data URL. @param {number} most  In characters.
  */
 function pictureProblem(data, most) {
@@ -201,7 +201,7 @@ function isNamedRight(data, hash) {
    and emoji are written with them. */
 const UNSEEN = /(?!\u200c|\u200d|[\u{e0020}-\u{e007f}])[\p{Cc}\p{Cf}\p{Cs}]|[\u115f\u1160\u2800\u3164\uffa0]/gu;
 /**
- * A name as it is kept: one that can be seen, or "" (0.961; audit 13, 40a).
+ * A name as it is kept: one that can be seen, or "" (0.962; audit 13, 40a).
  * @param {unknown} raw @param {number} most
  */
 export function seenName(raw, most) {
@@ -653,7 +653,7 @@ const FLAG_KINDS = ["strict", "data", "easy", "other"];
 /* "content" (0.934): something in the app that should not be there. */
 /**
  * Reports one person may send in a day, about cards and to the App admin
- * together (0.961; the owner's 35a). Only the newest MAX_FLAGS of each are
+ * together (0.962; the owner's 35a). Only the newest MAX_FLAGS of each are
  * kept for everybody, so one person must not be able to push the rest out.
  */
 const REPORTS_A_DAY = 50;
@@ -949,7 +949,7 @@ const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4)
 const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
 /**
  * The words on cards count too, and recordings a link has brought in that
- * nobody has decided on (0.961; audit 13, the owner's 37a and 38a).
+ * nobody has decided on (0.962; audit 13, the owner's 37a and 38a).
  * @param {Store} store @param {string} org
  */
 async function spaceStorage(store, org) {

@@ -323,7 +323,7 @@ export default async (req) => {
       return json({ id: audioId, data: clip });
     }
 
-    /* Nothing new is kept here (0.961; audit 13, the owner's 34a). The app
+    /* Nothing new is kept here (0.962; audit 13, the owner's 34a). The app
        sends none since 0.659, and what was sent counted against nobody's
        room. Those already here are still read. */
     if (req.method === "POST" && audioId) return json({ error: "not-kept" }, 410);

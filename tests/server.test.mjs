@@ -4251,7 +4251,7 @@ test("a method the server does not serve is refused as JSON", () => {
    carry them, and `?audio=` is how one is addressed. The three methods
    and the refusals were reached by nothing. */
 
-test("a recording kept before 0.961 is read back and removed, and no new one is taken", async () => {
+test("a recording kept before 0.962 is read back and removed, and no new one is taken", async () => {
   const token = createHash("sha256").update("a clip passphrase").digest("hex");
   const id = "clip_abc-123";
   const data = "data:audio/webm;base64,AAAABBBB";

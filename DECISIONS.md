@@ -13423,6 +13423,14 @@ was offered, since three of the four begin with it, and the owner left it
 out. A teacher's own pair keeps its group by a letter rather than a number,
 so the order can change again; the numbers 0.928 wrote are still read.
 
+**A row of the people is taught if its words are written (0.961).** The
+owner asked for the checkbox beside each row to go. It had been the only way
+to stop teaching a row once saved, so clearing its words now does that. The
+card is kept and switched off (`isPersonOff`) as unticking did, rather than
+deleted, so its recordings and progress are there if the same words come
+back. Rows unticked before show empty and stay off: switching them on would
+have put words in front of students that a teacher had taken away.
+
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
 sentence with each name, and a scene is only filled with lines they approved.
@@ -13903,7 +13911,7 @@ was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
 
-## Room is counted afresh only now and then (0.961)
+## Room is counted afresh only now and then (0.962)
 
 What a space stores is worked out from its cards each time, so that nothing
 drifts. That was fine for a picture or a recording; now that cards count

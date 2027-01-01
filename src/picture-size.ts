@@ -1,6 +1,6 @@
 /*
  * What a file says it is, read off its first bytes: which kind of picture,
- * and how many dots it is wide and high (0.961; audit 13, the owner's 39a).
+ * and how many dots it is wide and high (0.962; audit 13, the owner's 39a).
  * The server refuses what this can't read and what is past MAX_SIDE: a
  * picture of 16,000 by 16,000 dots can weigh next to nothing and still fill
  * a phone's memory. The app uses the same answer to say why one won't open.

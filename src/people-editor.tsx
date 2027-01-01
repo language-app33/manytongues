@@ -11,10 +11,13 @@
  * The rows are there and their boxes are empty, as every word set's are
  * (0.929, the owner's ask; they used to arrive filled in). A row is a card
  * once its words are written and the group is saved, or put in a module,
- * which saves it. It can be recorded or switched off, and a pair of the
- * teacher's own added.
- * Switching a row off keeps its card, so its recordings and what students
- * know of it are there if it comes back.
+ * which saves it. It can be recorded, and a pair of the teacher's own added.
+ *
+ * A row is taught if its words are written: there is no switch beside them
+ * (0.961, the owner's ask). One whose words are cleared and saved is
+ * switched off on its card, and so was one unticked before; both show empty.
+ * The card is kept, so its recordings and what students know of it are there
+ * if the same words are written again.
  *
  * What each card is, and what it fills, is people.ts.
  */
@@ -34,7 +37,6 @@ type Row = {
   /** The word for "I", or the one word of a row that is no pair. */
   i: string;
   you: string;
-  on: boolean;
   clips: string[];
   slowClips: string[];
   voices: Record<string, string>;
@@ -47,8 +49,11 @@ const isPair = (row: PeopleRow) => kindOfRow(row.id) === "pair";
 const wordsIn = (row: PeopleRow, r: Row) => (isPair(row) ? pairOf(r.i, r.you) : r.i.trim());
 const whole = (row: PeopleRow, r: Row) => !!r.i.trim() && (!isPair(row) || !!r.you.trim());
 
+const blank = (r: Row) => !r.i.trim() && !r.you.trim();
+const NO_CLIPS = { clips: [], slowClips: [], voices: {} };
+
 const sameRow = (a: Row, b: Row) =>
-  a.i.trim() === b.i.trim() && a.you.trim() === b.you.trim() && a.on === b.on &&
+  a.i.trim() === b.i.trim() && a.you.trim() === b.you.trim() &&
   a.clips.join() === b.clips.join() && a.slowClips.join() === b.slowClips.join() &&
   [...a.clips, ...a.slowClips].every((h) => (a.voices[h] || "") === (b.voices[h] || ""));
 
@@ -77,6 +82,7 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
   const groups = useMemo(() => {
     const out = new Map<number, Set<string>>();
     for (const c of Object.values(held)) {
+      if (isPersonOff(c)) continue;
       const at = peopleStepOf(c, lang.people);
       const inThese = out.get(at) || new Set<string>();
       for (const id of c.decks || []) inThese.add(id);
@@ -91,24 +97,37 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
     return known.concat(added.filter((a) => !known.some((k) => k.id === a.id)));
   }, [held, lang.people, added]);
 
-  /* A row as its card has it, or empty: to be taught, and still to write. */
-  const onFile = (row: PeopleRow): Row => {
+  /* What a row's card holds, switched off or not. */
+  const onCard = (row: PeopleRow): Row => {
     const card = held[row.id];
     const lead = (card ? formsOf(card)[0] || {} : {}) as Record<string, any>;
     const ar = String(lead.ar || "");
     const two = isPair(row) ? wordsOfPair(ar) : { i: ar, you: "" };
     return {
       ...two,
-      on: card ? !isPersonOff(card) : true,
       clips: Array.isArray(lead.clips) ? lead.clips : [],
       slowClips: Array.isArray(lead.slowClips) ? lead.slowClips : [],
       voices: lead.voices || {},
     };
   };
+  const isOff = (row: PeopleRow) => !!held[row.id] && isPersonOff(held[row.id]);
+  /* A row as it is taught: one switched off is as empty as one never written. */
+  const onFile = (row: PeopleRow): Row => (isOff(row) ? { i: "", you: "", ...NO_CLIPS } : onCard(row));
   const [drafts, setDrafts] = useState<Record<string, Row>>({});
   const rowAt = (row: PeopleRow): Row => drafts[row.id] || onFile(row);
   const set = (row: PeopleRow, patch: Partial<Row>) =>
-    setDrafts((d) => ({ ...d, [row.id]: { ...(d[row.id] || onFile(row)), ...patch } }));
+    setDrafts((d) => {
+      const was = d[row.id] || onFile(row);
+      const now = { ...was, ...patch };
+      /* One switched off has its recordings back with its own words, and
+         not with others. */
+      if (isOff(row)) {
+        const { clips, slowClips, voices, ...words } = onCard(row);
+        const its = (r: Row) => wordsIn(row, r) === wordsIn(row, { ...r, ...words });
+        if (its(now) !== its(was)) Object.assign(now, its(now) ? { clips, slowClips, voices } : NO_CLIPS);
+      }
+      return { ...d, [row.id]: now };
+    });
 
   const [recording, setRecording] = useState<PeopleRow | null>(null);
   const [how, setHow] = useState(false);
@@ -123,10 +142,11 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
   const here = rows.filter((row) => row.step === step);
   const chosen = [...(groups.get(step) || [])];
 
-  /* What Save would write: every whole row that differs from its card. */
+  /* What Save would write: every whole row that differs from its card, and
+     every one on file whose words were cleared. */
   const changed = here.filter((row) => {
     const now = rowAt(row);
-    if (!held[row.id]) return now.on && whole(row, now);
+    if (blank(now)) return !blank(onFile(row));
     return whole(row, now) && !sameRow(now, onFile(row));
   });
 
@@ -138,8 +158,10 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
     try {
       for (const [n, row] of changed.entries()) {
         setSaving(changed.length > 1 ? `${n + 1} of ${changed.length}` : "Saving\u2026");
-        const now = rowAt(row);
         const card = held[row.id];
+        const taught = !blank(rowAt(row));
+        /* Cleared, its card keeps the words it had: a card has to have some. */
+        const now = taught ? rowAt(row) : onCard(row);
         await onSave(
           {
             ...(card || {}),
@@ -156,11 +178,11 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
               clips: now.clips,
               slowClips: now.slowClips,
               voices: now.voices,
-              ask: now.on,
-              lend: now.on,
+              ask: taught,
+              lend: taught,
             }],
           } as Partial<Card>,
-          now.on ? into : [],
+          taught ? into : [],
         );
       }
       /* A pair with one word written is not saved, and stays in its box. */
@@ -222,13 +244,12 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
         <div className="at-numparts">
           {Array.from({ length: lastStep(rows) }, (_, n) => n + 1).map((n) => {
             const own = rows.filter((row) => row.step === n);
-            const on = own.filter((row) => rowAt(row).on);
-            const written = on.filter((row) => whole(row, rowAt(row)));
+            const written = own.filter((row) => whole(row, rowAt(row)));
             const inModules = (groups.get(n) || new Set()).size;
             return (
               <Tile
                 key={n}
-                title={written.length && written.length === on.length
+                title={written.length && written.length === own.length
                   ? <><span className="at-numtick" aria-hidden="true"><Icon name="check" size={16} /></span>{peopleStepName(n)}</>
                   : peopleStepName(n)}
                 meta={
@@ -239,7 +260,7 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
                     <span className="at-numstate">
                       {!groups.has(n)
                         ? "Not started"
-                        : `${!on.length ? "None in use" : written.length === on.length ? `All ${on.length} written` : `${written.length} of ${on.length} written`} \u00b7 ${inModules ? `in ${plural(inModules, "module")}` : "in no module yet"}`}
+                        : `${written.length === own.length ? `All ${own.length} written` : `${written.length} of ${own.length} written`} \u00b7 ${inModules ? `in ${plural(inModules, "module")}` : "in no module yet"}`}
                     </span>
                   </span>
                 }
@@ -286,42 +307,31 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
           )}
         </PartBlock>
       ) : null}
-      <PartBlock title="Words" role={"Write the words you teach, and untick what you don\u2019t."}>
+      <PartBlock title="Words" role={"Write the words you teach, and leave the others empty."}>
         {here.map((row) => {
           const now = rowAt(row);
           const label = peopleLabel(row);
           const takes = now.clips.length + now.slowClips.length;
           return (
             <div className="at-peoplerow" key={row.id} data-person={row.id}>
-              <label className="at-tickrow">
-                <input
-                  type="checkbox"
-                  checked={now.on}
-                  aria-label={whole(row, now) ? `Teach ${wordsIn(row, now)}: ${label}` : `Teach: ${label}`}
-                  onChange={(e) => set(row, { on: e.target.checked })}
-                />
-                <span className="at-tickbody">
-                  <b>{label}</b>
-                  {now.on || !whole(row, now) ? null : <span className="at-hint" lang={lang.id} style={{ fontFamily: lang.fontStack }}>{wordsIn(row, now)}</span>}
-                </span>
-              </label>
-              {now.on ? (
-                <div className="at-peopleedit" data-pair={isPair(row) ? "" : undefined}>
-                  <div className="at-numcell">
-                    {isPair(row) ? <span className="at-label">{"\u201cI\u201d"}</span> : null}
-                    <ScriptInput lang={lang} compact value={now.i} label={isPair(row) ? `The word for I: ${label}` : `${lang.scriptLabel} for ${label}`} onChange={(v) => set(row, { i: v })} />
-                  </div>
-                  {isPair(row) ? (
-                    <div className="at-numcell">
-                      <span className="at-label">{"\u201cYou\u201d"}</span>
-                      <ScriptInput lang={lang} compact value={now.you} label={`The word for you: ${label}`} onChange={(v) => set(row, { you: v })} />
-                    </div>
-                  ) : null}
-                  <Button size="sm" disabled={!whole(row, now)} aria-label={`Recordings for ${label}`} onClick={() => setRecording(row)}>
-                    {takes ? "Recording \u2713" : "Record"}
-                  </Button>
+              <b>{label}</b>
+              <div className="at-peopleedit" data-pair={isPair(row) ? "" : undefined}>
+                <div className="at-numcell">
+                  {isPair(row) ? <span className="at-label">{"\u201cI\u201d"}</span> : null}
+                  <ScriptInput lang={lang} compact value={now.i} label={isPair(row) ? `The word for I: ${label}` : `${lang.scriptLabel} for ${label}`} onChange={(v) => set(row, { i: v })} />
                 </div>
-              ) : null}
+                {isPair(row) ? (
+                  <div className="at-numcell">
+                    <span className="at-label">{"\u201cYou\u201d"}</span>
+                    <ScriptInput lang={lang} compact value={now.you} label={`The word for you: ${label}`} onChange={(v) => set(row, { you: v })} />
+                  </div>
+                ) : null}
+                <Button size="sm" disabled={!whole(row, now)} aria-label={`Recordings for ${label}`} onClick={() => setRecording(row)}>
+                  {takes ? "Recording \u2713" : "Record"}
+                </Button>
+              </div>
+              {/* Clearing one word alone saves nothing, so it says so. */}
+              {!whole(row, now) && !blank(now) && !blank(onFile(row)) ? <Help>Clear both words to stop teaching this pair.</Help> : null}
             </div>
           );
         })}
@@ -374,7 +384,7 @@ export function PeopleEditor({ lang, cards, busy, onSave, onClose, modules, onMo
               const id = ownPairId(adding.by, Math.random().toString(36).slice(2, 10), step);
               const row: PeopleRow = { id, step, ar: pairOf(adding.i, adding.you), to: adding.to.trim(), ...(adding.by ? { by: adding.by } : {}) };
               setAdded((a) => a.concat([row]));
-              setDrafts((d) => ({ ...d, [id]: { i: adding.i, you: adding.you, on: true, clips: [], slowClips: [], voices: {} } }));
+              setDrafts((d) => ({ ...d, [id]: { i: adding.i, you: adding.you, ...NO_CLIPS } }));
               setAdding(null);
             }}
           >

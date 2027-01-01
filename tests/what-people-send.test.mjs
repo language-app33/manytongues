@@ -1,5 +1,5 @@
 /*
- * What people send, kept from doing harm (0.961; audit 13, the owner's 35a,
+ * What people send, kept from doing harm (0.962; audit 13, the owner's 35a,
  * 36a, 37a, 38a, 39a and 40a).
  */
 import { test, after, beforeEach } from "node:test";
