@@ -6926,7 +6926,7 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        two is right half the time. */
     lang: card.lang,
     /* A pair of people says its two words one after the other, once both
-       are recorded (0.961): `recSeq` is the order, and the takes are all
+       are recorded (0.962): `recSeq` is the order, and the takes are all
        named in `recs`, which is what a device fetches and keeps. */
     ...(() => {
       const seq = pairSeq(f);

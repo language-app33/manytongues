@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.961 — 1 January 2027
+## 0.962 — 1 January 2027
 
 **In the Vietnamese People word set, each word is recorded on its own.**
 
@@ -26,6 +26,17 @@ and moves once per batch of work you would notice, not once per commit.
 
 To check by hand: recording two words on a real phone, and how the pause
 between them sounds.
+
+## 0.961 — 1 January 2027
+
+**No more checkboxes in the Vietnamese People word set.**
+
+- **A pair is taught if its words are written.** The checkbox beside each
+  pair, and beside *he*, *she*, *we* and *they*, is gone.
+- **To stop teaching a pair, clear its words and save.** Write the same words
+  again and its recordings and what students know of it are back.
+- **Pairs that were unchecked stay out of students' practice**, and their
+  boxes are now empty.
 
 ## 0.960 — 1 January 2027
 

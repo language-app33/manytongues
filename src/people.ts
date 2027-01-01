@@ -115,7 +115,7 @@ export const pairOf = (i: string, you: string): string => `${i.trim()}${PAIR_SEP
 
 /*
  * A pair is recorded one word at a time, and a word once for every pair that
- * has it (0.961): *em* in "em · anh" is the *em* of "em · chị". Each card
+ * has it (0.962): *em* in "em · anh" is the *em* of "em · chị". Each card
  * holds its own copy of its two words' recordings, so a student with one
  * group in a module hears it whole without the others; what keeps the copies
  * the same is whoever writes one — the People screen, and the server where a
@@ -235,7 +235,8 @@ export function peopleValue(card: Held, ar: string, slot: string, rows: PeopleRo
     until they have said which words are theirs. */
 export const saidBySelf = (v: { by?: Speaker }, self: Speaker | ""): boolean => !v.by || !self || v.by === self;
 
-/** Whether a row is switched off: kept, with its recordings and progress,
+/** Whether a row is switched off, its words cleared by the teacher (or
+    unticked, before 0.961): kept, with its recordings and progress,
     and neither asked nor lent. */
 export const isPersonOff = (card: Held): boolean => {
   if (!isPeopleCard(card)) return false;

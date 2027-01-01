@@ -4843,7 +4843,7 @@ async function handle(req) {
               slowClips: clipList(f.slowClips),
               /* And who is speaking on each, where the teacher said (0.629). */
               /* The two words of a pair of people, each with its own
-                 (0.961). Only on such a card. */
+                 (0.962). Only on such a card. */
               ...pairSounds(f),
               ...voiceMap(f.voices, [...clipList(f.clips), ...clipList(f.slowClips), ...wordClipsIn(pairSounds(f))]),
               /* The pictures on this form — see imageList. Absent rather than
@@ -5816,7 +5816,7 @@ async function handle(req) {
 
     /**
      * The same, and onto every other pair of the same teacher's people that
-     * has the word, where it is a word of a pair (0.961). One that cannot
+     * has the word, where it is a word of a pair (0.962). One that cannot
      * take it is passed over: the word it was asked for has it.
      * @param {Record<string, any>} card @param {any} slot @param {any} take
      * @returns {Promise<{ error: string, status: number } | { cards: Record<string, any>[] }>}
