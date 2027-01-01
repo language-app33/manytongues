@@ -343,6 +343,13 @@ export interface Usage {
 }
 export const usage = (): Promise<{ usage: Usage; months: Record<string, { teachers: number; students: number; cards: number }> }> =>
   call("admin-usage", { slow: true });
+/** Somebody on a course of a space they have no place in. */
+export interface Stray {
+  handle: string; name: string; why: "not-in" | "made-outside"; teaches: boolean;
+  courseId: string; course: string; space: string; home: string; by: string;
+}
+export const strays = (): Promise<{ strays: Stray[] }> => call("admin-strays", { slow: true });
+export const strayOff = (courseId: string, handle: string) => call("admin-stray-off", { body: { courseId, handle } });
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address
@@ -942,6 +949,7 @@ export function explain(err: unknown): string {
       "other-admins": "Someone else runs this space with you. Ask them, or the super admin, before it can be deleted.",
       "admin-inside": "The super admin is in this space, so ask them to delete it.",
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
+      "bad-hash": "That file didn't arrive whole. Try again.",
       "bad-clip": "That recording is too big to store.",
       "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
       "not-in-course": "You aren't in that course.",

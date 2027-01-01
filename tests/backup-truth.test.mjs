@@ -24,7 +24,7 @@ const ADMIN_KEY = "truth-admin";
 process.env.ADMIN_KEY = ADMIN_KEY;
 const { createApp } = await import("../server/index.js");
 const { getStore } = await import("../server/store.js");
-const { buildOnce } = await import("./helpers.mjs");
+const { buildOnce, nameOfFile } = await import("./helpers.mjs");
 
 const server = createApp();
 await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
@@ -79,13 +79,13 @@ await api("assign-teacher", { key: owner.key, body: { courseId: course.id, handl
 const deck = (await api("create-deck", { key: owner.key, body: { title: "Family", lang: "ar-PS" } })).json.deck;
 await api("attach-deck", { key: owner.key, body: { courseId: course.id, deckId: deck.id } });
 const clip = "data:audio/webm;base64,AAAA";
-const clipHash = sha(clip);
+const clipHash = nameOfFile(clip);
 await api("put-clip", { key: owner.key, body: { hash: clipHash, data: clip } });
 const picture = "data:image/png;base64,iVBORw0KGgo=";
-const pictureHash = sha(picture);
+const pictureHash = nameOfFile(picture);
 assert.equal((await api("put-image", { key: owner.key, body: { hash: pictureHash, data: picture } })).status, 200);
 const logo = "data:image/png;base64,TE9HTw==";
-const logoHash = sha(logo);
+const logoHash = nameOfFile(logo);
 await api("put-image", { key: owner.key, body: { hash: logoHash, data: logo } });
 assert.equal((await api("admin-update-org", { key: owner.key, body: { id: "main", logo: logoHash } })).status, 200);
 

@@ -13766,3 +13766,18 @@ after a full minute without an answer: sooner, and every new version would be
 a false alarm. **What it can't see is a failure it shares**, of Railway or of
 Brevo; GitHub's check is kept for those. Its issue now names the owner, since
 a name with @ is emailed by default and watching a repository is a choice.
+
+## People out of place are listed by two signs, not one (0.955)
+
+Super admin lists whoever is on a course of a space they are not in. That
+alone misses an account another space made that then joined: joining makes it
+a member. So a teacher whose account was made elsewhere, by somebody who is
+not an App admin, is listed too. **The cost:** a teacher who honestly works
+in two spaces, and whose first space made their account, is on the list. It
+says why each is there, and nothing is taken off by itself.
+
+**An upload must be named by its own bytes.** The first to send a name keeps
+it, so the server now works the name out itself before storing. Files
+fetched are still served to anybody signed in who has the name (the owner's
+24b): a check for every picture and recording would slow each one, and only
+somebody who was sent the file has its name.

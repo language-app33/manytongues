@@ -8,6 +8,25 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.955 — 1 January 2027
+
+**Three things to keep spaces apart and material safe.**
+
+- **Super admin → App says who is on another space's course:** people on a
+  course of a space they aren't in, and teachers there whose account was
+  made by another space. Each can be taken off the course; their account
+  and what they made stay. It says "Nobody" when there is nobody.
+- **Every recording and picture is checked as it arrives**, so that what is
+  stored is the file the teacher sent.
+- **New teacher codes are two words longer.** Codes already given out go on
+  working, and class codes are as they were.
+
+## 0.952 — 1 January 2027
+
+**Making an account for somebody is stricter about the course it goes
+onto.** When an admin adds a person and picks a course for them, the course
+is checked first. Nothing changes for anybody adding people as usual.
+
 ## 0.951 — 1 January 2027
 
 **An email within two minutes when the live app is down**, and another when

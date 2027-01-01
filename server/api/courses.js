@@ -166,6 +166,25 @@ function makeCode() {
   return `${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
 }
 
+/* A course's teacher code gives authority over its material and is rarely
+   typed, so it is two words longer. Shorter ones already given out go on
+   working. */
+function makeTeacherCode() {
+  const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
+  return `${pick()}-${pick()}-${makeCode()}`;
+}
+
+/**
+ * Whether a recording or picture is the file its name says: the name is the
+ * SHA-256 of the file's own bytes, worked out by the app before it sends.
+ * @param {string} data  A data URL. @param {string} hash
+ */
+function isNamedRight(data, hash) {
+  const at = data.indexOf(";base64,");
+  return data.startsWith("data:") && at > 0
+    && createHash("sha256").update(Buffer.from(data.slice(at + 8), "base64")).digest("hex") === hash;
+}
+
 /* A handle is chosen once from the display name and never changes, because
    rosters and memberships point at it. */
 /**
@@ -3143,7 +3162,7 @@ async function handle(req) {
         const course = {
           id: `c${randomBytes(6).toString("hex")}`, org: id, title: String(body.courseTitle || "").trim().slice(0, 80) || "My course",
           description: "", language, teachers: [handle], students: [], decks: [],
-          code: makeCode(), teacherCode: makeCode(), created: now,
+          code: makeCode(), teacherCode: makeTeacherCode(), created: now,
         };
         await writeJson(store, K.course(course.id), course);
         await writeJson(store, K.code(course.code), course.id);
@@ -6506,7 +6525,7 @@ async function handle(req) {
          student code is handed round a class; the teacher code gives
          someone authority over the material and should travel privately. */
       const code = makeCode();
-      const teacherCode = makeCode();
+      const teacherCode = makeTeacherCode();
       const course = {
         id,
         org: acting,
@@ -7858,6 +7877,7 @@ async function handle(req) {
         if (!data || data.length > MAX_SONG_CHARS || !data.startsWith("data:audio/")) return json({ error: "bad-song" }, 400);
       } else if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
       if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!isNamedRight(data, hash)) return json({ error: "bad-hash" }, 400);
       if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.clip(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
@@ -7919,6 +7939,7 @@ async function handle(req) {
         return json({ error: "bad-image" }, 400);
       }
       if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!isNamedRight(data, hash)) return json({ error: "bad-hash" }, 400);
       if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.image(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
@@ -8199,6 +8220,48 @@ async function handle(req) {
       if (action === "admin-usage") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         return json({ ok: true, usage: await usageNow(store), months: (await readJson(store, USAGE_MONTHS)) || {} });
+      }
+      /*
+       * People on a course of a space they have no place in: not in it, or,
+       * teaching there, with an account somebody outside it made. Read
+       * across every space, so an App admin's alone.
+       */
+      if (action === "admin-strays" || action === "admin-stray-off") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        if (action === "admin-stray-off") {
+          const handle = String(body.handle || "");
+          const next = await updateJson(store, K.course(String(body.courseId || "")), (/** @type {any} */ c) =>
+            c ? {
+              ...c,
+              teachers: (c.teachers || []).filter((/** @type {string} */ h) => h !== handle),
+              students: (c.students || []).filter((/** @type {string} */ h) => h !== handle),
+            } : null);
+          return next ? json({ ok: true }) : json({ error: "not-found" }, 404);
+        }
+        const all = async (/** @type {string} */ what, /** @type {(id: string) => string} */ key) =>
+          (await readManyJson(store, (await readIndex(store, what)).map(key))).filter(Boolean);
+        const [courses, users, orgs] = await Promise.all([all("courses", K.course), all("users", K.user), all("orgs", K.org)]);
+        const byHandle = new Map(users.map((u) => [u.handle, u]));
+        const nameOfOrg = new Map(orgs.map((o) => [o.id, o.name]));
+        const strays = [];
+        for (const c of courses) {
+          const at = orgOf(c);
+          for (const handle of new Set([...(c.teachers || []), ...(c.students || [])])) {
+            const u = byHandle.get(handle);
+            if (!u || u.admin) continue;
+            const teaches = isTeacher(c, handle);
+            const maker = u.createdBy ? byHandle.get(u.createdBy) : null;
+            const outside = !memberOf(u).includes(at);
+            const madeOutside = teaches && !!u.createdBy && orgOf(u) !== at && !(maker && maker.admin);
+            if (!outside && !madeOutside) continue;
+            strays.push({
+              handle, name: u.displayName || handle, why: outside ? "not-in" : "made-outside", teaches,
+              courseId: c.id, course: c.title, space: nameOfOrg.get(at) || at, home: nameOfOrg.get(orgOf(u)) || orgOf(u),
+              by: u.createdBy ? (maker && maker.displayName) || u.createdBy : "",
+            });
+          }
+        }
+        return json({ ok: true, strays });
       }
       if (action === "admin-nightly-status") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
@@ -9518,7 +9581,7 @@ async function handle(req) {
         const course = await readCourse(store, String(body.courseId || ""));
         if (!course) return json({ error: "not-found" }, 404);
         const which = body.which === "teacher" ? "teacherCode" : "code";
-        const code = makeCode();
+        const code = which === "teacherCode" ? makeTeacherCode() : makeCode();
         if (course[which]) await store.delete(K.code(course[which])).catch(() => {});
         await writeJson(store, K.code(code), course.id);
         await updateJson(store, K.course(course.id), (/** @type {Course | null} */ c) =>

@@ -29,6 +29,14 @@ export function must(value, what) {
   return value;
 }
 
+/**
+ * The name the app stores a recording or picture under: the SHA-256 of the
+ * file inside the data URL. The server refuses any other (audit 11).
+ * @param {string} data @returns {string}
+ */
+export const nameOfFile = (data) =>
+  createHash("sha256").update(Buffer.from(data.slice(data.indexOf(";base64,") + 8), "base64")).digest("hex");
+
 /*
  * Main's invite code, for tests that make accounts (0.543).
  *

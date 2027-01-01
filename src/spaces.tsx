@@ -3138,6 +3138,47 @@ function TeacherUsage({ languages, onPerson }: { languages: Record<LangId, Lang>
   );
 }
 
+/**
+ * People on a course of a space they have no place in, each with a way to
+ * take them off. Nobody, nearly always, and it says so.
+ */
+function OutOfPlace({ onConfirm, turn }: { onConfirm: (p: Pending) => void; turn: unknown }) {
+  const [rows, setRows] = useState<API.Stray[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.strays().then((r) => { if (live) { setRows(r.strays); setFailed(false); } }, () => live && setFailed(true));
+    return () => { live = false; };
+  }, [turn]);
+  return (
+    <Section head title="On another space's course" lede="People on a course of a space they aren't in, and teachers there whose account was made by another space.">
+      {failed ? <Help>Could not check. Open this page again to retry.</Help>
+        : !rows ? <Help>Checking…</Help>
+        : !rows.length ? <Help>Nobody.</Help>
+        : rows.map((r) => (
+          <Tile
+            key={`${r.courseId} ${r.handle}`}
+            title={r.name}
+            meta={`${r.teaches ? "Teacher" : "Student"} on ${r.course}, ${r.space}`}
+            footer={(
+              <div className="at-row">
+                <span className="at-deckmeta">
+                  {r.why === "not-in" ? `Not in ${r.space}. Their space is ${r.home}.` : `Account made in ${r.home}${r.by ? ` by ${r.by}` : ""}.`}
+                </span>
+                <Button size="sm" onClick={() => onConfirm({
+                  title: `Take ${r.name} off ${r.course}?`,
+                  confirmLabel: "Take them off",
+                  body: <p>They stop seeing the course. Their account, and everything they made, stays.</p>,
+                  action: () => API.strayOff(r.courseId, r.handle),
+                })}>Take off the course</Button>
+              </div>
+            )}
+          />
+        ))}
+    </Section>
+  );
+}
+
 function NightlyLine() {
   const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -4258,6 +4299,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
               setFindPerson(who);
               setTab("everyone");
             }} />
+            <OutOfPlace onConfirm={setConfirm} turn={data} />
             <Section head title="Backup">
               <NightlyLine />
               <Help>

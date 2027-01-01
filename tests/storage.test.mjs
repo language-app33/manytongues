@@ -4,11 +4,11 @@
  */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { mainInviteCode } from "./helpers.mjs";
+import { mainInviteCode, nameOfFile } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-storage-"));
 process.env.DATA_DIR = dir;
@@ -49,7 +49,7 @@ async function space(slug) {
 function clip(bytes) {
   n += 1;
   const data = `data:audio/webm;base64,${randomBytes(bytes).toString("base64")}`;
-  return { data, hash: createHash("sha256").update(`${n}`).digest("hex") };
+  return { data, hash: nameOfFile(data) };
 }
 const card = (/** @type {string[]} */ clips, /** @type {string} */ id = "") =>
   ({ id, lang: "ar-PS", forms: [{ id: "f1", ar: `كلمة${n}`, en: `word ${n}`, lat: "kilme", clips }] });
