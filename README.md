@@ -356,6 +356,10 @@ Three rules shape what a session asks:
   `site/parts`, with one script (`public/site/site.js`), and are not part of
   the React app. Under `npm run dev` the homepage is at `/home`. Which of the
   two `/` opens is in `src/front-door.ts`.
+  Since 0.942 the build also writes `robots.txt` and, except on beta,
+  `sitemap.xml`; a page added to `site/pages.mjs` is listed by itself. Each
+  language's own lesson and answers are in `site/lessons.mjs`, shown on beta
+  only until its id is in `CHECKED` there.
 
 - **A learner says how they like to learn** (since 0.899): Latin letters (or
   Vietnamese pronunciation notes) and English, asked once and changed in

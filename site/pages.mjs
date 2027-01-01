@@ -13,7 +13,15 @@
  */
 import { readFileSync } from "node:fs";
 
+import { CHECKED, LESSONS } from "./lessons.mjs";
 import { filled, fresh, values, NAMES, PLAIN } from "../public/site/site.js";
+
+/**
+ * The site's one official address (0.942), named on every page whichever
+ * address it was opened at, so that copies of it (www, the host's own
+ * address, beta) don't compete with it in a search.
+ */
+export const OFFICIAL = "https://manytongues.co";
 
 const partNamed = (/** @type {string} */ name) => readFileSync(new URL(`./parts/${name}.html`, import.meta.url), "utf8");
 
@@ -87,7 +95,7 @@ const PHOTO = (/** @type {string} */ name) => `A student choosing the meaning of
 function home() {
   const live_ = { coffee: "{{ ntCoffee }}", house: "{{ ntHouse }}", book: "{{ ntBook }}", about: "{{ ntAbout }}" };
   return {
-    path: "/", file: "home.html", title: "ManyTongues: practice for your language students", about: SEARCH,
+    path: "/", file: "home.html", title: "Free practice app for language teachers | ManyTongues", about: SEARCH,
     body: part("hero", {
       ...more, title: "Teach your language.<br>Your material.<br>Your way.",
       sub: "The practice app where your students learn what you teach, between lessons.",
@@ -101,19 +109,30 @@ function home() {
 /** Arabic, Hebrew and Vietnamese have the app's grammar too; the rest have basic cards (0.937). */
 const FULL = ["ar", "he", "vi"];
 
-/** @param {string} id @returns {Page} */
-function language(id) {
+/** What only this language's page says: see site/lessons.mjs. @param {string} id */
+function lesson(id) {
+  const { scene, about, phrases, asked } = LESSONS[id];
+  return part("lesson", {
+    language: NAMES[id], scene, about,
+    phrases: phrases.map(([said, means], i) => `<div style="padding: 14px 0${i ? "; border-top: 2px solid #D5DEDC" : ""}"><dt lang="${id}" dir="auto" style="text-align: left; font-family: Nunito, 'Noto Naskh Arabic', 'Noto Sans Hebrew', sans-serif; font-size: 22px; line-height: 1.5; font-weight: 800">${words(said)}</dt><dd style="margin: 0; font-size: 17px; line-height: 1.4">${words(means)}</dd></div>`).join(""),
+    asked: asked.map(([q, a]) => `<div style="display: flex; flex-direction: column; gap: 6px; padding: 22px 0; border-top: 2px solid #D5DEDC"><h3 style="margin: 0; font-size: 22px; line-height: 1.22; font-weight: 900">${words(q)}</h3><p style="margin: 0; font-size: 18px; line-height: 1.5; max-width: 40em; text-wrap: pretty">${words(a)}</p></div>`).join(""),
+  });
+}
+
+/** @param {string} id @param {boolean} beta @returns {Page} */
+function language(id, beta) {
   const name = NAMES[id], file = name.toLowerCase(), teach = `/?start=teach&lang=${id}`;
   const [coffee, house, book, about] = PLAIN[id];
   const full = FULL.includes(id);
   return {
-    path: `/for/${file}`, file: `for-${file}.html`, lang: id, title: `ManyTongues for ${name} teachers`,
+    path: `/for/${file}`, file: `for-${file}.html`, lang: id, title: `Free ${name} practice app for your students | ManyTongues`,
     about: `Turn your ${name} lessons into daily practice: your words, your recordings, on your students' phones. Free for teachers and students.`,
     body: part("hero", {
       teach, title: `Turn your ${name} lessons into daily practice`,
       sub: "Your students practice the words from your lessons for a few minutes a day, so they still know them at the next one.",
       sub2: "Your material, your voice, your way of teaching.", pic: `/site/${id}.jpg`, alt: PHOTO(name),
-    }) + part("maker", { teach }) + part(`for-${file}`) + (full ? "" : part("ready", { language: name })) + part("points")
+    }) + part("maker", { teach }) + part(`for-${file}`) + (full ? "" : part("ready", { language: name }))
+      + (beta || CHECKED.includes(id) ? lesson(id) : "") + part("points")
       + part("no-translation", { coffee, house, book, about })
       + part("steps", { make: full ? "Type a word, or paste a whole list, a text or a song. Add your own voice." : "Type a word or a sentence, or paste a whole list. Add your own voice." })
       + part("students") + part("voice-and-space", { slug: `saras-${file}`, space: `Sara's ${name}` })
@@ -121,10 +140,10 @@ function language(id) {
   };
 }
 
-/** @returns {Page[]} */
-export const pages = () => [
+/** @param {{ beta?: boolean }} [o] Beta also shows what no speaker has checked yet. @returns {Page[]} */
+export const pages = (o = {}) => [
   home(),
-  ...Object.keys(NAMES).map(language),
+  ...Object.keys(NAMES).map((id) => language(id, !!o.beta)),
   { path: "/compare/quizlet", file: "compare-quizlet.html", title: "ManyTongues or Quizlet?", about: "What each is good at, for a language teacher.", body: part("quizlet") + part("end", more) + part("footer") },
   { path: "/compare/anki", file: "compare-anki.html", title: "ManyTongues or Anki?", about: "What each is good at, for a language teacher.", body: part("anki") + part("end", more) + part("footer") },
   {
@@ -132,6 +151,60 @@ export const pages = () => [
     body: part("about") + part("note", { heading: "Taleb, who makes it" }).replace(/<br><a href="\/about".*?<\/a>/, "") + part("end", more) + part("footer"),
   },
 ];
+
+/** What the app is, in the form search engines read facts in (schema.org). @param {Page} p */
+function facts(p) {
+  const maker = { "@type": "Organization", name: "ManyTongues", url: `${OFFICIAL}/`, logo: `${OFFICIAL}/icon-512.png`, email: "ManyTongues@proton.me" };
+  const teaches = p.lang ? [NAMES[p.lang]] : ALL;
+  const app = {
+    "@type": "WebApplication", name: "ManyTongues", url: OFFICIAL + p.path, description: p.about, image: `${OFFICIAL}/site/link.png`,
+    applicationCategory: "EducationalApplication", operatingSystem: "Any, in a web browser", inLanguage: "en",
+    audience: { "@type": "EducationalAudience", educationalRole: "teacher" }, about: teaches.map((name) => ({ "@type": "Language", name })),
+    isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: maker,
+  };
+  const site = { "@type": "WebSite", name: "ManyTongues", url: `${OFFICIAL}/`, publisher: maker };
+  const graph = p.path === "/" ? [site, app] : p.lang ? [app] : [];
+  return graph.length ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>\n` : "";
+}
+
+/** The pages outside the app that are not made here: public/help.html and the rest. */
+const WRITTEN = ["/help", "/privacy", "/terms"];
+
+/** Every public page, listed for search engines. */
+export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[...pages().map((p) => p.path), ...WRITTEN].map((at) => `<url><loc>${OFFICIAL}${at}</loc></url>`).join("\n")}
+</urlset>
+`;
+
+/**
+ * What a visiting robot may read: everything but the app's own data, AI
+ * companies' robots included, for searching and for training (the owner's
+ * choice, January 2027). Beta is not closed here: a robot has to read a page
+ * to be told to leave it out.
+ * @param {{ beta?: boolean }} [o]
+ */
+export const robots = (o = {}) => `User-agent: *\nAllow: /\nDisallow: /api/\n${o.beta ? "" : `\nSitemap: ${OFFICIAL}/sitemap.xml\n`}`;
+
+/** What an address that leads nowhere says. */
+export const notFound = () => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found – ManyTongues</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<main>
+<h1>Page not found</h1>
+<p>Nothing is at this address. Check it for a typing mistake, or start from the homepage.</p>
+<p><a href="/">Open ManyTongues</a> · <a href="/help">Help</a></p>
+</main>
+</body>
+</html>
+`;
 
 /**
  * The whole document. `%ORIGIN%` is the site's own address, which only the
@@ -147,7 +220,7 @@ export function render(p, o = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${p.path === "/" ? DOOR : ""}<title>${p.title}</title>
 <meta name="description" content="${attr(p.about)}">
-${o.beta ? '<meta name="robots" content="noindex">\n' : ""}<link rel="canonical" href="%ORIGIN%${p.path}">
+${o.beta ? '<meta name="robots" content="noindex">\n' : ""}<link rel="canonical" href="${OFFICIAL}${p.path}">
 <meta property="og:site_name" content="ManyTongues">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${attr(p.title)}">
@@ -162,7 +235,7 @@ ${o.beta ? '<meta name="robots" content="noindex">\n' : ""}<link rel="canonical"
 <link rel="preload" href="/site/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site/site.css">
 <script type="module" src="/site/site.js"></script>
-</head>
+${facts(p)}</head>
 <body>
 ${live(p.body, values(fresh(), lang, ""))}</body>
 </html>

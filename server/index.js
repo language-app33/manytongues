@@ -22,6 +22,7 @@ import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
 import { asksForApp } from "../src/front-door.ts";
+import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -73,6 +74,7 @@ const TYPES = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
+  ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
 };
@@ -219,6 +221,16 @@ const PAGES = new Set(["/help", "/privacy", "/terms"]);
 const PUBLIC = { "/": "home", "/home": "home", "/about": "about", "/compare/quizlet": "compare-quizlet", "/compare/anki": "compare-anki" };
 for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese", "spanish", "vietnamese"]) PUBLIC[`/for/${l}`] = `for-${l}`;
 
+/**
+ * Kept out of searches (0.942): the app itself, which is an empty page to a
+ * robot and has people's spaces at its addresses, and the whole of beta.
+ */
+const UNLISTED = { "x-robots-tag": "noindex" };
+const BETA = isBeta();
+
+/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string} at */
+const nowhere = (at) => /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
+
 /** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
 function originOf(req) {
   const host = String(req.headers.host || "");
@@ -238,7 +250,7 @@ async function servePublic(res, req, url) {
   const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
   if (html === null) return false;
   const body = Buffer.from(html.replaceAll("%ORIGIN%", originOf(req)));
-  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length });
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
   res.end(req.method === "HEAD" ? undefined : body);
   return true;
 }
@@ -272,7 +284,15 @@ async function serveStatic(res, urlPath, method) {
      it, and gets the shell with a 200, because the client router — not the
      server — decides whether that route exists. Requests under /api never
      reach here, so a missing endpoint can't be answered with HTML. */
-  const served = file || path.join(DIST, "index.html");
+  const shell = path.join(DIST, "index.html");
+  const served = file || shell;
+
+  if (!file && nowhere(decoded)) {
+    const page = await readFile(path.join(DIST, "site", "not-found.html")).catch(() => Buffer.from("Not found."));
+    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...UNLISTED });
+    res.end(method === "HEAD" ? undefined : page);
+    return;
+  }
 
   const body = await readFile(served).catch(() => null);
   if (body === null) {
@@ -285,6 +305,7 @@ async function serveStatic(res, urlPath, method) {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
     "cache-control": cacheFor(file ? decoded : "/index.html"),
     "content-length": body.length,
+    ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);
 }

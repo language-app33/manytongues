@@ -13651,3 +13651,25 @@ The owner chose each part from pictures.
   rounded face.
 - Languages at sign-up are alphabetical with none chosen: the owner wants no
   language put before the others.
+
+## Found by search engines, and kept out of them (0.942)
+
+**1 January 2027** · `site/pages.mjs`, `site/lessons.mjs`, `server/index.js`
+
+- **Every page names manytongues.co as its address**, whichever host it was
+  opened at, rather than the visitor's own (0.939). Railway's address, www
+  and beta would otherwise each call themselves the original. The cost: the
+  domain has to be connected, or the pages point at an address that fails.
+- **The app's empty page is marked noindex in a header, not in index.html**,
+  so that the same build serves both, and a space's address says nothing
+  about whether the space exists.
+- **Beta is marked noindex and not closed in robots.txt.** A robot that may
+  not read a page never learns that it should leave it out.
+- **Only what can't be a space is a 404**: under /for/ and /compare/, and any
+  address ending like a file. The server doesn't look up the rest.
+- **AI training is allowed** (3a), on the public pages.
+- **No llms.txt.** Google says it ignores such files.
+- **The language pages' lessons wait for a speaker.** The owner was told they
+  would be checked before going live, and everything on beta goes live at the
+  next merge, so the page leaves them out unless it is beta's.
+

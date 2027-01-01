@@ -8,6 +8,24 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.942 — 1 January 2027
+
+**ManyTongues can be found by search engines and AIs.**
+
+- **Search engines get a list of every public page**, one official address
+  for each, and the basic facts: what it is, which languages, that it's free.
+- **The homepage and language pages have new titles in search results**, such
+  as "Free Arabic practice app for your students | ManyTongues". The pages
+  themselves read as before.
+- **AI companies may read the public pages**, for answering and for training.
+  Teachers' cards and recordings are not on those pages.
+- **The app and every teacher's space are kept out of searches**, and so is
+  the whole beta site.
+- **A wrong address under the public pages says "Page not found"** instead of
+  opening the app.
+- **Each language page has a sample lesson and three answers of its own.** They
+  show only on beta until a speaker of each language has checked them.
+
 ## 0.941 — 1 January 2027
 
 **A new sign-in page, in the homepage's look.**

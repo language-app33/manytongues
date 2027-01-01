@@ -37,7 +37,7 @@ const get = async (/** @type {string} */ at) => (await fetch(origin + at)).text(
 
 test("the plain address is the homepage, and everything the app reads is the app", async () => {
   for (const at of ["/", "/home", "/?utm_source=x", "/?fbclid=1"]) assert.match(await get(at), /You stay the teacher/, at);
-  for (const at of ["/?app", "/?start=teach", "/?join=k7m2", "/?record=abc", "/?module=m1", "/?open=teach", "/sara", "/for/klingon"]) assert.equal(await get(at), "THE APP", at);
+  for (const at of ["/?app", "/?start=teach", "/?join=k7m2", "/?record=abc", "/?module=m1", "/?open=teach", "/sara", "/sara/for"]) assert.equal(await get(at), "THE APP", at);
   for (const p of pages()) assert.ok((await get(p.path)).includes(`<title>${p.title}</title>`), p.path);
   assert.ok((await get("/about")).includes(`<meta property="og:image" content="${origin}/site/link.png">`));
 });

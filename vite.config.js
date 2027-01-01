@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { pages, render } from "./site/pages.mjs";
+import { notFound, pages, render, robots, sitemap } from "./site/pages.mjs";
 import { appVersion, isBeta } from "./scripts/version.mjs";
 
 /* Read once, so every part of one build agrees about which build it is. */
@@ -64,12 +64,16 @@ function publicPages() {
   return {
     name: "manytongues-public-pages",
     generateBundle() {
-      for (const p of pages()) this.emitFile({ type: "asset", fileName: `site/${p.file}`, source: render(p, { beta: BETA }) });
+      const put = (/** @type {string} */ fileName, /** @type {string} */ source) => this.emitFile({ type: "asset", fileName, source });
+      for (const p of pages({ beta: BETA })) put(`site/${p.file}`, render(p, { beta: BETA }));
+      put("site/not-found.html", notFound());
+      put("robots.txt", robots({ beta: BETA }));
+      if (!BETA) put("sitemap.xml", sitemap());
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const at = (req.url || "").split("?")[0];
-        const p = pages().find((one) => (one.path === "/" ? "/home" : one.path) === at);
+        const p = pages({ beta: BETA }).find((one) => (one.path === "/" ? "/home" : one.path) === at);
         if (!p) return next();
         res.setHeader("content-type", "text/html; charset=utf-8");
         res.end(render(p, { beta: BETA }).replaceAll("%ORIGIN%", `http://${req.headers.host}`));
@@ -130,7 +134,7 @@ export default defineConfig({
         // The practice reminder (0.882): shown by the worker, app shut.
         importScripts: ["reminder-sw.js"],
         // Never let the offline shell answer a sync request.
-        navigateFallbackDenylist: [/^\/api\//, /^\/(help|privacy|terms|home|about)$/, /^\/(for|compare)\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(help|privacy|terms|home|about)$/, /^\/(for|compare)\//, /\.\w+$/],
       },
     }),
   ],
