@@ -8,6 +8,86 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.955 — 1 January 2027
+
+**Three things to keep spaces apart and material safe.**
+
+- **Super admin → App says who is on another space's course:** people on a
+  course of a space they aren't in, and teachers there whose account was
+  made by another space. Each can be taken off the course; their account
+  and what they made stay. It says "Nobody" when there is nobody.
+- **Every recording and picture is checked as it arrives**, so that what is
+  stored is the file the teacher sent.
+- **New teacher codes are two words longer.** Codes already given out go on
+  working, and class codes are as they were.
+
+## 0.954 — 1 January 2027
+
+**Every space can store 50 MB, and shows how full it is.**
+
+- **50 MB is now the limit of every space**, new or existing, unless another
+  was chosen for it. Before, only spaces teachers opened for themselves had
+  one. Nothing is deleted in a space already holding more, but no picture,
+  recording or song can be added there until its limit is raised.
+- **Admin → People shows the storage used above the list of people**, to App
+  admins as well. It was below the list, and only for space admins.
+- **Super admin → Spaces → a space → Storage limit** says how much is used
+  next to the choice of limit: none, 50 MB, 200 MB, 500 MB or 2 GB. A space
+  set to none still shows what it uses.
+
+## 0.953 — 1 January 2027
+
+**The privacy page says when it was last updated**, at the top. Its promise
+that the app would say so before a change is gone.
+
+## 0.952 — 1 January 2027
+
+**Making an account for somebody is stricter about the course it goes
+onto.** When an admin adds a person and picks a course for them, the course
+is checked first. Nothing changes for anybody adding people as usual.
+
+## 0.951 — 1 January 2027
+
+**An email within two minutes when the live app is down**, and another when
+it is back. Beta asks the live app every half minute whether it is working,
+and writes to the address in `ALERT_TO`. Nothing new to set up.
+
+**GitHub's slower check stays as a second one**, for when Railway or Brevo is
+what failed. Its warning now names the owner of the repository, so GitHub
+emails them whether or not they watch it.
+
+## 0.950 — 1 January 2027
+
+**The app keeps track of the first 100 teachers**, whom the homepage
+promises to keep free forever.
+
+- **Super admin → Spaces** says how many of the hundred have signed up, and
+  marks each of their spaces. A teacher counts once their email is
+  confirmed. Spaces an App admin made are not counted.
+- **The offer comes off the homepage by itself** once a hundred have
+  confirmed, along with the sentence about it under "Why is it free?".
+  Anybody who signed up while it was there keeps it, and it doesn't come
+  back if a teacher leaves.
+
+## 0.949 — 1 January 2027
+
+**Super admin shows how teachers use the app.** Under App: averages for each
+teacher, then every teacher by name, with the languages they teach, their
+courses, modules, cards and students, on how many of the last 30 days they
+opened the app, and the space they use. The list can be searched and put in
+order of any of these, and tapping a teacher finds them in People.
+
+- **Students are totals only:** how many, which languages, and how often they
+  come on average.
+- **Each month's totals are kept**, from this month on.
+- Days are counted from the day this is put out, as they weren't kept before.
+
+**The email about a new teacher says who it is**, and their space's name.
+Students who join are still only a number.
+
+**The privacy page says so.** Some information is collected to understand how
+the app is used and improve it, and it is never sold or shared with others.
+
 ## 0.948 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes

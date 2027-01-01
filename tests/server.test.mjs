@@ -7,7 +7,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { must, somebody } from "./helpers.mjs";
+import { must, nameOfFile, somebody } from "./helpers.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -3947,8 +3947,8 @@ test("a deck's cards are readable by its owner and by the course it is in, and n
 test("a recording is stored under the hash of its own bytes, and stored once", () => {
   return (async () => {
     const teacher = await anAdmin("Suha");
-    const hash = "b".repeat(64);
     const data = "data:audio/webm;base64,AAAABBBB";
+    const hash = nameOfFile(data);
 
     const first = await api("/api/courses?action=put-clip", {
       method: "POST", key: teacher.key, body: { hash, data },
@@ -4000,7 +4000,7 @@ test("a recording with no name, no data or too much of it is refused", () => {
     });
     assert.equal(asClip.json.error, "bad-clip", "two million characters is too much for a recording");
     const asSong = await api("/api/courses?action=put-clip", {
-      method: "POST", key: teacher.key, body: { hash: "e".repeat(64), data: big, song: true },
+      method: "POST", key: teacher.key, body: { hash: nameOfFile(big), data: big, song: true },
     });
     assert.equal(asSong.status, 200, "and is taken as a song");
     const tooBig = await api("/api/courses?action=put-clip", {
@@ -4416,8 +4416,8 @@ test("a custom tag that names a subtype is folded into the subtype, and stored s
 
 test("an image is stored under its hash, once, and fetched by it", async () => {
   const teacher = await anAdmin("Lina");
-  const hash = "e".repeat(64);
   const data = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const hash = nameOfFile(data);
   const first = await api("/api/courses?action=put-image", {
     method: "POST", key: teacher.key, body: { hash, data },
   });
@@ -4840,8 +4840,8 @@ test("a teacher exports a deck or a card, and only their own", async () => {
 
 test("a recording the server never received is named to the teacher and the student, until it arrives", async () => {
   const teacher = await anAdmin("Rana");
-  const here = "a".repeat(63) + "1";
-  const lost = "b".repeat(63) + "2";
+  const here = nameOfFile("data:audio/webm;base64,AAAA");
+  const lost = nameOfFile("data:audio/webm;base64,BBBB");
   const put = await api("/api/courses?action=put-clip", {
     method: "POST", key: teacher.key, body: { hash: here, data: "data:audio/webm;base64,AAAA" },
   });
@@ -4881,11 +4881,11 @@ test("a recording the server never received is named to the teacher and the stud
 test("the server says how big recordings and pictures are, and leaves out the ones it does not hold", async () => {
   const someoneElse = await someone("Omar");
   await teaching(someoneElse.handle);
-  const clip = "c".repeat(63) + "3";
-  const image = "d".repeat(63) + "4";
   const absent = "e".repeat(63) + "5";
   const clipData = "data:audio/webm;base64," + "A".repeat(400);
   const imageData = "data:image/png;base64," + "B".repeat(200);
+  const clip = nameOfFile(clipData);
+  const image = nameOfFile(imageData);
   await api("/api/courses?action=put-clip", { method: "POST", key: someoneElse.key, body: { hash: clip, data: clipData } });
   await api("/api/courses?action=put-image", { method: "POST", key: someoneElse.key, body: { hash: image, data: imageData } });
   const r = await api("/api/courses?action=media-sizes", {

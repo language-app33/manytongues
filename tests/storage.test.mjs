@@ -4,11 +4,11 @@
  */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { mainInviteCode } from "./helpers.mjs";
+import { mainInviteCode, nameOfFile } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-storage-"));
 process.env.DATA_DIR = dir;
@@ -49,7 +49,7 @@ async function space(slug) {
 function clip(bytes) {
   n += 1;
   const data = `data:audio/webm;base64,${randomBytes(bytes).toString("base64")}`;
-  return { data, hash: createHash("sha256").update(`${n}`).digest("hex") };
+  return { data, hash: nameOfFile(data) };
 }
 const card = (/** @type {string[]} */ clips, /** @type {string} */ id = "") =>
   ({ id, lang: "ar-PS", forms: [{ id: "f1", ar: `كلمة${n}`, en: `word ${n}`, lat: "kilme", clips }] });
@@ -57,8 +57,16 @@ const MB = 1024 * 1024;
 
 test("a space with a limit takes recordings up to it, and gives the room back", async () => {
   const s = await space("small-school");
-  /* None until one is set: every space made so far goes on as it was. */
+  /* 50 MB until told otherwise, also in a space the App admin made, and
+     the App admin is shown the same from outside it. */
+  assert.equal((await call("space-storage", s.key)).json.storage.limit, 50 * MB);
+  assert.equal((await call("space-storage", boss.key, undefined, s.id)).json.storage.limit, 50 * MB);
+  const listed = async () => (await call("admin-orgs", boss.key)).json.orgs.find((/** @type {any} */ o) => o.id === s.id).limit;
+  assert.equal(await listed(), 50 * MB);
+  /* None, once chosen, stays none. */
+  assert.equal((await call("admin-update-org", boss.key, { id: s.id, limitMb: 0 })).status, 200);
   assert.equal((await call("space-storage", s.key)).json.storage.limit, 0);
+  assert.equal(await listed(), 0);
   assert.equal((await call("admin-update-org", s.key, { id: s.id, limitMb: 900 })).status, 403);
   assert.equal((await call("admin-update-org", boss.key, { id: s.id, limitMb: 1 })).status, 200);
 

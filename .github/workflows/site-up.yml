@@ -9,6 +9,7 @@ on:
     # Every ten minutes, off the hour, when GitHub is least busy. It can
     # still come late: this is a watch, not an alarm to the minute.
     - cron: "3-59/10 * * * *"
+  # By hand: a test warning, to see that its email arrives.
   workflow_dispatch:
   # A change to the check itself is tried at once, saying only.
   push:
@@ -32,4 +33,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Ask
-        run: node scripts/site-up.mjs ${{ github.event_name == 'push' && '--say-only' || '' }}
+        run: node scripts/site-up.mjs ${{ github.event_name == 'push' && '--say-only' || github.event_name == 'workflow_dispatch' && '--try' || '' }}

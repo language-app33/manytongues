@@ -1930,7 +1930,7 @@ Environment variables:
 | `DATA_DIR` | where documents are written. Overrides an attached volume. |
 | `ADMIN_KEY` | if set, an account can promote itself to administrator once by entering it. |
 | `BREVO_API_KEY`, `MAIL_FROM` | sending email (0.933), through Brevo since 0.935 (`docs/EMAIL.md`): its key, and who it is from, such as `ManyTongues <hello@example.com>`. Without both, nothing about email shows. |
-| `ALERT_TO` | the address told when the app is failing or has restarted by itself (0.933), is running low on storage, memory or processor, or has new people (0.947). One email an hour at most of each kind, with nothing about anybody in it. Needs email. |
+| `ALERT_TO` | the address told when the app is failing or has restarted by itself (0.933), is running low on storage, memory or processor, or has new people (0.947). One email an hour at most of each kind, with nobody named but a teacher who opens a space (0.949). Needs email. |
 | `OPEN_SIGNUP` | Any teacher can open a space of their own (0.933) once the site can send email. `off` stops that, and spaces are made by the App admin as before (since 0.943; until then it had to be `on`). |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.774): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
 
@@ -2272,6 +2272,8 @@ server/
   alerts.js        the emails to the owner: failing, low on something, new
                    people
   resources.js     the readings of storage, memory and processor for them
+  live-watch.js    beta asking whether the live app answers, and the email
+                   when it does not
   limits.js        what one visitor may try, and how much may be in hand
   store.js         documents on disk, with the conditional writes sync needs.
                    Flushed, and one version back kept beside each document,

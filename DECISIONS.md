@@ -13499,7 +13499,7 @@ stored material reaches that.
 The owner chose a limit with a meter, "but let's start with 50MB" (7a). The
 limit is on the space, since that is what a teacher who signs up will have,
 and no space has one until it is set, so nothing that exists is suddenly
-full.
+full. (Since 0.954 every space has 50 MB unless told otherwise.)
 
 It is counted from what the cards and number systems name at the moment of
 asking. A running total would have needed every way a recording leaves a
@@ -13719,3 +13719,86 @@ in the repository.
 
 It asks www.manytongues.co: without www, only the front page answered when
 this was written, by a forward that is not the app.
+
+## Teachers are counted by name, students are not (0.949)
+
+The owner wanted to know how the app is used, first without names and then,
+since only they see it, by name. Everything but how often somebody comes was
+already stored, so it is worked out when the page is opened and no second
+copy exists to drift. The cost: the page reads every teacher's cards, so it
+takes longer as the site grows.
+
+A teacher's account keeps which of the last 30 days they came. For students,
+some of them 13, only the day's total goes up, which gives the average the
+owner chose and no record of one student.
+
+The owner was offered a note in the app before this applied, as the privacy
+page promises for changes that matter, and answered with new words for the
+page instead. Replaces "numbers, not names" (0.947) for teachers: the privacy
+page now says what passes through Brevo.
+
+## The first 100 teachers are worked out, not listed (0.950)
+
+The homepage promises "Free forever for the first 100 teachers and their
+students". The owner asked for them to be tracked (49a, 1 January 2027).
+
+No list and no numbers are kept. A space is one of the first when its
+teacher opened it, has confirmed their email, and it isn't marked `late`.
+Only spaces opened after the offer came down are marked, so the ones opened
+before this release count without being touched. Somebody who signed up
+under the promise and confirmed after the hundredth still has it, so there
+can be slightly more than a hundred: better than taking back what the page
+told them.
+
+Counting confirmed emails keeps made-up sign-ups from using up the places.
+Once a hundred is reached that is written down and never looked at again,
+so the offer can't come back when somebody deletes their space. The server
+takes the words out as it sends the page, since the pages are built long
+before anyone can know. See `server/first-teachers.js`.
+
+## Beta watches the live app (0.951)
+
+GitHub's check (0.948) had not run once in the twenty minutes after it went
+live, and the owner wants to know at once. An outside service would see more,
+but needs an account somebody has to keep alive. Beta already runs all day
+and can already email the owner, so it asks every half minute and writes
+after a full minute without an answer: sooner, and every new version would be
+a false alarm. **What it can't see is a failure it shares**, of Railway or of
+Brevo; GitHub's check is kept for those. Its issue now names the owner, since
+a name with @ is emailed by default and watching a repository is a choice.
+
+## The privacy page is dated, and promises no notice (0.953)
+
+It promised that the app would say so before a change that matters. The owner
+chose the date it was last updated instead. Whoever changes the page changes
+the date, with TERMS in `server/api/courses.js`. The terms keep their own
+promise.
+
+## Every space has a limit unless told otherwise (0.954)
+
+The owner asked for 50 MB as the default of all spaces, new ones above all
+(1 January 2027), which replaces "no space has one until it is set" (0.932).
+It is read, not written: a space with no `limit` on its record has
+`FREE_BYTES`, so a space made by any route has it and no record needed
+changing. A limit of 0 is "None", chosen on purpose, and stays. A space
+already over it keeps everything and can add nothing until the App admin
+raises its limit. Putting back a backup is not held to it.
+
+How full a space is moved above the list of people, and the App admin sees
+it there too: the owner looked for it and could not find it, as it was under
+the list and only for space admins.
+
+## People out of place are listed by two signs, not one (0.955)
+
+Super admin lists whoever is on a course of a space they are not in. That
+alone misses an account another space made that then joined: joining makes it
+a member. So a teacher whose account was made elsewhere, by somebody who is
+not an App admin, is listed too. **The cost:** a teacher who honestly works
+in two spaces, and whose first space made their account, is on the list. It
+says why each is there, and nothing is taken off by itself.
+
+**An upload must be named by its own bytes.** The first to send a name keeps
+it, so the server now works the name out itself before storing. Files
+fetched are still served to anybody signed in who has the name (the owner's
+24b): a check for every picture and recording would slow each one, and only
+somebody who was sent the file has its name.

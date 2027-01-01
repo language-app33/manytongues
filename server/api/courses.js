@@ -13,6 +13,7 @@ import {
 } from "./sync.js";
 import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
 import { noteContentReport, noteSignup } from "../alerts.js";
+import { firstOver, isFirst, noteFirst } from "../first-teachers.js";
 import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -163,6 +164,25 @@ function makeCode() {
      many spaces there are many codes to hit upon, and a wrong guess is only
      slowed down (limits.js), never impossible. */
   return `${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
+}
+
+/* A course's teacher code gives authority over its material and is rarely
+   typed, so it is two words longer. Shorter ones already given out go on
+   working. */
+function makeTeacherCode() {
+  const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
+  return `${pick()}-${pick()}-${makeCode()}`;
+}
+
+/**
+ * Whether a recording or picture is the file its name says: the name is the
+ * SHA-256 of the file's own bytes, worked out by the app before it sends.
+ * @param {string} data  A data URL. @param {string} hash
+ */
+function isNamedRight(data, hash) {
+  const at = data.indexOf(";base64,");
+  return data.startsWith("data:") && at > 0
+    && createHash("sha256").update(Buffer.from(data.slice(at + 8), "base64")).digest("hex") === hash;
 }
 
 /* A handle is chosen once from the display name and never changes, because
@@ -877,8 +897,8 @@ async function readIndexHere(store, what) {
 
 /*
  * How much a space's recordings and pictures take (0.932; the launch, 7a),
- * for a space that has a limit: `limit` on its record, in bytes, and none
- * where there is none, as in every space the App admin made.
+ * against its limit: `limit` on its record, in bytes, 0 for none. Where
+ * nothing was ever set it is FREE_BYTES, whoever made the space (0.954).
  *
  * Counted off what its cards and numbers name, so replacing a recording or
  * deleting a card gives the room back at once and there is no running
@@ -889,6 +909,9 @@ async function readIndexHere(store, what) {
  * text: what a teacher sees on their phone is what is counted here.
  */
 const RECENT = 86400000;
+/** What a space gets to store unless told otherwise (the owner's 7a: "let's start with 50MB"). */
+const FREE_BYTES = 50 * 1024 * 1024;
+const limitOf = (/** @type {any} */ org) => (org && typeof org.limit === "number" ? org.limit : FREE_BYTES);
 const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4);
 const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
 /** @param {Store} store @param {string} org */
@@ -916,7 +939,7 @@ async function spaceStorage(store, org) {
     waiting: waiting.reduce((n, [, r]) => n + r.n, 0),
   };
   return {
-    limit: Number(doc && doc.limit) || 0,
+    limit: limitOf(doc),
     used: by.songs + by.recordings + by.pictures + by.waiting,
     by,
     holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h),
@@ -930,7 +953,7 @@ async function spaceStorage(store, org) {
  */
 async function roomFor(store, org, hash, data) {
   const doc = await readJson(store, K.org(org));
-  if (!doc || !doc.limit) return true;
+  if (!doc || !limitOf(doc)) return true;
   const n = fileBytes(data.length);
   const now = await spaceStorage(store, org);
   if (now.holds(hash)) return true;
@@ -1031,7 +1054,9 @@ const withoutMemberships = (u) => {
   const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t,
     /* Their email and the devices signed in with it (0.933): the owner's own
        to see, added back by ownEmail for them alone. */
-    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a, ...safe } = u;
+    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a,
+    /* When they opened the app (0.949): Super admin's, in its own list. */
+    days: _d, ...safe } = u;
   return safe;
 };
 /** What an account is told about its own email. @param {any} u @param {string} [key] */
@@ -1044,10 +1069,8 @@ const ownEmail = (u, key = "") => ({
 });
 /** Devices one account may be signed in on by email; the oldest goes. */
 const MAX_MAIL_KEYS = 10;
-/** What a teacher who signs up gets to store (the owner's 7a: "let's start with 50MB"). */
-const FREE_BYTES = 50 * 1024 * 1024;
-/** The date at the head of public/terms.html: change both together. */
-const TERMS = "2026-12-31";
+/** The date at the head of public/terms.html and privacy.html: change all three together. */
+const TERMS = "2027-01-01";
 /** Spaces strangers may open in a day, all together (the homepage's 11a). */
 const NEW_SPACES_A_DAY = 20;
 
@@ -1129,12 +1152,17 @@ async function claimEmail(store, me, email) {
   if (me.emailOk && me.email && me.email !== email) await store.delete(mailKey(me.email)).catch(() => {});
   await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => (cur ? { ...cur, email, emailOk: true } : null));
   /* A space they opened may have students from now on (5a). */
+  let opened = false;
   for (const id of memberOf(me)) {
     await updateJson(store, K.org(id), (/** @type {any} */ o) => {
       if (!o || o.unconfirmed !== me.handle) return null;
       const { unconfirmed: _u, ...rest } = o;
+      opened = true;
       return rest;
     });
+  }
+  if (opened && !(await firstOver(store))) {
+    await noteFirst(store, await readManyJson(store, (await readIndex(store, "orgs")).map((/** @type {string} */ id) => K.org(id))));
   }
   return true;
 }
@@ -2065,7 +2093,8 @@ const orgCard = (org) => ({
 /**
  * How many a day (0.934; 15a): accounts made, spaces opened, people who
  * practised. Numbers and nothing else: not who, nor from where.
- * @param {Store} store @param {"accounts" | "spaces" | "practised"} what
+ * "here" is students who opened the app (0.949): see noteHere.
+ * @param {Store} store @param {"accounts" | "spaces" | "practised" | "here"} what
  */
 async function countOne(store, what) {
   const day = new Date().toISOString().slice(0, 10);
@@ -2076,6 +2105,174 @@ async function countOne(store, what) {
     for (const old of Object.keys(next).sort().slice(0, -400)) delete next[old];
     return next;
   }).catch(() => {});
+}
+
+/*
+ * How teachers use the app, for Super admin alone (0.949; the owner asked
+ * for it by name, and the privacy page says so). Worked out from what is
+ * stored each time it is asked for, so there is no running total to drift.
+ * Only the days somebody came had to be kept anew.
+ */
+const USAGE_DAYS = 30;
+const USAGE_MONTHS = "usagemonths";
+/** The day the days began to be kept, so that a week of them is not read as a month. */
+const USAGE_SINCE = "usagesince";
+const dayAt = (/** @type {number} */ t) => new Date(t).toISOString().slice(0, 10);
+const daysKept = (/** @type {any} */ u, /** @type {number} */ now) =>
+  ((u && u.days) || []).filter((/** @type {string} */ d) => d > dayAt(now - USAGE_DAYS * 86400000));
+
+/** Everybody who teaches a course, runs a space or has made a module. @param {any[]} orgs @param {any[]} courses @param {any[]} decks @returns {Set<string>} */
+const teachersIn = (orgs, courses, decks) =>
+  new Set([
+    ...orgs.flatMap((o) => (o && o.admins) || []),
+    ...courses.flatMap((c) => (c && c.teachers) || []),
+    ...decks.filter((d) => d && d.owner && !d.personal).map((d) => d.owner),
+  ]);
+/** @param {Store} store */
+const teachingRecords = async (store) => ({
+  orgs: await readManyJson(store, (await readIndex(store, "orgs")).map((id) => K.org(id))),
+  courses: await readManyJson(store, (await readIndex(store, "courses")).map((id) => K.course(id))),
+  decks: await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id))),
+});
+/* Held for an hour: every student's first visit of the day asks it. */
+let teachersHeld = { at: 0, who: /** @type {Set<string>} */ (new Set()) };
+/** @param {Store} store @param {any} me */
+async function teaches(store, me) {
+  if (me.lastTaught) return true;
+  if (Date.now() - teachersHeld.at > 3600000) {
+    const { orgs, courses, decks } = await teachingRecords(store);
+    teachersHeld = { at: Date.now(), who: teachersIn(orgs, courses, decks) };
+  }
+  return teachersHeld.who.has(me.handle);
+}
+
+/**
+ * Somebody opened the app. A teacher's account keeps which of the last
+ * thirty days they did; of a student only the day's count goes up, so no
+ * record says when one student came (the owner's 2b and 3a).
+ * @param {Store} store @param {any} me  As read before this visit was stamped.
+ */
+async function noteHere(store, me) {
+  const now = Date.now();
+  const today = dayAt(now);
+  if ((me.days || []).includes(today)) return;
+  if (await teaches(store, me)) {
+    await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) =>
+      cur && !(cur.days || []).includes(today) ? { ...cur, days: daysKept(cur, now).concat([today]) } : null);
+  } else if (!me.admin && dayAt(Number(me.lastSeen) || 0) !== today) {
+    await countOne(store, "here");
+  }
+  await updateJson(store, USAGE_SINCE, (/** @type {any} */ cur) => (cur ? null : today));
+}
+
+/**
+ * @typedef {{ handle: string, name: string, languages: string[], courses: number, modules: number,
+ *   cards: number, students: number, days: number, bytes: number }} TeacherUse
+ */
+/** @param {Store} store @param {number} [now] */
+async function usageNow(store, now = Date.now()) {
+  const { orgs, courses: allCourses, decks } = await teachingRecords(store);
+  const courses = allCourses.filter((c) => c && !c.personal);
+  const who = teachersIn(orgs, courses, decks);
+  const users = (await readManyJson(store, (await readIndex(store, "users")).map((h) => K.user(h)))).filter(Boolean);
+  const alive = new Set(users.map((u) => u.handle));
+  /** @type {Map<string, TeacherUse>} */
+  const rows = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const langs = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const taught = new Map();
+  for (const u of users) {
+    if (!who.has(u.handle)) continue;
+    rows.set(u.handle, { handle: u.handle, name: u.displayName, languages: [], courses: 0, modules: 0, cards: 0, students: 0, days: daysKept(u, now).length, bytes: 0 });
+    langs.set(u.handle, new Set());
+    taught.set(u.handle, new Set());
+  }
+  /* Everybody who doesn't teach, on a course yet or not: the same people
+     noteHere counts the visits of. */
+  /** @type {Map<string, Set<string>>} */
+  const learning = new Map(users.filter((u) => !who.has(u.handle) && !u.admin).map((u) => [u.handle, new Set()]));
+  for (const c of courses) {
+    for (const h of c.teachers || []) {
+      const row = rows.get(h);
+      if (!row) continue;
+      row.courses += 1;
+      if (c.language) langs.get(h)?.add(c.language);
+      for (const x of c.students || []) if (alive.has(x) && !(c.teachers || []).includes(x)) taught.get(h)?.add(x);
+    }
+    /* A teacher on a course to see it as a student does is not one. */
+    for (const x of c.students || []) if (c.language) learning.get(x)?.add(c.language);
+  }
+  for (const d of decks) {
+    const row = d && !d.personal && rows.get(d.owner);
+    if (!row) continue;
+    row.modules += 1;
+    if (d.lang) langs.get(d.owner)?.add(d.lang);
+  }
+  /* One teacher's cards at a time, so a large site is never all in memory. */
+  for (const row of rows.values()) {
+    const ids = (await readJson(store, K.myCards(row.handle))) || [];
+    const cards = (await readManyJson(store, ids.map((/** @type {string} */ id) => K.card(id)))).filter((c) => c && !c.personal);
+    const systems = (await readManyJson(store, await systemKeysOf(store, row.handle))).filter(Boolean);
+    row.cards = cards.length;
+    const keys = [
+      ...new Set([...cards.flatMap(clipsOfCard), ...systems.flatMap(clipsOfSystem)].map(K.clip)),
+      ...new Set(cards.flatMap(imagesOfCard).map(K.image)),
+    ];
+    row.bytes = (await Promise.all(keys.map(async (k) => fileBytes((await store.size(k)) || 0)))).reduce((n, x) => n + x, 0);
+    row.languages = [...(langs.get(row.handle) || [])].sort();
+    row.students = (taught.get(row.handle) || new Set()).size;
+  }
+  const teachers = [...rows.values()];
+  /** How many of these have each language. @param {Iterable<Iterable<string>>} sets */
+  const tally = (sets) => {
+    /** @type {Record<string, number>} */
+    const n = {};
+    for (const set of sets) for (const l of set) n[l] = (n[l] || 0) + 1;
+    return n;
+  };
+  const since = String((await readJson(store, USAGE_SINCE)) || dayAt(now));
+  const counts = (await readJson(store, "counts")) || {};
+  const from = dayAt(now - USAGE_DAYS * 86400000);
+  const visits = Object.keys(counts).filter((d) => d > from).reduce((n, d) => n + (counts[d].here || 0), 0);
+  /* How many days there has been something to count. */
+  const span = Math.min(USAGE_DAYS, Math.round((Date.parse(dayAt(now)) - Date.parse(since)) / 86400000) + 1);
+  return {
+    span,
+    teachers,
+    languages: tally(teachers.map((t) => t.languages)),
+    students: { n: learning.size, languages: tally(learning.values()), /* Never above it: somebody who visited and then became a teacher is in the visits alone. */
+      days: learning.size ? Math.min(span, visits / learning.size) : 0 },
+  };
+}
+
+/** The totals kept for a month: nobody in them. @param {Awaited<ReturnType<typeof usageNow>>} u */
+const monthOf = (u) => {
+  const sum = (/** @type {"courses" | "modules" | "cards" | "bytes" | "days"} */ k) => u.teachers.reduce((n, t) => n + t[k], 0);
+  return {
+    teachers: u.teachers.length, students: u.students.n, courses: sum("courses"), modules: sum("modules"), cards: sum("cards"),
+    bytes: sum("bytes"), days: u.teachers.length ? sum("days") / u.teachers.length : 0,
+    studentDays: u.students.days, languages: u.languages, studentLanguages: u.students.languages,
+  };
+};
+/**
+ * This month's totals, written over once a day, so the last of them is how
+ * the month ended (the owner's 4a).
+ * @param {number} [now] @returns {Promise<boolean>} whether it was written
+ */
+export async function keepUsageMonth(now = Date.now()) {
+  const store = getStore(STORE);
+  const today = dayAt(now);
+  const month = today.slice(0, 7);
+  const held = (await readJson(store, USAGE_MONTHS)) || {};
+  if (held[month] && held[month].day === today) return false;
+  const row = { day: today, ...monthOf(await usageNow(store, now)) };
+  await updateJson(store, USAGE_MONTHS, (/** @type {any} */ cur) => {
+    const next = { ...(cur || {}), [month]: row };
+    for (const old of Object.keys(next).sort().slice(0, -60)) delete next[old];
+    return next;
+  });
+  return true;
 }
 
 /* The columns a space may switch on, by language (0.851). */
@@ -2487,6 +2684,7 @@ async function restoreOne(store, key, value, ctx) {
       if (!v || !obj) return { outcome: "skipped", why: "not-allowed" };
       if (v.kind !== "recreate") return { outcome: "skipped", why: v.kind };
       const u = normalisedUser({ ...obj, handle: rest });
+      delete u.days;
       const only = (/** @type {any} */ m) =>
         Object.fromEntries(Object.entries(m && typeof m === "object" ? m : {}).filter(([o]) => v.orgs.includes(o)));
       const record = {
@@ -2950,6 +3148,8 @@ async function handle(req) {
         name: String(body.spaceName || "").replace(/\s+/g, " ").trim().slice(0, 60) || `${displayName}'s space`.slice(0, 60),
         logo: "", colour: "", admins: [handle], inviteCode, created: now,
         limit: FREE_BYTES, selfMade: true, unconfirmed: handle,
+        /* The homepage no longer said "free forever" (0.950). */
+        ...((await firstOver(store)) ? { late: true } : {}),
       };
       await writeJson(store, K.org(id), org);
       await writeJson(store, K.code(inviteCode), `org:${id}`);
@@ -2963,7 +3163,7 @@ async function handle(req) {
         const course = {
           id: `c${randomBytes(6).toString("hex")}`, org: id, title: String(body.courseTitle || "").trim().slice(0, 80) || "My course",
           description: "", language, teachers: [handle], students: [], decks: [],
-          code: makeCode(), teacherCode: makeCode(), created: now,
+          code: makeCode(), teacherCode: makeTeacherCode(), created: now,
         };
         await writeJson(store, K.course(course.id), course);
         await writeJson(store, K.code(course.code), course.id);
@@ -2972,7 +3172,7 @@ async function handle(req) {
       }
       await countOne(store, "accounts");
       await countOne(store, "spaces");
-      void noteSignup(dataRoot, "space");
+      void noteSignup(dataRoot, { name: displayName, space: org.name });
       /* The account is made whether or not the email goes: it can be sent
          again from inside. */
       const sent = await sendCode(store, email, `own:${handle}`, place);
@@ -3019,6 +3219,8 @@ async function handle(req) {
       await writeJson(store, K.keyOf(sha(key)), handle);
       await updateJson(store, K.index("users"), (/** @type {any} */ cur) => (cur || []).concat([handle]));
       await countOne(store, "accounts");
+      /* Seen today already, so noteHere won't count them again. */
+      if (!(target && target.kind === "course" && target.asTeacher)) await countOne(store, "here");
       void noteSignup(dataRoot, "code");
       /* A course code puts them on the course, as the code says. */
       if (target && target.kind === "course") {
@@ -3118,6 +3320,7 @@ async function handle(req) {
       const landId = me.admin ? orgOf(me) : at && active.includes(at) ? at : active[0];
       const org = orgDocs.get(landId) || (await readJson(store, K.org(landId)));
       await touch(store, me, "lastSeen");
+      await noteHere(store, me).catch((err) => console.error("visit not counted:", err.message));
       /* The App admin's own spaces too (0.574), so the app can tell them
          from a space they are only trying. */
       const shown = me.admin ? memberOf(me).filter((id) => orgDocs.get(id)) : active;
@@ -6323,7 +6526,7 @@ async function handle(req) {
          student code is handed round a class; the teacher code gives
          someone authority over the material and should travel privately. */
       const code = makeCode();
-      const teacherCode = makeCode();
+      const teacherCode = makeTeacherCode();
       const course = {
         id,
         org: acting,
@@ -7675,6 +7878,7 @@ async function handle(req) {
         if (!data || data.length > MAX_SONG_CHARS || !data.startsWith("data:audio/")) return json({ error: "bad-song" }, 400);
       } else if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
       if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!isNamedRight(data, hash)) return json({ error: "bad-hash" }, 400);
       if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.clip(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
@@ -7736,6 +7940,7 @@ async function handle(req) {
         return json({ error: "bad-image" }, 400);
       }
       if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!isNamedRight(data, hash)) return json({ error: "bad-hash" }, 400);
       if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.image(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
@@ -8012,6 +8217,52 @@ async function handle(req) {
       if (action === "admin-counts") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         return json({ ok: true, counts: (await readJson(store, "counts")) || {} });
+      }
+      if (action === "admin-usage") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        return json({ ok: true, usage: await usageNow(store), months: (await readJson(store, USAGE_MONTHS)) || {} });
+      }
+      /*
+       * People on a course of a space they have no place in: not in it, or,
+       * teaching there, with an account somebody outside it made. Read
+       * across every space, so an App admin's alone.
+       */
+      if (action === "admin-strays" || action === "admin-stray-off") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        if (action === "admin-stray-off") {
+          const handle = String(body.handle || "");
+          const next = await updateJson(store, K.course(String(body.courseId || "")), (/** @type {any} */ c) =>
+            c ? {
+              ...c,
+              teachers: (c.teachers || []).filter((/** @type {string} */ h) => h !== handle),
+              students: (c.students || []).filter((/** @type {string} */ h) => h !== handle),
+            } : null);
+          return next ? json({ ok: true }) : json({ error: "not-found" }, 404);
+        }
+        const all = async (/** @type {string} */ what, /** @type {(id: string) => string} */ key) =>
+          (await readManyJson(store, (await readIndex(store, what)).map(key))).filter(Boolean);
+        const [courses, users, orgs] = await Promise.all([all("courses", K.course), all("users", K.user), all("orgs", K.org)]);
+        const byHandle = new Map(users.map((u) => [u.handle, u]));
+        const nameOfOrg = new Map(orgs.map((o) => [o.id, o.name]));
+        const strays = [];
+        for (const c of courses) {
+          const at = orgOf(c);
+          for (const handle of new Set([...(c.teachers || []), ...(c.students || [])])) {
+            const u = byHandle.get(handle);
+            if (!u || u.admin) continue;
+            const teaches = isTeacher(c, handle);
+            const maker = u.createdBy ? byHandle.get(u.createdBy) : null;
+            const outside = !memberOf(u).includes(at);
+            const madeOutside = teaches && !!u.createdBy && orgOf(u) !== at && !(maker && maker.admin);
+            if (!outside && !madeOutside) continue;
+            strays.push({
+              handle, name: u.displayName || handle, why: outside ? "not-in" : "made-outside", teaches,
+              courseId: c.id, course: c.title, space: nameOfOrg.get(at) || at, home: nameOfOrg.get(orgOf(u)) || orgOf(u),
+              by: u.createdBy ? (maker && maker.displayName) || u.createdBy : "",
+            });
+          }
+        }
+        return json({ ok: true, strays });
       }
       if (action === "admin-nightly-status") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
@@ -8881,8 +9132,11 @@ async function handle(req) {
         const users = (await readManyJson(store, (await readIndex(store, "users")).map((h) => K.user(h)))).filter(Boolean);
         return json({
           ok: true,
+          firstOver: await firstOver(store),
           orgs: orgs.map((o) => ({
             ...o,
+            limit: limitOf(o),
+            first: isFirst(o),
             people: users.filter((u) => memberOf(u).includes(o.id)).map((u) => ({ handle: u.handle, displayName: u.displayName })),
           })),
         });
@@ -9089,6 +9343,10 @@ async function handle(req) {
         const displayName = String(body.displayName || "").trim().slice(0, 40);
         if (!displayName) return json({ error: "name-required" }, 400);
         if (actingOrgDoc && actingOrgDoc.unconfirmed) return json({ error: "confirm-first" }, 403);
+        /* The course they go straight into is one of this space's, asked
+           before the account is made so a refusal leaves nothing behind. */
+        const intoCourse = String(body.courseId || "");
+        if (intoCourse && !(await readCourse(store, intoCourse))) return json({ error: "not-found" }, 404);
 
         const handles = await readIndex(store, "users");
         const handle = makeHandle(displayName, handles.concat(await readIndex(store, "gone")));
@@ -9125,7 +9383,7 @@ async function handle(req) {
             ? body.roles
             : [body.role === "student" ? "student" : "teacher"];
           await updateJson(store, K.course(courseId), (/** @type {Course | null} */ course) => {
-            if (!course) return null;
+            if (!course || !inScope(course)) return null;
             const next = { ...course, teachers: course.teachers.slice(), students: course.students.slice() };
             for (const role of asked) {
               const as = role === "student" ? "students" : "teachers";
@@ -9325,7 +9583,7 @@ async function handle(req) {
         const course = await readCourse(store, String(body.courseId || ""));
         if (!course) return json({ error: "not-found" }, 404);
         const which = body.which === "teacher" ? "teacherCode" : "code";
-        const code = makeCode();
+        const code = which === "teacherCode" ? makeTeacherCode() : makeCode();
         if (course[which]) await store.delete(K.code(course[which])).catch(() => {});
         await writeJson(store, K.code(code), course.id);
         await updateJson(store, K.course(course.id), (/** @type {Course | null} */ c) =>

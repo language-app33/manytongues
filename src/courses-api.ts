@@ -329,6 +329,27 @@ export const firstCard = async (key: string, title: string, lang: LangId, card: 
 /* Permission for students under 16, said once for a space (0.934). */
 export const agesAgreed = () => call("ages-agreed", { body: {} });
 export const dailyCounts = (): Promise<{ counts: Record<string, { accounts?: number; spaces?: number; practised?: number }> }> => call("admin-counts");
+/* How teachers use the app, by name, and students as figures (0.949). */
+export interface TeacherUse {
+  handle: string; name: string; languages: LangId[]; courses: number; modules: number;
+  cards: number; students: number; days: number; bytes: number;
+}
+export interface Usage {
+  /** How many days there has been something to count, thirty at most. */
+  span: number;
+  teachers: TeacherUse[];
+  languages: Record<LangId, number>;
+  students: { n: number; languages: Record<LangId, number>; days: number };
+}
+export const usage = (): Promise<{ usage: Usage; months: Record<string, { teachers: number; students: number; cards: number }> }> =>
+  call("admin-usage", { slow: true });
+/** Somebody on a course of a space they have no place in. */
+export interface Stray {
+  handle: string; name: string; why: "not-in" | "made-outside"; teaches: boolean;
+  courseId: string; course: string; space: string; home: string; by: string;
+}
+export const strays = (): Promise<{ strays: Stray[] }> => call("admin-strays", { slow: true });
+export const strayOff = (courseId: string, handle: string) => call("admin-stray-off", { body: { courseId, handle } });
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address
@@ -668,11 +689,13 @@ export interface OrgRow extends OrgCard {
   inviteCode: string;
   created: number;
   archived?: number;
-  /** What it may store, in bytes (0.932); none where absent or 0. */
+  /** What it may store, in bytes (0.932); 0 for no limit. */
   limit?: number;
+  /** One of the first 100 teachers' spaces, promised free forever (0.950). */
+  first?: boolean;
   people: { handle: string; displayName: string }[];
 }
-export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admin-orgs");
+export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[]; firstOver?: boolean }> => call("admin-orgs");
 /* `selfAdmin` (0.552): the App admin is the new space's admin, and no
    account or key is made; `adminName` is then ignored and `key` is empty. */
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
@@ -697,7 +720,7 @@ export interface SpaceStorage {
   limit: number; used: number;
   by: { songs: number; recordings: number; pictures: number; waiting: number };
 }
-export const spaceStorage = (): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage");
+export const spaceStorage = (org?: string): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage", { org });
 /* ---- running a space (0.544) ---- */
 export const newInvite = (): Promise<{ ok: true; inviteCode: string }> => call("admin-new-invite", { body: {} });
 export const suspendUser = (handle: string, org?: string) => call("admin-suspend-user", { body: { handle }, org });
@@ -926,6 +949,7 @@ export function explain(err: unknown): string {
       "other-admins": "Someone else runs this space with you. Ask them, or the super admin, before it can be deleted.",
       "admin-inside": "The super admin is in this space, so ask them to delete it.",
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
+      "bad-hash": "That file didn't arrive whole. Try again.",
       "bad-clip": "That recording is too big to store.",
       "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
       "not-in-course": "You aren't in that course.",

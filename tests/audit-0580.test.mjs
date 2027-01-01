@@ -14,7 +14,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { somebody } from "./helpers.mjs";
+import { nameOfFile, somebody } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-audit-"));
 process.env.DATA_DIR = dir;
@@ -182,7 +182,7 @@ async function wholeBackup(/** @type {any} */ manifest) {
 
 test("a full backup keeps a deleted teacher's cards, recordings and list of cards", async () => {
   const room = await classroom("a2");
-  const hash = "a".repeat(64);
+  const hash = nameOfFile("data:audio/webm;base64,AAAA");
   assert.equal((await api("put-clip", { key: room.teacher.key, body: { hash, data: "data:audio/webm;base64,AAAA" } })).status, 200);
   const inModule = await save(room.teacher.key, {
     card: card("kitaab-a2", { forms: [{ ar: "كتاب", en: "book-a2", lat: "kitaab", clips: [hash] }] }),
@@ -357,7 +357,7 @@ test("decks made and deleted all at once leave the index exactly right", async (
 
 test("recordings and pictures are served cacheable, and nothing else is", async () => {
   const room = await classroom("a8");
-  const hash = "b".repeat(64);
+  const hash = nameOfFile("data:audio/webm;base64,BBBB");
   const put = await api("put-clip", { key: room.teacher.key, body: { hash, data: "data:audio/webm;base64,BBBB" } });
   assert.equal(put.headers.get("cache-control"), "no-store");
   const clip = await api("clip", { key: room.teacher.key, params: { hash } });
@@ -367,8 +367,8 @@ test("recordings and pictures are served cacheable, and nothing else is", async 
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("cache-control"), "no-store", "a miss is not kept");
 
-  const img = "d".repeat(64);
   const png = "data:image/png;base64,iVBORw0KGgo=";
+  const img = nameOfFile(png);
   const putImage = await api("put-image", { key: room.teacher.key, body: { hash: img, data: png } });
   assert.equal(putImage.status, 200, putImage.text);
   const image = await api("image", { key: room.teacher.key, params: { hash: img } });

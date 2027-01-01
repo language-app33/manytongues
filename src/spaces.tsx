@@ -1288,6 +1288,9 @@ export function sizeWords(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+/* A round limit as people say it: "50 MB", not "50.0 MB". */
+const limitWords = (bytes: number) => sizeWords(bytes).replace(/\.0+ /, " ");
+
 /* How much one part adds to a file, from the manifest's bytes per kind. */
 export function partBytes(manifest: any, part: { kinds: string[] }) {
   const b = (manifest && manifest.bytes) || {};
@@ -3044,6 +3047,141 @@ function DailyCounts() {
   );
 }
 
+/** A figure with its name beside it. */
+const Figure = ({ label, children }: { label: string; children?: React.ReactNode }) => (
+  <div className="at-whenrow"><span className="at-whenlabel">{label}</span><span className="at-whenvalue">{children}</span></div>
+);
+const USE_SORTS = ([
+  ["days", "Days here"], ["students", "Students"], ["cards", "Cards"], ["modules", "Modules"], ["courses", "Courses"], ["bytes", "Space used"],
+] as const).map(([value, label]) => ({ value: value as string, label, down: "Most first", up: "Fewest first", saysDown: `${label}, most first`, saysUp: `${label}, fewest first` }));
+
+/**
+ * How teachers use the app (0.949): the averages, then each teacher by
+ * name, students as figures only, and how each month ended.
+ */
+function TeacherUsage({ languages, onPerson }: { languages: Record<LangId, Lang>; onPerson: (name: string) => void }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof API.usage>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [sort, setSort] = useState({ value: "days", down: true });
+  useEffect(() => {
+    let live = true;
+    API.usage().then((r) => live && setData(r), () => live && setFailed(true));
+    return () => { live = false; };
+  }, []);
+  if (failed) return <Section head title="How teachers use it"><Help>Could not get the figures. Open this page again to retry.</Help></Section>;
+  if (!data) return <Section head title="How teachers use it"><Help>Counting…</Help></Section>;
+  const { usage: { span, teachers, students, languages: taught }, months } = data;
+  const name = (l: string) => (languages[l] ? languages[l].name : l);
+  const spoken = (n: Record<string, number>) =>
+    Object.entries(n).sort((a, b) => b[1] - a[1]).map(([l, k]) => `${name(l)} ${k}`).join(" · ") || "None yet";
+  const each = (k: "courses" | "modules" | "cards" | "students" | "days" | "bytes") =>
+    teachers.length ? teachers.reduce((t, x) => t + x[k], 0) / teachers.length : 0;
+  const round = (n: number) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString();
+  const lastDays = span < 30 ? `Days here, of ${span} counted so far` : "Days here, of the last 30";
+  const sorted = teachers.slice().sort((a, b) => {
+    const k = sort.value as "days";
+    return (sort.down ? b[k] - a[k] : a[k] - b[k]) || a.name.localeCompare(b.name);
+  });
+  return (
+    <>
+      <Section head title="How teachers use it" lede="Averages for each teacher. Anybody who teaches a course, runs a space or has made a module counts as one.">
+        <Figure label="Teachers">{teachers.length}</Figure>
+        <Figure label="Languages">{spoken(taught)}</Figure>
+        <Figure label="Courses each">{round(each("courses"))}</Figure>
+        <Figure label="Modules each">{round(each("modules"))}</Figure>
+        <Figure label="Cards each">{round(each("cards"))}</Figure>
+        <Figure label="Students each">{round(each("students"))}</Figure>
+        <Figure label={lastDays}>{round(each("days"))}</Figure>
+        <Figure label="Space each">{sizeWords(each("bytes"))}</Figure>
+      </Section>
+      <Section head title="Students" lede="Everybody who doesn't teach. Nobody is named, and only the totals are kept.">
+        <Figure label="Students">{students.n}</Figure>
+        <Figure label="Languages">{spoken(students.languages)}</Figure>
+        <Figure label={lastDays}>{round(students.days)}</Figure>
+      </Section>
+      <Section head title="Month by month" lede="How things stood at the end of each month, and today for this one.">
+        {Object.keys(months).length ? (
+          <div className="at-tablewrap"><table className="at-cardtable">
+            <thead><tr>{["Month", "Teachers", "Students", "Cards"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>
+              {Object.keys(months).sort().reverse().map((m) => (
+                <tr key={m}>
+                  <td>{new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</td>
+                  <td>{months[m].teachers.toLocaleString()}</td><td>{months[m].students.toLocaleString()}</td><td>{months[m].cards.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        ) : <Help>The first figures are kept within a day.</Help>}
+      </Section>
+      <Section head title="One by one">
+        <ItemList
+          noun="teacher"
+          items={sorted}
+          itemKey={(t) => t.handle}
+          match={(t, nq) => `${t.name} ${t.handle} ${t.languages.map(name).join(" ")}`.toLowerCase().includes(nq)}
+          empty="No teacher matches."
+          sort={{ value: sort.value, down: sort.down, options: USE_SORTS, onApply: (value, down) => setSort({ value, down }) }}
+          renderItem={(t) => (
+            <Tile
+              title={t.name}
+              meta={t.languages.map(name).join(", ") || "No language yet"}
+              onOpen={() => onPerson(t.handle)}
+              footer={(
+                <div className="at-deckmeta">
+                  <div>{plural(t.courses, "course")} · {plural(t.modules, "module")} · {plural(t.cards, "card")}</div>
+                  <div>{plural(t.students, "student")} · here {t.days} of {plural(span, "day")} · {t.bytes ? sizeWords(t.bytes) : "no space used"}</div>
+                </div>
+              )}
+            />
+          )}
+        />
+      </Section>
+    </>
+  );
+}
+
+/**
+ * People on a course of a space they have no place in, each with a way to
+ * take them off. Nobody, nearly always, and it says so.
+ */
+function OutOfPlace({ onConfirm, turn }: { onConfirm: (p: Pending) => void; turn: unknown }) {
+  const [rows, setRows] = useState<API.Stray[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.strays().then((r) => { if (live) { setRows(r.strays); setFailed(false); } }, () => live && setFailed(true));
+    return () => { live = false; };
+  }, [turn]);
+  return (
+    <Section head title="On another space's course" lede="People on a course of a space they aren't in, and teachers there whose account was made by another space.">
+      {failed ? <Help>Could not check. Open this page again to retry.</Help>
+        : !rows ? <Help>Checking…</Help>
+        : !rows.length ? <Help>Nobody.</Help>
+        : rows.map((r) => (
+          <Tile
+            key={`${r.courseId} ${r.handle}`}
+            title={r.name}
+            meta={`${r.teaches ? "Teacher" : "Student"} on ${r.course}, ${r.space}`}
+            footer={(
+              <div className="at-row">
+                <span className="at-deckmeta">
+                  {r.why === "not-in" ? `Not in ${r.space}. Their space is ${r.home}.` : `Account made in ${r.home}${r.by ? ` by ${r.by}` : ""}.`}
+                </span>
+                <Button size="sm" onClick={() => onConfirm({
+                  title: `Take ${r.name} off ${r.course}?`,
+                  confirmLabel: "Take them off",
+                  body: <p>They stop seeing the course. Their account, and everything they made, stays.</p>,
+                  action: () => API.strayOff(r.courseId, r.handle),
+                })}>Take off the course</Button>
+              </div>
+            )}
+          />
+        ))}
+    </Section>
+  );
+}
+
 function NightlyLine() {
   const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -3093,6 +3231,8 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
   onClose: () => void;
 }) {
   const [tab, setTab] = useState(superMode ? "orgs" : "courses");
+  /* Somebody tapped among the teachers, to be found in People (0.949). */
+  const [findPerson, setFindPerson] = useState("");
   const [data, setData] = useState<import("./types.ts").AdminOverview | null>(recallSpace("admin", account.handle));
   /* See useRun: what is done here refreshes the overview after it. */
   const { run, busy, setBusy, error, setError } = useRun({ refresh: () => refresh() });
@@ -3475,14 +3615,17 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             ["flags", "Reports", "flag"],
           ]}
       tab={tab}
-      onTab={setTab}
+      onTab={(t) => {
+        setFindPerson("");
+        setTab(t);
+      }}
       error={error}
       busy={busy}
       dialog={confirmModal}
     >
 
           {superMode && tab === "orgs" && account.admin && <SpacesTab />}
-          {superMode && tab === "everyone" && account.admin && <EveryonePeople me={account.handle} />}
+          {superMode && tab === "everyone" && account.admin && <EveryonePeople me={account.handle} find={findPerson} />}
           {superMode && tab === "allflags" && account.admin && <EveryReport languages={languages} />}
 
           {tab === "courses" && (
@@ -3585,6 +3728,11 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
                     action: () => API.newInvite(),
                   })} /></BeforeInviting>
                 </Section>
+              ) : null}
+              {/* Above the list, which can be long (0.954): below it, and
+                  only for space admins, it wasn't found. */}
+              {data && data.invite ? (
+                <Section head title="Storage"><SpaceStorage key={data.invite.id} org={data.invite.id} /></Section>
               ) : null}
               <Section head title="This space's people">
               {makingUser && (
@@ -4155,6 +4303,11 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
             <DailyCounts />
+            <TeacherUsage languages={languages} onPerson={(who) => {
+              setFindPerson(who);
+              setTab("everyone");
+            }} />
+            <OutOfPlace onConfirm={setConfirm} turn={data} />
             <Section head title="Backup">
               <NightlyLine />
               <Help>
@@ -15145,6 +15298,7 @@ function otherSpace(e: unknown): API.OrgCard | null {
    ------------------------------------------------------------------ */
 function SpacesTab() {
   const [orgs, setOrgs] = useState<API.OrgRow[] | null>(null);
+  const [firstOver, setFirstOver] = useState(false);
   const { run: runIt, busy, error, setError } = useRun({ refresh: () => load(), quietDone: true });
   const [openId, setOpenId] = useState<string | null>(null);
   const [making, setMaking] = useState<{ name: string; slug: string; adminName: string; self: boolean } | null>(null);
@@ -15166,7 +15320,9 @@ function SpacesTab() {
   const loadReach = useReach();
   const load = useCallback(async function loadOrgs(): Promise<void> {
     try {
-      setOrgs((await API.adminOrgs()).orgs);
+      const r = await API.adminOrgs();
+      setOrgs(r.orgs);
+      setFirstOver(!!r.firstOver);
       loadReach.ok();
     } catch (e) {
       setError(loadReach.caught(e, loadOrgs) ? LOAD_UNREACHED : API.explain(e));
@@ -15288,6 +15444,14 @@ function SpacesTab() {
           </Help>
         </div>
       )}
+      {/* The homepage's promise, and how much of it is taken (0.950). */}
+      {orgs && (
+        <Help>
+          {firstOver
+            ? "The first 100 teachers have signed up. They stay free forever, and the homepage no longer offers it."
+            : `First 100 teachers: ${orgs.filter((o) => o.first).length} signed up so far. They stay free forever. A teacher counts once their email is confirmed.`}
+        </Help>
+      )}
       {/* The library's list, with its search (0.580). */}
       {orgs && (
         <ItemList
@@ -15312,7 +15476,12 @@ function SpacesTab() {
                 Open
               </Button>
             )}
-            footer={o.archived ? <TileNote>Closed</TileNote> : null}
+            footer={o.archived || o.first ? (
+              <>
+                {o.archived ? <TileNote>Closed</TileNote> : null}
+                {o.first ? <TileNote live>Free forever: one of the first 100 teachers</TileNote> : null}
+              </>
+            ) : null}
           />
           )}
         />
@@ -15483,17 +15652,19 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
           />
         </Field>
       </Section>
+      {org.first ? <Help>One of the first 100 teachers, so this space stays free forever.</Help> : null}
       <Section title="Storage limit" lede="For its pictures, recordings and songs. When it is reached, nothing is deleted, but no more can be added.">
+        <div className="at-mb3"><SpaceStorage key={`${org.id} ${org.limit}`} org={org.id} /></div>
         <RadioGroup
           name={`space-limit-${org.id}`}
           label="Storage limit"
           quiet
           value={String(Math.round((org.limit || 0) / (1024 * 1024)))}
           options={[...new Set([0, 50, 200, 500, 2048, Math.round((org.limit || 0) / (1024 * 1024))])]
-            .map((mb) => ({ value: String(mb), label: mb ? sizeWords(mb * 1024 * 1024) : "None" }))}
+            .map((mb) => ({ value: String(mb), label: mb ? limitWords(mb * 1024 * 1024) : "None" }))}
           onChange={(v) => {
             if (busy || Number(v) === Math.round((org.limit || 0) / (1024 * 1024))) return;
-            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${sizeWords(Number(v) * 1024 * 1024)}` : "No limit");
+            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${limitWords(Number(v) * 1024 * 1024)}` : "No limit");
           }}
         />
       </Section>
@@ -15715,23 +15886,24 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
 
 
 /*
- * How full a space is (0.932): only where it has a limit.
+ * How full a space is (0.932), and what takes the room.
  */
 function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   const { limit, used, by } = storage;
-  if (!limit) return null;
-  const part = Math.min(1, used / limit);
+  const part = limit ? Math.min(1, used / limit) : 0;
   const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
   return (
     <>
-      <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
-        <i style={{ width: `${part * 100}%` }} />
-      </div>
-      <p className="at-readvalue">{sizeWords(used)} of {sizeWords(limit)} used</p>
+      {limit ? (
+        <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
+          <i style={{ width: `${part * 100}%` }} />
+        </div>
+      ) : null}
+      <p className="at-readvalue">{limit ? `${sizeWords(used)} of ${limitWords(limit)} used` : `${sizeWords(used)} used, no limit`}</p>
       <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
       {part >= 0.8 ? (
         <div className="at-mt3"><Notice kind="warn">
-          {part >= 1 ? "Your space is full." : "Your space is nearly full."} When it is, everything in it goes on working, but
+          {part >= 1 ? "This space is full." : "This space is nearly full."} When it is, everything in it goes on working, but
           no picture, recording or song can be added. Taking some off cards makes room.
         </Notice></div>
       ) : null}
@@ -15739,54 +15911,59 @@ function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   );
 }
 
+/* The same, asked for and read: for the space being worked in, or for any
+   other by its id, which the App admin may (0.954). */
+function SpaceStorage({ org }: { org?: string }) {
+  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.spaceStorage(org).then((r) => live && setStorage(r.storage), () => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [org]);
+  if (failed) return <Help>Couldn't check how much is used.</Help>;
+  return storage ? <StorageMeter storage={storage} /> : <Help>Checking how much is used…</Help>;
+}
+
 /*
- * A space as whoever runs it can see to it themselves (0.932): how full it
- * is, and deleting it. The App admin has both on the space's own screen.
+ * Deleting a space, for whoever runs it (0.932). The App admin does it on
+ * the space's own screen.
  */
 function OwnSpace({ invite, ask, onDeleted }: {
   invite: { id: string; name: string };
   ask: (p: Pending) => void;
   onDeleted: () => void | Promise<void>;
 }) {
-  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
-  useEffect(() => {
-    let live = true;
-    API.spaceStorage().then((r) => live && setStorage(r.storage), () => {});
-    return () => {
-      live = false;
-    };
-  }, []);
   return (
-    <>
-      {storage && storage.limit ? <Section head title="Storage"><StorageMeter storage={storage} /></Section> : null}
-      <Section head title="Delete this space">
-        <Help>To keep your cards first, select them under Material and choose Export.</Help>
-        <div className="at-row at-mt3"><Button
-          variant="danger"
-          onClick={() => ask({
-            title: `Delete ${invite.name} for good?`,
-            confirmLabel: "Delete the space",
-            confirmWord: invite.name,
-            closeAfter: true,
-            body: (
-              <>
-                <p>
-                  Every course, module and card in it is deleted, and so is every account that is only in this space,
-                  yours included, with its practice history.
-                </p>
-                <p>This can't be undone.</p>
-              </>
-            ),
-            action: async () => {
-              await API.deleteOrg(invite.id, invite.name);
-              await onDeleted();
-            },
-          })}
-        >
-          Delete this space
-        </Button></div>
-      </Section>
-    </>
+    <Section head title="Delete this space">
+      <Help>To keep your cards first, select them under Material and choose Export.</Help>
+      <div className="at-row at-mt3"><Button
+        variant="danger"
+        onClick={() => ask({
+          title: `Delete ${invite.name} for good?`,
+          confirmLabel: "Delete the space",
+          confirmWord: invite.name,
+          closeAfter: true,
+          body: (
+            <>
+              <p>
+                Every course, module and card in it is deleted, and so is every account that is only in this space,
+                yours included, with its practice history.
+              </p>
+              <p>This can't be undone.</p>
+            </>
+          ),
+          action: async () => {
+            await API.deleteOrg(invite.id, invite.name);
+            await onDeleted();
+          },
+        })}
+      >
+        Delete this space
+      </Button></div>
+    </Section>
   );
 }
 
@@ -15852,7 +16029,7 @@ function SpaceExtras({ org }: { org: API.OrgRow }) {
  */
 type Person = User & { org: string; orgs?: string[]; suspendedIn?: Record<string, unknown>; suspendedApp?: unknown; linkSlug?: string };
 
-function EveryonePeople({ me }: { me: string }) {
+function EveryonePeople({ me, find = "" }: { me: string; find?: string }) {
   const [data, setData] = useState<{
     orgs: API.SuperOrg[];
     /* Every space each person is in, and their suspension in each
@@ -15862,7 +16039,7 @@ function EveryonePeople({ me }: { me: string }) {
   /* Adding an existing person to a space (memberships): who, and where. */
   const [adding, setAdding] = useState<User | null>(null);
   const [addTo, setAddTo] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(find);
   /* See useRun and useConfirm: a yes runs, then the list is read again. */
   const { run, busy, setBusy, error, setError } = useRun({ refresh: () => load() });
   const { setConfirm, modal: confirmModal } = useConfirm(run, { busy });
