@@ -15,6 +15,12 @@ or so GitHub asks the live site whether it is working. If it isn't, GitHub
 emails the owner of the repository, and again when it is back. It begins
 once this release is in main.
 
+## 0.945 — 1 January 2027
+
+**Search engines are given addresses that open.** The list of pages, and the
+address each page names as its own, now start with www.manytongues.co. Those
+without www open only the front page for now.
+
 ## 0.944 — 1 January 2027
 
 **No more "ManyTongues stopped and started again" emails when a new version

@@ -13656,10 +13656,12 @@ The owner chose each part from pictures.
 
 **1 January 2027** · `site/pages.mjs`, `site/lessons.mjs`, `server/index.js`
 
-- **Every page names manytongues.co as its address**, whichever host it was
-  opened at, rather than the visitor's own (0.939). Railway's address, www
-  and beta would otherwise each call themselves the original. The cost: the
-  domain has to be connected, or the pages point at an address that fails.
+- **Every page names www.manytongues.co as its address**, whichever host it
+  was opened at, rather than the visitor's own (0.939). Railway's address and
+  beta would otherwise each call themselves the original. 0.942 named it
+  without www, where only the front page answered; changed in 0.945. www is
+  also where people are signed in, and a browser keeps that for one host, so
+  the name without www should forward there and not open the app itself.
 - **The app's empty page is marked noindex in a header, not in index.html**,
   so that the same build serves both, and a space's address says nothing
   about whether the space exists.
