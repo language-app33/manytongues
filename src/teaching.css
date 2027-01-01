@@ -1489,6 +1489,7 @@ fieldset.at-cardlock:disabled .at-reqstar { display:none; }
 .at-runbutton.on { background: var(--rose); }
 /* Fill in cards (0.959): the same screen, holding boxes as well as a word. */
 .at-fillnew { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:8px; }
+.at-fillnewhead { margin:0 0 10px; font-family: var(--ui); font-size:18px; font-weight:800; }
 .at-fillcount { color: var(--text-soft); font-size:15px; }
 .at-fillscreen .at-fillword { flex:none; min-height:0; padding:0 0 14px; animation:none; }
 .at-fillword bdi { font-size:40px; }

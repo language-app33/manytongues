@@ -8,7 +8,8 @@
  *
  * New cards are made the same way (`adding`, the owner's 10b): the boxes
  * ticked first, then one blank card after another for as long as the
- * teacher goes on, and the same end.
+ * teacher goes on, and the same end. One can also be added between the cards
+ * being filled in (`inserting`, 0.960), after the one on screen.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
@@ -48,7 +49,15 @@ export interface Adding {
   onDone: (live: number, drafts: number) => void;
 }
 
-export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, onPublish, onReview, reviewOver, onClose }: {
+/** A new card made in the middle of filling in others. */
+export interface Inserting {
+  blank: (lang: Lang) => Card;
+  modules: Module[];
+  /** Saves it as a draft, in the module the run is in or that of the card it follows. */
+  onAdd: (card: Partial<Card>, after: Card) => ReturnType<Adding["onAdd"]>;
+}
+
+export function FillInScreen({ ids, cards, pool, parts, langOf, adding, inserting, onSave, onPublish, onReview, reviewOver, onClose }: {
   /** The cards picked, in the order of the list. */
   ids: string[];
   cards: Card[];
@@ -58,6 +67,8 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   parts: ReadonlyMap<string, PartSentences[]>;
   langOf: (card: Card) => Lang;
   adding?: Adding;
+  /** Left out where a new card has nowhere to go. */
+  inserting?: Inserting;
   /** Saves one card; answers it as stored, or as kept on the device where
       there is no connection. */
   onSave: (filled: Filled) => Promise<{ card: Card; kept: boolean }>;
@@ -89,6 +100,12 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   ]);
   const ticked = useMemo(() => new Set(adding ? ["ar", ...ticks] : ticks), [ticks, adding]);
   const list = useMemo(() => picked.filter((c) => canBeAsked(c, langOf(c), ticked)), [picked, ticked, langOf]);
+  /* The cards of the run by id, in order: those picked that can be asked,
+     and the new ones where they were put. */
+  const [order, setOrder] = useState<string[]>([]);
+  /* The new card on screen between them: a number of its own, and the card
+     it comes after. */
+  const [gap, setGap] = useState<{ n: number; after: Card } | null>(null);
   const [stage, setStage] = useState<Stage>("pick");
   const [at, setAt] = useState(0);
   const [error, setError] = useState("");
@@ -106,11 +123,17 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   const fresh = useMemo(() => (adding && stage === "cards" && slot === made.length ? adding.blank(made.length + later) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stage, slot, made.length, later]);
-  const card = stage !== "cards" ? undefined : adding ? fresh || cardOf(made[slot]) : cardOf(list[at]?.id);
+  const between = useMemo(() => (gap && inserting ? inserting.blank(langOf(gap.after)) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gap]);
+  const card = stage !== "cards" ? undefined : adding ? fresh || cardOf(made[slot]) : between || cardOf(order[at]);
+  /* A new card has its word and its English, whatever was ticked for the
+     others, and its kind where a box only some kinds have is among them. */
+  const asks = useMemo(() => (between ? new Set(["ar", "en", ...ticks, ...(ticks.some(needsKind) ? ["kind"] : [])]) : ticked), [between, ticks, ticked]);
   const [who, setWho] = useSpeaker(adding ? adding.lang.id : (card || picked[0] || { lang: "" }).lang || "");
   /* A new card opens ready to be written. The screen is drawn in place and
      again at the app's root, so the box is looked for after that. */
-  const turn = fresh ? `${made.length}:${later}` : "";
+  const turn = fresh ? `${made.length}:${later}` : between && gap ? `between:${gap.n}` : "";
   const body = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!turn) return undefined;
@@ -143,12 +166,16 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
     setError("");
     setStage(ticked.has(SENTENCES) ? "sentences" : "done");
   };
-  const show = (to: number) => {
+  const show = (to: number, of = order.length) => {
     setError("");
     setChanged(false);
-    if (!adding && to >= list.length) afterCards();
+    setGap(null);
+    if (!adding && to >= of) afterCards();
     else setAt(Math.max(0, to));
   };
+  /* Whether the last new card took a place in the run: one kept on this
+     device has no id to be found by. */
+  const placed = useRef(false);
   /* Saves the card on screen, where something on it changed. */
   const keep = async (): Promise<boolean> => {
     const f = live.current;
@@ -160,12 +187,17 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
     setBusy(true);
     setError("");
     try {
-      const isNew = !!adding && !card.id;
+      const isNew = !card.id;
+      const add = adding ? adding.onAdd : (c: Partial<Card>) => inserting!.onAdd(c, gap!.after);
       const before = isNew ? { sounds: 0, pictures: 0 } : heldOn(card);
-      const r: { card: Card; kept: boolean; stop?: string } = isNew && adding ? await adding.onAdd(f.card) : await onSave(f);
+      const r: { card: Card; kept: boolean; stop?: string } = isNew ? await add(f.card) : await onSave(f);
       const after = heldOn(r.card);
       if (isNew) {
-        if (r.card.id) setMade((was) => was.concat([String(r.card.id)]));
+        placed.current = !!r.card.id;
+        if (r.card.id) {
+          setMade((was) => was.concat([String(r.card.id)]));
+          if (gap) setOrder((was) => [...was.slice(0, at), String(r.card.id), ...was.slice(at)]);
+        }
         else {
           setLater((n) => n + 1);
           setDid((was) => ({ ...was, sounds: was.sounds + after.sounds, pictures: was.pictures + after.pictures }));
@@ -193,6 +225,17 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
     }
   };
   const go = async (to: number) => { if (await keep()) show(to); };
+  /* Past a new card: to the one that followed where it was put. */
+  const past = async () => {
+    if (await keep()) show(placed.current ? at + 1 : at, order.length + (placed.current ? 1 : 0));
+  };
+  /* A new card after the one on screen, which is saved first. */
+  const insert = async () => {
+    if (!card || !(await keep())) return;
+    const next = gap && !placed.current ? at : at + 1;
+    show(next, next + 1);
+    setGap({ n: (gap ? gap.n : made.length + later) + 1, after: gap ? gap.after : cardOf(String(card.id)) || card });
+  };
   /* No more new cards: the one on screen is saved where it was written on,
      and one begun before that nobody has touched is left for next time. */
   const enough = async () => {
@@ -247,6 +290,8 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   const start = () => {
     setError("");
     setAt(0);
+    setGap(null);
+    setOrder(list.map((c) => String(c.id)).concat(made));
     if (list.length || adding) setStage("cards");
     else setStage("sentences");
   };
@@ -268,9 +313,9 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   /* Of the cards changed, those students have never had: publishing sends
      them out for the first time, which is worth saying. */
   const isDraft = (id: string) => { const c = cardOf(id); return !!c && !!c.status && c.status !== "published"; };
-  const wanting = adding ? did.cards.filter((id) => { const c = cardOf(id); return !!c && !(adding.noEnglish || readyCard(c, adding.lang)); }) : [];
+  const wanting = made.filter((id) => { const c = cardOf(id); return !!c && !(adding && adding.noEnglish) && !readyCard(c, adding ? adding.lang : langOf(c)); });
   const toPublish = did.cards.filter((id) => { const c = cardOf(id); return !!c && !wanting.includes(id) && (isDraft(id) || !!c.changes || did.waits.includes(id)); });
-  const drafts = adding ? 0 : toPublish.filter(isDraft).length;
+  const drafts = adding ? 0 : toPublish.filter((id) => isDraft(id) && !made.includes(id)).length;
   const leave = () => (adding && did.cards.length + later ? adding.onDone(0, did.cards.length + later) : onClose());
   const publish = async () => {
     setBusy(true);
@@ -323,10 +368,11 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
       ) : null}
     </Screen>
   );
-  const count = (n: number, of: number) => (
+  const count = (n: number, of: number, beside?: React.ReactNode) => (
     <div className="at-headline">
       <span className="at-count">{n + 1} / {of}</span>
       <div className="at-progress"><i style={{ width: `${(n / of) * 100}%` }} /></div>
+      {beside}
     </div>
   );
 
@@ -392,15 +438,18 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
             <span className="at-fillcount" data-el="fill-count">{`Card ${slot + later + 1}${did.cards.length + later ? ` · ${did.cards.length + later} saved` : ""}`}</span>
             {slot ? <Button size="sm" variant="ghost" disabled={busy || recording} onClick={() => void back()}>Previous card</Button> : null}
           </div>
-        ) : count(at, list.length)}
+        ) : count(at, order.length + (gap ? 1 : 0), inserting ? (
+          <Button size="sm" variant="ghost" icon="add" disabled={busy || recording || (!!gap && !changed)} onClick={() => void insert()}>Add a card</Button>
+        ) : null)}
+        {gap ? <p className="at-fillnewhead" data-el="fill-new">New card</p> : null}
         {ticked.has("rec") ? <SpeakerLine lang={lang.id} who={who} onWho={setWho} /> : null}
         <FillCard
           key={turn ? `new:${turn}` : `${card.id}:${adding ? slot : at}`}
           card={card}
           lang={lang}
           allCards={pool}
-          modules={adding ? adding.modules : undefined}
-          ticks={ticked}
+          modules={adding ? adding.modules : inserting && inserting.modules}
+          ticks={asks}
           who={who}
           live={live}
           onChanged={setChanged}
@@ -412,13 +461,18 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
           <Button variant="ghost" disabled={busy || recording} onClick={() => void enough()}>Done</Button>
           <Button variant="primary" disabled={busy || recording || (!!fresh && !changed)} onClick={() => void go(slot + 1)}>{busy ? "Saving…" : "Next card"}</Button>
         </div>
+      ) : gap ? (
+        <div className="at-row">
+          <Button variant="ghost" disabled={busy || recording} onClick={() => show(at - 1)}>Don&apos;t add</Button>
+          <Button variant="primary" disabled={busy || recording || !changed} onClick={() => void past()}>{busy ? "Saving…" : "Next"}</Button>
+        </div>
       ) : <div className="at-row">
         <Button variant="ghost" disabled={busy || recording} onClick={() => (at ? void go(at - 1) : void keep().then((ok) => { if (ok) { setChanged(false); setStage("pick"); } }))}>Back</Button>
         <Button variant={changed ? "primary" : "ghost"} disabled={busy || recording} onClick={() => void go(at + 1)}>
           {busy ? "Saving…" : changed ? "Next" : "Skip"}
         </Button>
       </div>,
-      `fill-${at}-${later}`,
+      `fill-${at}-${later}-${gap ? gap.n : ""}`,
     );
   }
 
@@ -512,7 +566,8 @@ export function FillInScreen({ ids, cards, pool, parts, langOf, adding, onSave, 
   const added = addedLine(did.sounds, did.pictures);
   return frame(
     <div className="at-runword" data-el="fill-done">
-      <b>{adding ? `${plural(did.cards.length + later, "card")} added` : did.cards.length ? `${plural(did.cards.length, "card")} done` : reviewed ? "Sentences done" : "Nothing changed"}</b>
+      <b>{adding ? `${plural(did.cards.length + later, "card")} added` : did.cards.length + later ? `${plural(did.cards.length + later, "card")} done` : reviewed ? "Sentences done" : "Nothing changed"}</b>
+      {!adding && made.length + later ? <span>{`${made.length + later} of them new`}</span> : null}
       {added ? <span>{`${added} added`}</span> : null}
       {reviewed ? <span>{`${plural(reviewed, "sentence")} reviewed`}</span> : null}
       {none ? <span>No sentences are waiting for review.</span> : null}

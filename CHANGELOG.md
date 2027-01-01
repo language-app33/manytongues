@@ -8,6 +8,22 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.960 — 1 January 2027
+
+**Add new cards while filling in others.**
+
+- **Add a card**, at the top of every card in Fill in, card by card. What you
+  wrote on the card in front of you is saved, and a new one opens after it
+  with its word, its English and the boxes you ticked. Add as many as you
+  like, then the run carries on where it was.
+- **New cards go into the module you are in.** From Cards, they go into the
+  modules of the card you were on.
+- They are published at the end with the others, and the sentences they make
+  are in the review. One with only its word, or written without a connection,
+  stays a draft.
+
+To check by hand: adding a card in a run on a real phone.
+
 ## 0.959 — 1 January 2027
 
 **Fill in many cards in a row, and add new ones the same way.**

@@ -10893,7 +10893,31 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     onReview: async (id, change) => { absorbSaved(await API.reviewCard(id, change)); },
     reviewOver: reviewFor,
   };
-  const fillInScreen = () => filling && <FillInScreen {...fillRun} ids={filling} onClose={() => setFilling(null)} />;
+  /* One new card, a draft until Publish at the end of the run. */
+  const addDraft = async (card: Partial<Card>, into: Module[]) => {
+    const r: any = await sendOrKeep(card, into.map((d) => d.id), { status: "draft" });
+    absorbSaved(r);
+    const shut = into.filter((m) => r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === m.id || d.title === m.title)));
+    return { card: (r.card || card) as Card, kept: !!r.kept, ...(shut.length ? { stop: lockedNote(new Set(shut.map((d) => d.title))) } : {}) };
+  };
+  /* Where a new card made in the middle of a run goes (0.960): the module
+     that is open, or in Cards, the modules of the card it follows. Not a
+     personal set, nor one whose cards are fixed, as Add several cards. */
+  const takesNew = (d: Module | undefined) => !!d && !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
+  const fillInto = openModule ? modules.find((d) => d.id === openModule) : undefined;
+  const fillInScreen = () => filling && (
+    <FillInScreen
+      {...fillRun}
+      ids={filling}
+      inserting={openModule && !takesNew(fillInto) ? undefined : {
+        modules,
+        blank: (lang) => rowToCard(blankRow(), lang) as Card,
+        onAdd: (card, after) => addDraft(card, fillInto ? [fillInto]
+          : (after.decks || []).flatMap((id) => modules.find((d) => d.id === id && takesNew(d)) || [])),
+      }}
+      onClose={() => setFilling(null)}
+    />
+  );
   const editorScreen = editing ? (() => {
     const forModule = editing.decks[0]
       ? modules.find((d) => d.id === editing.decks[0])
@@ -12590,14 +12614,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       setOpenModule(inDeck.id);
       snack(said, "good");
     };
-    /* One new card, a draft until Publish at the end of the run. */
-    const addOne: React.ComponentProps<typeof AddCardsScreen>["onAdd"] = async (card, title) => {
-      const inDeck = await deckFor(title);
-      const r: any = await sendOrKeep(card, [inDeck.id], { status: "draft" });
-      absorbSaved(r);
-      const locked = !!r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === inDeck.id || d.title === inDeck.title));
-      return { card: (r.card || card) as Card, kept: !!r.kept, ...(locked ? { stop: lockedNote(new Set([inDeck.title])) } : {}) };
-    };
+    const addOne: React.ComponentProps<typeof AddCardsScreen>["onAdd"] = async (card, title) => addDraft(card, [await deckFor(title)]);
     /* The end of the run: the module, and what reached students. */
     const addDone = async (live: number, drafts: number) => {
       const inDeck = await deckFor("");
@@ -12970,7 +12987,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const newCard = () => setMaking({ decks: [d.id], lang: (langOfModule(d) || {}).id });
     /* Add several cards (0.786): not in a personal set, nor My space, nor
        a deck whose cards are fixed. */
-    const manyHere = !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
+    const manyHere = takesNew(d);
     /* A path unit's page (0.740, the owner's choice): it says where the
        unit stands in each course whose path holds it, and each of those
        rows opens the course, where the unit is published, put in order

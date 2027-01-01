@@ -13890,3 +13890,15 @@ start, with no list (10b).
   as a draft and the last screen says so.
 - **Rows kept by the old list** are read still (`readKept`) and seed the first
   new cards, each leaving the device as it is saved.
+
+### A new card in the middle of a run (0.960)
+
+The owner asked for it the same day. The run keeps its own list of ids
+(`order`) from Start, and a new card takes its place in it once the server has
+given it one; one kept offline has no id, so it is counted and not returned to.
+It is always asked its word and its English, ticked or not, since a run over
+transliterations alone would otherwise make cards with nothing to ask.
+"Don't add" goes back to the card it was opened from. Where the new card goes
+was Claude's choice, not the owner's: the open module, else the modules of the
+card it follows, leaving out personal sets and modules whose cards are fixed,
+which have no Add a card at all when they are the one open.
