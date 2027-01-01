@@ -441,3 +441,17 @@ test("one card gives one wrong answer, until there is nothing else to offer", ()
   }
   assert.equal(draw([f("dog", 0), f("dog", 1), f("dog", 2)], "few").length, 3, "a second form rather than fewer answers");
 });
+
+test("two grids dealt together are not filled with two forms of one card", () => {
+  const w = (/** @type {string} */ id) => ({ id, card: id.split("-")[0] });
+  const { grids } = matchGroups({
+    wanting: ["a", "b", "c", "d", "e", "f"].map(w),
+    spares: ["x-1", "x-2", "x-3", "y", "z"].map(w),
+    textOf: (x) => `t ${x.id}`,
+    meaningOf: (x) => `m ${x.id}`,
+    familyOf: (x) => x.card,
+  });
+  const cards = grids.flat().map((x) => x.card);
+  assert.equal(grids.length, 2);
+  assert.equal(new Set(cards).size, cards.length, cards.join(" "));
+});

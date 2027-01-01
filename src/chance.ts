@@ -214,7 +214,8 @@ export const MIN_PAIR_WORDS = 3;
  * the same thing, so side by side they were a coin toss; tagging the two
  * with their grammar settled the toss and gave the game away, since only
  * those two tiles carried a tag. A learner reported both. Kept apart, a
- * grid never holds two words that differ only in their grammar.
+ * grid never holds two words that differ only in their grammar. Nor do two
+ * grids dealt together take two forms of one card as spares (0.964).
  *
  * **Nor two words that share any meaning**, when `meaningsOf` says every
  * meaning a word accepts. A card meaning "Happy / Content / Pleased" and a
@@ -266,7 +267,7 @@ export function matchGroups<T extends { id: string }>(args: {
       const one = matchGroups({
         ...args,
         wanting: asked.filter((w) => shapeOf(w) === shape),
-        spares: spares.filter((w) => w && shapeOf(w) === shape),
+        spares: spares.filter((w) => w && shapeOf(w) === shape && !grids.some((g) => g.some((u) => familyOf(u) === familyOf(w)))),
       });
       grids.push(...one.grids);
       dropped.push(...one.dropped);
@@ -315,7 +316,7 @@ export function matchGroups<T extends { id: string }>(args: {
       let best = -1;
       let score = -Infinity;
       pool.forEach((w, i) => {
-        if (used.has(w.id) || !fits(g, w)) return;
+        if (used.has(w.id) || families.some((f) => f.has(familyOf(w))) || !fits(g, w)) return;
         const like = Math.max(...grids[g].map((m) => likeness(m, w)));
         if (like > score) {
           score = like;
