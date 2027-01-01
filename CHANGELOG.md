@@ -8,6 +8,25 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.941 — 1 January 2027
+
+**A new sign-in page, in the homepage's look.**
+
+- **Signing in comes first.** The page opens on the email box, with “Use my
+  sign-in key” under it. Where the site can't send email, it opens on the key.
+- **“Can't sign in?”** opens a short answer there: what students do, what
+  teachers do, and where to write.
+- **“New here?”** has two ways in, each saying who it is for: “I have a code”
+  and “I teach a language”.
+- **Help, Privacy and Terms** are at the foot.
+- **The screens that follow look the same**: the emailed code, joining with a
+  code, saving a key, opening a space.
+- **A space's own page has the same look**, with its name and logo at the top.
+  A space's colour was used nowhere else, so it is no longer asked for. Colours
+  already chosen are kept but not shown.
+- **Opening a space**: the language is picked from a list in alphabetical
+  order, with none chosen beforehand.
+
 ## 0.940 — 1 January 2027
 
 **The address to write to is now ManyTongues@proton.me**, on the homepage,

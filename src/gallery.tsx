@@ -389,8 +389,11 @@ const PLACES: Record<string, [string, string]> = {
 
   /* Before you are signed in */
   Onboarding: [START, "Signing in and joining a course"],
-  EmailSignIn: [START, "The first screen · signing in by email"],
-  TeacherSignUp: [START, "The first screen · a teacher opening a space"],
+  SignInFrame: [START, "The sign-in page · its top and foot"],
+  SignInPage: [START, "The sign-in page"],
+  NewRow: [START, "The sign-in page · the ways in for somebody new"],
+  BackLink: [START, "The sign-in page · the way back"],
+  TeacherSignUp: [START, "The sign-in page · a teacher opening a space"],
   CodeEntry: [START, "Anywhere an email is confirmed · typing the six-digit code"],
 
   /* Components built out of other components. Where you see them depends

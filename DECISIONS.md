@@ -13627,3 +13627,27 @@ put in the new space by the browser, through the same requests the app makes
 (`src/first-card.ts`). The page's own example is put in only when the course
 is in its language. If it fails, the space is open all the same and nothing
 is said. The picture is never kept: Taleb asked that it stay in the browser.
+
+## The sign-in page looks like the homepage (0.941)
+
+**1 January 2027** · `SignInFrame` and `SignInPage` in `src/email-screens.tsx`, `Onboarding` in `src/spaces.tsx`
+
+Somebody who tapped "Sign in" met "I have a code or an invitation" first.
+The owner chose each part from pictures.
+
+- **Email first, the key behind a second button** (2b), over the two side by
+  side, which had been recommended because most students have no email. Until
+  the site says whether it can send email the form's place is held empty, for
+  2.5 seconds at most; then the key is shown, which needs no email.
+- **The key keeps a form of its own with a password box**, so that password
+  managers still fill it. One box for either would have lost that.
+- **The front page's buttons are never greyed.** With nothing typed, pressing
+  one puts the cursor in the box.
+- **A space's page has its name and logo, not its colour** (5a). The colour
+  was used nowhere else, so its setting and the contrast check are gone; the
+  server still keeps and accepts it.
+- **The homepage's face is loaded as "Nunito Site"**, because the app names
+  "Nunito" in its own list and would have changed on every device without a
+  rounded face.
+- Languages at sign-up are alphabetical with none chosen: the owner wants no
+  language put before the others.
