@@ -221,7 +221,7 @@ test("the owner is told when a teacher opens a space and when somebody joins (0.
     for (let i = 0; i < 50 && !post.some((m) => m.to === "owner@example.com"); i++) await new Promise((r) => setTimeout(r, 20));
     const told = post.filter((m) => m.to === "owner@example.com");
     assert.equal(told.length, 1);
-    assert.ok(!/newcomer/i.test(told[0].subject + told[0].text), "who it was got into the email");
+    assert.match(told[0].text, /^Newcomer opened a space: Newcomer's Arabic\./);
     await call("signup", "", { displayName: "Joiner", code });
     /* Within the hour, so it waits. */
     let kept = "";

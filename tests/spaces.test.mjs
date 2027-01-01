@@ -322,6 +322,8 @@ const PLACED = {
     "space-storage",
     /* 0.933, 0.934: email, opening a space, and what goes with it, tried in tests/email.test.mjs. */
     "doors", "email-code", "email-signin", "signup-space", "ages-agreed", "admin-counts",
+    /* 0.949: how teachers use the app, tried in tests/usage.test.mjs. */
+    "admin-usage",
     /* 0.914: recording through a link, tried in tests/recording-links.test.mjs. */
     "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],

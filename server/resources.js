@@ -38,6 +38,23 @@ export function memoryLevel() {
   return Math.max(process.memoryUsage.rss() / (limit > 0 && limit < machine ? limit : machine), heap.used_heap_size / heap.heap_size_limit);
 }
 
+/**
+ * The month's totals, once a day (0.949): see keepUsageMonth. A while after
+ * the start, so a deploy is not slowed by it, and then asked every hour.
+ * @param {() => Promise<unknown>} keep
+ */
+export function startUsageMonths(keep) {
+  const once = () => void keep().catch((err) => console.error("usage not kept:", err.message));
+  const soon = setTimeout(once, 10 * 60 * 1000);
+  const timer = setInterval(once, 60 * 60 * 1000);
+  soon.unref();
+  timer.unref();
+  return () => {
+    clearTimeout(soon);
+    clearInterval(timer);
+  };
+}
+
 /** @param {string} root  The data folder, for the disk it is on. */
 export function startWatching(root) {
   /* The app answers on one thread, so what counts is how much of the time

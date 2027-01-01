@@ -361,6 +361,8 @@ const PLACES: Record<string, [string, string]> = {
   EveryonePeople: [ADMIN, "Super admin · People in every space"],
   EveryReport: [ADMIN, "Super admin · Reports from every space"],
   DailyCounts: [ADMIN, "Super admin · App · how many people"],
+  TeacherUsage: [ADMIN, "Super admin · App · how teachers use the app"],
+  Figure: [ADMIN, "Super admin · App · a figure with its name"],
   OwnSpace: [ADMIN, "People · your space's storage, and deleting it"],
   StorageMeter: [ADMIN, "How full a space is"],
   BeforeInviting: [ADMIN, "Around every invitation · what to do before the first one"],

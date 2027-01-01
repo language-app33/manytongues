@@ -156,10 +156,11 @@ const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 /**
  * People who signed up. The first is told at once, and whoever comes within
  * the hour after it goes in one email: the same few hundred emails a day
- * carry everybody's sign-in codes. Numbers only, as the privacy page says
- * names and addresses are for the app alone.
+ * carry everybody's sign-in codes. A teacher is named, with their space, and
+ * the privacy page says so; of students there is only a number (0.949; the
+ * owner's 5a).
  * @param {string} root
- * @param {"space" | "code" | null} how  A teacher opening a space, somebody joining with a code, or nobody new: only send what waits.
+ * @param {{ name: string, space: string } | "code" | null} how  A teacher opening a space, somebody joining with a code, or nobody new: only send what waits.
  * @param {number} [now]
  */
 export const noteSignup = (root, how, now = Date.now()) =>
@@ -167,21 +168,23 @@ export const noteSignup = (root, how, now = Date.now()) =>
     ? inTurn(async () => {
         const file = path.join(root, ".signups-told");
         const kept = await readKept(file);
-        const space = (kept.space || 0) + (how === "space" ? 1 : 0);
+        /** @type {{ name: string, space: string }[]} */
+        const opened = (kept.opened || []).concat(how && how !== "code" ? [{ name: how.name, space: how.space }] : []);
+        const space = opened.length;
         const code = (kept.code || 0) + (how === "code" ? 1 : 0);
         if (!space && !code) return false;
-        let next = { at: kept.at || 0, space, code };
+        let next = { at: kept.at || 0, opened, code };
         let sent = false;
         if (now - next.at >= HOUR) {
           const lines = [
-            space ? `${count(space, "A teacher", "teachers")} opened ${space === 1 ? "a space" : "spaces"} of their own.` : "",
+            ...opened.map((o) => `${o.name} opened a space: ${o.space}.`),
             code ? `${count(code, "Somebody", "people")} joined with a code from a space or a course.` : "",
           ].filter(Boolean);
           sent = await toOwner(
-            count(space + code, "Somebody signed up to ManyTongues", "people signed up to ManyTongues"),
-            `${lines.join("\n")}\n\nYou can see who in Super admin.\n`,
+            space + code === 1 && space ? "A teacher opened a space in ManyTongues" : count(space + code, "Somebody signed up to ManyTongues", "people signed up to ManyTongues"),
+            `${lines.join("\n")}\n\nEverybody is in Super admin, under People.\n`,
           );
-          if (sent) next = { at: now, space: 0, code: 0 };
+          if (sent) next = { at: now, opened: [], code: 0 };
         }
         if (how || sent) await writeFile(file, JSON.stringify(next));
         return sent;
