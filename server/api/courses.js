@@ -13,6 +13,7 @@ import {
 } from "./sync.js";
 import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
 import { noteContentReport, noteSignup } from "../alerts.js";
+import { firstOver, isFirst, noteFirst } from "../first-teachers.js";
 import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1131,12 +1132,17 @@ async function claimEmail(store, me, email) {
   if (me.emailOk && me.email && me.email !== email) await store.delete(mailKey(me.email)).catch(() => {});
   await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => (cur ? { ...cur, email, emailOk: true } : null));
   /* A space they opened may have students from now on (5a). */
+  let opened = false;
   for (const id of memberOf(me)) {
     await updateJson(store, K.org(id), (/** @type {any} */ o) => {
       if (!o || o.unconfirmed !== me.handle) return null;
       const { unconfirmed: _u, ...rest } = o;
+      opened = true;
       return rest;
     });
+  }
+  if (opened && !(await firstOver(store))) {
+    await noteFirst(store, await readManyJson(store, (await readIndex(store, "orgs")).map((/** @type {string} */ id) => K.org(id))));
   }
   return true;
 }
@@ -3122,6 +3128,8 @@ async function handle(req) {
         name: String(body.spaceName || "").replace(/\s+/g, " ").trim().slice(0, 60) || `${displayName}'s space`.slice(0, 60),
         logo: "", colour: "", admins: [handle], inviteCode, created: now,
         limit: FREE_BYTES, selfMade: true, unconfirmed: handle,
+        /* The homepage no longer said "free forever" (0.950). */
+        ...((await firstOver(store)) ? { late: true } : {}),
       };
       await writeJson(store, K.org(id), org);
       await writeJson(store, K.code(inviteCode), `org:${id}`);
@@ -9060,8 +9068,10 @@ async function handle(req) {
         const users = (await readManyJson(store, (await readIndex(store, "users")).map((h) => K.user(h)))).filter(Boolean);
         return json({
           ok: true,
+          firstOver: await firstOver(store),
           orgs: orgs.map((o) => ({
             ...o,
+            first: isFirst(o),
             people: users.filter((u) => memberOf(u).includes(o.id)).map((u) => ({ handle: u.handle, displayName: u.displayName })),
           })),
         });

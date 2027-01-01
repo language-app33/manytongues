@@ -18,6 +18,19 @@ and writes to the address in `ALERT_TO`. Nothing new to set up.
 what failed. Its warning now names the owner of the repository, so GitHub
 emails them whether or not they watch it.
 
+## 0.950 — 1 January 2027
+
+**The app keeps track of the first 100 teachers**, whom the homepage
+promises to keep free forever.
+
+- **Super admin → Spaces** says how many of the hundred have signed up, and
+  marks each of their spaces. A teacher counts once their email is
+  confirmed. Spaces an App admin made are not counted.
+- **The offer comes off the homepage by itself** once a hundred have
+  confirmed, along with the sentence about it under "Why is it free?".
+  Anybody who signed up while it was there keeps it, and it doesn't come
+  back if a teacher leaves.
+
 ## 0.949 — 1 January 2027
 
 **Super admin shows how teachers use the app.** Under App: averages for each

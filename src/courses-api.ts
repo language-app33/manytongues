@@ -684,9 +684,11 @@ export interface OrgRow extends OrgCard {
   archived?: number;
   /** What it may store, in bytes (0.932); none where absent or 0. */
   limit?: number;
+  /** One of the first 100 teachers' spaces, promised free forever (0.950). */
+  first?: boolean;
   people: { handle: string; displayName: string }[];
 }
-export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admin-orgs");
+export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[]; firstOver?: boolean }> => call("admin-orgs");
 /* `selfAdmin` (0.552): the App admin is the new space's admin, and no
    account or key is made; `adminName` is then ignored and `key` is empty. */
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):

@@ -4,14 +4,19 @@
  */
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { mainInviteCode, must } from "./helpers.mjs";
+import { pages, render } from "../site/pages.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-email-"));
 process.env.DATA_DIR = dir;
 process.env.ADMIN_KEY = "letmein";
+/* The homepage as built, for what it promises (0.950). */
+process.env.DIST_DIR = path.join(dir, "dist");
+await mkdir(path.join(dir, "dist", "site"), { recursive: true });
+await writeFile(path.join(dir, "dist", "site", "home.html"), render(pages()[0]));
 const { createApp } = await import("../server/index.js");
 const { getStore } = await import("../server/store.js");
 const { brevoBody, setSender } = await import("../server/email.js");
@@ -233,6 +238,48 @@ test("the owner is told when a teacher opens a space and when somebody joins (0.
   } finally {
     delete process.env.ALERT_TO;
   }
+});
+
+test("the first 100 teachers are marked, and the homepage stops promising after them (0.950)", async () => {
+  const store = getStore("arabic-courses");
+  const page = async () => (await fetch(`${origin}/`)).text();
+  const rows = async () => (await call("admin-orgs", boss.key)).json;
+  const row = async (/** @type {string} */ name) => (await rows()).orgs.find((/** @type {any} */ o) => o.name === `${name}'s Arabic`);
+  const confirm = async (/** @type {any} */ s, /** @type {string} */ email, /** @type {string} */ digits) =>
+    assert.equal((await call("email-confirm", s.json.key, { email: `${email}@example.com`, ticket: s.json.ticket, code: digits })).status, 200);
+
+  const early = await open("Early", "early@example.com");
+  const earlyCode = last();
+  assert.equal((await row("Early")).first, false, "counted before the email was confirmed");
+  assert.match(await page(), /Free forever for the first 100 teachers/);
+
+  /* All but one of the places taken, by spaces as they were kept before 0.950. */
+  const taken = (await rows()).orgs.filter((/** @type {any} */ o) => o.first).length;
+  const made = Array.from({ length: 99 - taken }, (_, i) => `ofill${i}`);
+  for (const id of made) await store.set(`org:${id}`, JSON.stringify({ id, name: id, slug: id, formerSlugs: [], admins: [], selfMade: true }));
+  const before = JSON.parse(String(await store.get("index:orgs")));
+  await store.set("index:orgs", JSON.stringify(before.concat(made)));
+  const last100 = await open("Hundredth", "hundredth@example.com");
+  await confirm(last100, "hundredth", last());
+  assert.equal((await row("Hundredth")).first, true);
+  assert.equal((await rows()).firstOver, true);
+
+  const html = await page();
+  assert.doesNotMatch(html, /first 100/);
+  assert.match(html, /If that ever has to change, you'll hear months ahead/);
+
+  /* Who signed up under the promise keeps it; who came after has none. */
+  await confirm(early, "early", earlyCode);
+  assert.equal((await row("Early")).first, true);
+  const after_ = await open("After", "after@example.com");
+  await confirm(after_, "after", last());
+  assert.equal((await row("After")).first, false);
+
+  /* Somebody leaving doesn't bring it back. */
+  await store.set("index:orgs", JSON.stringify(JSON.parse(String(await store.get("index:orgs"))).filter((/** @type {string} */ id) => !made.includes(id))));
+  await confirm(await open("Later", "later@example.com"), "later", last());
+  assert.equal((await rows()).firstOver, true);
+  assert.equal((await row("Later")).first, false);
 });
 
 test("twenty new spaces a day, and an address already taken gets another", async () => {

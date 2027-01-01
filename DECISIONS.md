@@ -13737,6 +13737,25 @@ page promises for changes that matter, and answered with new words for the
 page instead. Replaces "numbers, not names" (0.947) for teachers: the privacy
 page now says what passes through Brevo.
 
+## The first 100 teachers are worked out, not listed (0.950)
+
+The homepage promises "Free forever for the first 100 teachers and their
+students". The owner asked for them to be tracked (49a, 1 January 2027).
+
+No list and no numbers are kept. A space is one of the first when its
+teacher opened it, has confirmed their email, and it isn't marked `late`.
+Only spaces opened after the offer came down are marked, so the ones opened
+before this release count without being touched. Somebody who signed up
+under the promise and confirmed after the hundredth still has it, so there
+can be slightly more than a hundred: better than taking back what the page
+told them.
+
+Counting confirmed emails keeps made-up sign-ups from using up the places.
+Once a hundred is reached that is written down and never looked at again,
+so the offer can't come back when somebody deletes their space. The server
+takes the words out as it sends the page, since the pages are built long
+before anyone can know. See `server/first-teachers.js`.
+
 ## Beta watches the live app (0.951)
 
 GitHub's check (0.948) had not run once in the twenty minutes after it went
