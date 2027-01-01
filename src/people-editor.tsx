@@ -20,7 +20,7 @@
  * if the same words are written again.
  *
  * A pair is recorded one word at a time, and a word once for every pair that
- * has it (0.962, the owner's 1b), in whichever group: `filed` and `made` hold
+ * has it (0.964, the owner's 1b), in whichever group: `filed` and `made` hold
  * the recordings by word, and Save writes every card whose words they change.
  *
  * What each card is, and what it fills, is people.ts.

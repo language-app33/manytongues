@@ -883,7 +883,7 @@ Three rules shape what a session asks:
   in a module by itself (`PEOPLE_GROUPS`, 0.928): `groupPronouns` lists an entry for each,
   with its `step`. A row is taught if its words are written; cleared and
   saved, its card is kept and switched off (`isPersonOff`, 0.961). Each word of a pair is
-  recorded once for every pair that has it (`wordClips`, 0.962). A pair's card holds both its words, and lends them to
+  recorded once for every pair that has it (`wordClips`, 0.964). A pair's card holds both its words, and lends them to
   the blanks `person-i` and `person-you` together; `person-he`,
   `person-she`, `person-us`, `person-we` and `person-they` are filled from
   the others. Those blanks are written in the sentence only, never in its

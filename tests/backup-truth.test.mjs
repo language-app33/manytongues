@@ -24,7 +24,7 @@ const ADMIN_KEY = "truth-admin";
 process.env.ADMIN_KEY = ADMIN_KEY;
 const { createApp } = await import("../server/index.js");
 const { getStore } = await import("../server/store.js");
-const { buildOnce, nameOfFile } = await import("./helpers.mjs");
+const { buildOnce, aPicture, nameOfFile } = await import("./helpers.mjs");
 
 const server = createApp();
 await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
@@ -81,10 +81,10 @@ await api("attach-deck", { key: owner.key, body: { courseId: course.id, deckId: 
 const clip = "data:audio/webm;base64,AAAA";
 const clipHash = nameOfFile(clip);
 await api("put-clip", { key: owner.key, body: { hash: clipHash, data: clip } });
-const picture = "data:image/png;base64,iVBORw0KGgo=";
+const picture = aPicture();
 const pictureHash = nameOfFile(picture);
 assert.equal((await api("put-image", { key: owner.key, body: { hash: pictureHash, data: picture } })).status, 200);
-const logo = "data:image/png;base64,TE9HTw==";
+const logo = aPicture(20);
 const logoHash = nameOfFile(logo);
 await api("put-image", { key: owner.key, body: { hash: logoHash, data: logo } });
 assert.equal((await api("admin-update-org", { key: owner.key, body: { id: "main", logo: logoHash } })).status, 200);

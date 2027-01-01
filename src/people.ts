@@ -115,7 +115,7 @@ export const pairOf = (i: string, you: string): string => `${i.trim()}${PAIR_SEP
 
 /*
  * A pair is recorded one word at a time, and a word once for every pair that
- * has it (0.962): *em* in "em · anh" is the *em* of "em · chị". Each card
+ * has it (0.964): *em* in "em · anh" is the *em* of "em · chị". Each card
  * holds its own copy of its two words' recordings, so a student with one
  * group in a module hears it whole without the others; what keeps the copies
  * the same is whoever writes one — the People screen, and the server where a

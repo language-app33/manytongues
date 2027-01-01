@@ -13365,7 +13365,7 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
-**But it is recorded a word at a time (0.962).** One recording for the pair
+**But it is recorded a word at a time (0.964).** One recording for the pair
 only followed from its being one card, and the owner asked why. A learner
 hears which word is which, and *em* is said once rather than in every pair.
 Each card holds a copy of its two words' recordings (`wordClips`) instead of
@@ -13921,3 +13921,17 @@ transliterations alone would otherwise make cards with nothing to ask.
 was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
+
+## Room is counted afresh only now and then (0.962)
+
+What a space stores is worked out from its cards each time, so that nothing
+drifts. That was fine for a picture or a recording; now that cards count
+too, an import of hundreds would go through every card for each one. So
+`hasRoom` remembers what was left, takes from it, and counts again when it
+runs out or after ten minutes. Deleting something can therefore take a
+moment to help only when the space was full, and there it counts afresh.
+An existing card may grow by 10 KB in a full space, so that a mistake can
+always be put right.
+
+The size of a picture is read from its first bytes rather than by opening
+it, as opening it is what fills a phone's memory.

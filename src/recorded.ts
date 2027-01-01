@@ -107,7 +107,7 @@ export interface Slot extends SlotAt {
  * it, which has no one voice; not a form that is never asked; and not a line
  * that is another card's sentence, which is recorded there.
  *
- * A pair of people is its two words (0.962). Each pair says both, so a list
+ * A pair of people is its two words (0.964). Each pair says both, so a list
  * of several cards' slots goes through `eachOnce`.
  */
 export function slotsOfCard(card: CardLike): Slot[] {

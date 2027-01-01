@@ -214,7 +214,7 @@ const mainOnlyModule = (await api("create-deck", { key: home.teacher.key, body: 
 /* The visiting teacher has practised, with one recording of their own. */
 const visitorToken = sha(home.teacher.key);
 assert.equal((await sync(visitorToken, { method: "POST", body: { data: { items: [{ id: "p1", updated: 1, forms: [{ ar: "x", recs: [{ id: "rec1" }] }] }] } } })).status, 200);
-assert.equal((await sync(visitorToken, { method: "POST", audio: "rec1", body: { data: "AUDIO-1" } })).status, 200);
+assert.equal(await (await import("../server/api/sync.js")).writeSyncAudioIfAbsent(visitorToken, "rec1", "AUDIO-1"), true);
 
 const fileB = await takeBackup(B);
 

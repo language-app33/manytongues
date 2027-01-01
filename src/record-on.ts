@@ -16,7 +16,7 @@ export interface SlotAt {
   at: number;
   /** Which of several accepted answers; absent where the form has one. */
   answer?: number;
-  /** Which of the two words of a pair of people (0.962). */
+  /** Which of the two words of a pair of people (0.964). */
   word?: PairSide;
   /** As written, which is what finds it again when the card has moved on. */
   ar: string;

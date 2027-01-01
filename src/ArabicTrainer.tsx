@@ -21396,7 +21396,7 @@ export default function ArabicTrainer() {
                           />
                           {/* A pair of people says both its words above,
                               one after the other; here each is heard alone
-                              (0.962). */}
+                              (0.964). */}
                           {parentItem && isPairCard(parentItem) && chainOf(item).length ? (
                             <div className="at-pairwords" data-el="answer-audio-words">
                               {pairWords(String(item.ar || "")).map((word, n) => (

@@ -71,7 +71,7 @@ import type { Span } from "./numbers/spans.ts";
 import { NUMBER_RANGES } from "./numbers/types.ts";
 import { LEARNING_LANGUAGE, buttonWord, cardsLike, cardsSharingChange, sharedWith, wordChanges } from "./meanings.ts";
 import type { WordChange } from "./meanings.ts";
-import { MAX_IMAGES, shrinkImage } from "./images.ts";
+import { MAX_IMAGES, shrinkImage, whyNot } from "./images.ts";
 import type { Answer } from "./answers.ts";
 import {
   Button,
@@ -1572,7 +1572,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits, logo }
     if (!file) return;
     setError("");
     if (!/^image\//.test(file.type || "")) {
-      setError("That file isn't a picture.");
+      setError("This file isn't a picture. Use a JPEG, PNG, WebP or GIF.");
       return;
     }
     setBusy(true);
@@ -1591,7 +1591,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits, logo }
       if (reach.caught(e, () => addRef.current(file))) return;
       setError(
         e instanceof Error && e.message === "bad-image"
-          ? "That picture couldn't be read. Try another, or save it as a JPEG or PNG first."
+          ? whyNot(e)
           : API.explain(e),
       );
     } finally {

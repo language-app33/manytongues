@@ -14,7 +14,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { nameOfFile, somebody } from "./helpers.mjs";
+import { aPicture, nameOfFile, somebody } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-audit-"));
 process.env.DATA_DIR = dir;
@@ -132,7 +132,8 @@ test("a new sign-in key carries the practice document and its recordings with it
   const oldToken = sha(room.student.key);
   const doc = { items: [{ id: "i1", forms: [{ ar: "بيت", recs: [{ id: "rec1" }] }] }] };
   assert.equal((await sync(oldToken, { method: "POST", body: { data: doc } })).status, 200);
-  assert.equal((await sync(oldToken, { method: "POST", audio: "rec1", body: { data: "AUDIO-BYTES" } })).status, 200);
+  const { writeSyncAudioIfAbsent } = await import("../server/api/sync.js");
+  assert.equal(await writeSyncAudioIfAbsent(oldToken, "rec1", "AUDIO-BYTES"), true);
 
   const issued = await api("admin-reissue-key", { key: admin.key, body: { handle: room.student.handle } });
   assert.equal(issued.status, 200, issued.text);
@@ -367,7 +368,7 @@ test("recordings and pictures are served cacheable, and nothing else is", async 
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("cache-control"), "no-store", "a miss is not kept");
 
-  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const png = aPicture();
   const img = nameOfFile(png);
   const putImage = await api("put-image", { key: room.teacher.key, body: { hash: img, data: png } });
   assert.equal(putImage.status, 200, putImage.text);

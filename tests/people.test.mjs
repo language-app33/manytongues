@@ -341,7 +341,7 @@ test("a role kept on I or you from before says nothing, and is not kept", () => 
   assert.equal(castOf({ lines: [says("a", 0, "{{person-you}} đói"), line] }).length, 1);
 });
 
-/* ---- each word recorded on its own (0.962) ---- */
+/* ---- each word recorded on its own (0.964) ---- */
 const [HA, HB, HC] = ["a", "b", "c"].map((x) => x.repeat(64));
 
 test("a pair is its two words to record, and a word is asked for once however many pairs have it", () => {
