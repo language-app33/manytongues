@@ -13913,7 +13913,7 @@ which have no Add a card at all when they are the one open.
 
 ## Forms of one card are not put up as separate words (0.964)
 
-A learner noticed forms of one card presented as separate cards. A session
+The owner noticed forms of one card presented as separate cards. A session
 already asks one form of a card, but what stood *around* the questions did
 not know which card a form was on. Over 600 simulated sessions, 24% of
 "Choose the word" questions had two wrong answers from one card, and 245
