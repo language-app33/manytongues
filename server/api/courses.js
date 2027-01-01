@@ -9278,6 +9278,10 @@ async function handle(req) {
         const displayName = String(body.displayName || "").trim().slice(0, 40);
         if (!displayName) return json({ error: "name-required" }, 400);
         if (actingOrgDoc && actingOrgDoc.unconfirmed) return json({ error: "confirm-first" }, 403);
+        /* The course they go straight into is one of this space's, asked
+           before the account is made so a refusal leaves nothing behind. */
+        const intoCourse = String(body.courseId || "");
+        if (intoCourse && !(await readCourse(store, intoCourse))) return json({ error: "not-found" }, 404);
 
         const handles = await readIndex(store, "users");
         const handle = makeHandle(displayName, handles.concat(await readIndex(store, "gone")));
@@ -9314,7 +9318,7 @@ async function handle(req) {
             ? body.roles
             : [body.role === "student" ? "student" : "teacher"];
           await updateJson(store, K.course(courseId), (/** @type {Course | null} */ course) => {
-            if (!course) return null;
+            if (!course || !inScope(course)) return null;
             const next = { ...course, teachers: course.teachers.slice(), students: course.students.slice() };
             for (const role of asked) {
               const as = role === "student" ? "students" : "teachers";
