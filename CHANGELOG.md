@@ -8,6 +8,12 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.945 — 1 January 2027
+
+**Search engines are given addresses that open.** The list of pages, and the
+address each page names as its own, now start with www.manytongues.co. Those
+without www open only the front page for now.
+
 ## 0.944 — 1 January 2027
 
 **No more "ManyTongues stopped and started again" emails when a new version

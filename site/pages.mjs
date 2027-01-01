@@ -18,10 +18,12 @@ import { filled, fresh, values, NAMES, PLAIN } from "../public/site/site.js";
 
 /**
  * The site's one official address (0.942), named on every page whichever
- * address it was opened at, so that copies of it (www, the host's own
- * address, beta) don't compete with it in a search.
+ * address it was opened at, so that copies of it (the host's own address,
+ * beta) don't compete with it in a search. With www (0.945): the live app
+ * answers there, and people are signed in there. The name without www only
+ * forwards, and dropped everything after the first slash.
  */
-export const OFFICIAL = "https://manytongues.co";
+export const OFFICIAL = "https://www.manytongues.co";
 
 const partNamed = (/** @type {string} */ name) => readFileSync(new URL(`./parts/${name}.html`, import.meta.url), "utf8");
 
