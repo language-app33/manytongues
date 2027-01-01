@@ -10,7 +10,7 @@
  * holds only the name they are kept under here.
  */
 
-import { shrinkImage } from "./images.ts";
+import { PictureError, shrinkImage } from "./images.ts";
 
 /** At most this many on one report; the server keeps the same cap. */
 export const MAX_SHOTS = 3;
@@ -21,7 +21,7 @@ export const SHOT_SIDE = 1600;
 
 /** A picked picture, shrunk, as the data URL a report sends. */
 export async function shotFromFile(file: Blob): Promise<string> {
-  if (!/^image\//.test((file as File).type || "")) throw new Error("bad-image");
+  if (!/^image\//.test((file as File).type || "")) throw new PictureError("This file isn't a picture. Use a JPEG, PNG, WebP or GIF.");
   return blobToDataUrl(await shrinkImage(file, SHOT_SIDE, 0.8));
 }
 

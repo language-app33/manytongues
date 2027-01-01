@@ -13911,7 +13911,7 @@ was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
 
-## Forms of one card are not put up as separate words (0.962)
+## Forms of one card are not put up as separate words (0.964)
 
 A learner noticed forms of one card presented as separate cards. A session
 already asks one form of a card, but what stood *around* the questions did
@@ -13937,3 +13937,17 @@ it calls the word, and shows that. Where it has no name for it nothing tells
 the two apart, so they are twins as they would be on one card, and either is
 right. عندِك and عندَك on two cards are named as they would be on one; their
 gender is in the table's column, which `genderAmong` does not read.
+
+## Room is counted afresh only now and then (0.962)
+
+What a space stores is worked out from its cards each time, so that nothing
+drifts. That was fine for a picture or a recording; now that cards count
+too, an import of hundreds would go through every card for each one. So
+`hasRoom` remembers what was left, takes from it, and counts again when it
+runs out or after ten minutes. Deleting something can therefore take a
+moment to help only when the space was full, and there it counts afresh.
+An existing card may grow by 10 KB in a full space, so that a mistake can
+always be put right.
+
+The size of a picture is read from its first bytes rather than by opening
+it, as opening it is what fills a phone's memory.

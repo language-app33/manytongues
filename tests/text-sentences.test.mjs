@@ -278,7 +278,7 @@ test("the words a sentence holds that the learner has a card for and has not lea
   assert.equal(newWordFinder(items, settings, lang, new Set(["w2"]))("ساكن"), null, "the word a question is about is never new in it");
 });
 
-test("a form of a word the learner knows is found as that, and not as another module's word (0.962)", () => {
+test("a form of a word the learner knows is found as that, and not as another module's word (0.964)", () => {
   const { newWordFinder } = ArabicTrainer;
   const lang = LANGUAGES["ar-PS"];
   const plural = (/** @type {any} */ c) => ({ ...c, forms: c.forms.concat([{ ...c.forms[0], id: `${c.id}-1`, ar: "كلاب", en: "dogs", number: "plural", s: {} }]) });

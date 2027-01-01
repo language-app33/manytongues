@@ -607,16 +607,6 @@ export async function pullClip(token: string, id: string) {
   return body.data || null;
 }
 
-export async function pushClip(token: string, id: string, dataUrl: string) {
-  const res = await fetchT(`${ENDPOINT}?audio=${encodeURIComponent(id)}`, {
-    method: "POST",
-    headers: { "x-sync-token": token, "content-type": "application/json" },
-    body: JSON.stringify({ data: dataUrl }),
-  });
-  if (!res.ok) throw new Error(`clip-push-${res.status}`);
-  return true;
-}
-
 /* ---------------- what is waiting to go up ---------------- */
 
 /*

@@ -65,7 +65,7 @@ export const PICK_OPTIONS = 4;
  * pool is near.
  *
  * **`familyOf` is the card a word is on**, and one card gives one wrong
- * answer (0.962, the owner's 1a): كلب and كلاب both offered for *house* read
+ * answer (0.964, the owner's 1a): كلب and كلاب both offered for *house* read
  * as two words, and are one. The asked word's own card may give one beside
  * the answer, which is the form worth telling it from. Another card, near or
  * not, comes before a second form; a second form still comes before offering

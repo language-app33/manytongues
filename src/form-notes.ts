@@ -111,7 +111,7 @@ export function genderAmong(unit: Unit, card: unknown, others: { unit: Unit; car
 }
 
 /**
- * What another card says about which form is wanted (0.962).
+ * What another card says about which form is wanted (0.964).
  *
  * The same word can be on two of the learner's cards: سخن on its own, and
  * beside شوب on a card for "Hot". Asked from the first, the second's other

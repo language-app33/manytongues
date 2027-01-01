@@ -37,6 +37,19 @@ export function must(value, what) {
 export const nameOfFile = (data) =>
   createHash("sha256").update(Buffer.from(data.slice(data.indexOf(";base64,") + 8), "base64")).digest("hex");
 
+/**
+ * A picture the server takes: the head of a PNG, `wide` dots across, so that
+ * each width is a different file (0.962).
+ * @param {number} [wide] @returns {string}
+ */
+export function aPicture(wide = 10) {
+  const b = Buffer.alloc(40);
+  b.write("89504e470d0a1a0a0000000d49484452", "hex");
+  b.writeUInt32BE(wide, 16);
+  b.writeUInt32BE(10, 20);
+  return `data:image/png;base64,${b.toString("base64")}`;
+}
+
 /*
  * Main's invite code, for tests that make accounts (0.543).
  *

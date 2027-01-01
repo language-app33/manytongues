@@ -7707,7 +7707,7 @@ export function buildSession({
  * cannot be filled is asked something else instead, which `substitute`
  * chooses from what the queue does not already ask it.
  *
- * And a grid never brings another form of a card the session asks (0.962,
+ * And a grid never brings another form of a card the session asks (0.964,
  * the owner's 2a): كلب asked on its own and كلاب in the grid read as two
  * words. The same form may come, or another card; where there is neither,
  * the grid has four pairs and not five.
@@ -10947,7 +10947,7 @@ const SongLines = React.createContext<SongLinesView | null>(null);
  * card and the form of it that matched, or null: a word some card the
  * learner knows matches is not new, whatever else it could be read as.
  *
- * `of` is the form of that card the learner does know (0.962, the owner's
+ * `of` is the form of that card the learner does know (0.964, the owner's
  * 3a): كلاب in a sentence, to somebody who has learnt كلب, is another form
  * of a word they know and not a word from another module.
  */
@@ -11146,7 +11146,7 @@ function formOfWord(unit: Form, of: Form, card: Item, lang: Lang, english: boole
  * another module, so the learner does not take it for one they forgot,
  * and, before the answer, what the tap costs.
  *
- * Or that it is another form of a word they know (0.962), which form it is
+ * Or that it is another form of a word they know (0.964), which form it is
  * and of what: then the form in the sentence is shown, and not the card's
  * word, which is the one they know already.
  */
@@ -17601,7 +17601,7 @@ export default function ArabicTrainer() {
       promptField: spec.promptField || "",
       told,
     }) as Form[];
-    /* And those of the same word on another card (0.962). */
+    /* And those of the same word on another card (0.964). */
     return told ? own : own.concat(cardForm.twins);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, parentItem, spec, qLang.id, cardForm]);
@@ -17677,7 +17677,7 @@ export default function ArabicTrainer() {
     () => (!item || !parentItem || hasSlots(parentItem)
       ? ([] as Sibling[])
       /* Less those that are another form of this word, and as right: a
-         question never says "not شوب" of one of its own (0.962). */
+         question never says "not شوب" of one of its own (0.964). */
       : siblingsAsked(parentItem, item, spec, settings).filter((s) => !spec || spec.picks || !twins.some((t) => answersAlike(t, s.unit, spec.answerField || "")))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item, parentItem, spec, siblingState, twins],
