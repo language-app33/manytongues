@@ -30,6 +30,12 @@ one, so sentences that said "2 cat" are gone until you fill it in.
 
 To check by hand: the new questions on a real phone.
 
+## 0.963 — 1 January 2027
+
+**A space's address is shown with www**, as www.manytongues.co/your-space,
+wherever the app or the homepage gives one. Without www, only the front page
+opens, so an address copied by hand from the old wording could fail.
+
 ## 0.962 — 1 January 2027
 
 **What people send, checked after an audit.**
