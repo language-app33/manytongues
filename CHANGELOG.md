@@ -29,6 +29,17 @@ Trade-off: with few cards, a grid can have four pairs instead of five. With
 very few, two forms of one card can still be offered, rather than fewer
 answers. Catch up still asks every form that is due, as before.
 
+## 0.961 — 1 January 2027
+
+**No more checkboxes in the Vietnamese People word set.**
+
+- **A pair is taught if its words are written.** The checkbox beside each
+  pair, and beside *he*, *she*, *we* and *they*, is gone.
+- **To stop teaching a pair, clear its words and save.** Write the same words
+  again and its recordings and what students know of it are back.
+- **Pairs that were unchecked stay out of students' practice**, and their
+  boxes are now empty.
+
 ## 0.960 — 1 January 2027
 
 **Add new cards while filling in others.**
