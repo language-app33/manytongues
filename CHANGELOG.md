@@ -8,6 +8,19 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.950 — 1 January 2027
+
+**The app keeps track of the first 100 teachers**, whom the homepage
+promises to keep free forever.
+
+- **Super admin → Spaces** says how many of the hundred have signed up, and
+  marks each of their spaces. A teacher counts once their email is
+  confirmed. Spaces an App admin made are not counted.
+- **The offer comes off the homepage by itself** once a hundred have
+  confirmed, along with the sentence about it under "Why is it free?".
+  Anybody who signed up while it was there keeps it, and it doesn't come
+  back if a teacher leaves.
+
 ## 0.948 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes

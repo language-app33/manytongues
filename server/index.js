@@ -16,12 +16,13 @@ import { fileURLToPath } from "node:url";
 
 import courses, { retireMySpace } from "./api/courses.js";
 import sync from "./api/sync.js";
-import { dataRoot, dataRootFrom, dataRootDurable } from "./store.js";
+import { dataRoot, dataRootFrom, dataRootDurable, getStore } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
 import { asksForApp } from "../src/front-door.ts";
+import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
 import { startWatching } from "./resources.js";
@@ -250,7 +251,9 @@ async function servePublic(res, req, url) {
   if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
   const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
   if (html === null) return false;
-  const body = Buffer.from(html.replaceAll("%ORIGIN%", originOf(req)));
+  /* A page is worth more than one line of it being current. */
+  const over = await firstOver(getStore("arabic-courses")).catch(() => false);
+  const body = Buffer.from(withPromise(html, over).replaceAll("%ORIGIN%", originOf(req)));
   res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
   res.end(req.method === "HEAD" ? undefined : body);
   return true;

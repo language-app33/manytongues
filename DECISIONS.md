@@ -13719,3 +13719,22 @@ in the repository.
 
 It asks www.manytongues.co: without www, only the front page answered when
 this was written, by a forward that is not the app.
+
+## The first 100 teachers are worked out, not listed (0.950)
+
+The homepage promises "Free forever for the first 100 teachers and their
+students". The owner asked for them to be tracked (49a, 1 January 2027).
+
+No list and no numbers are kept. A space is one of the first when its
+teacher opened it, has confirmed their email, and it isn't marked `late`.
+Only spaces opened after the offer came down are marked, so the ones opened
+before this release count without being touched. Somebody who signed up
+under the promise and confirmed after the hundredth still has it, so there
+can be slightly more than a hundred: better than taking back what the page
+told them.
+
+Counting confirmed emails keeps made-up sign-ups from using up the places.
+Once a hundred is reached that is written down and never looked at again,
+so the offer can't come back when somebody deletes their space. The server
+takes the words out as it sends the page, since the pages are built long
+before anyone can know. See `server/first-teachers.js`.

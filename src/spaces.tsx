@@ -15145,6 +15145,7 @@ function otherSpace(e: unknown): API.OrgCard | null {
    ------------------------------------------------------------------ */
 function SpacesTab() {
   const [orgs, setOrgs] = useState<API.OrgRow[] | null>(null);
+  const [firstOver, setFirstOver] = useState(false);
   const { run: runIt, busy, error, setError } = useRun({ refresh: () => load(), quietDone: true });
   const [openId, setOpenId] = useState<string | null>(null);
   const [making, setMaking] = useState<{ name: string; slug: string; adminName: string; self: boolean } | null>(null);
@@ -15166,7 +15167,9 @@ function SpacesTab() {
   const loadReach = useReach();
   const load = useCallback(async function loadOrgs(): Promise<void> {
     try {
-      setOrgs((await API.adminOrgs()).orgs);
+      const r = await API.adminOrgs();
+      setOrgs(r.orgs);
+      setFirstOver(!!r.firstOver);
       loadReach.ok();
     } catch (e) {
       setError(loadReach.caught(e, loadOrgs) ? LOAD_UNREACHED : API.explain(e));
@@ -15288,6 +15291,14 @@ function SpacesTab() {
           </Help>
         </div>
       )}
+      {/* The homepage's promise, and how much of it is taken (0.950). */}
+      {orgs && (
+        <Help>
+          {firstOver
+            ? "The first 100 teachers have signed up. They stay free forever, and the homepage no longer offers it."
+            : `First 100 teachers: ${orgs.filter((o) => o.first).length} signed up so far. They stay free forever. A teacher counts once their email is confirmed.`}
+        </Help>
+      )}
       {/* The library's list, with its search (0.580). */}
       {orgs && (
         <ItemList
@@ -15312,7 +15323,12 @@ function SpacesTab() {
                 Open
               </Button>
             )}
-            footer={o.archived ? <TileNote>Closed</TileNote> : null}
+            footer={o.archived || o.first ? (
+              <>
+                {o.archived ? <TileNote>Closed</TileNote> : null}
+                {o.first ? <TileNote live>Free forever: one of the first 100 teachers</TileNote> : null}
+              </>
+            ) : null}
           />
           )}
         />
@@ -15483,6 +15499,7 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
           />
         </Field>
       </Section>
+      {org.first ? <Help>One of the first 100 teachers, so this space stays free forever.</Help> : null}
       <Section title="Storage limit" lede="For its pictures, recordings and songs. When it is reached, nothing is deleted, but no more can be added.">
         <RadioGroup
           name={`space-limit-${org.id}`}
