@@ -46,6 +46,10 @@ body{margin:0;background:#FFFFFF;color:#0F2A28;font:600 18px Nunito,'Noto Naskh 
 a{color:#0F2A28}
 a:hover{opacity:.85}
 :focus-visible,.pick:focus-within{outline:3px solid #FF7A59;outline-offset:2px}
+input::placeholder{color:#5F736F;font-weight:600;opacity:1}
+.dots i{width:9px;height:9px;border-radius:9px;background:#B3BFBC;transition:width .15s}
+.dots .on{width:22px;background:#0F2A28}
+@media (prefers-reduced-motion:reduce){.dots i{transition:none}}
 [hidden]{display:none!important}
 .strip{display:grid}
 @media (max-width:720px){.strip{display:flex}}

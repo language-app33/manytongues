@@ -38,7 +38,7 @@ const WORDS = {
 };
 const ENGLISH_WORDS = ["House", "Book", "Sun", "Bread"];
 
-/** Coffee, house, book, and a house described: "Teach without translating". @type {Record<string, string[]>} */
+/** Coffee, house, book, and a house described: "With or without translation". @type {Record<string, string[]>} */
 export const PLAIN = {
   ar: ["قهوة", "بيت", "كتاب", "المكان اللي بنعيش فيه"], vi: ["cà phê", "nhà", "sách", "Nơi chúng ta sống"],
   he: ["קפה", "בית", "ספר", "המקום שבו גרים"], fr: ["café", "maison", "livre", "L'endroit où on habite"],
@@ -82,12 +82,13 @@ function looksLike(word, other) {
 }
 
 /**
- * What the visitor has done so far. `word` is null until they write one;
- * `a` holds their answers, by exercise.
- * @typedef {{ word: string | null, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, a: Record<string, any> }} State
+ * What the visitor has done so far. Until they write a word or what it
+ * means, the exercises are made from an example; `a` holds their answers,
+ * by exercise.
+ * @typedef {{ word: string, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, a: Record<string, any> }} State
  */
 /** @returns {State} */
-export const fresh = () => ({ word: null, mean: MEANT, rec: false, busy: false, silent: false, pic: "", badPic: false, a: {} });
+export const fresh = () => ({ word: "", mean: "", rec: false, busy: false, silent: false, pic: "", badPic: false, a: {} });
 
 const GOOD = "#1F7A55", BAD = "#B3402A";
 const tint = (/** @type {string} */ st) =>
@@ -108,9 +109,9 @@ const TYPED = { t2: "mean", t6: "mean", t5: "word", t7: "word", t10: "word" };
  */
 export function values(s, pageLang, seen) {
   const start = pageLang || seen || "it";
-  const text = s.word === null ? PHRASES[start][0] : s.word;
-  const word = text.trim(), mean = s.mean.trim(), a = s.a;
-  const id = text === PHRASES[start][0] ? start : looksLike(word, pageLang || seen);
+  const wrote = !!(s.word.trim() || s.mean.trim()), made = !!(s.word.trim() && s.mean.trim());
+  const word = wrote ? s.word.trim() : PHRASES[start][0], mean = wrote ? s.mean.trim() : MEANT, a = s.a;
+  const id = word === PHRASES[start][0] ? start : looksLike(word, pageLang || seen);
   const W = word || "Your phrase", M = mean || "Its meaning";
   const phrase = word.split(/\s+/).length > (id === "vi" ? 2 : 1);
   const around = !id ? [["Your next word", "House"], ["Another word", "Book"], ["One more word", "Sun"], ["The word after", "Bread"]]
@@ -129,19 +130,20 @@ export function values(s, pageLang, seen) {
     t: pairs[i][side], k: `pair:${side}:${i}`, ...tint(done.includes(i) ? "ok" : sel && sel.side === side && sel.i === i ? "on" : ""),
   });
   const plain = PLAIN[pageLang || seen || "de"];
-  const shot = pageLang || seen || "es";
   /** @type {Record<string, any>} */
   const out = {
-    word: text, mean: s.mean, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
-    heroPic: `/site/${shot}.jpg`, heroAlt: `A student choosing the meaning of a phrase in ${NAMES[shot]} in the app`,
+    word: s.word, mean: s.mean, made, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
+    cardWord: WORDS[pageLang || seen || "es"][3],
     stepPic: `/site/${seen === "vi" ? "pt" : "vi"}.jpg`,
     ntCoffee: plain[0], ntHouse: plain[1], ntBook: plain[2], ntAbout: plain[3],
     rec: s.rec, noRec: !s.rec, recFill: s.busy ? "#FFE3DB" : "#FFFFFF", recDot: s.busy ? "2px" : "50%",
-    recTitle: s.busy ? "Recording. Tap to stop" : s.rec ? "Say it again" : "Say it out loud",
+    recTitle: s.busy ? "Recording. Tap to stop" : s.rec ? "Record it again" : "Record yourself saying it",
     recNote: s.silent ? "No microphone here, so these stay silent" : s.rec ? "Your voice is in the listening exercises" : "For the listening exercises",
     pic: !!s.pic, noPic: !s.pic, picUrl: s.pic, picTitle: s.pic ? "Change the picture" : "Add a picture",
     picNote: s.badPic ? "That one didn't open. Try another" : "Stays in your browser",
-    waiting: s.pic ? "Your card will be waiting in your space, without the picture." : "Your card will be waiting in your space.",
+    both: s.rec && !!s.pic, notBoth: !(s.rec && s.pic), picNext: s.rec && !s.pic, bothNote: s.pic ? "to get this exercise" : "then add a picture",
+    keepTitle: made ? "Keep this card and make more" : "Now make your own",
+    waiting: `This card will already be in your account${s.pic ? ", without the picture" : ""}.`,
     c1: choose("c1", [x[1], M, y[1]]), c4: choose("c4", [y[0], W, x[0]]), c8: choose("c8", [x[0], y[0], W]), c9: choose("c9", [W, x[0], y[0]]),
     c11: choose("c11", four.map((o) => o[0])).map((o, i) => ({ ...o, src: four[i][1] })),
     f1: chosen("c1"), f4: chosen("c4"), f8: chosen("c8"), f9: chosen("c9"), f11: chosen("c11"),
@@ -270,11 +272,11 @@ function run() {
   function keep() {
     const word = v.word.trim(), mean = v.mean.trim();
     try {
-      if (!word || !mean) localStorage.removeItem(KEPT);
+      if (!v.made) localStorage.removeItem(KEPT);
       else localStorage.setItem(KEPT, JSON.stringify({
-        word, mean, lang: v.id, own: s.word !== null,
+        word, mean, lang: v.id, own: true,
         /* What they most likely teach, for the sign-up to start from. */
-        teaches: pageLang || (s.word !== null ? v.id : seen), voice: voice.length < MOST ? voice : "",
+        teaches: pageLang || v.id, voice: voice.length < MOST ? voice : "",
       }));
     } catch {
       /* Private browsing, or no room: they make it again in the app. */
@@ -286,6 +288,8 @@ function run() {
     if (!el) return;
     if (el instanceof HTMLAnchorElement) {
       if (document.querySelector("#try")) keep();
+      /* With no card to say it, the visitor's own language starts the sign-up. */
+      if (!v.made && seen && !el.search.includes("lang=")) el.search += `&lang=${seen}`;
       return;
     }
     const what = el.dataset.click || "";
@@ -317,6 +321,21 @@ function run() {
     if (box.dataset && box.dataset.change === "addpic") void addpic(box);
   });
   show();
+
+  /* On a phone: the button at the foot, once the one at the top is out of
+     sight, and a dot for each exercise. */
+  const first = document.querySelector("header a[href^='/?start=teach']"), foot = /** @type {HTMLElement | null} */ (document.querySelector(".pinned"));
+  if (first && foot) new IntersectionObserver(([e]) => { foot.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(first);
+  const strip = document.querySelector(".strip"), dots = all(".dots i");
+  if (strip && dots.length) {
+    const mark = () => {
+      const far = strip.scrollWidth - strip.clientWidth;
+      const now = far > 0 ? Math.round((Math.abs(strip.scrollLeft) / far) * (dots.length - 1)) : 0;
+      dots.forEach((d, i) => d.classList.toggle("on", i === now));
+    };
+    strip.addEventListener("scroll", mark, { passive: true });
+    mark();
+  }
 }
 
 if (typeof document !== "undefined") run();
