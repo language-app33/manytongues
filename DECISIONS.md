@@ -13499,7 +13499,7 @@ stored material reaches that.
 The owner chose a limit with a meter, "but let's start with 50MB" (7a). The
 limit is on the space, since that is what a teacher who signs up will have,
 and no space has one until it is set, so nothing that exists is suddenly
-full.
+full. (Since 0.954 every space has 50 MB unless told otherwise.)
 
 It is counted from what the cards and number systems name at the moment of
 asking. A running total would have needed every way a recording leaves a
@@ -13773,6 +13773,20 @@ It promised that the app would say so before a change that matters. The owner
 chose the date it was last updated instead. Whoever changes the page changes
 the date, with TERMS in `server/api/courses.js`. The terms keep their own
 promise.
+
+## Every space has a limit unless told otherwise (0.954)
+
+The owner asked for 50 MB as the default of all spaces, new ones above all
+(1 January 2027), which replaces "no space has one until it is set" (0.932).
+It is read, not written: a space with no `limit` on its record has
+`FREE_BYTES`, so a space made by any route has it and no record needed
+changing. A limit of 0 is "None", chosen on purpose, and stays. A space
+already over it keeps everything and can add nothing until the App admin
+raises its limit. Putting back a backup is not held to it.
+
+How full a space is moved above the list of people, and the App admin sees
+it there too: the owner looked for it and could not find it, as it was under
+the list and only for space admins.
 
 ## People out of place are listed by two signs, not one (0.955)
 

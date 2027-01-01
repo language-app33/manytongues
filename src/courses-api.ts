@@ -689,7 +689,7 @@ export interface OrgRow extends OrgCard {
   inviteCode: string;
   created: number;
   archived?: number;
-  /** What it may store, in bytes (0.932); none where absent or 0. */
+  /** What it may store, in bytes (0.932); 0 for no limit. */
   limit?: number;
   /** One of the first 100 teachers' spaces, promised free forever (0.950). */
   first?: boolean;
@@ -720,7 +720,7 @@ export interface SpaceStorage {
   limit: number; used: number;
   by: { songs: number; recordings: number; pictures: number; waiting: number };
 }
-export const spaceStorage = (): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage");
+export const spaceStorage = (org?: string): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage", { org });
 /* ---- running a space (0.544) ---- */
 export const newInvite = (): Promise<{ ok: true; inviteCode: string }> => call("admin-new-invite", { body: {} });
 export const suspendUser = (handle: string, org?: string) => call("admin-suspend-user", { body: { handle }, org });

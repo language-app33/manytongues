@@ -897,8 +897,8 @@ async function readIndexHere(store, what) {
 
 /*
  * How much a space's recordings and pictures take (0.932; the launch, 7a),
- * for a space that has a limit: `limit` on its record, in bytes, and none
- * where there is none, as in every space the App admin made.
+ * against its limit: `limit` on its record, in bytes, 0 for none. Where
+ * nothing was ever set it is FREE_BYTES, whoever made the space (0.954).
  *
  * Counted off what its cards and numbers name, so replacing a recording or
  * deleting a card gives the room back at once and there is no running
@@ -909,6 +909,9 @@ async function readIndexHere(store, what) {
  * text: what a teacher sees on their phone is what is counted here.
  */
 const RECENT = 86400000;
+/** What a space gets to store unless told otherwise (the owner's 7a: "let's start with 50MB"). */
+const FREE_BYTES = 50 * 1024 * 1024;
+const limitOf = (/** @type {any} */ org) => (org && typeof org.limit === "number" ? org.limit : FREE_BYTES);
 const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4);
 const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
 /** @param {Store} store @param {string} org */
@@ -936,7 +939,7 @@ async function spaceStorage(store, org) {
     waiting: waiting.reduce((n, [, r]) => n + r.n, 0),
   };
   return {
-    limit: Number(doc && doc.limit) || 0,
+    limit: limitOf(doc),
     used: by.songs + by.recordings + by.pictures + by.waiting,
     by,
     holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h),
@@ -950,7 +953,7 @@ async function spaceStorage(store, org) {
  */
 async function roomFor(store, org, hash, data) {
   const doc = await readJson(store, K.org(org));
-  if (!doc || !doc.limit) return true;
+  if (!doc || !limitOf(doc)) return true;
   const n = fileBytes(data.length);
   const now = await spaceStorage(store, org);
   if (now.holds(hash)) return true;
@@ -1066,8 +1069,6 @@ const ownEmail = (u, key = "") => ({
 });
 /** Devices one account may be signed in on by email; the oldest goes. */
 const MAX_MAIL_KEYS = 10;
-/** What a teacher who signs up gets to store (the owner's 7a: "let's start with 50MB"). */
-const FREE_BYTES = 50 * 1024 * 1024;
 /** The date at the head of public/terms.html and privacy.html: change all three together. */
 const TERMS = "2027-01-01";
 /** Spaces strangers may open in a day, all together (the homepage's 11a). */
@@ -9134,6 +9135,7 @@ async function handle(req) {
           firstOver: await firstOver(store),
           orgs: orgs.map((o) => ({
             ...o,
+            limit: limitOf(o),
             first: isFirst(o),
             people: users.filter((u) => memberOf(u).includes(o.id)).map((u) => ({ handle: u.handle, displayName: u.displayName })),
           })),
