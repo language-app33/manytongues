@@ -13656,10 +13656,12 @@ The owner chose each part from pictures.
 
 **1 January 2027** · `site/pages.mjs`, `site/lessons.mjs`, `server/index.js`
 
-- **Every page names manytongues.co as its address**, whichever host it was
-  opened at, rather than the visitor's own (0.939). Railway's address, www
-  and beta would otherwise each call themselves the original. The cost: the
-  domain has to be connected, or the pages point at an address that fails.
+- **Every page names www.manytongues.co as its address**, whichever host it
+  was opened at, rather than the visitor's own (0.939). Railway's address and
+  beta would otherwise each call themselves the original. 0.942 named it
+  without www, where only the front page answered; changed in 0.945. www is
+  also where people are signed in, and a browser keeps that for one host, so
+  the name without www should forward there and not open the app itself.
 - **The app's empty page is marked noindex in a header, not in index.html**,
   so that the same build serves both, and a space's address says nothing
   about whether the space exists.
@@ -13681,3 +13683,39 @@ still needed. Now it is open wherever email works, and `off` closes it. A
 site without email is closed whatever the variable says, since a teacher
 signs in by email. What is accepted: setting up email on the live app opens
 it in the same step.
+
+## A new version is not a crash (0.944)
+
+The crash email (0.933) went out at nearly every deploy. The mark of a
+running site was taken away without waiting, and the process exited first:
+15 normal stops of 15 left it. Waiting is not enough on its own, since
+Railway's default is no time at all between asking a deployment to stop and
+killing it. So the mark names its deployment, and only the same one starting
+twice is a crash. What is given up: a version that crashes and is replaced
+before the host restarts it is not told.
+
+## The owner's emails carry numbers, not names (0.947)
+
+The owner asked for an email when somebody signs up. It says how many and by
+which way, and sends them to Super admin for who. The privacy page names what
+goes through Brevo, and some students are 13; a name in an alert would add
+them to it, and would carry whatever a stranger typed as theirs.
+
+One email an hour, because the free plan's 300 a day also carry sign-in
+codes, and a busy day of sign-ups must not stop people signing in. Running
+low is judged from inside the app, so a shortage that stops it at once is
+told only as a crash.
+
+## Watching the site from outside (0.948)
+
+The app can say it is failing only while it runs (11a). GitHub asks it
+instead, since that needs no new account: a schedule on this repository,
+which being public pays nothing for it. **It speaks by opening an issue**
+rather than by failing, because a failed run is an email every ten minutes
+for as long as the site is down, and an issue is one, with one more when it
+closes. The issue is public, so it says only that the site is down. A
+schedule can run late, and GitHub stops one after 60 days without activity
+in the repository.
+
+It asks www.manytongues.co: without www, only the front page answered when
+this was written, by a forward that is not the app.

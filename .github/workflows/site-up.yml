@@ -1,0 +1,35 @@
+# Whether the live site answers, asked from outside it. See
+# scripts/site-up.mjs. GitHub runs a schedule from the main branch only, so
+# this begins once it is in main.
+
+name: Site up
+
+on:
+  schedule:
+    # Every ten minutes, off the hour, when GitHub is least busy. It can
+    # still come late: this is a watch, not an alarm to the minute.
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+  # A change to the check itself is tried at once, saying only.
+  push:
+    paths: [".github/workflows/site-up.yml", "scripts/site-up.mjs"]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-up
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://www.manytongues.co
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask
+        run: node scripts/site-up.mjs ${{ github.event_name == 'push' && '--say-only' || '' }}
