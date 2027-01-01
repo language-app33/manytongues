@@ -22,6 +22,17 @@ and moves once per batch of work you would notice, not once per commit.
   next to the choice of limit: none, 50 MB, 200 MB, 500 MB or 2 GB. A space
   set to none still shows what it uses.
 
+## 0.953 — 1 January 2027
+
+**The privacy page says when it was last updated**, at the top. Its promise
+that the app would say so before a change is gone.
+
+## 0.952 — 1 January 2027
+
+**Making an account for somebody is stricter about the course it goes
+onto.** When an admin adds a person and picks a course for them, the course
+is checked first. Nothing changes for anybody adding people as usual.
+
 ## 0.951 — 1 January 2027
 
 **An email within two minutes when the live app is down**, and another when
