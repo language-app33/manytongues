@@ -13736,3 +13736,14 @@ The owner was offered a note in the app before this applied, as the privacy
 page promises for changes that matter, and answered with new words for the
 page instead. Replaces "numbers, not names" (0.947) for teachers: the privacy
 page now says what passes through Brevo.
+
+## Beta watches the live app (0.951)
+
+GitHub's check (0.948) had not run once in the twenty minutes after it went
+live, and the owner wants to know at once. An outside service would see more,
+but needs an account somebody has to keep alive. Beta already runs all day
+and can already email the owner, so it asks every half minute and writes
+after a full minute without an answer: sooner, and every new version would be
+a false alarm. **What it can't see is a failure it shares**, of Railway or of
+Brevo; GitHub's check is kept for those. Its issue now names the owner, since
+a name with @ is emailed by default and watching a repository is a choice.

@@ -3,7 +3,8 @@
  * 11a). One an hour at most, and nothing about anybody in it: which part
  * failed and how often, never what was sent to it.
  *
- * It cannot say that the whole site is down, since then nothing here runs;
+ * It cannot say that the whole site is down, since then nothing here runs
+ * (beta says it for the live app, in live-watch.js);
  * it says so afterwards, when the site starts again without having been
  * stopped (see noteStart).
  *
@@ -33,11 +34,15 @@ export const forgetFailures = () => {
 /** Whether there is somebody to tell, and a way to. */
 const canTell = () => !!addressOf(process.env.ALERT_TO) && mailReady();
 
-/** To the owner, saying when it is beta that writes. Never throws. @param {string} subject @param {string} text */
-async function toOwner(subject, text) {
+/**
+ * To the owner, saying when it is beta that writes. Never throws.
+ * @param {string} subject @param {string} text
+ * @param {{ live?: boolean }} [about]  Beta writing about the live app.
+ */
+export async function toOwner(subject, text, about = {}) {
   if (!canTell()) return false;
   try {
-    await sendMail({ to: addressOf(process.env.ALERT_TO), subject: `${isBeta() ? "[Beta] " : ""}${subject}`, text });
+    await sendMail({ to: addressOf(process.env.ALERT_TO), subject: `${isBeta() && !about.live ? "[Beta] " : ""}${subject}`, text });
     return true;
   } catch (err) {
     console.error("alert not sent:", /** @type {Error} */ (err).message);
