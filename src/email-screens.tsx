@@ -171,7 +171,7 @@ export function TeacherSignUp({ doors, onKey, onBack }: { doors: Doors; onKey: (
         <h2>Open your own space</h2>
         {doors.known ? (
           <Lede>
-            New spaces aren't open yet. Write to <a className="at-linkbtn" href="mailto:contact@manytongues.co?subject=I'd%20like%20to%20teach%20with%20ManyTongues">contact@manytongues.co</a> and
+            New spaces aren't open yet. Write to <a className="at-linkbtn" href="mailto:ManyTongues@proton.me?subject=I'd%20like%20to%20teach%20with%20ManyTongues">ManyTongues@proton.me</a> and
             you'll hear when they are.
           </Lede>
         ) : <Lede>One moment…</Lede>}

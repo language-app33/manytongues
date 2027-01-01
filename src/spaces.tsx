@@ -574,7 +574,7 @@ export function Onboarding({ onDone, place = {} }: {
             </form>
             <Help className="at-mt3">
               Lost your key? Ask your space's admin for a new one. Everyone else:
-              contact@manytongues.co. <a className="at-linkbtn" href="/help">Help</a>
+              ManyTongues@proton.me. <a className="at-linkbtn" href="/help">Help</a>
             </Help>
             <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
               Back

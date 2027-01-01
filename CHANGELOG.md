@@ -8,6 +8,12 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.940 — 1 January 2027
+
+**The address to write to is now ManyTongues@proton.me**, on the homepage,
+Help, Privacy, Terms and in the app. The old one didn't reach anybody.
+Privacy says that Proton holds those emails.
+
 ## 0.939 — 31 December 2026
 
 **A homepage for teachers.**
