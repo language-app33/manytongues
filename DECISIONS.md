@@ -13802,3 +13802,22 @@ it, so the server now works the name out itself before storing. Files
 fetched are still served to anybody signed in who has the name (the owner's
 24b): a check for every picture and recording would slow each one, and only
 somebody who was sent the file has its name.
+
+## The homepage shows rather than tells (0.956)
+
+The owner went through the live homepage from top to bottom as a visitor on
+a phone (1 January 2027) and decided each change on a page of mock-ups.
+
+- **The card maker starts empty.** Filled with an example, it read as part of
+  a picture and nobody saw that they could type. The example is still what
+  the exercises are made from until something is typed, so that part of the
+  page is never blank. It is no longer put in a new space.
+- **An exercise that waits for a recording or a picture is greyed, and its
+  button is outside its frame,** in the look of the card maker's own buttons:
+  the owner didn't want an instruction to the visitor taken for part of the
+  exercise. The one that needs both asks for the recording first.
+- **"You are the author" is gone from the four agreed points.** Thirteen
+  pictures were tried for it and none worked; ownership of what a teacher
+  makes, which the terms already promise, took its place.
+- **The first picture is the same exercise in every language,** because it
+  has no word in it. The card above it is in the visitor's own.

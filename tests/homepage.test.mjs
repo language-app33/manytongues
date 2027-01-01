@@ -73,9 +73,19 @@ test("every page is whole, and every link on it leads somewhere", async () => {
 
 test("the examples follow the visitor's language, where it is taught", () => {
   assert.deepEqual([["fr-FR"], ["en-US", "fr"], ["iw"], ["ja"], []].map(visitorLang), ["fr", "fr", "he", "", ""]);
-  assert.equal(values(fresh(), "", "fr").word, "À demain");
+  assert.equal(values(fresh(), "", "fr").shown, "À demain");
   assert.equal(values(fresh(), "", "").lang, "Italian");
-  assert.equal(values(fresh(), "de", "").heroPic, "/site/de.jpg");
+  assert.deepEqual([["", "fr"], ["", ""]].map(([page, seen]) => values(fresh(), page, seen).cardWord), ["pain", "pan"]);
+});
+
+test("the boxes start empty over an example, and what they write takes its place", () => {
+  const at = (/** @type {Partial<import("../public/site/site.js").State>} */ more) => values({ ...fresh(), ...more }, "", "it");
+  const now = at({});
+  assert.deepEqual([now.word, now.mean, now.shown, now.shownM, now.made], ["", "", "Ci vediamo domani", "See you tomorrow", false]);
+  assert.deepEqual([at({ word: "sole" }).shownM, at({ word: "sole" }).made], ["Its meaning", false]);
+  assert.deepEqual([at({ word: "sole", mean: "Sun" }).shown, at({ word: "sole", mean: "Sun" }).made], ["sole", true]);
+  /* The exercise that needs both asks for the recording, then the picture. */
+  assert.deepEqual([at({}), at({ rec: true }), at({ rec: true, pic: "x" })].map((v) => [v.noRec, v.picNext, v.both]), [[true, false, false], [false, true, false], [false, false, true]]);
 });
 
 test("a visitor's card is answered as in the app", () => {

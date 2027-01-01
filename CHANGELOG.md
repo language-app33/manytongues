@@ -8,6 +8,36 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.956 — 1 January 2027
+
+**A clearer homepage, on a phone above all.**
+
+- **The first picture shows the idea:** a teacher's card, and the exercise
+  it becomes. The line about dialects under the headline is gone; the page
+  says it further down.
+- **"Try it right here: make a card"** says that no sign-up is needed. The
+  two boxes are empty and say "Type here"; until something is typed, the
+  exercises use an example. "Say it out loud" is now "Record yourself
+  saying it".
+- **"One card, up to 11 exercises":** dots on a phone show how many there
+  are. The six that need a recording or a picture are shown in grey, with
+  the button under each, outside the exercise. The section ends with "Keep
+  this card and make more" once a card is made.
+- **"You stay the teacher" has four points, each with a picture.** "What you
+  make stays yours" is new; "You are the author" is gone.
+- **"With or without translation"** replaces "Teach without translating",
+  and names the three ways to learn a word without English: your voice, a
+  picture, a description.
+- **On a phone, the button at the foot of the screen** says "Free forever
+  for the first 100 teachers", and waits until the one at the top is out of
+  sight.
+
+All but the first and the line about dialects are on the page of each
+language too.
+
+Trade-off: a teacher who types nothing starts with an empty space; before,
+the page's example could be put in it.
+
 ## 0.955 — 1 January 2027
 
 **Three things to keep spaces apart and material safe.**

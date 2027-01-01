@@ -101,7 +101,7 @@ function home() {
     body: part("hero", {
       ...more, title: "Teach your language.<br>Your material.<br>Your way.",
       sub: "The practice app where your students learn what you teach, between lessons.",
-      sub2: "Any dialect or variety, taught the way you speak it.", pic: "{{ heroPic }}", alt: "{{ heroAlt }}",
+      more: "", card: part("hero-card"), pic: "/site/pictures.jpg", alt: "The exercise a student gets from it: listen, then choose the picture",
     }) + part("maker", more) + part("points") + part("no-translation", live_) + part("how") + part("students") + part("languages")
       + part("voice-and-space", { slug: "saras-lessons", space: "Sara's Lessons" }) + part("note", { heading: "How ManyTongues started" })
       + part("questions", { bg: "#FFFFFF" }) + part("end", more) + part("footer") + part("pinned", more),
@@ -132,7 +132,8 @@ function language(id, beta) {
     body: part("hero", {
       teach, title: `Turn your ${name} lessons into daily practice`,
       sub: "Your students practice the words from your lessons for a few minutes a day, so they still know them at the next one.",
-      sub2: "Your material, your voice, your way of teaching.", pic: `/site/${id}.jpg`, alt: PHOTO(name),
+      more: '<p style="margin: 0; font-size: 17px; line-height: 1.5; max-width: 40em; text-wrap: pretty; color: #C9D8D5">Your material, your voice, your way of teaching.</p>',
+      card: "", pic: `/site/${id}.jpg`, alt: PHOTO(name),
     }) + part("maker", { teach }) + part(`for-${file}`) + (full ? "" : part("ready", { language: name }))
       + (beta || CHECKED.includes(id) ? lesson(id) : "") + part("points")
       + part("no-translation", { coffee, house, book, about })
