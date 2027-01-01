@@ -226,6 +226,7 @@ const PLACES: Record<string, [string, string]> = {
   TurnBlock: [TEACH, "Editing a card · one line of a scene"],
   SceneKindField: [TEACH, "Editing a card · whether a scene is a conversation or a text"],
   CastChoice: [TEACH, "Editing a card · who each blank of a line is"],
+  WhoseName: [TEACH, "Editing a card · whose name a name in a sentence is"],
   CastBlock: [TEACH, "Editing a card · who is who in a scene"],
   SentencePicker: [TEACH, "Editing a card · picking a sentence card as a line"],
   CapitalsLine: [TEACH, "Editing a card, In sentences · the tick for whether its English keeps its capital letters in a sentence"],
