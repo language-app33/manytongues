@@ -1549,7 +1549,7 @@ const picturesOf = (made: number): string => (made ? plural(made, "image") : "Ad
  * the Paste button where the browser lets a page read the clipboard
  * (it asks the first time, or offers its own Paste bubble on a phone).
  */
-export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
+export function ImageScreen({ title, images, onChange, onClose, noneFits, logo }: {
   title: string;
   images: string[];
   onChange: (next: string[]) => void;
@@ -1558,6 +1558,8 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
       fits it, which the Quality score then does not ask for. Shown only
       while the form has no picture. */
   noneFits?: { on: boolean; set: (on: boolean) => void };
+  /** For a space's logo (0.957): one picture, and nothing said of cards. */
+  logo?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1583,7 +1585,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
       await API.putOrHold("image", hash, data);
       /* Into the one picture cache, so it is drawn without a fetch. */
       primePicture(hash, data);
-      if (!images.includes(hash)) onChange(images.concat([hash]).slice(0, MAX_IMAGES));
+      if (!images.includes(hash)) onChange(logo ? [hash] : images.concat([hash]).slice(0, MAX_IMAGES));
       reach.ok();
     } catch (e) {
       if (reach.caught(e, () => addRef.current(file))) return;
@@ -1661,14 +1663,14 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits }: {
   );
 
   return (
-    <Screen title={title} onBack={onClose} rise backLabel="Back to the card">
-      <Help>
+    <Screen title={title} onBack={onClose} rise backLabel={logo ? "Back" : "Back to the card"}>
+      {logo ? <Help>One picture, square if you can. A new one takes the place of the last.</Help> : <Help>
         A picture of what this form means, shown with it. Up to {MAX_IMAGES}. A card with no
         picture is still a card. A picture you have copied can be pasted here too.
-      </Help>
+      </Help>}
       <Notice kind="error">{error}</Notice>
       <section className="at-panel">
-        <p className="at-eyebrow">Images</p>
+        <p className="at-eyebrow">{logo ? "Logo" : "Images"}</p>
         {images.length ? (
           <div className="at-imggrid">
             {images.map((h, i) => (

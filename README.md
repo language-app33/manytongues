@@ -1996,6 +1996,8 @@ Addresses and joining (since 0.543):
   site, which is the owner's. `SIGNUP_CODE` is gone.
 - A key or code from another space is stopped and named, with the way
   there. A closed space refuses its people until it reopens.
+- Whoever runs a space changes its name, logo and address in Admin → People
+  (`SpaceFace`, 0.957), five old addresses at most.
 - Spaces are made, renamed, given an address and logo, closed,
   reopened and deleted in Admin → Spaces. Deleting an account, or a whole
   space, also erases each account's practice history (`forgetSyncDoc` in

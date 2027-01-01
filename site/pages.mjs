@@ -78,7 +78,7 @@ const DOOR = `<script>
 `;
 
 const ALL = Object.values(NAMES).sort();
-const SEARCH = `Your students learn what you teach, between lessons: your words, your recordings, on their phones. ${ALL.slice(0, -1).join(", ")} and ${ALL[ALL.length - 1]}. Free.`;
+const SEARCH = `Your students learn what you teach, between lessons: your words, your recordings, on any device. ${ALL.slice(0, -1).join(", ")} and ${ALL[ALL.length - 1]}. Free.`;
 
 /**
  * @typedef {object} Page
@@ -102,8 +102,8 @@ function home() {
       ...more, title: "Teach your language.<br>Your material.<br>Your way.",
       sub: "The practice app where your students learn what you teach, between lessons.",
       more: "", card: part("hero-card"), pic: "/site/pictures.jpg", alt: "The exercise a student gets from it: listen, then choose the picture",
-    }) + part("maker", more) + part("points") + part("no-translation", live_) + part("how") + part("students") + part("languages")
-      + part("voice-and-space", { slug: "saras-lessons", space: "Sara's Lessons" }) + part("note", { heading: "How ManyTongues started" })
+    }) + part("maker", more) + part("points") + part("voice") + part("no-translation", live_) + part("how") + part("students") + part("languages")
+      + part("space", { slug: "saras-lessons", space: "Sara's Lessons" }) + part("note", { heading: "How ManyTongues started" })
       + part("questions", { bg: "#FFFFFF" }) + part("end", more) + part("footer") + part("pinned", more),
   };
 }
@@ -128,17 +128,17 @@ function language(id, beta) {
   const full = FULL.includes(id);
   return {
     path: `/for/${file}`, file: `for-${file}.html`, lang: id, title: `Free ${name} practice app for your students | ManyTongues`,
-    about: `Turn your ${name} lessons into daily practice: your words, your recordings, on your students' phones. Free for teachers and students.`,
+    about: `Turn your ${name} lessons into daily practice: your words, your recordings, on any device. Free for teachers and students.`,
     body: part("hero", {
       teach, title: `Turn your ${name} lessons into daily practice`,
       sub: "Your students practice the words from your lessons for a few minutes a day, so they still know them at the next one.",
       more: '<p style="margin: 0; font-size: 17px; line-height: 1.5; max-width: 40em; text-wrap: pretty; color: #C9D8D5">Your material, your voice, your way of teaching.</p>',
       card: "", pic: `/site/${id}.jpg`, alt: PHOTO(name),
     }) + part("maker", { teach }) + part(`for-${file}`) + (full ? "" : part("ready", { language: name }))
-      + (beta || CHECKED.includes(id) ? lesson(id) : "") + part("points")
+      + (beta || CHECKED.includes(id) ? lesson(id) : "") + part("points") + part("voice")
       + part("no-translation", { coffee, house, book, about })
       + part("steps", { make: full ? "Type a word, or paste a whole list, a text or a song. Add your own voice." : "Type a word or a sentence, or paste a whole list. Add your own voice." })
-      + part("students") + part("voice-and-space", { slug: `saras-${file}`, space: `Sara's ${name}` })
+      + part("students") + part("space", { slug: `saras-${file}`, space: `Sara's ${name}` })
       + part("questions", { bg: "#F4EFE6" }) + part("end", { teach }) + part("footer") + part("pinned", { teach }),
   };
 }
