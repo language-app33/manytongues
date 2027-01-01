@@ -21,6 +21,11 @@ and moves once per batch of work you would notice, not once per commit.
 - **New teacher codes are two words longer.** Codes already given out go on
   working, and class codes are as they were.
 
+## 0.953 — 1 January 2027
+
+**The privacy page says when it was last updated**, at the top. Its promise
+that the app would say so before a change is gone.
+
 ## 0.952 — 1 January 2027
 
 **Making an account for somebody is stricter about the course it goes

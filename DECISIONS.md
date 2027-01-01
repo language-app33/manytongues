@@ -13767,6 +13767,13 @@ a false alarm. **What it can't see is a failure it shares**, of Railway or of
 Brevo; GitHub's check is kept for those. Its issue now names the owner, since
 a name with @ is emailed by default and watching a repository is a choice.
 
+## The privacy page is dated, and promises no notice (0.953)
+
+It promised that the app would say so before a change that matters. The owner
+chose the date it was last updated instead. Whoever changes the page changes
+the date, with TERMS in `server/api/courses.js`. The terms keep their own
+promise.
+
 ## People out of place are listed by two signs, not one (0.955)
 
 Super admin lists whoever is on a course of a space they are not in. That
