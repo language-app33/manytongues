@@ -15615,7 +15615,7 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
 function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   const { limit, used, by } = storage;
   const part = limit ? Math.min(1, used / limit) : 0;
-  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
+  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Words on cards", by.cards], ["Not on a card yet", by.waiting], ["Sent through a link", by.offered]];
   return (
     <>
       {limit ? (
@@ -15624,11 +15624,11 @@ function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
         </div>
       ) : null}
       <p className="at-readvalue">{limit ? `${sizeWords(used)} of ${limitWords(limit)} used` : `${sizeWords(used)} used, no limit`}</p>
-      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
+      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take most of the room."}</Help>
       {part >= 0.8 ? (
         <div className="at-mt3"><Notice kind="warn">
           {part >= 1 ? "This space is full." : "This space is nearly full."} When it is, everything in it goes on working, but
-          no picture, recording or song can be added. Taking some off cards makes room.
+          no card, picture, recording or song can be added. Taking some off cards makes room.
         </Notice></div>
       ) : null}
     </>

@@ -13911,11 +13911,30 @@ was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
 
-## The address is www.manytongues.co (0.962)
+## Room is counted afresh only now and then (0.962)
+
+What a space stores is worked out from its cards each time, so that nothing
+drifts. That was fine for a picture or a recording; now that cards count
+too, an import of hundreds would go through every card for each one. So
+`hasRoom` remembers what was left, takes from it, and counts again when it
+runs out or after ten minutes. Deleting something can therefore take a
+moment to help only when the space was full, and there it counts afresh.
+An existing card may grow by 10 KB in a full space, so that a mistake can
+always be put right.
+
+The size of a picture is read from its first bytes rather than by opening
+it, as opening it is what fills a phone's memory.
+
+## The address is www.manytongues.co (0.963)
 
 The name without www can't reach the app from GoDaddy: Railway gives a name
 to point at, never a number, and a root domain there can only point at a
-number. GoDaddy's forward covers the front page and drops the rest. The ways
-round it are another DNS company or a forwarding service, and the owner chose
-neither for now. So www is the address, and everything shown says so. A
-teacher who types a space's address without www gets GoDaddy's error.
+number. GoDaddy's forward covers the front page and drops the rest, and a
+visit that never arrives can't be redirected by the app. The owner chose not
+to move the DNS or add a forwarding service for now (1 January 2027). So www
+is the address, and everything shown says so.
+
+If the short name is wanted later: the `gh-pages` branch holds a page that
+sends every address on to the same one with www. It needs GitHub Pages
+switched on for that branch with the custom domain manytongues.co, and at
+GoDaddy the forwarding deleted and the four GitHub Pages A records on @.

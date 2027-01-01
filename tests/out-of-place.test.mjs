@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { nameOfFile } from "./helpers.mjs";
+import { aPicture, nameOfFile } from "./helpers.mjs";
 
 test("people out of place are listed and taken off; uploads are named right; teacher codes are longer", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "out-of-place-"));
@@ -63,7 +63,7 @@ test("people out of place are listed and taken off; uploads are named right; tea
   assert.ok(left.teachers.includes(layla.user.handle), "and nobody else is taken off");
 
   const sound = "data:audio/webm;codecs=opus;base64,AAAABBBB";
-  const picture = "data:image/png;base64,iVBORw0KGgo=";
+  const picture = aPicture();
   for (const [action, data] of [["put-clip", sound], ["put-image", picture]]) {
     const wrong = await api(action, owner, { hash: "a".repeat(64), data });
     assert.deepEqual([wrong.status, wrong.json.error], [400, "bad-hash"], `${action} under another file's name`);
