@@ -13365,6 +13365,17 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
+**But it is recorded a word at a time (0.964).** One recording for the pair
+only followed from its being one card, and the owner asked why. A learner
+hears which word is which, and *em* is said once rather than in every pair.
+Each card holds a copy of its two words' recordings (`wordClips`) instead of
+the word having a card of its own: a student with one group needs nothing
+from the others, and nothing new has to travel. What keeps the copies alike
+is the two places that write one, the People screen and `recordWord` on the
+server. The cost is that a word recorded in one group saves cards of others.
+A recording made of both words stays in `clips` and plays until both words
+have theirs; it cannot be cut in two.
+
 **The words came filled in until 0.929.** The reason was that who says what
 to whom is what a teacher would have to look up or argue about. The owner
 asked for empty boxes, since no other word set is filled in. The rows still
@@ -13939,7 +13950,7 @@ sends every address on to the same one with www. It needs GitHub Pages
 switched on for that branch with the custom domain manytongues.co, and at
 GoDaddy the forwarding deleted and the four GitHub Pages A records on @.
 
-## A Vietnamese name, noun and number in a sentence (0.964)
+## A Vietnamese name, noun and number in a sentence (0.965)
 
 Vietnamese words don't change for gender or number, so nothing agrees, and
 three sentences still came out wrong: "Anh tên là Lan", "hai mèo", "two cat".

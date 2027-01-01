@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * Vietnamese sentences with blanks (0.964): a name that fits the word for
+ * Vietnamese sentences with blanks (0.965): a name that fits the word for
  * *I*, a noun with its classifier, and English for more than one of it.
  */
 import { test } from "node:test";

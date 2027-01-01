@@ -10,7 +10,7 @@ import { cardBody } from "./card-body.ts";
 import { FillInScreen } from "./fill-in-screen.tsx";
 import type { Adding } from "./fill-in-screen.tsx";
 import { readVoices, setNamesUsed, setVoicesHere, voicesHere } from "./speakers.ts";
-import { countOf, namesUsed } from "./recorded.ts";
+import { countOf, eachOnce, namesUsed, slotsOfCard } from "./recorded.ts";
 import { ModuleRecordings, RecordingsTab, groupOf } from "./recordings-tab.tsx";
 import { blankRow, keptKey, nextDeckTitle, readKept, rowToCard, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
@@ -13037,7 +13037,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       ...(d.personal ? [] : [["courses", "Courses", "school"] as [string, string, string]]),
       ...(hasQuality ? [["quality", "Quality", "verify"] as [string, string, string]] : []),
     ];
-    const recordable = held.map(countOf).reduce((a, b) => ({ done: a.done + b.done, of: a.of + b.of }), { done: 0, of: 0 });
+    const words = eachOnce(held.flatMap((c) => slotsOfCard(c)));
+    const recordable = { done: words.filter((s) => s.clips.length).length, of: words.length };
     const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen

@@ -96,7 +96,8 @@ function columnsIn(spec: VerbSpec, row: VerbTense, cellAt: (col: string) => Reco
  */
 export function entriesOf(d: Laid): Entry[] {
   const { lang, shape, forms, cells, category } = d;
-  const records = (f: Record<string, any>) => (!hasSlots(f) && isAsked(f as any)) || clipsOf(f).length > 0;
+  /* A pair of people is recorded a word at a time, on its own screen. */
+  const records = (f: Record<string, any>) => !(category === "pronoun" && lang && lang.people && String(f.ar || "").includes("\u00b7")) && (!hasSlots(f) && isAsked(f as any)) || clipsOf(f).length > 0;
   if (shape === "scene") {
     return d.lines.flatMap((line, i) => (pickedFrom(line) || !said(line.ar) ? [] : [{
       key: `line:${line.id || i}`, title: `Line ${i + 1}`, form: line, at: { kind: "line" as const, i },

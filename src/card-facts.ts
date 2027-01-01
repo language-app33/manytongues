@@ -61,7 +61,7 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { isPeopleCard, isPeopleSlot, isPersonOff, NAMED_BY, peopleGroupName, peopleStepOf } from "./people.ts";
+import { isPeopleCard, isPeopleSlot, isPersonOff, NAMED_BY, peopleGroupName, peopleStepOf, wordClipsIn } from "./people.ts";
 import { aboutPerson, asMeaning, blankName, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor, WORD_SLOT } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
@@ -451,7 +451,7 @@ export function tensedBlanks(
 }
 
 /** What a link from one blank to another says, to whoever reads the card:
-    the blank it follows, or, on a name's, whose name it is (0.964). */
+    the blank it follows, or, on a name's, whose name it is (0.965). */
 export const linkSaid = (slot: string, to: string): string => {
   const named = NAMED_BY.find((n) => n.slot === to);
   if (named) return `${named.whose} name`;
@@ -461,7 +461,7 @@ export const linkSaid = (slot: string, to: string): string => {
 
 /**
  * Which of a form's blanks are filled by names whose owner the sentence can
- * say (0.964): a name beside *I*, *you*, *he* or *she*. The blanks of those
+ * say (0.965): a name beside *I*, *you*, *he* or *she*. The blanks of those
  * people, in the order written, for each.
  */
 export function namedBlanks(
@@ -1083,6 +1083,17 @@ export const CARD_FACTS: FieldRule[] = [
     what: "The same, said slowly. Kept apart from the others because which one a learner is hearing is the whole point of having both.",
     reader: "both",
     shown: (value) => (Array.isArray(value) && value.length ? [clipLabel("slowClips", value.length)] : []),
+  },
+  {
+    key: "wordClips",
+    on: "form",
+    label: "Recordings",
+    what: "On a pair of people, such as em and anh: how each of its two words sounds. A word is recorded once for every pair that has it.",
+    reader: "both",
+    shown: (value) => {
+      const n = wordClipsIn({ wordClips: value }).length;
+      return n ? [clipLabel("clips", n)] : [];
+    },
   },
   {
     key: "voices",

@@ -806,7 +806,7 @@ Three rules shape what a session asks:
   on a screen rather than a sheet.
 
   **In a language with classifiers a noun also stands with its own in
-  front** (0.964): `{{noun-classifier}}` is *con mèo* where `{{noun}}` is
+  front** (0.965): `{{noun-classifier}}` is *con mèo* where `{{noun}}` is
   *mèo*. It changes the script rather than the English, works on any name a
   noun answers to, and is filled only by nouns whose card says theirs.
 
@@ -887,7 +887,8 @@ Three rules shape what a session asks:
   the card's `person`. Each step is a group with a page of its own and goes
   in a module by itself (`PEOPLE_GROUPS`, 0.928): `groupPronouns` lists an entry for each,
   with its `step`. A row is taught if its words are written; cleared and
-  saved, its card is kept and switched off (`isPersonOff`, 0.961). A pair's card holds both its words, and lends them to
+  saved, its card is kept and switched off (`isPersonOff`, 0.961). Each word of a pair is
+  recorded once for every pair that has it (`wordClips`, 0.964). A pair's card holds both its words, and lends them to
   the blanks `person-i` and `person-you` together; `person-he`,
   `person-she`, `person-us`, `person-we` and `person-they` are filled from
   the others. Those blanks are written in the sentence only, never in its

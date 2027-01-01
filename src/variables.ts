@@ -189,7 +189,7 @@ export const readsWithBe = (kind: string): boolean =>
 export const ADJECTIVE_SLOT = "adjective";
 export const ADJECTIVE_IS_SLOT = "adjective-is";
 /*
- * And a noun with its classifier (0.964), where the language has them:
+ * And a noun with its classifier (0.965), where the language has them:
  * *con mèo* in "2 con mèo" and "con mèo này", *mèo* in "tôi thích mèo".
  * An affix on any name a noun answers to, as the readings above are, and
  * it changes the script rather than the English. Filled only by nouns
@@ -1063,10 +1063,10 @@ export interface Value {
   by?: Speaker;
   step?: number;
   /** A name's, or the person's a word for *I*, *you*, *he* or *she* is
-      about, where the card says (0.964). See unfitName in review.ts. */
+      about, where the card says (0.965). See unfitName in review.ts. */
   sex?: Speaker;
   /** A noun's English for more than one: "" where its card owes one and
-      has none, absent in a language whose plural is a form (0.964). */
+      has none, absent in a language whose plural is a form (0.965). */
   enMany?: string;
   /** Keeps "(f)" in its English wherever it stands: a verb's own example
       sentence, which has no line under it to say it instead (0.851). */

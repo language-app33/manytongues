@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.964 — 1 January 2027
+## 0.965 — 1 January 2027
 
 **Vietnamese sentences with blanks: names that fit, "con mèo", and "2 cats".**
 
@@ -29,6 +29,25 @@ Trade-off: a noun with that box empty is no longer used after a number above
 one, so sentences that said "2 cat" are gone until you fill it in.
 
 To check by hand: the new questions on a real phone.
+
+## 0.964 — 1 January 2027
+
+**In the Vietnamese People word set, each word is recorded on its own.**
+
+- **Record is under each word of a pair**, *em* and *anh*, where there was one
+  button for both.
+- **A word is recorded once for every pair that has it**, in any group.
+  Recording *em* again or removing its recording does the same everywhere.
+- **Students hear the two words one after the other**, as before, once the
+  pair is answered, and can now tap either word to hear it alone.
+- **Pairs already recorded keep playing** until both their words have a
+  recording of their own. The screen says so under such a pair.
+- In Recordings, and through a link sent to somebody to record, each of these
+  words is asked for once. A pair recorded before counts as missing there
+  until its words are recorded.
+
+To check by hand: recording two words on a real phone, and how the pause
+between them sounds.
 
 ## 0.963 — 1 January 2027
 

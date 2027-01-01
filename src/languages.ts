@@ -3019,7 +3019,7 @@ export const GRAMMAR: Record<string, GrammarDim> = {
        goes, not the word. */
     brief: { thing: "thing", person: "person", animal: "animal" },
   },
-  /* Whether a name is a man's or a woman's (0.964), in a language that says
+  /* Whether a name is a man's or a woman's (0.965), in a language that says
      *I* and *you* by who is speaking: *anh tên là Lan* has a man giving a
      woman's name. Read only where a sentence says whose name it is (see
      unfitName in review.ts); unset, or either, and it goes with anybody. */
@@ -3904,7 +3904,7 @@ export const lendsInto = (
 
 /*
  * What a name and a noun carry into a sentence in a language that needs it
- * (0.964): whose kind of name it is, the noun's English for more than one,
+ * (0.965): whose kind of name it is, the noun's English for more than one,
  * and the classifier in front where the blank asks for it. Null where the
  * blank asks for a classifier this noun has none of.
  */

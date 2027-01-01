@@ -146,6 +146,7 @@ export const SCREEN_ELEMENTS: [string, [string, string, string][]][] = [
     ["also-row", "Two of the short blocks side by side — how it is pronounced beside how it sounds.", ""],
     ["other-accent", "Under the answer, where the recording was in another accent than the one the learner chose to hear (0.912).", "Nablus accent"],
     ["answer-audio", "The recording under an answer: it plays by itself once the answer is checked, and the button plays it again.", ""],
+    ["answer-audio-words", "Under that recording, for a pair of people: each of the two words, heard alone.", ""],
     ["also-context", "Where the word turned up, with its label and the phrase.", ""],
     ["also-context-label", "The small line naming that block.", "Where it turned up"],
     ["also-context-text", "The phrase the word appeared in, as the teacher recorded it.", "الكتاب كبير"],
