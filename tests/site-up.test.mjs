@@ -57,17 +57,22 @@ test("down is said once, back up is said once, and neither while nothing changes
     await run();
     assert.deepEqual([issues.length, asked], [1, 3]);
     assert.match(issues[0].body, /502/);
+    assert.match(issues[0].body, /@o\b/, "the owner is not named, so GitHub may not email them");
     site = "page";
     await run();
     assert.equal(issues.length, 1, "said twice for one time down");
     site = "up";
     await run();
     assert.deepEqual([issues[0].state, comments.length], ["closed", 1]);
+    assert.match(comments[0], /@o\b/);
     await run();
     assert.equal(comments.length, 1);
     site = "page";
     await run();
     assert.equal(issues.length, 2, "a page that is not the app was taken for it");
+    await run("--try");
+    assert.deepEqual([issues[2].state, issues[1].state], ["closed", "open"], "a test warning touched a real one");
+    assert.match(issues[2].title, /^Test/);
   } finally {
     server.closeAllConnections();
     await new Promise((r) => server.close(() => r(undefined)));

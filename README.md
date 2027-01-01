@@ -2272,6 +2272,8 @@ server/
   alerts.js        the emails to the owner: failing, low on something, new
                    people
   resources.js     the readings of storage, memory and processor for them
+  live-watch.js    beta asking whether the live app answers, and the email
+                   when it does not
   limits.js        what one visitor may try, and how much may be in hand
   store.js         documents on disk, with the conditional writes sync needs.
                    Flushed, and one version back kept beside each document,

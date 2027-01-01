@@ -25,6 +25,7 @@ import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
+import { watchLive } from "./live-watch.js";
 import { startUsageMonths, startWatching } from "./resources.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -481,6 +482,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     startReminders();
     startWatching(dataRoot);
+    watchLive();
     startUsageMonths(keepUsageMonth);
     /* After the site answers, never before it (0.931): it looks at people's
        material, and what grows with the site must not hold up its start. */

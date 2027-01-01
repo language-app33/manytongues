@@ -8,6 +8,16 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.951 — 1 January 2027
+
+**An email within two minutes when the live app is down**, and another when
+it is back. Beta asks the live app every half minute whether it is working,
+and writes to the address in `ALERT_TO`. Nothing new to set up.
+
+**GitHub's slower check stays as a second one**, for when Railway or Brevo is
+what failed. Its warning now names the owner of the repository, so GitHub
+emails them whether or not they watch it.
+
 ## 0.950 — 1 January 2027
 
 **The app keeps track of the first 100 teachers**, whom the homepage
