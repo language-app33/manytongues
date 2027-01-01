@@ -293,3 +293,86 @@ test("no address is written in the name of a stored file", async () => {
   const names = await readdir(path.join(dir, "arabic-courses"));
   assert.deepEqual(names.filter((n) => n.includes("example")), []);
 });
+
+/* Audit 12 (0.958). */
+/** @param {string} action @param {string} from @param {unknown} body @param {string} [key] */
+async function from(action, from, body, key) {
+  const res = await fetch(`${origin}/api/courses?action=${action}`, {
+    method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from, ...(key ? { "x-key": key } : {}) }, body: JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json() };
+}
+
+test("a confirmed email is left only with a code sent to it", async () => {
+  const email = "maya.old@example.com";
+  const s = (await call("signup", "", { displayName: "Maya", code })).json;
+  const first = (await call("email-set", s.key, { email })).json;
+  assert.equal((await call("email-confirm", s.key, { email, ticket: first.ticket, code: last() })).status, 200);
+  const move = { email: "maya.new@example.com" };
+  post = [];
+  assert.equal((await call("email-set", s.key, move)).json.error, "old-email-first");
+  assert.equal((await call("email-confirm", s.key, { ...move, ticket: "x", code: "123456" })).json.error, "old-email-first");
+  assert.equal(post.length, 0);
+
+  const old = (await call("email-old", s.key, {})).json;
+  assert.equal(post[0].to, email);
+  assert.match(post[0].text, /change or remove/);
+  const right = last();
+  assert.equal((await call("email-old", s.key, { ticket: old.ticket, code: right === "000000" ? "000001" : "000000" })).status, 403);
+  /* It is no code for signing in. */
+  assert.equal((await call("email-signin", "", { email, ticket: old.ticket, code: right })).status, 403);
+  assert.equal((await call("email-old", s.key, { ticket: old.ticket, code: right })).status, 200);
+  assert.equal((await call("whoami", s.key)).json.user.emailFree, true);
+  assert.ok(!JSON.stringify((await call("whoami", s.key)).json).includes("emailPass"));
+  /* From this device only. */
+  const asked = (await call("email-code", "", { email })).json;
+  const second = (await call("email-signin", "", { email, ticket: asked.ticket, code: last() })).json.key;
+  assert.equal((await call("email-set", second, move)).json.error, "old-email-first");
+
+  const set = (await call("email-set", s.key, move)).json;
+  assert.equal((await call("email-confirm", s.key, { ...move, ticket: set.ticket, code: last() })).status, 200);
+  const me = (await call("whoami", s.key)).json.user;
+  assert.deepEqual([me.email, me.emailFree], [move.email, false], "one pass, one change");
+});
+
+test("an email can't be taken off without its code, and the App admin's new key is a way past it", async () => {
+  const email = "zein@example.com";
+  const zein = (await call("signup", "", { displayName: "Zein", code })).json;
+  const set = (await call("email-set", zein.key, { email })).json;
+  assert.equal((await call("email-confirm", zein.key, { email, ticket: set.ticket, code: last() })).status, 200);
+  assert.equal((await call("email-remove", zein.key, {})).json.error, "old-email-first");
+  const fresh = (await call("admin-reissue-key", boss.key, { handle: zein.user.handle })).json.key;
+  assert.equal((await call("email-remove", fresh, {})).status, 200);
+  assert.equal((await call("whoami", fresh)).json.user.email, "");
+});
+
+test("a stranger asking for codes does not keep the owner of the address out", async () => {
+  const email = "maya.new@example.com";
+  for (let i = 0; i < 5; i++) assert.equal((await from("email-code", "1.1.1.1", { email })).status, 200);
+  assert.equal((await from("email-code", "1.1.1.1", { email })).json.error, "mail-wait");
+  assert.equal((await from("email-code", "2.2.2.2", { email })).status, 200);
+  /* Twenty an hour from everywhere together. */
+  let sent = 6;
+  for (let i = 0; i < 30; i++) if ((await from("email-code", `3.3.3.${i}`, { email })).status === 200) sent++;
+  assert.ok(sent <= 20 && sent >= 15, String(sent));
+});
+
+test("emails to addresses nobody has stop at a hundred a day, and the owner hears of two hundred", async () => {
+  const store = getStore("arabic-courses");
+  const day = new Date().toISOString().slice(0, 10);
+  await store.set("newmails", JSON.stringify({ day, sent: 198, strangers: 99 }));
+  process.env.ALERT_TO = "owner@example.com";
+  try {
+    assert.equal((await from("email-code", "4.4.4.4", { email: "no1@example.com" })).status, 200);
+    assert.equal(post.length, 1);
+    const silent = await from("email-code", "4.4.4.4", { email: "no2@example.com" });
+    assert.deepEqual([silent.status, Object.keys(silent.json).sort()], [200, ["ok", "ticket"]], "the answer gave it away");
+    assert.equal(post.length, 1);
+    /* Somebody with an account still gets theirs. */
+    await from("email-code", "4.4.4.4", { email: "sara@example.com" });
+    assert.deepEqual(post.map((m) => m.to).sort(), ["no1@example.com", "owner@example.com", "sara@example.com"]);
+  } finally {
+    delete process.env.ALERT_TO;
+    await store.delete("newmails");
+  }
+});

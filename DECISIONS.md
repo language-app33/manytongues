@@ -13821,3 +13821,18 @@ a phone (1 January 2027) and decided each change on a page of mock-ups.
   makes, which the terms already promise, took its place.
 - **The first picture is the same exercise in every language,** because it
   has no word in it. The card above it is in the visitor's own.
+
+## A place that waits still lets in the keys it knows (0.958)
+
+Wrong keys and codes are counted by where they come from, and past forty
+that place waits. Making everybody there wait would have been simpler, but a
+school is one place: one person's tries would stop the whole class. So
+`limits.js` remembers, in memory, the digests of keys that have worked at a
+place, and a waiting place refuses every other key without looking it up, so
+that no answer says whether it was right. A restart forgets both lists.
+
+An email is left only with a code sent to it, and the pass that gives
+belongs to the key that typed the code. Somebody who can't read the old
+address has one way round, a new key from the App admin; a space's admin
+can't give it. Codes past the daily share for unknown addresses are refused
+silently, as any other answer would say whether an account has the address.

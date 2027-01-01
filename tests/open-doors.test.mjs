@@ -81,6 +81,32 @@ test("a phone sending one replaced key for days locks nobody out", async () => {
   limits.forgiveAll();
 });
 
+test("a place that guesses waits everywhere, except for keys that already work there (audit 12)", async () => {
+  limits.forgiveAll();
+  const inClass = (await call("signup", { body: { displayName: "In class", code } })).json;
+  const other = (await call("signup", { body: { displayName: "Elsewhere", code } })).json;
+  const at = "4.3.2.1";
+  const sync = (/** @type {string} */ token, method = "GET") => fetch(`${origin}/api/sync`, {
+    method, headers: { "x-sync-token": token, "x-forwarded-for": at }, ...(method === "POST" ? { body: JSON.stringify({ data: { items: [{ id: "a" }] } }) } : {}),
+  }).then((r) => r.status);
+  assert.equal((await call("my-courses", { key: inClass.key, from: at })).status, 200);
+  for (let i = 0; i < limits.MAX_WRONG; i++) assert.equal(await sync(sha(`no-${i}`)), 200);
+  assert.equal(await sync(sha("no-more")), 429);
+  for (const method of ["GET", "POST", "DELETE"]) assert.equal(await sync(sha(other.key), method), 429, method);
+  /* The right key of somebody else is answered as a wrong one is. */
+  for (const action of ["my-courses", "whoami", "my-decks"]) {
+    assert.deepEqual(await call(action, { key: other.key, from: at }), await call(action, { key: "wrong", from: at }));
+    assert.equal((await call(action, { key: other.key, from: at })).status, 429, action);
+    assert.equal((await call(action, { key: inClass.key, from: at })).status, 200, action);
+  }
+  assert.equal(await sync(sha(inClass.key)), 200);
+  /* A code is a guess whoever types it. */
+  assert.equal((await call("join-course", { key: inClass.key, from: at, body: { code: "amber" } })).status, 429);
+  /* Anywhere else it works. */
+  assert.equal((await call("whoami", { key: other.key, from: "4.3.2.2" })).status, 200);
+  limits.forgiveAll();
+});
+
 test("the admin key can't be guessed at, from however many places", async () => {
   limits.forgiveAll();
   const me = await call("signup", { body: { displayName: "Omar", code } });

@@ -138,6 +138,15 @@ export async function noteContentReport(now = Date.now()) {
   );
 }
 
+/** Sign-in emails running high for one day (0.958; the owner's 32a). @param {number} sent @param {number} strangers */
+export async function noteManyMails(sent, strangers) {
+  if (!canTell()) return;
+  await toOwner(
+    "ManyTongues has sent a lot of emails today",
+    `${sent} sign-in emails have gone out today, ${strangers} of them to addresses with no account.\n\nBrevo's free plan sends 300 a day. If that is your plan, nobody can sign in by email once they are used up, until tomorrow. Brevo shows what was sent, under Transactional.\n`,
+  );
+}
+
 /* ---------------- new people (0.947) ---------------- */
 
 /*

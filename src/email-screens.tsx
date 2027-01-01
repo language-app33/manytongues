@@ -384,17 +384,60 @@ export function OwnEmail({ me, confirm = false }: { me: User; confirm?: boolean 
   const [email, setEmail] = useState(waiting ? me.email || "" : "");
   const [ticket, setTicket] = useState("");
   const [open, setOpen] = useState(waiting);
+  /* A confirmed email is left only with a code sent to it (0.958; 30a). */
+  const [leaving, setLeaving] = useState<"" | "change" | "remove">("");
+  const [oldTicket, setOldTicket] = useState("");
   const { busy, error, go } = useGo();
   if (!doors.email) return null;
-  const ask = async () => setTicket((await API.setEmail(email)).ticket);
-  const inner = ticket ? (
-    <CodeEntry email={email} action="Confirm" onAgain={ask}
+  /* A pass that has run out meanwhile: back to the old address's code. */
+  const passed = async <T,>(what: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await what();
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== "old-email-first") throw e;
+      await askOld();
+      setTicket("");
+      setLeaving("change");
+      return null;
+    }
+  };
+  const ask = async () => {
+    const r = await passed(() => API.setEmail(email));
+    if (r) setTicket(r.ticket);
+  };
+  const askOld = async () => setOldTicket((await API.askOldEmail()).ticket);
+  const remove = async () => {
+    await API.removeEmail();
+    await startAgain();
+  };
+  const leave = (how: "change" | "remove") => go(async () => {
+    if (me.emailOk && !me.emailFree) {
+      await askOld();
+      setLeaving(how);
+    } else if (how === "remove") await remove();
+    else setOpen(true);
+  });
+  const inner = leaving ? (
+    <>
+      <p className="at-label">First, your current email</p>
+      <CodeEntry key="old" email={me.email || ""} action={leaving === "remove" ? "Remove my email" : "Next"} onAgain={askOld}
+        onCode={async (code) => {
+          await API.oldEmailSaid(oldTicket, code);
+          if (leaving === "remove") await remove();
+          setLeaving("");
+          setOpen(true);
+        }} />
+      <Button variant="ghost" wide className="at-mt3 ob-link" onClick={() => setLeaving("")}>Cancel</Button>
+      <Help>Can't read that address any more? Write to <a href="mailto:ManyTongues@proton.me">ManyTongues@proton.me</a>.</Help>
+    </>
+  ) : ticket ? (
+    <CodeEntry key="new" email={email} action="Confirm" onAgain={ask}
       onCode={async (code) => {
-        await API.confirmEmail(email, ticket, code);
-        await startAgain();
+        if (await passed(() => API.confirmEmail(email, ticket, code))) await startAgain();
       }} />
   ) : open ? (
     <>
+      {me.emailOk ? <p className="at-label">Your new email</p> : null}
       <div className={confirm ? "at-mt3" : ""}><EmailBox value={email} onChange={setEmail} /></div>
       <Notice kind="error">{error}</Notice>
       <div className="at-row at-mt3">
@@ -409,13 +452,10 @@ export function OwnEmail({ me, confirm = false }: { me: User; confirm?: boolean 
       {me.email ? <p className="at-handle">{me.email}</p> : null}
       <Notice kind="error">{error}</Notice>
       <div className="at-row at-mt3">
-        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>{me.email ? "Change it" : "Add my email"}</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => leave("change")}>{me.email ? "Change it" : "Add my email"}</Button>
         {me.email && !me.byEmail ? (
           <Button variant="ghost" size="sm" disabled={busy}
-            onClick={() => go(async () => {
-              await API.removeEmail();
-              await startAgain();
-            })}
+            onClick={() => leave("remove")}
           >
             Remove it
           </Button>

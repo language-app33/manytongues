@@ -11,10 +11,10 @@ import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
-import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
-import { noteContentReport, noteSignup } from "../alerts.js";
+import { didWork, hasWorked, MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
+import { noteContentReport, noteManyMails, noteSignup } from "../alerts.js";
 import { firstOver, isFirst, noteFirst } from "../first-teachers.js";
-import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
+import { addressOf, changeMail, codeMail, CODES_AN_HOUR, codesKey, mailKey, mailReady, MANY_A_DAY, noAccountMail, sendMail, signupOpen, STRANGERS_A_DAY, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 /* The one list of grammatical fields a card may carry, shared with the app so
@@ -1054,10 +1054,17 @@ const withoutMemberships = (u) => {
   const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t,
     /* Their email and the devices signed in with it (0.933): the owner's own
        to see, added back by ownEmail for them alone. */
-    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a,
+    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a, emailPass: _p,
     /* When they opened the app (0.949): Super admin's, in its own list. */
     days: _d, ...safe } = u;
   return safe;
+};
+/** A right key, and where it was used: see limits.js. @param {string} place @param {string} key @param {any} user */
+const workedHere = (place, key, user) => {
+  if (!place) return;
+  didWork(place, sha(key));
+  /* What the progress door is given, for whoever came by link or email. */
+  didWork(place, user.keyHash || "");
 };
 /** What an account is told about its own email. @param {any} u @param {string} [key] */
 const ownEmail = (u, key = "") => ({
@@ -1066,7 +1073,21 @@ const ownEmail = (u, key = "") => ({
   byEmail: !!u.byEmail,
   /* Signed in here by a code: this device holds no key worth showing. */
   byCode: !!key && (u.mailKeys || []).some((/** @type {any} */ k) => k.hash === sha(key)),
+  /* Whether its email may be changed from here without asking it first. */
+  emailFree: mayMoveEmail(u, key),
 });
+/*
+ * Changing or removing a confirmed email takes a code sent to it first
+ * (0.958; the owner's 30a): a stolen phone alone must not be able to move
+ * the account. The pass belongs to the key that typed the code, for half an
+ * hour. Somebody who can't read the old address writes to the owner, whose
+ * new key for them carries a pass of a week.
+ */
+const PASS_MS = 30 * 60 * 1000;
+const PASS_BY_OWNER_MS = 7 * 24 * 60 * 60 * 1000;
+/** @param {any} u @param {string} key */
+const mayMoveEmail = (u, key) =>
+  !u.emailOk || (!!key && !!u.emailPass && u.emailPass.key === sha(key) && u.emailPass.until > Date.now());
 /** Devices one account may be signed in on by email; the oldest goes. */
 const MAX_MAIL_KEYS = 10;
 /** The date at the head of public/terms.html and privacy.html: change all three together. */
@@ -1091,6 +1112,7 @@ async function sendCode(store, email, purpose, place, known = true) {
   const hour = 60 * 60 * 1000;
   if (!mailReady()) return { status: 503, body: { error: "no-email" } };
   if (place && !mayAgain(`mail:${place}`, 20, hour)) return { status: 429, body: { error: "mail-wait" } };
+  if (place && !mayAgain(`mail:${place}:${codesKey(email)}`, CODES_AN_HOUR, hour)) return { status: 429, body: { error: "mail-wait" } };
   /** @type {any} */
   let made = null;
   await updateJson(store, codesKey(email), (/** @type {any} */ cur) => {
@@ -1099,13 +1121,31 @@ async function sendCode(store, email, purpose, place, known = true) {
   });
   if (!made) return { status: 429, body: { error: "mail-wait" } };
   sweepCodes(store, email);
+  /* Past the day's share for strangers nothing goes, and the answer is the
+     same as if it had: it never says whether an account has the address. */
+  if (!(await countMail(store, known))) return { status: 200, body: { ok: true, ticket: made.ticket } };
   try {
-    await sendMail(known ? codeMail(email, made.code) : noAccountMail(email));
+    await sendMail(!known ? noAccountMail(email) : purpose.startsWith("old:") ? changeMail(email, made.code) : codeMail(email, made.code));
   } catch (err) {
     console.error("email not sent:", /** @type {Error} */ (err).message);
     return { status: 502, body: { error: "mail-failed" } };
   }
   return { status: 200, body: { ok: true, ticket: made.ticket } };
+}
+
+/** One email more today, or false when it may not go. @param {Store} store @param {boolean} known */
+async function countMail(store, known) {
+  const today = new Date().toISOString().slice(0, 10);
+  let may = false;
+  let many = false;
+  const now = await updateJson(store, "newmails", (/** @type {any} */ cur) => {
+    const d = cur && cur.day === today ? cur : { day: today, sent: 0, strangers: 0 };
+    may = known || d.strangers < STRANGERS_A_DAY;
+    many = may && d.sent + 1 === MANY_A_DAY;
+    return may ? { ...d, sent: d.sent + 1, strangers: d.strangers + (known ? 0 : 1) } : null;
+  });
+  if (many) void noteManyMails(now.sent, now.strangers).catch((err) => console.error("alert not sent:", err.message));
+  return may;
 }
 
 /* What was kept to check a code goes an hour later, used or not. A restart
@@ -1150,7 +1190,11 @@ async function claimEmail(store, me, email) {
     await writeJson(store, at, me.handle);
   }
   if (me.emailOk && me.email && me.email !== email) await store.delete(mailKey(me.email)).catch(() => {});
-  await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => (cur ? { ...cur, email, emailOk: true } : null));
+  await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => {
+    if (!cur) return null;
+    const { emailPass: _p, ...rest } = cur;
+    return { ...rest, email, emailOk: true };
+  });
   /* A space they opened may have students from now on (5a). */
   let opened = false;
   for (const id of memberOf(me)) {
@@ -2997,7 +3041,13 @@ async function handle(req) {
     const place = req.headers.get("x-place") || "";
     const slowDown = () => json({ error: "slow-down" }, 429);
     const TRIES = new Set(["signup", "signin", "whoami", "guest-words", "guest-take", "join-course", "join-space", "email-signin", "email-confirm"]);
-    if (place && TRIES.has(action) && mustWait(place)) return slowDown();
+    const waiting = !!place && mustWait(place);
+    const myKey = req.headers.get("x-key") || "";
+    /* A key that has worked here goes on working; a code is a fresh try,
+       whoever types it. No other key is even looked up (0.958). */
+    const ownKey = !!myKey && hasWorked(place, sha(myKey));
+    if (waiting && (myKey ? !ownKey : TRIES.has(action))) return slowDown();
+    if (waiting && TRIES.has(action) && action !== "signin" && action !== "whoami") return slowDown();
 
     /* ================= accounts ================= */
 
@@ -3263,6 +3313,7 @@ async function handle(req) {
         if (tried && place) wasWrong(place, `key:${tried}`);
         return json({ error: "bad-key" }, 401);
       }
+      workedHere(place, myKey, found);
       /* Suspended across the whole app by the super admin (0.578). */
       if (!found.admin && found.suspendedApp) return json({ error: "suspended-app" }, 403);
       /* No sign-in link for whoever runs a space or is the App admin
@@ -3283,6 +3334,7 @@ async function handle(req) {
       let { orgDocs, active } = await standingOf(store, me);
       const code = String(url.searchParams.get("code") || "").replace(/\s+/g, "").toLowerCase();
       if (!me.admin && !active.length && code) {
+        if (waiting) return slowDown();
         const joined = await joinByCode(store, me, code);
         if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${code}`);
         if (joined.ok) {
@@ -3352,6 +3404,7 @@ async function handle(req) {
       if (tried && place) wasWrong(place, `key:${tried}`);
       return place && mustWait(place) ? slowDown() : json({ error: "bad-key" }, 401);
     }
+    workedHere(place, myKey, me);
     if (!me.admin && me.suspendedApp) return json({ error: "suspended-app" }, 403);
     const mine = me.handle;
     const iAmAdmin = !!me.admin;
@@ -3363,9 +3416,28 @@ async function handle(req) {
      */
     /* Your own email (0.933): a code goes to it, and typing that makes it
        yours. Your account's business, so it needs no space. */
+    /* Leaving an address takes a code sent to it (0.958). */
+    if (action === "email-old") {
+      const own = /** @type {any} */ (me);
+      if (!own.emailOk) return json({ error: "no-old-email" }, 400);
+      if (body.code === undefined) {
+        const r = await sendCode(store, own.email, `old:${mine}`, place);
+        return json(r.body, r.status);
+      }
+      if (waiting) return slowDown();
+      if (!(await codeRight(store, own.email, body, `old:${mine}`, place))) return json({ error: "bad-mail-code" }, 403);
+      await updateJson(store, K.user(mine), (/** @type {any} */ cur) =>
+        cur ? { ...cur, emailPass: { key: sha(myKey), until: Date.now() + PASS_MS } } : null);
+      return json({ ok: true });
+    }
+    if ((action === "email-set" || action === "email-confirm" || (action === "email-remove" && !/** @type {any} */ (me).byEmail)) && !mayMoveEmail(me, myKey)) {
+      return json({ error: "old-email-first" }, 403);
+    }
     if (action === "email-set") {
       const email = addressOf(body.email);
       if (!email) return json({ error: "bad-email" }, 400);
+      /* New addresses, so these emails could go to anybody (32a). */
+      if (!mayAgain(`mail-own:${mine}`, 10, 24 * 60 * 60 * 1000)) return json({ error: "mail-day" }, 429);
       const r = await sendCode(store, email, `own:${mine}`, place);
       /* Not confirmed yet: a wrong address is put right by writing another. */
       if (r.status === 200 && !(/** @type {any} */ (me).emailOk)) {
@@ -3386,7 +3458,7 @@ async function handle(req) {
       await dropMail(store, own, true);
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => {
         if (!cur) return null;
-        const { email: _e, emailOk: _o, mailKeys: _m, ...rest } = cur;
+        const { email: _e, emailOk: _o, mailKeys: _m, emailPass: _p, ...rest } = cur;
         return rest;
       });
       return json({ ok: true });
@@ -9424,8 +9496,11 @@ async function handle(req) {
         if (target.linkHash) await store.delete(K.keyOf(target.linkHash)).catch(() => {});
         /* And every device signed in by email (0.933). */
         await dropMail(store, target);
-        const { linkHash: _h, mailKeys: _m, ...unlinked } = /** @type {any} */ (target);
-        const renewed = { ...unlinked, keyHash: sha(key), linkN: (Number(target.linkN) || 0) + 1 };
+        const { linkHash: _h, mailKeys: _m, emailPass: _p, ...unlinked } = /** @type {any} */ (target);
+        const renewed = { ...unlinked,
+          /* From the App admin, it also lets them leave an email they can no
+             longer read (0.958). A space's admin can't give that. */
+          ...(iAmAdmin && unlinked.emailOk ? { emailPass: { key: sha(key), until: Date.now() + PASS_BY_OWNER_MS } } : {}), keyHash: sha(key), linkN: (Number(target.linkN) || 0) + 1 };
         await writeJson(store, K.user(handle), renewed);
         await writeJson(store, K.keyOf(sha(key)), handle);
         /* The practice document is stored under the key's token; carry it

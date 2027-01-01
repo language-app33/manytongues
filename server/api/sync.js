@@ -1,5 +1,6 @@
 import { getStore } from "../store.js";
 import { createHash } from "node:crypto";
+import { didWork, hasWorked, mustWait, wasWrong } from "../limits.js";
 import { formsOf } from "../../src/cards.ts";
 import { mergeData } from "../../src/sync.ts";
 import { mergeReached, reachesFurther } from "../../src/path.ts";
@@ -300,12 +301,22 @@ export default async (req) => {
   }
   const key = audioId ? keyFor(`${token}:audio:${audioId}`) : keyFor(token);
 
+  /* Wrong tries are counted here as everywhere a key is tried (0.958). */
+  const place = req.headers.get("x-place") || "";
+  const seen = !place || hasWorked(place, token);
+  if (!seen && mustWait(place)) return json({ error: "slow-down" }, 429);
+
   try {
     /* Inside the try: on a site without Blobs configured this throws, and
        out here that would reach the client as a 500 whose body is not
        JSON — indistinguishable from the endpoint being missing. */
     const store = getStore(STORE);
-    if (req.method === "POST" && !(await isSomebody(token))) return json({ error: "no-account" }, 401);
+    if (req.method === "POST" || !seen) {
+      const somebody = await isSomebody(token);
+      if (place && somebody) didWork(place, token);
+      if (place && !somebody) wasWrong(place, `key:${token}`);
+      if (!somebody && req.method === "POST") return json({ error: "no-account" }, 401);
+    }
     if (req.method === "GET" && audioId) {
       const clip = await store.get(key, { type: "text", consistency: "strong" });
       if (clip == null) return json({ error: "not-found" }, 404);

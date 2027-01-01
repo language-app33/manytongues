@@ -8,6 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.958 — 1 January 2027
+
+**Signing in, tidied after an audit.**
+
+- **Changing or removing your email takes a code sent to the one you have
+  now**, then, for a new one, a code sent there. If you can't read the old
+  address any more, write to us; Help says so. A new key given by the App
+  admin lets its holder skip that first code for a week.
+- **One limit on wrong keys and codes, everywhere.** A place with too many
+  wrong tries waits up to ten minutes. Keys that already worked there go on
+  working, so a class on one wifi is not stopped.
+- **Email codes are counted by who asks:** five an hour from one place for
+  one address, and twenty an hour for an address from everywhere. An account
+  can ask for ten codes a day for a new email.
+- **At most 100 emails a day go to addresses with no account**, and the
+  person who runs the app is emailed when 200 have gone out in a day.
+
+Trade-off: somebody signing in for the first time from a place that has to
+wait, waits too. Past the 100 emails, an address typed wrongly isn't told so
+by email.
+
 ## 0.956 — 1 January 2027
 
 **A clearer homepage, on a phone above all.**

@@ -330,7 +330,7 @@ const PLACED = {
     "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],
   own: [
-    "email-set", "email-confirm", "email-remove",
+    "email-set", "email-confirm", "email-remove", "email-old",
     "reminder", "reminder-save", "reminder-move", "reminder-drop",
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",
     "my-systems", "save-system", "sign-system", "delete-system",

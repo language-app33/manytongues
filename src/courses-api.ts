@@ -350,6 +350,9 @@ export interface Stray {
 }
 export const strays = (): Promise<{ strays: Stray[] }> => call("admin-strays", { slow: true });
 export const strayOff = (courseId: string, handle: string) => call("admin-stray-off", { body: { courseId, handle } });
+/** A code to the address the account has, which it takes to leave it (0.958); and that code, typed. */
+export const askOldEmail = (): Promise<{ ticket: string }> => call("email-old", { body: {} });
+export const oldEmailSaid = (ticket: string, code: string) => call("email-old", { body: { ticket, code } });
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address
@@ -875,6 +878,8 @@ export function explain(err: unknown): string {
       "bad-email": "That doesn't look like an email address.",
       "bad-mail-code": "That code isn't right, or it is too old. Check it, or send another.",
       "mail-wait": "That is a lot of emails. Wait an hour, then try again.",
+      "mail-day": "You have asked for a lot of codes today. Try again tomorrow.",
+      "old-email-first": "That took too long. Start again with the code sent to your current email.",
       "mail-failed": "The email couldn't be sent. Try again in a moment.",
       "no-email": "Email isn't switched on here.",
       "email-used": "That email already has an account. Sign in by email instead.",

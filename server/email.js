@@ -23,8 +23,19 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 export const CODE_MS = 15 * 60 * 1000;
 /** Wrong tries before a code is dead. */
 export const CODE_TRIES = 5;
-/** Codes one address may be sent in an hour, whoever asks. */
+/**
+ * Codes one place may ask for in an hour for one address, and codes an
+ * address may be sent from everywhere together (0.958; the owner's 31a), so that
+ * whoever asks uses up their own share.
+ */
 export const CODES_AN_HOUR = 5;
+export const CODES_FROM_ALL = 20;
+/**
+ * Emails in a day to addresses no account has, and the total the owner is
+ * told at (0.958; 32a). Brevo's free plan sends 300 a day.
+ */
+export const STRANGERS_A_DAY = 100;
+export const MANY_A_DAY = 200;
 
 export const mailReady = (env = process.env) => sender !== null || !!(env.BREVO_API_KEY && env.MAIL_FROM);
 /** Whether a teacher may open a space on their own: on a site that can send email, unless it is switched off (0.943). */
@@ -83,12 +94,12 @@ export const mailKey = (email) => `mail:${sha(email)}`;
  * A new code for this address, to add to what is kept, or null when it has
  * been sent enough for now.
  * @param {any} kept
- * @param {string} purpose  What it is good for: "signin", or "own:<handle>".
+ * @param {string} purpose  What it is good for: "signin", "own:<handle>" for a new address, or "old:<handle>" for the one being left.
  * @param {number} [now]
  */
 export function withCode(kept, purpose, now = Date.now()) {
   const sent = ((kept && kept.sent) || []).filter((/** @type {number} */ t) => now - t < 60 * 60 * 1000);
-  if (sent.length >= CODES_AN_HOUR) return null;
+  if (sent.length >= CODES_FROM_ALL) return null;
   const code = String(randomInt(0, 1000000)).padStart(6, "0");
   const ticket = randomBytes(16).toString("hex");
   const open = ((kept && kept.open) || []).filter((/** @type {any} */ o) => o.until > now);
@@ -122,6 +133,12 @@ export const codeMail = (to, code) => ({
   to,
   subject: `${code} is your ManyTongues code`,
   text: `Your ManyTongues code is ${code}\n\nType it in the app within 15 minutes. Never give it to anyone.\n\nIf you didn't ask for it, you can ignore this email.\n`,
+});
+/** To the address an account has, before it may have another (0.958; 30a). @param {string} to @param {string} code @returns {Mail} */
+export const changeMail = (to, code) => ({
+  to,
+  subject: `${code} is your code to change your email`,
+  text: `Someone signed in to your ManyTongues account wants to change or remove its email.\n\nIf it is you, type ${code} in the app within 15 minutes. Never give it to anyone.\n\nIf it isn't you, your email stays as it is. Somebody may have your phone or your key: write to ManyTongues@proton.me and we will end every sign-in.\n`,
 });
 /** @param {string} to @returns {Mail} */
 export const noAccountMail = (to) => ({

@@ -1009,6 +1009,8 @@ export interface User {
   /** The account's own email (0.933), sent to its owner alone; `emailOk` once confirmed. */
   email?: string;
   emailOk?: boolean;
+  /** Its email may be changed from this device without a code sent to the old one (0.958). */
+  emailFree?: boolean;
   /** Made with an email and no key to save. */
   byEmail?: boolean;
   /** This device signed in by a code: its key is its own, and not one to save. */
