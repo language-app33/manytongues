@@ -2148,7 +2148,7 @@ function ensureMain(store) {
  * starting with a letter; never a name the app itself answers to.
  */
 const RESERVED_SLUGS = new Set([
-  "api", "assets", "help", "privacy", "terms", "about", "main", "admin", "new", "join", "www", "app", "static", "index",
+  "api", "assets", "home", "for", "compare", "site", "help", "privacy", "terms", "about", "main", "admin", "new", "join", "www", "app", "static", "index",
   "favicon", "logo", "apple-touch-icon", "icon-192", "icon-512", "icon-512-maskable",
   "icon-beta-180", "icon-beta-192", "icon-beta-512", "icon-beta-512-maskable",
   "manifest", "manifest.webmanifest", "sw", "registersw", "workbox",

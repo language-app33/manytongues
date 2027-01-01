@@ -7676,6 +7676,10 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
           why. */}
       {locked ? null : setOnly && !advanced ? (
         <Help>A personal set uses a card&rsquo;s name, its photos and its recordings, so its cards are always basic.</Help>
+      ) : lang.basicOnly && !advanced ? (
+        /* Nothing to tick: the language has no advanced cards (0.937). One
+           saved as advanced all the same, by an import, keeps the box. */
+        <Help>{`${lang.name} cards are words, phrases and plain sentences, for now.`}</Help>
       ) : (
       <CheckList
         options={[{
@@ -7946,10 +7950,13 @@ function AgreementFields({ word, lang }: { word: WordDraft; lang: Lang }) {
  * cell of the table, and the table's line already answers for it.
  */
 function PracticeList({ word, lang, skipLead }: { word: WordDraft; lang: Lang; skipLead: boolean }) {
-  const { parts, canLend, setAskPart, setLendPart } = word;
+  const { parts, setAskPart, setLendPart } = word;
+  /* No sentences with blanks to go into where cards are basic only, which
+     leaves one form with nothing to choose (0.937). */
+  const canLend = word.canLend && !lang.basicOnly;
   const locked = useContext(Locked);
   const shown = parts.filter((p) => !(skipLead && p.id === "form:0"));
-  if (!shown.length) return null;
+  if (!shown.length || (lang.basicOnly && shown.length === 1 && shown[0].on)) return null;
   /* Read, one row per form saying in words where it comes up; the
      tick-boxes come back with Edit (0.732, the owner's 5a). */
   if (locked) {

@@ -10,7 +10,6 @@
   padding:9px 11px; }
 .at-codebox b { flex:1; min-width:120px; font-family: ui-monospace, Menlo, monospace;
   font-size:15px; color: var(--brass); user-select:all; }
-.ob-logo { display:block; width:72px; height:72px; margin:0 auto 14px; }
 /* The actions stay whole: they are what the row is for, and they sit hard
    right whether or not there is a line of role text to push them there.
    A form whose heading is one word — an adjective's "Feminine" — has no

@@ -13574,7 +13574,125 @@ their account, by the date at the head of the page.
 
 **Brevo needs HTML even for plain words**, so the text is sent as both.
 
-## Watching the site from outside (0.937)
+## Five languages with basic cards only (0.937)
+
+The owner wanted the homepage to name more than three languages, and chose
+French, Spanish, Italian, Portuguese and German with basic cards rather than
+an "another language" choice, which would have marked answers by rules nobody
+could state. Each is a pack like the others, made by `basicPack` and marked
+`basicOnly`: no tables, no composer, no grammar, so everything built on those
+is absent without being switched off anywhere. Three things had to be told:
+the card editor's advanced box, the Quality tab, and the exercises that ask a
+word inside a phrase, all of which rest on what only an advanced card says.
+Plain sentences are ordinary basic cards.
+
+Accents are marked as Vietnamese tones are, letter by letter as harakat are:
+left off is incomplete, wrong is wrong. Ñ, ä, ö and ü are the exceptions,
+because año/ano and schön/schon are different words; the cost is that a
+student with no ñ key must use the on-screen one.
+
+## The privacy page opens without a name or an address (0.938)
+
+The owner wanted to open without waiting for a finished policy. Dropping
+the page was the other way, and California's law asks many sites for one,
+so it stays, saying what is kept and giving an email address. The name, the
+mailing address and the clause on which state's law applies are left out.
+The cost: less certainty in a dispute, and no lawyer has read either page.
+`TERMS` keeps its date: nobody could agree to the draft, sign-up was off.
+
+## The homepage and the app share the plain address (0.939)
+
+`/` is the homepage for a visitor and the app for everybody else, and no one
+place can tell them apart: the server cannot see who is signed in, and a
+browser that has opened the app once is answered by its service worker
+without asking the server. So the rule (`src/front-door.ts`) is applied
+three times. The server gives the homepage unless the address carries
+something the app reads; the homepage, before it draws, sends on anyone
+signed in, or in the installed app, or with a sign-in key after `#`; and the
+app, before it draws, sends a visitor to `/home`, which the worker leaves to
+the server and which shows itself as `/`. Offline, the app stays, since the
+homepage could not be fetched.
+
+The language pages are under `/for/` and the comparisons under `/compare/`
+because a space may already be called `french`.
+
+The pages are plain HTML put together from `site/parts` at build time, not
+React: they have to be light for a first visit, readable by a search engine,
+and kept out of the installed app's offline copy. Fonts are served from here,
+so that a visit tells no other company anything. The beta site asks search
+engines to stay away.
+
+The card a visitor makes waits in localStorage, with its recording, and is
+put in the new space by the browser, through the same requests the app makes
+(`src/first-card.ts`). The page's own example is put in only when the course
+is in its language. If it fails, the space is open all the same and nothing
+is said. The picture is never kept: Taleb asked that it stay in the browser.
+
+## The sign-in page looks like the homepage (0.941)
+
+**1 January 2027** · `SignInFrame` and `SignInPage` in `src/email-screens.tsx`, `Onboarding` in `src/spaces.tsx`
+
+Somebody who tapped "Sign in" met "I have a code or an invitation" first.
+The owner chose each part from pictures.
+
+- **Email first, the key behind a second button** (2b), over the two side by
+  side, which had been recommended because most students have no email. Until
+  the site says whether it can send email the form's place is held empty, for
+  2.5 seconds at most; then the key is shown, which needs no email.
+- **The key keeps a form of its own with a password box**, so that password
+  managers still fill it. One box for either would have lost that.
+- **The front page's buttons are never greyed.** With nothing typed, pressing
+  one puts the cursor in the box.
+- **A space's page has its name and logo, not its colour** (5a). The colour
+  was used nowhere else, so its setting and the contrast check are gone; the
+  server still keeps and accepts it.
+- **The homepage's face is loaded as "Nunito Site"**, because the app names
+  "Nunito" in its own list and would have changed on every device without a
+  rounded face.
+- Languages at sign-up are alphabetical with none chosen: the owner wants no
+  language put before the others.
+
+## Found by search engines, and kept out of them (0.942)
+
+**1 January 2027** · `site/pages.mjs`, `site/lessons.mjs`, `server/index.js`
+
+- **Every page names manytongues.co as its address**, whichever host it was
+  opened at, rather than the visitor's own (0.939). Railway's address, www
+  and beta would otherwise each call themselves the original. The cost: the
+  domain has to be connected, or the pages point at an address that fails.
+- **The app's empty page is marked noindex in a header, not in index.html**,
+  so that the same build serves both, and a space's address says nothing
+  about whether the space exists.
+- **Beta is marked noindex and not closed in robots.txt.** A robot that may
+  not read a page never learns that it should leave it out.
+- **Only what can't be a space is a 404**: under /for/ and /compare/, and any
+  address ending like a file. The server doesn't look up the rest.
+- **AI training is allowed** (3a), on the public pages.
+- **No llms.txt.** Google says it ignores such files.
+- **The language pages' lessons wait for a speaker.** The owner was told they
+  would be checked before going live, and everything on beta goes live at the
+  next merge, so the page leaves them out unless it is beta's.
+
+## Teachers can sign up by default (0.943)
+
+`OPEN_SIGNUP` had to be `on`, because sign-up was built before the privacy
+page and terms were ready. They are, and the owner asked why a switch was
+still needed. Now it is open wherever email works, and `off` closes it. A
+site without email is closed whatever the variable says, since a teacher
+signs in by email. What is accepted: setting up email on the live app opens
+it in the same step.
+
+## A new version is not a crash (0.944)
+
+The crash email (0.933) went out at nearly every deploy. The mark of a
+running site was taken away without waiting, and the process exited first:
+15 normal stops of 15 left it. Waiting is not enough on its own, since
+Railway's default is no time at all between asking a deployment to stop and
+killing it. So the mark names its deployment, and only the same one starting
+twice is a crash. What is given up: a version that crashes and is replaced
+before the host restarts it is not told.
+
+## Watching the site from outside (0.945)
 
 The app can say it is failing only while it runs (11a). GitHub asks it
 instead, since that needs no new account: a schedule on this repository,
@@ -13584,3 +13702,6 @@ for as long as the site is down, and an issue is one, with one more when it
 closes. The issue is public, so it says only that the site is down. A
 schedule can run late, and GitHub stops one after 60 days without activity
 in the repository.
+
+It asks www.manytongues.co: without www, only the front page answered when
+this was written, by a forward that is not the app.

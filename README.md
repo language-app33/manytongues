@@ -1,8 +1,10 @@
 # ManyTongues
 
 A spaced-repetition app for learning languages, built as a progressive web
-app. It started as an Arabic trainer and now also supports Vietnamese;
-adding another language is a matter of describing it in one file.
+app. It started as an Arabic trainer and now also supports Vietnamese
+and Hebrew in full, and French, German, Italian, Portuguese and Spanish with
+basic cards only (`basicPack` in `src/languages.ts`); adding another language
+is a matter of describing it in one file.
 
 Teachers publish decks of cards to a course; students join with a code and
 the material appears on their devices, along with any recordings. A card is
@@ -348,6 +350,16 @@ Three rules shape what a session asks:
   pair it makes for itself under `DATA_DIR/reminders`, so there is nothing
   to configure. See `server/reminders.js`, `src/reminder.ts` and
   `public/reminder-sw.js`.
+
+- **The public pages** (since 0.939): the homepage, a page per language, the
+  comparisons and About. They are put together by `site/pages.mjs` from
+  `site/parts`, with one script (`public/site/site.js`), and are not part of
+  the React app. Under `npm run dev` the homepage is at `/home`. Which of the
+  two `/` opens is in `src/front-door.ts`.
+  Since 0.942 the build also writes `robots.txt` and, except on beta,
+  `sitemap.xml`; a page added to `site/pages.mjs` is listed by itself. Each
+  language's own lesson and answers are in `site/lessons.mjs`, shown on beta
+  only until its id is in `CHECKED` there.
 
 - **A learner says how they like to learn** (since 0.899): Latin letters (or
   Vietnamese pronunciation notes) and English, asked once and changed in
@@ -1919,7 +1931,7 @@ Environment variables:
 | `ADMIN_KEY` | if set, an account can promote itself to administrator once by entering it. |
 | `BREVO_API_KEY`, `MAIL_FROM` | sending email (0.933), through Brevo since 0.935 (`docs/EMAIL.md`): its key, and who it is from, such as `ManyTongues <hello@example.com>`. Without both, nothing about email shows. |
 | `ALERT_TO` | the address told when the app is failing or has restarted by itself (0.933): one email an hour at most, with nothing about anybody in it. Needs email. |
-| `OPEN_SIGNUP` | `on` lets any teacher open a space of their own (0.933). Needs email. Anything else, and spaces are made by the App admin as before. |
+| `OPEN_SIGNUP` | Any teacher can open a space of their own (0.933) once the site can send email. `off` stops that, and spaces are made by the App admin as before (since 0.943; until then it had to be `on`). |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.774): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
 
 ### Version numbers
@@ -1984,7 +1996,7 @@ Addresses and joining (since 0.543):
   site, which is the owner's. `SIGNUP_CODE` is gone.
 - A key or code from another space is stopped and named, with the way
   there. A closed space refuses its people until it reopens.
-- Spaces are made, renamed, given an address, logo and colour, closed,
+- Spaces are made, renamed, given an address and logo, closed,
   reopened and deleted in Admin → Spaces. Deleting an account, or a whole
   space, also erases each account's practice history (`forgetSyncDoc` in
   `server/api/sync.js`).

@@ -21,6 +21,8 @@ import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
+import { asksForApp } from "../src/front-door.ts";
+import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -67,10 +69,12 @@ const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
+  ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
 };
@@ -82,6 +86,8 @@ const TYPES = {
 /** @param {string} urlPath */
 function cacheFor(urlPath) {
   if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  /* The public pages' pictures and fonts: named by hand, so kept a day. */
+  if (/^\/site\/.+\.(jpg|png|woff2)$/.test(urlPath)) return "public, max-age=86400";
   if (urlPath === "/sw.js" || urlPath === "/reminder-sw.js" || urlPath === "/manifest.webmanifest") return "no-cache";
   return "public, max-age=0, must-revalidate";
 }
@@ -208,6 +214,47 @@ const asJson = (res, body, status) => {
 /** Pages that are not the app: public/help.html is at /help. */
 const PAGES = new Set(["/help", "/privacy", "/terms"]);
 
+/* The public pages (0.939), made by site/pages.mjs into dist/site. "/home"
+   is where the app sends somebody who has not signed in, past its own
+   worker, which answers "/" with the app: see src/front-door.ts. */
+/** @type {Record<string, string>} */
+const PUBLIC = { "/": "home", "/home": "home", "/about": "about", "/compare/quizlet": "compare-quizlet", "/compare/anki": "compare-anki" };
+for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese", "spanish", "vietnamese"]) PUBLIC[`/for/${l}`] = `for-${l}`;
+
+/**
+ * Kept out of searches (0.942): the app itself, which is an empty page to a
+ * robot and has people's spaces at its addresses, and the whole of beta.
+ */
+const UNLISTED = { "x-robots-tag": "noindex" };
+const BETA = isBeta();
+
+/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string} at */
+const nowhere = (at) => /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
+
+/** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
+function originOf(req) {
+  const host = String(req.headers.host || "");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return "";
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  return `${proto === "https" ? "https" : "http"}://${host}`;
+}
+
+/**
+ * One of the public pages, or false when this address is not one, or asks
+ * for the app (`/?join=…`).
+ * @param {ServerResponse} res @param {IncomingMessage} req @param {URL} url
+ */
+async function servePublic(res, req, url) {
+  const name = PUBLIC[url.pathname];
+  if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
+  const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
+  if (html === null) return false;
+  const body = Buffer.from(html.replaceAll("%ORIGIN%", originOf(req)));
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
+  res.end(req.method === "HEAD" ? undefined : body);
+  return true;
+}
+
 /**
  * @param {ServerResponse} res
  * @param {string} urlPath
@@ -237,7 +284,15 @@ async function serveStatic(res, urlPath, method) {
      it, and gets the shell with a 200, because the client router — not the
      server — decides whether that route exists. Requests under /api never
      reach here, so a missing endpoint can't be answered with HTML. */
-  const served = file || path.join(DIST, "index.html");
+  const shell = path.join(DIST, "index.html");
+  const served = file || shell;
+
+  if (!file && nowhere(decoded)) {
+    const page = await readFile(path.join(DIST, "site", "not-found.html")).catch(() => Buffer.from("Not found."));
+    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...UNLISTED });
+    res.end(method === "HEAD" ? undefined : page);
+    return;
+  }
 
   const body = await readFile(served).catch(() => null);
   if (body === null) {
@@ -250,6 +305,7 @@ async function serveStatic(res, urlPath, method) {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
     "cache-control": cacheFor(file ? decoded : "/index.html"),
     "content-length": body.length,
+    ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);
 }
@@ -301,6 +357,7 @@ export function createApp() {
         return asJson(res, { error: "method" }, 405);
       }
 
+      if (await servePublic(res, req, new URL(req.url || "/", "http://localhost"))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);
@@ -344,7 +401,7 @@ function closeOn(server) {
       /* A second signal means impatience, and should be obeyed. */
       if (closing) process.exit(0);
       closing = true;
-      void noteStop(dataRoot);
+      noteStop(dataRoot);
       console.log(`${signal} — finishing what's in flight, then stopping`);
       const cutoff = setTimeout(() => {
         console.log("took too long; stopping anyway");

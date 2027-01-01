@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Whether the live site answers, asked from outside it (0.937; the public
+ * Whether the live site answers, asked from outside it (0.945; the public
  * launch, 11a). Run by .github/workflows/site-up.yml.
  *
  * When it does not, an issue is opened on this repository, and GitHub emails

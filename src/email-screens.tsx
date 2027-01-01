@@ -2,22 +2,38 @@
  * Email on screen (0.933; the public launch, 3a, 4a, 5a and 6a): signing in
  * with a six-digit code, a teacher opening a space, and an account's own
  * address. None of it shows on a site that cannot send email.
+ *
+ * And the sign-in page itself (0.941), in the homepage's look: the frame
+ * every screen before the app stands in, and its first screen.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as API from "./courses-api.ts";
-import { Button, CheckList, Field, Help, LanguageRadio, Lede, Notice } from "./shared.tsx";
-import { DEFAULT_LANGUAGE, LANGUAGES } from "./languages.ts";
+import { BrandMark, Button, CheckList, Field, Help, Icon, Lede, Notice } from "./shared.tsx";
+import { keptCard, likelyLang, placeFirstCard, suits } from "./first-card.ts";
+import { LANGUAGES } from "./languages.ts";
 import type { LangId, User } from "./types.ts";
 
+export interface Doors {
+  email: boolean;
+  signup: boolean;
+  /** Whether the site has answered. */
+  known: boolean;
+  /** Answered, or it could not be asked: no use waiting any longer. */
+  settled: boolean;
+}
+
 /** Which ways in this site offers; neither until it has answered. */
-export function useDoors() {
-  const [doors, setDoors] = useState({ email: false, signup: false });
+export function useDoors(): Doors {
+  const [doors, setDoors] = useState<Doors>({ email: false, signup: false, known: false, settled: false });
   useEffect(() => {
     let live = true;
-    API.doors().then((r) => live && setDoors({ email: !!r.email, signup: !!r.signup }), () => {});
+    API.doors().then((r) => live && setDoors({ email: !!r.email, signup: !!r.signup, known: true, settled: true }), () => live && setDoors((d) => ({ ...d, settled: true })));
+    /* A slow answer is not waited for: the key needs none of this. */
+    const late = setTimeout(() => live && setDoors((d) => ({ ...d, settled: true })), 2500);
     return () => {
       live = false;
+      clearTimeout(late);
     };
   }, []);
   return doors;
@@ -41,9 +57,10 @@ function useGo() {
   return { busy, error, setError, go };
 }
 
-function EmailBox({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+function EmailBox({ value, onChange, autoFocus, id }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; id?: string }) {
   return (
     <input
+      id={id}
       className="at-input"
       type="email"
       inputMode="email"
@@ -100,7 +117,7 @@ function CodeEntry({ email, onCode, onAgain, action }: {
       <Button variant="primary" wide className="at-mt4" type="submit" disabled={code.length !== 6 || busy}>
         {busy ? "Checking…" : action}
       </Button>
-      <Button variant="ghost" wide className="at-mt3" disabled={busy}
+      <Button variant="ghost" wide className="at-mt3 ob-link" disabled={busy}
         onClick={() => go(async () => {
           setAgain(false);
           await onAgain();
@@ -114,50 +131,177 @@ function CodeEntry({ email, onCode, onAgain, action }: {
   );
 }
 
-/** Signing in with a code. Hands on the key this device was given. */
-export function EmailSignIn({ onKey, onBack }: { onKey: (key: string) => Promise<void>; onBack: () => void }) {
+/** The way back from a screen that follows the sign-in page. */
+export function BackLink({ onClick }: { onClick: () => void }) {
+  return <Button variant="ghost" wide className="ob-link" onClick={onClick}>Back</Button>;
+}
+
+/**
+ * What every screen before the app stands in (0.941): the homepage's dark
+ * green and loops, with the name, and a plain sheet for what is asked. On a
+ * wide window the two are side by side. At a space's own address the name
+ * and logo are the space's (5a).
+ */
+export function SignInFrame({ org, children }: { org?: { name: string; logoData: string }; children: ReactNode }) {
+  return (
+    <div className="ob ob-site">
+      <div className="ob-top">
+        <img className="ob-loops" src="/logo-loops.svg" alt="" />
+        {org ? (
+          <div className="ob-brand ob-ofspace">
+            {org.logoData ? <img className="ob-mark" src={org.logoData} alt="" /> : <BrandMark size={42} className="ob-mark" />}
+            <span>{org.name}</span>
+          </div>
+        ) : (
+          <a className="ob-brand" href="/">
+            <BrandMark size={42} className="ob-mark" />
+            <span>ManyTongues</span>
+          </a>
+        )}
+        <div className="ob-say" aria-hidden={org ? true : undefined}>
+          {org ? <p className="ob-big">{org.name}</p> : (
+            <>
+              <p className="ob-big">Teach your language.<br />Your material.<br />Your way.</p>
+              <p>The practice app where your students learn what you teach, between lessons.</p>
+            </>
+          )}
+        </div>
+      </div>
+      <main className="ob-sheet">
+        <div className="ob-form">{children}</div>
+        <footer className="ob-foot">
+          {org ? <p>Made with ManyTongues</p> : null}
+          <a href="/help">Help</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+/** One way in for somebody new: what they have, and who it is for. */
+function NewRow({ title, note, onClick }: { title: string; note: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ob-row" onClick={onClick}>
+      <span><b>{title}</b><small>{note}</small></span>
+      <Icon name="chevronRight" size={22} />
+    </button>
+  );
+}
+
+/**
+ * The first screen (0.941): signing in comes first, by email where the site
+ * can send one, with the key behind a second button (2b); then the answer
+ * for somebody who can't (4a), and the two ways in for somebody new (3a).
+ */
+export function SignInPage({ doors, withKey, onWithKey, onKey, keyForm, error, notices, onJoin, onTeach }: {
+  doors: Doors;
+  withKey: boolean;
+  onWithKey: (v: boolean) => void;
+  onKey: (key: string) => Promise<void>;
+  /** The key's box and button: its form is Onboarding's, which checks it. */
+  keyForm: ReactNode;
+  error: string;
+  notices: ReactNode;
+  onJoin: (() => void) | null;
+  onTeach: (() => void) | null;
+}) {
   const [email, setEmail] = useState("");
   const [ticket, setTicket] = useState("");
-  const { busy, error, go } = useGo();
+  const [stuck, setStuck] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const stuckId = useId();
+  const go = useGo();
   const ask = async () => setTicket((await API.emailCode(email)).ticket);
-  return (
-    <>
-      <h2>Sign in by email</h2>
-      {ticket ? (
+  const byKey = withKey || !doors.email;
+  if (ticket && !byKey) {
+    return (
+      <>
+        <h1>Check your email</h1>
         <CodeEntry email={email} action="Sign in" onAgain={ask}
           onCode={async (code) => onKey((await API.emailSignIn(email, ticket, code)).key)} />
-      ) : (
+        <Notice kind="error">{error}</Notice>
+        <BackLink onClick={() => setTicket("")} />
+      </>
+    );
+  }
+  return (
+    <>
+      <h1>Sign in</h1>
+      {notices}
+      {!doors.settled && !withKey ? <div className="ob-wait" aria-busy="true" /> : byKey ? keyForm : (
         <form
+          ref={form}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (email.trim() && !busy) void go(ask);
+            if (go.busy) return;
+            if (email.trim()) void go.go(ask);
+            else form.current?.querySelector("input")?.focus();
           }}
         >
-          <Lede>We'll send you a code to type here.</Lede>
-          <EmailBox value={email} onChange={setEmail} autoFocus />
-          <Notice kind="error">{error}</Notice>
-          <Button variant="primary" wide className="at-mt4" type="submit" disabled={!email.trim() || busy}>
-            {busy ? "Sending…" : "Send me a code"}
+          <label className="at-label" htmlFor="signin-email">Your email</label>
+          <EmailBox id="signin-email" value={email} onChange={(v) => { setEmail(v); go.setError(""); }} />
+          <Notice kind="error">{go.error || error}</Notice>
+          <Button variant="primary" wide className="at-mt4" type="submit" disabled={go.busy}>
+            {go.busy ? "Sending…" : "Email me a code"}
           </Button>
         </form>
       )}
-      <Button variant="ghost" wide className="at-mt3" onClick={ticket ? () => setTicket("") : onBack}>Back</Button>
+      {doors.email ? (
+        <Button variant="ghost" wide className="at-mt3" onClick={() => onWithKey(!withKey)}>
+          {withKey ? "Use my email" : "Use my sign-in key"}
+        </Button>
+      ) : null}
+      <button type="button" className="ob-link ob-stuck" aria-expanded={stuck} aria-controls={stuckId} onClick={() => setStuck(!stuck)}>
+        Can't sign in?
+      </button>
+      <div id={stuckId} className="ob-answer" hidden={!stuck}>
+        <p><b>Students:</b> ask your teacher or your school for a new sign-in link.</p>
+        <p><b>Teachers:</b> {doors.email ? "use the email on your account, or ask your space's admin for a new key." : "ask your space's admin for a new key."}</p>
+        <p>Still stuck? <a href="mailto:ManyTongues@proton.me">ManyTongues@proton.me</a></p>
+      </div>
+      {onJoin || (onTeach && doors.signup) ? (
+        <section className="ob-new">
+          <h2>New here?</h2>
+          {onJoin ? <NewRow title="I have a code" note="From your teacher or your school" onClick={onJoin} /> : null}
+          {onTeach && doors.signup ? <NewRow title="I teach a language" note="Open your own space" onClick={onTeach} /> : null}
+        </section>
+      ) : null}
     </>
   );
 }
 
 /** A teacher opening a space: three things asked, then the code, which can wait. */
-export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promise<void>; onBack: () => void }) {
+export function TeacherSignUp({ doors, onKey, onBack }: { doors: Doors; onKey: (key: string) => Promise<void>; onBack: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [lang, setLang] = useState<LangId>(DEFAULT_LANGUAGE);
+  const [card] = useState(keptCard);
+  const [lang, setLang] = useState<LangId | "">(() => likelyLang(window.location.search, card));
   const [agreed, setAgreed] = useState(false);
   const [made, setMade] = useState<{ key: string; ticket: string } | null>(null);
   const { busy, error, go } = useGo();
+  if (!doors.signup) {
+    /* Come straight from the homepage (0.939), before the site has
+       answered, or while it is not taking new teachers yet. */
+    return (
+      <>
+        <h1>Open your own space</h1>
+        {doors.known ? (
+          <Lede>
+            New spaces aren't open yet. Write to <a className="at-linkbtn" href="mailto:ManyTongues@proton.me?subject=I'd%20like%20to%20teach%20with%20ManyTongues">ManyTongues@proton.me</a> and
+            you'll hear when they are.
+          </Lede>
+        ) : <Lede>One moment…</Lede>}
+        <BackLink onClick={onBack} />
+      </>
+    );
+  }
   if (made) {
     return (
       <>
-        <h2>Confirm your email</h2>
+        <h1>Confirm your email</h1>
         <CodeEntry email={email} action="Confirm"
           onAgain={async () => {
             const r = await API.setEmail(email, made.key);
@@ -176,19 +320,21 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim() || !email.trim() || !agreed || busy) return;
+        if (!name.trim() || !email.trim() || !lang || !agreed || busy) return;
         void go(async () => {
           const L = LANGUAGES[lang];
           const r = await API.signUpSpace({
             displayName: name.trim(), email, language: lang, agreed,
             spaceName: `${name.trim()}'s ${L.name}`, courseTitle: L.name,
           });
+          if (suits(card, lang)) await placeFirstCard(card, lang, r.key);
           setMade({ key: r.key, ticket: r.ticket });
         });
       }}
     >
-      <h2>Open your own space</h2>
+      <h1>Open your own space</h1>
       <Lede>For teachers. Your students join it with a link from you.</Lede>
+      {lang && suits(card, lang) ? <Notice kind="ok">Your card will be waiting: {card.word}, “{card.mean}”.</Notice> : null}
       <Field label="Your name" lede="Your students see this.">
         <input className="at-input" autoComplete="name" placeholder="Sara" aria-label="Your name" value={name} autoFocus
           onChange={(e) => setName(e.target.value)} />
@@ -196,17 +342,24 @@ export function TeacherSignUp({ onKey, onBack }: { onKey: (key: string) => Promi
       <Field label="Email" lede="You sign in with it. Students don't see it.">
         <EmailBox value={email} onChange={setEmail} />
       </Field>
-      <LanguageRadio languages={LANGUAGES} value={lang} onChange={setLang} label="What do you teach?" name="signup-lang" />
+      <Field label="What do you teach?" htmlFor="signup-lang"
+        hint={lang && LANGUAGES[lang].basicOnly ? "Words, phrases and plain sentences, for now." : undefined}
+      >
+        <select id="signup-lang" className="at-input" value={lang} onChange={(e) => setLang(e.target.value as LangId)}>
+          <option value="" disabled>Choose a language</option>
+          {Object.values(LANGUAGES).sort((a, b) => a.name.localeCompare(b.name)).map((L) => <option key={L.id} value={L.id}>{L.name}</option>)}
+        </select>
+      </Field>
       <div className="at-mt3">
         <CheckList options={[{ id: "terms", title: "I'm 16 or older, and I agree to the terms." }]}
           chosen={agreed ? ["terms"] : []} onToggle={(_id, was) => setAgreed(!was)} />
         <Help>Read the <a className="at-linkbtn" href="/terms" target="_blank" rel="noreferrer">terms</a> and <a className="at-linkbtn" href="/privacy" target="_blank" rel="noreferrer">how your information is used</a>.</Help>
       </div>
       <Notice kind="error">{error}</Notice>
-      <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || !agreed || busy}>
-        {busy ? "Opening…" : "Open my space"}
+      <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || !email.trim() || !lang || !agreed || busy}>
+        {busy ? "Opening…" : "Start teaching"}
       </Button>
-      <Button variant="ghost" wide className="at-mt3" onClick={onBack}>Back</Button>
+      <BackLink onClick={onBack} />
     </form>
   );
 }

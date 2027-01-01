@@ -20,9 +20,8 @@ import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
-import { BeforeInviting, EmailSignIn, TeacherSignUp, useDoors } from "./email-screens.tsx";
+import { BackLink, BeforeInviting, SignInFrame, SignInPage, TeacherSignUp, useDoors } from "./email-screens.tsx";
 import { DESC_MAX } from "./description.ts";
-import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
@@ -221,7 +220,6 @@ import {
   ModulePickScreen,
   PickSheet,
   SheetAction,
-  BrandMark,
   TabPanels,
   switchesOf,
 } from "./shared.tsx";
@@ -257,6 +255,8 @@ export interface OnboardingPlace {
   unknown?: boolean;
   /** From an invite link, `?join=`. */
   joinCode?: string;
+  /** From a button on the public pages, `?start=` (0.939). */
+  start?: "" | "teach" | "signin";
   /** From a sign-in link, `#key=` (0.638). */
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
@@ -273,8 +273,11 @@ export function Onboarding({ onDone, place = {} }: {
 }) {
   const org = place.org;
   const [step, setStep] = useState(
-    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : "choose"
-  ); // link | choose | new | existing | key | email | teacher
+    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : place.start === "teach" ? "teacher" : "choose"
+  ); // link | choose | new | key | teacher
+  /* The key's box in place of the email's (2b). */
+  const [withKey, setWithKey] = useState(false);
+  const keyBox = useRef<HTMLInputElement>(null);
   const doors = useDoors();
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
@@ -349,7 +352,10 @@ export function Onboarding({ onDone, place = {} }: {
     } catch (e) {
       if (reach.caught(e, () => signIn(given, viaLink))) return;
       const why = String(e && (e as Error).message);
-      if (viaLink) setStep("existing");
+      if (viaLink) {
+        setWithKey(true);
+        setStep("choose");
+      }
       if (viaLink && place.onLinkFailed) place.onLinkFailed();
       setError(
         viaLink && why === "bad-key"
@@ -370,14 +376,77 @@ export function Onboarding({ onDone, place = {} }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place.linkKey, place.linkReady]);
 
-  /* The space's colour, as the accent on this page only, if it can be seen
-     on both themes (29a; src/contrast.ts). */
-  const accent = org && org.colour && usableAccent(org.colour) ? org.colour : "";
+  const keyForm = (
+    <>
+            {/* A password manager only offers to fill something it recognises as
+                a sign-in: a real form, a password field, and a username field to
+                hang the entry on. The handle isn't known yet, so the site itself
+                stands in for it. */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (busy) return;
+                if (!key.trim()) {
+                  keyBox.current?.focus();
+                  return;
+                }
+                const pasted = keyFromLink(key);
+                if (pasted) void signIn(pasted, true);
+                else void signIn();
+              }}
+            >
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                value="mufradat"
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="at-hiddenuser"
+              />
+              <label className="at-label" htmlFor="signin-key">Your sign-in key</label>
+              <div className="at-inputwrap">
+                <input
+                  ref={keyBox}
+                  className="at-input"
+                  type={showKey ? "text" : "password"}
+                  name="password"
+                  id="signin-key"
+                  autoComplete="current-password"
+                  placeholder="The five words you were given"
+                  value={key}
+                  autoFocus={withKey}
+                  onChange={(e) => {
+                    setKey(e.target.value);
+                    setError("");
+                  }}
+                />
+                <button
+                  type="button"
+                  className="at-showkey"
+                  onClick={() => setShowKey((v) => !v)}
+                >
+                  {showKey ? "Hide" : "Show"}
+                </button>
+              </div>
+              <Notice kind="error">{error}</Notice>
+              <Button variant="primary" wide
+                className="at-mt4"
+                type="submit"
+                disabled={busy}
+              >
+                {busy ? "Checking…" : "Sign in"}
+              </Button>
+            </form>
+    </>
+  );
+
   const closed = !!(org && org.closed);
+  const title = step === "link" ? "Signing you in…" : "Sign in";
 
   return (
-    <div className="ob" style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}>
-      <div className="ob-box">
+    <SignInFrame org={org}>
         {place.notice ? <Notice kind="warn">{place.notice}</Notice> : null}
         {elsewhere ? (
           /* A key or code from another space (53b): whose it is, and the two
@@ -407,182 +476,91 @@ export function Onboarding({ onDone, place = {} }: {
         ) : null}
         {!elsewhere && step === "link" && (
           <>
-            {org && org.logoData
-              ? <img className="ob-logo" src={org.logoData} alt="" width={72} height={72} />
-              : <BrandMark size={72} className="ob-logo" />}
-            <h1>{org ? org.name : "ManyTongues"}</h1>
-            <Lede>Signing you in…</Lede>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("existing")}>
-              Type my sign-in key instead
+            <h1>{title}</h1>
+            <Button variant="ghost" wide onClick={() => setStep("choose")}>
+              Sign in another way
             </Button>
           </>
         )}
 
         {!elsewhere && step === "choose" && (
-          <>
-            {org && org.logoData
-              ? <img className="ob-logo" src={org.logoData} alt="" width={72} height={72} />
-              : <BrandMark size={72} className="ob-logo" />}
-            <h1>{org ? org.name : "ManyTongues"}</h1>
-            {place.unknown ? (
-              <Notice kind="warn">
-                There's no space at this address. <a href="/">Go to the home page</a>.
-              </Notice>
-            ) : null}
-            {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
-            {!closed && !place.unknown ? (
-              <Button variant="primary" wide onClick={() => setStep("new")}>
-                {doors.email ? "I have a code or an invitation" : "Set up"}
-              </Button>
-            ) : null}
-            {!org && !place.unknown && doors.signup ? (
-              <Button wide className="at-mt3" onClick={() => setStep("teacher")}>
-                I'm a teacher: open my own space
-              </Button>
-            ) : null}
-            {doors.email ? (
-              <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("email")}>
-                Sign in by email
-              </Button>
-            ) : null}
-            <Button variant="ghost" wide
-              className="at-mt3"
-              onClick={() => setStep("existing")}
-            >
-              I already have a sign-in key
-            </Button>
-          </>
+          <SignInPage
+            doors={doors}
+            withKey={withKey}
+            onWithKey={(v) => {
+              setWithKey(v);
+              setError("");
+            }}
+            onKey={(k) => signIn(k)}
+            error={error}
+            notices={
+              <>
+                {place.unknown ? (
+                  <Notice kind="warn">
+                    <span>There's no space at this address. <a href="/">Go to the home page</a>.</span>
+                  </Notice>
+                ) : null}
+                {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
+              </>
+            }
+            keyForm={keyForm}
+            onJoin={closed || place.unknown ? null : () => { setError(""); setStep("new"); }}
+            onTeach={org || place.unknown ? null : () => { setError(""); setStep("teacher"); }}
+          />
         )}
 
-        {!elsewhere && step === "email" && (
-          <>
-            <EmailSignIn onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
-            <Notice kind="error">{error}</Notice>
-          </>
-        )}
         {!elsewhere && step === "teacher" && (
           <>
-            <TeacherSignUp onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
+            <TeacherSignUp doors={doors} onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
             <Notice kind="error">{error}</Notice>
           </>
         )}
 
         {!elsewhere && step === "new" && (
-          <>
-            <h2>What should people call you?</h2>
-            <Lede>
-              Your teachers and classmates see this. You can change it later.
-            </Lede>
-            <input
-              className="at-input"
-              placeholder="Sara"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) create(); } }}
-            />
-            <Help className="at-mt3 at-mb2">
-              Your invitation code, or a course code from your teacher.
-            </Help>
-            <input
-              className="at-input"
-              placeholder="Invitation or course code"
-              value={signupCode}
-              onChange={(e) => {
-                setSignupCode(e.target.value);
-                setError("");
-              }}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) create(); } }}
-            />
-            <Notice kind="error">{error}</Notice>
-            <Button variant="primary" wide
-              className="at-mt4"
-              disabled={!name.trim() || busy}
-              onClick={create}
-            >
-              {busy ? "Setting up…" : "Continue"}
-            </Button>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
-              Back
-            </Button>
-          </>
-        )}
-
-        {!elsewhere && step === "existing" && (
-          <>
-            <h2>Your sign-in key</h2>
-            <Lede>
-              The five words you were given when you set up. They bring your cards and courses to
-              this device.
-            </Lede>
-            {/* A password manager only offers to fill something it recognises as
-                a sign-in: a real form, a password field, and a username field to
-                hang the entry on. The handle isn't known yet, so the site itself
-                stands in for it. */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!key.trim() || busy) return;
-                const pasted = keyFromLink(key);
-                if (pasted) void signIn(pasted, true);
-                else void signIn();
-              }}
-            >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim() && !busy) void create();
+            }}
+          >
+            <h1>Join with a code</h1>
+            <Field label="Your code" lede="From your teacher or your school." htmlFor="join-code">
               <input
-                type="text"
-                name="username"
-                autoComplete="username"
-                value="mufradat"
-                readOnly
-                tabIndex={-1}
-                aria-hidden="true"
-                className="at-hiddenuser"
+                id="join-code"
+                className="at-input"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                value={signupCode}
+                autoFocus={!signupCode}
+                onChange={(e) => {
+                  setSignupCode(e.target.value);
+                  setError("");
+                }}
               />
-              <div className="at-inputwrap">
-                <input
-                  className="at-input"
-                  type={showKey ? "text" : "password"}
-                  name="password"
-                  id="signin-key"
-                  autoComplete="current-password"
-                  placeholder="cedar-harbour-quartz-ember-4f2a"
-                  value={key}
-                  autoFocus
-                  onChange={(e) => {
-                    setKey(e.target.value);
-                    setError("");
-                  }}
-                />
-                <button
-                  type="button"
-                  className="at-showkey"
-                  onClick={() => setShowKey((v) => !v)}
-                >
-                  {showKey ? "Hide" : "Show"}
-                </button>
-              </div>
-              <Notice kind="error">{error}</Notice>
-              <Button variant="primary" wide
-                className="at-mt4"
-                type="submit"
-                disabled={!key.trim() || busy}
-              >
-                {busy ? "Checking…" : "Sign in"}
-              </Button>
-            </form>
-            <Help className="at-mt3">
-              Lost your key? Ask your space's admin for a new one. Everyone else:
-              contact@manytongues.co. <a className="at-linkbtn" href="/help">Help</a>
-            </Help>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
-              Back
+            </Field>
+            <Field label="Your name" lede="Your teachers and classmates see this. You can change it later." htmlFor="join-name">
+              <input
+                id="join-name"
+                className="at-input"
+                autoComplete="name"
+                placeholder="Sara"
+                value={name}
+                autoFocus={!!signupCode}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Notice kind="error">{error}</Notice>
+            <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || busy}>
+              {busy ? "Joining…" : "Join"}
             </Button>
-          </>
+            <BackLink onClick={() => { setError(""); setStep("choose"); }} />
+          </form>
         )}
 
         {!elsewhere && step === "key" && made && (
           <>
-            <h2>Save your sign-in key</h2>
+            <h1>Save your sign-in key</h1>
             <Lede>
               It is the only way back into your account. Keep it in a password manager or write it down.
             </Lede>
@@ -625,13 +603,12 @@ export function Onboarding({ onDone, place = {} }: {
                 className="at-hiddenuser"
               />
               <Button variant="primary" wide className="at-mt4" type="submit">
-                I've saved it, carry on
+                I've saved it
               </Button>
             </form>
           </>
         )}
-      </div>
-    </div>
+    </SignInFrame>
   );
 }
 
@@ -5003,7 +4980,7 @@ function BackupScreen({
                         { value: "keep", label: "Keep the space's current name, address, look and admins" },
                         {
                           value: "file",
-                          label: "Take the file's name, logo, colour and admins",
+                          label: "Take the file's name, logo and admins",
                           note: "Its address and codes stay as they are now.",
                         },
                       ]}
@@ -9540,8 +9517,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     [cards, lendable, langOfModule, sentenceParts, lentById, readingOfModule],
   );
   const qualities: Map<string, Quality> = useMemo(
-    () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
-    [tab, modules, qualityOf],
+    () => (tab === "decks" ? new Map(modules.filter((d) => !(langOfModule(d) || ({} as Lang)).basicOnly).map((d) => [d.id, qualityOf(d)])) : new Map()),
+    [tab, modules, qualityOf, langOfModule],
   );
   /* The score each tile shows, and the list can be ordered by (0.874). */
   const scores: Map<string, number | null> = useMemo(
@@ -12959,7 +12936,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
-        onSaveText={saveText}
+        /* A text is an advanced card, which a language with basic cards
+           only has none of (0.937). */
+        onSaveText={lang.basicOnly ? undefined : saveText}
         meaningsOptional={noEnglish}
       />
     );
@@ -13265,7 +13244,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     /* And from its first word since 0.857 (the owner's 7a on Improve), so
        that Improve, behind a hold on this tab, is there when a module needs
        it most. The number itself still waits for a sentence or a recording. */
-    const hasQuality = !!openQuality && openQuality.score !== null;
+    /* Never where cards are basic only (0.937): most of what it suggests
+       is written on an advanced card. */
+    const hasQuality = !!openQuality && openQuality.score !== null && !(langOfModule(d) || ({} as Lang)).basicOnly;
     const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
     const moduleTabs: [string, string, string][] = [
       ["cards", "Cards", "cards"],
@@ -15375,15 +15356,15 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
 }) {
   /* Read until Edit, as a deck is (0.559): the draft is what Edit opened
      with, and nothing reaches the server until Save. */
-  type SpaceDraft = { name: string; slug: string; colour: string };
+  type SpaceDraft = { name: string; slug: string };
   const [draft, setDraft] = useState<SpaceDraft | null>(null);
   const [picking, setPicking] = useState(false);
   const snack = useSnackbar();
   const editing = !!draft;
-  const saved: SpaceDraft = { name: org.name, slug: org.slug, colour: org.colour || "" };
+  const saved: SpaceDraft = { name: org.name, slug: org.slug };
   const shown = draft || saved;
   const edit = (change: Partial<SpaceDraft>) => setDraft((d) => ({ ...(d || saved), ...change }));
-  const changed = !!draft && (draft.name.trim() !== org.name || draft.slug.trim() !== org.slug || draft.colour !== (org.colour || ""));
+  const changed = !!draft && (draft.name.trim() !== org.name || draft.slug.trim() !== org.slug);
   if (picking) {
     return (
       <ImageScreen
@@ -15430,7 +15411,6 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
               const ok = await run(() => API.updateOrg(org.id, {
                 name: draft.name.trim(),
                 ...(draft.slug.trim() !== org.slug ? { slug: draft.slug.trim().toLowerCase() } : {}),
-                colour: draft.colour,
               }), "Saved");
               if (ok) setDraft(null);
             },
@@ -15467,26 +15447,6 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
             ) : (
               <p className="at-readvalue">{org.logo ? "Set" : "None"}</p>
             )}
-          </Field>
-          <Field label="Colour" lede="Used on the space's sign-in page only.">
-            {editing ? (
-              <>
-                <input type="color" value={shown.colour || "#3b5bdb"} onChange={(e) => edit({ colour: e.target.value })} />
-                {shown.colour ? <Button variant="ghost" size="sm" onClick={() => edit({ colour: "" })}>No colour</Button> : null}
-              </>
-            ) : (
-              <p className="at-readvalue">
-                {shown.colour ? (
-                  <>
-                    <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: 4, background: shown.colour, verticalAlign: "-2px", marginInlineEnd: 6 }} />
-                    {shown.colour}
-                  </>
-                ) : "None"}
-              </p>
-            )}
-            {shown.colour && !usableAccent(shown.colour) ? (
-              <Help>This colour is too faint to use; the app's own will be shown.</Help>
-            ) : null}
           </Field>
         </fieldset>
       </div>

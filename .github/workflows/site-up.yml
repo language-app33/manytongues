@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SITE: https://manytongues.co
+      SITE: https://www.manytongues.co
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

@@ -18,7 +18,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -91,6 +91,8 @@ test("and the process it starts stops cleanly when a deploy asks it to", async (
   assert.equal(signal, null, "it was killed rather than allowed to stop");
   assert.equal(code, 0, `a deploy's stop must not read as a crash — exited ${code}. Output: ${said}`);
   assert.match(said, /SIGTERM/, "the signal never reached the server");
+  /* Left behind, it has the next start email the owner about a crash (0.944). */
+  assert.ok(!existsSync(path.join(dir, ".running")), "a normal stop left the mark of a crash");
   await rm(dir, { recursive: true, force: true });
 });
 

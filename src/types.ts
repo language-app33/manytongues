@@ -691,6 +691,12 @@ export interface Lang {
    */
   scriptNative: string;
   scriptShort: string;
+  /**
+   * It has basic cards only, a word, a phrase or a plain sentence (0.937): no advanced card, no
+   * Quality tab, and a line saying so where the language is chosen. See
+   * basicPack in languages.ts.
+   */
+  basicOnly?: boolean;
   /** How to recognise the script. Latin-written languages have none. */
   script?: RegExp;
   /** Type scale against Arabic, which is 1 by definition. */
@@ -736,7 +742,9 @@ export interface Lang {
   derived: Derived[];
   similarityKey: (word: string) => string;
   similarityMode: string;
-  context: LangContext;
+  /** How to find a word inside a phrase. Absent where nobody has said, and
+      then nothing looks for one: see supportsContext. */
+  context?: LangContext;
   translitDrilled: boolean;
   /**
    * How many words a sentence of a text may have before the editor calls

@@ -8,12 +8,115 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.937 — 31 December 2026
+## 0.945 — 1 January 2027
 
 **A check from outside that says when the site is down.** Every ten minutes
 or so GitHub asks the live site whether it is working. If it isn't, GitHub
 emails the owner of the repository, and again when it is back. It begins
 once this release is in main.
+
+## 0.944 — 1 January 2027
+
+**No more "ManyTongues stopped and started again" emails when a new version
+is put out.** The App admin got one almost every time, though nothing was
+wrong. Now it comes only when the app has really stopped by itself, and once
+an hour at most even if it keeps happening.
+
+## 0.943 — 1 January 2027
+
+**The homepage and the About page say how ManyTongues started**, with someone
+learning Palestinian Arabic and Huế Vietnamese, and carry no name or photo.
+The blanks are gone.
+
+**Teachers can sign up without a switch.** On a site that can send email,
+“Start teaching” opens the sign-up form. A variable, `OPEN_SIGNUP` set to
+`off`, closes it again.
+
+## 0.942 — 1 January 2027
+
+**ManyTongues can be found by search engines and AIs.**
+
+- **Search engines get a list of every public page**, one official address
+  for each, and the basic facts: what it is, which languages, that it's free.
+- **The homepage and language pages have new titles in search results**, such
+  as "Free Arabic practice app for your students | ManyTongues". The pages
+  themselves read as before.
+- **AI companies may read the public pages**, for answering and for training.
+  Teachers' cards and recordings are not on those pages.
+- **The app and every teacher's space are kept out of searches**, and so is
+  the whole beta site.
+- **A wrong address under the public pages says "Page not found"** instead of
+  opening the app.
+- **Each language page has a sample lesson and three answers of its own.** They
+  show only on beta until a speaker of each language has checked them.
+
+## 0.941 — 1 January 2027
+
+**A new sign-in page, in the homepage's look.**
+
+- **Signing in comes first.** The page opens on the email box, with “Use my
+  sign-in key” under it. Where the site can't send email, it opens on the key.
+- **“Can't sign in?”** opens a short answer there: what students do, what
+  teachers do, and where to write.
+- **“New here?”** has two ways in, each saying who it is for: “I have a code”
+  and “I teach a language”.
+- **Help, Privacy and Terms** are at the foot.
+- **The screens that follow look the same**: the emailed code, joining with a
+  code, saving a key, opening a space.
+- **A space's own page has the same look**, with its name and logo at the top.
+  A space's colour was used nowhere else, so it is no longer asked for. Colours
+  already chosen are kept but not shown.
+- **Opening a space**: the language is picked from a list in alphabetical
+  order, with none chosen beforehand.
+
+## 0.940 — 1 January 2027
+
+**The address to write to is now ManyTongues@proton.me**, on the homepage,
+Help, Privacy, Terms and in the app. The old one didn't reach anybody.
+Privacy says that Proton holds those emails.
+
+## 0.939 — 31 December 2026
+
+**A homepage for teachers.**
+
+- **The plain address now opens a homepage** for anyone who has not signed in
+  on that browser. People who are signed in, who open the app from its icon,
+  or who follow a link from their teacher get the app as before.
+- **A visitor can make a card there and answer its exercises**, eleven of
+  them, with their own voice and picture. Nothing they put in leaves their
+  device until they open a space. A picture never does.
+- **A page for teachers of each of the eight languages**, a comparison with
+  Quizlet and one with Anki, and a page about why ManyTongues exists.
+- **“Sign in” and “Start teaching” open the app's own screens.** A teacher who
+  opens a space finds the card they made on the homepage in it, with its
+  recording, in a first module of their course.
+- While opening a space is switched off, “Start teaching” says so and gives
+  an address to write to.
+- Still to fill in: the language Taleb was learning, and a photo.
+
+## 0.938 — 31 December 2026
+
+**The privacy page and terms are no longer drafts.** The blanks for a name,
+mailing address and state are gone, and people write to
+contact@manytongues.co. The line on which state's law applies is out until
+there is a state to name.
+
+## 0.937 — 31 December 2026
+
+**French, German, Italian, Portuguese and Spanish, with basic cards.**
+
+- **A course or a module can be in any of the five.** A teacher writes words,
+  phrases and plain sentences with their meaning, and adds recordings,
+  pictures, a description and a pronunciation note as in every language.
+  Students read, listen to, write and say them.
+- **What they don't have yet:** verb tables, numbers, pronouns, grammar,
+  conversations and sentences with blanks. Where the language is chosen, and
+  on the card, a line says so. The module's Quality tab is left out.
+- **Accents.** One left off is forgiven and shown; one typed wrong is wrong.
+  Ñ in Spanish and ä, ö, ü in German are letters of their own and are not
+  forgiven, though ae, oe, ue and ss are accepted in German. Capitals,
+  apostrophes and hyphens are not marked.
+- On-screen keys carry each language's accented letters.
 
 ## 0.936 — 31 December 2026
 

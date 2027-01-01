@@ -32,10 +32,11 @@ up. The steps below are done once. Menu names are Brevo's, as of December
    | `MAIL_FROM` | `ManyTongues <hello@mail.manytongues.co>` |
    | `ALERT_TO` | the address that should hear when something is failing |
 
-7. **Check it.** The first screen now offers *Sign in by email*. In You →
+7. **Check it.** The sign-in page now asks for an email first. In You →
    Settings, add your own email and type the code you get. If none comes,
    Railway's log says `email not sent`, with the reason's number.
 
-**Leave `OPEN_SIGNUP` alone for now.** Setting it to `on` lets any teacher
-open a space, and the privacy page and terms have to be final first:
-no yellow blanks left, and the draft line taken off.
+**Setting this up opens the app to the public.** Once it can send email,
+any teacher can open a space. To stop that, now or later, add a variable
+`OPEN_SIGNUP` with the value `off`. The live app needs the three variables
+above too, with a key of its own.

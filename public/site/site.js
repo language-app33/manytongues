@@ -1,0 +1,322 @@
+/*
+ * The public pages' own script (0.939): the card a visitor makes on the
+ * page and the exercises it turns into, and the visitor's own language in
+ * the examples. Nothing here is sent anywhere. The card, and a recording,
+ * are kept on the device when "Start teaching" is pressed, for
+ * src/first-card.ts to put in the new space; a picture is not kept at all.
+ *
+ * `values` is pure and runs at build time too (site/pages.mjs), so a page
+ * reads right before this file has arrived. The page says where each value
+ * goes: data-text, data-if, data-set (attributes), data-click, data-input
+ * and data-change.
+ */
+
+/** @typedef {"ar" | "fr" | "de" | "he" | "it" | "pt" | "es" | "vi"} Lang */
+
+/** The languages taught, by the id a browser gives them. @type {Record<string, string>} */
+export const NAMES = { ar: "Arabic", fr: "French", de: "German", he: "Hebrew", it: "Italian", pt: "Portuguese", es: "Spanish", vi: "Vietnamese" };
+
+/** Five phrases in each: see you tomorrow, and the four in ENGLISH. @type {Record<string, string[]>} */
+const PHRASES = {
+  ar: ["بشوفك بكرا", "كيف حالك؟", "صباح الخير", "ما في مشكلة", "تصبح على خير"],
+  he: ["נתראה מחר", "מה שלומך?", "בוקר טוב", "אין בעיה", "לילה טוב"],
+  vi: ["Hẹn gặp lại ngày mai", "Bạn khỏe không?", "Chào buổi sáng", "Không sao", "Chúc ngủ ngon"],
+  fr: ["À demain", "Comment ça va ?", "Bonjour", "Pas de problème", "Bonne nuit"],
+  de: ["Bis morgen", "Wie geht's?", "Guten Morgen", "Kein Problem", "Gute Nacht"],
+  it: ["Ci vediamo domani", "Come stai?", "Buongiorno", "Nessun problema", "Buonanotte"],
+  pt: ["Até amanhã", "Tudo bem?", "Bom dia", "Sem problema", "Boa noite"],
+  es: ["Nos vemos mañana", "¿Cómo estás?", "Buenos días", "No hay problema", "Buenas noches"],
+};
+const MEANT = "See you tomorrow";
+const ENGLISH = ["", "How are you?", "Good morning", "No problem", "Good night"];
+
+/** House, book, sun and bread, for a card that is one word. @type {Record<string, string[]>} */
+const WORDS = {
+  ar: ["بيت", "كتاب", "شمس", "خبز"], he: ["בית", "ספר", "שמש", "לחם"], vi: ["nhà", "sách", "mặt trời", "bánh mì"],
+  fr: ["maison", "livre", "soleil", "pain"], de: ["Haus", "Buch", "Sonne", "Brot"], it: ["casa", "libro", "sole", "pane"],
+  pt: ["casa", "livro", "sol", "pão"], es: ["casa", "libro", "sol", "pan"],
+};
+const ENGLISH_WORDS = ["House", "Book", "Sun", "Bread"];
+
+/** Coffee, house, book, and a house described: "Teach without translating". @type {Record<string, string[]>} */
+export const PLAIN = {
+  ar: ["قهوة", "بيت", "كتاب", "المكان اللي بنعيش فيه"], vi: ["cà phê", "nhà", "sách", "Nơi chúng ta sống"],
+  he: ["קפה", "בית", "ספר", "המקום שבו גרים"], fr: ["café", "maison", "livre", "L'endroit où on habite"],
+  de: ["Kaffee", "Haus", "Buch", "Der Ort, an dem wir wohnen"], it: ["caffè", "casa", "libro", "Il posto dove abitiamo"],
+  pt: ["café", "casa", "livro", "O lugar onde moramos"], es: ["café", "casa", "libro", "El lugar donde vivimos"],
+};
+
+/* The pictures the visitor's own stands among. */
+const drawn = (/** @type {string} */ d) => "data:image/svg+xml," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="none" stroke="#0F2A28" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`,
+);
+const PICTURES = [
+  ["House", drawn('<path d="M11 21v20h26V21" fill="#7FD1C7"/><path d="M6 24L24 8l18 16"/><path d="M20 41V29h8v12" fill="#FFFFFF"/>')],
+  ["Book", drawn('<path d="M24 13c-4-3-10-4-17-3v26c7-1 13 0 17 3 4-3 10-4 17-3V10c-7-1-13 0-17 3z" fill="#E6E1F5"/><path d="M24 13v26"/>')],
+  ["Sun", drawn('<circle cx="24" cy="24" r="9" fill="#F7C548"/><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.5 10.5l3.5 3.5M34 34l3.5 3.5M37.5 10.500L34 14M14 34l-3.5 3.5"/>')],
+  ["Coffee", drawn('<path d="M9 19h25v11a9 9 0 0 1-9 9h-7a9 9 0 0 1-9-9z" fill="#FF7A59"/><path d="M34 22h2.500a5 5 0 0 1 0 10H34M15 13c-2-3 2-4 0-7M22 13c-2-3 2-4 0-7M29 13c-2-3 2-4 0-7"/>')],
+];
+
+/** The first of a browser's languages that is taught, or "". @param {readonly string[]} list */
+export function visitorLang(list) {
+  for (const one of list) {
+    const c = String(one || "").toLowerCase().split("-")[0].replace("iw", "he");
+    if (NAMES[c]) return c;
+  }
+  return "";
+}
+
+const norm = (/** @type {string} */ t) => t.normalize("NFC").replace(/[\u064B-\u0652\u0591-\u05C7]/g, "").replace(/[.,!?¿¡؟،…]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/* Accents left off are forgiven, as in the app; ä, ö, ü and ñ are letters. */
+const bare = (/** @type {string} */ t) => norm(t).replace(/[^äöüñ]/g, (c) => c.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+const same = (/** @type {string} */ v, /** @type {string} */ w) => norm(v) === norm(w) || norm(v) === bare(w);
+
+/** Which language the words look to be in, or `other`. @param {string} word @param {string} other */
+function looksLike(word, other) {
+  if (/[\u0600-\u06FF]/.test(word)) return "ar";
+  if (/[\u0590-\u05FF]/.test(word)) return "he";
+  if (/[ăđơưảạắằẳẵặấầẩẫậẻẽẹếềểễệỉĩịỏọốồổỗộớờởỡợủũụứừửữựỳỷỹỵ]/i.test(word)) return "vi";
+  if (/[ñ¿¡]/i.test(word)) return "es";
+  if (/[äß]/i.test(word)) return "de";
+  return other;
+}
+
+/**
+ * What the visitor has done so far. `word` is null until they write one;
+ * `a` holds their answers, by exercise.
+ * @typedef {{ word: string | null, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, a: Record<string, any> }} State
+ */
+/** @returns {State} */
+export const fresh = () => ({ word: null, mean: MEANT, rec: false, busy: false, silent: false, pic: "", badPic: false, a: {} });
+
+const GOOD = "#1F7A55", BAD = "#B3402A";
+const tint = (/** @type {string} */ st) =>
+  st === "ok" ? { line: GOOD, fill: "#E1F1E9" } : st === "no" ? { line: BAD, fill: "#FBE9E4" } : st === "on" ? { line: "#0F2A28", fill: "#DCEBE8" } : { line: "#C3CCDC", fill: "#FFFFFF" };
+const say = (/** @type {string} */ st) =>
+  st === "ok" ? { say: "Correct", color: GOOD } : st === "no" ? { say: "Not this one. Try again", color: BAD } : { say: "", color: GOOD };
+const size = (/** @type {string} */ t, /** @type {number} */ big) => `${t.length > 17 ? 23 : t.length > 9 ? 25 : big}px`;
+
+/** The answer to each exercise answered by typing: the meaning, or the word. */
+const TYPED = { t2: "mean", t6: "mean", t5: "word", t7: "word", t10: "word" };
+
+/**
+ * Everything the page shows, from what the visitor has done.
+ * @param {State} s
+ * @param {string} pageLang  The language the page is about; "" on the homepage.
+ * @param {string} seen      The visitor's own, where it is taught.
+ * @returns {Record<string, any>}
+ */
+export function values(s, pageLang, seen) {
+  const start = pageLang || seen || "it";
+  const text = s.word === null ? PHRASES[start][0] : s.word;
+  const word = text.trim(), mean = s.mean.trim(), a = s.a;
+  const id = text === PHRASES[start][0] ? start : looksLike(word, pageLang || seen);
+  const W = word || "Your phrase", M = mean || "Its meaning";
+  const phrase = word.split(/\s+/).length > (id === "vi" ? 2 : 1);
+  const around = !id ? [["Your next word", "House"], ["Another word", "Book"], ["One more word", "Sun"], ["The word after", "Bread"]]
+    : phrase ? PHRASES[id].map((t, i) => [t, ENGLISH[i]]).slice(1)
+      : WORDS[id].map((t, i) => [t, ENGLISH_WORDS[i]]);
+  const [x, y] = around.filter((o) => norm(o[0]) !== norm(word) && norm(o[1]) !== norm(mean));
+
+  /** @type {Record<string, string>} */
+  const right = { c1: M, c4: W, c8: W, c9: W, c11: "Your picture" };
+  const choose = (/** @type {string} */ k, /** @type {string[]} */ list) => list.map((t) => ({ t, k, ...tint(a[k] === t ? (t === right[k] ? "ok" : "no") : "") }));
+  const chosen = (/** @type {string} */ k) => say(a[k] === undefined ? "" : a[k] === right[k] ? "ok" : "no");
+  const three = PICTURES.filter((o) => norm(o[0]) !== norm(mean)).slice(0, 3);
+  const four = [["Picture 1", three[0][1]], ["Picture 2", three[1][1]], ["Your picture", s.pic], ["Picture 3", three[2][1]]];
+  const pairs = [x, [W, M], y], done = a.done || [], sel = a.sel;
+  const tile = (/** @type {number} */ side) => (/** @type {number} */ i) => ({
+    t: pairs[i][side], k: `pair:${side}:${i}`, ...tint(done.includes(i) ? "ok" : sel && sel.side === side && sel.i === i ? "on" : ""),
+  });
+  const plain = PLAIN[pageLang || seen || "de"];
+  const shot = pageLang || seen || "es";
+  /** @type {Record<string, any>} */
+  const out = {
+    word: text, mean: s.mean, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
+    heroPic: `/site/${shot}.jpg`, heroAlt: `A student choosing the meaning of a phrase in ${NAMES[shot]} in the app`,
+    stepPic: `/site/${seen === "vi" ? "pt" : "vi"}.jpg`,
+    ntCoffee: plain[0], ntHouse: plain[1], ntBook: plain[2], ntAbout: plain[3],
+    rec: s.rec, noRec: !s.rec, recFill: s.busy ? "#FFE3DB" : "#FFFFFF", recDot: s.busy ? "2px" : "50%",
+    recTitle: s.busy ? "Recording. Tap to stop" : s.rec ? "Say it again" : "Say it out loud",
+    recNote: s.silent ? "No microphone here, so these stay silent" : s.rec ? "Your voice is in the listening exercises" : "For the listening exercises",
+    pic: !!s.pic, noPic: !s.pic, picUrl: s.pic, picTitle: s.pic ? "Change the picture" : "Add a picture",
+    picNote: s.badPic ? "That one didn't open. Try another" : "Stays in your browser",
+    waiting: s.pic ? "Your card will be waiting in your space, without the picture." : "Your card will be waiting in your space.",
+    c1: choose("c1", [x[1], M, y[1]]), c4: choose("c4", [y[0], W, x[0]]), c8: choose("c8", [x[0], y[0], W]), c9: choose("c9", [W, x[0], y[0]]),
+    c11: choose("c11", four.map((o) => o[0])).map((o, i) => ({ ...o, src: four[i][1] })),
+    f1: chosen("c1"), f4: chosen("c4"), f8: chosen("c8"), f9: chosen("c9"), f11: chosen("c11"),
+    pl: [0, 1, 2].map(tile(0)), pr: [1, 2, 0].map(tile(1)), f3: say(done.length === 3 ? "ok" : a.miss ? "no" : ""),
+  };
+  for (const k of Object.keys(TYPED)) {
+    out[k] = { v: (a[k] || {}).v || "" };
+    out[k.replace("t", "f")] = say((a[k] || {}).st);
+  }
+  return out;
+}
+
+/** The state after a choice or a tile is tapped, or a typed answer checked. @param {State} s @param {string} k @param {Record<string, any>} v @param {string} [given] @returns {State} */
+export function answered(s, k, v, given) {
+  const put = (/** @type {Record<string, any>} */ more) => ({ ...s, a: { ...s.a, ...more } });
+  if (k in TYPED) {
+    const said = (s.a[k] || {}).v || "";
+    const want = TYPED[/** @type {keyof typeof TYPED} */ (k)] === "mean" ? v.shownM : v.shown;
+    return said.trim() ? put({ [k]: { v: said, st: same(said, want) ? "ok" : "no" } }) : s;
+  }
+  if (!k.startsWith("pair:")) return put({ [k]: given });
+  const [side, i] = k.split(":").slice(1).map(Number);
+  const { sel, done = [] } = s.a;
+  if (done.includes(i)) return s;
+  if (!sel || sel.side === side) return put({ sel: { side, i }, miss: false });
+  return put({ sel: null, miss: sel.i !== i, done: sel.i === i ? [...done, i] : done });
+}
+
+/* `c1.0.t` in the values. */
+const at = (/** @type {Record<string, any>} */ v, /** @type {string} */ path) => path.split(".").reduce((/** @type {any} */ o, k) => (o === undefined || o === null ? "" : o[k]), v);
+/** Text with its `{{ names }}` filled. @param {string} text @param {Record<string, any>} v */
+export const filled = (text, v) => text.replace(/\{\{ ([\w.]+) \}\}/g, (_, path) => String(at(v, path)));
+
+/** Where src/first-card.ts looks for the card. */
+const KEPT = "manytongues:first-card";
+/* What the server takes for one recording, with some to spare. */
+const MOST = 1000 * 1000;
+
+function run() {
+  const pageLang = document.documentElement.dataset.teaches || "";
+  const seen = pageLang ? "" : visitorLang(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
+  let s = fresh();
+  let v = values(s, pageLang, seen);
+  /** @type {MediaRecorder | null} */
+  let recorder = null;
+  let voice = "";
+  const all = (/** @type {string} */ what) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(what)]);
+  const texts = all("[data-text]"), ifs = all("[data-if]");
+  const sets = all("[data-set]").map((el) => ({ el, to: Object.entries(JSON.parse(el.dataset.set || "{}")) }));
+
+  function show() {
+    v = values(s, pageLang, seen);
+    for (const el of texts) {
+      const t = String(at(v, el.dataset.text || ""));
+      if (el.textContent !== t) el.textContent = t;
+    }
+    for (const el of ifs) el.hidden = !at(v, el.dataset.if || "");
+    for (const { el, to } of sets) {
+      for (const [name, text] of to) {
+        const t = filled(String(text), v);
+        if (name === "value") {
+          const box = /** @type {HTMLInputElement} */ (el);
+          if (box.value !== t) box.value = t;
+        } else if (!t) el.removeAttribute(name);
+        else if (el.getAttribute(name) !== t) el.setAttribute(name, t);
+      }
+    }
+  }
+  const change = (/** @type {Partial<State>} */ more) => {
+    s = { ...s, ...more };
+    show();
+  };
+
+  async function record() {
+    if (s.busy) {
+      if (recorder) recorder.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      /** @type {Blob[]} */
+      const bits = [];
+      const mr = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      recorder = mr;
+      mr.ondataavailable = (e) => bits.push(e.data);
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const r = new FileReader();
+        r.onload = () => {
+          voice = String(r.result);
+          change({ rec: true, busy: false, silent: false });
+        };
+        r.readAsDataURL(new Blob(bits, { type: mr.mimeType || "audio/webm" }));
+      };
+      mr.start();
+      change({ busy: true });
+    } catch {
+      change({ rec: true, silent: true });
+    }
+  }
+
+  /** The picture, made small and kept in memory only. @param {HTMLInputElement} box */
+  async function addpic(box) {
+    const file = box.files && box.files[0];
+    if (!file) return;
+    try {
+      const b = await createImageBitmap(file);
+      const k = Math.min(1, 480 / Math.max(b.width, b.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(b.width * k));
+      c.height = Math.max(1, Math.round(b.height * k));
+      const g = c.getContext("2d");
+      if (!g) throw new Error("no canvas");
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(b, 0, 0, c.width, c.height);
+      const { c9: _c9, t10: _t10, c11: _c11, ...a } = s.a;
+      change({ pic: c.toDataURL("image/jpeg", 0.85), badPic: false, a });
+    } catch {
+      change({ badPic: true });
+    }
+    box.value = "";
+  }
+
+  /** The card as it stands, for the space they are about to open. */
+  function keep() {
+    const word = v.word.trim(), mean = v.mean.trim();
+    try {
+      if (!word || !mean) localStorage.removeItem(KEPT);
+      else localStorage.setItem(KEPT, JSON.stringify({
+        word, mean, lang: v.id, own: s.word !== null,
+        /* What they most likely teach, for the sign-up to start from. */
+        teaches: pageLang || (s.word !== null ? v.id : seen), voice: voice.length < MOST ? voice : "",
+      }));
+    } catch {
+      /* Private browsing, or no room: they make it again in the app. */
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const el = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest("[data-click], a[href^='/?start=teach']") : null);
+    if (!el) return;
+    if (el instanceof HTMLAnchorElement) {
+      if (document.querySelector("#try")) keep();
+      return;
+    }
+    const what = el.dataset.click || "";
+    if (what === "record") void record();
+    else if (what === "play") {
+      if (voice) void new Audio(voice).play();
+    } else if (what.endsWith(".check")) change(answered(s, what.replace(".check", ""), v));
+    else {
+      const o = at(v, what.replace(/\.go$/, ""));
+      change(answered(s, o.k, v, o.t));
+    }
+  });
+  document.addEventListener("input", (e) => {
+    const box = /** @type {HTMLInputElement} */ (e.target);
+    const what = box.dataset ? box.dataset.input || "" : "";
+    if (what === "setword") {
+      voice = "";
+      change({ word: box.value, a: {}, rec: false, silent: false });
+    } else if (what === "setmean") change({ mean: box.value, a: {} });
+    else if (what) change({ a: { ...s.a, [what.replace(".set", "")]: { v: box.value } } });
+  });
+  document.addEventListener("keydown", (e) => {
+    const box = /** @type {HTMLInputElement} */ (e.target);
+    const what = (box.dataset && box.dataset.input) || "";
+    if (e.key === "Enter" && what.endsWith(".set")) change(answered(s, what.replace(".set", ""), v));
+  });
+  document.addEventListener("change", (e) => {
+    const box = /** @type {HTMLInputElement} */ (e.target);
+    if (box.dataset && box.dataset.change === "addpic") void addpic(box);
+  });
+  show();
+}
+
+if (typeof document !== "undefined") run();
