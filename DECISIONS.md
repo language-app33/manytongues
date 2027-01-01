@@ -13822,6 +13822,24 @@ a phone (1 January 2027) and decided each change on a page of mock-ups.
 - **The first picture is the same exercise in every language,** because it
   has no word in it. The card above it is in the visitor's own.
 
+## The website promises only what the app does (0.957)
+
+The marketing document of December 2026 was held up against the homepage and
+the app (1 January 2027), and the owner decided each difference.
+
+- **Whoever runs a space sets its name, logo and address.** The homepage had
+  promised it while only the App admin could. The same server action serves
+  both, and refuses a space admin anything else it can change. An old address
+  is kept for its space for ever, so a space admin may leave five behind and
+  no more: otherwise one person could use up the good ones.
+- **A new address reloads the app there,** since which space somebody is in
+  is read from the address.
+- **"Learned" is described as the rules have it** (`src/progress-rules.ts`):
+  written from its meaning, and right again on later days. The document had
+  said "when they know it every way", which stopped being true at 0.924.
+- **The example address stays without "www."** though only the name with it
+  opens today (the owner's 2b); connecting the plain name is planned.
+
 ## A place that waits still lets in the keys it knows (0.958)
 
 Wrong keys and codes are counted by where they come from, and past forty

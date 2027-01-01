@@ -2400,6 +2400,8 @@ export function slugProblem(slug) {
   if (RESERVED_SLUGS.has(slug)) return "slug-invalid";
   return "";
 }
+/** How many addresses a space may have left behind before only the App admin can change it again. */
+const MAX_FORMER_SLUGS = 5;
 /** A hex colour or nothing. @param {unknown} c */
 const colourOf = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).toLowerCase() : "");
 
@@ -8114,6 +8116,8 @@ async function handle(req) {
         "admin-course-language", "admin-new-code", "admin-card", "admin-delete-flags",
         "admin-suspend-user", "admin-reactivate-user", "admin-new-invite", "admin-hand-over",
         "admin-purge-former", "admin-remove-member", "admin-delete-org",
+        /* Its name, logo and address alone (0.957). */
+        "admin-update-org",
       ]);
       if (!iAmAdmin && !(iRunThis && SPACE_ADMIN_MAY.has(action))) return json({ error: "admin-only" }, 403);
 
@@ -8245,7 +8249,7 @@ async function handle(req) {
         /* And who has left the space (30c). */
         const former = (await readJson(store, K.former(acting))) || [];
         /* And the space's invitation, for its admins to share (37a). */
-        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
+        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, logo: actingOrgDoc.logo || "", admins: actingOrgDoc.admins || [] } : null;
         return jsonTagged(req, { ok: true, users, courses, decks: modules, flags, former, invite, linkSlug: actingOrgDoc ? actingOrgDoc.slug : "" });
       }
 
@@ -9214,11 +9218,15 @@ async function handle(req) {
         });
       }
 
-      /* A space's name, address, logo and colour (21a), App admins only.
-         A new address keeps the old one forwarding, for ever (8b). */
+      /* A space's name, address, logo and colour (21a). A new address keeps
+         the old one forwarding, for ever (8b). Whoever runs a space may
+         change its name, logo and address (0.957), and nothing else here:
+         what it may store and which features it has stay the App admin's. */
       if (action === "admin-update-org") {
-        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         const id = String(body.id || "");
+        if (!iAmAdmin && (id !== acting || ["colour", "sets", "improve", "limitMb"].some((k) => body[k] !== undefined))) {
+          return json({ error: "admin-only" }, 403);
+        }
         const org = await readJson(store, K.org(id));
         if (!org) return json({ error: "no-space" }, 404);
         const slug = body.slug === undefined ? org.slug : String(body.slug || "").trim().toLowerCase();
@@ -9227,6 +9235,10 @@ async function handle(req) {
         if (slug !== org.slug) {
           const problem = slugProblem(slug);
           if (problem) return json({ error: problem }, 400);
+          /* An address is never given up, so nobody may collect them. One
+             the space had before is its own, and can be gone back to. */
+          const had = (org.formerSlugs || []).includes(slug);
+          if (!iAmAdmin && !had && (org.formerSlugs || []).length >= MAX_FORMER_SLUGS) return json({ error: "slug-often" }, 409);
           const took = await updateJson(store, K.slug(slug), (/** @type {any} */ cur) => (cur ? null : id));
           if (took !== id) return json({ error: "slug-taken" }, 409);
         }
@@ -9242,10 +9254,10 @@ async function handle(req) {
             ...(body.improve !== undefined ? { improve: !!body.improve } : {}),
             /* What it may store, in megabytes; 0 for no limit (0.932). */
             ...(Number.isFinite(body.limitMb) && body.limitMb >= 0 ? { limit: Math.round(body.limitMb * 1024 * 1024) } : {}),
-            ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))] } : {}),
+            ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))].filter((x) => x !== slug) } : {}),
           };
         });
-        return json({ ok: true, org: next });
+        return json({ ok: true, org: iAmAdmin || !next ? next : orgCard(next) });
       }
 
       /*

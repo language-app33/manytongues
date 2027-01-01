@@ -704,7 +704,7 @@ export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[]; firstOver?: boo
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
   Promise<{ ok: true; org: OrgRow; admin: User; key: string }> =>
   call("admin-create-org", { body: { name, slug, adminName, logo, colour, selfAdmin } });
-export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }) =>
+export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }): Promise<{ ok: true; org: OrgCard }> =>
   call("admin-update-org", { body: { id, ...change } });
 export const orgAdmins = (id: string, change: { add?: string; remove?: string }) =>
   call("admin-org-admins", { body: { id, ...change } });
@@ -908,6 +908,7 @@ export function explain(err: unknown): string {
       "removed": "You were removed from that space. Ask its admin to let you back in.",
       "no-space": "There's no space at this address.",
       "slug-taken": "That address is taken. Addresses are never reused.",
+      "slug-often": "This space's address has changed too many times. Write to us to change it again.",
       "slug-invalid": "An address is 3 to 40 lower-case letters, digits and dashes, starting with a letter, and some words are kept for the app.",
       "not-in-space": "That person isn't in this space.",
       "own-space": "You can't close or delete a space your own account is in.",

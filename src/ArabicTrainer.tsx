@@ -22086,6 +22086,23 @@ export default function ArabicTrainer() {
               /* In another space too, the account stays and starts there;
                  otherwise it went with this one, and its practice, so there
                  is nothing to send first (0.932). */
+              /* Its new name and logo show at once (0.957). A new address is
+                 gone to: which space this is, is read from the address. */
+              onSpaceChanged={(org) => {
+                const face = { name: org.name, logo: org.logo, slug: org.slug };
+                const moved = !!shownSpace && shownSpace.slug !== org.slug;
+                const patched = <T extends { id: string }>(o: T): T => (o && o.id === org.id ? { ...o, ...face } : o);
+                const was = account as any;
+                const merged = {
+                  ...account,
+                  ...(was.org && typeof was.org === "object" ? { org: patched(was.org) } : {}),
+                  ...(Array.isArray(was.orgs) ? { orgs: was.orgs.map(patched) } : {}),
+                };
+                API.saveAccount(merged);
+                if (moved) return window.location.assign(`/${org.slug}`);
+                setAccount(merged);
+                if (addressSpace && addressSpace.id === org.id) setAddressSpace({ ...addressSpace, ...face, logoData: "" });
+              }}
               onDeleted={async () => {
                 if ((account.orgs || []).length > 1) {
                   window.location.assign("/");

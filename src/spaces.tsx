@@ -3219,8 +3219,10 @@ function NightlyLine() {
   );
 }
 
-export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, superMode = false }: {
+export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, onSpaceChanged = () => {}, superMode = false }: {
   account: User;
+  /** The space's name, logo or address was changed here (0.957). */
+  onSpaceChanged?: (org: API.OrgCard) => void;
   /** The space was deleted by whoever ran it (0.932): their account may have gone with it. */
   onDeleted?: () => void | Promise<void>;
   /** The space this is open in: where a restore puts material from before spaces. */
@@ -3728,6 +3730,9 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
                     action: () => API.newInvite(),
                   })} /></BeforeInviting>
                 </Section>
+              ) : null}
+              {data && data.invite ? (
+                <SpaceFace key={`face ${data.invite.id}`} space={data.invite} busy={busy} error={error} run={run} ask={setConfirm} onChanged={onSpaceChanged} />
               ) : null}
               {/* Above the list, which can be long (0.954): below it, and
                   only for space admins, it wasn't found. */}
@@ -15513,6 +15518,94 @@ function AddressInput({ value, onChange, placeholder }: {
   );
 }
 
+/*
+ * A space's name, logo and address, for whoever runs it (0.957). What its
+ * people see: on its own sign-in page, and at the top of the You menu.
+ * Nothing is sent until Save, the logo included.
+ */
+function SpaceFace({ space, busy, error, run, ask, onChanged }: {
+  space: { id: string; name: string; slug: string; logo?: string };
+  busy: boolean;
+  error: string;
+  run: (work: () => Promise<unknown>, said?: string) => Promise<boolean>;
+  ask: (p: Pending) => void;
+  onChanged: (org: API.OrgCard) => void;
+}) {
+  const saved = { name: space.name, slug: space.slug, logo: space.logo || "" };
+  const [draft, setDraft] = useState<typeof saved | null>(null);
+  const [picking, setPicking] = useState(false);
+  const { src } = usePicture((draft || saved).logo);
+  if (draft && picking) {
+    return (
+      <ImageScreen
+        logo
+        title="Logo"
+        images={draft.logo ? [draft.logo] : []}
+        onChange={(next) => setDraft({ ...draft, logo: next[next.length - 1] || "" })}
+        onClose={() => setPicking(false)}
+      />
+    );
+  }
+  if (!draft) {
+    return (
+      <Section head title="Name, logo and address" lede="What people see when they sign in to this space.">
+        <Tile
+          title={src ? <span className="at-spaceline" style={{ padding: 0, color: "inherit" }}><img className="at-spacebadge" src={src} alt="" />{space.name}</span> : space.name}
+          meta={`manytongues.co/${space.slug}`}
+          onOpen={() => setDraft(saved)}
+        />
+      </Section>
+    );
+  }
+  const name = draft.name.trim();
+  const slug = draft.slug.trim().toLowerCase();
+  const changed = name !== saved.name || slug !== saved.slug || draft.logo !== saved.logo;
+  const save = async () => {
+    let org: API.OrgCard | null = null;
+    const ok = await run(async () => {
+      org = (await API.updateOrg(space.id, {
+        ...(name !== saved.name ? { name } : {}),
+        ...(draft.logo !== saved.logo ? { logo: draft.logo } : {}),
+        ...(slug !== saved.slug ? { slug } : {}),
+      })).org;
+      return true;
+    }, "Saved");
+    if (!ok) return;
+    setDraft(null);
+    if (org) onChanged(org);
+  };
+  return (
+    <Screen
+      title="Name, logo and address"
+      onBack={() => (changed
+        ? ask({
+          title: "Discard your changes?",
+          confirmLabel: "Discard",
+          body: <p>What you changed hasn't been saved.</p>,
+          action: async () => setDraft(null),
+        })
+        : setDraft(null))}
+      backIcon="close"
+      backLabel="Cancel"
+      action={<Button variant="primary" size="sm" disabled={!changed || !name || busy} onClick={save}>Save</Button>}
+    >
+      <Notice kind="error">{error}</Notice>
+      <Field label={<>Name<span className="at-reqstar" aria-hidden="true" /></>}>
+        <input className="at-input" value={draft.name} maxLength={60} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      </Field>
+      <Field label="Logo" lede="Shown on the space's sign-in page and at the top of the You menu.">
+        <div className="at-spaceline" style={{ padding: 0 }}>
+          {src ? <img className="at-spacebadge" src={src} alt="The logo" /> : null}
+          <Button size="sm" icon="image" onClick={() => setPicking(true)}>{draft.logo ? "Change the logo" : "Add a logo"}</Button>
+        </div>
+      </Field>
+      <Field label="Address" lede="Links and addresses you have already shared keep working.">
+        <AddressInput value={draft.slug} onChange={(next) => setDraft({ ...draft, slug: next })} />
+      </Field>
+    </Screen>
+  );
+}
+
 /* One space, as the App admin manages it. */
 function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
   org: API.OrgRow;
@@ -15537,6 +15630,7 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
   if (picking) {
     return (
       <ImageScreen
+        logo
         title={`${org.name}'s logo`}
         images={org.logo ? [org.logo] : []}
         onChange={(next) => run(() => API.updateOrg(org.id, { logo: next[next.length - 1] || "" }), "Logo saved")}

@@ -29,6 +29,30 @@ Trade-off: somebody signing in for the first time from a place that has to
 wait, waits too. Past the 100 emails, an address typed wrongly isn't told so
 by email.
 
+## 0.957 — 1 January 2027
+
+**Teachers set their own space's name, logo and address.**
+
+- **Admin → People → Name, logo and address**, for whoever runs a space.
+  Until now only the App admin could change them. Students see them when they
+  sign in to the space, and in the You menu. What a space may store, and its
+  features, stay with the App admin.
+- **Links already shared keep working** after an address changes. A space can
+  go back to an address it had. After five old ones, only the App admin can
+  change it again, because an address is never given to anybody else.
+- **The homepage and the language pages:**
+  - "A space of your own" promises the name, logo and address, and no longer
+    colors or "your brand, not ours", which the app doesn't do.
+  - "Your voice" comes right after "You stay the teacher".
+  - The exercises say what they save: "Less preparation for you, more variety
+    for them."
+  - "How it works" says what it takes for a word to count as learned, and that
+    students can practice on any device, not only a phone.
+- **American spelling** on the help and privacy pages, as on the homepage.
+
+To check by hand: as a teacher who opened a space, add a logo, then change
+the address and open an old link.
+
 ## 0.956 — 1 January 2027
 
 **A clearer homepage, on a phone above all.**
