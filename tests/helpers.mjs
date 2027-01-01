@@ -182,3 +182,15 @@ export async function buildOnce(entries, options = {}) {
     rmSync(lock, { recursive: true, force: true });
   }
 }
+
+/**
+ * An account's entry for a made-up sync token, so the sync door takes what
+ * is written under it (0.931: it stores nothing for nobody). Left alone
+ * where there is one. The store is asked for here and not at the top,
+ * because each test file names its data folder before the first import.
+ * @param {string} token
+ */
+export async function somebody(token) {
+  const { getStore } = await import("../server/store.js");
+  await getStore("arabic-courses").set(`key:${token}`, JSON.stringify("made-up"), { onlyIfNew: true });
+}

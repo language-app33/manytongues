@@ -14,6 +14,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { somebody } from "./helpers.mjs";
 
 const dir = await mkdtemp(path.join(tmpdir(), "manytongues-audit-"));
 process.env.DATA_DIR = dir;
@@ -66,6 +67,7 @@ async function api(action, { key, body, params, org, headers: extra } = {}) {
  * @param {{ method?: string, body?: unknown, audio?: string }} [o]
  */
 async function sync(token, { method = "GET", body, audio } = {}) {
+  await somebody(token);
   const url = new URL(`${origin}/api/sync`);
   if (audio) url.searchParams.set("audio", audio);
   const res = await fetch(url, {

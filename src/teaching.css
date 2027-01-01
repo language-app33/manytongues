@@ -10,7 +10,6 @@
   padding:9px 11px; }
 .at-codebox b { flex:1; min-width:120px; font-family: ui-monospace, Menlo, monospace;
   font-size:15px; color: var(--brass); user-select:all; }
-.ob-logo { display:block; width:72px; height:72px; margin:0 auto 14px; }
 /* The actions stay whole: they are what the row is for, and they sit hard
    right whether or not there is a line of role text to push them there.
    A form whose heading is one word — an adjective's "Feminine" — has no
@@ -1158,12 +1157,12 @@ fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answerabout.inline {
 
 .at-checklist { margin:0 0 12px; padding-left:20px; line-height:1.45; }
 .at-checklist li { margin-bottom:4px; }
-/* The People screen: a row to a pair, its words opened under it. */
-.at-peoplehead { display:flex; align-items:center; gap: var(--s2); }
-.at-peoplehead > label { flex:1 1 auto; min-width:0; }
-.at-peoplehead label b { font-size:17px; }
-.at-peoplerow + .at-peoplerow { margin-top: var(--s2); }
-.at-peopleedit { padding: var(--s3) 0 var(--s4); }
+/* A group of the people: a tick to a pair, and its words in their boxes
+   under it, both words of a pair and its recording on one line. */
+.at-peoplerow + .at-peoplerow { margin-top: var(--s4); }
+.at-peopleedit { display:grid; grid-template-columns:minmax(0,1fr) auto; gap: var(--s2); align-items:end; padding-top: var(--s2); }
+.at-peopleedit[data-pair] { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+.at-peopleedit input, .at-peopleedit textarea { min-width:0; max-width:100%; }
 
 /* A course's exercises (0.627): the four rows saying what each does, then
    what the choice asks. Since 0.735 (the owner's 6a and 7a) a preset shows

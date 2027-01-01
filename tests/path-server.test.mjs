@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { somebody } from "./helpers.mjs";
 import { holedParts, sentencesOf } from "../src/review.ts";
 import { LANGUAGES } from "../src/languages.ts";
 import { pathRows } from "../src/path.ts";
@@ -359,6 +360,7 @@ test("only a teacher of the course or someone who runs the space works on its pa
 
 /** @param {string} token @param {{ method?: string, body?: unknown }} [o] */
 const syncCall = async (token, { method = "GET", body } = {}) => {
+  await somebody(token);
   const res = await fetch(`${origin}/api/sync`, {
     method, headers: { "content-type": "application/json", "x-sync-token": token },
     body: body === undefined ? undefined : JSON.stringify(body),

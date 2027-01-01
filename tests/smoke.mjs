@@ -5527,6 +5527,7 @@ const setPriority = async (/** @type {string[]} */ ids, /** @type {boolean} */ o
     click(dots);
     await sleep(150);
     const lines = [...document.querySelectorAll(".at-moresheet .at-sheetact b")].map((x) => (x.textContent || "").trim());
+    check("and hold Duplicate (0.930)", lines.includes("Duplicate"), lines.join(" | ") || "(no sheet)");
     check("and hold Export", lines.includes("Export"), lines.join(" | ") || "(no sheet)");
     click(document.querySelector('.at-moresheet [aria-label="Close"]'));
     await sleep(150);
@@ -12293,8 +12294,11 @@ const openPronounTables = async () => {
   const buttonHere = (/** @type {RegExp} */ re) =>
     [...host5.querySelectorAll("button")].find((b) => re.test((b.textContent || "").trim()));
 
+  /* With no email from this site, the key's box is there from the start
+     (0.941), once the site has said so or has taken too long to. */
+  for (let t = 0; t < 40 && !host5.querySelector("#signin-key"); t++) await sleep(100);
   check("a device with nothing on it opens on the way in, not on an empty session",
-    !!buttonHere(/^Set up$/) && !!buttonHere(/sign-in key/),
+    !!host5.querySelector("#signin-key") && !!buttonHere(/^I have a code/),
     (host5.textContent || "").slice(0, 140).replace(/\s+/g, " "));
   /* 0.798: the line under the name ("Your language journey starts here…
      with or without internet") was taken off at the owner's request; the
@@ -12304,8 +12308,6 @@ const openPronounTables = async () => {
     (host5.textContent || "").slice(0, 200).replace(/\s+/g, " "));
 
   /* The way in for somebody who has been here before. */
-  click(buttonHere(/sign-in key/));
-  await sleep(200);
   const keyBox = host5.querySelector("#signin-key");
   check("asked for a key, it offers somewhere to type one", !!keyBox,
     (host5.textContent || "").slice(0, 120).replace(/\s+/g, " "));
@@ -12313,17 +12315,25 @@ const openPronounTables = async () => {
     !!keyBox && keyBox.getAttribute("type") === "password" && !!buttonHere(/^Show$/),
     keyBox ? `type=${keyBox.getAttribute("type")}` : "no box");
   const signInBtn = buttonHere(/^Sign in$/);
-  check("and signing in is not offered until something has been typed",
-    !!signInBtn && signInBtn.disabled,
-    !signInBtn ? "there is no Sign in button" : signInBtn.disabled ? "dimmed" : "live on an empty box");
+  /* 0.941: the button is live, and pressed on an empty box it goes there. */
+  click(signInBtn);
+  await sleep(80);
+  check("and signing in with nothing typed puts the cursor in the box",
+    !!signInBtn && !!keyBox && document.activeElement === keyBox && !signInBtn.disabled,
+    !signInBtn ? "there is no Sign in button" : `focus on ${document.activeElement?.tagName}`);
+  /* The answer for somebody who can't (4a), shut until asked for. */
+  const answer = host5.querySelector(".ob-answer");
+  const shut = !!answer && answer.hasAttribute("hidden");
+  click(buttonHere(/^Can't sign in\?$/));
+  await sleep(80);
+  check("what to do when you can't sign in opens when asked for",
+    shut && !!answer && !answer.hasAttribute("hidden"), shut ? "stayed shut" : "was open already");
 
   /* And the way in for somebody new, which is the path that makes an
      account. */
-  click(buttonHere(/^Back$/));
+  click(buttonHere(/^I have a code/));
   await sleep(200);
-  click(buttonHere(/^Set up$/));
-  await sleep(200);
-  const nameBox = host5.querySelector(".at-input");
+  const nameBox = host5.querySelector("#join-name");
   check("setting up asks what to call you", !!nameBox,
     (host5.textContent || "").slice(0, 140).replace(/\s+/g, " "));
   if (nameBox) {
@@ -12335,7 +12345,7 @@ const openPronounTables = async () => {
     nameBox.dispatchEvent(new w.Event("input", { bubbles: true }));
     await sleep(80);
     const go = [...host5.querySelectorAll("button")]
-      .find((b) => /^(Continue|Create|Set up|Next)$/.test((b.textContent || "").trim()));
+      .find((b) => /^Join$/.test((b.textContent || "").trim()));
     click(go || host5.querySelector("button[type=submit]"));
     await sleep(500);
   }
@@ -12350,7 +12360,7 @@ const openPronounTables = async () => {
      sign-in link repeated, and no tick-box to get past. */
   {
     const text = host5.textContent || "";
-    const carryOn = [...host5.querySelectorAll("button")].find((b) => /^I've saved it, carry on$/.test((b.textContent || "").trim()));
+    const carryOn = [...host5.querySelectorAll("button")].find((b) => /^I've saved it$/.test((b.textContent || "").trim()));
     check("the key screen asks only to save the key, with the button live straight away",
       /Save your sign-in key/.test(text) && !/Your private sign-in link/.test(text) && !!carryOn && !carryOn.disabled,
       text.slice(0, 200).replace(/\s+/g, " "));

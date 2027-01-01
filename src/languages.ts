@@ -19,6 +19,7 @@ import type {
   ExerciseSpec,
   GrammarDim,
   Lang,
+  LangContext,
   LangId,
   Settings,
   Verdicts,
@@ -2287,7 +2288,7 @@ export function normViet(s: string, { stripTones }: { stripTones?: boolean }) {
 /* A predicate rather than a boolean, so that passing it says something:
    everything below it may read `lang.context.matches` without asking
    again whether this language has one. */
-export function supportsContext(lang?: Partial<Lang> | null): lang is Lang {
+export function supportsContext(lang?: Partial<Lang> | null): lang is Lang & { context: LangContext } {
   return !!(lang && lang.context && lang.context.matches);
 }
 
@@ -2827,6 +2828,56 @@ export function checkViet(given: string, expected: string, settings: Settings) {
     const fullE = normViet(form, { stripTones: false });
     if (fullG === fullE) return { ok: true, reason: "exact" };
     worst = { ok: false, reason: "harakat" }; // wrong tone
+  }
+  return worst;
+}
+
+/* ---- French, Spanish, Italian, Portuguese, German ----
+   One rule for the five (0.937), said once. An accent is to them what a tone
+   mark is to Vietnamese: a learner may leave it off, and one that is typed
+   has to be right, letter by letter, as harakat are marked. What is a letter
+   of its own rather than a letter with a mark on it — ñ, ä, ö, ü — is not
+   forgiven that way: año and ano, schon and schön are two words. German's
+   may be spelt out, as they are where the keyboard has none: ae, oe, ue, ss.
+
+   Punctuation, apostrophes, hyphens and capitals are not marked, a German
+   noun's capital included. */
+const LATIN_SPELT: [RegExp, string][] = [[/\u0153/g, "oe"], [/\u00e6/g, "ae"], [/\u00df/g, "ss"]];
+const UMLAUTS: Record<string, string> = { "\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue" };
+
+/* `own`: the letters of the language that are not a letter with an accent. */
+export function normLatin(s: string, own = "", { bare }: { bare?: boolean } = {}): string {
+  let x = stripInvisible(s).trim().toLowerCase().normalize("NFC");
+  for (const [from, to] of LATIN_SPELT) x = x.replace(from, to);
+  x = x.replace(/[.,!?;:'"`\u00b4()[\]]/g, "").replace(TYPED_PUNCT, "").replace(/[-_]/g, " ").replace(TYPED_DASH, " ")
+    .replace(/\s+/g, " ").trim();
+  return [...x]
+    .map((ch) => {
+      if (own.includes(ch)) return UMLAUTS[ch] || ch;
+      return bare ? ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : ch;
+    })
+    .join("");
+}
+
+export function checkLatin(given: string, expected: string, own = "") {
+  let worst = { ok: false, reason: "wrong" };
+  const g = normLatin(given, own);
+  const bareG = normLatin(given, own, { bare: true });
+  if (!bareG) return worst;
+  for (const form of splitForms(expected)) {
+    const e = [...normLatin(form, own)];
+    const bareE = normLatin(form, own, { bare: true });
+    if (bareG !== bareE) {
+      const near = editDistance(bareG, bareE) <= Math.max(1, Math.round(bareE.length * 0.2));
+      if (near && worst.reason === "wrong") worst = { ok: false, reason: "near" };
+      continue;
+    }
+    if (g === e.join("")) return { ok: true, reason: "exact" };
+    /* The same letters underneath, one for one, so they line up: each is
+       the card's, or the card's with its accent left off. */
+    const plain = [...bareE];
+    if ([...g].every((ch, i) => ch === e[i] || ch === plain[i])) return { ok: true, reason: "bare" };
+    worst = { ok: false, reason: "harakat" }; // an accent that is not the word's
   }
   return worst;
 }
@@ -4398,43 +4449,193 @@ function numberTableOf(id: LangId): VerbSpec {
 }
 
 /*
- * Vietnamese (the owner's 2a, 5a and 7b). The usual pairs, for a teacher to
- * change: which of them a family says differs from region to region.
+ * Vietnamese (the owner's 2a, 5a and 7b). Who a teacher writes words for,
+ * with the usual ones, which the boxes do not show (0.929): what a family
+ * says differs from region to region.
  */
 const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", mutual: true, also: ["mình", "cậu"] },
-  { id: "pp-both-ban", step: 1, ar: "bạn ấy", to: "your age" },
-  { id: "pp-us", step: 1, ar: "chúng ta", to: "we, and you too", line: "We, and you too" },
-  { id: "pp-we", step: 1, ar: "chúng tôi", to: "we, but not you", line: "We, but not you" },
-  { id: "pp-they", step: 1, ar: "họ", to: "they" },
 
   { id: "pp-pair-em-anh", step: 2, ar: "em · anh", to: "a man a little older" },
   { id: "pp-pair-em-chi", step: 2, ar: "em · chị", to: "a woman a little older" },
   { id: "pp-pair-anh-em", step: 2, ar: "anh · em", to: "someone a little younger", by: "m" },
   { id: "pp-pair-chi-em", step: 2, ar: "chị · em", to: "someone a little younger", by: "f" },
-  { id: "pp-he-anh", step: 2, ar: "anh ấy", to: "a little older than you" },
-  { id: "pp-she-chi", step: 2, ar: "chị ấy", to: "a little older than you" },
-  { id: "pp-both-em", step: 2, ar: "em ấy", to: "a little younger than you" },
 
-  { id: "pp-pair-chau-chu", step: 3, ar: "cháu · chú", to: "a man a little younger than your parents", also: ["con", "bác"] },
-  { id: "pp-pair-chau-co", step: 3, ar: "cháu · cô", to: "a woman your parents\u2019 age", also: ["con", "bác"] },
-  { id: "pp-pair-chau-bac", step: 3, ar: "cháu · bác", to: "someone older than your parents", also: ["con"] },
-  { id: "pp-pair-chu-chau", step: 3, ar: "chú · cháu", to: "someone a generation younger", by: "m", also: ["bác", "con"] },
-  { id: "pp-pair-co-chau", step: 3, ar: "cô · cháu", to: "someone a generation younger", by: "f", also: ["bác", "con"] },
-  { id: "pp-he-chu", step: 3, ar: "chú ấy", to: "a little younger than your parents" },
-  { id: "pp-she-co", step: 3, ar: "cô ấy", to: "your parents\u2019 age" },
-  { id: "pp-both-bac", step: 3, ar: "bác ấy", to: "older than your parents" },
+  { id: "pp-us", step: 3, ar: "chúng ta", to: "we, and you too", line: "We, and you too" },
+  { id: "pp-we", step: 3, ar: "chúng tôi", to: "we, but not you", line: "We, but not you" },
+  { id: "pp-they", step: 3, ar: "họ", to: "they" },
 
-  { id: "pp-pair-chau-ong", step: 4, ar: "cháu · ông", to: "a man your grandparents\u2019 age", also: ["con"] },
-  { id: "pp-pair-chau-ba", step: 4, ar: "cháu · bà", to: "a woman your grandparents\u2019 age", also: ["con"] },
-  { id: "pp-he-ong", step: 4, ar: "ông ấy", to: "your grandparents\u2019 age" },
-  { id: "pp-she-ba", step: 4, ar: "bà ấy", to: "your grandparents\u2019 age" },
+  { id: "pp-pair-chau-chu", step: 4, ar: "cháu · chú", to: "a man a little younger than your parents", also: ["con", "bác"] },
+  { id: "pp-pair-chau-co", step: 4, ar: "cháu · cô", to: "a woman your parents\u2019 age", also: ["con", "bác"] },
+  { id: "pp-pair-chau-bac", step: 4, ar: "cháu · bác", to: "someone older than your parents", also: ["con"] },
+  { id: "pp-pair-chu-chau", step: 4, ar: "chú · cháu", to: "someone a generation younger", by: "m", also: ["bác", "con"] },
+  { id: "pp-pair-co-chau", step: 4, ar: "cô · cháu", to: "someone a generation younger", by: "f", also: ["bác", "con"] },
 
-  { id: "pp-pair-con-bo", step: 5, ar: "con · bố", to: "your father", line: "Said to your father" },
-  { id: "pp-pair-con-me", step: 5, ar: "con · mẹ", to: "your mother", line: "Said to your mother" },
-  { id: "pp-pair-bo-con", step: 5, ar: "bố · con", to: "your child", theirs: "his child", by: "m", line: "Said by a father to his child" },
-  { id: "pp-pair-me-con", step: 5, ar: "mẹ · con", to: "your child", theirs: "her child", by: "f", line: "Said by a mother to her child" },
-  { id: "pp-pair-minh-cau", step: 5, ar: "mình · cậu", to: "a close friend", mutual: true, also: ["tôi", "bạn"] },
+  { id: "pp-pair-chau-ong", step: 5, ar: "cháu · ông", to: "a man your grandparents\u2019 age", also: ["con"] },
+  { id: "pp-pair-chau-ba", step: 5, ar: "cháu · bà", to: "a woman your grandparents\u2019 age", also: ["con"] },
+
+  { id: "pp-both-ban", step: 6, ar: "bạn ấy", to: "your age" },
+  { id: "pp-he-anh", step: 6, ar: "anh ấy", to: "a little older than you" },
+  { id: "pp-she-chi", step: 6, ar: "chị ấy", to: "a little older than you" },
+  { id: "pp-both-em", step: 6, ar: "em ấy", to: "a little younger than you" },
+  { id: "pp-he-chu", step: 6, ar: "chú ấy", to: "a little younger than your parents" },
+  { id: "pp-she-co", step: 6, ar: "cô ấy", to: "your parents\u2019 age" },
+  { id: "pp-both-bac", step: 6, ar: "bác ấy", to: "older than your parents" },
+  { id: "pp-he-ong", step: 6, ar: "ông ấy", to: "your grandparents\u2019 age" },
+  { id: "pp-she-ba", step: 6, ar: "bà ấy", to: "your grandparents\u2019 age" },
+
+  { id: "pp-pair-con-bo", step: 7, ar: "con · bố", to: "your father", line: "Said to your father" },
+  { id: "pp-pair-con-me", step: 7, ar: "con · mẹ", to: "your mother", line: "Said to your mother" },
+  { id: "pp-pair-bo-con", step: 7, ar: "bố · con", to: "your child", theirs: "his child", by: "m", line: "Said by a father to his child" },
+  { id: "pp-pair-me-con", step: 7, ar: "mẹ · con", to: "your child", theirs: "her child", by: "f", line: "Said by a mother to her child" },
+  { id: "pp-pair-minh-cau", step: 7, ar: "mình · cậu", to: "a close friend", mutual: true, also: ["tôi", "bạn"] },
+];
+
+/*
+ * A language with basic cards only (0.937).
+ *
+ * The owner's choice for French, German, Italian, Portuguese and Spanish: a
+ * teacher writes a word, a phrase or a plain sentence with its English,
+ * recordings, pictures and a description, and students read, hear, write
+ * and say it. Nobody has described these languages' verbs, numbers,
+ * pronouns or genders, so the pack says `basicOnly` and has no tables, no
+ * composer and no grammar, and the card editor offers no advanced card: no
+ * sentence with blanks, no conversation, no second form. A sentence is asked
+ * whole: naming the words it teaches is an advanced card's. A word is still
+ * found inside one, which is how a sentence shows the learner a new word.
+ * Describing one of them in full is a matter of giving it a pack of its own
+ * above and taking its line out below.
+ */
+function basicPack(own: Pick<Lang, "id" | "name" | "nativeName" | "scriptNative" | "scriptShort" | "ownLetter" | "sample" | "waySamples" | "noteSample" | "translitExample"> & {
+  keys: string[][];
+  /** Letters of its own, never forgiven as an accent left off. */
+  letters?: string;
+  /** What to say about them, for the rules. */
+  lettersRule?: string;
+}): Lang {
+  const { keys, letters = "", lettersRule, ...said } = own;
+  const bare = (word: string): string => normLatin(word, letters, { bare: true });
+  /* Accents kept: ou and où are two words. A word may have a short one run
+     onto its front, l'eau and dell'acqua, and is found behind it; a piece
+     that starts at the apostrophe is not a word, which is what keeps the
+     apostrophe outside the gap (see gluedTo). */
+  const whole = (word: string): string => normLatin(word, letters);
+  const tokenKeys = (token: string): string[] =>
+    [...new Set([whole(token), whole(token.replace(/^\P{L}*\p{L}+['\u2019](?=\p{L})/u, ""))])].filter(Boolean);
+  return {
+    ...said,
+    basicOnly: true,
+    direction: "ltr",
+    scriptLabel: own.name,
+    /* The same letters as Vietnamese, at the same size. */
+    scale: 0.78,
+    leading: 0.85,
+    translitLabel: "Pronunciation note",
+    grammar: [],
+    verdicts: {
+      partial: "Right letters, wrong accent",
+      missing: "Letters right — add the accents",
+      near: "Very close",
+      bare: "The accents are above — worth a look.",
+    },
+    derived: [],
+    /* Words that differ only in an accent are the ones worth confusing. */
+    similarityKey: bare,
+    similarityMode: "exact",
+    context: {
+      matches: (token, word) => {
+        const w = whole(word);
+        return !!w && !/^['\u2019]/.test(token) && tokenKeys(token).includes(w);
+      },
+      keyed: { word: whole, token: tokenKeys },
+    },
+    translitDrilled: false,
+    formsNote: "A form is another way of saying the same thing.",
+    fontStack: '"Noto Sans", system-ui, sans-serif',
+    keys: { rows: keys, extras: [], marks: [], marksLabel: "" },
+    check: (given, expected) => checkLatin(given, expected, letters),
+    letter: (ch) => bare(ch).replace(/\s+/g, ""),
+    marking: {},
+    rules: [
+      `Cards hold a ${own.name} word, phrase or plain sentence and its English meaning, with recordings, pictures and a description where the teacher adds them. Verb tables, numbers, grammar, conversations and sentences with blanks are not there yet.`,
+      "A student may type a word with or without its accents, but an accent that is typed must be correct. One left off is merely incomplete.",
+      ...(lettersRule ? [lettersRule] : []),
+      "Capitals, punctuation, apostrophes and hyphens are not marked.",
+      "The on-screen keys carry the letters an English keyboard lacks.",
+    ],
+  };
+}
+
+const BASIC_PACKS: Lang[] = [
+  basicPack({
+    id: "fr",
+    name: "French",
+    nativeName: "français",
+    scriptNative: "Français",
+    scriptShort: "F",
+    ownLetter: "é",
+    sample: [{ ar: "livre", en: "book", lat: "" }, { ar: "un", en: "one", lat: "" }],
+    waySamples: [{ ar: "bonjour", en: "hello", lat: "" }, { ar: "merci", en: "thanks", lat: "" }],
+    noteSample: { ar: "eau", en: "water", lat: "sounds like ‘oh’" },
+    translitExample: "silent t",
+    keys: [["à", "â", "ç", "é", "è", "ê", "ë", "î"], ["ï", "ô", "œ", "ù", "û", "ü", "ÿ", "æ"]],
+  }),
+  basicPack({
+    id: "de",
+    name: "German",
+    nativeName: "Deutsch",
+    scriptNative: "Deutsch",
+    scriptShort: "G",
+    ownLetter: "ß",
+    sample: [{ ar: "Buch", en: "book", lat: "" }, { ar: "eins", en: "one", lat: "" }],
+    waySamples: [{ ar: "hallo", en: "hello", lat: "" }, { ar: "danke", en: "thanks", lat: "" }],
+    noteSample: { ar: "Vogel", en: "bird", lat: "v like f" },
+    translitExample: "w like v",
+    letters: "äöü",
+    lettersRule: "Ä, ö and ü are letters of their own, so typing a for ä is not accepted. Ae, oe and ue are, and ss for ß.",
+    keys: [["ä", "ö", "ü", "ß"]],
+  }),
+  basicPack({
+    id: "it",
+    name: "Italian",
+    nativeName: "italiano",
+    scriptNative: "Italiano",
+    scriptShort: "I",
+    ownLetter: "è",
+    sample: [{ ar: "libro", en: "book", lat: "" }, { ar: "uno", en: "one", lat: "" }],
+    waySamples: [{ ar: "ciao", en: "hello", lat: "" }, { ar: "grazie", en: "thanks", lat: "" }],
+    noteSample: { ar: "chiesa", en: "church", lat: "ch like k" },
+    translitExample: "gn like ny",
+    keys: [["à", "è", "é", "ì", "í", "ò", "ó", "ù", "ú"]],
+  }),
+  basicPack({
+    id: "pt",
+    name: "Portuguese",
+    nativeName: "português",
+    scriptNative: "Português",
+    scriptShort: "P",
+    ownLetter: "ã",
+    sample: [{ ar: "livro", en: "book", lat: "" }, { ar: "um", en: "one", lat: "" }],
+    waySamples: [{ ar: "olá", en: "hello", lat: "" }, { ar: "obrigado", en: "thanks", lat: "" }],
+    noteSample: { ar: "chave", en: "key", lat: "ch like sh" },
+    translitExample: "nh like ny",
+    keys: [["á", "â", "ã", "à", "ç", "é", "ê"], ["í", "ó", "ô", "õ", "ú", "ü"]],
+  }),
+  basicPack({
+    id: "es",
+    name: "Spanish",
+    nativeName: "español",
+    scriptNative: "Español",
+    scriptShort: "S",
+    ownLetter: "ñ",
+    sample: [{ ar: "libro", en: "book", lat: "" }, { ar: "uno", en: "one", lat: "" }],
+    waySamples: [{ ar: "hola", en: "hello", lat: "" }, { ar: "gracias", en: "thanks", lat: "" }],
+    noteSample: { ar: "queso", en: "cheese", lat: "silent u" },
+    translitExample: "j like a strong h",
+    letters: "ñ",
+    lettersRule: "Ñ is a letter of its own, so typing n for ñ is not accepted.",
+    keys: [["á", "é", "í", "ñ", "ó", "ú", "ü", "¿", "¡"]],
+  }),
 ];
 
 export const LANGUAGES: Record<LangId, Lang> = {
@@ -4979,6 +5180,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
       "Students learn to read without niqqud. A word is shown with them while its meaning is being learnt and without them once it is known; sentences are always shown without them. Tapping a word puts its niqqud back for that question, which then counts as wrong. Where the niqqud are the only thing telling two of the student's words apart, they stay.",
     ],
   },
+  ...Object.fromEntries(BASIC_PACKS.map((l) => [l.id, l])),
 };
 
 

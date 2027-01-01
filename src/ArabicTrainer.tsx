@@ -10,6 +10,7 @@ import { LEVEL_SESSION } from "./back-swipe.ts";
 import { useTypingFit } from "./typing-fit.ts";
 import { usePictureFit } from "./picture-fit.ts";
 import { say } from "./wording.ts";
+import { OwnEmail } from "./email-screens.tsx";
 import {
   APP_COMMIT,
   APP_RELEASE,
@@ -168,6 +169,7 @@ function ChunkFallback() {
 }
 import * as API from "./courses-api.ts";
 import { keyFromHash, moduleFromSearch, signInLink } from "./sign-in-link.ts";
+import { startIn } from "./front-door.ts";
 import { whereRows, langsSummary } from "./places.ts";
 import type { WhereRow } from "./places.ts";
 import {
@@ -10706,9 +10708,11 @@ function Keyboard({ onKey, onBack, onClear, onHide, lang }: {
         <button type="button" className="at-key util" onClick={onBack} aria-label="Backspace">
           ⌫
         </button>
-        <button type="button" className="at-key util" onClick={() => setMarks((m) => !m)}>
-          {marks ? "hide" : L.keys.marksLabel}
-        </button>
+        {marksList.length ? (
+          <button type="button" className="at-key util" onClick={() => setMarks((m) => !m)}>
+            {marks ? "hide" : L.keys.marksLabel}
+          </button>
+        ) : null}
         <button type="button" className="at-key util" onClick={onClear}>
           clear
         </button>
@@ -13416,7 +13420,7 @@ function FeedbackScreen({ onClose, onSend }: {
       onNote={setNote}
       needsNote
       ready={ready}
-      placeholder={picked === "idea" ? "It would help if…" : "When I tap…, nothing happens"}
+      placeholder={picked === "idea" ? "It would help if…" : picked === "content" ? "Which card, picture or person, and what is wrong" : "When I tap…, nothing happens"}
       shots={shots}
       onShots={setShots}
       onClose={onClose}
@@ -14034,6 +14038,12 @@ export default function ArabicTrainer() {
      has already said where to be. */
   const pickedSpace = useRef(false);
   const openedTo = useRef(new URLSearchParams(window.location.search).has("open") || !!moduleFromSearch(window.location.search));
+  /* What the public pages' buttons put in the address (0.939) has done its
+     work once somebody is signed in. */
+  useEffect(() => {
+    if (!accountKey || window.location.pathname !== "/") return;
+    if (/^\?(app|start)\b/.test(window.location.search)) window.history.replaceState(null, "", "/");
+  }, [accountKey]);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("open")) return;
@@ -19737,6 +19747,7 @@ export default function ArabicTrainer() {
               org: addressSpace || undefined,
               unknown: addressUnknown,
               joinCode: address.join,
+              start: startIn(window.location.search),
               linkKey,
               linkReady: !address.slug || !!addressSpace || addressUnknown,
               onLinkFailed: clearSentModule,
@@ -22072,6 +22083,20 @@ export default function ArabicTrainer() {
               spaceName={shownSpace && shownSpace.name}
               languages={LANGUAGES}
               onClose={() => setSpace("learn")}
+              /* In another space too, the account stays and starts there;
+                 otherwise it went with this one, and its practice, so there
+                 is nothing to send first (0.932). */
+              onDeleted={async () => {
+                if ((account.orgs || []).length > 1) {
+                  window.location.assign("/");
+                  return;
+                }
+                await clearDevice();
+                API.clearAccount();
+                setAccount(null);
+                setSpace("learn");
+                setScreen(null);
+              }}
             />
           </React.Suspense>
         )}
@@ -25896,6 +25921,11 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
         <p className="at-handle">{me.handle}</p>
       </FormField>
 
+      <OwnEmail me={me} />
+
+      {/* Not on a device signed in by a code (0.933), whose key is only its
+          own, nor for an account made with an email, which was given none. */}
+      {me.byCode || me.byEmail ? null : (
       <FormField
         label="Sign-in key"
         lede={
@@ -25934,6 +25964,7 @@ function AccountPanel({ me, onRename, children }: { me: User & { key: string }; 
           </Button>
         )}
       </FormField>
+      )}
 
       {link ? (
         <FormField
@@ -27042,7 +27073,7 @@ function AccountSettings({
         <AccountPanel me={account} onRename={onRename}>
           {/* Signing out is ordinary housekeeping, not a danger: it leaves
               everything on the server exactly as it is. */}
-          <FormField label="Sign out" lede="Make sure to save your sign-in key somewhere before signing out!">
+          <FormField label="Sign out" lede={account.emailOk ? "You can sign in again by email." : account.byEmail ? "Confirm your email first: it is the only way back in." : "Make sure to save your sign-in key somewhere before signing out!"}>
             <Button onClick={() => setLoggingOut(true)}>Sign out</Button>
           </FormField>
         </AccountPanel>
@@ -27053,8 +27084,12 @@ function AccountSettings({
             confirmLabel="Sign out"
             body={
               <p>
-                You'll need your sign-in key{account.keyOnly === false ? " or your sign-in link" : ""} to get back in, and nobody can recover it for you except
-                your space's admin. Your account, courses and progress stay exactly as they are.
+                {account.emailOk
+                  ? `You can sign in again with a code sent to ${account.email}.`
+                  : account.byEmail
+                  ? "Your email isn't confirmed, so you could not get back in. Confirm it first."
+                  : `You'll need your sign-in key${account.keyOnly === false ? " or your sign-in link" : ""} to get back in, and nobody can recover it for you except your space's admin.`}
+                {" "}Your account, courses and progress stay exactly as they are.
               </p>
             }
             onCancel={() => setLoggingOut(false)}
@@ -27075,6 +27110,7 @@ function AccountSettings({
           <span className="at-formnum">Version</span>
         </div>
         <AppVersion />
+        <Help><a className="at-linkbtn" href="/help">Help</a> · <a className="at-linkbtn" href="/privacy">Privacy</a> · <a className="at-linkbtn" href="/terms">Terms</a></Help>
       </div>
 
       {/* Headed like the others, with its heading as the button that opens

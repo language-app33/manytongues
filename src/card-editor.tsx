@@ -7676,6 +7676,10 @@ function BasicBlock({ lang, scene, sentence = false, word, talk, advanced, canUn
           why. */}
       {locked ? null : setOnly && !advanced ? (
         <Help>A personal set uses a card&rsquo;s name, its photos and its recordings, so its cards are always basic.</Help>
+      ) : lang.basicOnly && !advanced ? (
+        /* Nothing to tick: the language has no advanced cards (0.937). One
+           saved as advanced all the same, by an import, keeps the box. */
+        <Help>{`${lang.name} cards are words, phrases and plain sentences, for now.`}</Help>
       ) : (
       <CheckList
         options={[{
@@ -7946,10 +7950,13 @@ function AgreementFields({ word, lang }: { word: WordDraft; lang: Lang }) {
  * cell of the table, and the table's line already answers for it.
  */
 function PracticeList({ word, lang, skipLead }: { word: WordDraft; lang: Lang; skipLead: boolean }) {
-  const { parts, canLend, setAskPart, setLendPart } = word;
+  const { parts, setAskPart, setLendPart } = word;
+  /* No sentences with blanks to go into where cards are basic only, which
+     leaves one form with nothing to choose (0.937). */
+  const canLend = word.canLend && !lang.basicOnly;
   const locked = useContext(Locked);
   const shown = parts.filter((p) => !(skipLead && p.id === "form:0"));
-  if (!shown.length) return null;
+  if (!shown.length || (lang.basicOnly && shown.length === 1 && shown[0].on)) return null;
   /* Read, one row per form saying in words where it comes up; the
      tick-boxes come back with Edit (0.732, the owner's 5a). */
   if (locked) {
@@ -12858,7 +12865,7 @@ function TabPanel({ id, tab, locked, panel, before, after, onLockedTap, onUnfill
   );
 }
 
-export function CardEditor({ card, lang, modules, inModules, onCreateModule, allCards, onSave, onDelete, onClose, onOpenCard, busy, confirming, making = "word", draft = null, locked = false, onUnlock, onRelock, onMarksNotNeeded, status, onExport, onToSpace, about, below, error = null, made = "" }: {
+export function CardEditor({ card, lang, modules, inModules, onCreateModule, allCards, onSave, onDelete, onClose, onOpenCard, busy, confirming, making = "word", draft = null, locked = false, onUnlock, onRelock, onMarksNotNeeded, status, onExport, onDuplicate, onToSpace, copyOf = "", about, below, error = null, made = "" }: {
   card: Card | null;
   /** Save that the card's word needs no vowel marks, and that alone, from
       the card being read (0.776). Resolves to whether it was saved, or
@@ -12915,6 +12922,10 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   status?: (off: boolean) => Node;
   /** Export this card, beside Edit while it is locked. */
   onExport?: () => void;
+  /** Open a copy of this card as a new one (0.930) — see duplicateOf. */
+  onDuplicate?: () => void;
+  /** On a new card that is such a copy, the card it was made from. */
+  copyOf?: string;
   /** A My space card into the space (0.549): copy or move it into a deck. */
   onToSpace?: (move: boolean) => void;
   /** Drawn over the tabs, and on the Exercises tab, and never locked: the
@@ -13015,7 +13026,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
   const meanings = advanced && shape === "word";
   /* A new card that looks like one already made (0.810): worked out from
      what is typed, and put away card by card with its cross. */
-  const [waved, setWaved] = useState<string[]>([]);
+  const [waved, setWaved] = useState<string[]>(copyOf ? [copyOf] : []);
   const [peek, setPeek] = useState<Card | null>(null);
   const leadNow = (word.forms[0] || {}) as Record<string, any>;
   const alike = useMemo(
@@ -13087,6 +13098,9 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
     sending.current = null;
   }, [card]);
   const changed = snapshot !== savedAs;
+  /* A copy may be saved as it stands: it is a card nobody has saved yet.
+     Leaving one untouched still loses nothing, so that asks nothing. */
+  const unsaved = changed || (!!copyOf && !stored);
   /* Whether the grey Save has been tapped: until then a card that cannot
      be saved yet says nothing about it — see `dots`. */
   const [, setNameAsked] = useState(false);
@@ -13111,13 +13125,13 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
      and otherwise says why not. */
   const trySave = (publish = false) => {
     if (busy) return;
-    if (canSave && changed) {
+    if (canSave && unsaved) {
       setPublishing(publish);
       save(null, false, publish);
       return;
     }
     setNameAsked(true);
-    if (!changed) snack("No changes to save.");
+    if (!unsaved) snack("No changes to save.");
     else if (missing) snack("Some required fields are missing. They're marked with *.", "warn");
     else snack("Something needs fixing before saving.", "warn");
   };
@@ -13402,6 +13416,7 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
               title={(shape === "word" ? firstOfEach((word.forms[0] || {}) as Record<string, any>).ar : "") || nameOf(shape) || "This card"}
               items={[
                 onExport ? { label: "Export", icon: "download", onClick: onExport } : null,
+                onDuplicate ? { label: "Duplicate", icon: "copy", onClick: onDuplicate } : null,
                 onToSpace ? { label: "Copy to the space", icon: "copy", onClick: () => onToSpace(false) } : null,
                 onToSpace ? { label: "Move to the space", icon: "upload", onClick: () => onToSpace(true) } : null,
               ]}
@@ -13417,8 +13432,8 @@ export function CardEditor({ card, lang, modules, inModules, onCreateModule, all
                    saves without sending anything to students. Both are off
                    whenever there is nothing to save — changes already
                    waiting are published from the status menu. */
-                { icon: "save", label: "Save as draft", second: true, off: !canSave || !changed || (!!busy && publishing), busy: !!busy && !publishing, onClick: () => trySave(false) },
-                { icon: "verify", label: "Save and publish", busyLabel: "Publishing…", off: !canSave || !changed || (!!busy && !publishing), busy: !!busy && publishing, onClick: () => trySave(true) },
+                { icon: "save", label: "Save as draft", second: true, off: !canSave || !unsaved || (!!busy && publishing), busy: !!busy && !publishing, onClick: () => trySave(false) },
+                { icon: "verify", label: "Save and publish", busyLabel: "Publishing…", off: !canSave || !unsaved || (!!busy && !publishing), busy: !!busy && publishing, onClick: () => trySave(true) },
               ]
         }
       >

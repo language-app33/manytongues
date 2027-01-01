@@ -20,8 +20,8 @@ import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
+import { BackLink, BeforeInviting, SignInFrame, SignInPage, TeacherSignUp, useDoors } from "./email-screens.tsx";
 import { DESC_MAX } from "./description.ts";
-import { usableAccent } from "./contrast.ts";
 import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
@@ -99,7 +99,7 @@ import { asMeaning, cardRef, droppedIn, fillNames, hasPronounBlank, hasSlots, is
 import { fillersFor, groupPronouns, isEndingGroup, isPronounCard, isPronounGroup, isSetCard, isTwinPronoun, madeLine, pickedCardIds } from "./card-facts.ts";
 import type { PronounGroup } from "./card-facts.ts";
 import { linkReport, pairsIn } from "./context-links.ts";
-import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, meaningsOnCard, splitByMeaning } from "./meanings.ts";
+import { anotherMeaningOf, anotherWordDraft, cardsLike, carryWordChanges, duplicateOf, holdsRecordings, meaningsOnCard, splitByMeaning } from "./meanings.ts";
 import { buildContextIndex } from "./context-index.ts";
 import { offersFor } from "./offers.ts";
 /* A language's numbers and its clock, written on one screen. Reached
@@ -107,7 +107,7 @@ import { offersFor } from "./offers.ts";
 import { NumberSystemEditor } from "./number-system-editor.tsx";
 import { PronounsEditor, hasPronouns } from "./pronouns-editor.tsx";
 import { PeopleEditor, hasPeople } from "./people-editor.tsx";
-import { isPersonOff } from "./people.ts";
+import { PEOPLE_GROUPS, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
 import { EndingsEditor } from "./endings-editor.tsx";
 import { endingSlotsOf, endingsWritten, hasEndingsSet, isEndingCard, practisesEndings } from "./endings.ts";
 import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
@@ -220,7 +220,6 @@ import {
   ModulePickScreen,
   PickSheet,
   SheetAction,
-  BrandMark,
   TabPanels,
   switchesOf,
 } from "./shared.tsx";
@@ -256,6 +255,8 @@ export interface OnboardingPlace {
   unknown?: boolean;
   /** From an invite link, `?join=`. */
   joinCode?: string;
+  /** From a button on the public pages, `?start=` (0.939). */
+  start?: "" | "teach" | "signin";
   /** From a sign-in link, `#key=` (0.638). */
   linkKey?: string;
   /** The address's space is known (or there is none), so the link can be tried. */
@@ -272,8 +273,12 @@ export function Onboarding({ onDone, place = {} }: {
 }) {
   const org = place.org;
   const [step, setStep] = useState(
-    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : "choose"
-  ); // link | choose | new | existing | key
+    place.linkKey ? "link" : place.joinCode && !(org && org.closed) ? "new" : place.start === "teach" ? "teacher" : "choose"
+  ); // link | choose | new | key | teacher
+  /* The key's box in place of the email's (2b). */
+  const [withKey, setWithKey] = useState(false);
+  const keyBox = useRef<HTMLInputElement>(null);
+  const doors = useDoors();
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -347,7 +352,10 @@ export function Onboarding({ onDone, place = {} }: {
     } catch (e) {
       if (reach.caught(e, () => signIn(given, viaLink))) return;
       const why = String(e && (e as Error).message);
-      if (viaLink) setStep("existing");
+      if (viaLink) {
+        setWithKey(true);
+        setStep("choose");
+      }
       if (viaLink && place.onLinkFailed) place.onLinkFailed();
       setError(
         viaLink && why === "bad-key"
@@ -368,14 +376,77 @@ export function Onboarding({ onDone, place = {} }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place.linkKey, place.linkReady]);
 
-  /* The space's colour, as the accent on this page only, if it can be seen
-     on both themes (29a; src/contrast.ts). */
-  const accent = org && org.colour && usableAccent(org.colour) ? org.colour : "";
+  const keyForm = (
+    <>
+            {/* A password manager only offers to fill something it recognises as
+                a sign-in: a real form, a password field, and a username field to
+                hang the entry on. The handle isn't known yet, so the site itself
+                stands in for it. */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (busy) return;
+                if (!key.trim()) {
+                  keyBox.current?.focus();
+                  return;
+                }
+                const pasted = keyFromLink(key);
+                if (pasted) void signIn(pasted, true);
+                else void signIn();
+              }}
+            >
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                value="mufradat"
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="at-hiddenuser"
+              />
+              <label className="at-label" htmlFor="signin-key">Your sign-in key</label>
+              <div className="at-inputwrap">
+                <input
+                  ref={keyBox}
+                  className="at-input"
+                  type={showKey ? "text" : "password"}
+                  name="password"
+                  id="signin-key"
+                  autoComplete="current-password"
+                  placeholder="The five words you were given"
+                  value={key}
+                  autoFocus={withKey}
+                  onChange={(e) => {
+                    setKey(e.target.value);
+                    setError("");
+                  }}
+                />
+                <button
+                  type="button"
+                  className="at-showkey"
+                  onClick={() => setShowKey((v) => !v)}
+                >
+                  {showKey ? "Hide" : "Show"}
+                </button>
+              </div>
+              <Notice kind="error">{error}</Notice>
+              <Button variant="primary" wide
+                className="at-mt4"
+                type="submit"
+                disabled={busy}
+              >
+                {busy ? "Checking…" : "Sign in"}
+              </Button>
+            </form>
+    </>
+  );
+
   const closed = !!(org && org.closed);
+  const title = step === "link" ? "Signing you in…" : "Sign in";
 
   return (
-    <div className="ob" style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}>
-      <div className="ob-box">
+    <SignInFrame org={org}>
         {place.notice ? <Notice kind="warn">{place.notice}</Notice> : null}
         {elsewhere ? (
           /* A key or code from another space (53b): whose it is, and the two
@@ -405,159 +476,91 @@ export function Onboarding({ onDone, place = {} }: {
         ) : null}
         {!elsewhere && step === "link" && (
           <>
-            {org && org.logoData
-              ? <img className="ob-logo" src={org.logoData} alt="" width={72} height={72} />
-              : <BrandMark size={72} className="ob-logo" />}
-            <h1>{org ? org.name : "ManyTongues"}</h1>
-            <Lede>Signing you in…</Lede>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("existing")}>
-              Type my sign-in key instead
+            <h1>{title}</h1>
+            <Button variant="ghost" wide onClick={() => setStep("choose")}>
+              Sign in another way
             </Button>
           </>
         )}
 
         {!elsewhere && step === "choose" && (
+          <SignInPage
+            doors={doors}
+            withKey={withKey}
+            onWithKey={(v) => {
+              setWithKey(v);
+              setError("");
+            }}
+            onKey={(k) => signIn(k)}
+            error={error}
+            notices={
+              <>
+                {place.unknown ? (
+                  <Notice kind="warn">
+                    <span>There's no space at this address. <a href="/">Go to the home page</a>.</span>
+                  </Notice>
+                ) : null}
+                {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
+              </>
+            }
+            keyForm={keyForm}
+            onJoin={closed || place.unknown ? null : () => { setError(""); setStep("new"); }}
+            onTeach={org || place.unknown ? null : () => { setError(""); setStep("teacher"); }}
+          />
+        )}
+
+        {!elsewhere && step === "teacher" && (
           <>
-            {org && org.logoData
-              ? <img className="ob-logo" src={org.logoData} alt="" width={72} height={72} />
-              : <BrandMark size={72} className="ob-logo" />}
-            <h1>{org ? org.name : "ManyTongues"}</h1>
-            {place.unknown ? (
-              <Notice kind="warn">
-                There's no space at this address. <a href="/">Go to the home page</a>.
-              </Notice>
-            ) : null}
-            {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
-            {!closed && !place.unknown ? (
-              <Button variant="primary" wide onClick={() => setStep("new")}>
-                Set up
-              </Button>
-            ) : null}
-            <Button variant="ghost" wide
-              className="at-mt3"
-              onClick={() => setStep("existing")}
-            >
-              I already have a sign-in key
-            </Button>
+            <TeacherSignUp doors={doors} onKey={(k) => signIn(k)} onBack={() => setStep("choose")} />
+            <Notice kind="error">{error}</Notice>
           </>
         )}
 
         {!elsewhere && step === "new" && (
-          <>
-            <h2>What should people call you?</h2>
-            <Lede>
-              Your teachers and classmates see this. You can change it later.
-            </Lede>
-            <input
-              className="at-input"
-              placeholder="Sara"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) create(); } }}
-            />
-            <Help className="at-mt3 at-mb2">
-              Your invitation code, or a course code from your teacher.
-            </Help>
-            <input
-              className="at-input"
-              placeholder="Invitation or course code"
-              value={signupCode}
-              onChange={(e) => {
-                setSignupCode(e.target.value);
-                setError("");
-              }}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) create(); } }}
-            />
-            <Notice kind="error">{error}</Notice>
-            <Button variant="primary" wide
-              className="at-mt4"
-              disabled={!name.trim() || busy}
-              onClick={create}
-            >
-              {busy ? "Setting up…" : "Continue"}
-            </Button>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
-              Back
-            </Button>
-          </>
-        )}
-
-        {!elsewhere && step === "existing" && (
-          <>
-            <h2>Your sign-in key</h2>
-            <Lede>
-              The five words you were given when you set up. They bring your cards and courses to
-              this device.
-            </Lede>
-            {/* A password manager only offers to fill something it recognises as
-                a sign-in: a real form, a password field, and a username field to
-                hang the entry on. The handle isn't known yet, so the site itself
-                stands in for it. */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!key.trim() || busy) return;
-                const pasted = keyFromLink(key);
-                if (pasted) void signIn(pasted, true);
-                else void signIn();
-              }}
-            >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim() && !busy) void create();
+            }}
+          >
+            <h1>Join with a code</h1>
+            <Field label="Your code" lede="From your teacher or your school." htmlFor="join-code">
               <input
-                type="text"
-                name="username"
-                autoComplete="username"
-                value="mufradat"
-                readOnly
-                tabIndex={-1}
-                aria-hidden="true"
-                className="at-hiddenuser"
+                id="join-code"
+                className="at-input"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                value={signupCode}
+                autoFocus={!signupCode}
+                onChange={(e) => {
+                  setSignupCode(e.target.value);
+                  setError("");
+                }}
               />
-              <div className="at-inputwrap">
-                <input
-                  className="at-input"
-                  type={showKey ? "text" : "password"}
-                  name="password"
-                  id="signin-key"
-                  autoComplete="current-password"
-                  placeholder="cedar-harbour-quartz-ember-4f2a"
-                  value={key}
-                  autoFocus
-                  onChange={(e) => {
-                    setKey(e.target.value);
-                    setError("");
-                  }}
-                />
-                <button
-                  type="button"
-                  className="at-showkey"
-                  onClick={() => setShowKey((v) => !v)}
-                >
-                  {showKey ? "Hide" : "Show"}
-                </button>
-              </div>
-              <Notice kind="error">{error}</Notice>
-              <Button variant="primary" wide
-                className="at-mt4"
-                type="submit"
-                disabled={!key.trim() || busy}
-              >
-                {busy ? "Checking…" : "Sign in"}
-              </Button>
-            </form>
-            <Help className="at-mt3">
-              Lost your key? Ask your space's admin for a new one. Everyone else:
-              contact@manytongues.co
-            </Help>
-            <Button variant="ghost" wide className="at-mt3" onClick={() => setStep("choose")}>
-              Back
+            </Field>
+            <Field label="Your name" lede="Your teachers and classmates see this. You can change it later." htmlFor="join-name">
+              <input
+                id="join-name"
+                className="at-input"
+                autoComplete="name"
+                placeholder="Sara"
+                value={name}
+                autoFocus={!!signupCode}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Notice kind="error">{error}</Notice>
+            <Button variant="primary" wide className="at-mt4" type="submit" disabled={!name.trim() || busy}>
+              {busy ? "Joining…" : "Join"}
             </Button>
-          </>
+            <BackLink onClick={() => { setError(""); setStep("choose"); }} />
+          </form>
         )}
 
         {!elsewhere && step === "key" && made && (
           <>
-            <h2>Save your sign-in key</h2>
+            <h1>Save your sign-in key</h1>
             <Lede>
               It is the only way back into your account. Keep it in a password manager or write it down.
             </Lede>
@@ -600,13 +603,12 @@ export function Onboarding({ onDone, place = {} }: {
                 className="at-hiddenuser"
               />
               <Button variant="primary" wide className="at-mt4" type="submit">
-                I've saved it, carry on
+                I've saved it
               </Button>
             </form>
           </>
         )}
-      </div>
-    </div>
+    </SignInFrame>
   );
 }
 
@@ -2832,7 +2834,7 @@ function CourseSettings({
             {/* Both codes first (the owner's 4a): Teaching's People tab
                 starts with the student code; the teacher code is the
                 administrator's to hand out. */}
-            <div className="at-formblock">
+            <div className="at-formblock"><BeforeInviting>
               <CodeBox
                 label="Student code"
                 code={c.code}
@@ -2847,7 +2849,7 @@ function CourseSettings({
                 onNew={() => onNewCode("teacher")}
                 hint="Send this privately. It lets someone add and change the material."
               />
-            </div>
+            </BeforeInviting></div>
             <div className="at-formblock">
               <div className="at-formhead">
                 <span className="at-formnum">Who is in it</span>
@@ -3023,6 +3025,25 @@ function scriptStyle(languages: Record<LangId, Lang>, langId?: LangId) {
  * it is the copy that survives the server being lost. Says when the last
  * one was made, and a failure since then in the warning colour.
  */
+/** How many joined, opened a space and practised, day by day (0.934; 15a). */
+function DailyCounts() {
+  const [counts, setCounts] = useState<Awaited<ReturnType<typeof API.dailyCounts>>["counts"] | null>(null);
+  useEffect(() => {
+    let live = true;
+    API.dailyCounts().then((r) => live && setCounts(r.counts || {}), () => {});
+    return () => { live = false; };
+  }, []);
+  if (!counts) return null;
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  const total = (what: "accounts" | "spaces" | "practised", n: number) => days.slice(0, n).reduce((t, d) => t + ((counts[d] || {})[what] || 0), 0);
+  return (
+    <Section head title="How many people" lede="Numbers only: nobody's name is counted.">
+      <p>Today: {plural(total("accounts", 1), "new account")}, {plural(total("spaces", 1), "new space")}, {total("practised", 1)} practised.</p>
+      <p>Last 14 days: {plural(total("accounts", 14), "new account")}, {plural(total("spaces", 14), "new space")}, {Math.round(total("practised", 14) / 14)} practising on an average day.</p>
+    </Section>
+  );
+}
+
 function NightlyLine() {
   const [n, setN] = useState<Awaited<ReturnType<typeof API.nightlyStatus>>["nightly"] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -3060,8 +3081,10 @@ function NightlyLine() {
   );
 }
 
-export function AdminSpace({ account, spaceName, languages, onClose, superMode = false }: {
+export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, superMode = false }: {
   account: User;
+  /** The space was deleted by whoever ran it (0.932): their account may have gone with it. */
+  onDeleted?: () => void | Promise<void>;
   /** The space this is open in: where a restore puts material from before spaces. */
   spaceName?: string | null;
   /** Super admin (0.547): the App admin's own tools, whichever space they are in. */
@@ -3554,13 +3577,13 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
             <div className="at-ruled">
               {data && data.invite ? (
                 <Section head title="Invite people">
-                <InviteLink invite={data.invite} busy={busy}
+                <BeforeInviting><InviteLink invite={data.invite} busy={busy}
                   onReplace={() => setConfirm({
                     title: "Replace the invitation link?",
                     confirmLabel: "Replace the link",
                     body: <p>The old link will stop working. Anyone who already joined stays.</p>,
                     action: () => API.newInvite(),
-                  })} />
+                  })} /></BeforeInviting>
                 </Section>
               ) : null}
               <Section head title="This space's people">
@@ -3835,6 +3858,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
                   ask={setConfirm}
                 />
               ) : null}
+              {data && data.invite && !account.admin ? <OwnSpace invite={data.invite} ask={setConfirm} onDeleted={onDeleted} /> : null}
             </div>
           )}
 
@@ -4130,6 +4154,7 @@ export function AdminSpace({ account, spaceName, languages, onClose, superMode =
           {superMode && tab === "app" && account.admin && (
             /* Headed the way Settings and Progress head their parts (0.552). */
             <div className="at-ruled">
+            <DailyCounts />
             <Section head title="Backup">
               <NightlyLine />
               <Help>
@@ -4955,7 +4980,7 @@ function BackupScreen({
                         { value: "keep", label: "Keep the space's current name, address, look and admins" },
                         {
                           value: "file",
-                          label: "Take the file's name, logo, colour and admins",
+                          label: "Take the file's name, logo and admins",
                           note: "Its address and codes stay as they are now.",
                         },
                       ]}
@@ -5503,7 +5528,7 @@ type WordSet = {
   written: number;
   total: number;
   /** How much is written, in its own words where a count says nothing: the
-      people arrive filled in, and are what the teacher saved (0.925). */
+      people are as many as the teacher wrote (0.925). */
   said?: string;
   /** What `written` and `total` count: "part" for numbers, "pronoun". */
   unit: string;
@@ -5511,7 +5536,7 @@ type WordSet = {
   open: () => void;
 };
 /** "9 of 12 ranges written · in 2 decks", as a word set's tile says it. */
-const peopleSaid = (n: number): string => (n ? `${n} in use` : "Filled in, ready to save");
+const peopleSaid = (n: number): string => (n ? `${n} written` : "Not started");
 function wordSetLine(s: WordSet): string {
   /* "Not started" rather than "0 of 11 written" (0.732, the owner's 7a). */
   const done = s.said ? s.said : s.written === s.total
@@ -8559,6 +8584,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
   return (
     <Screen title="Invite your class" onBack={onClose} backLabel="Back" className="at-invite">
       <div data-el="invite-class">
+        <BeforeInviting>
         <Help>Send this to your class. Opening it joins the course.</Help>
         <div className="at-codebox long">
           <b data-el="invite-link">{link}</b>
@@ -8572,6 +8598,7 @@ function InviteClass({ course, slug, refresh, onClose, onInvited }: {
           <IconButton icon="copy" label="Copy the student code" className="at-invitecopy" disabled={!code}
             onClick={() => void copy(code, "Student code copied").then((ok) => { if (ok && onInvited) onInvited(); })} />
         </p>
+        </BeforeInviting>
         <div className="at-invitejoined" data-el="invite-joined">
           {students.length ? (
             <>
@@ -8910,6 +8937,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
        it was found in, linked to it once it is saved, so they count for
        it as an added card's do. */
     linkInto?: { id: string; line?: number }[];
+    /* A copy being made (0.930): the card it was made from. */
+    copyOf?: string;
   } | null>(() => {
     /* On the way back from a trial, the card the trial was asked about,
        found in the copy this space had in hand when it left — nothing to
@@ -8987,6 +9016,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   const [numbering, setNumbering] = useState<LangId | null>(null);
   /* Which language's pronouns are open. */
   const [pronouning, setPronouning] = useState<LangId | null>(null);
+  /* Which group of the people it opens on, or 0 for the list of them. */
+  const [peopleStep, setPeopleStep] = useState(0);
   /* Which language's endings are open (0.851), and whether the picker of
      words to practise them on is up. */
   const [ending, setEnding] = useState<LangId | null>(null);
@@ -9486,8 +9517,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     [cards, lendable, langOfModule, sentenceParts, lentById, readingOfModule],
   );
   const qualities: Map<string, Quality> = useMemo(
-    () => (tab === "decks" ? new Map(modules.map((d) => [d.id, qualityOf(d)])) : new Map()),
-    [tab, modules, qualityOf],
+    () => (tab === "decks" ? new Map(modules.filter((d) => !(langOfModule(d) || ({} as Lang)).basicOnly).map((d) => [d.id, qualityOf(d)])) : new Map()),
+    [tab, modules, qualityOf, langOfModule],
   );
   /* The score each tile shows, and the list can be ordered by (0.874). */
   const scores: Map<string, number | null> = useMemo(
@@ -9735,13 +9766,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      way. "Word set" is a quiet line at the foot, no longer a gold label. */
   /* The endings (0.851) are listed as the pronouns are, and open their
      own screen. */
-  const openSet = (group: PronounGroup) =>
-    isEndingGroup(group) ? setEnding(group.lang as LangId) : setPronouning(group.lang as LangId);
+  const openSet = (group: PronounGroup) => {
+    setPeopleStep(group.step || 0);
+    if (isEndingGroup(group)) setEnding(group.lang as LangId);
+    else setPronouning(group.lang as LangId);
+  };
   const pronounMenu = (group: PronounGroup, also: MoreItem[] = []) => (
     <MoreMenu
-      label={isEndingGroup(group) ? "More for these attached pronouns" : group.name === "People" ? "More for people" : "More for these pronouns"}
+      label={isEndingGroup(group) ? "More for these attached pronouns" : group.step ? "More for people" : "More for these pronouns"}
       title={group.name}
-      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : group.name === "People" ? "Edit people" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
+      items={[{ label: isEndingGroup(group) ? "Edit attached pronouns" : group.step ? "Edit people" : "Edit pronouns", icon: "edit", onClick: () => openSet(group) }, ...also]}
     />
   );
   const pronounTile = (group: PronounGroup, also: MoreItem[] = [], corner?: Node) => {
@@ -9754,11 +9788,20 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         lang={languages[group.lang as LangId]}
         meta={left
           ? <span className="at-statusbadge quiet">{`${plural(left, isEndingGroup(group) ? "ending" : "pronoun")} still to write`}</span>
-          : `Word set · ${group.name === "People" ? peopleSaid(group.members.length) : plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
+          : group.step ? group.name : `Word set · ${plural(group.members.length, isEndingGroup(group) ? "ending" : "pronoun")}`}
         onClick={() => openSet(group)}
         corner={corner || pronounMenu(group, also)}
       />
     );
+  };
+  /* A copy of a card, opened as a new one in the same modules and saved
+     only when the teacher saves it (0.930). Not in My space, where nothing
+     new is made (0.712) and Copy to the space is offered instead, and not a
+     card a word set writes: a set has one card for each of its words. */
+  const canDuplicate = (c: Card) => !c.personal && !isSetCard(c);
+  const duplicate = (c: Card) => {
+    setEditing({ card: duplicateOf(c), decks: c.decks || [], lang: c.lang, opened: Date.now(), copyOf: c.id });
+    snack(holdsRecordings(c) ? "This is a copy, not saved yet. The recordings were left out." : "This is a copy, not saved yet.");
   };
   /* Edit and the rest, on a card's tile and at the end of its row: behind
      three dots, as on a module's tile (0.714, the owner's 3a), so the tile
@@ -9770,6 +9813,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       title={leadOf(c).ar || "This card"}
       items={[
         { label: "Edit", icon: "edit", onClick: () => setEditing({ card: c, decks: c.decks || [] }) },
+        canDuplicate(c) && { label: "Duplicate", icon: "copy", onClick: () => duplicate(c) },
         ...also,
         del && { label: "Delete", icon: "delete", danger: true, onClick: () => setConfirm({ kind: "cards", ids: [c.id], action: () => {} }) },
       ]}
@@ -11007,6 +11051,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           return c && c.id ? <StatusMenu card={c} disabled={busy || off} onStatus={(to) => setStatus(c, to)} /> : null;
         }}
         onExport={editing.card && editing.card.id ? () => exportCards([editing.card!.id]) : undefined}
+        onDuplicate={editing.card && editing.card.id && canDuplicate(editing.card) ? () => duplicate(editing.card as Card) : undefined}
+        copyOf={editing.copyOf}
         /* A My space card into the space (0.549, 3a): teachers and admins. */
         onToSpace={editing.card && editing.card.id && editing.card.personal && !personalOnly
           ? (move: boolean) => {
@@ -11267,7 +11313,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                    included, which has an id from here on. Drawn afresh, so
                    the screen is the card and nothing left over from the
                    writing of it. */
-                setEditing((e) => (e ? { ...e, card: savedNow, decks: savedNow.decks || [], draft: undefined, making: undefined, locked: true, opened: Date.now() } : e));
+                setEditing((e) => (e ? { ...e, card: savedNow, decks: savedNow.decks || [], draft: undefined, making: undefined, copyOf: undefined, locked: true, opened: Date.now() } : e));
               }
               /* Whether the card just saved turns up in phrases already
                  written. Counted against the list with the new card in
@@ -11445,10 +11491,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const earliest = [...all].sort((a, b) => (Number(a.created) || 0) - (Number(b.created) || 0))[0];
     const whose = owner || (owners.includes(account.handle) ? account.handle : earliest ? ownerOf(earliest) : "");
     const own = owner || owners.length > 1 ? all.filter((c) => ownerOf(c) === whose) : all;
-    const group = groupPronouns(own).find(isPronounGroup);
-    const order = group ? group.members : [];
+    /* The people are an entry for each group, in order (0.928). */
+    const order = groupPronouns(own).filter(isPronounGroup).flatMap((g) => g.members);
     return order.map((id) => own.find((c) => c.id === id)).filter(Boolean) as Card[];
   };
+  const stepIn = (langId: LangId, c: Card) => peopleStepOf(c, (languages[langId] || {}).people);
   /* One teacher's endings (0.851), chosen the way the pronouns are. */
   const endingCardsOf = (langId: LangId | undefined, owner?: string | null): Card[] => {
     const all = cards.filter((c) => isEndingCard(c) && c.lang === langId);
@@ -11517,6 +11564,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         decks: inLang.filter((d) => holding.has(d.id)).length,
         open: () => {
           setSetOwner(owner || null);
+          setPeopleStep(0);
           setPronouning(langId);
         },
       });
@@ -11558,11 +11606,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      every pronoun card of the language, as Add existing cards does it. */
   /* A module holds one teacher's pronouns (0.696): putting a set in takes
      any other teacher's out, and taking them out takes out every one. */
-  const pronounsInModule = (langId: LangId, moduleId: string, on: boolean, set?: Card[]) =>
+  /* And of the people one group (0.928), given its step: the module keeps
+     the other groups it has of the same teacher's. */
+  const pronounsInModule = (langId: LangId, moduleId: string, on: boolean, set?: Card[], step = 0) =>
     run(async () => {
-      const chosen = set || pronounCardsOf(langId);
+      const chosen = (set || pronounCardsOf(langId)).filter((c) => !step || stepIn(langId, c) === step);
       const ids = new Set(chosen.map((c) => c.id));
-      const others = cards.filter((c) => isPronounCard(c) && c.lang === langId && !ids.has(c.id));
+      const ownerOf = (c: Card) => String(c.owner || account.handle);
+      const whose = chosen.length ? ownerOf(chosen[0]) : "";
+      const others = cards.filter((c) => isPronounCard(c) && c.lang === langId && !ids.has(c.id) &&
+        (!step || stepIn(langId, c) === step || (on && ownerOf(c) !== whose)));
       for (const card of chosen.concat(others)) {
         const inNow = card.decks || [];
         const want = on && ids.has(card.id);
@@ -11677,6 +11730,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             by: p.name,
             open: () => {
               setSetOwner(owner);
+              setPeopleStep(0);
               setPronouning(langId);
             },
           });
@@ -11817,7 +11871,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           busy={busy}
           onClose={closeSet}
           modules={setInModules}
-          onModule={(moduleId, on) => void pronounsInModule(pronouning, moduleId, on, setCards.filter((c) => !isPersonOff(c)))}
+          startAt={peopleStep}
+          onModule={(moduleId, on, step) => pronounsInModule(pronouning, moduleId, on, setCards.filter((c) => !isPersonOff(c)), step)}
           onSave={saveOne}
         />
       );
@@ -12430,13 +12485,15 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         )
       );
     }
-    const pron = pronounCardsOf(langId);
+    /* The people go in and out a group at a time, by pronounsInModule. */
+    const people = hasPeople(languages[langId as LangId]);
+    const pron = people ? [] : pronounCardsOf(langId);
     for (const card of pron) {
       const inNow = card.decks || [];
       if (pronounsOn === inNow.includes(d.id)) continue;
       absorbSaved(await saveNamed(card, pronounsOn ? inNow.concat([d.id]) : inNow.filter((x) => x !== d.id)));
     }
-    setModuleDraft((dd) => (dd ? { ...dd, parts, pronouns: pronounsOn ? pron.map((c) => c.id) : [] } : dd));
+    setModuleDraft((dd) => (dd ? { ...dd, parts, ...(people ? {} : { pronouns: pronounsOn ? pron.map((c) => c.id) : [] }) } : dd));
   };
   /* Add existing cards: the teacher's cards in the deck's language, ticked
      where they are in it already. Nothing changes until Done. The word
@@ -12551,20 +12608,35 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const pronSet = wordSetsOf(langId).find((s) => s.kind === "pronouns");
     const pronOn = was.pronouns.length > 0;
     const PRON = "builtin:pronouns";
+    /* The people, a row for each group (0.928), as the numbers have one
+       for each range. */
+    const PEOPLE = "builtin:people:";
+    const groups = hasPeople(languages[langId]) ? PEOPLE_GROUPS.map((_, n) => {
+      const own = pron.filter((c) => stepIn(langId, c) === n + 1);
+      return {
+        id: `${PEOPLE}${n + 1}`,
+        title: peopleGroupName(n + 1),
+        disabled: !own.length,
+        meta: own.length ? undefined : "None written yet",
+        on: own.some((c) => (c.decks || []).includes(d.id)),
+        saving: setSaving[`${PEOPLE}${n + 1}`],
+      };
+    }) : [];
     const ends = endingCardsOf(langId);
     const endSet = wordSetsOf(langId).find((s) => s.kind === "endings");
     const endOn = ends.some((c) => (c.decks || []).includes(d.id));
     const END = "builtin:endings";
     const rows = parts.map((r): { id: string; title: string; meta?: string; on: boolean; saving?: "add" | "drop"; disabled?: boolean } =>
       ({ id: r.id, title: partName(r), meta: ready.has(r.id) ? undefined : "Words still to write", on: was.parts.includes(r.id), saving: setSaving[r.id] }))
-      .concat(pronSet ? [{
+      .concat(groups)
+      .concat(pronSet && !groups.length ? [{
         id: PRON,
         title: pronSet.name,
         /* Nothing to put in a module until one is written: a module holds
            the pronouns as their cards. */
         disabled: !pron.length,
         meta: !pron.length
-          ? pronSet.said ? "Open People and save it first" : "None written yet"
+          ? "None written yet"
           : pronSet.written < pronSet.total
             ? `${pronSet.written} of ${plural(pronSet.total, "pronoun")} written`
             : undefined,
@@ -12591,6 +12663,10 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       const row = rows.find((r) => r.id === id);
       const name = row ? row.title : "Word set";
       setSetSaving({ [id]: on ? "drop" : "add" });
+      if (id.startsWith(PEOPLE)) {
+        void pronounsInModule(langId, d.id, !on, undefined, Number(id.slice(PEOPLE.length))).finally(() => setSetSaving({}));
+        return;
+      }
       if (id === END) {
         void endingsInModule(langId, d.id, !on).finally(() => setSetSaving({}));
         return;
@@ -12620,12 +12696,13 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   const removeFromModule = (d: Module, items: any[]) => {
     const was = draftOf(d);
     /* The endings' entry (0.851) goes as its cards: the set is nothing
-       but them, and the words come with it only while it is in. */
-    const endingsOut = items.filter((x) => isEndingGroup(x)).flatMap((g: PronounGroup) =>
+       but them, and the words come with it only while it is in. A group
+       of the people (0.928) the same, leaving the other groups. */
+    const endingsOut = items.filter((x) => isEndingGroup(x) || (isPronounGroup(x) && x.step)).flatMap((g: PronounGroup) =>
       g.members.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as Card[]);
     const cardsOut = (items.filter((x) => !isNumberPart(x) && !isPronounGroup(x)) as Card[]).concat(endingsOut);
     const partsOut = items.filter(isNumberPart).map((x: any) => x.part);
-    const pronOut = items.some((x) => isPronounGroup(x) && !isEndingGroup(x));
+    const pronOut = items.some((x) => isPronounGroup(x) && !isEndingGroup(x) && !x.step);
     const builtins = partsOut.length > 0 || pronOut;
     const pronOn = was.pronouns.length > 0;
     const said = items.length === 1
@@ -12859,7 +12936,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
         onSave={saveAll}
-        onSaveText={saveText}
+        /* A text is an advanced card, which a language with basic cards
+           only has none of (0.937). */
+        onSaveText={lang.basicOnly ? undefined : saveText}
         meaningsOptional={noEnglish}
       />
     );
@@ -13165,7 +13244,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     /* And from its first word since 0.857 (the owner's 7a on Improve), so
        that Improve, behind a hold on this tab, is there when a module needs
        it most. The number itself still waits for a sentence or a recording. */
-    const hasQuality = !!openQuality && openQuality.score !== null;
+    /* Never where cards are basic only (0.937): most of what it suggests
+       is written on an advanced card. */
+    const hasQuality = !!openQuality && openQuality.score !== null && !(langOfModule(d) || ({} as Lang)).basicOnly;
     const noCourse = !d.personal && (isPathUnit(d) ? !unitCourses.length : !shown.courses.length);
     const moduleTabs: [string, string, string][] = [
       ["cards", "Cards", "cards"],
@@ -15275,15 +15356,15 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
 }) {
   /* Read until Edit, as a deck is (0.559): the draft is what Edit opened
      with, and nothing reaches the server until Save. */
-  type SpaceDraft = { name: string; slug: string; colour: string };
+  type SpaceDraft = { name: string; slug: string };
   const [draft, setDraft] = useState<SpaceDraft | null>(null);
   const [picking, setPicking] = useState(false);
   const snack = useSnackbar();
   const editing = !!draft;
-  const saved: SpaceDraft = { name: org.name, slug: org.slug, colour: org.colour || "" };
+  const saved: SpaceDraft = { name: org.name, slug: org.slug };
   const shown = draft || saved;
   const edit = (change: Partial<SpaceDraft>) => setDraft((d) => ({ ...(d || saved), ...change }));
-  const changed = !!draft && (draft.name.trim() !== org.name || draft.slug.trim() !== org.slug || draft.colour !== (org.colour || ""));
+  const changed = !!draft && (draft.name.trim() !== org.name || draft.slug.trim() !== org.slug);
   if (picking) {
     return (
       <ImageScreen
@@ -15330,7 +15411,6 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
               const ok = await run(() => API.updateOrg(org.id, {
                 name: draft.name.trim(),
                 ...(draft.slug.trim() !== org.slug ? { slug: draft.slug.trim().toLowerCase() } : {}),
-                colour: draft.colour,
               }), "Saved");
               if (ok) setDraft(null);
             },
@@ -15368,26 +15448,6 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
               <p className="at-readvalue">{org.logo ? "Set" : "None"}</p>
             )}
           </Field>
-          <Field label="Colour" lede="Used on the space's sign-in page only.">
-            {editing ? (
-              <>
-                <input type="color" value={shown.colour || "#3b5bdb"} onChange={(e) => edit({ colour: e.target.value })} />
-                {shown.colour ? <Button variant="ghost" size="sm" onClick={() => edit({ colour: "" })}>No colour</Button> : null}
-              </>
-            ) : (
-              <p className="at-readvalue">
-                {shown.colour ? (
-                  <>
-                    <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: 4, background: shown.colour, verticalAlign: "-2px", marginInlineEnd: 6 }} />
-                    {shown.colour}
-                  </>
-                ) : "None"}
-              </p>
-            )}
-            {shown.colour && !usableAccent(shown.colour) ? (
-              <Help>This colour is too faint to use; the app's own will be shown.</Help>
-            ) : null}
-          </Field>
         </fieldset>
       </div>
       {/* What the space's teachers may make (0.683): personal sets are off
@@ -15422,6 +15482,20 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
             }}
           />
         </Field>
+      </Section>
+      <Section title="Storage limit" lede="For its pictures, recordings and songs. When it is reached, nothing is deleted, but no more can be added.">
+        <RadioGroup
+          name={`space-limit-${org.id}`}
+          label="Storage limit"
+          quiet
+          value={String(Math.round((org.limit || 0) / (1024 * 1024)))}
+          options={[...new Set([0, 50, 200, 500, 2048, Math.round((org.limit || 0) / (1024 * 1024))])]
+            .map((mb) => ({ value: String(mb), label: mb ? sizeWords(mb * 1024 * 1024) : "None" }))}
+          onChange={(v) => {
+            if (busy || Number(v) === Math.round((org.limit || 0) / (1024 * 1024))) return;
+            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${sizeWords(Number(v) * 1024 * 1024)}` : "No limit");
+          }}
+        />
       </Section>
       <Section title="Invite people">
       <CodeBox long label="Invitation link" hint="Anyone with it can make an account in this space."
@@ -15639,6 +15713,82 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
   );
 }
 
+
+/*
+ * How full a space is (0.932): only where it has a limit.
+ */
+function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
+  const { limit, used, by } = storage;
+  if (!limit) return null;
+  const part = Math.min(1, used / limit);
+  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
+  return (
+    <>
+      <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
+        <i style={{ width: `${part * 100}%` }} />
+      </div>
+      <p className="at-readvalue">{sizeWords(used)} of {sizeWords(limit)} used</p>
+      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
+      {part >= 0.8 ? (
+        <div className="at-mt3"><Notice kind="warn">
+          {part >= 1 ? "Your space is full." : "Your space is nearly full."} When it is, everything in it goes on working, but
+          no picture, recording or song can be added. Taking some off cards makes room.
+        </Notice></div>
+      ) : null}
+    </>
+  );
+}
+
+/*
+ * A space as whoever runs it can see to it themselves (0.932): how full it
+ * is, and deleting it. The App admin has both on the space's own screen.
+ */
+function OwnSpace({ invite, ask, onDeleted }: {
+  invite: { id: string; name: string };
+  ask: (p: Pending) => void;
+  onDeleted: () => void | Promise<void>;
+}) {
+  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
+  useEffect(() => {
+    let live = true;
+    API.spaceStorage().then((r) => live && setStorage(r.storage), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <>
+      {storage && storage.limit ? <Section head title="Storage"><StorageMeter storage={storage} /></Section> : null}
+      <Section head title="Delete this space">
+        <Help>To keep your cards first, select them under Material and choose Export.</Help>
+        <div className="at-row at-mt3"><Button
+          variant="danger"
+          onClick={() => ask({
+            title: `Delete ${invite.name} for good?`,
+            confirmLabel: "Delete the space",
+            confirmWord: invite.name,
+            closeAfter: true,
+            body: (
+              <>
+                <p>
+                  Every course, module and card in it is deleted, and so is every account that is only in this space,
+                  yours included, with its practice history.
+                </p>
+                <p>This can't be undone.</p>
+              </>
+            ),
+            action: async () => {
+              await API.deleteOrg(invite.id, invite.name);
+              await onDeleted();
+            },
+          })}
+        >
+          Delete this space
+        </Button></div>
+      </Section>
+    </>
+  );
+}
 
 /*
  * A space's storage figures, its backup and its restore (0.546; 60a, 63a;
@@ -16203,6 +16353,12 @@ function EveryReport({ languages }: { languages: Record<string, any> }) {
                     meta={`Submitted by ${f.handleName || f.handle} · ${nameOf(f.org)} · ${dateTime(f.at)}${f.screen ? ` · on ${f.screen}` : ""}`}
                     actions={
                       <>
+                        {f.email ? (
+                          <a className="at-linkbtn" onClick={(e) => e.stopPropagation()}
+                            href={`mailto:${f.email}?subject=${encodeURIComponent("Your ManyTongues feedback")}&body=${encodeURIComponent(`\n\nYou wrote:\n${f.note || ""}`)}`}>
+                            Reply
+                          </a>
+                        ) : null}
                         <IconButton
                           icon="copy"
                           label="Copy this message"

@@ -186,3 +186,9 @@ It waits because the owner chose invited teachers first (decision 1a in
 the onboarding plan of November 2026), and because it needs a decision
 first about where such a teacher's course lives: in a space of its own,
 made for them, or in an existing one, and who runs it.
+
+## Sending the nightly copy in parts
+
+The nightly copy goes to object storage as one upload, which stops at 5 GB,
+and thirty whole copies are kept. Wanted before what is stored reaches about
+4 GB: parts, or recordings and pictures sent once each and not every night.

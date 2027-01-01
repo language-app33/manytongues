@@ -20,6 +20,10 @@ import { dataRoot, dataRootFrom, dataRootDurable } from "./store.js";
 import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
+import { hand, placeOf } from "./limits.js";
+import { asksForApp } from "../src/front-door.ts";
+import { isBeta } from "../scripts/version.mjs";
+import { noteFailure, noteStart, noteStop } from "./alerts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -65,10 +69,12 @@ const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
+  ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
 };
@@ -80,6 +86,8 @@ const TYPES = {
 /** @param {string} urlPath */
 function cacheFor(urlPath) {
   if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  /* The public pages' pictures and fonts: named by hand, so kept a day. */
+  if (/^\/site\/.+\.(jpg|png|woff2)$/.test(urlPath)) return "public, max-age=86400";
   if (urlPath === "/sw.js" || urlPath === "/reminder-sw.js" || urlPath === "/manifest.webmanifest") return "no-cache";
   return "public, max-age=0, must-revalidate";
 }
@@ -94,6 +102,12 @@ function readBody(req) {
     const chunks = [];
     let size = 0;
     let over = false;
+    /* What of it is counted as held (see limits.js), given back once. */
+    let held = 0;
+    const letGo = () => {
+      hand.give(held);
+      held = 0;
+    };
     req.on("data", (/** @type {Buffer} */ chunk) => {
       if (over) return;
       size += chunk.length;
@@ -110,14 +124,32 @@ function readBody(req) {
          * written on a socket that is still open.
          */
         chunks.length = 0;
+        letGo();
         req.resume();
         reject(Object.assign(new Error("too-large"), { tooLarge: true }));
         return;
       }
+      if (!hand.take(chunk.length)) {
+        over = true;
+        chunks.length = 0;
+        letGo();
+        req.resume();
+        reject(Object.assign(new Error("busy"), { busy: true }));
+        return;
+      }
+      held += chunk.length;
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    req.on("end", () => {
+      letGo();
+      resolve(Buffer.concat(chunks));
+    });
+    /* A connection dropped half way ends in neither: it is only closed. */
+    req.on("close", letGo);
+    req.on("error", (err) => {
+      letGo();
+      reject(err);
+    });
   });
 }
 
@@ -135,6 +167,9 @@ function toRequest(req, body) {
        Headers API still has to be fed one value at a time. */
     for (const one of Array.isArray(value) ? value : [value]) headers.append(name, one);
   }
+  /* Where it came from, worked out here once: set, never appended, so what a
+     visitor sends under this name is written over. */
+  headers.set("x-place", placeOf(headers.get("x-forwarded-for"), req.socket.remoteAddress));
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   return new Request(url.toString(), {
     method: req.method,
@@ -176,6 +211,50 @@ const asJson = (res, body, status) => {
   res.end(text);
 };
 
+/** Pages that are not the app: public/help.html is at /help. */
+const PAGES = new Set(["/help", "/privacy", "/terms"]);
+
+/* The public pages (0.939), made by site/pages.mjs into dist/site. "/home"
+   is where the app sends somebody who has not signed in, past its own
+   worker, which answers "/" with the app: see src/front-door.ts. */
+/** @type {Record<string, string>} */
+const PUBLIC = { "/": "home", "/home": "home", "/about": "about", "/compare/quizlet": "compare-quizlet", "/compare/anki": "compare-anki" };
+for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese", "spanish", "vietnamese"]) PUBLIC[`/for/${l}`] = `for-${l}`;
+
+/**
+ * Kept out of searches (0.942): the app itself, which is an empty page to a
+ * robot and has people's spaces at its addresses, and the whole of beta.
+ */
+const UNLISTED = { "x-robots-tag": "noindex" };
+const BETA = isBeta();
+
+/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string} at */
+const nowhere = (at) => /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
+
+/** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
+function originOf(req) {
+  const host = String(req.headers.host || "");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return "";
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  return `${proto === "https" ? "https" : "http"}://${host}`;
+}
+
+/**
+ * One of the public pages, or false when this address is not one, or asks
+ * for the app (`/?join=…`).
+ * @param {ServerResponse} res @param {IncomingMessage} req @param {URL} url
+ */
+async function servePublic(res, req, url) {
+  const name = PUBLIC[url.pathname];
+  if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
+  const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
+  if (html === null) return false;
+  const body = Buffer.from(html.replaceAll("%ORIGIN%", originOf(req)));
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
+  res.end(req.method === "HEAD" ? undefined : body);
+  return true;
+}
+
 /**
  * @param {ServerResponse} res
  * @param {string} urlPath
@@ -185,11 +264,13 @@ async function serveStatic(res, urlPath, method) {
   /* Resolve first, then check the result is still inside dist: that catches
      traversal however it was spelled, including encoded forms. */
   const decoded = decodeURIComponent(urlPath);
-  const target = path.resolve(DIST, `.${decoded}`);
-  const inside = target === DIST || target.startsWith(DIST + path.sep);
+  const asked = path.resolve(DIST, `.${decoded}`);
+  const inside = asked === DIST || asked.startsWith(DIST + path.sep);
 
   let file = null;
   if (inside) {
+    /* The pages outside the app are asked for without their ending (0.934). */
+    const target = PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
     const found = await stat(target).catch(() => null);
     if (found && found.isDirectory()) {
       const index = path.join(target, "index.html");
@@ -203,7 +284,15 @@ async function serveStatic(res, urlPath, method) {
      it, and gets the shell with a 200, because the client router — not the
      server — decides whether that route exists. Requests under /api never
      reach here, so a missing endpoint can't be answered with HTML. */
-  const served = file || path.join(DIST, "index.html");
+  const shell = path.join(DIST, "index.html");
+  const served = file || shell;
+
+  if (!file && nowhere(decoded)) {
+    const page = await readFile(path.join(DIST, "site", "not-found.html")).catch(() => Buffer.from("Not found."));
+    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...UNLISTED });
+    res.end(method === "HEAD" ? undefined : page);
+    return;
+  }
 
   const body = await readFile(served).catch(() => null);
   if (body === null) {
@@ -216,12 +305,23 @@ async function serveStatic(res, urlPath, method) {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
     "cache-control": cacheFor(file ? decoded : "/index.html"),
     "content-length": body.length,
+    ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);
 }
 
+/** The part of the site a request asked for, for an alert. @param {IncomingMessage} req */
+function partOf(req) {
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    return url.pathname in ROUTES ? `${url.pathname} ${url.searchParams.get("action") || ""}`.trim() : "a page";
+  } catch (err) {
+    return "a page";
+  }
+}
+
 export function createApp() {
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       const urlPath = new URL(req.url || "/", "http://localhost").pathname;
 
@@ -237,9 +337,13 @@ export function createApp() {
           if (typeof err === "object" && err && "tooLarge" in err) {
             return asJson(res, { error: "too-large" }, 413);
           }
+          if (typeof err === "object" && err && "busy" in err) {
+            return asJson(res, { error: "busy" }, 503);
+          }
           throw err;
         }
         const response = await handler(toRequest(req, body));
+        if (response.status === 500) void noteFailure(partOf(req));
         return await sendResponse(res, response);
       }
 
@@ -253,13 +357,19 @@ export function createApp() {
         return asJson(res, { error: "method" }, 405);
       }
 
+      if (await servePublic(res, req, new URL(req.url || "/", "http://localhost"))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);
+      void noteFailure(partOf(req));
       if (!res.headersSent) return asJson(res, { error: "server" }, 500);
       res.end();
     }
   });
+  /* A request that has not all arrived in two minutes is let go (Node allows
+     five). A song on a slow phone takes well under one. */
+  server.requestTimeout = 120 * 1000;
+  return server;
 }
 
 /*
@@ -291,6 +401,7 @@ function closeOn(server) {
       /* A second signal means impatience, and should be obeyed. */
       if (closing) process.exit(0);
       closing = true;
+      void noteStop(dataRoot);
       console.log(`${signal} — finishing what's in flight, then stopping`);
       const cutoff = setTimeout(() => {
         console.log("took too long; stopping anyway");
@@ -353,11 +464,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   /* Before anything is served, so no request reads a language by an id the
      app no longer knows. */
   await migrateOnStart();
-  await retireOnStart();
   const server = createApp();
   closeOn(server);
   server.listen(PORT, () => {
     console.log(`manytongues listening on ${PORT}`);
+    void noteStart(dataRoot);
     /* The copy off the server, every night (0.774). Never stops the site. */
     try {
       startNightly({ root: dataRoot });
@@ -365,6 +476,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error("nightly copy could not be scheduled; serving anyway:", err);
     }
     startReminders();
+    /* After the site answers, never before it (0.931): it looks at people's
+       material, and what grows with the site must not hold up its start. */
+    retireOnStart();
     console.log(`serving ${DIST}`);
     console.log(`storing data under ${dataRoot} (from ${dataRootFrom})`);
     /* The failure this guards against is silent: accounts are made, courses

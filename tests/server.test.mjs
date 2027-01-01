@@ -7,7 +7,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { must } from "./helpers.mjs";
+import { must, somebody } from "./helpers.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -164,6 +164,7 @@ async function raw(pathname, { method = "GET", key, token, body, org } = {}) {
   if (key) headers["x-key"] = key;
   if (org) headers["x-org"] = org;
   if (token) headers["x-sync-token"] = token;
+  if (token && /^[a-f0-9]{64}$/.test(token)) await somebody(token);
   const res = await fetch(`${origin}${pathname}`, {
     method,
     headers,
@@ -4879,6 +4880,7 @@ test("a recording the server never received is named to the teacher and the stud
 
 test("the server says how big recordings and pictures are, and leaves out the ones it does not hold", async () => {
   const someoneElse = await someone("Omar");
+  await teaching(someoneElse.handle);
   const clip = "c".repeat(63) + "3";
   const image = "d".repeat(63) + "4";
   const absent = "e".repeat(63) + "5";

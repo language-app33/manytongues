@@ -8,6 +8,287 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.943 — 1 January 2027
+
+**The homepage and the About page say how ManyTongues started**, with someone
+learning Palestinian Arabic and Huế Vietnamese, and carry no name or photo.
+The blanks are gone.
+
+**Teachers can sign up without a switch.** On a site that can send email,
+“Start teaching” opens the sign-up form. A variable, `OPEN_SIGNUP` set to
+`off`, closes it again.
+
+## 0.942 — 1 January 2027
+
+**ManyTongues can be found by search engines and AIs.**
+
+- **Search engines get a list of every public page**, one official address
+  for each, and the basic facts: what it is, which languages, that it's free.
+- **The homepage and language pages have new titles in search results**, such
+  as "Free Arabic practice app for your students | ManyTongues". The pages
+  themselves read as before.
+- **AI companies may read the public pages**, for answering and for training.
+  Teachers' cards and recordings are not on those pages.
+- **The app and every teacher's space are kept out of searches**, and so is
+  the whole beta site.
+- **A wrong address under the public pages says "Page not found"** instead of
+  opening the app.
+- **Each language page has a sample lesson and three answers of its own.** They
+  show only on beta until a speaker of each language has checked them.
+
+## 0.941 — 1 January 2027
+
+**A new sign-in page, in the homepage's look.**
+
+- **Signing in comes first.** The page opens on the email box, with “Use my
+  sign-in key” under it. Where the site can't send email, it opens on the key.
+- **“Can't sign in?”** opens a short answer there: what students do, what
+  teachers do, and where to write.
+- **“New here?”** has two ways in, each saying who it is for: “I have a code”
+  and “I teach a language”.
+- **Help, Privacy and Terms** are at the foot.
+- **The screens that follow look the same**: the emailed code, joining with a
+  code, saving a key, opening a space.
+- **A space's own page has the same look**, with its name and logo at the top.
+  A space's colour was used nowhere else, so it is no longer asked for. Colours
+  already chosen are kept but not shown.
+- **Opening a space**: the language is picked from a list in alphabetical
+  order, with none chosen beforehand.
+
+## 0.940 — 1 January 2027
+
+**The address to write to is now ManyTongues@proton.me**, on the homepage,
+Help, Privacy, Terms and in the app. The old one didn't reach anybody.
+Privacy says that Proton holds those emails.
+
+## 0.939 — 31 December 2026
+
+**A homepage for teachers.**
+
+- **The plain address now opens a homepage** for anyone who has not signed in
+  on that browser. People who are signed in, who open the app from its icon,
+  or who follow a link from their teacher get the app as before.
+- **A visitor can make a card there and answer its exercises**, eleven of
+  them, with their own voice and picture. Nothing they put in leaves their
+  device until they open a space. A picture never does.
+- **A page for teachers of each of the eight languages**, a comparison with
+  Quizlet and one with Anki, and a page about why ManyTongues exists.
+- **“Sign in” and “Start teaching” open the app's own screens.** A teacher who
+  opens a space finds the card they made on the homepage in it, with its
+  recording, in a first module of their course.
+- While opening a space is switched off, “Start teaching” says so and gives
+  an address to write to.
+- Still to fill in: the language Taleb was learning, and a photo.
+
+## 0.938 — 31 December 2026
+
+**The privacy page and terms are no longer drafts.** The blanks for a name,
+mailing address and state are gone, and people write to
+contact@manytongues.co. The line on which state's law applies is out until
+there is a state to name.
+
+## 0.937 — 31 December 2026
+
+**French, German, Italian, Portuguese and Spanish, with basic cards.**
+
+- **A course or a module can be in any of the five.** A teacher writes words,
+  phrases and plain sentences with their meaning, and adds recordings,
+  pictures, a description and a pronunciation note as in every language.
+  Students read, listen to, write and say them.
+- **What they don't have yet:** verb tables, numbers, pronouns, grammar,
+  conversations and sentences with blanks. Where the language is chosen, and
+  on the card, a line says so. The module's Quality tab is left out.
+- **Accents.** One left off is forgiven and shown; one typed wrong is wrong.
+  Ñ in Spanish and ä, ö, ü in German are letters of their own and are not
+  forgiven, though ae, oe, ue and ss are accepted in German. Capitals,
+  apostrophes and hyphens are not marked.
+- On-screen keys carry each language's accented letters.
+
+## 0.936 — 31 December 2026
+
+**Marked blanks on the draft privacy page and terms**, for the name, mailing
+address and state of whoever runs ManyTongues. The terms now have a line on
+which law applies.
+
+## 0.935 — 31 December 2026
+
+**A privacy page and terms, as drafts, and email through Brevo.**
+
+- **/privacy and /terms**, in plain words, linked with Help at the end of
+  You → Settings. Both say they are drafts until they have been reviewed.
+- **ManyTongues is for people of 13 and over.** United States law asks for a
+  parent's checked permission below that, which the app has no way to take.
+- A teacher opening a space ticks that they are 16 or older and agree to the
+  terms. Before the first invitation they tick that their students are 13 or
+  older, with permission for any under 16.
+- The app's emails go through Brevo, once it is set up. Still switched off.
+
+## 0.934 — 31 December 2026
+
+**Ready for people nobody has met: reporting, under-16s, help and numbers.**
+
+- **You → Share feedback has a third choice: "Something here shouldn't be in
+  the app".** For offensive or unsafe material, or somebody's work used
+  without permission. It goes to the App admin, not to the teacher.
+- **A help page, at /help**, linked from where a sign-in key is typed. It
+  opens without an account.
+
+For teachers who open their own space:
+
+- **Before the first invitation, a box to tick:** "If any of my students are
+  under 16, I have their parents' or school's permission." Once for the
+  space. Spaces the App admin made are not asked.
+
+For the App admin:
+
+- **Reply** on a piece of feedback, when whoever sent it has added their
+  email. It opens your own email app.
+- **Super admin → App shows how many people joined, opened a space and
+  practised**, today and over 14 days. Numbers only: no names, no cookies.
+
+## 0.933 — 31 December 2026
+
+**Signing in by email, and teachers opening a space of their own.** None of
+it shows until the site is told how to send email, and opening spaces has a
+switch of its own. Until then the app is as it was.
+
+Once email is on:
+
+- **Sign in by email.** Type your email, then the six-digit code it gets.
+  Sign-in keys and links go on working.
+- **You → Settings → Email.** Anyone can add their email to sign in with
+  it, change it or remove it. Teachers and classmates never see it.
+
+Once opening spaces is on:
+
+- **"I'm a teacher: open my own space"** on the first screen. It asks for a
+  name, an email and the language taught, and the space is ready at once,
+  with a course in it and 50 MB to store things in.
+- **Students can join once the teacher has confirmed their email.** Until
+  then Admin → People asks for that where the invitation link goes.
+- Twenty new spaces a day at most, all teachers together.
+
+For the App admin, once an address for it is set: **an email when the app is
+failing**, or has stopped and started by itself. One an hour at most, with
+nobody's details in it.
+
+## 0.932 — 31 December 2026
+
+**A limit on what a space can store, and a way for its admin to delete it.**
+
+For whoever runs a space:
+
+- **Admin → People shows how full the space is**, where it has a limit, and
+  what takes the room: pictures, recordings, songs. When it is full nothing
+  is deleted; pictures and sound just can't be added until some are taken
+  off cards.
+- **Delete this space**, at the foot of the same page: everything in it, and
+  every account that is in no other space. It asks for the space's name
+  first. It is refused while somebody else runs the space too.
+
+For the App admin:
+
+- **Super admin → Spaces → a space → Storage limit**: none, 50 MB, 200 MB,
+  500 MB or 2 GB. Every space there is today has none. Spaces teachers open
+  for themselves will start at 50 MB, once they can.
+- Only teachers and admins can send recordings and pictures; a student's
+  account could before, though no screen offered it.
+
+## 0.931 — 31 December 2026
+
+**Ready for many more people, and for strangers.** The first part of getting
+the app ready to open to everyone.
+
+For everyone:
+
+- **Updating the site no longer takes it away for longer as it grows.** With
+  100 teachers and 1,000 students it would have been off for a minute at
+  every update; the check that took that long now runs after the site is
+  back.
+- **Many people opening the app at the same moment are all answered.** Sixty
+  at once used to get errors. Tried with 2,000 teachers and 20,000 students
+  stored, and 300 students arriving together.
+
+For whoever runs the site:
+
+- **A nightly copy of any size can be put back.** Past about 400 MB it was
+  made every night and could not be restored.
+- **Nothing is stored for someone without an account.** Before, anybody on
+  the internet could fill the disk.
+- **Codes and keys can't be guessed by trying them all.** After 40 different
+  wrong ones from the same place, the app asks for ten minutes' wait. Typing
+  the same wrong code again, or a class joining together, doesn't count
+  against anyone.
+- New invitation and course codes have three words instead of two, and new
+  sign-in keys end in eight characters. The ones people already have go on
+  working.
+
+## 0.930 — 31 December 2026
+
+**Any card can be duplicated.**
+
+For teachers:
+
+- **Duplicate** is in the three dots of every word, sentence, conversation
+  and text, in your lists, in a module and on the open card.
+- It opens a copy with everything filled in, in the same modules. Nothing is
+  made until you save it, and it starts as a draft unless you publish it.
+- The recordings, a text's song and the card's ID are left out, since they
+  belong to the original. In a conversation or text, a line picked from a
+  sentence card keeps that sentence's recordings.
+- Cards of a word set (pronouns, numbers, People) can't be duplicated. Cards
+  in My space keep "Copy to the space" instead.
+
+For students: nothing changes.
+
+## 0.929 — 31 December 2026
+
+**The Vietnamese People word set starts empty, in seven groups.**
+
+For teachers:
+
+- **The boxes are empty until you write in them**, as in every other word
+  set. Each still says who it is for, such as "To a man a little older". A
+  group can go in a module once some of its words are written.
+- **"I" and "you" are apart from "he", "she", "we" and "they".** A unit can
+  teach *em* and *anh* without *anh ấy*, and leave it for later. The groups
+  are now: Your own age, A little older or younger, We and they, Your
+  parents' age, Your grandparents' age, He and she, Family and close
+  friends.
+- **"We and they" comes third**, since it needs no other word first. "He and
+  she" comes after the ages, since it is built from their words (*ông ấy*
+  from *ông*).
+- Words already saved keep their recordings, their ticks and their modules.
+  A module that had one of the old groups now shows its words under two or
+  three of the new ones. Words you had not saved yet are now empty boxes.
+- "Add a pair" is on the groups that hold pairs.
+
+For students: what they know is kept. Words not started yet may come in a
+different order.
+
+## 0.928 — 31 December 2026
+
+**The Vietnamese People word set works like Numbers: one page for each group.**
+
+For teachers:
+
+- **People opens on its five groups**, from "Your own age" to "Family and
+  close friends". Each opens on a page of its own.
+- **The words are in boxes on that page**, ready to change or record, with
+  no "Change" button first. The tick beside each one is still there.
+- **Each group goes in a module by itself**, from its own page or from the
+  module's "Add word sets". Adding a group you have not saved yet saves its
+  words too.
+- A module, and your list of cards, show each group as a separate item, so
+  one can be removed and the others kept.
+- "Add a pair" adds it to the group you are on.
+- Each group is saved on its own page, so there is no longer one Save for
+  the whole set.
+- A People set already in a module stays there, with all its groups.
+
+For students: nothing changes in what they have. Given only some of the groups,
+they start with the earliest one they have.
+
 ## 0.927 — 31 December 2026
 
 **A question says which gender it wants, instead of what it does not want.**

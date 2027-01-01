@@ -7,8 +7,9 @@ import { mergeReached, reachesFurther } from "../../src/path.ts";
 /*
  * Sync endpoint.
  *
- * There are no accounts. The passphrase is the whole credential: the
- * client sends its SHA-256, and the storage key is a further hash of
+ * The sign-in key is the whole credential, and since 0.931 it has to be
+ * some account's for anything to be written: the client sends its SHA-256,
+ * and the storage key is a further hash of
  * that. Two devices using the same passphrase share a document; nobody
  * without it can guess the key.
  *
@@ -23,6 +24,16 @@ const STORE = "arabic-trainer";
 function keyFor(token) {
   return createHash("sha256").update(`arabic-trainer:${token}`).digest("hex");
 }
+
+/*
+ * Whether an account's key makes this token (0.931). The token is the
+ * key's digest, which the courses store keeps an entry under. This door
+ * used to store whatever it was sent under any token at all, so anybody on
+ * the internet could fill the disk without an account; and a device still
+ * holding a replaced key went on writing where nobody would look again.
+ */
+/** @param {string} token */
+const isSomebody = (token) => getStore("arabic-courses").has(`key:${token}`);
 
 /* Errors that mean the data directory is missing, read-only or full,
    rather than anything about the request: on a host where the volume was
@@ -294,6 +305,7 @@ export default async (req) => {
        out here that would reach the client as a 500 whose body is not
        JSON — indistinguishable from the endpoint being missing. */
     const store = getStore(STORE);
+    if (req.method === "POST" && !(await isSomebody(token))) return json({ error: "no-account" }, 401);
     if (req.method === "GET" && audioId) {
       const clip = await store.get(key, { type: "text", consistency: "strong" });
       if (clip == null) return json({ error: "not-found" }, 404);

@@ -13362,11 +13362,12 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
-**The words come filled in**, unlike pronouns, which a teacher writes: who
-says what to whom is the thing a teacher would have to look up or argue
-about. They can change, switch off, record or add. A pair switched off keeps
-its recordings and progress. The list wants a Vietnamese speaker's eye:
-*con* for *cháu* in the south, *bác* and *cô* by family, are choices.
+**The words came filled in until 0.929.** The reason was that who says what
+to whom is what a teacher would have to look up or argue about. The owner
+asked for empty boxes, since no other word set is filled in. The rows still
+say who is meant, so what is left to write is the words; a set already saved
+keeps them. An empty row is never "left off": it is a gap, as in Numbers. A
+pair switched off keeps its recordings and progress.
 
 **The learner is asked which words, not what they are.** The question says
 that the words differ for men and women and names neither *anh* nor *chị*,
@@ -13397,6 +13398,28 @@ The cost is that a pair with no answer sits out of conversations. A third
 speaker answers as the second does, since a scene says nothing of who is
 older than whom.
 
+**A group of the people is put in a module by itself (0.928).** The owner
+asked for People to work as Numbers does. The groups are the steps of the
+ladder, read off each card's row, so nothing new is stored on a module and
+a set saved whole is simply in it five times over. A pair of the teacher's
+own keeps its group in its id (`ownPairId`), since that is the one thing its
+card is sure to keep. Putting a group in saves it if it was not, as a range
+of the numbers goes in before it is written; the cost of a Save for each
+group is that the whole set can no longer be saved in one tap. A module
+still holds one teacher's people: adding a group takes out another's.
+
+**The groups are the pairs by age, with the third person apart (0.929).**
+The owner asked how the groups compare with teaching elsewhere. Four
+beginners' courses were looked at (one only by its contents page): the
+choice is explained by age, sex and standing, no two share an order, and one
+covers *he* and *she* apart from *I* and *you*. In the age groups, *anh ấy* could not wait for a
+later unit than *em · anh*. So *we* and *they* are third (they need no other
+word), and *he* and *she* sixth, after the words they are made of and before
+the family's, which none of them use. A group for the teacher (*em · thầy*)
+was offered, since three of the four begin with it, and the owner left it
+out. A teacher's own pair keeps its group by a letter rather than a number,
+so the order can change again; the numbers 0.928 wrote are still read.
+
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
 sentence with each name, and a scene is only filled with lines they approved.
@@ -13421,3 +13444,240 @@ Two nouns that are things and share no word (سيارة, أوتوموبيل) kee
 is wanted. A teacher's own clue still comes first, and nothing is added
 where "Said to a woman" has said it. The other card's answer is still
 asked again unmarked.
+
+## A duplicated card leaves its recordings behind (0.930)
+
+"Add another meaning" (0.395) carries the recordings, because the word stays
+the same. Duplicate is for making a different card out of this one, so its
+words are expected to change, and a recording of the old words is worse than
+none (the reason "Duplicate this form" leaves them too). The cost is
+recording again where the words did not change.
+
+The copy goes into the original's modules, unlike another meaning, and is
+only a filled-in new card until it is saved. It can be saved untouched; the
+note about a card that looks like it is not shown for the original, since
+the teacher has just asked for the likeness.
+
+## Open to strangers: what is read, stored and tried (0.931)
+
+From the launch review of 31 December 2026 (the owner's 1a and 2a: fix the
+whole list before opening, and keep the file store rather than move to a
+database). It was measured first, on made-up sites.
+
+**A request reads its own space.** Every list read every course and deck on
+the site and dropped other spaces' ones. `readIndexHere` chooses by a map of
+record to space kept in memory (`WHERE`), filled as records are read and
+written. It narrows what is read and never decides what is shown: `inScope`
+still does, from the record. It rests on one process serving the site, as
+the store's locks already do. A cache of the records themselves was not
+added: it would have to be right about every write, and reading twenty small
+files is not what was slow.
+
+**My space is cleared after the site answers**, and only for whoever is
+written down as having some (`stamp:personal-owners`). It went through every
+deck once per account, before listening: 16 seconds at 550 accounts, 60 at
+1,100. A restore writes through `writeJson` and so is written down too.
+
+**Different wrong answers are counted, not requests** (`server/limits.js`).
+A class shares one address and a phone with a replaced key repeats it for
+days; neither is guessing. The right code is refused too while waiting, or
+the refusal would say which guess was right. The address is the first in
+`x-forwarded-for`, which Railway's edge writes; its `X-Real-IP` was said by
+their staff to be wrong behind the CDN.
+
+**The sync door asks the courses store whether the token is an account's.**
+This ends what `sync.js` still said of itself, that there are no accounts.
+Reading and deleting are left open, since a token nobody has finds nothing.
+
+**The nightly copy is read twice when put back**, once to check the whole of
+it and once to write, instead of being held in memory. It is still sent in
+one piece, which S3 takes up to 5 GB: sending in parts is wanted before the
+stored material reaches that.
+
+## A space's storage is counted off its cards (0.932)
+
+The owner chose a limit with a meter, "but let's start with 50MB" (7a). The
+limit is on the space, since that is what a teacher who signs up will have,
+and no space has one until it is set, so nothing that exists is suddenly
+full.
+
+It is counted from what the cards and number systems name at the moment of
+asking. A running total would have needed every way a recording leaves a
+card to remember to subtract. What that costs is reading a space's cards at
+each upload, which a 50 MB space has few of. Uploads on no card yet are
+noted for a day (`recentmedia:<org>`), or never saving the card would be a
+way round it. The files of recordings no card names are not deleted, as
+before: another space may use the same bytes.
+
+**A space admin may delete a space they run alone.** The App admin's own
+account is never deleted along with it: it is refused while they are in it.
+Nights of the nightly copy still hold it for thirty days.
+
+## Signing in by email (0.933)
+
+The owner chose a six-digit code, with keys and links going on working (4a).
+
+**A device signed in by code gets a key of its own**, beside the account's.
+The account's key is stored only as a digest, so it cannot be handed out
+again, and replacing it would sign out every other device. Ten at most, the
+oldest going first, and a new key from an admin ends them all. Practice is
+found through `syncToken`, as it is for sign-in links.
+
+**An address written on an account is not its own until confirmed.** Two
+people may write the same one; the first to type the code sent to it has it.
+Signing in by email works only for a confirmed one, or somebody could open a
+space under a stranger's address and wait for them to walk into it.
+
+**A code is only good on the device that asked for it**, so nobody can use
+up a stranger's five tries. The answer to asking is the same whether or not
+an account has the address; the email itself says which. Opening a space
+does say an address is taken, since the person has to be sent to sign in.
+
+**No words a stranger typed go in an email**, not even their name.
+
+A teacher who signs up is in at once and their space is closed to everyone
+else until they confirm (5a). It has no key to save, so its account page
+shows none.
+
+## Counting, under-16s and reports (0.934)
+
+**Counts are three numbers a day in one record** (15a): nothing says who, so
+there is nothing to ask consent for and nothing to delete with an account.
+Somebody is counted as practising once a day, by the day their last practice
+was stamped. Kept 400 days.
+
+**The under-16 box is asked around every link and code** (10a), by
+BeforeInviting, and only in a space its teacher opened. It is a promise by
+the teacher and not a lock: the server does not refuse a student for it,
+since the student could do nothing about it. The email is a lock.
+
+**A report about content is feedback, not a card report**, because a card
+report goes to the teacher who made the card (8a).
+
+**Someone's email is never written on their feedback**, only looked up when
+the App admin reads it, so taking it off the account takes it from there.
+
+## Privacy, terms and age, for an owner in the United States (0.935)
+
+The owner is in the United States (16) and chose Brevo (17).
+
+**Nobody under 13.** The owner's 10a let younger students in through their
+teacher. US law (COPPA) wants a parent's verified permission under 13, and
+the FTC says a school may give it for them but advises against leaving it to
+one teacher. A private teacher's tick would not do, so the tick now says 13.
+Put to the owner as question 19; 13 to 15 is as 10a had it.
+
+**The pages say what the app does and nothing more.** Whoever adds a service
+that receives anything about people, or keeps something new, changes
+public/privacy.html with it. Which terms a teacher agreed to is kept on
+their account, by the date at the head of the page.
+
+**Brevo needs HTML even for plain words**, so the text is sent as both.
+
+## Five languages with basic cards only (0.937)
+
+The owner wanted the homepage to name more than three languages, and chose
+French, Spanish, Italian, Portuguese and German with basic cards rather than
+an "another language" choice, which would have marked answers by rules nobody
+could state. Each is a pack like the others, made by `basicPack` and marked
+`basicOnly`: no tables, no composer, no grammar, so everything built on those
+is absent without being switched off anywhere. Three things had to be told:
+the card editor's advanced box, the Quality tab, and the exercises that ask a
+word inside a phrase, all of which rest on what only an advanced card says.
+Plain sentences are ordinary basic cards.
+
+Accents are marked as Vietnamese tones are, letter by letter as harakat are:
+left off is incomplete, wrong is wrong. Ñ, ä, ö and ü are the exceptions,
+because año/ano and schön/schon are different words; the cost is that a
+student with no ñ key must use the on-screen one.
+
+## The privacy page opens without a name or an address (0.938)
+
+The owner wanted to open without waiting for a finished policy. Dropping
+the page was the other way, and California's law asks many sites for one,
+so it stays, saying what is kept and giving an email address. The name, the
+mailing address and the clause on which state's law applies are left out.
+The cost: less certainty in a dispute, and no lawyer has read either page.
+`TERMS` keeps its date: nobody could agree to the draft, sign-up was off.
+
+## The homepage and the app share the plain address (0.939)
+
+`/` is the homepage for a visitor and the app for everybody else, and no one
+place can tell them apart: the server cannot see who is signed in, and a
+browser that has opened the app once is answered by its service worker
+without asking the server. So the rule (`src/front-door.ts`) is applied
+three times. The server gives the homepage unless the address carries
+something the app reads; the homepage, before it draws, sends on anyone
+signed in, or in the installed app, or with a sign-in key after `#`; and the
+app, before it draws, sends a visitor to `/home`, which the worker leaves to
+the server and which shows itself as `/`. Offline, the app stays, since the
+homepage could not be fetched.
+
+The language pages are under `/for/` and the comparisons under `/compare/`
+because a space may already be called `french`.
+
+The pages are plain HTML put together from `site/parts` at build time, not
+React: they have to be light for a first visit, readable by a search engine,
+and kept out of the installed app's offline copy. Fonts are served from here,
+so that a visit tells no other company anything. The beta site asks search
+engines to stay away.
+
+The card a visitor makes waits in localStorage, with its recording, and is
+put in the new space by the browser, through the same requests the app makes
+(`src/first-card.ts`). The page's own example is put in only when the course
+is in its language. If it fails, the space is open all the same and nothing
+is said. The picture is never kept: Taleb asked that it stay in the browser.
+
+## The sign-in page looks like the homepage (0.941)
+
+**1 January 2027** · `SignInFrame` and `SignInPage` in `src/email-screens.tsx`, `Onboarding` in `src/spaces.tsx`
+
+Somebody who tapped "Sign in" met "I have a code or an invitation" first.
+The owner chose each part from pictures.
+
+- **Email first, the key behind a second button** (2b), over the two side by
+  side, which had been recommended because most students have no email. Until
+  the site says whether it can send email the form's place is held empty, for
+  2.5 seconds at most; then the key is shown, which needs no email.
+- **The key keeps a form of its own with a password box**, so that password
+  managers still fill it. One box for either would have lost that.
+- **The front page's buttons are never greyed.** With nothing typed, pressing
+  one puts the cursor in the box.
+- **A space's page has its name and logo, not its colour** (5a). The colour
+  was used nowhere else, so its setting and the contrast check are gone; the
+  server still keeps and accepts it.
+- **The homepage's face is loaded as "Nunito Site"**, because the app names
+  "Nunito" in its own list and would have changed on every device without a
+  rounded face.
+- Languages at sign-up are alphabetical with none chosen: the owner wants no
+  language put before the others.
+
+## Found by search engines, and kept out of them (0.942)
+
+**1 January 2027** · `site/pages.mjs`, `site/lessons.mjs`, `server/index.js`
+
+- **Every page names manytongues.co as its address**, whichever host it was
+  opened at, rather than the visitor's own (0.939). Railway's address, www
+  and beta would otherwise each call themselves the original. The cost: the
+  domain has to be connected, or the pages point at an address that fails.
+- **The app's empty page is marked noindex in a header, not in index.html**,
+  so that the same build serves both, and a space's address says nothing
+  about whether the space exists.
+- **Beta is marked noindex and not closed in robots.txt.** A robot that may
+  not read a page never learns that it should leave it out.
+- **Only what can't be a space is a 404**: under /for/ and /compare/, and any
+  address ending like a file. The server doesn't look up the rest.
+- **AI training is allowed** (3a), on the public pages.
+- **No llms.txt.** Google says it ignores such files.
+- **The language pages' lessons wait for a speaker.** The owner was told they
+  would be checked before going live, and everything on beta goes live at the
+  next merge, so the page leaves them out unless it is beta's.
+
+## Teachers can sign up by default (0.943)
+
+`OPEN_SIGNUP` had to be `on`, because sign-up was built before the privacy
+page and terms were ready. They are, and the owner asked why a switch was
+still needed. Now it is open wherever email works, and `off` closes it. A
+site without email is closed whatever the variable says, since a teacher
+signs in by email. What is accepted: setting up email on the live app opens
+it in the same step.

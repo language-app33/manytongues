@@ -127,6 +127,7 @@ const PLACES: Record<string, [string, string]> = {
   ArabicTrainer: [LEARN, "The app around everything else"],
   host: [LEARN, "Every screen · the bar saying there's no connection"],
   AccountPanel: [LEARN, "Account settings"],
+  OwnEmail: [LEARN, "Settings · your account's email"],
   AccountSettings: [LEARN, "Account settings"],
   DeviceMedia: [LEARN, "Account settings · Recordings and pictures on this device"],
   CloseAccount: [LEARN, "Account settings · Closing your account"],
@@ -359,6 +360,10 @@ const PLACES: Record<string, [string, string]> = {
   SpacesTab: [ADMIN, "Super admin · Spaces"],
   EveryonePeople: [ADMIN, "Super admin · People in every space"],
   EveryReport: [ADMIN, "Super admin · Reports from every space"],
+  DailyCounts: [ADMIN, "Super admin · App · how many people"],
+  OwnSpace: [ADMIN, "People · your space's storage, and deleting it"],
+  StorageMeter: [ADMIN, "How full a space is"],
+  BeforeInviting: [ADMIN, "Around every invitation · what to do before the first one"],
   NightlyLine: [ADMIN, "Super admin · Backup · whether the nightly copy is working"],
   PersonActions: [ADMIN, "The People list · a person's new key, suspending and removing"],
   PersonFold: [ADMIN, "Lists of people · one person, folded under their name"],
@@ -384,6 +389,12 @@ const PLACES: Record<string, [string, string]> = {
 
   /* Before you are signed in */
   Onboarding: [START, "Signing in and joining a course"],
+  SignInFrame: [START, "The sign-in page · its top and foot"],
+  SignInPage: [START, "The sign-in page"],
+  NewRow: [START, "The sign-in page · the ways in for somebody new"],
+  BackLink: [START, "The sign-in page · the way back"],
+  TeacherSignUp: [START, "The sign-in page · a teacher opening a space"],
+  CodeEntry: [START, "Anywhere an email is confirmed · typing the six-digit code"],
 
   /* Components built out of other components. Where you see them depends
      on where that one is used, which its own entry answers. */

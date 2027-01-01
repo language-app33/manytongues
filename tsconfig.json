@@ -76,6 +76,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server", "scripts", "tests", "vite.config.js", "eslint.config.js"],
+  "include": ["src", "server", "scripts", "tests", "site", "public/site/site.js", "vite.config.js", "eslint.config.js"],
   "exclude": ["node_modules", "dist", "dev-dist", "tests/.smoke-build", "tests/.cards-build", "tests/.session-build", "tests/.verb-drills-build", "tests/.offline-build", "tests/.pace-build", "tests/.facts-build", "tests/.readout-build", "tests/.numbers-build"]
 }

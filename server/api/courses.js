@@ -11,6 +11,9 @@ import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
+import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
+import { noteContentReport } from "../alerts.js";
+import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 /* The one list of grammatical fields a card may carry, shared with the app so
@@ -145,16 +148,21 @@ function jsonTagged(req, body) {
   });
 }
 
-/* Five words. Roughly 24 bits per word from a 30-word list is thin, so the
+/* Four words. Roughly 24 bits per word from a 30-word list is thin, so the
    words carry a numeric tail as well. */
 function makeKey() {
   const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
-  return `${pick()}-${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
+  /* Eight digits at the end since 0.931, four before: enough that trying
+     them is hopeless however many accounts there are. */
+  return `${pick()}-${pick()}-${pick()}-${pick()}-${randomBytes(4).toString("hex")}`;
 }
 
 function makeCode() {
   const pick = () => WORDS[randomBytes(1)[0] % WORDS.length];
-  return `${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
+  /* Three words since 0.931; the older codes, of two, go on working. With
+     many spaces there are many codes to hit upon, and a wrong guess is only
+     slowed down (limits.js), never impossible. */
+  return `${pick()}-${pick()}-${pick()}-${randomBytes(2).toString("hex")}`;
 }
 
 /* A handle is chosen once from the display name and never changes, because
@@ -598,7 +606,8 @@ const K = {
  * would fill the admin screen with whatever anyone posted.
  */
 const FLAG_KINDS = ["strict", "data", "easy", "other"];
-const FEEDBACK_KINDS = ["broken", "idea"];
+/* "content" (0.934): something in the app that should not be there. */
+const FEEDBACK_KINDS = ["broken", "idea", "content"];
 const FLAG_NOTE_MAX = 500;
 
 /*
@@ -744,13 +753,20 @@ async function readJson(store, key, opts = {}) {
      was written over with the one course made next. */
   if (raw === null || raw === undefined) return null;
   try {
-    return JSON.parse(raw);
+    const rec = JSON.parse(raw);
+    noteWhere(key, rec);
+    return rec;
   } catch (e) {
     throw Object.assign(new Error(`unreadable record: ${key}`), { unreadable: true });
   }
 }
 /** @type {(store: Store, key: string, value: unknown) => Promise<any>} */
-const writeJson = (store, key, value) => store.set(key, JSON.stringify(value));
+const writeJson = async (store, key, value) => {
+  const done = await store.set(key, JSON.stringify(value));
+  noteWhere(key, value);
+  await notePersonal(store, key, value);
+  return done;
+};
 
 /*
  * A record read, changed, and written back — without another request's
@@ -804,9 +820,138 @@ async function updateJson(store, key, change) {
     const next = change(current);
     if (next === null) return current;
     const done = await store.set(key, JSON.stringify(next), held ? { onlyIfMatch: held.etag } : { onlyIfNew: true });
-    if (done && done.modified) return next;
+    if (done && done.modified) {
+      noteWhere(key, next);
+      await notePersonal(store, key, next);
+      return next;
+    }
   }
   throw new Error(`could not update ${key}`);
+}
+
+/*
+ * Which spaces each person, course and deck is in (0.931), so that a
+ * request reads its own space and not the site.
+ *
+ * Every list was made by reading every course and deck there is and
+ * dropping those of other spaces. With one school that is the same thing;
+ * with a hundred, each student's phone asked for all hundred's records
+ * every minute. A record says where it belongs each time it is read or
+ * written, and that is remembered here. It only chooses what to read:
+ * `inScope` still decides what is shown, from the record itself, and one
+ * not remembered yet is read to find out.
+ *
+ * In memory, because one process serves the site and all its writes come
+ * through this file.
+ */
+/** @type {Map<string, string | string[]>} */
+const WHERE = new Map();
+/** @param {string} key @param {any} rec */
+function noteWhere(key, rec) {
+  if (!rec || typeof rec !== "object") return;
+  if (key.startsWith("user:")) WHERE.set(key, memberOf(rec).slice());
+  else if (key.startsWith("course:") || key.startsWith("deck:")) WHERE.set(key, orgOf(rec));
+}
+
+/**
+ * The ids under an index that this request could be shown: all of them
+ * outside a space.
+ * @param {Store} store
+ * @param {"users" | "courses" | "decks"} what
+ * @returns {Promise<string[]>}
+ */
+async function readIndexHere(store, what) {
+  const ids = await readIndex(store, what);
+  const at = orgScope.getStore();
+  if (!at || !at.org) return ids;
+  const spaces = at.wide && at.orgs.length ? at.orgs : [at.org];
+  const keyOf = what === "users" ? K.user : what === "courses" ? K.course : K.deck;
+  const unknown = ids.filter((id) => !WHERE.has(keyOf(id)));
+  /* One that cannot be read is left in, for its own reader to say so. */
+  if (unknown.length) await Promise.all(unknown.map((id) => readJson(store, keyOf(id)).catch(() => null)));
+  return ids.filter((id) => {
+    const w = WHERE.get(keyOf(id));
+    return w === undefined || (Array.isArray(w) ? w.some((o) => spaces.includes(o)) : spaces.includes(w));
+  });
+}
+
+/*
+ * How much a space's recordings and pictures take (0.932; the launch, 7a),
+ * for a space that has a limit: `limit` on its record, in bytes, and none
+ * where there is none, as in every space the App admin made.
+ *
+ * Counted off what its cards and numbers name, so replacing a recording or
+ * deleting a card gives the room back at once and there is no running
+ * total to drift. What was sent in the last day and is on no card yet is
+ * counted too, or a limit could be passed by never saving the card.
+ *
+ * In bytes of the file itself, three quarters of what is stored, which is
+ * text: what a teacher sees on their phone is what is counted here.
+ */
+const RECENT = 86400000;
+const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4);
+const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
+/** @param {Store} store @param {string} org */
+async function spaceStorage(store, org) {
+  const doc = await readJson(store, K.org(org));
+  const [people, moduleIds] = [await readIndexHere(store, "users"), await readIndexHere(store, "decks")];
+  const lists = await readManyJson(store, people.map((h) => K.myCards(h)));
+  const decks = (await readManyJson(store, moduleIds.map((id) => K.deck(id)))).filter((d) => d && orgOf(d) === org);
+  const ids = [...new Set(lists.flatMap((l) => l || []).concat(decks.flatMap((d) => d.cardIds || [])))];
+  const cards = (await readManyJson(store, ids.map((id) => K.card(id)))).filter((c) => c && orgOf(c) === org);
+  const systemKeys = (await Promise.all(people.map((h) => systemKeysOf(store, h)))).flat();
+  const systems = (await readManyJson(store, systemKeys)).filter(Boolean);
+  const songs = new Set(cards.flatMap(songsOfCard));
+  const clips = new Set([...cards.flatMap(clipsOfCard), ...systems.flatMap(clipsOfSystem)]);
+  const images = new Set(cards.flatMap(imagesOfCard));
+  const sizeOf = async (/** @type {string} */ key) => fileBytes((await store.size(key)) || 0);
+  const sum = async (/** @type {string[]} */ keys) => (await Promise.all(keys.map(sizeOf))).reduce((n, x) => n + x, 0);
+  /** @type {Record<string, { n: number, at: number }>} */
+  const recent = (await readJson(store, recentKey(org))) || {};
+  const waiting = Object.entries(recent).filter(([h, r]) => r.at > Date.now() - RECENT && !clips.has(h) && !images.has(h));
+  const by = {
+    songs: await sum([...songs].map(K.clip)),
+    recordings: await sum([...clips].filter((h) => !songs.has(h)).map(K.clip)),
+    pictures: await sum([...images].map(K.image)),
+    waiting: waiting.reduce((n, [, r]) => n + r.n, 0),
+  };
+  return {
+    limit: Number(doc && doc.limit) || 0,
+    used: by.songs + by.recordings + by.pictures + by.waiting,
+    by,
+    holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h),
+  };
+}
+
+/**
+ * Whether this space has room for one more recording or picture, noting it
+ * as on its way if so. Always, in a space without a limit.
+ * @param {Store} store @param {string} org @param {string} hash @param {string} data
+ */
+async function roomFor(store, org, hash, data) {
+  const doc = await readJson(store, K.org(org));
+  if (!doc || !doc.limit) return true;
+  const n = fileBytes(data.length);
+  const now = await spaceStorage(store, org);
+  if (now.holds(hash)) return true;
+  if (now.used + n > now.limit) return false;
+  await updateJson(store, recentKey(org), (/** @type {any} */ cur) => ({
+    ...Object.fromEntries(Object.entries(cur || {}).filter(([, r]) => r.at > Date.now() - RECENT)),
+    [hash]: { n, at: Date.now() },
+  }));
+  return true;
+}
+
+/* Whoever has My space material (0.931), for retireMySpace: written down
+   as it is made, so clearing it need not look through everybody's cards. */
+const PERSONAL = "stamp:personal-owners";
+/** @param {Store} store @param {string} key @param {any} rec */
+async function notePersonal(store, key, rec) {
+  if (!rec || !rec.personal || !rec.owner || !(key.startsWith("card:") || key.startsWith("deck:"))) return;
+  await updateJson(store, PERSONAL, (/** @type {any} */ cur) => {
+    const owners = (cur && cur.owners) || [];
+    return owners.includes(rec.owner) ? null : { ...(cur || {}), owners: owners.concat([rec.owner]) };
+  });
 }
 
 /*
@@ -883,9 +1028,116 @@ function normalisedUser(u) {
 }
 /** What the server keeps about memberships, taken off anything sent out. @param {any} u */
 const withoutMemberships = (u) => {
-  const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t, ...safe } = u;
+  const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t,
+    /* Their email and the devices signed in with it (0.933): the owner's own
+       to see, added back by ownEmail for them alone. */
+    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a, ...safe } = u;
   return safe;
 };
+/** What an account is told about its own email. @param {any} u @param {string} [key] */
+const ownEmail = (u, key = "") => ({
+  email: u.email || "",
+  emailOk: !!u.emailOk,
+  byEmail: !!u.byEmail,
+  /* Signed in here by a code: this device holds no key worth showing. */
+  byCode: !!key && (u.mailKeys || []).some((/** @type {any} */ k) => k.hash === sha(key)),
+});
+/** Devices one account may be signed in on by email; the oldest goes. */
+const MAX_MAIL_KEYS = 10;
+/** What a teacher who signs up gets to store (the owner's 7a: "let's start with 50MB"). */
+const FREE_BYTES = 50 * 1024 * 1024;
+/** The date at the head of public/terms.html: change both together. */
+const TERMS = "2026-12-31";
+/** Spaces strangers may open in a day, all together (the homepage's 11a). */
+const NEW_SPACES_A_DAY = 20;
+
+/** Ending every sign-in by email, and freeing the address when the account goes. @param {Store} store @param {any} user @param {boolean} [forget] */
+async function dropMail(store, user, forget = false) {
+  for (const k of user.mailKeys || []) await store.delete(K.keyOf(k.hash)).catch(() => {});
+  if (!forget || !user.email || !user.emailOk) return;
+  if ((await readJson(store, mailKey(user.email))) === user.handle) await store.delete(mailKey(user.email)).catch(() => {});
+}
+
+/**
+ * A code sent to an address, and the ticket for the device that asked. The
+ * answer never says whether an account uses the address.
+ * @param {Store} store @param {string} email @param {string} purpose @param {string} place
+ * @param {boolean} [known]  False: nobody has it, so the email says that instead.
+ */
+async function sendCode(store, email, purpose, place, known = true) {
+  const hour = 60 * 60 * 1000;
+  if (!mailReady()) return { status: 503, body: { error: "no-email" } };
+  if (place && !mayAgain(`mail:${place}`, 20, hour)) return { status: 429, body: { error: "mail-wait" } };
+  /** @type {any} */
+  let made = null;
+  await updateJson(store, codesKey(email), (/** @type {any} */ cur) => {
+    made = withCode(cur, purpose);
+    return made && made.kept;
+  });
+  if (!made) return { status: 429, body: { error: "mail-wait" } };
+  sweepCodes(store, email);
+  try {
+    await sendMail(known ? codeMail(email, made.code) : noAccountMail(email));
+  } catch (err) {
+    console.error("email not sent:", /** @type {Error} */ (err).message);
+    return { status: 502, body: { error: "mail-failed" } };
+  }
+  return { status: 200, body: { ok: true, ticket: made.ticket } };
+}
+
+/* What was kept to check a code goes an hour later, used or not. A restart
+   in between leaves a few digests behind, and nothing readable. */
+/** @param {Store} store @param {string} email */
+function sweepCodes(store, email) {
+  setTimeout(() => {
+    void updateJson(store, codesKey(email), (/** @type {any} */ cur) => {
+      if (!cur) return null;
+      const live = (cur.sent || []).some((/** @type {number} */ t) => Date.now() - t < 60 * 60 * 1000);
+      if (!live) void store.delete(codesKey(email)).catch(() => {});
+      return null;
+    }).catch(() => {});
+  }, 61 * 60 * 1000).unref();
+}
+
+/** @param {Store} store @param {string} email @param {any} body @param {string} purpose @param {string} place */
+async function codeRight(store, email, body, purpose, place) {
+  const code = String(body.code || "").replace(/\D+/g, "");
+  let ok = false;
+  await updateJson(store, codesKey(email), (/** @type {any} */ cur) => {
+    const r = tryCode(cur, { ticket: String(body.ticket || ""), code, purpose });
+    ok = r.ok;
+    return r.kept;
+  });
+  if (!ok && place) wasWrong(place, `mail:${email}:${code}`);
+  return ok;
+}
+
+/**
+ * Whose account an address is, once they have shown they read it. Anybody
+ * may write an address on their account; only this makes it theirs.
+ * @param {Store} store @param {any} me @param {string} email
+ */
+async function claimEmail(store, me, email) {
+  const at = mailKey(email);
+  const took = await updateJson(store, at, (/** @type {any} */ cur) => (cur ? null : me.handle));
+  if (took !== me.handle) {
+    const holder = await readJson(store, at);
+    const other = holder && holder !== me.handle ? await readJson(store, K.user(holder)) : null;
+    if (other && other.email === email) return false;
+    await writeJson(store, at, me.handle);
+  }
+  if (me.emailOk && me.email && me.email !== email) await store.delete(mailKey(me.email)).catch(() => {});
+  await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => (cur ? { ...cur, email, emailOk: true } : null));
+  /* A space they opened may have students from now on (5a). */
+  for (const id of memberOf(me)) {
+    await updateJson(store, K.org(id), (/** @type {any} */ o) => {
+      if (!o || o.unconfirmed !== me.handle) return null;
+      const { unconfirmed: _u, ...rest } = o;
+      return rest;
+    });
+  }
+  return true;
+}
 
 /** @type {AsyncLocalStorage<{ org: string | null, self: string, orgs: string[], wide: boolean }>} */
 const orgScope = new AsyncLocalStorage();
@@ -1131,7 +1383,7 @@ function linksOf(module, courses) {
  * @returns {Promise<Course[]>}
  */
 async function everyCourse(store) {
-  const ids = await readIndex(store, "courses");
+  const ids = await readIndexHere(store, "courses");
   return (await readManyJson(store, ids.map((id) => K.course(id)))).filter((c) => c && inScope(c));
 }
 
@@ -1347,7 +1599,7 @@ async function systemKeysOf(store, handle) {
  */
 async function dropFromRosters(store, handle) {
   let found = false;
-  for (const id of await readIndex(store, "courses")) {
+  for (const id of await readIndexHere(store, "courses")) {
     await updateJson(store, K.course(id), (/** @type {Course | null} */ c) => {
       if (!c || !inScope(c) || !(c.teachers.includes(handle) || c.students.includes(handle))) return null;
       found = true;
@@ -1476,6 +1728,7 @@ async function wipeAccount(store, handle, how = {}) {
 
   if (user.keyHash) await store.delete(K.keyOf(user.keyHash)).catch(() => {});
   if (user.linkHash) await store.delete(K.keyOf(user.linkHash)).catch(() => {});
+  await dropMail(store, user, true);
   /* And the practice history, which the key's digest finds (86a). */
   if (user.keyHash) await forgetSyncDoc(user.keyHash).catch(() => {});
   await dropReminder(handle).catch(() => {});
@@ -1501,9 +1754,10 @@ async function wipeAccount(store, handle, how = {}) {
  * @param {Store} store
  * @param {string} handle
  * @param {string} org
+ * @param {string[]} [among]  The decks to look among, where the caller knows.
  * @returns {Promise<number>} how many cards and decks went
  */
-async function clearPersonal(store, handle, org) {
+async function clearPersonal(store, handle, org, among) {
   const here = (/** @type {any} */ rec) => !org || orgOf(rec) === org;
   const listed = (await readJson(store, K.myCards(handle))) || [];
   const cards = (await readManyJson(store, listed.map((/** @type {string} */ id) => K.card(id)))).filter(
@@ -1527,8 +1781,8 @@ async function clearPersonal(store, handle, org) {
   }
   /* A deck borrowing course cards (66b) goes alone: those cards are the
      space's. */
-  const moduleIds = await readIndex(store, "decks");
-  const modules = (await readManyJson(store, moduleIds.map((id) => K.deck(id)))).filter(
+  const moduleIds = among || (await readIndex(store, "decks"));
+  const modules = (await readManyJson(store, moduleIds.map((/** @type {string} */ id) => K.deck(id)))).filter(
     (d) => d && d.owner === handle && d.personal && here(d)
   );
   for (const d of modules) await store.delete(K.deck(d.id)).catch(() => {});
@@ -1550,11 +1804,29 @@ async function clearPersonal(store, handle, org) {
  */
 export async function retireMySpace() {
   const store = getStore(STORE);
-  const handles = new Set(await readIndex(store, "users"));
-  const decks = await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)));
-  for (const d of decks) if (d && d.personal && d.owner) handles.add(d.owner);
+  const noted = await readJson(store, PERSONAL);
+  /** @type {string[]} */
+  let owners = (noted && noted.owners) || [];
+  /* Once, everybody, for what was made before it was written down. */
+  if (!noted || !noted.all) {
+    const decks = await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)));
+    owners = [...new Set([
+      ...owners, ...(await readIndex(store, "users")), ...decks.filter((d) => d && d.personal && d.owner).map((d) => d.owner),
+    ])];
+  }
+  /* The decks looked through once for everyone, not once for each. */
+  const personal = new Set();
+  if (owners.length) {
+    for (const d of await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id)))) {
+      if (d && d.personal) personal.add(d.id);
+    }
+  }
   let gone = 0;
-  for (const h of handles) gone += await clearPersonal(store, h, "");
+  for (const h of owners) gone += await clearPersonal(store, h, "", [...personal]);
+  /* Whoever made something meanwhile stays on the list for next time. */
+  await updateJson(store, PERSONAL, (/** @type {any} */ cur) => ({
+    all: true, owners: ((cur && cur.owners) || []).filter((/** @type {string} */ h) => !owners.includes(h)),
+  }));
   return gone;
 }
 
@@ -1730,6 +2002,7 @@ async function joinByCode(store, me, given) {
   const org = await readJson(store, K.org(orgId));
   if (!org) return no(404, { error: "no-space" });
   if (org.archived) return no(403, { error: "space-closed" });
+  if (org.unconfirmed) return no(403, { error: "space-unconfirmed" });
   const was = suspensionIn(me, orgId);
   /* Suspended by the space (0.578) is the admin's to lift; someone who
      left or was removed may come back with an invitation or a code. */
@@ -1782,7 +2055,28 @@ const orgCard = (org) => ({
   /* The optional columns its teachers switched on, by language (0.851):
      Arabic's feminine plurals. See set-space-columns. */
   columns: spaceColumnsOf(org),
+  /* What a teacher who opened a space does before inviting anyone (0.933,
+     0.934; 5a, 10a): confirm their email, and say they have permission for
+     students under 16. Absent where there is nothing to do. */
+  ...(org.unconfirmed ? { unconfirmed: true } : {}),
+  ...(org.selfMade && !org.ages ? { askAges: true } : {}),
 });
+
+/**
+ * How many a day (0.934; 15a): accounts made, spaces opened, people who
+ * practised. Numbers and nothing else: not who, nor from where.
+ * @param {Store} store @param {"accounts" | "spaces" | "practised"} what
+ */
+async function countOne(store, what) {
+  const day = new Date().toISOString().slice(0, 10);
+  await updateJson(store, "counts", (/** @type {any} */ cur) => {
+    const next = { ...(cur || {}) };
+    const at = next[day] || {};
+    next[day] = { ...at, [what]: (at[what] || 0) + 1 };
+    for (const old of Object.keys(next).sort().slice(0, -400)) delete next[old];
+    return next;
+  }).catch(() => {});
+}
 
 /* The columns a space may switch on, by language (0.851). */
 const SPACE_COLUMNS = { "ar-PS": ["you-pl-f", "they-f"] };
@@ -1854,7 +2148,7 @@ function ensureMain(store) {
  * starting with a letter; never a name the app itself answers to.
  */
 const RESERVED_SLUGS = new Set([
-  "api", "assets", "main", "admin", "new", "join", "www", "app", "static", "index",
+  "api", "assets", "home", "for", "compare", "site", "help", "privacy", "terms", "about", "main", "admin", "new", "join", "www", "app", "static", "index",
   "favicon", "logo", "apple-touch-icon", "icon-192", "icon-512", "icon-512-maskable",
   "icon-beta-180", "icon-beta-192", "icon-beta-512", "icon-beta-512-maskable",
   "manifest", "manifest.webmanifest", "sw", "registersw", "workbox",
@@ -2500,6 +2794,12 @@ async function handle(req) {
     const action = url.searchParams.get("action") || "";
     const store = getStore(STORE);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    /* Wrong codes and keys, counted by where they come from (0.931): see
+       limits.js. Asked before anything is looked up. */
+    const place = req.headers.get("x-place") || "";
+    const slowDown = () => json({ error: "slow-down" }, 429);
+    const TRIES = new Set(["signup", "signin", "whoami", "guest-words", "guest-take", "join-course", "join-space", "email-signin", "email-confirm"]);
+    if (place && TRIES.has(action) && mustWait(place)) return slowDown();
 
     /* ================= accounts ================= */
 
@@ -2528,6 +2828,7 @@ async function handle(req) {
     if (action === "guest-words" || action === "guest-take") {
       const token = body.token;
       const link = isToken(token) ? await readJson(store, linkKey(token)) : null;
+      if (!link && place) wasWrong(place, `link:${token}`);
       if (!isOpen(link)) return json({ error: "link-closed" }, 404);
       const org = await readJson(store, K.org(link.org));
       const deck = await readJson(store, K.deck(link.deckId));
@@ -2559,6 +2860,124 @@ async function handle(req) {
       return json({ ok: true });
     }
 
+    /* Which ways in this site offers (0.933). */
+    if (action === "doors") return json({ ok: true, email: mailReady(), signup: signupOpen() });
+
+    /*
+     * Signing in by email (0.933; 4a): a code to the address, and then a key
+     * of this device's own, beside the one the account was made with. The
+     * first answer is the same whether or not anybody has the address.
+     */
+    if (action === "email-code" || action === "email-signin") {
+      const email = addressOf(body.email);
+      if (!email) return json({ error: "bad-email" }, 400);
+      const handle = await readJson(store, mailKey(email));
+      const user = handle ? await readJson(store, K.user(handle)) : null;
+      const known = !!user && user.emailOk && user.email === email;
+      if (action === "email-code") {
+        const r = await sendCode(store, email, "signin", place, known);
+        return json(r.body, r.status);
+      }
+      if (!known || !(await codeRight(store, email, body, "signin", place))) {
+        if (!known && place) wasWrong(place, `mail:${email}:${body.code}`);
+        return json({ error: "bad-mail-code" }, 403);
+      }
+      const key = makeKey();
+      /** @type {string[]} */
+      let over = [];
+      await writeJson(store, K.keyOf(sha(key)), user.handle);
+      await updateJson(store, K.user(user.handle), (/** @type {any} */ cur) => {
+        if (!cur) return null;
+        const all = (cur.mailKeys || []).concat([{ hash: sha(key), at: Date.now() }]);
+        over = all.slice(0, -MAX_MAIL_KEYS).map((/** @type {any} */ k) => k.hash);
+        return { ...cur, mailKeys: all.slice(-MAX_MAIL_KEYS), keySaved: true };
+      });
+      for (const h of over) await store.delete(K.keyOf(h)).catch(() => {});
+      return json({ ok: true, key });
+    }
+
+    /*
+     * A teacher opening a space of their own (0.933; 3a): the account, the
+     * space it runs, and a first course to put things in. They are in at
+     * once, and nobody can join until the email is confirmed (5a).
+     */
+    if (action === "signup-space") {
+      if (!signupOpen()) return json({ error: "signup-closed" }, 403);
+      await ensureMain(store);
+      const displayName = String(body.displayName || "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!displayName) return json({ error: "name-required" }, 400);
+      const email = addressOf(body.email);
+      if (!email) return json({ error: "bad-email" }, 400);
+      if (body.agreed !== true) return json({ error: "terms-first" }, 400);
+      if (await store.get(mailKey(email), { type: "text" })) return json({ error: "email-used" }, 409);
+      const day = 24 * 60 * 60 * 1000;
+      if (place && !mayAgain(`space:${place}`, 5, day)) return slowDown();
+      const today = new Date().toISOString().slice(0, 10);
+      let room = false;
+      await updateJson(store, "newspaces", (/** @type {any} */ cur) => {
+        const n = cur && cur.day === today ? cur.n : 0;
+        room = n < NEW_SPACES_A_DAY;
+        return room ? { day: today, n: n + 1 } : null;
+      });
+      if (!room) return json({ error: "full-today" }, 429);
+
+      const id = `o${randomBytes(6).toString("hex")}`;
+      /* An address out of their name, with something after it when taken. */
+      const plain = displayName.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 28).replace(/-+$/, "");
+      const stem = plain.length >= 3 ? plain : "space";
+      let slug = "";
+      for (let i = 0; i < 6 && !slug; i++) {
+        const tried = i === 0 && stem !== "space" ? stem : `${stem}-${randomBytes(i < 4 ? 2 : 5).toString("hex")}`;
+        if (slugProblem(tried)) continue;
+        if ((await updateJson(store, K.slug(tried), (/** @type {any} */ cur) => (cur ? null : id))) === id) slug = tried;
+      }
+      if (!slug) return json({ error: "server" }, 500);
+
+      const handles = await readIndex(store, "users");
+      const handle = makeHandle(displayName, handles.concat(await readIndex(store, "gone")));
+      const key = makeKey();
+      const now = Date.now();
+      const user = {
+        handle, displayName, admin: false, org: id, orgs: [id], created: now, lastSeen: now,
+        /* There is no key to save: the email is the way back in. */
+        keySaved: true, email, emailOk: false, byEmail: true,
+        /* Which terms they agreed to, and when (0.935). */
+        terms: { of: TERMS, at: now },
+      };
+      const inviteCode = makeCode();
+      const org = {
+        id, slug, formerSlugs: [],
+        name: String(body.spaceName || "").replace(/\s+/g, " ").trim().slice(0, 60) || `${displayName}'s space`.slice(0, 60),
+        logo: "", colour: "", admins: [handle], inviteCode, created: now,
+        limit: FREE_BYTES, selfMade: true, unconfirmed: handle,
+      };
+      await writeJson(store, K.org(id), org);
+      await writeJson(store, K.code(inviteCode), `org:${id}`);
+      await indexAdd(store, "orgs", id);
+      await writeJson(store, K.user(handle), { ...user, keyHash: sha(key) });
+      await writeJson(store, K.keyOf(sha(key)), handle);
+      await indexAdd(store, "users", handle);
+
+      const language = String(body.language || "").slice(0, 20);
+      if (language) {
+        const course = {
+          id: `c${randomBytes(6).toString("hex")}`, org: id, title: String(body.courseTitle || "").trim().slice(0, 80) || "My course",
+          description: "", language, teachers: [handle], students: [], decks: [],
+          code: makeCode(), teacherCode: makeCode(), created: now,
+        };
+        await writeJson(store, K.course(course.id), course);
+        await writeJson(store, K.code(course.code), course.id);
+        await writeJson(store, K.code(course.teacherCode), course.id);
+        await indexAdd(store, "courses", course.id);
+      }
+      await countOne(store, "accounts");
+      await countOne(store, "spaces");
+      /* The account is made whether or not the email goes: it can be sent
+         again from inside. */
+      const sent = await sendCode(store, email, `own:${handle}`, place);
+      return json({ ok: true, key, ticket: sent.status === 200 ? /** @type {any} */ (sent.body).ticket : "" });
+    }
+
     /*
      * Making an account (0.543): with a space's invite code or a course
      * code, which decides the space (24b, 23a). The one exception is the
@@ -2573,11 +2992,13 @@ async function handle(req) {
       const handles = await readIndex(store, "users");
       const given = String(body.code || "").replace(/\s+/g, "").toLowerCase();
       const target = await codeTarget(store, given);
+      if (!target && given && place) wasWrong(place, `code:${given}`);
       if (!target && (given || handles.length)) return json({ error: given ? "bad-code" : "code-required" }, 403);
       const orgId = !target ? MAIN : target.kind === "org" ? target.org.id : orgOf(target.course);
       const org = await readJson(store, K.org(orgId));
       if (!org) return json({ error: "no-space" }, 404);
       if (org.archived) return json({ error: "space-closed" }, 403);
+      if (org.unconfirmed) return json({ error: "space-unconfirmed" }, 403);
       const at = String(body.org || "");
       if (at && at !== orgId) return json({ error: "other-space", space: orgCard(org) }, 409);
 
@@ -2596,6 +3017,7 @@ async function handle(req) {
       await writeJson(store, K.user(handle), { ...user, keyHash: sha(key) });
       await writeJson(store, K.keyOf(sha(key)), handle);
       await updateJson(store, K.index("users"), (/** @type {any} */ cur) => (cur || []).concat([handle]));
+      await countOne(store, "accounts");
       /* A course code puts them on the course, as the code says. */
       if (target && target.kind === "course") {
         const as = target.asTeacher ? "teachers" : "students";
@@ -2632,7 +3054,11 @@ async function handle(req) {
       await ensureMain(store);
       await repairAdminMemberships(store);
       const found = await currentUser(req, store);
-      if (!found) return json({ error: "bad-key" }, 401);
+      if (!found) {
+        const tried = req.headers.get("x-key");
+        if (tried && place) wasWrong(place, `key:${tried}`);
+        return json({ error: "bad-key" }, 401);
+      }
       /* Suspended across the whole app by the super admin (0.578). */
       if (!found.admin && found.suspendedApp) return json({ error: "suspended-app" }, 403);
       /* No sign-in link for whoever runs a space or is the App admin
@@ -2654,6 +3080,7 @@ async function handle(req) {
       const code = String(url.searchParams.get("code") || "").replace(/\s+/g, "").toLowerCase();
       if (!me.admin && !active.length && code) {
         const joined = await joinByCode(store, me, code);
+        if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${code}`);
         if (joined.ok) {
           me = (await readJson(store, K.user(me.handle))) || me;
           ({ orgDocs, active } = await standingOf(store, me));
@@ -2681,6 +3108,7 @@ async function handle(req) {
             keyOnly: only,
             linkKey,
             syncToken,
+            ...ownEmail(me, req.headers.get("x-key") || ""),
           },
         });
       }
@@ -2707,12 +3135,18 @@ async function handle(req) {
           keyOnly: only,
           linkKey,
           syncToken,
+          ...ownEmail(me, req.headers.get("x-key") || ""),
         },
       });
     }
 
     const me = await currentUser(req, store);
-    if (!me) return json({ error: "bad-key" }, 401);
+    if (!me) {
+      /* A key tried here rather than at sign-in is a key tried. */
+      const tried = req.headers.get("x-key");
+      if (tried && place) wasWrong(place, `key:${tried}`);
+      return place && mustWait(place) ? slowDown() : json({ error: "bad-key" }, 401);
+    }
     if (!me.admin && me.suspendedApp) return json({ error: "suspended-app" }, 403);
     const mine = me.handle;
     const iAmAdmin = !!me.admin;
@@ -2722,6 +3156,37 @@ async function handle(req) {
      * suspended there (64a), and the space not closed (62a). With none, it
      * can do nothing but join one by a code. App admins act anywhere.
      */
+    /* Your own email (0.933): a code goes to it, and typing that makes it
+       yours. Your account's business, so it needs no space. */
+    if (action === "email-set") {
+      const email = addressOf(body.email);
+      if (!email) return json({ error: "bad-email" }, 400);
+      const r = await sendCode(store, email, `own:${mine}`, place);
+      /* Not confirmed yet: a wrong address is put right by writing another. */
+      if (r.status === 200 && !(/** @type {any} */ (me).emailOk)) {
+        await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur && !cur.emailOk ? { ...cur, email } : null));
+      }
+      return json(r.body, r.status);
+    }
+    if (action === "email-confirm") {
+      const email = addressOf(body.email);
+      if (!email || !(await codeRight(store, email, body, `own:${mine}`, place))) return json({ error: "bad-mail-code" }, 403);
+      if (!(await claimEmail(store, me, email))) return json({ error: "email-used" }, 409);
+      return json({ ok: true, email });
+    }
+    if (action === "email-remove") {
+      const own = /** @type {any} */ (me);
+      /* An account made with an email has no other way in. */
+      if (own.byEmail) return json({ error: "email-needed" }, 403);
+      await dropMail(store, own, true);
+      await updateJson(store, K.user(mine), (/** @type {any} */ cur) => {
+        if (!cur) return null;
+        const { email: _e, emailOk: _o, mailKeys: _m, ...rest } = cur;
+        return rest;
+      });
+      return json({ ok: true });
+    }
+
     const { active } = await standingOf(store, me);
     if (!iAmAdmin && !active.length && !JOINS.has(action) && !STRANDED_MAY.has(action)) {
       return json({ error: memberOf(me).some((id) => suspensionIn(me, id)) ? "suspended" : "space-closed" }, 403);
@@ -2790,6 +3255,8 @@ async function handle(req) {
     if (action === "practiced") {
       const said = Array.isArray(body.orgs) ? body.orgs.map(String) : null;
       const where = said ? said.filter((/** @type {string} */ o) => memberOf(me).includes(o)) : [acting];
+      const day = (/** @type {number} */ t) => new Date(t).toISOString().slice(0, 10);
+      if (day(Number(/** @type {any} */ (me).lastLearned) || 0) !== day(Date.now())) await countOne(store, "practised");
       await touch(store, me, "lastLearned", where);
       return json({ ok: true });
     }
@@ -3045,12 +3512,15 @@ async function handle(req) {
         await store.delete(K.feedback(id)).catch(() => {});
         await forgetShots(store, id);
       }
+      if (kind === "content") void noteContentReport();
       return json({ ok: true, id: item.id });
     }
 
     /* One-time promotion, so the first admin can exist at all. */
     if (action === "claim-admin") {
+      if (mustWait("admin-key", MAX_WRONG_ADMIN)) return slowDown();
       if (!process.env.ADMIN_KEY || String(body.adminKey || "") !== process.env.ADMIN_KEY) {
+        wasWrong("admin-key", String(body.adminKey || ""));
         return json({ error: "not-allowed" }, 401);
       }
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur ? { ...cur, admin: true } : null));
@@ -3445,7 +3915,7 @@ async function handle(req) {
      */
     async function spaceWordSets() {
       const courses = (await everyCourse(store)).filter((c) => orgOf(c) === acting);
-      const decks = here(await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id))))
+      const decks = here(await readManyJson(store, (await readIndexHere(store, "decks")).map((id) => K.deck(id))))
         .filter((d) => d && orgOf(d) === acting && !d.personal);
       const people = [...new Set(courses.flatMap((c) => c.teachers || []).concat(decks.map((d) => d.owner)))].filter(Boolean);
       /** @type {{ owner: string, lang: string, cards: any[] }[]} */
@@ -3709,8 +4179,8 @@ async function handle(req) {
       await liftTags(mine);
       /** @type {string[]} */
       const ids = (await readJson(store, K.myCards(mine))) || [];
-      const moduleIds = await readIndex(store, "decks");
-      const courseIds = await readIndex(store, "courses");
+      const moduleIds = await readIndexHere(store, "decks");
+      const courseIds = await readIndexHere(store, "courses");
       const [cardRows, moduleRows, courseRows] = await Promise.all([
         readManyJson(store, ids.map((id) => K.card(id))).then(here),
         readManyJson(store, moduleIds.map((id) => K.deck(id))).then(here),
@@ -5331,7 +5801,7 @@ async function handle(req) {
     }
 
     if (action === "my-decks") {
-      const ids = await readIndex(store, "decks");
+      const ids = await readIndexHere(store, "decks");
       const rows = here(await readManyJson(store, ids.map((id) => K.deck(id)))).filter(Boolean);
 
       /* Mine, plus every deck in a course I teach — those are mine to work on
@@ -5949,11 +6419,12 @@ async function handle(req) {
          spaces on its way from one screen to another. */
       const given = String(body.code || "").replace(/\s+/g, "").toLowerCase();
       const joined = await joinByCode(store, me, given);
+      if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${given}`);
       return json(joined.body, joined.status);
     }
 
     if (action === "my-courses") {
-      const ids = await readIndex(store, "courses");
+      const ids = await readIndexHere(store, "courses");
       const out = (await readManyJson(store, ids.map((id) => K.course(id))))
         .filter((c) => c && inScope(c) && (trying || inCourse(c, mine)))
         .map((c) => {
@@ -6237,6 +6708,13 @@ async function handle(req) {
      * the space gets that column. Unticking hides it; nothing written is
      * deleted. Arabic only, and only the columns it declares.
      */
+    /* Said once for the space, by one of its teachers (0.934; 10a). */
+    if (action === "ages-agreed") {
+      if (!iManage && !(await teachesHere())) return json({ error: "not-teaching" }, 403);
+      await updateJson(store, K.org(acting), (/** @type {any} */ o) => (o && !o.ages ? { ...o, ages: { at: Date.now(), by: mine } } : null));
+      return json({ ok: true });
+    }
+
     if (action === "set-space-columns") {
       if (!(await teachesHere())) return json({ error: "not-teaching" }, 403);
       const lang = String(body.lang || "");
@@ -6336,6 +6814,10 @@ async function handle(req) {
           }
           if (!(await mayEditCard(card))) {
             failed = "not-yours";
+            continue;
+          }
+          if (!(await roomFor(store, acting, w.hash, data))) {
+            failed = "space-full";
             continue;
           }
           if (!(await store.get(K.clip(w.hash), { type: "text" }))) await store.set(K.clip(w.hash), data);
@@ -6506,7 +6988,7 @@ async function handle(req) {
     if (action === "my-material") {
       const known = String(url.searchParams.get("version") || "");
       /** @type {string[]} */
-      const courseIds = (await readJson(store, K.index("courses"), EVENTUAL)) || [];
+      const courseIds = await readIndexHere(store, "courses");
       const allCourses = (
         await readManyJson(store, courseIds.map((id) => K.course(id)), EVENTUAL)
       ).filter((c) => c && inScope(c));
@@ -7064,7 +7546,7 @@ async function handle(req) {
       const own = (await readJson(store, K.myCards(mine))) || [];
       const courses = await everyCourse(store);
       const teaching = new Set(courses.filter((c) => isTeacher(c, mine)).flatMap((c) => c.decks || []));
-      const moduleRows = (await readManyJson(store, (await readIndex(store, "decks")).map((id) => K.deck(id))))
+      const moduleRows = (await readManyJson(store, (await readIndexHere(store, "decks")).map((id) => K.deck(id))))
         .filter((d) => d && inScope(d));
       /* An administrator may take anything, as a backup would. */
       const admin = iManage;
@@ -7167,6 +7649,20 @@ async function handle(req) {
 
     /* ================= clips ================= */
 
+    /** Recordings and pictures are for cards, so they are taken from whoever
+        can make one here (0.932): a student had no use for it, and could
+        fill the disk. */
+    async function mayUpload() {
+      return iManage || (await everyCourse(store)).some((c) => isTeacher(c, mine));
+    }
+
+    /* How full the space is (0.932): its teachers and admins may ask. */
+    if (action === "space-storage") {
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      const { limit, used, by } = await spaceStorage(store, acting);
+      return json({ ok: true, storage: { limit, used, by } });
+    }
+
     if (action === "put-clip") {
       const hash = String(body.hash || "");
       const data = String(body.data || "");
@@ -7176,6 +7672,8 @@ async function handle(req) {
       if (body.song === true) {
         if (!data || data.length > MAX_SONG_CHARS || !data.startsWith("data:audio/")) return json({ error: "bad-song" }, 400);
       } else if (!data || data.length > MAX_CLIP_BYTES) return json({ error: "bad-clip" }, 400);
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.clip(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
       await store.set(K.clip(hash), data);
@@ -7235,6 +7733,8 @@ async function handle(req) {
       if (!data || data.length > MAX_IMAGE_BYTES || !IMAGE_DATA.test(data)) {
         return json({ error: "bad-image" }, 400);
       }
+      if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
+      if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
       const existing = await store.get(K.image(hash), { type: "text" });
       if (existing) return json({ ok: true, deduplicated: true });
       await store.set(K.image(hash), data);
@@ -7334,14 +7834,14 @@ async function handle(req) {
         "admin-overview", "admin-create-user", "admin-reissue-key", "admin-rename-course",
         "admin-course-language", "admin-new-code", "admin-card", "admin-delete-flags",
         "admin-suspend-user", "admin-reactivate-user", "admin-new-invite", "admin-hand-over",
-        "admin-purge-former", "admin-remove-member",
+        "admin-purge-former", "admin-remove-member", "admin-delete-org",
       ]);
       if (!iAmAdmin && !(iRunThis && SPACE_ADMIN_MAY.has(action))) return json({ error: "admin-only" }, 403);
 
       if (action === "admin-overview") {
-        const userIds = await readIndex(store, "users");
-        const courseIds = await readIndex(store, "courses");
-        const moduleIds = await readIndex(store, "decks");
+        const userIds = await readIndexHere(store, "users");
+        const courseIds = await readIndexHere(store, "courses");
+        const moduleIds = await readIndexHere(store, "decks");
         const flagIds = await readIndex(store, "flags");
 
         const [courseRows, userRows, moduleRows, flagRows] = await Promise.all([
@@ -7466,7 +7966,7 @@ async function handle(req) {
         /* And who has left the space (30c). */
         const former = (await readJson(store, K.former(acting))) || [];
         /* And the space's invitation, for its admins to share (37a). */
-        const invite = actingOrgDoc ? { code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
+        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
         return jsonTagged(req, { ok: true, users, courses, decks: modules, flags, former, invite, linkSlug: actingOrgDoc ? actingOrgDoc.slug : "" });
       }
 
@@ -7507,6 +8007,10 @@ async function handle(req) {
       /* Whether the copy off the server is being made, and when it last
          worked (0.774). Only the names of settings that are missing, never
          their values. */
+      if (action === "admin-counts") {
+        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
+        return json({ ok: true, counts: (await readJson(store, "counts")) || {} });
+      }
       if (action === "admin-nightly-status") {
         if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         return json({ ok: true, nightly: await readNightlyStatus(dataRoot) });
@@ -8082,6 +8586,7 @@ async function handle(req) {
             if (!u || u.handle === mine) continue;
             if (u.keyHash) await store.delete(K.keyOf(u.keyHash));
             if (u.linkHash) await store.delete(K.keyOf(u.linkHash)).catch(() => {});
+            await dropMail(store, u, true);
             await store.delete(K.user(u.handle));
             await store.delete(K.myCards(u.handle));
             removed.users += 1;
@@ -8340,6 +8845,8 @@ async function handle(req) {
             const at = norm.orgs.map((/** @type {string} */ id) => orgs.find((/** @type {any} */ o) => o.id === id)).find((/** @type {any} */ o) => o && !o.archived);
             return {
               ...withoutMemberships(u),
+              /* For the App admin alone: somebody writes in from an address. */
+              email: u.email || "",
               suspended: undefined,
               org: orgOf(u),
               orgs: norm.orgs,
@@ -8355,8 +8862,12 @@ async function handle(req) {
           .filter(Boolean)
           .map((f) => ({ ...f, org: orgOf(f) }));
         /* And feedback about the app (0.552), which is only ever read here. */
-        const feedback = (await readManyJson(store, (await readIndex(store, "feedback")).map((x) => K.feedback(x))))
+        const said = (await readManyJson(store, (await readIndex(store, "feedback")).map((x) => K.feedback(x))))
           .filter(Boolean);
+        /* Where to answer them (0.934; 12a), as their account has it now:
+           never written on the feedback, so it goes when they take it off. */
+        const by = await readManyJson(store, said.map((f) => K.user(f.handle)));
+        const feedback = said.map((f, i) => (by[i] && by[i].emailOk ? { ...f, email: by[i].email } : f));
         return json({ ok: true, orgs, flags, feedback });
       }
 
@@ -8401,6 +8912,8 @@ async function handle(req) {
             ...(body.colour !== undefined ? { colour: colourOf(body.colour) } : {}),
             ...(body.sets !== undefined ? { sets: !!body.sets } : {}),
             ...(body.improve !== undefined ? { improve: !!body.improve } : {}),
+            /* What it may store, in megabytes; 0 for no limit (0.932). */
+            ...(Number.isFinite(body.limitMb) && body.limitMb >= 0 ? { limit: Math.round(body.limitMb * 1024 * 1024) } : {}),
             ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))] } : {}),
           };
         });
@@ -8479,17 +8992,23 @@ async function handle(req) {
        * storage, where one deleted wrongly costs another space its audio.
        */
       if (action === "admin-delete-org") {
-        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         const id = String(body.id || "");
-        if (memberOf(me).includes(id)) return json({ error: "own-space" }, 400);
+        /* Whoever runs a space alone may delete it, and so leave with
+           nothing of theirs kept (0.932). With another admin it is not one
+           person's to end. */
+        if (!iAmAdmin && id !== acting) return json({ error: "admin-only" }, 403);
+        if (iAmAdmin && memberOf(me).includes(id)) return json({ error: "own-space" }, 400);
         const org = await readJson(store, K.org(id));
         if (!org) return json({ error: "no-space" }, 404);
+        if (!iAmAdmin && (org.admins || []).some((/** @type {string} */ h) => h !== mine)) return json({ error: "other-admins" }, 409);
         if (String(body.confirm || "") !== org.name) return json({ error: "confirm-name" }, 400);
         const scopeNow = orgScope.getStore();
         if (scopeNow) scopeNow.org = id;
 
         const handles = await readIndex(store, "users");
         const users = (await readManyJson(store, handles.map((h) => K.user(h)))).filter((u) => u && memberOf(u).includes(id));
+        /* Never the App admin's own account along with somebody's space. */
+        if (!iAmAdmin && users.some((u) => u.admin)) return json({ error: "admin-inside" }, 409);
         /* Every card of this org, gathered before any account goes: from
            its decks, and from everyone's own lists (a card can be in no
            deck, and an App admin's card can be in this org). */
@@ -8558,6 +9077,7 @@ async function handle(req) {
           await store.delete(linkKey(token)).catch(() => {});
         }
         await store.delete(linksKey(id)).catch(() => {});
+        await store.delete(recentKey(id)).catch(() => {});
         await store.delete(K.org(id)).catch(() => {});
         await updateJson(store, K.index("orgs"), (/** @type {any} */ cur) => (cur || []).filter((/** @type {string} */ x) => x !== id));
         return json({ ok: true, deleted: { people: users.length, decks: modules.length } });
@@ -8566,6 +9086,7 @@ async function handle(req) {
       if (action === "admin-create-user") {
         const displayName = String(body.displayName || "").trim().slice(0, 40);
         if (!displayName) return json({ error: "name-required" }, 400);
+        if (actingOrgDoc && actingOrgDoc.unconfirmed) return json({ error: "confirm-first" }, 403);
 
         const handles = await readIndex(store, "users");
         const handle = makeHandle(displayName, handles.concat(await readIndex(store, "gone")));
@@ -8586,6 +9107,7 @@ async function handle(req) {
         await writeJson(store, K.user(handle), { ...user, keyHash: sha(key) });
         await writeJson(store, K.keyOf(sha(key)), handle);
         await indexAdd(store, "users", handle);
+        await countOne(store, "accounts");
 
         /* Putting them straight into a course, so inviting a teacher is one
            action rather than three.
@@ -8640,7 +9162,9 @@ async function handle(req) {
         /* A new key ends their sign-in link too (0.640): the next count
            makes a new code. */
         if (target.linkHash) await store.delete(K.keyOf(target.linkHash)).catch(() => {});
-        const { linkHash: _h, ...unlinked } = /** @type {any} */ (target);
+        /* And every device signed in by email (0.933). */
+        await dropMail(store, target);
+        const { linkHash: _h, mailKeys: _m, ...unlinked } = /** @type {any} */ (target);
         const renewed = { ...unlinked, keyHash: sha(key), linkN: (Number(target.linkN) || 0) + 1 };
         await writeJson(store, K.user(handle), renewed);
         await writeJson(store, K.keyOf(sha(key)), handle);

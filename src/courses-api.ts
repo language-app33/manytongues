@@ -19,6 +19,8 @@ const ENDPOINT = "/api/courses";
 const KEY_STORE = "arabic-account";
 
 let currentKey = "";
+/** The key this device signed in with, for keeping the account again after it changed (0.933). */
+export const currentAccountKey = () => currentKey;
 
 /** @param key  Null when there is no account: `|| ""` takes it. */
 export function setKey(key?: string | null) {
@@ -41,6 +43,10 @@ export interface OrgCard {
   improve?: boolean;
   /** Whether this account runs it (0.610). Only on whoami's list of yours. */
   runs?: boolean;
+  /** Opened by its teacher, whose email isn't confirmed yet (0.933). */
+  unconfirmed?: boolean;
+  /** Nobody has said yet that students under 16 have permission (0.934). */
+  askAges?: boolean;
   /** The optional columns its teachers switched on, by language (0.851):
       Arabic's feminine plurals. Absent from an older server: none. */
   columns?: Record<string, string[]>;
@@ -299,6 +305,32 @@ async function call(
    space whose address is open, so a code from elsewhere is caught (0.543). */
 export const signUp = (displayName: string, code?: string, org?: string) =>
   call("signup", { body: { displayName, code: code || "", org: org || "" }, key: "" });
+/* ---- email (0.933) ---- */
+/** Which ways in the site offers: whether it can send email, and whether a teacher may open a space. */
+export const doors = (): Promise<{ email: boolean; signup: boolean }> => call("doors", { key: "" });
+export const emailCode = (email: string): Promise<{ ticket: string }> => call("email-code", { body: { email }, key: "" });
+export const emailSignIn = (email: string, ticket: string, code: string): Promise<{ key: string }> =>
+  call("email-signin", { body: { email, ticket, code }, key: "" });
+export const signUpSpace = (given: { displayName: string; email: string; language: string; spaceName: string; courseTitle: string; agreed: boolean }): Promise<{ key: string; ticket: string }> =>
+  call("signup-space", { body: given, key: "" });
+/* `key` is given while signing up, before the device holds the account. */
+export const setEmail = (email: string, key?: string): Promise<{ ticket: string }> => call("email-set", { body: { email }, key });
+export const confirmEmail = (email: string, ticket: string, code: string, key?: string) =>
+  call("email-confirm", { body: { email, ticket, code }, key });
+/* The card made on the homepage, put in the space just opened (0.939),
+   before the device holds the account: hence the key. */
+export const firstCard = async (key: string, title: string, lang: LangId, card: Partial<Card>, clip?: { hash: string; data: string }) => {
+  const course = (await call("my-courses", { key })).courses.find((c: { teaching?: boolean }) => c.teaching);
+  const module = (await call("create-deck", { key, body: { title, description: "", lang } })).deck;
+  await call("attach-deck", { key, body: { deckId: module.id, courseId: course.id } });
+  if (clip) await call("put-clip", { key, body: clip });
+  await call("save-card", { key, body: { card, decks: [module.id], publish: true } });
+};
+/* Permission for students under 16, said once for a space (0.934). */
+export const agesAgreed = () => call("ages-agreed", { body: {} });
+export const dailyCounts = (): Promise<{ counts: Record<string, { accounts?: number; spaces?: number; practised?: number }> }> => call("admin-counts");
+export const removeEmail = () => call("email-remove", { body: {} });
+
 /* `org` is the space to land in, when the account may use it: the address
    open, or the one last used on this device. `code` lets an account with
    no space it may use get back in with the invitation it followed
@@ -636,6 +668,8 @@ export interface OrgRow extends OrgCard {
   inviteCode: string;
   created: number;
   archived?: number;
+  /** What it may store, in bytes (0.932); none where absent or 0. */
+  limit?: number;
   people: { handle: string; displayName: string }[];
 }
 export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admin-orgs");
@@ -644,7 +678,7 @@ export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[] }> => call("admi
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
   Promise<{ ok: true; org: OrgRow; admin: User; key: string }> =>
   call("admin-create-org", { body: { name, slug, adminName, logo, colour, selfAdmin } });
-export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean }) =>
+export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }) =>
   call("admin-update-org", { body: { id, ...change } });
 export const orgAdmins = (id: string, change: { add?: string; remove?: string }) =>
   call("admin-org-admins", { body: { id, ...change } });
@@ -658,6 +692,12 @@ export interface OrgUsage {
 }
 export const exportOrgManifest = (id: string) => call("admin-export-org-manifest", { body: { id } });
 export const orgUsage = (id: string): Promise<{ ok: true; usage: OrgUsage }> => call("admin-org-usage", { body: { id } });
+/* How full the space is (0.932), in bytes of the files themselves. */
+export interface SpaceStorage {
+  limit: number; used: number;
+  by: { songs: number; recordings: number; pictures: number; waiting: number };
+}
+export const spaceStorage = (): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage");
 /* ---- running a space (0.544) ---- */
 export const newInvite = (): Promise<{ ok: true; inviteCode: string }> => call("admin-new-invite", { body: {} });
 export const suspendUser = (handle: string, org?: string) => call("admin-suspend-user", { body: { handle }, org });
@@ -808,6 +848,20 @@ export function explain(err: unknown): string {
     {
       "bad-key": "That sign-in key isn't recognised.",
       "key-only": "Whoever runs a space signs in with their key, not a link. Type your sign-in key instead.",
+      "slow-down": "That is a lot of wrong tries. Wait ten minutes, then try again.",
+      "bad-email": "That doesn't look like an email address.",
+      "bad-mail-code": "That code isn't right, or it is too old. Check it, or send another.",
+      "mail-wait": "That is a lot of emails. Wait an hour, then try again.",
+      "mail-failed": "The email couldn't be sent. Try again in a moment.",
+      "no-email": "Email isn't switched on here.",
+      "email-used": "That email already has an account. Sign in by email instead.",
+      "email-needed": "This is how you sign in, so it can be changed but not removed.",
+      "confirm-first": "Confirm your email first. It is under You → Settings.",
+      "space-unconfirmed": "This space isn't open to students yet. Ask your teacher to confirm their email.",
+      "terms-first": "Tick the box to agree to the terms first.",
+      "signup-closed": "New spaces can't be opened here yet.",
+      "full-today": "A lot of teachers joined today, so no more spaces can be opened. Please come back tomorrow.",
+      busy: "The app is very busy. Try again in a moment.",
       "bad-code": "Nothing has that code. Check it with whoever gave it to you.",
       "code-required": "You need a code to join: an invitation link, or a course code from your teacher.",
       "other-space": "That belongs to another space.",
@@ -868,6 +922,9 @@ export function explain(err: unknown): string {
       "reminder-unready": "This browser couldn't set the reminder up. Close the app, open it again, and try once more.",
       "title-required": "A title is needed.",
       "too-large": "That is too big to store.",
+      "space-full": "Your space is full, so this wasn't added. Nothing else is lost. Admin → People shows what takes the room.",
+      "other-admins": "Someone else runs this space with you. Ask them, or the super admin, before it can be deleted.",
+      "admin-inside": "The super admin is in this space, so ask them to delete it.",
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
       "bad-clip": "That recording is too big to store.",
       "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
