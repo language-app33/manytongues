@@ -424,3 +424,20 @@ test("without a session to prefer, the draw is what it always was", () => {
     assert.deepEqual(ids(allNear), ids(plainDraw));
   }
 });
+
+test("one card gives one wrong answer, until there is nothing else to offer", () => {
+  const f = (/** @type {string} */ card, /** @type {number} */ n) => ({ id: `${card}-${n}`, card });
+  const familyOf = (/** @type {any} */ x) => x.card;
+  const answer = f("house", 0);
+  const draw = (/** @type {any[]} */ pool, /** @type {string} */ seed, near = undefined) =>
+    optionsFor({ answer, pool, wanted: 4, seed, textOf: (x) => x.id, familyOf, near }).filter((x) => x.id !== answer.id);
+  const pool = [f("dog", 0), f("dog", 1), f("dog", 2), f("house", 1), f("house", 2), f("sun", 0), f("sun", 1)];
+  for (let i = 0; i < 40; i++) {
+    const cards = draw(pool, `s${i}`).map(familyOf).sort();
+    assert.deepEqual(cards, ["dog", "house", "sun"], "one of each, the asked word's own card included");
+    /* A card from outside the session comes before a second form from in it. */
+    const near = /** @type {any} */ ((/** @type {any} */ x) => x.card === "dog");
+    assert.equal(draw(pool, `s${i}`, near).filter((x) => x.card === "dog").length, 1);
+  }
+  assert.equal(draw([f("dog", 0), f("dog", 1), f("dog", 2)], "few").length, 3, "a second form rather than fewer answers");
+});

@@ -8,6 +8,27 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.962 — 1 January 2027
+
+**Forms of one card no longer stand as separate words.**
+
+- **Choosing the answer:** the wrong answers come from different cards, never
+  two forms of one. The asked word's own card may still give one, such as
+  "houses" beside "house".
+- **Matching:** a grid no longer brings "dogs" into a session that asks "dog".
+  It takes the form the session asks, or another card.
+- **Sentences:** tapping an underlined form of a word you know says "Another
+  form of a word you know" and which one ("The plural of كلب, dog."), and
+  shows the form in the sentence. It still counts as a hint.
+- **"More than one answer for this — not …"** never names a form of the word
+  being asked, when that word is also on a second card. The question says
+  which form it wants, such as "feminine" under "You have". Where the card
+  does not say how its forms differ, either is right.
+
+Trade-off: with few cards, a grid can have four pairs instead of five. With
+very few, two forms of one card can still be offered, rather than fewer
+answers. Catch up still asks every form that is due, as before.
+
 ## 0.960 — 1 January 2027
 
 **Add new cards while filling in others.**

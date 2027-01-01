@@ -13902,3 +13902,30 @@ transliterations alone would otherwise make cards with nothing to ask.
 was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
+
+## Forms of one card are not put up as separate words (0.962)
+
+A learner noticed forms of one card presented as separate cards. A session
+already asks one form of a card, but what stood *around* the questions did
+not know which card a form was on. Over 600 simulated sessions, 24% of
+"Choose the word" questions had two wrong answers from one card, and 245
+sessions had a grid with another form of a card they asked. The owner chose:
+
+- **Wrong answers: one to a card** (`familyOf` in `optionsFor`). The asked
+  word's own card may give one, the form worth telling it from. A card from
+  outside the session comes before a second form, and a second form before a
+  question with fewer answers. A verb's own example is left alone: its wrong
+  answers are its other persons on purpose.
+- **Grids: no other form of a card the session asks** (`askedIn` in
+  `withGrids`), the words of earlier grids included. Fewer pairs rather than
+  another form.
+- **The sheet on an underlined word** says whether the learner knows another
+  form of it. It is still underlined, and the tap still costs the mark.
+- **Catch up** still asks every form that is due.
+
+"Not …" named a form of the asked word's own card when the word was on two
+cards: سخن alone, and beside شوب on "Hot". `formAmong` asks the other card what
+it calls the word, and shows that. Where it has no name for it nothing tells
+the two apart, so they are twins as they would be on one card, and either is
+right. عندِك and عندَك on two cards are named as they would be on one; their
+gender is in the table's column, which `genderAmong` does not read.
