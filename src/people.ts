@@ -216,7 +216,8 @@ export const NAMED_BY: { slot: string; whose: string }[] = [
     until they have said which words are theirs. */
 export const saidBySelf = (v: { by?: Speaker }, self: Speaker | ""): boolean => !v.by || !self || v.by === self;
 
-/** Whether a row is switched off: kept, with its recordings and progress,
+/** Whether a row is switched off, its words cleared by the teacher (or
+    unticked, before 0.961): kept, with its recordings and progress,
     and neither asked nor lent. */
 export const isPersonOff = (card: Held): boolean => {
   if (!isPeopleCard(card)) return false;
