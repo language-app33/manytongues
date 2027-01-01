@@ -12,7 +12,7 @@ import {
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
 import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
-import { noteContentReport } from "../alerts.js";
+import { noteContentReport, noteSignup } from "../alerts.js";
 import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -2972,6 +2972,7 @@ async function handle(req) {
       }
       await countOne(store, "accounts");
       await countOne(store, "spaces");
+      void noteSignup(dataRoot, "space");
       /* The account is made whether or not the email goes: it can be sent
          again from inside. */
       const sent = await sendCode(store, email, `own:${handle}`, place);
@@ -3018,6 +3019,7 @@ async function handle(req) {
       await writeJson(store, K.keyOf(sha(key)), handle);
       await updateJson(store, K.index("users"), (/** @type {any} */ cur) => (cur || []).concat([handle]));
       await countOne(store, "accounts");
+      void noteSignup(dataRoot, "code");
       /* A course code puts them on the course, as the code says. */
       if (target && target.kind === "course") {
         const as = target.asTeacher ? "teachers" : "students";

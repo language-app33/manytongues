@@ -13693,3 +13693,15 @@ Railway's default is no time at all between asking a deployment to stop and
 killing it. So the mark names its deployment, and only the same one starting
 twice is a crash. What is given up: a version that crashes and is replaced
 before the host restarts it is not told.
+
+## The owner's emails carry numbers, not names (0.947)
+
+The owner asked for an email when somebody signs up. It says how many and by
+which way, and sends them to Super admin for who. The privacy page names what
+goes through Brevo, and some students are 13; a name in an alert would add
+them to it, and would carry whatever a stranger typed as theirs.
+
+One email an hour, because the free plan's 300 a day also carry sign-in
+codes, and a busy day of sign-ups must not stop people signing in. Running
+low is judged from inside the app, so a shortage that stops it at once is
+told only as a crash.

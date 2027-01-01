@@ -24,6 +24,7 @@ import { hand, placeOf } from "./limits.js";
 import { asksForApp } from "../src/front-door.ts";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
+import { startWatching } from "./resources.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST_DIR || path.join(here, "..", "dist");
@@ -476,6 +477,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error("nightly copy could not be scheduled; serving anyway:", err);
     }
     startReminders();
+    startWatching(dataRoot);
     /* After the site answers, never before it (0.931): it looks at people's
        material, and what grows with the site must not hold up its start. */
     retireOnStart();

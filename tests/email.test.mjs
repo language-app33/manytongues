@@ -180,8 +180,9 @@ test("a student adds an email, nobody else sees it, and it goes with the account
 });
 
 test("a content report reaches the App admin, with somewhere to answer", async () => {
-  process.env.ALERT_TO = "owner@example.com";
   const s = (await open("Nour", "nour@example.com")).json;
+  /* After the space is opened, which is told of as well (0.947). */
+  process.env.ALERT_TO = "owner@example.com";
   const say = () => call("send-feedback", s.key, { kind: "content", note: "This picture is mine." });
   await say();
   assert.deepEqual(post.slice(1).map((m) => m.to), ["owner@example.com"]);
@@ -210,6 +211,28 @@ test("people are counted by the day, and only the App admin reads it", async () 
   const now = await today();
   assert.deepEqual([now.accounts - before.accounts, now.spaces - before.spaces, (now.practised || 0) - (before.practised || 0)], [1, 1, 1]);
   assert.equal((await call("admin-counts", s.key)).status, 403);
+});
+
+test("the owner is told when a teacher opens a space and when somebody joins (0.947)", async () => {
+  await rm(path.join(dir, ".signups-told"), { force: true });
+  process.env.ALERT_TO = "owner@example.com";
+  try {
+    await open("Newcomer", "newcomer@example.com");
+    for (let i = 0; i < 50 && !post.some((m) => m.to === "owner@example.com"); i++) await new Promise((r) => setTimeout(r, 20));
+    const told = post.filter((m) => m.to === "owner@example.com");
+    assert.equal(told.length, 1);
+    assert.ok(!/newcomer/i.test(told[0].subject + told[0].text), "who it was got into the email");
+    await call("signup", "", { displayName: "Joiner", code });
+    /* Within the hour, so it waits. */
+    let kept = "";
+    for (let i = 0; i < 50 && !/"code":1/.test(kept); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      kept = await readFile(path.join(dir, ".signups-told"), "utf8");
+    }
+    assert.match(kept, /"code":1/);
+  } finally {
+    delete process.env.ALERT_TO;
+  }
 });
 
 test("twenty new spaces a day, and an address already taken gets another", async () => {

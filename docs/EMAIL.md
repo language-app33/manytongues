@@ -1,7 +1,8 @@
 # Switching email on
 
 The app can send email through Brevo: six-digit sign-in codes, and a
-message to you when something is failing. It does nothing until it is set
+message to you when something is failing or running low, or when somebody
+signs up. It does nothing until it is set
 up. The steps below are done once. Menu names are Brevo's, as of December
 2026.
 
@@ -30,7 +31,7 @@ up. The steps below are done once. Menu names are Brevo's, as of December
    |---|---|
    | `BREVO_API_KEY` | the key |
    | `MAIL_FROM` | `ManyTongues <hello@mail.manytongues.co>` |
-   | `ALERT_TO` | the address that should hear when something is failing |
+   | `ALERT_TO` | the address that should hear when something is failing or running low, and when people sign up |
 
 7. **Check it.** The sign-in page now asks for an email first. In You →
    Settings, add your own email and type the code you get. If none comes,
