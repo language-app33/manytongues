@@ -8,6 +8,20 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.954 — 1 January 2027
+
+**Every space can store 50 MB, and shows how full it is.**
+
+- **50 MB is now the limit of every space**, new or existing, unless another
+  was chosen for it. Before, only spaces teachers opened for themselves had
+  one. Nothing is deleted in a space already holding more, but no picture,
+  recording or song can be added there until its limit is raised.
+- **Admin → People shows the storage used above the list of people**, to App
+  admins as well. It was below the list, and only for space admins.
+- **Super admin → Spaces → a space → Storage limit** says how much is used
+  next to the choice of limit: none, 50 MB, 200 MB, 500 MB or 2 GB. A space
+  set to none still shows what it uses.
+
 ## 0.951 — 1 January 2027
 
 **An email within two minutes when the live app is down**, and another when

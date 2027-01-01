@@ -1288,6 +1288,9 @@ export function sizeWords(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+/* A round limit as people say it: "50 MB", not "50.0 MB". */
+const limitWords = (bytes: number) => sizeWords(bytes).replace(/\.0+ /, " ");
+
 /* How much one part adds to a file, from the manifest's bytes per kind. */
 export function partBytes(manifest: any, part: { kinds: string[] }) {
   const b = (manifest && manifest.bytes) || {};
@@ -3684,6 +3687,11 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
                     action: () => API.newInvite(),
                   })} /></BeforeInviting>
                 </Section>
+              ) : null}
+              {/* Above the list, which can be long (0.954): below it, and
+                  only for space admins, it wasn't found. */}
+              {data && data.invite ? (
+                <Section head title="Storage"><SpaceStorage key={data.invite.id} org={data.invite.id} /></Section>
               ) : null}
               <Section head title="This space's people">
               {makingUser && (
@@ -15604,16 +15612,17 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
       </Section>
       {org.first ? <Help>One of the first 100 teachers, so this space stays free forever.</Help> : null}
       <Section title="Storage limit" lede="For its pictures, recordings and songs. When it is reached, nothing is deleted, but no more can be added.">
+        <div className="at-mb3"><SpaceStorage key={`${org.id} ${org.limit}`} org={org.id} /></div>
         <RadioGroup
           name={`space-limit-${org.id}`}
           label="Storage limit"
           quiet
           value={String(Math.round((org.limit || 0) / (1024 * 1024)))}
           options={[...new Set([0, 50, 200, 500, 2048, Math.round((org.limit || 0) / (1024 * 1024))])]
-            .map((mb) => ({ value: String(mb), label: mb ? sizeWords(mb * 1024 * 1024) : "None" }))}
+            .map((mb) => ({ value: String(mb), label: mb ? limitWords(mb * 1024 * 1024) : "None" }))}
           onChange={(v) => {
             if (busy || Number(v) === Math.round((org.limit || 0) / (1024 * 1024))) return;
-            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${sizeWords(Number(v) * 1024 * 1024)}` : "No limit");
+            void run(() => API.updateOrg(org.id, { limitMb: Number(v) }), Number(v) ? `Limit set to ${limitWords(Number(v) * 1024 * 1024)}` : "No limit");
           }}
         />
       </Section>
@@ -15835,23 +15844,24 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
 
 
 /*
- * How full a space is (0.932): only where it has a limit.
+ * How full a space is (0.932), and what takes the room.
  */
 function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   const { limit, used, by } = storage;
-  if (!limit) return null;
-  const part = Math.min(1, used / limit);
+  const part = limit ? Math.min(1, used / limit) : 0;
   const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
   return (
     <>
-      <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
-        <i style={{ width: `${part * 100}%` }} />
-      </div>
-      <p className="at-readvalue">{sizeWords(used)} of {sizeWords(limit)} used</p>
+      {limit ? (
+        <div className="at-progress" role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}>
+          <i style={{ width: `${part * 100}%` }} />
+        </div>
+      ) : null}
+      <p className="at-readvalue">{limit ? `${sizeWords(used)} of ${limitWords(limit)} used` : `${sizeWords(used)} used, no limit`}</p>
       <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
       {part >= 0.8 ? (
         <div className="at-mt3"><Notice kind="warn">
-          {part >= 1 ? "Your space is full." : "Your space is nearly full."} When it is, everything in it goes on working, but
+          {part >= 1 ? "This space is full." : "This space is nearly full."} When it is, everything in it goes on working, but
           no picture, recording or song can be added. Taking some off cards makes room.
         </Notice></div>
       ) : null}
@@ -15859,54 +15869,59 @@ function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   );
 }
 
+/* The same, asked for and read: for the space being worked in, or for any
+   other by its id, which the App admin may (0.954). */
+function SpaceStorage({ org }: { org?: string }) {
+  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    API.spaceStorage(org).then((r) => live && setStorage(r.storage), () => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [org]);
+  if (failed) return <Help>Couldn't check how much is used.</Help>;
+  return storage ? <StorageMeter storage={storage} /> : <Help>Checking how much is used…</Help>;
+}
+
 /*
- * A space as whoever runs it can see to it themselves (0.932): how full it
- * is, and deleting it. The App admin has both on the space's own screen.
+ * Deleting a space, for whoever runs it (0.932). The App admin does it on
+ * the space's own screen.
  */
 function OwnSpace({ invite, ask, onDeleted }: {
   invite: { id: string; name: string };
   ask: (p: Pending) => void;
   onDeleted: () => void | Promise<void>;
 }) {
-  const [storage, setStorage] = useState<API.SpaceStorage | null>(null);
-  useEffect(() => {
-    let live = true;
-    API.spaceStorage().then((r) => live && setStorage(r.storage), () => {});
-    return () => {
-      live = false;
-    };
-  }, []);
   return (
-    <>
-      {storage && storage.limit ? <Section head title="Storage"><StorageMeter storage={storage} /></Section> : null}
-      <Section head title="Delete this space">
-        <Help>To keep your cards first, select them under Material and choose Export.</Help>
-        <div className="at-row at-mt3"><Button
-          variant="danger"
-          onClick={() => ask({
-            title: `Delete ${invite.name} for good?`,
-            confirmLabel: "Delete the space",
-            confirmWord: invite.name,
-            closeAfter: true,
-            body: (
-              <>
-                <p>
-                  Every course, module and card in it is deleted, and so is every account that is only in this space,
-                  yours included, with its practice history.
-                </p>
-                <p>This can't be undone.</p>
-              </>
-            ),
-            action: async () => {
-              await API.deleteOrg(invite.id, invite.name);
-              await onDeleted();
-            },
-          })}
-        >
-          Delete this space
-        </Button></div>
-      </Section>
-    </>
+    <Section head title="Delete this space">
+      <Help>To keep your cards first, select them under Material and choose Export.</Help>
+      <div className="at-row at-mt3"><Button
+        variant="danger"
+        onClick={() => ask({
+          title: `Delete ${invite.name} for good?`,
+          confirmLabel: "Delete the space",
+          confirmWord: invite.name,
+          closeAfter: true,
+          body: (
+            <>
+              <p>
+                Every course, module and card in it is deleted, and so is every account that is only in this space,
+                yours included, with its practice history.
+              </p>
+              <p>This can't be undone.</p>
+            </>
+          ),
+          action: async () => {
+            await API.deleteOrg(invite.id, invite.name);
+            await onDeleted();
+          },
+        })}
+      >
+        Delete this space
+      </Button></div>
+    </Section>
   );
 }
 
