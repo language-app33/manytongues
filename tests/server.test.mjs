@@ -497,6 +497,28 @@ test("a sentence's blanks come back saying which blank each agrees with", async 
   assert.equal("agrees" in lead(open.json.card), false, "no empty map on a sentence that links nothing");
 });
 
+test("a noun keeps its English for more than one, and a line whose name is in it", async () => {
+  const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Lan" } });
+  const key = made.json.key;
+  const save = (/** @type {any} */ card) => api("/api/courses?action=save-card", { method: "POST", key, body: { card, decks: [] } });
+  const noun = await save({ ...carded({ ar: "mèo", en: "cat", lat: "", classifier: "con", enMany: " cats " }, [], { category: "noun" }), lang: "vi" });
+  assert.equal(noun.status, 200, noun.text);
+  assert.equal(lead(noun.json.card).enMany, "cats");
+  const none = await save({ ...carded({ ar: "sách", en: "book", lat: "", enMany: " " }, [], { category: "noun" }), lang: "vi" });
+  assert.equal("enMany" in lead(none.json.card), false);
+  const name = await save({ ...carded({ ar: "Lan", en: "Lan", lat: "", bearer: "woman" }, [], { category: "person" }), lang: "vi" });
+  assert.equal(lead(name.json.card).bearer, "woman");
+  const talk = await save({
+    lang: "vi", kind: "dialog", name: "Hello", people: [{ name: "A" }, { name: "B" }],
+    lines: [
+      { who: 0, ar: "{{person-i}} tên là {{person}}", en: "My name is {{person}}", lat: "", agrees: { person: "person-i" } },
+      { who: 1, ar: "Chào", en: "Hello", lat: "" },
+    ],
+  });
+  assert.equal(talk.status, 200, talk.text);
+  assert.deepEqual(talk.json.card.lines.map((/** @type {any} */ l) => l.agrees), [{ person: "person-i" }, undefined]);
+});
+
 test("a verb keeps the examples of its other tenses, and only loses them when told to", async () => {
   const made = await api("/api/courses?action=signup", { method: "POST", body: { displayName: "Rami" } });
   const key = made.json.key;

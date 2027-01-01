@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.964 — 1 January 2027
+## 0.966 — 1 January 2027
 
 **Forms of one card no longer stand as separate words.**
 
@@ -28,6 +28,47 @@ and moves once per batch of work you would notice, not once per commit.
 Trade-off: with few cards, a grid can have four pairs instead of five. With
 very few, two forms of one card can still be offered, rather than fewer
 answers. Catch up still asks every form that is due, as before.
+
+## 0.965 — 1 January 2027
+
+**Vietnamese sentences with blanks: names that fit, "con mèo", and "2 cats".**
+
+- **A name can fit the word for "I".** A name's card asks who has this name:
+  a man, a woman, or either. A sentence with a name and "I", "you", "he" or
+  "she" in it asks whose name it is, under Blanks; a conversation asks it on
+  the line. Say it is the speaker's, and "Anh tên là Lan" is never made. Say
+  it is someone else's, and "Anh thích Lan" still is. Until you answer, any
+  name is used, as before.
+- **A noun with its classifier.** When you add a noun blank to a Vietnamese
+  sentence, you choose "mèo", the word alone, or "con mèo", with its
+  classifier, for "2 con mèo" and "con mèo này". A noun with no classifier on
+  its card stays out of the second kind.
+- **English for more than one.** A noun's card has a box for it, under the
+  classifier: "cats". Sentences use it after a number above one.
+
+Trade-off: a noun with that box empty is no longer used after a number above
+one, so sentences that said "2 cat" are gone until you fill it in.
+
+To check by hand: the new questions on a real phone.
+
+## 0.964 — 1 January 2027
+
+**In the Vietnamese People word set, each word is recorded on its own.**
+
+- **Record is under each word of a pair**, *em* and *anh*, where there was one
+  button for both.
+- **A word is recorded once for every pair that has it**, in any group.
+  Recording *em* again or removing its recording does the same everywhere.
+- **Students hear the two words one after the other**, as before, once the
+  pair is answered, and can now tap either word to hear it alone.
+- **Pairs already recorded keep playing** until both their words have a
+  recording of their own. The screen says so under such a pair.
+- In Recordings, and through a link sent to somebody to record, each of these
+  words is asked for once. A pair recorded before counts as missing there
+  until its words are recorded.
+
+To check by hand: recording two words on a real phone, and how the pause
+between them sounds.
 
 ## 0.963 — 1 January 2027
 

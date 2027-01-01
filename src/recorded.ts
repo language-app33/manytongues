@@ -7,6 +7,7 @@ import type { NumberSystem, TimeSystem } from "./numbers/types.ts";
 import { pickedFrom } from "./dialogs.ts";
 import { formsOf } from "./cards.ts";
 import { ownAnswers } from "./record-on.ts";
+import { PAIR_SIDES, isPairCard, wordClipsOf, wordKey, wordsOfPair } from "./people.ts";
 import type { SlotAt } from "./record-on.ts";
 import { isAsked } from "./scheduler.ts";
 import { hasSlots } from "./variables.ts";
@@ -39,7 +40,9 @@ export function recordedIn(cards: CardLike[], lang: string, v: LangVoices): Reco
     for (const part of partsOf(card)) {
       /* An answer's own first: it says which of two spellings is heard. */
       const answers = (Array.isArray(part.answers) ? (part.answers as Part[]) : []).filter(Boolean);
-      for (const x of [...answers, part]) {
+      /* And each word of a pair, which is what its recording says. */
+      const pair = isPairCard(card as any) ? PAIR_SIDES.map((s) => ({ ...wordClipsOf(part)[s], ar: wordsOfPair(String(part.ar || ""))[s] })) : [];
+      for (const x of [...answers, ...pair, part] as Part[]) {
         for (const [list, slow] of [[x.clips, false], [x.slowClips, true]] as const) {
           for (const hash of list || []) {
             if (out.has(hash)) continue;
@@ -93,6 +96,9 @@ export interface Slot extends SlotAt {
   /** Its recordings, both speeds, the ordinary ones first. */
   clips: string[];
   voices: Record<string, string>;
+  /** The same on every slot that is one word, recorded once for them all:
+      the *em* of each pair that has it. */
+  shared?: string;
 }
 
 /**
@@ -100,6 +106,9 @@ export interface Slot extends SlotAt {
  * answer of them, and a conversation's lines. Not a sentence with a blank in
  * it, which has no one voice; not a form that is never asked; and not a line
  * that is another card's sentence, which is recorded there.
+ *
+ * A pair of people is its two words (0.964). Each pair says both, so a list
+ * of several cards' slots goes through `eachOnce`.
  */
 export function slotsOfCard(card: CardLike): Slot[] {
   const cardId = String(card.id || "");
@@ -107,6 +116,17 @@ export function slotsOfCard(card: CardLike): Slot[] {
   const add = (part: "forms" | "lines", at: number, held: any) => {
     if (!held || !String(held.ar || "").trim() || hasSlots(held)) return;
     const voices = held.voices || {};
+    if (isPairCard(card as any)) {
+      for (const word of PAIR_SIDES) {
+        const ar = wordsOfPair(String(held.ar))[word];
+        const sound = wordClipsOf(held)[word];
+        if (ar) out.push({
+          key: `${cardId}/${part}/${at}/${word}`, cardId, part, at, word, voices, clips: [...new Set([...sound.clips, ...sound.slowClips])],
+          ar, en: String(held.en || ""), lat: "", shared: `${card.lang || ""}:${wordKey(ar)}`,
+        });
+      }
+      return;
+    }
     const said = (x: any): string[] => [...new Set([...(x.clips || []), ...(x.slowClips || [])])] as string[];
     const answers = ownAnswers(held);
     /* A card written before answers had recordings of their own keeps them
@@ -130,6 +150,12 @@ export function slotsOfCard(card: CardLike): Slot[] {
   if (lines.length) lines.forEach((l, i) => { if (l && !pickedFrom(l)) add("lines", i, l); });
   else formsOf(card as any).forEach((f: any, i: number) => { if (isAsked(f)) add("forms", i, f); });
   return out;
+}
+
+/** A list of slots with a word that several cards share in it once. */
+export function eachOnce<T extends Slot>(slots: T[]): T[] {
+  const seen = new Set<string>();
+  return slots.filter((s) => !s.shared || (!seen.has(s.shared) && !!seen.add(s.shared)));
 }
 
 /** Whether it is missing: from everybody, or from one voice. */

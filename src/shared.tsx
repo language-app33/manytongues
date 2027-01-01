@@ -16,14 +16,13 @@ import { createPortal, flushSync } from "react-dom";
 import * as API from "./courses-api.ts";
 import { answerFields, askLabel, cap, categoryLabel, dimValues, holdsKind, kindOf, LANGUAGES, DEFAULT_LANGUAGE, scriptVars, verbOf } from "./languages.ts";
 import { holesOf, isDialog, isText, isTwoSided, linesOf, namedPart, sideOf } from "./dialogs.ts";
-import { peopleSlotLabel } from "./people.ts";
-import { asMeaning, cardRef, fillNames, fillsOf, isSentence, mergeMet, saidToPerson, slotsOf, splitSlots } from "./variables.ts";
+import { asMeaning, blankName, cardRef, fillNames, fillsOf, isSentence, mergeMet, saidToPerson, slotsOf, splitSlots } from "./variables.ts";
 import { reviewOf } from "./review.ts";
 import type { Reader, TableGroup } from "./card-facts.ts";
 import { askLine, A_SENTENCE, blanksOn, cellTitle, CLIP_KINDS, combosOf, dimsSaid, dimText, EXAMPLES_CEILING,
-  examplesOf, fillersOn, IN_NO_MODULE, isTableCell, lexicalKeys, lexicalLabel, NO_PART, NOT_DRILLED,
+  examplesOf, fillersOn, IN_NO_MODULE, linkSaid, isTableCell, lexicalKeys, lexicalLabel, NO_PART, NOT_DRILLED,
   rowsLine, tablesOn, tableTitle, unnamedOn } from "./card-facts.ts";
-import { colOf, foldJoined, NO_PARTNER, personAt, personsFor, personsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
+import { colOf, foldJoined, personAt, personsFor, personsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 import { isOffline, watchNet } from "./net.ts";
 import { BACK, LEVEL_OVER, LEVEL_TAB } from "./back-swipe.ts";
 import { dismissReach, holdReach, isUnreachable, reachState, releaseReach, retryReach, showReach, watchReach } from "./reach.ts";
@@ -44,6 +43,7 @@ import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
 import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 import { cleanMarks, clock, songOf } from "./song.ts";
+import { pairSeq, wordClipsIn } from "./people.ts";
 import type { Song } from "./song.ts";
 import { evenBlob } from "./even-loudness.ts";
 import type { HeardAccents } from "./speakers.ts";
@@ -1546,7 +1546,7 @@ function Written({ text }: { text?: string | null }) {
       {runs.map((run, i) =>
         run.slot ? (
           <span className="at-slot" key={i}>
-            {peopleSlotLabel(run.slot) || run.slot}
+            {blankName(run.slot)}
           </span>
         ) : (
           <React.Fragment key={i}>{run.text}</React.Fragment>
@@ -1846,7 +1846,7 @@ export function voicedClips(form?: { clips?: string[]; slowClips?: string[]; voi
 
 /* Whether a form has any recording at all, whichever speed it is at. */
 export const formHasAudio = (form?: { clips?: string[]; slowClips?: string[] }) =>
-  CLIP_KINDS.some((k) => ((form && form[k.key]) || []).length > 0);
+  CLIP_KINDS.some((k) => ((form && form[k.key]) || []).length > 0) || !!pairSeq(form);
 
 /* Every recording a whole card refers to, its other forms included — for
    the places that care about the bytes rather than about the card: a backup
@@ -1857,7 +1857,7 @@ export function clipHashes(card: {
   subs?: { clips?: string[], slowClips?: string[] }[];
   song?: unknown;
 }) {
-  const on = (form: { clips?: string[]; slowClips?: string[] }) => CLIP_KINDS.flatMap((k) => form[k.key] || []);
+  const on = (form: { clips?: string[]; slowClips?: string[] }) => CLIP_KINDS.flatMap((k) => form[k.key] || []).concat(wordClipsIn(form));
   /* And a text's song, which a backup holds as it holds a recording (0.843).
      Both callers check a backup; neither downloads anything. */
   const song = songOf(card);
@@ -4264,7 +4264,8 @@ function ReadReference({ form, lang }: {
   }
   const dims = dimsSaid(form, lang).filter((dim) => !dim.perCard && !already.has(dim.field));
   const lex = lexicalKeys().filter((key) => String(form[key] || "").trim() && !already.has(key));
-  if (!dims.length && !lex.length) return null;
+  const many = String(form.enMany || "").trim();
+  if (!dims.length && !lex.length && !many) return null;
   return (
     <>
       <p className="at-eyebrow at-mt4">Reference</p>
@@ -4279,6 +4280,7 @@ function ReadReference({ form, lang }: {
           {String(form[key]).trim()}
         </ReadRow>
       ))}
+      {many ? <ReadRow label="English for more than one">{many}</ReadRow> : null}
     </>
   );
 }
@@ -4442,10 +4444,10 @@ function ReadBlanks({ card, lang, cards }: {
         /* And which blank it agrees with, where the teacher linked it. */
         const link = slotLinks(lead)[slot] || "";
         return (
-          <ReadRow key={slot} label={<span className="at-slot">{peopleSlotLabel(slot) || slot}</span>}>
+          <ReadRow key={slot} label={<span className="at-slot">{blankName(slot)}</span>}>
             <>
             {only ? <p className="at-hint">{`${slot} · ${only}`}</p> : null}
-            {link ? <p className="at-hint">{`${slot} · ${link === NO_PARTNER ? "nothing" : link}`}</p> : null}
+            {link ? <p className="at-hint">{`${blankName(slot)} · ${linkSaid(slot, link)}`}</p> : null}
             {!fillers ? null : words.length ? (
               <ul className="at-filllist">
                 {words.slice(0, FILLS_SHOWN).map((value, i) => (
@@ -6627,7 +6629,7 @@ export const isLostRecording = (hash: string) => LOST_RECORDINGS.has(hash);
 export function recordingsOfCard(card: any): string[] {
   const of = (x: any) => [...((x && x.clips) || []), ...((x && x.slowClips) || [])];
   return [
-    ...formsOf(card).flatMap((f: any) => [...of(f), ...(Array.isArray(f.answers) ? f.answers.flatMap(of) : [])]),
+    ...formsOf(card).flatMap((f: any) => [...of(f), ...wordClipsIn(f), ...(Array.isArray(f.answers) ? f.answers.flatMap(of) : [])]),
     ...((card && card.lines) || []).flatMap(of),
   ].filter((h) => typeof h === "string");
 }
@@ -6875,6 +6877,7 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
     ar: f.ar || "",
     lat: f.lat || "",
     en: f.en || "",
+    ...(f.enMany ? { enMany: String(f.enMany) } : null),
     ...dimValues(f),
     /*
      * Where it sits, if it sits in a table.
@@ -6924,7 +6927,13 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        language the app happens to be set to, which for somebody studying
        two is right half the time. */
     lang: card.lang,
-    recs: recsOf(f),
+    /* A pair of people says its two words one after the other, once both
+       are recorded (0.964): `recSeq` is the order, and the takes are all
+       named in `recs`, which is what a device fetches and keeps. */
+    ...(() => {
+      const seq = pairSeq(f);
+      return seq ? { recs: recsOf({ clips: [...new Set(seq.flat())] }), recSeq: seq } : { recs: recsOf(f) };
+    })(),
     /* Who is speaking on each recording, where the teacher said (0.629). */
     ...(f.voices && typeof f.voices === "object" ? { voices: { ...f.voices } } : null),
     /* Its pictures, by hash — carried so that an exercise can show them.
@@ -6987,6 +6996,8 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        cast.ts. Absent on a turn that says nothing, which is most. */
     ...(ln.roles ? { roles: ln.roles } : null),
     ...(ln.tenses ? { tenses: ln.tenses } : null),
+    /* And whose name a name in it is (0.965). */
+    ...(ln.agrees ? { agrees: ln.agrees } : null),
     /* And, on a turn picked from a sentence card, which one and the review
        that sentence carries — the review this turn answers to, handed
        over by the server because the sentence need not be on the device. */

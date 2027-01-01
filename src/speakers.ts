@@ -19,6 +19,7 @@
  * Pure, and read by the server too, which works out for a learner's device
  * which accent each of its recordings is in: see `heardAccents`.
  */
+import { wordClipsIn } from "./people.ts";
 
 export interface Accent { id: string; name: string }
 export interface Speaker { name: string; accent?: string; was?: string[] }
@@ -160,12 +161,13 @@ export function changed(all: SpaceVoices, lang: string, c: VoiceChange, newId: s
 export type HeardAccents = Record<string, { id: string; name: string; clips: string[] }[]>;
 export const CLIP_KEY = 16;
 
-type Voiced = { clips?: string[]; slowClips?: string[]; voices?: Record<string, string>; answers?: unknown };
+type Voiced = { clips?: string[]; slowClips?: string[]; wordClips?: unknown; voices?: Record<string, string>; answers?: unknown };
 
-/** Every recording a form or a line holds, its answers' included. */
+/** Every recording a form or a line holds, its answers' and the two words'
+    of a pair included. */
 export function clipsIn(part: Voiced): string[] {
   const answers = Array.isArray(part.answers) ? (part.answers as Voiced[]) : [];
-  return [...new Set([part, ...answers].flatMap((x) => (isObj(x) ? [...((x as Voiced).clips || []), ...((x as Voiced).slowClips || [])] : [])))];
+  return [...new Set([part, ...answers].flatMap((x) => (isObj(x) ? [...((x as Voiced).clips || []), ...((x as Voiced).slowClips || [])] : [])).concat(wordClipsIn(part)))];
 }
 
 /** Adds one form's, line's or system's recordings to what a learner hears.

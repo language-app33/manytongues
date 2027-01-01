@@ -73,6 +73,7 @@ import { rowCells, tenseExamplesOf } from "./tense-examples.ts";
 import { isAsked } from "./scheduler.ts";
 import { hasSlots, isSentence } from "./variables.ts";
 import { ownSlot } from "./verbs.ts";
+import { pairSeq } from "./people.ts";
 import { cardSentences, holedParts, lineGate, passes, reviewOf, stateFrom, toReview } from "./review.ts";
 import type { PartSentences } from "./review.ts";
 import { longSentenceOf, wordCount } from "./sentence-words.ts";
@@ -367,7 +368,7 @@ const heard = (unit: Held) => {
   const answers = answersOf(unit, answerFields());
   return answers.length > 1
     ? answers.every((a) => (a.clips || []).length > 0 || (a.slowClips || []).length > 0)
-    : recorded(unit);
+    : recorded(unit) || !!pairSeq(unit);
 };
 const spelt = (unit: Held) => {
   const answers = answersOf(unit, answerFields());

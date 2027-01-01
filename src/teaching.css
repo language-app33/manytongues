@@ -1158,10 +1158,12 @@ fieldset.at-cardlock:disabled .at-answerpair.headed > .at-answerabout.inline {
 .at-checklist { margin:0 0 12px; padding-left:20px; line-height:1.45; }
 .at-checklist li { margin-bottom:4px; }
 /* A group of the people: a tick to a pair, and its words in their boxes
-   under it, both words of a pair and its recording on one line. */
+   under it, the two of a pair side by side, each over its own recording. */
 .at-peoplerow + .at-peoplerow { margin-top: var(--s4); }
 .at-peopleedit { display:grid; grid-template-columns:minmax(0,1fr) auto; gap: var(--s2); align-items:end; padding-top: var(--s2); }
-.at-peopleedit[data-pair] { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+.at-peopleedit[data-pair] { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.at-peoplerec { width:100%; margin-top: var(--s2); }
+.at-peopleboth { grid-column:1 / -1; }
 .at-peopleedit input, .at-peopleedit textarea { min-width:0; max-width:100%; }
 
 /* A course's exercises (0.627): the four rows saying what each does, then

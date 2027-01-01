@@ -37,7 +37,7 @@ import { ALT_SEP, GENERAL, SHOWN_SEP, isGeneral, splitAlternatives } from "./ans
 import { formsOf, leadOf } from "./cards.ts";
 import { mixed, spansThrough } from "./numbers/spans.ts";
 import { grouped } from "./numbers/range.ts";
-import { isPeopleCard, isPeopleSlot, peopleSlotsOf } from "./people.ts";
+import { isPeopleCard, isPeopleSlot, peopleSlotLabel, peopleSlotsOf } from "./people.ts";
 import type { Speaker } from "./people.ts";
 
 /*
@@ -188,8 +188,31 @@ export const readsWithBe = (kind: string): boolean =>
  */
 export const ADJECTIVE_SLOT = "adjective";
 export const ADJECTIVE_IS_SLOT = "adjective-is";
+/*
+ * And a noun with its classifier (0.965), where the language has them:
+ * *con mèo* in "2 con mèo" and "con mèo này", *mèo* in "tôi thích mèo".
+ * An affix on any name a noun answers to, as the readings above are, and
+ * it changes the script rather than the English. Filled only by nouns
+ * whose card says the classifier.
+ */
+export const CLASSIFIER_READING = "-classifier";
+export const NOUN_CLASSIFIER_SLOT = `${NOUN_SLOT}${CLASSIFIER_READING}`;
+/** The name such a blank is a reading of: "noun" for `noun-classifier`. */
+export const classifierBase = (slot: string): string =>
+  slot.length > CLASSIFIER_READING.length && slot.endsWith(CLASSIFIER_READING) ? slot.slice(0, -CLASSIFIER_READING.length) : "";
+
+/** What a blank is called where somebody reads it: "I", "noun + classifier". */
+export const blankName = (slot: string): string =>
+  peopleSlotLabel(slot) || (classifierBase(slot) ? `${classifierBase(slot)} + classifier` : slot);
+
+/** Whether this noun stands in this blank with its classifier. */
+export const asksClassifier = (card: WithSlots | null | undefined, slot: string): boolean => {
+  const base = classifierBase(slot);
+  return !!base && !fillNames(card).includes(slot) && cardRef(card) !== slot && fillsOf(card).includes(base);
+};
+
 /** Every blank name that reads a kind of word some other way. */
-export const RESERVED_READINGS = [...READING_SLOTS, ...DEMONSTRATIVE_READING_SLOTS, ...NOUN_READING_SLOTS, ADJECTIVE_IS_SLOT];
+export const RESERVED_READINGS = [NOUN_CLASSIFIER_SLOT, ...READING_SLOTS, ...DEMONSTRATIVE_READING_SLOTS, ...NOUN_READING_SLOTS, ADJECTIVE_IS_SLOT];
 
 /**
  * The two readings of a pronoun's English, worked out from the English.
@@ -446,6 +469,14 @@ export function fillsOf(card: WithSlots | null | undefined, kind = ""): string[]
   for (const name of [...out]) {
     for (const slot of readingNames(said, name)) if (!out.includes(slot)) out.push(slot);
   }
+  /* And a noun whose classifier is written, the blanks that ask for it
+     with one — under every name of its own, and never under `{{word}}`. */
+  if (said === NOUN_SLOT && (formsOf(card) as WithSlots[]).some((f) => text(f, "classifier").trim())) {
+    for (const name of [said, own, ...fillNames(card)]) {
+      const slot = name ? `${name}${CLASSIFIER_READING}` : "";
+      if (slot && !out.includes(slot)) out.push(slot);
+    }
+  }
   return out;
 }
 
@@ -540,8 +571,8 @@ export const slotName = (raw: unknown): string => {
     .replace(/[^a-z0-9_-]/g, "");
   /* A reading of a name may run past the limit by its affix: an ID of the
      full length, read as `{{…-is}}`, is still that ID. See readingNames. */
-  const read = readingBase(name);
-  return read && read.base.length <= 24 ? name : name.slice(0, 24);
+  const base = (readingBase(name) || { base: classifierBase(name) }).base;
+  return base && base.length <= 24 ? name : name.slice(0, 24);
 };
 
 /**
@@ -602,6 +633,10 @@ export function refClash(
      `tired-is` beside the ID `tired` — is that name read another way, not
      a name of its own. A name no such card would read, `name-is`, is
      free. See readingNames. */
+  if (classifierBase(want)) {
+    const held = (pool || []).find((c) => String((c && c.id) || "") !== self && asksClassifier(c, want) && fillsOf(c).includes(want));
+    if (held) return { kind: "group", card: held };
+  }
   if (!readingBase(want)) return null;
   for (const card of pool || []) {
     if (String((card && card.id) || "") === self) continue;
@@ -635,12 +670,22 @@ export function renamedIn<T extends WithSlots>(card: T, from: string, to: string
     for (const field of FILLED_FIELDS) {
       const written = text(form, field);
       if (!written) continue;
-      const after = renameSlot(written, was, now);
+      /* And where the name is asked for with its classifier. */
+      const after = renameSlot(renameSlot(written, was, now), `${was}${CLASSIFIER_READING}`, `${now}${CLASSIFIER_READING}`);
       if (after === written) continue;
       next = next || { ...form };
       next[field] = after;
     }
-    if (next) moved = true;
+    if (next) {
+      moved = true;
+      /* And which blank goes with which, on either end of the link. */
+      const links = form.agrees;
+      if (links && typeof links === "object") {
+        next.agrees = Object.fromEntries(
+          Object.entries(links as Record<string, string>).map(([a, b]) => [a === was ? now : a, b === was ? now : b]),
+        );
+      }
+    }
     return next || form;
   };
   const out: Record<string, unknown> = { ...card };
@@ -1017,6 +1062,12 @@ export interface Value {
   /** Which of the two can say it, where only one can; and when it opens. */
   by?: Speaker;
   step?: number;
+  /** A name's, or the person's a word for *I*, *you*, *he* or *she* is
+      about, where the card says (0.965). See unfitName in review.ts. */
+  sex?: Speaker;
+  /** A noun's English for more than one: "" where its card owes one and
+      has none, absent in a language whose plural is a form (0.965). */
+  enMany?: string;
   /** Keeps "(f)" in its English wherever it stands: a verb's own example
       sentence, which has no line under it to say it instead (0.851). */
   keepsNote?: boolean;

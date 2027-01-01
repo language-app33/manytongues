@@ -13365,6 +13365,17 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
+**But it is recorded a word at a time (0.964).** One recording for the pair
+only followed from its being one card, and the owner asked why. A learner
+hears which word is which, and *em* is said once rather than in every pair.
+Each card holds a copy of its two words' recordings (`wordClips`) instead of
+the word having a card of its own: a student with one group needs nothing
+from the others, and nothing new has to travel. What keeps the copies alike
+is the two places that write one, the People screen and `recordWord` on the
+server. The cost is that a word recorded in one group saves cards of others.
+A recording made of both words stays in `clips` and plays until both words
+have theirs; it cannot be cut in two.
+
 **The words came filled in until 0.929.** The reason was that who says what
 to whom is what a teacher would have to look up or argue about. The owner
 asked for empty boxes, since no other word set is filled in. The rows still
@@ -13911,7 +13922,7 @@ was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
 
-## Forms of one card are not put up as separate words (0.964)
+## Forms of one card are not put up as separate words (0.966)
 
 The owner noticed forms of one card presented as separate cards. A session
 already asks one form of a card, but what stood *around* the questions did
@@ -13965,3 +13976,30 @@ If the short name is wanted later: the `gh-pages` branch holds a page that
 sends every address on to the same one with www. It needs GitHub Pages
 switched on for that branch with the custom domain manytongues.co, and at
 GoDaddy the forwarding deleted and the four GitHub Pages A records on @.
+
+## A Vietnamese name, noun and number in a sentence (0.965)
+
+Vietnamese words don't change for gender or number, so nothing agrees, and
+three sentences still came out wrong: "Anh tên là Lan", "hai mèo", "two cat".
+The owner chose 1b, 2b and 3b of the page that set them out.
+
+- **The link is the teacher's to make, never guessed.** "Anh tên là Lan" and
+  "Anh thích Lan" have the same two blanks. So the name's blank is linked to
+  the person's (`agrees`, which already said which blank follows which), and
+  `NO_PARTNER` is somebody else's. Unanswered is as before, so no sentence a
+  teacher had approved went away. Both sides have to be known for a pair to be
+  refused (`unfitName`): "em" says nothing about who is speaking.
+- **Whose kind of name is an axis of its own** (`bearer`), not `gender`, which
+  Vietnamese doesn't declare and which would bring agreement with it. `hearer`
+  on a pair is the same fact about the one spoken to.
+- **The classifier is in the blank's name** (`{{noun-classifier}}`), as the
+  readings `-is` and `is-` are, because it is a choice about the sentence and
+  has to hold in both fields. It changes the script and not the English.
+- **English for more than one is on the card's word** (`enMany`), not a plural
+  form: a form would be asked, and the Vietnamese is the same word. It is read
+  where the English has a number above one just before the noun, past blanks
+  that describe it ("2 black cats"). A noun without it is left out there, by
+  the owner's choice, rather than made into "2 cat".
+- **`initialForms` copies a card's own word field by field.** A new field on a
+  form has to be added there or the editor drops it on the next save, which is
+  how `enMany` was lost the first time it was tried in the real app.

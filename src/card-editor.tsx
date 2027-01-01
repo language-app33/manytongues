@@ -32,6 +32,8 @@ import {
   categoryOf,
   answerDims,
   categoryLabel,
+  propertyLabel,
+  everyCardDim,
   cap,
   briefOf,
   cardDims,
@@ -58,9 +60,9 @@ import type { SceneKind } from "./dialogs.ts";
 import { COUPLE, castFill, castOf, castReport, filledScene, memberBase, memberLabel, newMember, recast, roleIn } from "./cast.ts";
 import { reviewPool, sentencesOf } from "./review.ts";
 import { GENERAL, UNCOUNTABLE, answerRows, answersOf, firstOfEach, isGeneral, meaningsOf, packAnswers, shownAlternatives } from "./answers.ts";
-import { isCoupleSlot, isPeopleSlot, peopleSlotLabel, peopleSlots } from "./people.ts";
-import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, cardRef, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
-import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
+import { isCoupleSlot, isPeopleSlot, NAMED_BY, peopleSlots } from "./people.ts";
+import { ADJECTIVE_IS_SLOT, asMeaning, ADJECTIVE_SLOT, blankName, cardRef, CLASSIFIER_READING, classifierBase, DEMONSTRATIVE_READING_SLOTS, DEMONSTRATIVE_SLOT, dropRail, fillNames, fillsOf, isLent, isSentence, MAX_FILLS, movedSlot, NOUN_CLASSIFIER_SLOT, NOUN_READING_SLOTS, NOUN_SLOT, nounNumberOf, PRONOUN_SLOT, readingBase, readingNames, READING_SLOTS, refClash, renameSlot, RESERVED_READINGS, slotName, slotsIn, slotsOf, slotTrouble, SPEAKER_COLUMNS, splitSlots, withoutSlot, withSlotAt, WORD_SLOT, wordsDir } from "./variables.ts";
+import { agreeingBlanks, combosOf, mainFormOnly, EXAMPLES_CEILING, examplesOf, fillersFor, namedBlanks, rowsLine, tensedBlanks, whyStarved } from "./card-facts.ts";
 import type { Value } from "./variables.ts";
 import { liftSubtypeTags } from "./subtype-tags.ts";
 import { basicCard, droppedByBasic, opensAdvanced } from "./basic-card.ts";
@@ -894,7 +896,7 @@ function readOut(from: HTMLElement | DocumentFragment | null): string {
  * person*.
  */
 export function blankLabel(name: string): string {
-  if (isPeopleSlot(name)) return peopleSlotLabel(name);
+  if (isPeopleSlot(name) || classifierBase(name)) return blankName(name);
   const m = String(name || "").match(/^(.+)-(who|plain|to)$/);
   if (!m) return name;
   const [, base, read] = m;
@@ -3827,6 +3829,7 @@ export function initialForms(
       ar: word.ar || "",
       en: word.en || "",
       lat: word.lat || "",
+      ...(String(word.enMany || "").trim() ? { enMany: word.enMany } : null),
       ...dimValues(word),
       /* What each accepted answer is, grammatically — kept rather than
          left to be rebuilt from the delimited strings, which carry the
@@ -4048,7 +4051,7 @@ export function oneValuePerCard(
   lang: Lang | null | undefined,
   forms: Record<string, any>[],
 ): Record<string, any>[] {
-  const dims = cardDims(lang, null);
+  const dims = everyCardDim(lang);
   if (!dims.length) return forms;
   const fields = answerFields();
   const lead = forms[0] || {};
@@ -5860,6 +5863,14 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
         wrote: named.get(name) || 0,
         built: "reading" as const,
       })),
+      /* And a noun with its classifier, where the language has them. */
+      ...(lang && lang.lexical && categoriesOf(lang).some((c) => c.id === NOUN_SLOT) ? [NOUN_CLASSIFIER_SLOT] : []).map((name) => ({
+        name,
+        words: behind.get(name) || 0,
+        used: used.get(name) || 0,
+        wrote: named.get(name) || 0,
+        built: "reading" as const,
+      })),
       /* And an adjective said about a person, where the language's verbs
          say which person is which — see saysAboutPersons. */
       ...(saysAboutPersons(lang) ? [ADJECTIVE_IS_SLOT] : []).map((name) => ({
@@ -5875,7 +5886,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
        somebody did tag a card with it, which is then what it is. */
     const refs = new Set((allCards || []).map((c) => cardRef(c)).filter(Boolean));
     const isReading = (n: string) => {
-      const read = readingBase(n);
+      const read = readingBase(n) || (classifierBase(n) ? { base: classifierBase(n) } : null);
       return !!read && !named.has(n) && (named.has(read.base) || refs.has(read.base));
     };
     const names = [...new Set([...named.keys(), ...used.keys()])]
@@ -6001,6 +6012,25 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
         return { readings: adjectiveReadings(name, adjectives), readingsHint: ABOUT_HINT };
       }
       const nouns = nounsBehind.all.get(name) || 0;
+      /* A noun in a language of classifiers is asked whether it has its
+         own in front (0.965). */
+      if (nouns > 0 && lang && lang.lexical) {
+        const sample = (allCards || []).find((c) => c.lang === lang.id && fillsOf(c).includes(`${name}${CLASSIFIER_READING}`));
+        const word = sample ? leadOf(sample) as Record<string, any> : { ar: "mèo", [lang.lexical.key]: "con" };
+        const bare = String(word.ar || "").split(/[/\n]/)[0].trim();
+        return {
+          readings: [
+            { name, label: bare, note: "The word alone", words: behind.get(name) || 0 },
+            {
+              name: `${name}${CLASSIFIER_READING}`,
+              label: `${String(word[lang.lexical.key] || "").trim()} ${bare}`,
+              note: "With its classifier: after a number, or before \u201cthis\u201d and \u201cwhich\u201d",
+              words: behind.get(`${name}${CLASSIFIER_READING}`) || 0,
+            },
+          ],
+          readingsHint: "Choose how the noun is said in this sentence. Only nouns with a classifier on their card are used with one.",
+        };
+      }
       if (withBe - nouns > 0 && pronounKind) {
         /* Worded as *this* where every word read with *to be* is a
            demonstrative, and as a pronoun otherwise. */
@@ -6031,7 +6061,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
            is the word or the word said about a person. */
         const about = b.name === ADJECTIVE_SLOT && blanksAround.find((r) => r.name === ADJECTIVE_IS_SLOT);
         /* And a noun, where a plural is behind it — see readingsBehind. */
-        const nouns = b.name === NOUN_SLOT && blanksAround.some((r) => r.built === "reading" && NOUN_READING_SLOTS.includes(r.name))
+        const nouns: Partial<BlankOffer> = b.name === NOUN_SLOT && blanksAround.some((r) => r.built === "reading" && NOUN_READING_SLOTS.includes(r.name))
           ? readingsBehind(b.name)
           : {};
         rows.push({
@@ -6045,7 +6075,9 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
               : about
               ? "Any adjective \u2014 then choose whether it says who"
               : nouns.readings
-                ? "Any noun \u2014 then choose how it reads in English"
+                ? lang && lang.lexical
+                  ? "Any noun \u2014 then choose whether its classifier is said"
+                  : "Any noun \u2014 then choose how it reads in English"
                 : `Any ${named(b.name).toLowerCase()}`,
           ...(reads ? { readings: pronounReadings(b.name) } : null),
           ...(these ? { readings: demonstrativeReadings(b.name) } : null),
@@ -6182,6 +6214,13 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     return tensedBlanks(main, allCards || [], lang);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, holes, allCards, lang]);
+
+  /* And which are names that can be said to be somebody's here (0.965). */
+  const named = useMemo(
+    () => (scene || !holes.length ? new Map<string, string[]>() : namedBlanks(main, allCards || [], lang)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scene, holes, allCards, lang],
+  );
 
   /* And which of them can be told which blank to agree with: those whose
      words change form to agree — see agreeingBlanks. */
@@ -6362,7 +6401,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
         ...form,
         [field]: value,
         ...(Array.isArray(form.answers)
-          ? { answers: form.answers.map(withoutCardDims(cardDims(lang, null))) }
+          ? { answers: form.answers.map(withoutCardDims(everyCardDim(lang))) }
           : null),
       })),
     );
@@ -6372,7 +6411,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   const cardGrammar = (): Record<string, string> => {
     const lead = forms[0] || {};
     const out: Record<string, string> = {};
-    for (const dim of cardDims(lang, null)) out[dim.field] = String(lead[dim.field] || "");
+    for (const dim of everyCardDim(lang)) out[dim.field] = String(lead[dim.field] || "");
     return out;
   };
 
@@ -6726,6 +6765,8 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
     blankLinks,
     setBlankLink,
     agreeing,
+    /* And which are names whose owner the sentence can say. */
+    named,
     /* And whose wish a verb blank's `{{verb-to}}` reads against. */
     blankWish,
     setBlankWishFor,
@@ -7076,7 +7117,7 @@ function WordGrammar({ lang, word, bare = false }: { lang: Lang; word: WordDraft
     : null;
   if (genderDim) {
     return (
-      <Field label={bare ? undefined : `${categoryLabel(lang, category) || "Word"} property`} className={bare ? "" : "at-mt3"}>
+      <Field label={bare ? undefined : propertyLabel(lang, category)} className={bare ? "" : "at-mt3"}>
         <GrammarToggles
           dims={[...dims, { ...genderDim, required: false }]}
           values={{ ...cardGrammar(), gender: nounGender }}
@@ -7097,7 +7138,7 @@ function WordGrammar({ lang, word, bare = false }: { lang: Lang; word: WordDraft
   const only = dims.length === 1 ? dims[0] : null;
   return (
     <Field
-      label={bare ? undefined : `${categoryLabel(lang, category) || "Word"} property`}
+      label={bare ? undefined : propertyLabel(lang, category)}
       lede={only ? only.help : ""}
       className={bare ? "" : "at-mt3"}
     >
@@ -7124,7 +7165,7 @@ export function WordGrammarRow({ lang, word, startOpen }: { lang: Lang; word: Wo
   const [open, setOpen] = useState(startOpen);
   const { category, categoryOffer } = word;
   if (!cardDims(lang, category).length || (categoryOffer.length && !category)) return null;
-  const label = `${categoryLabel(lang, category) || "Word"} property`;
+  const label = propertyLabel(lang, category);
   const said = grammarParts(lang, word).join(" · ");
   if (open) {
     return (
@@ -7372,7 +7413,7 @@ function grammarParts(lang: Lang, word: WordDraft): string[] {
     for (const dim of dims) {
       const value = dim.field === "gender" && nounLayout === "single" ? nounGender : values[dim.field];
       const found = dim.options.find(([v]) => v === String(value || ""));
-      if (found) parts.push(plain(found[1]));
+      if (found) parts.push((dim.said && dim.said[found[0]]) || plain(found[1]));
     }
   }
   return parts;
@@ -7488,8 +7529,7 @@ function HeroKind({ lang, shape, word, talk, form, alone }: {
       const found = value && value !== "na" ? d.options.find(([v]) => v === value) : null;
       return found ? [String(found[1])] : [];
     });
-    const lexical = lang.lexical || null;
-    const kept = lexical && String(form[lexical.key] || "").trim() ? `${lexical.label}: ${String(form[lexical.key]).trim()}` : "";
+    const kept = keptSaid(lang, form);
     for (const g of gram.concat(kept ? [kept] : [])) {
       const plain = g.replace(/^an? /i, "").trim();
       if (plain && !said.has(plain.toLowerCase())) {
@@ -8201,6 +8241,71 @@ export function WithHoles({ text }: { text?: string }) {
 }
 
 /*
+ * Whose name a name in a sentence is (0.965).
+ *
+ * *Anh* for "I" is a man's word, so "{{person-i}} tên là {{person}}" wants a
+ * man's name after it, and "{{person-i}} thích {{person}}" takes anybody's.
+ * Only the teacher can say which of the two a sentence is. Kept as a link
+ * from the name's blank to the person's: see unfitName in review.ts.
+ */
+function WhoseName({ slot, people, value, onChange }: {
+  slot: string;
+  people: string[];
+  value: string;
+  onChange: (to: string) => void;
+}) {
+  const options = NAMED_BY.filter((n) => people.includes(n.slot)).map((n) => ({ value: n.slot, label: n.whose }));
+  const other = { value: NO_PARTNER as string, label: "Someone else\u2019s" };
+  const id = useId();
+  return (
+    <Field
+      className={`at-whosename${value ? "" : " unset"}`}
+      label={slot !== "person" ? <>Whose name <BlankNames names={[slot]} /> is</> : "Whose name is it?"}
+      hint={
+        !value
+          ? "Until you choose, any name is used."
+          : value === NO_PARTNER
+            ? "Any name is used."
+            : "Only names that fit that person are used: a man\u2019s or a woman\u2019s, as each name\u2019s card says."
+      }
+    >
+      {/* A list past two answers: three in a row are wider than a phone. */}
+      {options.length > 1 ? (
+        <RadioGroup
+          quiet
+          label="Whose name is it?"
+          name={`whose-${id}`}
+          options={[...options, other]}
+          value={value}
+          onChange={(v) => onChange(String(v))}
+        />
+      ) : (
+        <Segmented label="Whose name is it?" options={[...options, other]} value={value} onChange={(v) => onChange(String(v))} />
+      )}
+    </Field>
+  );
+}
+
+/* The same question of a line typed into a scene. A line picked from a
+   sentence card has that sentence's answer. */
+function LineNames({ talk, lang, allCards, index: i, line: l }: {
+  talk: SceneDraft; lang: Lang; allCards: Card[]; index: number; line: Record<string, any>;
+}) {
+  const key = slotsOf(l).join(" ");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const named = useMemo(() => namedBlanks(l, allCards, lang), [key, allCards, lang]);
+  const links = slotLinks(l);
+  return (
+    <>
+      {[...named].map(([slot, people]) => (
+        <WhoseName key={slot} slot={slot} people={people} value={links[slot] || ""}
+          onChange={(v) => talk.setLine(i, { ...l, agrees: { ...links, [slot]: v } })} />
+      ))}
+    </>
+  );
+}
+
+/*
  * Who each blank of a line is.
  *
  * One row per blank, already answered: a blank plays the member named
@@ -8388,6 +8493,7 @@ function TurnBlock({ talk, lang, allCards, selfId, index: i, line: l }: {
           onChange={(holes) => setLine(i, { ...l, holes })} />
       )}
 
+      {!picked && <LineNames talk={talk} lang={lang} allCards={allCards} index={i} line={l} />}
       <CastChoice talk={talk} index={i} line={l} />
     </div>
     </>
@@ -8943,9 +9049,16 @@ function onlyTheHero(rows: ReadRow[], hero?: Record<string, any>): boolean {
   return shown.length === 1 && !shown[0].sub && shown[0].form === hero && heroSaysAll(hero);
 }
 
+/* What is written beside a noun and never asked, in a line: its classifier,
+   and its English for more than one. */
+const keptSaid = (lang: Lang, form: Record<string, any>): string =>
+  [
+    [lang.lexical ? lang.lexical.label : "", lang.lexical ? form[lang.lexical.key] : ""],
+    ["More than one", form.enMany],
+  ].filter(([, v]) => String(v || "").trim()).map(([label, v]) => `${label}: ${String(v).trim()}`).join(" \u00b7 ");
+
 function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: Record<string, any> }) {
   const script = { fontFamily: lang.fontStack };
-  const lexical = lang.lexical || null;
   const shown = rows.filter((r) => formWritten(r.form));
   if (!shown.length || onlyTheHero(rows, hero)) return null;
   return (
@@ -8962,7 +9075,7 @@ function ReadForms({ lang, rows, hero }: { lang: Lang; rows: ReadRow[]; hero?: R
           const images: string[] = Array.isArray(f.images) ? f.images : [];
           const gram = (a: Record<string, any>) =>
             (r.dims || []).map((d) => labelFor({ [d.field]: a[d.field] || f[d.field] }, lang)).filter(Boolean).join(" ");
-          const kept = lexical && String(f[lexical.key] || "").trim() ? `${lexical.label}: ${String(f[lexical.key]).trim()}` : "";
+          const kept = keptSaid(lang, f);
           return (
             <tr key={r.key} className={r.sub ? "sub" : undefined}>
               <th scope="row">{r.sub ? <span className="at-readsubmark" aria-hidden="true">↳ </span> : null}{r.name}</th>
@@ -9058,10 +9171,11 @@ function FormsSection({ lang, folded = false, bare = false, children }: {
 }
 
 /*
- * The one thing kept about the card's own word that is never asked.
+ * What is kept about the card's own word that is never asked.
  *
- * A Vietnamese noun's classifier: part of knowing the word, and not an
- * answer to anything — so it sits under a line saying as much rather than
+ * A Vietnamese noun's classifier, and its English for more than one: part
+ * of knowing the word, said in the sentences it stands in (0.965), and not
+ * an answer to anything — so they sit under a line saying as much rather than
  * among the fields a student will meet. Number and gender used to stand
  * here too, one set for the whole form. They belong to an answer — two
  * spellings are two words, and one of them may be the feminine — so they
@@ -9082,11 +9196,11 @@ export function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) 
      and a box for one on a verb or a sentence asks for something nobody
      can write. */
   if (!asksLexical(lang, { category, sentence, value: (f as any)[lexical.key] })) return null;
-  /* No ticks under this one: it is never drilled and never lent, and the
-     name across the top is the whole of what there is to say. */
+  /* No ticks under these: they are never drilled, and the name across the
+     top is the whole of what there is to say. */
   return (
     <div className="at-part">
-      <p className="at-groupline">Kept for reference, never asked</p>
+      <p className="at-groupline">Used in sentences, never asked</p>
       <Field label={lexical.label}>
         <input
           className="at-input"
@@ -9095,6 +9209,16 @@ export function ReferenceField({ word, lang }: { word: WordDraft; lang: Lang }) 
           onChange={(e) => setForm(0, { ...f, [lexical.key]: e.target.value })}
         />
       </Field>
+      {lang.englishMany ? (
+        <Field label="English for more than one" hint="Used after a number above one. Without it, sentences never count this noun past one.">
+          <input
+            className="at-input"
+            value={(f as any).enMany || ""}
+            placeholder="cats"
+            onChange={(e) => setForm(0, { ...f, enMany: e.target.value })}
+          />
+        </Field>
+      ) : null}
     </div>
   );
 }
@@ -10094,7 +10218,7 @@ function BlanksBlock({ word, lang, capitals = null }: {
   const {
     holes, starved, starvedWhy, combos, fillers, pool, fills, fillsOffer,
     main, trouble, sentence, strayHoles, tensed, blankRows, setBlankRow,
-    endsBehind, setBlankEnds, blankLinks, setBlankLink, agreeing, blankWish, setBlankWishFor,
+    endsBehind, setBlankEnds, blankLinks, setBlankLink, agreeing, named, blankWish, setBlankWishFor,
   } = word;
   /* The tenses a blank asks for, as against whether its words carry a
      pronoun on the end — two answers kept in one list. See BARE_ROW. */
@@ -10419,6 +10543,10 @@ function BlanksBlock({ word, lang, capitals = null }: {
             </Field>
           );
         })}
+
+        {sentence && [...named].map(([slot, people]) => (
+          <WhoseName key={`whose-${slot}`} slot={slot} people={people} value={blankLinks[slot] || ""} onChange={(v) => setBlankLink(slot, v)} />
+        ))}
 
         {/* ---- which blank a blank agrees with ----
 
@@ -12016,7 +12144,7 @@ function CastBlock({ talk, lang, allCards }: { talk: SceneDraft; lang: Lang; all
      on every keystroke in a field it does not: a scene's cast walks the
      whole collection. */
   const shape = JSON.stringify(
-    talk.written.map((l) => [l.id, l.ar, l.en, l.lat, l.roles || null, l.tenses || null, l.who || 0]),
+    talk.written.map((l) => [l.id, l.ar, l.en, l.lat, l.roles || null, l.tenses || null, l.agrees || null, l.who || 0]),
   ) + (talk.text ? TEXT : "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const scene = useMemo(() => ({ lines: talk.written, ...(talk.text ? { sceneKind: TEXT } : {}) }), [shape]);

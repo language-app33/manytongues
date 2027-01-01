@@ -38,7 +38,7 @@ import { formsOf, leadOf, subFormsOf, wordOf } from "./cards.ts";
    knows what a table is made of and no language at all, which is the
    same direction every other import here goes. */
 import { agreedValue, asSubject, citedCell, colOf, isCell, isRowLead, ownerOf, personAt, personsOf, rowIdsOf, rowOf, standsInRows, tensesOf } from "./verbs.ts";
-import { aboutPerson, ADJECTIVE_IS_SLOT, ADJECTIVE_SLOT, beReadings, fitEnglish, isLent, readAs } from "./variables.ts";
+import { aboutPerson, ADJECTIVE_IS_SLOT, ADJECTIVE_SLOT, asksClassifier, beReadings, fitEnglish, isLent, readAs } from "./variables.ts";
 import type { Value } from "./variables.ts";
 import { isPairCard, isPeopleCard, peopleValue } from "./people.ts";
 import type { PeopleRow } from "./people.ts";
@@ -1713,6 +1713,13 @@ function heldValues(dim: GrammarDim): string[] {
   return out;
 }
 
+/** What the field holding a whole word's grammar is called: "Noun property",
+    or the one question it asks where that is a question of its own. */
+export function propertyLabel(lang: Lang, category: string): string {
+  const dims = cardDims(lang, category);
+  return dims.length === 1 && dims[0].asks ? dims[0].label : `${categoryLabel(lang, category) || "Word"} property`;
+}
+
 export function dimValues(src: Record<string, any> = {}): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dim of Object.values(GRAMMAR)) {
@@ -3012,6 +3019,25 @@ export const GRAMMAR: Record<string, GrammarDim> = {
        goes, not the word. */
     brief: { thing: "thing", person: "person", animal: "animal" },
   },
+  /* Whether a name is a man's or a woman's (0.965), in a language that says
+     *I* and *you* by who is speaking: *anh tên là Lan* has a man giving a
+     woman's name. Read only where a sentence says whose name it is (see
+     unfitName in review.ts); unset, or either, and it goes with anybody. */
+  bearer: {
+    label: "Who has this name",
+    field: "bearer",
+    required: false,
+    help: "Used in sentences that say whose name it is, so that the name fits the word for \u201cI\u201d, \u201cyou\u201d, \u201che\u201d or \u201cshe\u201d.",
+    options: [
+      ["man", "A man"],
+      ["woman", "A woman"],
+      ["either", "Either"],
+    ],
+    perCard: true,
+    asks: true,
+    short: { man: "", woman: "", either: "" },
+    said: { man: "man\u2019s name", woman: "woman\u2019s name", either: "anybody\u2019s name" },
+  },
   /* Who a form is said to: a greeting or a thank-you that changes with
      whether the listener is younger, a peer or an elder.
 
@@ -3080,7 +3106,9 @@ export const dimsFor = (
   if (!lang) return [];
   const kind = categoryOf(lang, category);
   const own = kind && kind.grammar;
-  const dims = own ? dimsOf(lang).filter((d) => own.includes(d.field)) : dimsOf(lang);
+  const dims = own ? dimsOf(lang).filter((d) => own.includes(d.field))
+    /* One that is a question about a kind of word waits for the kind. */
+    : dimsOf(lang).filter((d) => !d.asks);
   /* And within an axis, the values that belong to one kind of word only —
      the plural after three to ten is a noun's. */
   return dims.map((d) => {
@@ -3112,6 +3140,10 @@ export const cardDims = (
   lang: Lang | null | undefined,
   category: string | null | undefined,
 ): GrammarDim[] => dimsFor(lang, category).filter((d) => d.perCard);
+
+/** Every axis a card of this language may hold about the whole word,
+    whatever kind it is: for carrying them, never for asking. */
+export const everyCardDim = (lang: Lang | null | undefined): GrammarDim[] => (lang ? dimsOf(lang).filter((d) => d.perCard) : []);
 
 /*
  * The persons a language with subject agreement declares, ready to be
@@ -3640,9 +3672,11 @@ const VI_CATEGORY_NOTES: Record<string, string> = {
   name: "A particular person or place: Lan, Huế.",
   number: "One, two, three, and the words built on them.",
 };
-const VI_CATEGORIES: WordCategory[] = WORD_CATEGORIES.map((c) =>
-  VI_CATEGORY_NOTES[c.id] ? { ...c, note: VI_CATEGORY_NOTES[c.id] } : c,
-);
+const VI_CATEGORIES: WordCategory[] = WORD_CATEGORIES.map((c) => ({
+  ...c,
+  ...(VI_CATEGORY_NOTES[c.id] ? { note: VI_CATEGORY_NOTES[c.id] } : {}),
+  ...(c.id === "person" ? { grammar: [...(c.grammar || []), "bearer"] } : {}),
+}));
 
 /** What a word can be in this language, in the order it is asked. */
 export const categoriesOf = (lang: Lang | null | undefined): WordCategory[] =>
@@ -3862,10 +3896,40 @@ export const lendsInto = (
       const p = (verbOf(lang)?.persons || []).find((x) => x.id === String(held0.person));
       if (p && p.samePronoun) return [];
     }
-    const implied = impliedOf(lang, card, value);
+    const implied = standing(lang, card, impliedOf(lang, card, value), slot);
+    if (!implied) return [];
     const held = card as Record<string, unknown>;
     return aboutPerson(held, slot) ? aboutPersons(lang, card, implied, slot) : [readAs(held, implied, slot)];
   };
+
+/*
+ * What a name and a noun carry into a sentence in a language that needs it
+ * (0.965): whose kind of name it is, the noun's English for more than one,
+ * and the classifier in front where the blank asks for it. Null where the
+ * blank asks for a classifier this noun has none of.
+ */
+function standing(
+  lang: Lang | null | undefined,
+  card: { category?: unknown } | null | undefined,
+  value: Value,
+  slot: string,
+): Value | null {
+  const held = card as Record<string, unknown> | null | undefined;
+  if (!lang || !held) return value;
+  const kind = String(held.category || "");
+  const lead = leadOf(held) as Record<string, unknown>;
+  const form = (formsOf(held) as Record<string, unknown>[]).find((f) => String(f.id || "") === value.id) || lead;
+  const said = (key: string) => String(form[key] || lead[key] || "").trim();
+  if (kind === "person" && lang.people) {
+    const who = said("bearer");
+    return who === "man" || who === "woman" ? { ...value, sex: who === "man" ? "m" : "f" } : value;
+  }
+  if (kind !== "noun") return value;
+  const out: Value = lang.englishMany ? { ...value, enMany: (splitAlternatives(said("enMany"))[0] || "").trim() } : value;
+  if (!asksClassifier(held, slot)) return out;
+  const classifier = lang.lexical ? said(lang.lexical.key) : "";
+  return classifier ? { ...out, ar: `${classifier} ${out.ar}`, lat: "" } : null;
+}
 
 /**
  * A value with what its kind of word implies filled in where the card
@@ -4456,8 +4520,8 @@ function numberTableOf(id: LangId): VerbSpec {
 const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-pair-toi-ban", step: 1, ar: "tôi · bạn", to: "someone your age", mutual: true, also: ["mình", "cậu"] },
 
-  { id: "pp-pair-em-anh", step: 2, ar: "em · anh", to: "a man a little older" },
-  { id: "pp-pair-em-chi", step: 2, ar: "em · chị", to: "a woman a little older" },
+  { id: "pp-pair-em-anh", step: 2, ar: "em · anh", to: "a man a little older", hearer: "m" },
+  { id: "pp-pair-em-chi", step: 2, ar: "em · chị", to: "a woman a little older", hearer: "f" },
   { id: "pp-pair-anh-em", step: 2, ar: "anh · em", to: "someone a little younger", by: "m" },
   { id: "pp-pair-chi-em", step: 2, ar: "chị · em", to: "someone a little younger", by: "f" },
 
@@ -4465,14 +4529,14 @@ const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-we", step: 3, ar: "chúng tôi", to: "we, but not you", line: "We, but not you" },
   { id: "pp-they", step: 3, ar: "họ", to: "they" },
 
-  { id: "pp-pair-chau-chu", step: 4, ar: "cháu · chú", to: "a man a little younger than your parents", also: ["con", "bác"] },
-  { id: "pp-pair-chau-co", step: 4, ar: "cháu · cô", to: "a woman your parents\u2019 age", also: ["con", "bác"] },
+  { id: "pp-pair-chau-chu", step: 4, ar: "cháu · chú", to: "a man a little younger than your parents", also: ["con", "bác"], hearer: "m" },
+  { id: "pp-pair-chau-co", step: 4, ar: "cháu · cô", to: "a woman your parents\u2019 age", also: ["con", "bác"], hearer: "f" },
   { id: "pp-pair-chau-bac", step: 4, ar: "cháu · bác", to: "someone older than your parents", also: ["con"] },
   { id: "pp-pair-chu-chau", step: 4, ar: "chú · cháu", to: "someone a generation younger", by: "m", also: ["bác", "con"] },
   { id: "pp-pair-co-chau", step: 4, ar: "cô · cháu", to: "someone a generation younger", by: "f", also: ["bác", "con"] },
 
-  { id: "pp-pair-chau-ong", step: 5, ar: "cháu · ông", to: "a man your grandparents\u2019 age", also: ["con"] },
-  { id: "pp-pair-chau-ba", step: 5, ar: "cháu · bà", to: "a woman your grandparents\u2019 age", also: ["con"] },
+  { id: "pp-pair-chau-ong", step: 5, ar: "cháu · ông", to: "a man your grandparents\u2019 age", also: ["con"], hearer: "m" },
+  { id: "pp-pair-chau-ba", step: 5, ar: "cháu · bà", to: "a woman your grandparents\u2019 age", also: ["con"], hearer: "f" },
 
   { id: "pp-both-ban", step: 6, ar: "bạn ấy", to: "your age" },
   { id: "pp-he-anh", step: 6, ar: "anh ấy", to: "a little older than you" },
@@ -4484,8 +4548,8 @@ const VI_PEOPLE: PeopleRow[] = [
   { id: "pp-he-ong", step: 6, ar: "ông ấy", to: "your grandparents\u2019 age" },
   { id: "pp-she-ba", step: 6, ar: "bà ấy", to: "your grandparents\u2019 age" },
 
-  { id: "pp-pair-con-bo", step: 7, ar: "con · bố", to: "your father", line: "Said to your father" },
-  { id: "pp-pair-con-me", step: 7, ar: "con · mẹ", to: "your mother", line: "Said to your mother" },
+  { id: "pp-pair-con-bo", step: 7, ar: "con · bố", to: "your father", line: "Said to your father", hearer: "m" },
+  { id: "pp-pair-con-me", step: 7, ar: "con · mẹ", to: "your mother", line: "Said to your mother", hearer: "f" },
   { id: "pp-pair-bo-con", step: 7, ar: "bố · con", to: "your child", theirs: "his child", by: "m", line: "Said by a father to his child" },
   { id: "pp-pair-me-con", step: 7, ar: "mẹ · con", to: "your child", theirs: "her child", by: "f", line: "Said by a mother to her child" },
   { id: "pp-pair-minh-cau", step: 7, ar: "mình · cậu", to: "a close friend", mutual: true, also: ["tôi", "bạn"] },
@@ -4909,7 +4973,7 @@ export const LANGUAGES: Record<LangId, Lang> = {
        elder, held as forms of one card — and named, so a learner asked for
        one is told which. Asked of phrases and sentences only; see
        GRAMMAR.register. */
-    grammar: ["register"],
+    grammar: ["register", "bearer"],
     grammarOptions: {
       register: [
         ["em", "to someone younger (em)"],
@@ -4921,6 +4985,9 @@ export const LANGUAGES: Record<LangId, Lang> = {
        simply memorised — the job gender does in Arabic. A noun's only: a
        verb, a name or a sentence has none to write. */
     lexical: { key: "classifier", label: "Classifier", help: "con, cái, cây, quả …", on: ["noun"] },
+    /* And a noun has no plural, so its card has no English one either
+       unless it is asked for: *2 con mèo* is *2 cats*. */
+    englishMany: true,
     /* Nothing about a verb changes for who is doing it — ăn is ăn whoever
        eats — so there is one column, and it is unlabelled: "đã ăn" is what
        the learner is asked, not "any: đã ăn". What does change is when, and

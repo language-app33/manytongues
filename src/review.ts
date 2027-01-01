@@ -46,9 +46,11 @@ import { formsOf } from "./cards.ts";
 import { linesOf, pickedFrom } from "./dialogs.ts";
 import { agreementOf, blankAdmits, grammarFields, kindOf, lendsForm, lendsInto, tensedOf, verbOf } from "./languages.ts";
 import { countedWith, standsAlone } from "./numbers/generate.ts";
+import { readSpan } from "./numbers/spans.ts";
+import { isPeopleSlot } from "./people.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
-import { aboutPerson, besideAdjectives, cellEnglish, combosIn, fillForm, fillsOf, lentBy, readAs, readingOf, readingsOf, refOf, slotsOf, speaks, valuesForTurn } from "./variables.ts";
+import { aboutPerson, besideAdjectives, CLASSIFIER_READING, classifierBase, cellEnglish, combosIn, fillForm, fillsOf, lentBy, readAs, readingOf, readingsOf, refOf, slotsOf, speaks, valuesForTurn } from "./variables.ts";
 import {
   agreedCell, agreedValue, agreeWith, asSubject, colOf, followable, linkedPartner, linkedToNothing, ownSlot, partnerOf, personsOf,
   rowIdsOf, rowOf, slotLinks, slotRows, subjectSlot, twinOf,
@@ -417,8 +419,10 @@ export function countTook(
   took: Record<string, Value>,
   ownerOf: (value: Value) => Owner | null,
 ): Record<string, Value> | null {
+  if (unfitName(part, took)) return null;
   const pairs = countPairs(part);
-  const out = { ...took };
+  const out = countedEnglish(part, took);
+  if (!out) return null;
   const counted = new Set<string>();
   for (const [slot, next] of Object.entries(pairs)) {
     const number = took[slot];
@@ -439,6 +443,64 @@ export function countTook(
     if (counted.has(slot) || !value) continue;
     const filler = ownerOf(value);
     if (filler && !standsAlone(String(filler.card.id || ""))) return null;
+  }
+  return out;
+}
+
+/**
+ * Whether a name here is given to somebody it does not fit (0.965): a
+ * woman's name after a man's *anh* in "{{person-i}} tên là {{person}}".
+ *
+ * Only where the sentence says whose name it is, which is a link from the
+ * name's blank to the person's (slotLinks): "Anh likes Lan" is a fine
+ * sentence, and nothing in the words tells the two apart. And only where
+ * both sides say: a name for anybody, and a word for *I* that a man and a
+ * woman both use, go with everything.
+ */
+export function unfitName(part: Held, took: Record<string, Value>): boolean {
+  return Object.entries(slotLinks(part)).some(([name, whose]) => {
+    if (!isPeopleSlot(whose)) return false;
+    const a = took[name] && took[name].sex;
+    const b = took[whose] && took[whose].sex;
+    return !!a && !!b && a !== b;
+  });
+}
+
+/* A number written just before this place in a sentence's English, with
+   nothing between them but blanks that describe the thing counted: the
+   blank's name, or what was typed. */
+const NUMBER_BEFORE = /(?:\{\{\s*([a-z0-9_-]+)\s*\}\}|(\d[\d,.]*|[a-z]+))\s+$/i;
+const WORDS_FOR_MANY = new Set("two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty hundred thousand".split(" "));
+
+/**
+ * The same words, with a noun after a number above one in its English for
+ * more than one (0.965): *2 cats*, where the language's own noun has no
+ * plural to say so. Null where that noun's card has none, which is a
+ * sentence not made rather than "2 cat". See `enMany` on a Value.
+ */
+function countedEnglish(part: Held, took: Record<string, Value>): Record<string, Value> | null {
+  const out = { ...took };
+  const en = String((part && part.en) || "");
+  for (const [slot, value] of Object.entries(took)) {
+    if (!value || value.enMany === undefined) continue;
+    const at = en.search(new RegExp(`\\{\\{\\s*(?:is-)?${slot}\\s*\\}\\}`, "i"));
+    if (at < 0) continue;
+    let before = en.slice(0, at);
+    let many = false;
+    for (let m = before.match(NUMBER_BEFORE); m; m = before.match(NUMBER_BEFORE)) {
+      const blank = (m[1] || "").toLowerCase();
+      const said = String(blank ? (took[blank] && took[blank].en) || "" : m[2]).trim().toLowerCase();
+      if (/^\d/.test(said)) many = Number(said.replace(/,/g, "")) !== 1;
+      else if (WORDS_FOR_MANY.has(said)) many = true;
+      else if (blank && !readSpan(blank)) {
+        before = before.slice(0, m.index);
+        continue;
+      }
+      break;
+    }
+    if (!many) continue;
+    if (!value.enMany) return null;
+    out[slot] = { ...value, en: value.enMany };
   }
   return out;
 }
@@ -751,8 +813,10 @@ export function narrowed(
   maxFills = 12,
 ): { frame: Held; fillers: Held[] } | null {
   const from = String(slot || "").toLowerCase();
-  const to = String(group || "").toLowerCase();
-  if (!frame || !from || !to || from === to) return null;
+  const tag = String(group || "").toLowerCase();
+  if (!frame || !from || !tag || from === tag) return null;
+  /* A blank that asks for the classifier goes on asking for it. */
+  const to = classifierBase(from) ? `${tag}${CLASSIFIER_READING}` : tag;
   const pattern = new RegExp(`\\{\\{\\s*${from.replace(/[-]/g, "\\-")}\\s*\\}\\}`, "gi");
   const rename = (part: Held): Held => {
     const out: Held = { ...part };
@@ -780,8 +844,8 @@ export function narrowed(
   for (const card of picked || []) {
     const said = Array.isArray(card.fills) ? card.fills.slice() : card.fills ? [card.fills] : [];
     const names = said.map((x: unknown) => String(x).toLowerCase());
-    if (names.includes(to) || names.length >= maxFills) continue;
-    fillers.push({ ...card, fills: [...said, to] });
+    if (names.includes(tag) || names.length >= maxFills) continue;
+    fillers.push({ ...card, fills: [...said, tag] });
   }
   return { frame: next, fillers };
 }

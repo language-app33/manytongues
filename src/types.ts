@@ -478,6 +478,13 @@ export interface GrammarDim {
    * option's own label.
    */
   short?: Record<string, string>;
+  /** What the card's own line says for a value, where the option's label
+      read on its own would say something else: "woman's name" (0.965). */
+  said?: Record<string, string>;
+  /** Set where the label is the question itself, so the field is called by
+      it rather than "Person property" when it is the only one. It is about
+      the kinds of word that list it, so a card with no kind isn't asked. */
+  asks?: boolean;
   /**
    * How a value reads where the picker is too narrow for its name —
    * "sg.", "m.". Never silent, unlike `short`: a row of radios with a
@@ -848,6 +855,10 @@ export interface Lang {
    * not shown the box; absent means every kind. See asksLexical.
    */
   lexical?: { key: string; label: string; help: string; on?: string[] };
+  /** Whether a noun's card is asked for its English for more than one
+      (0.965), because the language has no plural to write it on. A noun
+      without it is not used after a number above one. */
+  englishMany?: boolean;
   /**
    * The tables this language lays a word's forms out in, by name.
    *
@@ -1060,8 +1071,11 @@ export interface CardForm {
    * speeds.
    */
   slowClips?: string[];
+  /** On a pair of people, "em · anh": the recordings of each of its two
+      words (0.964). See wordClipsOf in people.ts. */
+  wordClips?: { i?: { clips?: string[]; slowClips?: string[] }; you?: { clips?: string[]; slowClips?: string[] } };
   /** Who is speaking on each recording of this form, by recording hash
-      (0.629). Only for hashes in `clips` or `slowClips`. */
+      (0.629). Only for hashes in `clips`, `slowClips` or `wordClips`. */
   voices?: Record<string, string>;
   /** Picture hashes — what this form means, shown. At most four; see
       ImageScreen. */
@@ -1172,6 +1186,9 @@ export interface CardForm {
    * **Absent means the rule as it was** — the first other blank — so a
    * sentence nobody has linked is filled exactly as before. See slotLinks
    * and partnerOf in src/verbs.ts.
+   *
+   * On a name's blank, whose name it is (0.965): the blank of that person,
+   * or `NO_PARTNER` for somebody else's. See unfitName in src/review.ts.
    */
   agrees?: Record<string, string>;
   /**

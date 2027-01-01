@@ -65,7 +65,7 @@ export const PICK_OPTIONS = 4;
  * pool is near.
  *
  * **`familyOf` is the card a word is on**, and one card gives one wrong
- * answer (0.964, the owner's 1a): كلب and كلاب both offered for *house* read
+ * answer (0.966, the owner's 1a): كلب and كلاب both offered for *house* read
  * as two words, and are one. The asked word's own card may give one beside
  * the answer, which is the form worth telling it from. Another card, near or
  * not, comes before a second form; a second form still comes before offering
@@ -215,7 +215,7 @@ export const MIN_PAIR_WORDS = 3;
  * with their grammar settled the toss and gave the game away, since only
  * those two tiles carried a tag. A learner reported both. Kept apart, a
  * grid never holds two words that differ only in their grammar. Nor do two
- * grids dealt together take two forms of one card as spares (0.964).
+ * grids dealt together take two forms of one card as spares (0.966).
  *
  * **Nor two words that share any meaning**, when `meaningsOf` says every
  * meaning a word accepts. A card meaning "Happy / Content / Pleased" and a
