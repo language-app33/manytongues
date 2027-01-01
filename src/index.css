@@ -4678,6 +4678,9 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 .at-input.at-addrinput { display:flex; align-items:center; gap:0; cursor:text; }
 
 .at-input.at-addrinput:focus-within { border-color: var(--brass); }
+/* With www the fixed part is long (0.963): set smaller, so a phone keeps
+   room for a dozen letters of the space's own part. */
+.at-input.at-addrinput > .at-addrpre { font-size:14px; }
 
 /* A deck's facts under "This deck", a line each (0.563), and the note of
    cards that don't reach students yet, on its screen and its tile. */
