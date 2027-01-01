@@ -401,7 +401,7 @@ function closeOn(server) {
       /* A second signal means impatience, and should be obeyed. */
       if (closing) process.exit(0);
       closing = true;
-      void noteStop(dataRoot);
+      noteStop(dataRoot);
       console.log(`${signal} — finishing what's in flight, then stopping`);
       const cutoff = setTimeout(() => {
         console.log("took too long; stopping anyway");

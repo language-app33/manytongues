@@ -7,7 +7,8 @@
  * it says so afterwards, when the site starts again without having been
  * stopped (see noteStart).
  */
-import { rm, stat, writeFile } from "node:fs/promises";
+import { readFileSync, rmSync } from "node:fs";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { addressOf, mailReady, sendMail } from "./email.js";
 
@@ -61,26 +62,53 @@ export async function noteFailure(where, now = Date.now()) {
   );
 }
 
+/** @param {string} root */
+const markIn = (root) => path.join(root, ".running");
+/** Which deployment this is: the host gives a new one to every version put
+    out and every setting changed, and keeps it when it restarts a crash. */
+const deployment = () => process.env.RAILWAY_DEPLOYMENT_ID || "";
+
 /**
  * The site starting. A mark is left while it runs and taken away when it is
  * asked to stop, so finding one means it stopped some other way.
+ *
+ * Only a mark of this same deployment counts (0.944). A new version may start
+ * before the old one has stopped, and the host may kill the old one in the
+ * same moment it asks it to stop, so another deployment's mark says nothing.
  * @param {string} root
  */
 export async function noteStart(root) {
-  const mark = path.join(root, ".running");
-  const crashed = !!(await stat(mark).catch(() => null));
-  await writeFile(mark, new Date().toISOString()).catch(() => {});
+  const left = await readFile(markIn(root), "utf8").catch(() => null);
+  const crashed = left === deployment();
+  await writeFile(markIn(root), deployment()).catch(() => {});
   if (crashed) {
-    await tell(
+    /* On disk, as the count in memory is lost with each crash, and a site
+       that keeps crashing would send one email every time. */
+    const told = path.join(root, ".crash-told");
+    const last = await stat(told).catch(() => null);
+    if (last && Date.now() - last.mtimeMs < HOUR) return true;
+    const sent = await tell(
       "ManyTongues stopped and started again",
-      "The app stopped without being asked to, and is running again now. It may have been down for a short while. Railway's log says why.\n",
+      "The app stopped without being asked to, and is running again now. It may have been down for a short while. Railway's log says why. You won't get another email about it for an hour.\n",
       Date.now(),
     );
+    if (sent) await writeFile(told, "").catch(() => {});
   }
   return crashed;
 }
-/** Stopping because it was asked to. @param {string} root */
-export const noteStop = (root) => rm(path.join(root, ".running"), { force: true }).catch(() => {});
+/**
+ * Stopping because it was asked to. Done before it returns: the process exits
+ * straight after, and a removal still under way was lost (0.944). A mark the
+ * next deployment has already left is not ours to take.
+ * @param {string} root
+ */
+export function noteStop(root) {
+  try {
+    if (readFileSync(markIn(root), "utf8") === deployment()) rmSync(markIn(root), { force: true });
+  } catch {
+    /* No mark, so nothing to take away. */
+  }
+}
 
 let lastContent = 0;
 /** Somebody reported something that should not be here (0.934; 8a): said at once, as it may need to come down. */

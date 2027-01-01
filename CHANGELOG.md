@@ -8,6 +8,13 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.944 — 1 January 2027
+
+**No more "ManyTongues stopped and started again" emails when a new version
+is put out.** The App admin got one almost every time, though nothing was
+wrong. Now it comes only when the app has really stopped by itself, and once
+an hour at most even if it keeps happening.
+
 ## 0.943 — 1 January 2027
 
 **The homepage and the About page say how ManyTongues started**, with someone

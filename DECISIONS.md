@@ -13681,3 +13681,13 @@ still needed. Now it is open wherever email works, and `off` closes it. A
 site without email is closed whatever the variable says, since a teacher
 signs in by email. What is accepted: setting up email on the live app opens
 it in the same step.
+
+## A new version is not a crash (0.944)
+
+The crash email (0.933) went out at nearly every deploy. The mark of a
+running site was taken away without waiting, and the process exited first:
+15 normal stops of 15 left it. Waiting is not enough on its own, since
+Railway's default is no time at all between asking a deployment to stop and
+killing it. So the mark names its deployment, and only the same one starting
+twice is a crash. What is given up: a version that crashes and is replaced
+before the host restarts it is not told.

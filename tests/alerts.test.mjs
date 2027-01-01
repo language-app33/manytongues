@@ -32,9 +32,36 @@ test("starting again after a crash is told, and after a normal stop is not", asy
   forgetFailures();
   post.length = 0;
   assert.equal(await noteStart(dir), false);
-  await noteStop(dir);
+  noteStop(dir);
   assert.equal(await noteStart(dir), false);
   assert.equal(await noteStart(dir), true);
   assert.equal(post.length, 1);
+  /* A new process each time: what it remembers of the last email is gone. */
+  forgetFailures();
+  assert.equal(await noteStart(dir), true);
+  assert.equal(post.length, 1, "a site that keeps crashing sent a second email within the hour");
   await rm(dir, { recursive: true, force: true });
+});
+
+test("a new version is not a crash, however the old one ended (0.944)", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "manytongues-alerts-"));
+  forgetFailures();
+  post.length = 0;
+  try {
+    process.env.RAILWAY_DEPLOYMENT_ID = "old";
+    await noteStart(dir);
+    /* The old one is killed before it can take its mark away. */
+    process.env.RAILWAY_DEPLOYMENT_ID = "new";
+    assert.equal(await noteStart(dir), false);
+    /* The old one stops late, and leaves the new one's mark alone. */
+    process.env.RAILWAY_DEPLOYMENT_ID = "old";
+    noteStop(dir);
+    process.env.RAILWAY_DEPLOYMENT_ID = "new";
+    assert.equal(post.length, 0);
+    assert.equal(await noteStart(dir), true, "a real crash of the new one went unnoticed");
+    assert.equal(post.length, 1);
+  } finally {
+    delete process.env.RAILWAY_DEPLOYMENT_ID;
+    await rm(dir, { recursive: true, force: true });
+  }
 });
