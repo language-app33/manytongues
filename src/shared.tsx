@@ -6989,7 +6989,7 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        cast.ts. Absent on a turn that says nothing, which is most. */
     ...(ln.roles ? { roles: ln.roles } : null),
     ...(ln.tenses ? { tenses: ln.tenses } : null),
-    /* And whose name a name in it is (0.962). */
+    /* And whose name a name in it is (0.964). */
     ...(ln.agrees ? { agrees: ln.agrees } : null),
     /* And, on a turn picked from a sentence card, which one and the review
        that sentence carries — the review this turn answers to, handed

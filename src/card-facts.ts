@@ -451,7 +451,7 @@ export function tensedBlanks(
 }
 
 /** What a link from one blank to another says, to whoever reads the card:
-    the blank it follows, or, on a name's, whose name it is (0.962). */
+    the blank it follows, or, on a name's, whose name it is (0.964). */
 export const linkSaid = (slot: string, to: string): string => {
   const named = NAMED_BY.find((n) => n.slot === to);
   if (named) return `${named.whose} name`;
@@ -461,7 +461,7 @@ export const linkSaid = (slot: string, to: string): string => {
 
 /**
  * Which of a form's blanks are filled by names whose owner the sentence can
- * say (0.962): a name beside *I*, *you*, *he* or *she*. The blanks of those
+ * say (0.964): a name beside *I*, *you*, *he* or *she*. The blanks of those
  * people, in the order written, for each.
  */
 export function namedBlanks(

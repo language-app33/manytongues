@@ -8,7 +8,7 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
-## 0.962 — 1 January 2027
+## 0.964 — 1 January 2027
 
 **Vietnamese sentences with blanks: names that fit, "con mèo", and "2 cats".**
 
@@ -29,6 +29,30 @@ Trade-off: a noun with that box empty is no longer used after a number above
 one, so sentences that said "2 cat" are gone until you fill it in.
 
 To check by hand: the new questions on a real phone.
+
+## 0.962 — 1 January 2027
+
+**What people send, checked after an audit.**
+
+- **A picture that is refused says why:** it is a HEIC photo, it is too
+  large to open, the file is damaged, or it isn't a picture. The server
+  keeps no picture of more than 4,096 dots on a side. The app makes
+  pictures smaller before sending them, so a large photo is still taken
+  wherever the device can open it.
+- **The 50 MB of a space count everything:** the words on its cards, and
+  recordings sent through a link that wait for an answer. Both have a line
+  under the storage used. In a full space no card can be added, and whoever
+  records through a link is told there is no room; cards can still be
+  corrected and deleted.
+- **A name has to have something to see in it.** Invisible characters are
+  taken out of the names of people and spaces.
+- **Each person can send 50 reports a day.**
+- **The email "ManyTongues is having problems"** no longer counts broken web
+  addresses, which are answered "not found".
+- **Recordings are no longer taken with somebody's practice.** The app had
+  stopped sending them in 0.659; those already there still play.
+
+Trade-off: a space close to its limit may now show as full.
 
 ## 0.961 — 1 January 2027
 

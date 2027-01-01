@@ -448,7 +448,7 @@ export function countTook(
 }
 
 /**
- * Whether a name here is given to somebody it does not fit (0.962): a
+ * Whether a name here is given to somebody it does not fit (0.964): a
  * woman's name after a man's *anh* in "{{person-i}} tên là {{person}}".
  *
  * Only where the sentence says whose name it is, which is a link from the
@@ -474,7 +474,7 @@ const WORDS_FOR_MANY = new Set("two three four five six seven eight nine ten ele
 
 /**
  * The same words, with a noun after a number above one in its English for
- * more than one (0.962): *2 cats*, where the language's own noun has no
+ * more than one (0.964): *2 cats*, where the language's own noun has no
  * plural to say so. Null where that noun's card has none, which is a
  * sentence not made rather than "2 cat". See `enMany` on a Value.
  */

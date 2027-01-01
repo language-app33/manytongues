@@ -479,7 +479,7 @@ export interface GrammarDim {
    */
   short?: Record<string, string>;
   /** What the card's own line says for a value, where the option's label
-      read on its own would say something else: "woman's name" (0.962). */
+      read on its own would say something else: "woman's name" (0.964). */
   said?: Record<string, string>;
   /** Set where the label is the question itself, so the field is called by
       it rather than "Person property" when it is the only one. It is about
@@ -856,7 +856,7 @@ export interface Lang {
    */
   lexical?: { key: string; label: string; help: string; on?: string[] };
   /** Whether a noun's card is asked for its English for more than one
-      (0.962), because the language has no plural to write it on. A noun
+      (0.964), because the language has no plural to write it on. A noun
       without it is not used after a number above one. */
   englishMany?: boolean;
   /**
@@ -1184,7 +1184,7 @@ export interface CardForm {
    * sentence nobody has linked is filled exactly as before. See slotLinks
    * and partnerOf in src/verbs.ts.
    *
-   * On a name's blank, whose name it is (0.962): the blank of that person,
+   * On a name's blank, whose name it is (0.964): the blank of that person,
    * or `NO_PARTNER` for somebody else's. See unfitName in src/review.ts.
    */
   agrees?: Record<string, string>;

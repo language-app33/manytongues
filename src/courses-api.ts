@@ -721,7 +721,7 @@ export const orgUsage = (id: string): Promise<{ ok: true; usage: OrgUsage }> => 
 /* How full the space is (0.932), in bytes of the files themselves. */
 export interface SpaceStorage {
   limit: number; used: number;
-  by: { songs: number; recordings: number; pictures: number; waiting: number };
+  by: { songs: number; recordings: number; pictures: number; waiting: number; cards: number; offered: number };
 }
 export const spaceStorage = (org?: string): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage", { org });
 /* ---- running a space (0.544) ---- */
@@ -957,7 +957,11 @@ export function explain(err: unknown): string {
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
       "bad-hash": "That file didn't arrive whole. Try again.",
       "bad-clip": "That recording is too big to store.",
-      "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
+      "bad-image": "This file isn't a picture the app can keep. Use a JPEG, PNG, WebP or GIF.",
+      "image-large": "This picture is too large: more than 4,096 dots wide or high. Make it smaller, or take a screenshot of it, then try again.",
+      "image-heavy": "This picture's file is too big to keep. Make it smaller, or take a screenshot of it, then try again.",
+      "reports-day": "You have sent 50 reports today, the most in one day. Try again tomorrow.",
+      "link-no-room": "There is no room left for new recordings. Tell whoever sent you the link.",
       "not-in-course": "You aren't in that course.",
       "no-access": "You don't have access to that.",
       "not-yourself": "Use the danger zone in Settings to close your own account.",

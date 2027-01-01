@@ -806,7 +806,7 @@ Three rules shape what a session asks:
   on a screen rather than a sheet.
 
   **In a language with classifiers a noun also stands with its own in
-  front** (0.962): `{{noun-classifier}}` is *con mèo* where `{{noun}}` is
+  front** (0.964): `{{noun-classifier}}` is *con mèo* where `{{noun}}` is
   *mèo*. It changes the script rather than the English, works on any name a
   noun answers to, and is filled only by nouns whose card says theirs.
 

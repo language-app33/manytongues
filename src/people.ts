@@ -48,7 +48,7 @@ export interface PeopleRow {
   /** A pair only one of the two can say: *anh* for "I" is a man's word. */
   by?: Speaker;
   /** Whether the one a pair is said to is a man or a woman, where the word
-      for *you* says so (0.962): a name of theirs has to fit it. */
+      for *you* says so (0.964): a name of theirs has to fit it. */
   hearer?: Speaker;
   /** The line under a question, where `to` does not make it. */
   line?: string;

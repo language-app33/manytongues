@@ -37,7 +37,7 @@ const grammarFields = (): { field: string; unset: string[] }[] => [
   ...Object.values(LANGUAGES)
     .filter((l) => l.lexical)
     .map((l) => ({ field: (l.lexical as { key: string }).key, unset: [""] })),
-  /* And a noun's English for more than one, written beside it (0.962). */
+  /* And a noun's English for more than one, written beside it (0.964). */
   { field: "enMany", unset: [""] },
 ];
 

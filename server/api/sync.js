@@ -323,20 +323,10 @@ export default async (req) => {
       return json({ id: audioId, data: clip });
     }
 
-    if (req.method === "POST" && audioId) {
-      let body;
-      try {
-        body = await req.json();
-      } catch (e) {
-        return json({ error: "bad-json" }, 400);
-      }
-      const clip = String(body && body.data ? body.data : "");
-      if (!clip) return json({ error: "no-data" }, 400);
-      if (Buffer.byteLength(clip, "utf8") > MAX_BYTES) return json({ error: "too-large" }, 413);
-      // Clips never change once written, so this is a plain put.
-      await store.set(key, clip);
-      return json({ ok: true, id: audioId });
-    }
+    /* Nothing new is kept here (0.962; audit 13, the owner's 34a). The app
+       sends none since 0.659, and what was sent counted against nobody's
+       room. Those already here are still read. */
+    if (req.method === "POST" && audioId) return json({ error: "not-kept" }, 410);
 
     if (req.method === "DELETE" && audioId) {
       await store.delete(key);

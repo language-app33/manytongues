@@ -73,7 +73,7 @@ import type { Span } from "./numbers/spans.ts";
 import { NUMBER_RANGES } from "./numbers/types.ts";
 import { LEARNING_LANGUAGE, buttonWord, cardsLike, cardsSharingChange, sharedWith, wordChanges } from "./meanings.ts";
 import type { WordChange } from "./meanings.ts";
-import { MAX_IMAGES, shrinkImage } from "./images.ts";
+import { MAX_IMAGES, shrinkImage, whyNot } from "./images.ts";
 import type { Answer } from "./answers.ts";
 import {
   Button,
@@ -1574,7 +1574,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits, logo }
     if (!file) return;
     setError("");
     if (!/^image\//.test(file.type || "")) {
-      setError("That file isn't a picture.");
+      setError("This file isn't a picture. Use a JPEG, PNG, WebP or GIF.");
       return;
     }
     setBusy(true);
@@ -1593,7 +1593,7 @@ export function ImageScreen({ title, images, onChange, onClose, noneFits, logo }
       if (reach.caught(e, () => addRef.current(file))) return;
       setError(
         e instanceof Error && e.message === "bad-image"
-          ? "That picture couldn't be read. Try another, or save it as a JPEG or PNG first."
+          ? whyNot(e)
           : API.explain(e),
       );
     } finally {
@@ -6013,7 +6013,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
       }
       const nouns = nounsBehind.all.get(name) || 0;
       /* A noun in a language of classifiers is asked whether it has its
-         own in front (0.962). */
+         own in front (0.964). */
       if (nouns > 0 && lang && lang.lexical) {
         const sample = (allCards || []).find((c) => c.lang === lang.id && fillsOf(c).includes(`${name}${CLASSIFIER_READING}`));
         const word = sample ? leadOf(sample) as Record<string, any> : { ar: "mèo", [lang.lexical.key]: "con" };
@@ -6215,7 +6215,7 @@ export function useWordDraft({ card: given, lang, allCards, draft, shape }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, holes, allCards, lang]);
 
-  /* And which are names that can be said to be somebody's here (0.962). */
+  /* And which are names that can be said to be somebody's here (0.964). */
   const named = useMemo(
     () => (scene || !holes.length ? new Map<string, string[]>() : namedBlanks(main, allCards || [], lang)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -8241,7 +8241,7 @@ export function WithHoles({ text }: { text?: string }) {
 }
 
 /*
- * Whose name a name in a sentence is (0.962).
+ * Whose name a name in a sentence is (0.964).
  *
  * *Anh* for "I" is a man's word, so "{{person-i}} tên là {{person}}" wants a
  * man's name after it, and "{{person-i}} thích {{person}}" takes anybody's.
@@ -9174,7 +9174,7 @@ function FormsSection({ lang, folded = false, bare = false, children }: {
  * What is kept about the card's own word that is never asked.
  *
  * A Vietnamese noun's classifier, and its English for more than one: part
- * of knowing the word, said in the sentences it stands in (0.962), and not
+ * of knowing the word, said in the sentences it stands in (0.964), and not
  * an answer to anything — so they sit under a line saying as much rather than
  * among the fields a student will meet. Number and gender used to stand
  * here too, one set for the whole form. They belong to an answer — two
