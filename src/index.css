@@ -4673,12 +4673,15 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 
 .at-screen.over .at-part.evenfields .at-answerpair > .at-answersaid.at-readsaid { height:auto !important; padding-block:8px; }
 
-/* A space's address as one line (0.560): "manytongues.co/" fixed at the
+/* A space's address as one line (0.560): "www.manytongues.co/" fixed at the
    start of the box, the space's own part typed straight after it. The box
    is the label, so a tap anywhere on it puts the cursor in. */
 .at-input.at-addrinput { display:flex; align-items:center; gap:0; cursor:text; }
 
 .at-input.at-addrinput:focus-within { border-color: var(--brass); }
+/* With www the fixed part is long (0.963): set smaller, so a phone keeps
+   room for a dozen letters of the space's own part. */
+.at-input.at-addrinput > .at-addrpre { font-size:14px; }
 
 /* A deck's facts under "This deck", a line each (0.563), and the note of
    cards that don't reach students yet, on its screen and its tile. */

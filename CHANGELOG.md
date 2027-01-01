@@ -27,6 +27,12 @@ and moves once per batch of work you would notice, not once per commit.
 To check by hand: recording two words on a real phone, and how the pause
 between them sounds.
 
+## 0.963 — 1 January 2027
+
+**A space's address is shown with www**, as www.manytongues.co/your-space,
+wherever the app or the homepage gives one. Without www, only the front page
+opens, so an address copied by hand from the old wording could fail.
+
 ## 0.962 — 1 January 2027
 
 **What people send, checked after an audit.**

@@ -13935,3 +13935,17 @@ always be put right.
 
 The size of a picture is read from its first bytes rather than by opening
 it, as opening it is what fills a phone's memory.
+
+## The address is www.manytongues.co (0.963)
+
+The name without www can't reach the app from GoDaddy: Railway gives a name
+to point at, never a number, and a root domain there can only point at a
+number. GoDaddy's forward covers the front page and drops the rest, and a
+visit that never arrives can't be redirected by the app. The owner chose not
+to move the DNS or add a forwarding service for now (1 January 2027). So www
+is the address, and everything shown says so.
+
+If the short name is wanted later: the `gh-pages` branch holds a page that
+sends every address on to the same one with www. It needs GitHub Pages
+switched on for that branch with the custom domain manytongues.co, and at
+GoDaddy the forwarding deleted and the four GitHub Pages A records on @.
