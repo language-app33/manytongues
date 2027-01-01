@@ -44,6 +44,7 @@ import { compactStates } from "./sync.ts";
 import { MISSING_CLIPS, pictureData } from "./pictures.ts";
 import { swipeTabs, tabPeeker } from "./tab-swipe.ts";
 import { cleanMarks, clock, songOf } from "./song.ts";
+import { pairSeq, wordClipsIn } from "./people.ts";
 import type { Song } from "./song.ts";
 import { evenBlob } from "./even-loudness.ts";
 import type { HeardAccents } from "./speakers.ts";
@@ -1846,7 +1847,7 @@ export function voicedClips(form?: { clips?: string[]; slowClips?: string[]; voi
 
 /* Whether a form has any recording at all, whichever speed it is at. */
 export const formHasAudio = (form?: { clips?: string[]; slowClips?: string[] }) =>
-  CLIP_KINDS.some((k) => ((form && form[k.key]) || []).length > 0);
+  CLIP_KINDS.some((k) => ((form && form[k.key]) || []).length > 0) || !!pairSeq(form);
 
 /* Every recording a whole card refers to, its other forms included — for
    the places that care about the bytes rather than about the card: a backup
@@ -1857,7 +1858,7 @@ export function clipHashes(card: {
   subs?: { clips?: string[], slowClips?: string[] }[];
   song?: unknown;
 }) {
-  const on = (form: { clips?: string[]; slowClips?: string[] }) => CLIP_KINDS.flatMap((k) => form[k.key] || []);
+  const on = (form: { clips?: string[]; slowClips?: string[] }) => CLIP_KINDS.flatMap((k) => form[k.key] || []).concat(wordClipsIn(form));
   /* And a text's song, which a backup holds as it holds a recording (0.843).
      Both callers check a backup; neither downloads anything. */
   const song = songOf(card);
@@ -6627,7 +6628,7 @@ export const isLostRecording = (hash: string) => LOST_RECORDINGS.has(hash);
 export function recordingsOfCard(card: any): string[] {
   const of = (x: any) => [...((x && x.clips) || []), ...((x && x.slowClips) || [])];
   return [
-    ...formsOf(card).flatMap((f: any) => [...of(f), ...(Array.isArray(f.answers) ? f.answers.flatMap(of) : [])]),
+    ...formsOf(card).flatMap((f: any) => [...of(f), ...wordClipsIn(f), ...(Array.isArray(f.answers) ? f.answers.flatMap(of) : [])]),
     ...((card && card.lines) || []).flatMap(of),
   ].filter((h) => typeof h === "string");
 }
@@ -6924,7 +6925,13 @@ export function cardToItem(card: Card, moduleTitle: string, courseId: string, mo
        language the app happens to be set to, which for somebody studying
        two is right half the time. */
     lang: card.lang,
-    recs: recsOf(f),
+    /* A pair of people says its two words one after the other, once both
+       are recorded (0.961): `recSeq` is the order, and the takes are all
+       named in `recs`, which is what a device fetches and keeps. */
+    ...(() => {
+      const seq = pairSeq(f);
+      return seq ? { recs: recsOf({ clips: [...new Set(seq.flat())] }), recSeq: seq } : { recs: recsOf(f) };
+    })(),
     /* Who is speaking on each recording, where the teacher said (0.629). */
     ...(f.voices && typeof f.voices === "object" ? { voices: { ...f.voices } } : null),
     /* Its pictures, by hash — carried so that an exercise can show them.

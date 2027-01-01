@@ -21385,7 +21385,7 @@ export default function ArabicTrainer() {
                           other — see audibleOf. */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
                         answerRecs(audibleOf(item, voiceTurn)).length > 0 && (
-                        <div className="at-heardagain" data-el="answer-audio">
+                        <div className={`at-heardagain${parentItem && isPairCard(parentItem) ? " pair" : ""}`} data-el="answer-audio">
                           <AudioPrompt
                             key={`${exercise.id}-${qi}`}
                             recs={audibleOf(item, voiceTurn)}
@@ -21394,6 +21394,16 @@ export default function ArabicTrainer() {
                             autoPlay={playsAfter(settings, item)}
                             autoPlayIn={AFTER_SOUND_MS}
                           />
+                          {/* A pair of people says both its words above,
+                              one after the other; here each is heard alone
+                              (0.961). */}
+                          {parentItem && isPairCard(parentItem) && chainOf(item).length ? (
+                            <div className="at-pairwords" data-el="answer-audio-words">
+                              {pairWords(String(item.ar || "")).map((word, n) => (
+                                <AudioPrompt key={n} recs={[{ id: [audibleOf(item)[0].id, ...chainOf(item)][n], label: "", speed: "" }]} compact said={word} />
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       )}
                       {/* The accent it was in, where the learner chose

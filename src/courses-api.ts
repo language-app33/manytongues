@@ -516,7 +516,7 @@ export const setVoices = (lang: string, change: VoiceChange): Promise<{ ok: true
   call("set-voices", { body: { lang, change } });
 /** One recording onto the word it is of, and nothing else of the card
     touched or published (0.913): see record-on.ts. */
-export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card }> =>
+export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card; also?: Card[] }> =>
   call("record-card", { body: { cardId, slot, take } });
 /* ---- a link to record through, with no account (0.914) ---- */
 export interface WaitingTake { id: string; hash: string; who: string; at: number; cardId: string; ar: string; en: string }

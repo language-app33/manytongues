@@ -61,7 +61,7 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { isPeopleCard, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
+import { isPeopleCard, isPersonOff, peopleGroupName, peopleStepOf, wordClipsIn } from "./people.ts";
 import { aboutPerson, asMeaning, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
@@ -1051,6 +1051,17 @@ export const CARD_FACTS: FieldRule[] = [
     what: "The same, said slowly. Kept apart from the others because which one a learner is hearing is the whole point of having both.",
     reader: "both",
     shown: (value) => (Array.isArray(value) && value.length ? [clipLabel("slowClips", value.length)] : []),
+  },
+  {
+    key: "wordClips",
+    on: "form",
+    label: "Recordings",
+    what: "On a pair of people, such as em and anh: how each of its two words sounds. A word is recorded once for every pair that has it.",
+    reader: "both",
+    shown: (value) => {
+      const n = wordClipsIn({ wordClips: value }).length;
+      return n ? [clipLabel("clips", n)] : [];
+    },
   },
   {
     key: "voices",

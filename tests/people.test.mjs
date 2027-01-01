@@ -4,12 +4,16 @@
  * sentence written once with them left open, a line saying who is meant,
  * one step at a time, and what a learner writes said by themselves.
  */
-import { test } from "node:test";
+import { after, test } from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { buildOnce } from "./helpers.mjs";
 import { LANGUAGES, dimsFor, exOf } from "../src/languages.ts";
 import * as P from "../src/people.ts";
+import { withTake } from "../src/record-on.ts";
+import { eachOnce, slotsOfCard } from "../src/recorded.ts";
 import { combosIn, fillForm, fillsOf, refClash, slotTrouble, valuesForTurn } from "../src/variables.ts";
 import { reviewPool, sentencesOf } from "../src/review.ts";
 import { castFill, castOf, castReport, cleanRoles, filledScene } from "../src/cast.ts";
@@ -19,6 +23,7 @@ import { answerTo, questionsFor, readWays, selfOf, wayTitle, wayWords, withWay }
 
 const built = await buildOnce(["ArabicTrainer.tsx"]);
 const T = await import(path.join(built, "ArabicTrainer.js"));
+const { cardToItem } = await import(path.join(await buildOnce(["shared.tsx"]), "shared.js"));
 const vi = LANGUAGES.vi;
 const ROWS = /** @type {P.PeopleRow[]} */ (vi.people);
 const NOW = Date.now();
@@ -334,4 +339,58 @@ test("a role kept on I or you from before says nothing, and is not kept", () => 
   const line = says("b", 1, "{{person-i}} đói", { "person-i": "person-i~2" });
   assert.equal(cleanRoles(line), undefined);
   assert.equal(castOf({ lines: [says("a", 0, "{{person-you}} đói"), line] }).length, 1);
+});
+
+/* ---- each word recorded on its own (0.961) ---- */
+const [HA, HB, HC] = ["a", "b", "c"].map((x) => x.repeat(64));
+
+test("a pair is its two words to record, and a word is asked for once however many pairs have it", () => {
+  const two = [cardOf(row("pp-pair-em-anh")), cardOf(row("pp-pair-em-chi"))];
+  const slots = two.flatMap((c) => slotsOfCard(c));
+  assert.deepEqual(slots.map((s) => [s.ar, s.word]), [["em", "i"], ["anh", "you"], ["em", "i"], ["chị", "you"]]);
+  assert.deepEqual(eachOnce(slots).map((s) => s.ar), ["em", "anh", "chị"]);
+  const next = /** @type {any} */ (withTake(two[0], slots[0], { hash: HA, who: "Linh" }));
+  assert.deepEqual(next.forms[0].wordClips.i.clips, [HA]);
+  assert.deepEqual(next.forms[0].voices, { [HA]: "Linh" });
+  assert.equal(next.forms[0].clips, undefined, "not as a recording of the pair");
+  const again = /** @type {any} */ (withTake(next, slots[0], { hash: HB, over: HA }));
+  assert.deepEqual([again.forms[0].wordClips.i.clips, again.forms[0].voices], [[HB], undefined]);
+  assert.equal(slotsOfCard(/** @type {any} */ ({ id: "n", lang: "vi", category: "noun", forms: [{ ar: "a · b" }] })).length, 1, "only a pair of people");
+});
+
+test("a student hears the words one after the other once both are recorded, and the old recording until then", () => {
+  const made = (/** @type {any} */ extra) => cardToItem({ ...cardOf(row("pp-pair-em-anh"), extra), decks: [] }, "Unit 1", "c", "d", () => ({})).forms[0];
+  const ids = (/** @type {any} */ f) => f.recs.map((/** @type {any} */ r) => r.id);
+  const half = made({ clips: [HC], wordClips: { i: { clips: [HA] } } });
+  assert.deepEqual([ids(half), half.recSeq], [[HC], undefined]);
+  const both = made({ clips: [HC], wordClips: { i: { clips: [HA] }, you: { slowClips: [HB] } } });
+  assert.deepEqual([ids(both), both.recSeq], [[HA, HB], [[HA], [HB]]]);
+});
+
+test("on the server: a word recorded from a list is on every pair that has it", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "manytongues-pairs-"));
+  process.env.DATA_DIR = dir;
+  process.env.ADMIN_KEY = "pairs-admin";
+  const { createApp } = await import("../server/index.js");
+  const server = createApp();
+  await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+  after(async () => { await new Promise((r) => server.close(() => r(undefined))); await rm(dir, { recursive: true, force: true }); });
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  const api = async (/** @type {string} */ action, /** @type {string} */ key, /** @type {any} */ body = {}) =>
+    (await fetch(`http://127.0.0.1:${port}/api/courses?action=${action}`, { method: "POST", headers: { "content-type": "application/json", ...(key ? { "x-key": key } : {}) }, body: JSON.stringify(body) })).json();
+  const key = (await api("signup", "", { displayName: "Owner" })).key;
+  await api("claim-admin", key, { adminKey: "pairs-admin" });
+  const save = async (/** @type {string} */ person, /** @type {any} */ extra = {}) =>
+    (await api("save-card", key, { card: { lang: "vi", category: "pronoun", person, forms: [{ ar: row(person).ar, en: "I and you", lat: "", ...extra }] }, decks: [] })).card;
+  const one = await save("pp-pair-em-anh");
+  await save("pp-pair-em-chi");
+  const swapped = await save("pp-pair-anh-em", { ask: false, lend: false });
+  await save("pp-pair-chau-ong");
+  const r = await api("record-card", key, { cardId: one.id, slot: slotsOfCard(one)[0], take: { hash: HA, who: "Linh" } });
+  assert.deepEqual(r.card.forms[0].wordClips.i.clips, [HA]);
+  assert.equal(r.also.length, 2, "em · chị, and anh · em though it is switched off");
+  assert.deepEqual(r.also.find((/** @type {any} */ c) => c.id === swapped.id).forms[0].wordClips.you.clips, [HA]);
+  /* Saved by hand, its names kept and nothing odd let in. */
+  const kept = await save("pp-pair-con-me", { wordClips: { i: { clips: [HB, "nope"] }, you: {} }, voices: { [HB]: "Linh", [HC]: "x" } });
+  assert.deepEqual([kept.forms[0].wordClips.i.clips, kept.forms[0].voices], [[HB], { [HB]: "Linh" }]);
 });

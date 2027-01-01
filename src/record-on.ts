@@ -5,6 +5,9 @@
  * Pure, and read by the server, which writes the card.
  */
 
+import { wordClipsIn, wordClipsOf, wordKey, wordsOfPair } from "./people.ts";
+import type { PairSide } from "./people.ts";
+
 /** One thing a card says that can be recorded: a form, one of a form's
     accepted answers, or a line of a conversation or text. */
 export interface SlotAt {
@@ -13,6 +16,8 @@ export interface SlotAt {
   at: number;
   /** Which of several accepted answers; absent where the form has one. */
   answer?: number;
+  /** Which of the two words of a pair of people (0.961). */
+  word?: PairSide;
   /** As written, which is what finds it again when the card has moved on. */
   ar: string;
 }
@@ -36,7 +41,9 @@ const trim = (v: unknown): string => String(v || "").trim();
 export const ownAnswers = (part: Held): Held[] =>
   Array.isArray(part.answers) && part.answers.filter((a: unknown) => isObj(a) && trim(a.text)).length > 1 ? part.answers : [];
 
-const saysIt = (part: unknown, slot: SlotAt): boolean => isObj(part) && (slot.answer === undefined
+const saysIt = (part: unknown, slot: SlotAt): boolean => isObj(part) && (slot.word
+  ? wordKey(wordsOfPair(part.ar)[slot.word]) === wordKey(slot.ar)
+  : slot.answer === undefined
   ? trim(part.ar) === trim(slot.ar)
   : ownAnswers(part).some((a) => isObj(a) && trim(a.text) === trim(slot.ar)));
 
@@ -57,7 +64,11 @@ export function withTake<T extends object>(card: T, slot: SlotAt, take: Take): T
     const next = i < 0 ? was.concat([take.hash]) : [...was.slice(0, i), take.hash, ...was.slice(i + 1)];
     return next.slice(-MAX_TAKES);
   };
-  const part: Held = { ...list[at], [key]: put(list[at][key]) };
+  /* A word of a pair keeps its own, apart from any of the two together. */
+  const pair = slot.word ? wordClipsOf(list[at]) : null;
+  const part: Held = pair && slot.word
+    ? { ...list[at], wordClips: { ...pair, [slot.word]: { ...pair[slot.word], [key]: put(pair[slot.word][key]) } } }
+    : { ...list[at], [key]: put(list[at][key]) };
   if (slot.answer !== undefined) {
     const answers = ownAnswers(part);
     const n = isObj(answers[slot.answer]) && trim(answers[slot.answer].text) === trim(slot.ar)
@@ -69,7 +80,7 @@ export function withTake<T extends object>(card: T, slot: SlotAt, take: Take): T
       .filter((h) => h !== take.over || h === take.hash);
   }
   const voices: Record<string, string> = { ...(isObj(part.voices) ? part.voices : {}) };
-  if (take.over && ![...listOf(part.clips), ...listOf(part.slowClips)].includes(take.over)) delete voices[take.over];
+  if (take.over && ![...listOf(part.clips), ...listOf(part.slowClips), ...wordClipsIn(part)].includes(take.over)) delete voices[take.over];
   if (take.who) voices[take.hash] = take.who;
   else delete voices[take.hash];
   if (Object.keys(voices).length) part.voices = voices;

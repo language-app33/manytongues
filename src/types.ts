@@ -1060,8 +1060,11 @@ export interface CardForm {
    * speeds.
    */
   slowClips?: string[];
+  /** On a pair of people, "em · anh": the recordings of each of its two
+      words (0.961). See wordClipsOf in people.ts. */
+  wordClips?: { i?: { clips?: string[]; slowClips?: string[] }; you?: { clips?: string[]; slowClips?: string[] } };
   /** Who is speaking on each recording of this form, by recording hash
-      (0.629). Only for hashes in `clips` or `slowClips`. */
+      (0.629). Only for hashes in `clips`, `slowClips` or `wordClips`. */
   voices?: Record<string, string>;
   /** Picture hashes — what this form means, shown. At most four; see
       ImageScreen. */

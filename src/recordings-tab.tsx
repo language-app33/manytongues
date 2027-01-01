@@ -18,7 +18,7 @@ import { AskSheet, LinkScreen, useRecordLinks } from "./record-links.tsx";
 import type { RecordLink } from "./courses-api.ts";
 import { RecordingRun } from "./recording-run.tsx";
 import type { Made } from "./recording-run.tsx";
-import { clipsHeld, isMissing, recordedIn, slotsOfCard } from "./recorded.ts";
+import { clipsHeld, eachOnce, isMissing, recordedIn, slotsOfCard } from "./recorded.ts";
 import type { Recorded, Slot, SystemLike } from "./recorded.ts";
 import { accentOf, peopleIn, saidName, speakerOf } from "./speakers.ts";
 import type { VoiceChange } from "./speakers.ts";
@@ -65,14 +65,16 @@ export function groupOf(d: Module, cards: Card[]): RecordGroup {
   return {
     id: d.id,
     title: d.title,
-    slots: cards.filter((c) => c.lang === d.lang && (c.decks || []).includes(d.id)).sort((a, b) => place(a) - place(b)).flatMap(slotsOfCard),
+    slots: eachOnce(cards.filter((c) => c.lang === d.lang && (c.decks || []).includes(d.id)).sort((a, b) => place(a) - place(b)).flatMap(slotsOfCard)),
   };
 }
 
-/** Sends one recording of a run: the sound first, then where it goes. */
-export async function putTake(slot: Slot, made: Made): Promise<Card> {
+/** Sends one recording of a run: the sound first, then where it goes. Every
+    card it is on comes back: a word of a pair is on each pair that has it. */
+export async function putTake(slot: Slot, made: Made): Promise<Card[]> {
   await API.putMedia("clip", made.hash, made.data);
-  return (await API.recordCard(slot.cardId, slot, { hash: made.hash, who: made.who, over: made.over })).card;
+  const r = await API.recordCard(slot.cardId, slot, { hash: made.hash, who: made.who, over: made.over });
+  return [r.card, ...(r.also || [])];
 }
 
 /**
@@ -150,7 +152,7 @@ export function ModuleRecordings({ group, lang, voice = "", ask = false, onLinks
           lang={lang}
           words={missing}
           named={voice || undefined}
-          onMade={async (slot, made) => onRecorded(await putTake(slot, made))}
+          onMade={async (slot, made) => (await putTake(slot, made)).forEach(onRecorded)}
           onClose={() => setRunning(false)}
         />
       ) : null}
@@ -284,7 +286,7 @@ export function RecordingsTab({ langs, languages, cards, modules, systems, onRec
     const ids = new Set(held.map((d) => d.id));
     return [
       ...held.map((d) => groupOf(d, cards)),
-      { id: "", title: "In no module", slots: cards.filter((c) => c.lang === lang && !(c.decks || []).some((x) => ids.has(x))).flatMap(slotsOfCard) },
+      { id: "", title: "In no module", slots: eachOnce(cards.filter((c) => c.lang === lang && !(c.decks || []).some((x) => ids.has(x))).flatMap(slotsOfCard)) },
     ].filter((g) => g.slots.length);
   }, [cards, modules, lang]);
   const [group, setGroup] = useState<string | null>(null);

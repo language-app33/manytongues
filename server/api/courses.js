@@ -55,6 +55,7 @@ import { readSet } from "../../src/sets.ts";
 /* Who speaks on a space's recordings, and with which accent (0.912). */
 import { withTake } from "../../src/record-on.ts";
 import { slotsOfCard } from "../../src/recorded.ts";
+import { PAIR_SIDES, isPairCard, wordClipsIn, wordClipsOf, wordKey, wordsOfPair } from "../../src/people.ts";
 import { isOpen, isSound, isToken, linkForTeacher, linkKey, linksKey, newLink, takeKey, withWaiting, wordsFor } from "../recording-links.js";
 import { NAME_MAX, NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
 
@@ -241,6 +242,7 @@ const clipsOfOne = (card) => [
   ...formsOf(card).flatMap((/** @type {Record<string, any>} */ f) => [
     ...(f.clips || []),
     ...(f.slowClips || []),
+    ...wordClipsIn(f),
     /* And whatever its accepted answers hold. A recording belongs to the
        answer it is of, and the form's two lists are written from those —
        so in an ordinary card these add nothing. They are read anyway,
@@ -4840,7 +4842,10 @@ async function handle(req) {
               clips: clipList(f.clips),
               slowClips: clipList(f.slowClips),
               /* And who is speaking on each, where the teacher said (0.629). */
-              ...voiceMap(f.voices, [...clipList(f.clips), ...clipList(f.slowClips)]),
+              /* The two words of a pair of people, each with its own
+                 (0.961). Only on such a card. */
+              ...pairSounds(f),
+              ...voiceMap(f.voices, [...clipList(f.clips), ...clipList(f.slowClips), ...wordClipsIn(pairSounds(f))]),
               /* The pictures on this form — see imageList. Absent rather than
                  empty on a form with none, which is every form written before
                  a card could carry one. */
@@ -5055,6 +5060,13 @@ async function handle(req) {
          `ar` and `lat` strings stay beside it: they are what the wire and
          every export have always carried, and what a client on the old
          build still reads. */
+      /** @param {Record<string, any>} form */
+      function pairSounds(form) {
+        if (!isPairCard(card)) return {};
+        const held = wordClipsOf(form);
+        const sounds = { i: { clips: clipList(held.i.clips), slowClips: clipList(held.i.slowClips) }, you: { clips: clipList(held.you.clips), slowClips: clipList(held.you.slowClips) } };
+        return wordClipsIn({ wordClips: sounds }).length ? { wordClips: sounds } : {};
+      }
       /** @param {Record<string, any>} form */
       function storedAnswers(form) {
         return answersOf(form, answerFields())
@@ -5766,7 +5778,7 @@ async function handle(req) {
         return { error: "bad-hash", status: 400 };
       }
       /** @type {import("../../src/record-on.ts").SlotAt} */
-      const where = { part, at, ar: String(slot.ar || ""), ...(Number.isInteger(slot.answer) ? { answer: slot.answer } : {}) };
+      const where = { part, at, ar: String(slot.ar || ""), ...(Number.isInteger(slot.answer) ? { answer: slot.answer } : {}), ...(slot.word === "i" || slot.word === "you" ? { word: slot.word } : {}) };
       const what = { hash, over, slow: !!take.slow, who: String(take.who || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX) };
       let found = true;
       /** @type {any} */
@@ -5800,6 +5812,36 @@ async function handle(req) {
       }
       await taught();
       return { card: next, holding };
+    }
+
+    /**
+     * The same, and onto every other pair of the same teacher's people that
+     * has the word, where it is a word of a pair (0.961). One that cannot
+     * take it is passed over: the word it was asked for has it.
+     * @param {Record<string, any>} card @param {any} slot @param {any} take
+     * @returns {Promise<{ error: string, status: number } | { cards: Record<string, any>[] }>}
+     */
+    async function recordWord(card, slot, take) {
+      const first = await recordOnto(card, slot, take);
+      if ("error" in first) return first;
+      const done = [first];
+      if (isPairCard(card) && slot && slot.word) {
+        const ids = (await readJson(store, K.myCards(card.owner))) || [];
+        const rest = (await readManyJson(store, ids.filter((/** @type {string} */ x) => x !== card.id).map(K.card)))
+          .filter((c) => c && c.lang === card.lang && isPairCard(c));
+        for (const other of rest) {
+          /* As it is worked on or as students have it, one switched off
+             too: it may come back. */
+          const same = [workingOf(other), other].flatMap((c) => {
+            const two = wordsOfPair(String((formsOf(c)[0] || {}).ar || ""));
+            return PAIR_SIDES.filter((w) => two[w] && wordKey(two[w]) === wordKey(slot.ar)).map((w) => ({ part: "forms", at: 0, word: w, ar: two[w] }));
+          })[0];
+          if (!same) continue;
+          const r = await recordOnto(other, same, take);
+          if (!("error" in r)) done.push(r);
+        }
+      }
+      return { cards: done.map((r) => ({ ...teacherView(r.card), decks: r.holding })) };
     }
 
     /*
@@ -5887,9 +5929,9 @@ async function handle(req) {
       const card = id ? await loadCard(id) : null;
       if (!card) return json({ error: "no-card" }, 404);
       if (!(await mayEditCard(card))) return json({ error: "not-yours" }, 403);
-      const r = await recordOnto(card, body.slot, body.take);
+      const r = await recordWord(card, body.slot, body.take);
       if ("error" in r) return json({ error: r.error }, r.status);
-      return json({ ok: true, card: { ...teacherView(r.card), decks: r.holding } });
+      return json({ ok: true, card: r.cards[0], ...(r.cards.length > 1 ? { also: r.cards.slice(1) } : {}) });
     }
 
     /*
@@ -7101,12 +7143,12 @@ async function handle(req) {
           }
           if (!(await store.get(K.clip(w.hash), { type: "text" }))) await store.set(K.clip(w.hash), data);
           CLIPS_HERE.add(w.hash);
-          const r = await recordOnto(card, w.slot, { hash: w.hash, who: w.who });
+          const r = await recordWord(card, w.slot, { hash: w.hash, who: w.who });
           if ("error" in r) {
             failed = r.error;
             continue;
           }
-          cards.push({ ...teacherView(r.card), decks: r.holding });
+          cards.push(...r.cards);
         }
         settled.push(w);
       }
