@@ -8,6 +8,16 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.943 — 1 January 2027
+
+**The homepage and the About page say how ManyTongues started**, with someone
+learning Palestinian Arabic and Huế Vietnamese, and carry no name or photo.
+The blanks are gone.
+
+**Teachers can sign up without a switch.** On a site that can send email,
+“Start teaching” opens the sign-up form. A variable, `OPEN_SIGNUP` set to
+`off`, closes it again.
+
 ## 0.942 — 1 January 2027
 
 **ManyTongues can be found by search engines and AIs.**

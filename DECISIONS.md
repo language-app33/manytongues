@@ -13673,3 +13673,11 @@ The owner chose each part from pictures.
   would be checked before going live, and everything on beta goes live at the
   next merge, so the page leaves them out unless it is beta's.
 
+## Teachers can sign up by default (0.943)
+
+`OPEN_SIGNUP` had to be `on`, because sign-up was built before the privacy
+page and terms were ready. They are, and the owner asked why a switch was
+still needed. Now it is open wherever email works, and `off` closes it. A
+site without email is closed whatever the variable says, since a teacher
+signs in by email. What is accepted: setting up email on the live app opens
+it in the same step.

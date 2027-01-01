@@ -27,8 +27,8 @@ export const CODE_TRIES = 5;
 export const CODES_AN_HOUR = 5;
 
 export const mailReady = (env = process.env) => sender !== null || !!(env.BREVO_API_KEY && env.MAIL_FROM);
-/** Whether a teacher may open a space on their own. The owner switches it on. */
-export const signupOpen = (env = process.env) => env.OPEN_SIGNUP === "on" && mailReady(env);
+/** Whether a teacher may open a space on their own: on a site that can send email, unless it is switched off (0.943). */
+export const signupOpen = (env = process.env) => env.OPEN_SIGNUP !== "off" && mailReady(env);
 
 /** An address as it is compared and stored, or "" for what is not one. @param {unknown} raw */
 export function addressOf(raw) {

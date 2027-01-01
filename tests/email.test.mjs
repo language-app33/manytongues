@@ -46,7 +46,7 @@ beforeEach(() => {
   post = [];
   forgiveAll();
   setSender(async (m) => void post.push(m));
-  process.env.OPEN_SIGNUP = "on";
+  delete process.env.OPEN_SIGNUP;
 });
 const open = (/** @type {string} */ name, /** @type {string} */ email) =>
   call("signup-space", "", { displayName: name, email, agreed: true, language: "ar-PS", spaceName: `${name}'s Arabic` });
@@ -56,8 +56,10 @@ test("with no way to send email, none of this is offered", async () => {
   assert.deepEqual((await call("doors")).json, { ok: true, email: false, signup: false });
   assert.equal((await open("Early", "early@example.com")).status, 403);
   assert.equal((await call("email-code", "", { email: "early@example.com" })).status, 503);
+  /* One that can send email takes new teachers, unless told not to (0.943). */
   setSender(async () => {});
-  delete process.env.OPEN_SIGNUP;
+  assert.deepEqual((await call("doors")).json, { ok: true, email: true, signup: true });
+  process.env.OPEN_SIGNUP = "off";
   assert.deepEqual((await call("doors")).json, { ok: true, email: true, signup: false });
   assert.equal((await open("Early", "early@example.com")).json.error, "signup-closed");
 });

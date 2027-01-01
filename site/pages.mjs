@@ -101,7 +101,7 @@ function home() {
       sub: "The practice app where your students learn what you teach, between lessons.",
       sub2: "Any dialect or variety, taught the way you speak it.", pic: "{{ heroPic }}", alt: "{{ heroAlt }}",
     }) + part("maker", more) + part("points") + part("no-translation", live_) + part("how") + part("students") + part("languages")
-      + part("voice-and-space", { slug: "saras-lessons", space: "Sara's Lessons" }) + part("note", { heading: "Who makes ManyTongues" })
+      + part("voice-and-space", { slug: "saras-lessons", space: "Sara's Lessons" }) + part("note", { heading: "How ManyTongues started" })
       + part("questions", { bg: "#FFFFFF" }) + part("end", more) + part("footer") + part("pinned", more),
   };
 }
@@ -148,7 +148,7 @@ export const pages = (o = {}) => [
   { path: "/compare/anki", file: "compare-anki.html", title: "ManyTongues or Anki?", about: "What each is good at, for a language teacher.", body: part("anki") + part("end", more) + part("footer") },
   {
     path: "/about", file: "about.html", title: "About ManyTongues", about: "Made for human teachers teaching human students.",
-    body: part("about") + part("note", { heading: "Taleb, who makes it" }).replace(/<br><a href="\/about".*?<\/a>/, "") + part("end", more) + part("footer"),
+    body: part("about") + part("note", { heading: "How it started" }).replace(/<br><a href="\/about".*?<\/a>/, "") + part("end", more) + part("footer"),
   },
 ];
 

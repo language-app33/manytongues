@@ -21,7 +21,6 @@ for (const p of pages()) await writeFile(path.join(dist, "site", p.file), render
 process.env.DATA_DIR = path.join(dir, "data");
 process.env.DIST_DIR = dist;
 process.env.ADMIN_KEY = "letmein";
-process.env.OPEN_SIGNUP = "on";
 const { createApp } = await import("../server/index.js");
 const { setSender } = await import("../server/email.js");
 setSender(async () => {});
@@ -58,7 +57,7 @@ test("every page is whole, and every link on it leads somewhere", async () => {
   for (const p of pages()) {
     const html = render(p);
     const shown = html.replace(/ data-set="[^"]*"/g, "");
-    assert.doesNotMatch(shown, /\[\[|\{\{|<if |<each |undefined|_blob|dc\.html/, p.path);
+    assert.doesNotMatch(shown, /\[\[|\[[A-Z]+\]|Your photo|Taleb|\{\{|<if |<each |undefined|_blob|dc\.html/, p.path);
     for (const [, to] of html.matchAll(/ href="(\/[^"]*)"/g)) {
       if (to.startsWith("/?")) assert.ok(startIn(to.slice(1)), `${p.path} → ${to}`);
       else assert.ok(known.has(to) || await stat(new URL(`../public${to}`, import.meta.url)), `${p.path} → ${to}`);
