@@ -61,8 +61,8 @@ import { clock } from "./song.ts";
 import { isAsked } from "./scheduler.ts";
 import type { Value } from "./variables.ts";
 import { sentencesOf } from "./review.ts";
-import { isPeopleCard, isPersonOff, peopleGroupName, peopleStepOf } from "./people.ts";
-import { aboutPerson, asMeaning, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor } from "./variables.ts";
+import { isPeopleCard, isPeopleSlot, isPersonOff, NAMED_BY, peopleGroupName, peopleStepOf } from "./people.ts";
+import { aboutPerson, asMeaning, blankName, cardRef, combosIn, fillNames, fillsOf, isLent, saidByPerson, saidToPerson, slotsOf, splitSlots, valuesFor, WORD_SLOT } from "./variables.ts";
 import { citationOf, colOf, isCell, linkedToNothing, NO_PARTNER, ownerOf, partnerOf, personsOf, rowIdsOf, rowOf, slotLinks, slotRows, tensesOf } from "./verbs.ts";
 
 /* A card, a form of one, a turn of one, or a half-written draft — open for
@@ -446,6 +446,38 @@ export function tensedBlanks(
     const names = fillsOf(card, kindOf(card, lang));
     for (const slot of holes) if (!out.has(slot) && names.includes(slot)) out.set(slot, spec);
     if (out.size === holes.length) break;
+  }
+  return out;
+}
+
+/** What a link from one blank to another says, to whoever reads the card:
+    the blank it follows, or, on a name's, whose name it is (0.962). */
+export const linkSaid = (slot: string, to: string): string => {
+  const named = NAMED_BY.find((n) => n.slot === to);
+  if (named) return `${named.whose} name`;
+  if (to !== NO_PARTNER) return blankName(to);
+  return slot === "person" ? "Someone else\u2019s name" : "nothing";
+};
+
+/**
+ * Which of a form's blanks are filled by names whose owner the sentence can
+ * say (0.962): a name beside *I*, *you*, *he* or *she*. The blanks of those
+ * people, in the order written, for each.
+ */
+export function namedBlanks(
+  form: Held | null | undefined,
+  pool: Held[],
+  lang: Lang | null | undefined,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const holes = slotsOf(form);
+  const people = NAMED_BY.map((n) => n.slot).filter((s) => holes.includes(s));
+  if (!people.length || !lang || !lang.people) return out;
+  for (const card of pool || []) {
+    if (card.lang && card.lang !== lang.id) continue;
+    if (str(card.category) !== "person") continue;
+    const names = fillsOf(card, kindOf(card, lang));
+    for (const slot of holes) if (names.includes(slot) && !isPeopleSlot(slot) && slot !== WORD_SLOT) out.set(slot, people);
   }
   return out;
 }
@@ -1066,6 +1098,14 @@ export const CARD_FACTS: FieldRule[] = [
         : [],
   },
   {
+    key: "enMany",
+    on: "form",
+    label: "English for more than one",
+    what: "What a noun is called in English after a number above one, in a language whose noun has no plural. Used in sentences; a noun without it is not counted in them.",
+    reader: "both",
+    shown: asIs,
+  },
+  {
     key: "images",
     on: "form",
     label: "Images",
@@ -1127,11 +1167,11 @@ export const CARD_FACTS: FieldRule[] = [
   {
     key: "agrees",
     on: "form",
-    label: "Which blank each blank agrees with",
-    what: "Where a sentence links a blank to the one it takes its form from — an adjective to the verb, where the language drops the pronoun. A blank not linked agrees with the first other blank; one linked to nothing goes through every form in turn.",
+    label: "Which blank each blank goes with",
+    what: "Where a sentence links a blank to the one it takes its form from — an adjective to the verb, where the language drops the pronoun. A blank not linked agrees with the first other blank; one linked to nothing goes through every form in turn. On a name's blank, whose name it is.",
     reader: "both",
     shown: (value) => Object.entries(slotLinks({ agrees: value })).map(
-      ([slot, to]) => `${slot} · ${to === NO_PARTNER ? "nothing" : to}`,
+      ([slot, to]) => `${blankName(slot)} · ${linkSaid(slot, to)}`,
     ),
   },
   {

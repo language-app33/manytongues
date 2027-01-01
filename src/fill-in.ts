@@ -10,7 +10,7 @@ import {
   baseName, categoryChoices, oneValuePerCard, placeNounForms, shapeOf, tableFor,
 } from "./card-editor.tsx";
 import type { CardShape, NounBox } from "./card-editor.tsx";
-import { answerDims, asksLexical, cap, cardDims, categoryLabel, specOf } from "./languages.ts";
+import { answerDims, asksLexical, cap, cardDims, categoryLabel, propertyLabel, specOf } from "./languages.ts";
 import { citationOf, joinsOf, personsOf, tensesOf } from "./verbs.ts";
 import type { VerbPerson, VerbSpec, VerbTense } from "./types.ts";
 import { examplesRowOf } from "./examples.ts";
@@ -233,7 +233,7 @@ export function aboutOf(d: Laid, card: Card): Partial<Record<About, boolean>> {
     out.property = dims.some((x) => !said(lead[x.field]) || lead[x.field] === "na") || (gender && (!said(nounGenderOf(forms)) || nounGenderOf(forms) === "na"));
   }
   const lexical = lang.lexical;
-  if (lexical && asksLexical(lang, { category, value: lead[lexical.key] })) out.lexical = !said(lead[lexical.key]);
+  if (lexical && asksLexical(lang, { category, value: lead[lexical.key] })) out.lexical = !said(lead[lexical.key]) || (!!lang.englishMany && !said(lead.enMany));
   out.description = !said(lead[DESC]);
   /* Groups are for blanks, which a language of plain cards has none of. */
   if (!hasSlots(lead) && !lang.basicOnly) out.groups = !fillNames(card).length;
@@ -281,8 +281,8 @@ export function boxesFor(cards: Card[], langOf: (card: Card) => Lang): TickBox[]
     for (const a of ABOUT) {
       if (!(a in about)) continue;
       const label = a === "kind" ? "Kind of word"
-        : a === "property" ? `${categoryLabel(lang, d.category) || "Word"} property`
-          : a === "lexical" ? cap((lang.lexical || { label: "" }).label)
+        : a === "property" ? propertyLabel(lang, d.category)
+          : a === "lexical" ? `${cap((lang.lexical || { label: "" }).label)}${lang.englishMany ? ", and English for more than one" : ""}`
             : a === "description" ? `Description in ${lang.name}` : "Groups";
       count(a, "about", label, !!about[a]);
     }

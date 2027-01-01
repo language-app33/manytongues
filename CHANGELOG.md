@@ -8,6 +8,28 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.962 — 1 January 2027
+
+**Vietnamese sentences with blanks: names that fit, "con mèo", and "2 cats".**
+
+- **A name can fit the word for "I".** A name's card asks who has this name:
+  a man, a woman, or either. A sentence with a name and "I", "you", "he" or
+  "she" in it asks whose name it is, under Blanks; a conversation asks it on
+  the line. Say it is the speaker's, and "Anh tên là Lan" is never made. Say
+  it is someone else's, and "Anh thích Lan" still is. Until you answer, any
+  name is used, as before.
+- **A noun with its classifier.** When you add a noun blank to a Vietnamese
+  sentence, you choose "mèo", the word alone, or "con mèo", with its
+  classifier, for "2 con mèo" and "con mèo này". A noun with no classifier on
+  its card stays out of the second kind.
+- **English for more than one.** A noun's card has a box for it, under the
+  classifier: "cats". Sentences use it after a number above one.
+
+Trade-off: a noun with that box empty is no longer used after a number above
+one, so sentences that said "2 cat" are gone until you fill it in.
+
+To check by hand: the new questions on a real phone.
+
 ## 0.960 — 1 January 2027
 
 **Add new cards while filling in others.**

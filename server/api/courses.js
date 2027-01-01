@@ -4791,6 +4791,9 @@ async function handle(req) {
               ar: String(f.ar || "").slice(0, 400),
               en: String(f.en || "").slice(0, 400),
               lat: String(f.lat || "").slice(0, 400),
+              /* A noun's English for more than one (0.962), where its
+                 language has no plural to write it on. Absent where empty. */
+              ...(String(f.enMany || "").trim() ? { enMany: String(f.enMany).trim().slice(0, 400) } : {}),
               /* Whatever grammatical values the form carries. The server does
                  not know which language uses which; it stores what it is
                  given, so a card is never stripped by passing through here. */
@@ -4927,6 +4930,8 @@ async function handle(req) {
                    the end — the narrowing a sentence's form carries, read the
                    same way. A picked turn brings its sentence's. */
                 ...slotTenses(ln),
+                /* And whose name a name in it is (0.962). */
+                ...slotAgrees(ln),
                 ar: String(ln.ar || "").slice(0, 400),
                 en: String(ln.en || "").slice(0, 400),
                 lat: String(ln.lat || "").slice(0, 400),

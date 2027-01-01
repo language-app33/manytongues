@@ -47,6 +47,9 @@ export interface PeopleRow {
   theirs?: string;
   /** A pair only one of the two can say: *anh* for "I" is a man's word. */
   by?: Speaker;
+  /** Whether the one a pair is said to is a man or a woman, where the word
+      for *you* says so (0.962): a name of theirs has to fit it. */
+  hearer?: Speaker;
   /** The line under a question, where `to` does not make it. */
   line?: string;
   /** Words some speakers would say here too: never put beside the right two
@@ -179,7 +182,7 @@ export function peopleScene(row: PeopleRow, self: Speaker | ""): string {
 }
 
 /** What stands in a blank for one row. */
-export interface PeopleValue { ar: string; en: string; said: string; step: number; by?: Speaker }
+export interface PeopleValue { ar: string; en: string; said: string; step: number; by?: Speaker; sex?: Speaker }
 export function peopleValue(card: Held, ar: string, slot: string, rows: PeopleRow[] | undefined): PeopleValue | null {
   const row = peopleRowOf(card, rows);
   if (!row || !peopleSlotsOf(card).includes(slot)) return null;
@@ -187,14 +190,27 @@ export function peopleValue(card: Held, ar: string, slot: string, rows: PeopleRo
   if (pair && (!pair.i || !pair.you)) return null;
   const word = pair ? (slot === "person-i" ? pair.i : pair.you) : String(ar || "").trim();
   if (!word) return null;
+  const kind = kindOfRow(row.id);
+  const sex: Speaker | undefined = slot === "person-i" ? row.by : slot === "person-you" ? row.hearer
+    : kind === "he" || slot === "person-he" ? "m" : kind === "she" || slot === "person-she" ? "f" : undefined;
   return {
     ar: word,
     en: (SLOTS.find((s) => s.slot === slot) as { en: string }).en,
     said: peopleLine(row, slot),
     step: row.step,
     ...(row.by ? { by: row.by } : {}),
+    ...(sex ? { sex } : {}),
   };
 }
+
+/** The blanks whose person a name in the same sentence can belong to, and
+    how the editor says it is theirs. */
+export const NAMED_BY: { slot: string; whose: string }[] = [
+  { slot: "person-i", whose: "The speaker\u2019s" },
+  { slot: "person-you", whose: "The listener\u2019s" },
+  { slot: "person-he", whose: "His" },
+  { slot: "person-she", whose: "Hers" },
+];
 
 /** Whether a learner says this themselves (the owner's 4a): everything
     until they have said which words are theirs. */

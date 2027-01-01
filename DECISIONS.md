@@ -13902,3 +13902,30 @@ transliterations alone would otherwise make cards with nothing to ask.
 was Claude's choice, not the owner's: the open module, else the modules of the
 card it follows, leaving out personal sets and modules whose cards are fixed,
 which have no Add a card at all when they are the one open.
+
+## A Vietnamese name, noun and number in a sentence (0.962)
+
+Vietnamese words don't change for gender or number, so nothing agrees, and
+three sentences still came out wrong: "Anh tên là Lan", "hai mèo", "two cat".
+The owner chose 1b, 2b and 3b of the page that set them out.
+
+- **The link is the teacher's to make, never guessed.** "Anh tên là Lan" and
+  "Anh thích Lan" have the same two blanks. So the name's blank is linked to
+  the person's (`agrees`, which already said which blank follows which), and
+  `NO_PARTNER` is somebody else's. Unanswered is as before, so no sentence a
+  teacher had approved went away. Both sides have to be known for a pair to be
+  refused (`unfitName`): "em" says nothing about who is speaking.
+- **Whose kind of name is an axis of its own** (`bearer`), not `gender`, which
+  Vietnamese doesn't declare and which would bring agreement with it. `hearer`
+  on a pair is the same fact about the one spoken to.
+- **The classifier is in the blank's name** (`{{noun-classifier}}`), as the
+  readings `-is` and `is-` are, because it is a choice about the sentence and
+  has to hold in both fields. It changes the script and not the English.
+- **English for more than one is on the card's word** (`enMany`), not a plural
+  form: a form would be asked, and the Vietnamese is the same word. It is read
+  where the English has a number above one just before the noun, past blanks
+  that describe it ("2 black cats"). A noun without it is left out there, by
+  the owner's choice, rather than made into "2 cat".
+- **`initialForms` copies a card's own word field by field.** A new field on a
+  form has to be added there or the editor drops it on the next save, which is
+  how `enMany` was lost the first time it was tried in the real app.

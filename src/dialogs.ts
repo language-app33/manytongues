@@ -200,7 +200,7 @@ export const pickedFrom = (line: Scene): string => String((line && line.from) ||
    recordings, the narrowing of its blanks, and the words it teaches. Its
    own name, speaker and cast stay the line's, because those are about
    this scene rather than about the sentence. */
-const PICKED_FIELDS = ["ar", "en", "lat", "clips", "slowClips", "recs", "tenses", "uses"];
+const PICKED_FIELDS = ["ar", "en", "lat", "clips", "slowClips", "recs", "tenses", "agrees", "uses"];
 
 /**
  * A picked line with the sentence card's current words in it.

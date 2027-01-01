@@ -4639,6 +4639,10 @@ fieldset.at-cardlock:disabled .at-field { margin-bottom:16px; }
 .at-screen.cardform.reading .at-screeninner .at-formblock.at-readmade { border-top:0; margin-top:8px; padding-top:0; }
 .at-screen.cardform.reading .at-readmade .at-hint { font-size:13px; }
 .at-screen.cardform.reading .at-readfoot { padding-bottom:24px; }
+/* Whose name a name in a sentence is (0.962): under the blanks it is
+   about, and nothing to read until somebody has said. */
+.at-whosename { margin-top: var(--s4); }
+.at-screen.cardform.reading .at-whosename.unset { display:none; }
 /* The word's box at the top (0.760, the owner's 2b): a soft box of its
    own, with everything under it starting at the left. See CardHero. */
 .at-screen.cardform.reading .at-screeninner .at-formblock.at-cardhero { margin:12px 0 0;
