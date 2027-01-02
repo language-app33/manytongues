@@ -8,6 +8,23 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.971 — 2 January 2027
+
+**A new About page, and the homepage's languages.**
+
+- **The About page says who teaches.** Under the heading: “AI doesn't teach
+  your students here. You do.” A section further down says that using AI to
+  prepare a lesson is up to the teacher, and that only what they approve
+  reaches students.
+- **Its three paragraphs are now “A week with ManyTongues”:** the lesson, what
+  the teacher gives students to practice, their practice, and the next lesson.
+  It says that this can be something new, or cards or a whole module the
+  teacher already has.
+- **“Which language do you teach?”** takes the place of “Teach any of eight
+  languages” on the homepage. Choosing a language shows a line about it, a
+  picture of it in the app and a link to its page. It starts on the visitor's
+  own language, and the sign-up form then opens on the one chosen.
+
 ## 0.970 — 2 January 2027
 
 **The homepage, second round.**

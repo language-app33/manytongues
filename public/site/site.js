@@ -30,6 +30,23 @@ const PHRASES = {
 const MEANT = "See you tomorrow";
 const ENGLISH = ["", "How are you?", "Good morning", "No problem", "Good night"];
 
+/**
+ * What the homepage says of each: a heading and a line on how it is written
+ * or heard. Only Arabic's, Hebrew's and Vietnamese's own pages speak of their
+ * grammar: on the homepage the eight are equals.
+ * @type {Record<string, [string, string]>}
+ */
+const ABOUT = {
+  ar: ["Your Arabic, vowel marks and all", "Write it with vowel marks, and each student sees them only when they're wanted. The same goes for Latin letters."],
+  fr: ["Your French, accents and all", "A student who writes “eleve” for “élève” is right, and sees where the accents go."],
+  de: ["Your German, umlauts and all", "“Schon” isn't “schön”. Students without a German keyboard can tap the letters on the screen."],
+  he: ["Your Hebrew, vowel marks and all", "Write it with vowel marks, and they show only when they're wanted."],
+  it: ["Your Italian, accents and all", "A student who writes “citta” for “città” is right, and sees where the accent goes."],
+  pt: ["Your Portuguese, accents and all", "A student who writes “pao” for “pão” is right, and sees where the accent goes."],
+  es: ["Your Spanish, accents and all", "A student who writes “corazon” for “corazón” is right, and sees where the accent goes."],
+  vi: ["Your Vietnamese, tones and all", "Students train their ear on the tones, in the voice you record."],
+};
+
 /** House, book, sun and bread, for a card that is one word. @type {Record<string, string[]>} */
 const WORDS = {
   ar: ["بيت", "كتاب", "شمس", "خبز"], he: ["בית", "ספר", "שמש", "לחם"], vi: ["nhà", "sách", "mặt trời", "bánh mì"],
@@ -76,11 +93,11 @@ function looksLike(word, other) {
 /**
  * What the visitor has done so far. Until they write a word or what it
  * means, the exercises are made from an example; `a` holds their answers,
- * by exercise.
- * @typedef {{ word: string, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, a: Record<string, any> }} State
+ * by exercise; `teach` is the language they chose to see, or "".
+ * @typedef {{ word: string, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, teach: string, a: Record<string, any> }} State
  */
 /** @returns {State} */
-export const fresh = () => ({ word: "", mean: "", rec: false, busy: false, silent: false, pic: "", badPic: false, a: {} });
+export const fresh = () => ({ word: "", mean: "", rec: false, busy: false, silent: false, pic: "", badPic: false, teach: "", a: {} });
 
 const GOOD = "#1F7A55", BAD = "#B3402A";
 const tint = (/** @type {string} */ st) =>
@@ -112,6 +129,7 @@ export function values(s, pageLang, seen) {
       : WORDS[id].map((t, i) => [t, ENGLISH_WORDS[i]]);
   const [x, y] = around.filter((o) => norm(o[0]) !== norm(word) && norm(o[1]) !== norm(mean));
 
+  const teach = s.teach || pageLang || seen || "fr";
   /** @type {Record<string, string>} */
   const right = { c1: M, c4: W, c8: W, c9: W, c11: "Your picture" };
   const choose = (/** @type {string} */ k, /** @type {string[]} */ list) => list.map((t) => ({ t, k, ...tint(a[k] === t ? (t === right[k] ? "ok" : "no") : "") }));
@@ -127,7 +145,10 @@ export function values(s, pageLang, seen) {
     word: s.word, mean: s.mean, made, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
     cardWord: WORDS[pageLang || seen || "es"][3],
     stepPic: `/site/${seen === "vi" ? "pt" : "vi"}.jpg`,
-    teaches: NAMES[pageLang || seen || "fr"],
+    teaches: NAMES[teach],
+    langs: Object.keys(NAMES).map((k) => ({ id: k, name: NAMES[k], on: String(k === teach), ...(k === teach ? { line: "#F7C548", fill: "#F7C548", ink: "#0F2A28" } : { line: "#6E8F8A", fill: "transparent", ink: "#FFFFFF" }) })),
+    langName: NAMES[teach], langHead: ABOUT[teach][0], langLine: ABOUT[teach][1], langTo: `/for/${NAMES[teach].toLowerCase()}`,
+    langPic: `/site/${teach}.jpg`, langAlt: `A student choosing the meaning of a phrase in ${NAMES[teach]} in the app`,
     ready: made ? "Your first course is ready, with the card you made here already in it." : "Your first course is ready. Make a card on this page, and it'll be waiting there.",
     rec: s.rec, noRec: !s.rec, recFill: s.busy ? "#FFE3DB" : "#FFFFFF", recDot: s.busy ? "2px" : "50%",
     /* A recording that is done says so, and only then is recording it again offered, quietly. */
@@ -304,8 +325,9 @@ function run() {
     if (!el) return;
     if (el instanceof HTMLAnchorElement) {
       if (document.querySelector("#try")) keep();
-      /* With no card to say it, the visitor's own language starts the sign-up. */
-      if (!v.made && seen && !el.search.includes("lang=")) el.search += `&lang=${seen}`;
+      /* With no card to say it, the language they chose, or their own, starts the sign-up. */
+      const own = s.teach || seen;
+      if (!v.made && own && !el.search.includes("lang=")) el.search += `&lang=${own}`;
       return;
     }
     const what = el.dataset.click || "";
@@ -317,6 +339,7 @@ function run() {
       first.focus({ preventScroll: true });
       tile.scrollIntoView({ block: "center", inline: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } else if (what.endsWith(".check")) change(answered(s, what.replace(".check", ""), v));
+    else if (what.startsWith("langs.")) change({ teach: at(v, what.replace(/\.go$/, "")).id });
     else {
       const o = at(v, what.replace(/\.go$/, ""));
       change(answered(s, o.k, v, o.t));

@@ -55,6 +55,8 @@ input::placeholder{color:#5F736F;font-weight:600;opacity:1}
 @media (max-width:720px){.strip{display:flex}}
 @media (min-width:721px){.phone{display:none!important}}
 @media (max-width:720px){.wide{display:none!important}}
+/* Room for the longest, so the picture stays put from one language to the next. */
+@media (max-width:720px){.lang-line{min-height:4.44em}}
 /* Said aloud to somebody who can't see the page, and not shown. */
 .heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ask{border-top:2px solid #D5DEDC}

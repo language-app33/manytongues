@@ -78,6 +78,18 @@ test("the examples follow the visitor's language, where it is taught", () => {
   assert.deepEqual([["", "fr"], ["", ""]].map(([page, seen]) => values(fresh(), page, seen).cardWord), ["pain", "pan"]);
 });
 
+test("choosing a language shows it, starting from the visitor's own", () => {
+  const at = (/** @type {string} */ teach, /** @type {string} */ seen) => {
+    const v = values({ ...fresh(), teach }, "", seen);
+    assert.deepEqual(v.langs.filter((/** @type {any} */ l) => l.on === "true").map((/** @type {any} */ l) => l.name), [v.langName]);
+    return [v.langName, v.langTo, v.langPic, v.teaches];
+  };
+  assert.deepEqual(at("", ""), ["French", "/for/french", "/site/fr.jpg", "French"]);
+  assert.equal(at("", "vi")[0], "Vietnamese");
+  assert.deepEqual(at("he", "vi"), ["Hebrew", "/for/hebrew", "/site/he.jpg", "Hebrew"]);
+  for (const { id, name } of values(fresh(), "", "").langs) assert.match(values({ ...fresh(), teach: id }, "", "").langHead, new RegExp(name));
+});
+
 test("the boxes start empty over an example, and what they write takes its place", () => {
   const at = (/** @type {Partial<import("../public/site/site.js").State>} */ more) => values({ ...fresh(), ...more }, "", "it");
   const now = at({});

@@ -14056,3 +14056,19 @@ The owner's answers of 2 January 2027, on the same page of mock-ups as 0.956.
 - **Help, Privacy and Terms get the footer when the site is built** (`written`
   in `site/pages.mjs`), over the plain copies in `public/`, so that there is
   one footer to keep.
+
+## The About page and the homepage's languages (0.971)
+
+The owner's answers of 2 January 2027 (About page 1a, 2a, 3c, 4c; homepage
+37a, 38a).
+
+- **The About page never says "no AI" or "AI-free".** The app has none, but a
+  teacher can bring in cards written with one. It says who is in charge.
+- **The week says that existing material can be given again,** at the owner's
+  request: "Add existing cards" and "Add to another course" do it. The mock-up's
+  "No AI does it for you" went, as the section after it says it better.
+- **On the homepage Arabic, Hebrew and Vietnamese speak of vowel marks and
+  tones, not grammar,** so that the eight stay equals there; only their own
+  pages speak of their grammar.
+- **The languages are buttons, not links.** Without the page's script they do
+  nothing, and the links in the footer still lead to the eight pages.

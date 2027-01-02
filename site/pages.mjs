@@ -153,7 +153,7 @@ export const pages = (o = {}) => [
   { path: "/compare/quizlet", file: "compare-quizlet.html", title: "ManyTongues or Quizlet?", about: "What each is good at, for a language teacher.", body: part("quizlet") + part("end", more) + part("footer") },
   { path: "/compare/anki", file: "compare-anki.html", title: "ManyTongues or Anki?", about: "What each is good at, for a language teacher.", body: part("anki") + part("end", more) + part("footer") },
   {
-    path: "/about", file: "about.html", title: "About ManyTongues", about: "Made for human teachers teaching human students.",
+    path: "/about", file: "about.html", title: "About ManyTongues", about: "Made for human teachers teaching human students. AI doesn't teach your students here. You do.",
     body: part("about") + part("note", { heading: "How it started" }).replace(/<br><a href="\/about".*?<\/a>/, "") + part("end", more) + part("footer"),
   },
 ];
