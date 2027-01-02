@@ -8,6 +8,21 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.972 — 2 January 2027
+
+**The app can have its own address.**
+
+- **manytongues.co can now always be the website, and app.manytongues.co
+  always the app.** Until now one address showed either, depending on whether
+  you were signed in. Nothing changes until the new address is set up and
+  switched on; the steps are in `docs/APP-ADDRESS.md`.
+- **Once it is on, old links still open the app:** a space's short address,
+  such as manytongues.co/sara, invitations, sign-in links and recording links.
+- **A card made on the homepage still waits in the new space,** with its
+  recording.
+- **Everyone signs in once more at the new address,** puts the app on their
+  phone again from there, and turns reminders back on.
+
 ## 0.971 — 2 January 2027
 
 **A new About page, and the homepage's languages.**

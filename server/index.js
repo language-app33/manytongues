@@ -21,6 +21,7 @@ import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
+import { GOODBYE, appAddress, pointedAt, standing, websiteFor } from "./addresses.js";
 import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
@@ -232,6 +233,9 @@ for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese"
 const UNLISTED = { "x-robots-tag": "noindex" };
 const BETA = isBeta();
 
+/** The app's own address, or "" while it shares the website's (0.972). */
+const APP = appAddress(process.env.APP_ADDRESS);
+
 /** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string | null} at */
 const nowhere = (at) => at === null || /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
 
@@ -251,8 +255,9 @@ function originOf(req) {
 async function servePublic(res, req, url) {
   const name = PUBLIC[url.pathname];
   if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
-  const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
-  if (html === null) return false;
+  const built = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
+  if (built === null) return false;
+  const html = APP ? pointedAt(built, APP) : built;
   /* A page is worth more than one line of it being current. */
   const over = await firstOver(getStore("arabic-courses")).catch(() => false);
   const body = Buffer.from(withPromise(html, over).replaceAll("%ORIGIN%", originOf(req)));
@@ -277,6 +282,34 @@ const addressOf = (req) => {
     return null;
   }
 };
+
+/**
+ * Where the website and the app each have their address (0.972): send a
+ * request that came to the wrong one to the other, and true if it was. Old
+ * links, and the short addresses of spaces (manytongues.co/sara), come to
+ * the website and go on to the app. Never for good (302), so that taking
+ * APP_ADDRESS away undoes it. What follows a `#` the browser carries over.
+ * @param {ServerResponse} res @param {URL} url @param {"app" | "website"} at
+ */
+async function sentAcross(res, url, at) {
+  const go = (/** @type {string} */ to) => {
+    res.writeHead(302, { location: to, "cache-control": "no-store", "content-length": 0 });
+    res.end();
+    return true;
+  };
+  if (at === "app") return url.pathname !== "/" && url.pathname in PUBLIC ? go(`${websiteFor(APP)}${url.pathname === "/home" ? "/" : url.pathname}${url.search}`) : false;
+  if (url.pathname === "/sw.js") {
+    res.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-cache", "content-length": Buffer.byteLength(GOODBYE), ...workerRules });
+    res.end(GOODBYE);
+    return true;
+  }
+  if (url.pathname in PUBLIC && !(url.pathname === "/" && asksForApp(url.search))) return false;
+  if (url.pathname === "/index.html") return go(`${APP}/${url.search}`);
+  const name = plainly(url.pathname);
+  if (url.pathname !== "/" && (PAGES.has(url.pathname) || nowhere(name))) return false;
+  /* Joined to the address, never read as one: "//elsewhere.com" stays ours. */
+  return go(`${APP}${url.pathname}${url.search}`);
+}
 
 /**
  * @param {ServerResponse} res
@@ -385,7 +418,10 @@ export function createApp() {
       }
 
       const url = addressOf(req);
-      if (url && (await servePublic(res, req, url))) return;
+      const at = standing(APP, req.headers.host);
+      if (url && at !== "both" && (await sentAcross(res, url, at))) return;
+      if (at === "app") res.setHeader("x-robots-tag", "noindex");
+      if (url && at !== "app" && (await servePublic(res, req, url))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);

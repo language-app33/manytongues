@@ -42,10 +42,10 @@ test("the plain address is the homepage, and everything the app reads is the app
 });
 
 test("the app hands over to the homepage only for a visitor in a browser", () => {
-  const visitor = { path: "/", search: "", hash: "", signedIn: false, installed: false, online: true };
+  const visitor = { host: "www.manytongues.co", path: "/", search: "", hash: "", signedIn: false, installed: false, online: true };
   assert.equal(wantsHomepage(visitor), true);
   assert.equal(wantsHomepage({ ...visitor, hash: "#try" }), true);
-  for (const not of [{ signedIn: true }, { installed: true }, { online: false }, { path: "/sara" }, { search: "?join=x" }, { hash: "#key=a-b-c" }]) {
+  for (const not of [{ signedIn: true }, { installed: true }, { online: false }, { host: "app.manytongues.co" }, { path: "/sara" }, { search: "?join=x" }, { hash: "#key=a-b-c" }]) {
     assert.equal(wantsHomepage({ ...visitor, ...not }), false, JSON.stringify(not));
   }
   assert.deepEqual(["?start=teach&lang=fr", "?start=signin", "?start=x", ""].map(startIn), ["teach", "signin", "", ""]);

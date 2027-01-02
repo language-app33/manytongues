@@ -26,7 +26,22 @@ export function startIn(search: string): "" | "teach" | "signin" {
   return s === "teach" || s === "signin" ? s : "";
 }
 
+/** Whether this is the app's own address (0.972), where the website never is: see server/addresses.js. */
+export const isAppAddress = (host: string): boolean => host.toLowerCase().startsWith("app.");
+
+/** The website's host, from the app's. The live one is at www; see OFFICIAL in site/pages.mjs. */
+export function websiteOf(host: string): string {
+  const rest = host.replace(/^app\./i, "");
+  return rest === "manytongues.co" ? "www.manytongues.co" : rest;
+}
+
+/** Where the homepage is, for a link in the app. */
+export function homepageHref(at: { protocol: string; host: string }): string {
+  return isAppAddress(at.host) ? `${at.protocol}//${websiteOf(at.host)}/` : "/";
+}
+
 export interface Arrival {
+  host: string;
   path: string;
   search: string;
   hash: string;
@@ -38,5 +53,5 @@ export interface Arrival {
 
 /** Whether the app, just opened, should hand over to the homepage. */
 export function wantsHomepage(a: Arrival): boolean {
-  return a.path === "/" && !a.hash.startsWith("#key=") && !asksForApp(a.search) && !a.signedIn && !a.installed && a.online;
+  return !isAppAddress(a.host) && a.path === "/" && !a.hash.startsWith("#key=") && !asksForApp(a.search) && !a.signedIn && !a.installed && a.online;
 }

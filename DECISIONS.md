@@ -14072,3 +14072,30 @@ The owner's answers of 2 January 2027 (About page 1a, 2a, 3c, 4c; homepage
   pages speak of their grammar.
 - **The languages are buttons, not links.** Without the page's script they do
   nothing, and the links in the footer still lead to the eight pages.
+
+## The website and the app at an address each (0.972)
+
+The owner's choice of 2 January 2027 (1a), made while no teacher or student
+was using the app yet: everyone signed in has to sign in again, so it only
+gets harder.
+
+- **Two addresses, one server.** Two servers were offered and turned down:
+  more to run, for little today. The website can move elsewhere later
+  without anybody having to sign in again, which was the point.
+- **Switched on by `APP_ADDRESS`,** not by the release: the address needs
+  records at GoDaddy and Railway first, and sending people to one that
+  doesn't answer would take the app away from everybody.
+- **The browser knows the app's address by its `app.`,** so the build is the
+  same everywhere and the copy kept offline needs nothing from the server.
+- **Every redirect is temporary (302).** A browser remembers a permanent one,
+  and taking the variable away would no longer undo it.
+- **The card crosses in the link, after the `#`,** which is never sent to a
+  server, so the homepage's promise holds. Over 900,000 characters the
+  recording is left out: Firefox takes a million in an address.
+- **At the old address `/sw.js` is one that removes itself.** Otherwise a
+  browser that had the app there would go on showing it. What was stored
+  there is left alone, and `/api` still answers, so that an app still open
+  can send what it holds.
+- **The homepage no longer looks for somebody signed in** once the app is
+  elsewhere: an account left at the old address would hide the website.
+- **Short addresses are still shown without `app.`** (manytongues.co/sara).

@@ -6,6 +6,7 @@
  * And the sign-in page itself (0.941), in the homepage's look: the frame
  * every screen before the app stands in, and its first screen.
  */
+import { homepageHref } from "./front-door.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as API from "./courses-api.ts";
@@ -153,7 +154,7 @@ export function SignInFrame({ org, children }: { org?: { name: string; logoData:
             <span>{org.name}</span>
           </div>
         ) : (
-          <a className="ob-brand" href="/">
+          <a className="ob-brand" href={homepageHref(window.location)}>
             <BrandMark size={42} className="ob-mark" />
             <span>ManyTongues</span>
           </a>

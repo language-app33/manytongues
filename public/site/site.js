@@ -198,6 +198,8 @@ export const filled = (text, v) => text.replace(/\{\{ ([\w.]+) \}\}/g, (_, path)
 const KEPT = "manytongues:first-card";
 /* What the server takes for one recording, with some to spare. */
 const MOST = 1000 * 1000;
+/* And what every browser takes in an address: Firefox stops at a million. */
+const MOST_IN_LINK = 900 * 1000;
 
 function run() {
   const pageLang = document.documentElement.dataset.teaches || "";
@@ -306,25 +308,28 @@ function run() {
   }
 
   /** The card as it stands, for the space they are about to open. */
-  function keep() {
-    const word = v.word.trim(), mean = v.mean.trim();
+  function keep(/** @type {HTMLAnchorElement} */ link) {
+    /* What they most likely teach, for the sign-up to start from. */
+    const card = { word: v.word.trim(), mean: v.mean.trim(), lang: v.id, own: true, teaches: pageLang || v.id };
+    /* The app is at another address, which can't read what is kept at this
+       one: the card goes in the link, after the #. See src/card-handover.ts. */
+    if (link.origin !== location.origin) {
+      link.hash = v.made ? `card=${encodeURIComponent(JSON.stringify(card))}${voice && voice.length < MOST_IN_LINK ? `&voice=${voice}` : ""}` : "card=";
+      return;
+    }
     try {
       if (!v.made) localStorage.removeItem(KEPT);
-      else localStorage.setItem(KEPT, JSON.stringify({
-        word, mean, lang: v.id, own: true,
-        /* What they most likely teach, for the sign-up to start from. */
-        teaches: pageLang || v.id, voice: voice.length < MOST ? voice : "",
-      }));
+      else localStorage.setItem(KEPT, JSON.stringify({ ...card, voice: voice.length < MOST ? voice : "" }));
     } catch {
       /* Private browsing, or no room: they make it again in the app. */
     }
   }
 
   document.addEventListener("click", (e) => {
-    const el = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest("[data-click], a[href^='/?start=teach']") : null);
+    const el = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest("[data-click], a[href*='/?start=teach']") : null);
     if (!el) return;
     if (el instanceof HTMLAnchorElement) {
-      if (document.querySelector("#try")) keep();
+      if (document.querySelector("#try")) keep(el);
       /* With no card to say it, the language they chose, or their own, starts the sign-up. */
       const own = s.teach || seen;
       if (!v.made && own && !el.search.includes("lang=")) el.search += `&lang=${own}`;
@@ -367,7 +372,7 @@ function run() {
 
   /* On a phone: the button at the foot, once the one at the top is out of
      sight, and a dot for each exercise. */
-  const first = document.querySelector("header a[href^='/?start=teach']"), foot = /** @type {HTMLElement | null} */ (document.querySelector(".pinned"));
+  const first = document.querySelector("header a[href*='/?start=teach']"), foot = /** @type {HTMLElement | null} */ (document.querySelector(".pinned"));
   if (first && foot) new IntersectionObserver(([e]) => { foot.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(first);
   const strip = document.querySelector(".strip"), dots = all(".dots i");
   if (strip && dots.length) {

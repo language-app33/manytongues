@@ -64,14 +64,20 @@ function live(html, v) {
 
 /* Somebody already signed in here, or who opened the app from its icon, or
    followed a sign-in link, gets the app: see src/front-door.ts. Before
-   anything is drawn. */
+   anything is drawn. Where the app has its own address (0.972, data-app),
+   nobody is signed in here, and an account left from before doesn't count. */
 const DOOR = `<script>
 (function () {
   var signedIn = false, installed = navigator.standalone === true;
   try { signedIn = !!JSON.parse(localStorage.getItem("arabic-account") || "null"); } catch (e) {}
   try { installed = installed || matchMedia("(display-mode: standalone)").matches; } catch (e) {}
+  var app = document.documentElement.getAttribute("data-app");
   var sent = location.pathname === "/home"; /* by the app itself, which knows better */
-  if (signedIn || (!sent && (installed || location.hash.indexOf("#key=") === 0))) location.replace("/?app" + location.hash);
+  if (app) {
+    if (installed || location.hash.indexOf("#key=") === 0) location.replace(app + "/" + location.hash);
+    signedIn = installed = false;
+  }
+  if (signedIn || (!app && !sent && (installed || location.hash.indexOf("#key=") === 0))) location.replace("/?app" + location.hash);
   else if (sent) history.replaceState(null, "", "/" + location.hash);
 })();
 </script>

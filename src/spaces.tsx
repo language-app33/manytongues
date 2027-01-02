@@ -1,5 +1,6 @@
 /* The teaching screens' own styles, which arrive with them (0.580) — see
    scripts/css-split.mjs. */
+import { homepageHref } from "./front-door.ts";
 import "./teaching.css";
 import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import * as API from "./courses-api.ts";
@@ -493,7 +494,7 @@ export function Onboarding({ onDone, place = {} }: {
               <>
                 {place.unknown ? (
                   <Notice kind="warn">
-                    <span>There's no space at this address. <a href="/">Go to the home page</a>.</span>
+                    <span>There's no space at this address. <a href={homepageHref(window.location)}>Go to the home page</a>.</span>
                   </Notice>
                 ) : null}
                 {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
