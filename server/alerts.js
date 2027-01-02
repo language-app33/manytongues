@@ -138,6 +138,19 @@ export async function noteContentReport(now = Date.now()) {
   );
 }
 
+/**
+ * Somebody used the App admin key (0.968; audit 14, the owner's 45a): said at
+ * once and every time, as the key opens every space.
+ * @param {string} name @param {string} handle @param {number} [now]
+ */
+export async function noteAdmin(name, handle, now = Date.now()) {
+  const at = new Date(now).toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "long", timeStyle: "short" });
+  return toOwner(
+    "Somebody became App admin in ManyTongues",
+    `${name} (${handle}) entered the App admin key on ${at} UTC. An App admin can open and change every space.\n\nIf this wasn't you, delete this person in Super admin, under People, and change ADMIN_KEY in Railway. Changing it gives every student a new private link.\n`,
+  );
+}
+
 /** Sign-in emails running high for one day (0.958; the owner's 32a). @param {number} sent @param {number} strangers */
 export async function noteManyMails(sent, strangers) {
   if (!canTell()) return;

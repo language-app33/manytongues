@@ -12,7 +12,7 @@ import {
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
 import { didWork, hasWorked, MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
-import { noteContentReport, noteManyMails, noteSignup } from "../alerts.js";
+import { noteAdmin, noteContentReport, noteManyMails, noteSignup } from "../alerts.js";
 import { firstOver, isFirst, noteFirst } from "../first-teachers.js";
 import { addressOf, changeMail, codeMail, CODES_AN_HOUR, codesKey, mailKey, mailReady, MANY_A_DAY, noAccountMail, sendMail, signupOpen, STRANGERS_A_DAY, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
@@ -3881,6 +3881,7 @@ async function handle(req) {
         return json({ error: "not-allowed" }, 401);
       }
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur ? { ...cur, admin: true } : null));
+      if (!me.admin) void noteAdmin(me.displayName || mine, mine);
       return json({ ok: true });
     }
 
@@ -9841,15 +9842,16 @@ async function handle(req) {
     return json({ error: "unknown-action" }, 400);
   } catch (err) {
     const e = /** @type {NodeJS.ErrnoException | null} */ (err);
-    const detail = String((e && e.message) || err);
+    /* Kept to the log: it can name files and folders of the server (0.968; audit 14, 44a). */
+    console.error("courses failed:", err);
     /* Storage that can't be written to is worth telling apart from any
        other failure: nothing about the request was wrong, and the thing to
        look at is the volume rather than the code. */
     if (e && e.code && STORAGE_ERRORS.has(e.code)) {
-      return json({ error: "storage-unconfigured", detail }, 500);
+      return json({ error: "storage-unconfigured" }, 500);
     }
     /* An id too long or too broken to be anybody's: the sender's mistake. */
     if (e && (e instanceof URIError || e.code === "ENAMETOOLONG")) return json({ error: "bad-request" }, 400);
-    return json({ error: "server", detail }, 500);
+    return json({ error: "server" }, 500);
   }
 }

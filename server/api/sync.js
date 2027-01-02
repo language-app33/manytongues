@@ -469,14 +469,15 @@ export default async (req) => {
     }
   } catch (err) {
     const e = /** @type {NodeJS.ErrnoException | null} */ (err);
-    const detail = String((e && e.message) || err);
+    /* Kept to the log: it can name files and folders of the server (0.968; audit 14, 44a). */
+    console.error("sync failed:", err);
     /* Storage that can't be written to is worth telling apart from any
        other failure: nothing about the request was wrong, and the thing to
        look at is the volume rather than the code. */
     if (e && e.code && STORAGE_ERRORS.has(e.code)) {
-      return json({ error: "storage-unconfigured", detail }, 500);
+      return json({ error: "storage-unconfigured" }, 500);
     }
-    return json({ error: "server", detail }, 500);
+    return json({ error: "server" }, 500);
   }
 
   return json({ error: "method" }, 405);

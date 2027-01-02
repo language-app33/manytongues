@@ -17,6 +17,10 @@ on:
     branches: ["**"]
   pull_request:
 
+# Reading the code is all it needs, and it runs tools made by others.
+permissions:
+  contents: read
+
 # A second push to the same branch makes the first one's answer worthless,
 # so it is cancelled rather than left to finish.
 concurrency:

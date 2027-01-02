@@ -25,6 +25,7 @@ import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
+import { pageRules, setRules } from "./page-rules.js";
 import { watchLive } from "./live-watch.js";
 import { startUsageMonths, startWatching } from "./resources.js";
 
@@ -255,7 +256,7 @@ async function servePublic(res, req, url) {
   /* A page is worth more than one line of it being current. */
   const over = await firstOver(getStore("arabic-courses")).catch(() => false);
   const body = Buffer.from(withPromise(html, over).replaceAll("%ORIGIN%", originOf(req)));
-  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...pageRules(html), ...(BETA ? UNLISTED : {}) });
   res.end(req.method === "HEAD" ? undefined : body);
   return true;
 }
@@ -311,7 +312,7 @@ async function serveStatic(res, urlPath, method) {
 
   if (!file && nowhere(decoded)) {
     const page = await readFile(path.join(DIST, "site", "not-found.html")).catch(() => Buffer.from("Not found."));
-    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...UNLISTED });
+    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...pageRules(page.toString()), ...UNLISTED });
     res.end(method === "HEAD" ? undefined : page);
     return;
   }
@@ -327,6 +328,7 @@ async function serveStatic(res, urlPath, method) {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
     "cache-control": cacheFor(file && decoded !== null ? decoded : "/index.html"),
     "content-length": body.length,
+    ...(path.extname(served) === ".html" ? pageRules(body.toString()) : {}),
     ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);
@@ -344,6 +346,7 @@ function partOf(req) {
 
 export function createApp() {
   const server = createServer(async (req, res) => {
+    setRules(res);
     try {
       /* A broken address is the visitor's mistake, not a failure of ours,
          which would be counted towards an email (0.962; audit 13, 36a). */

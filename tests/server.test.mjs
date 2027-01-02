@@ -3506,7 +3506,7 @@ test("an unreadable record fails the request rather than reading as absent", asy
   const listed = await api("/api/courses?action=my-decks", { key });
   assert.equal(listed.status, 500, "the request fails");
   assert.equal(listed.json.error, "server");
-  assert.match(String(listed.json.detail), /unreadable/, "and says what could not be read");
+  assert.equal(listed.json.detail, undefined, "what could not be read is for the log, not for whoever asked");
 
   /*
    * And then it is put back, because every test in this file shares one

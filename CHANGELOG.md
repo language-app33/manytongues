@@ -8,6 +8,26 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.968 — 2 January 2027
+
+**How the site itself is set up, after an audit.**
+
+- **Another website can't show ManyTongues inside its own page.**
+- **Browsers run only the app's own code**, and refuse any other that found
+  its way into a page.
+- **Browsers that have opened the app once always use its secure address.**
+- **When something fails, the technical message stays in the server's log**
+  and is no longer part of the answer.
+- **An email says so at once when somebody becomes App admin** with the App
+  admin key.
+- **The tools that build the app are updated.** They never ran on the server
+  or reached anybody's phone.
+
+Trade-off: a school can't place the app inside its own website. A link to it
+works.
+
+To check by hand: recording a word and playing it, on an iPhone.
+
 ## 0.966 — 1 January 2027
 
 **Forms of one card no longer stand as separate words.**

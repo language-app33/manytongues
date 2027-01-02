@@ -14003,3 +14003,19 @@ The owner chose 1b, 2b and 3b of the page that set them out.
 - **`initialForms` copies a card's own word field by field.** A new field on a
   form has to be added there or the editor drops it on the next save, which is
   how `enMany` was lost the first time it was tried in the real app.
+
+## What a page may run is read from the page (0.968)
+
+The policy sent with each page allows the site's own files, and the few lines
+of script written into the public pages by their fingerprint. That is worked
+out from the built file when it is first served, not kept in a list, so that
+changing those lines can't quietly break the front page. It is taken from the
+file alone, never from text a request had a part in. Anything loaded from
+another company (a font, a counter, a player) is refused until it is added to
+`server/page-rules.js`, and so is anything drawn in a frame.
+
+"Always https" names this address only, without `includeSubDomains`: the name
+without www, and others of the domain, are served elsewhere.
+
+The App admin key goes on working once there is an App admin, as it is the
+last way back in for the owner. Using it sends an email instead.
