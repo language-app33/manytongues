@@ -63,6 +63,13 @@ export const PICK_OPTIONS = 4;
  * when it holds too few is the rest of the pool drawn on to make up the
  * count. A caller with no session to speak of leaves it out, and the whole
  * pool is near.
+ *
+ * **`familyOf` is the card a word is on**, and one card gives one wrong
+ * answer (0.966, the owner's 1a): كلب and كلاب both offered for *house* read
+ * as two words, and are one. The asked word's own card may give one beside
+ * the answer, which is the form worth telling it from. Another card, near or
+ * not, comes before a second form; a second form still comes before offering
+ * fewer answers.
  */
 export function optionsFor<T extends { id: string }>({
   answer,
@@ -71,6 +78,7 @@ export function optionsFor<T extends { id: string }>({
   seed,
   textOf,
   near,
+  familyOf,
 }: {
   answer: T;
   pool: T[];
@@ -78,6 +86,7 @@ export function optionsFor<T extends { id: string }>({
   seed: string;
   textOf: (x: T) => string;
   near?: (x: T) => boolean;
+  familyOf?: (x: T) => string;
 }): T[] {
   const taken = new Set([plain(textOf(answer))]);
   const close: T[] = [];
@@ -93,9 +102,22 @@ export function optionsFor<T extends { id: string }>({
     (!near || near(cand) ? close : far).push(cand);
   }
   const want = Math.max(0, wanted - 1);
-  const first = shuffledBy(close, seed, (x) => x.id).slice(0, want);
-  const wrong = first.concat(shuffledBy(far, seed, (x) => x.id).slice(0, want - first.length));
+  const drawn = shuffledBy(close, seed, (x) => x.id).concat(shuffledBy(far, seed, (x) => x.id));
+  const wrong = (familyOf ? oneEachFirst(drawn, familyOf) : drawn).slice(0, want);
   return shuffledBy(wrong.concat([answer]), `${seed} place`, (x) => x.id);
+}
+
+/* The same list with the first of each family ahead of every second one. */
+function oneEachFirst<T>(list: T[], familyOf: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  const again: T[] = [];
+  const first = list.filter((x) => {
+    const family = familyOf(x);
+    if (!seen.has(family)) return !!seen.add(family);
+    again.push(x);
+    return false;
+  });
+  return first.concat(again);
 }
 
 /*
@@ -192,7 +214,8 @@ export const MIN_PAIR_WORDS = 3;
  * the same thing, so side by side they were a coin toss; tagging the two
  * with their grammar settled the toss and gave the game away, since only
  * those two tiles carried a tag. A learner reported both. Kept apart, a
- * grid never holds two words that differ only in their grammar.
+ * grid never holds two words that differ only in their grammar. Nor do two
+ * grids dealt together take two forms of one card as spares (0.966).
  *
  * **Nor two words that share any meaning**, when `meaningsOf` says every
  * meaning a word accepts. A card meaning "Happy / Content / Pleased" and a
@@ -244,7 +267,7 @@ export function matchGroups<T extends { id: string }>(args: {
       const one = matchGroups({
         ...args,
         wanting: asked.filter((w) => shapeOf(w) === shape),
-        spares: spares.filter((w) => w && shapeOf(w) === shape),
+        spares: spares.filter((w) => w && shapeOf(w) === shape && !grids.some((g) => g.some((u) => familyOf(u) === familyOf(w)))),
       });
       grids.push(...one.grids);
       dropped.push(...one.dropped);
@@ -293,7 +316,7 @@ export function matchGroups<T extends { id: string }>(args: {
       let best = -1;
       let score = -Infinity;
       pool.forEach((w, i) => {
-        if (used.has(w.id) || !fits(g, w)) return;
+        if (used.has(w.id) || families.some((f) => f.has(familyOf(w))) || !fits(g, w)) return;
         const like = Math.max(...grids[g].map((m) => likeness(m, w)));
         if (like > score) {
           score = like;

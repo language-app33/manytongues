@@ -2050,3 +2050,44 @@ test("a sentence met already and waiting for its words holds no place in learnin
   assert.equal(inLearningOf(pool()), 1, "and the sentence, once it can be asked");
 });
 
+
+test("a grid brings no other form of a card the session asks", () => {
+  /* Forty cards of three forms, each on its own level with some of the next
+     begun, so that most sessions deal a grid and fill it from what has been
+     met. The numbers are made from a seed, so a failure comes back. */
+  let n = 7;
+  const any = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  const letters = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+  let spares = 0;
+  for (let round = 0; round < 25; round++) {
+    const items = Array.from({ length: 40 }, (_, i) => {
+      const c = settled(`g${i + 1}`, 1);
+      const one = c.forms[0];
+      const root = letters[i % 28] + letters[(i * 5 + 3) % 28] + letters[(i * 11 + 7) % 28];
+      c.forms = ["", "ة", "ين"].map((end, k) => {
+        const level = Math.floor(any() * 4);
+        return {
+          ...one, id: k ? `${c.id}-${k}` : c.id, ar: root + end, en: `word ${i} ${k}`,
+          s: Object.fromEntries(
+            TYPES.filter((/** @type {string} */ t) => langs.levelOf(t) <= level || (langs.levelOf(t) === level + 1 && any() < 0.5))
+              .map((/** @type {string} */ t) => {
+                const done = langs.levelOf(t) <= level;
+                return [t, { ...one.s[t], reps: done ? 4 : 1, right: done ? 4 : 1, hist: done ? [1, 1, 1, 1] : [1], due: Date.now() + (any() * 4 - 1) * 864e5 }];
+              }),
+          ),
+        };
+      });
+      return c;
+    });
+    /** @type {Map<string, Set<string>>} */
+    const forms = new Map();
+    for (const x of deal(items).exercises) {
+      for (const w of [x, ...(x.mates || [])]) {
+        if (w !== x) spares += 1;
+        forms.set(w.id, (forms.get(w.id) || new Set()).add(w.subId || w.id));
+      }
+    }
+    for (const [id, set] of forms) assert.equal(set.size, 1, `${id} stands as ${[...set].join(" and ")}`);
+  }
+  assert.ok(spares > 20, `only ${spares} words in grids: there is nothing here to look at`);
+});

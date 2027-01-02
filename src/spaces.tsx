@@ -1,27 +1,27 @@
 /* The teaching screens' own styles, which arrive with them (0.580) — see
    scripts/css-split.mjs. */
+import { homepageHref } from "./front-door.ts";
 import "./teaching.css";
 import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import * as API from "./courses-api.ts";
 import type { Card, Course, Module, Feedback, Flag, Form, Lang, LangId, User } from "./types.ts";
 import type { CardRow, CardViews, FilterGroup, ListFilter, ListSort, MoreItem, Node } from "./shared.tsx";
-import { CardEditor, HoleWords, ImageScreen, LooksLike, PlainOffer, ScriptInput, SongField, translitHint } from "./card-editor.tsx";
+import { CardEditor, HoleWords, ImageScreen, LooksLike, SongField, translitHint } from "./card-editor.tsx";
+import { cardBody } from "./card-body.ts";
+import { FillInScreen } from "./fill-in-screen.tsx";
+import type { Adding } from "./fill-in-screen.tsx";
 import { readVoices, setNamesUsed, setVoicesHere, voicesHere } from "./speakers.ts";
-import { countOf, namesUsed } from "./recorded.ts";
+import { countOf, eachOnce, namesUsed, slotsOfCard } from "./recorded.ts";
 import { ModuleRecordings, RecordingsTab, groupOf } from "./recordings-tab.tsx";
-import { RecordingScreen } from "./recording-screen.tsx";
-import { flushSync } from "react-dom";
-import { blankRow, hasWord, keptKey, nextDeckTitle, readKept, rowHas, rowHeard, rowName, rowReady, rowToCard, rowsFromPaste, worthKeeping } from "./add-cards.ts";
+import { blankRow, keptKey, nextDeckTitle, readKept, rowToCard, worthKeeping } from "./add-cards.ts";
 import type { Row } from "./add-cards.ts";
 import { MAX_TEXT_CHARS, MAX_TEXT_LINES, canPublish, draftFrom, joinLines, lineCard, needs, partTitle, partsOf, removeLine, setLineText, songGroups, splitLine, textCard, withSong, wordCard } from "./text-cards.ts";
 import type { DraftLine, DraftWord, TextDraft } from "./text-cards.ts";
 import { longSentenceOf, wordCount } from "./sentence-words.ts";
-import { MIN_PAIR_MATES } from "./chance.ts";
 import { trialCards } from "./try-as-student.ts";
 import { dayOf, hasClass, shows as firstStepsShow, stepsFor } from "./first-steps.ts";
 import type { Kept as FirstStepsKept } from "./first-steps.ts";
 import { BackLink, BeforeInviting, SignInFrame, SignInPage, TeacherSignUp, useDoors } from "./email-screens.tsx";
-import { DESC_MAX } from "./description.ts";
 import { courseInviteLink, keyFromLink, moduleShareLink, signInLink } from "./sign-in-link.ts";
 import type { CardShape } from "./card-editor.tsx";
 import { formsOf, leadOf, standIn, wordOf } from "./cards.ts";
@@ -69,7 +69,6 @@ const TextStyles = React.lazy(() =>
   import("./gallery.tsx").then((m) => ({ default: m.TextStyles })),
 );
 import {
-  dimValues,
   exOf,
   LANGUAGES,
   DEFAULT_LANGUAGE,
@@ -80,7 +79,6 @@ import {
   scriptVars,
   TYPES,
   plainWordOf,
-  hasArticle,
   verbOf, attachedOf, kindOf as wordKindOf } from "./languages.ts";
 import {
   PRACTICE_MODES,
@@ -160,7 +158,6 @@ import {
   CheckList,
   ChipPick,
   ClipList,
-  voicedClips,
   clipHashes,
   ConfirmModal,
   RadioGroup,
@@ -497,7 +494,7 @@ export function Onboarding({ onDone, place = {} }: {
               <>
                 {place.unknown ? (
                   <Notice kind="warn">
-                    <span>There's no space at this address. <a href="/">Go to the home page</a>.</span>
+                    <span>There's no space at this address. <a href={homepageHref(window.location)}>Go to the home page</a>.</span>
                   </Notice>
                 ) : null}
                 {closed ? <Notice kind="warn">This space is closed.</Notice> : null}
@@ -3219,8 +3216,10 @@ function NightlyLine() {
   );
 }
 
-export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, superMode = false }: {
+export function AdminSpace({ account, spaceName, languages, onClose, onDeleted = () => {}, onSpaceChanged = () => {}, superMode = false }: {
   account: User;
+  /** The space's name, logo or address was changed here (0.957). */
+  onSpaceChanged?: (org: API.OrgCard) => void;
   /** The space was deleted by whoever ran it (0.932): their account may have gone with it. */
   onDeleted?: () => void | Promise<void>;
   /** The space this is open in: where a restore puts material from before spaces. */
@@ -3728,6 +3727,9 @@ export function AdminSpace({ account, spaceName, languages, onClose, onDeleted =
                     action: () => API.newInvite(),
                   })} /></BeforeInviting>
                 </Section>
+              ) : null}
+              {data && data.invite ? (
+                <SpaceFace key={`face ${data.invite.id}`} space={data.invite} busy={busy} error={error} run={run} ask={setConfirm} onChanged={onSpaceChanged} />
               ) : null}
               {/* Above the list, which can be long (0.954): below it, and
                   only for space admins, it wasn't found. */}
@@ -7877,27 +7879,13 @@ function ModulesOrCards({ tab, onTab, withSets, withRecordings }: {
 }
 
 /* ------------------------------------------------------------------
-   Add cards (0.786)
+   Add cards (0.786, one after another since 0.959)
 
-   A list of cards written at once, each with the things it can be asked
-   about, checked on one screen, then published — the owner's 5a, 9a, 10a,
-   14a, 15a and 16a. What a row is and when it is ready live in
-   add-cards.ts; this is the screen. The saving is the caller's, which has
-   the deck to make and the lists to update.
+   New cards for a module, in the same run that fills in cards already
+   there (FillInScreen, the owner's 10b), or a song or a text cut into
+   cards. The saving is the caller's, which has the module to make and the
+   lists to update.
    ------------------------------------------------------------------ */
-
-type AddPart = "en" | "desc" | "lat";
-
-/* "Five", for the line about how many cards every exercise needs: the
-   number is the scheduler's, the word is for reading. */
-const COUNT_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-const countWord = (n: number) => COUNT_WORDS[n] || String(n);
-
-/* A picture added to a row, small, as its card's tile would show it. */
-function AddedPicture({ hash }: { hash: string }) {
-  const { src } = usePicture(hash);
-  return src ? <img className="at-addthumb" src={src} alt="" /> : <span className="at-addthumb" aria-hidden="true" />;
-}
 
 /*
  * A text, checked (0.840): its lines, its new words and what still needs
@@ -8094,27 +8082,28 @@ function TextCheck({ draft, onDraft, lang, cards, modules, meaningsOptional = fa
   );
 }
 
-export type AddCardsResult = { saved: string[]; error?: string };
-
 export type TextSaveResult = { draft: TextDraft; error?: string };
 export type SavePlan = { title: string; drafts: boolean; progress: (done: number, total: number) => void };
 
-export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], onBack, onSave, onSaveText, meaningsOptional = false }: {
+export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modules = [], run, onBack, onAdd, onDone, onSaveText, meaningsOptional = false }: {
   lang: Lang;
-  /** Every course the cards go to is set to No translation (0.848): a text's meanings may be left out. */
+  /** Every course the cards go to is set to No translation (0.848): meanings may be left out. */
   meaningsOptional?: boolean;
   handle: string;
   /** The teacher's cards, for the note that a word looks like one they have (0.839). */
   cards?: Card[];
   /** The modules those cards may be in, for that note's line about each card. */
   modules?: Module[];
-  /** Where the list is kept on this device while it is written. */
+  /** Where what is being written is kept on this device. */
   keyFor: string;
   /** The deck to make, with its name to start from; absent when the cards go into a deck that exists. */
   newDeck?: { title: string };
+  /** What the run needs that is the same for cards already there. */
+  run: Omit<React.ComponentProps<typeof FillInScreen>, "ids" | "adding" | "onClose">;
   onBack: () => void;
-  /** Saves the rows in order; answers which were saved, and why it stopped if it did. */
-  onSave: (rows: Row[], plan: SavePlan) => Promise<AddCardsResult>;
+  /** Saves one new card as a draft, in the module named so if it is to be made. */
+  onAdd: (card: Partial<Card>, title: string) => ReturnType<Adding["onAdd"]>;
+  onDone: Adding["onDone"];
   /** Saves a checked text: its words, its lines, then the text; answers the draft with every saved id, and why it stopped if it did (0.840). */
   onSaveText?: (draft: TextDraft, plan: SavePlan) => Promise<TextSaveResult>;
 }) {
@@ -8122,76 +8111,32 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
     try {
       return readKept(localStorage.getItem(keyFor), handle);
     } catch {
-      /* No storage (private browsing): nothing kept, a fresh list. */
+      /* No storage (private browsing): nothing kept. */
       return null;
     }
   }, [keyFor, handle]);
-  const [rows, setRows] = useState<Row[]>(() => (kept && kept.rows.length ? kept.rows : [blankRow()]));
+  /*
+   * Cards begun in the list this screen was before 0.959 and never sent:
+   * they come first in the run, and each leaves the device as it is saved.
+   * `seeds` is the run's own copy, which does not move under it.
+   */
+  const [begun, setBegun] = useState<Row[]>(() => ((kept && kept.rows) || []).filter((r) => worthKeeping([r])));
+  const [seeds, setSeeds] = useState<Row[]>(begun);
   const [title, setTitle] = useState(() => (kept && kept.title) || (newDeck ? newDeck.title : ""));
-  const [open, setOpen] = useState<Record<string, AddPart[]>>({});
-  const [picturing, setPicturing] = useState<string | null>(null);
-  /* The row being recorded, on the screen every recording is made on. */
-  const [recordingRow, setRecordingRow] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState<{ done: number; total: number; drafts: boolean } | null>(null);
   const [note, setNote] = useState<{ kind: "error" | "warn"; text: string } | null>(null);
   /*
    * A text, as a second way in (0.840, the owner's 1a and 7a): its name,
    * what was pasted, and once checked, the draft of what it becomes. Kept
-   * with the list, so going back or leaving loses nothing; a draft is kept
+   * on the device, so going back or leaving loses nothing; a draft is kept
    * only while it is the draft of what is pasted.
    */
-  const [mode, setMode] = useState<"list" | "text">(() => (kept && kept.mode) || "list");
+  const [mode, setMode] = useState<"list" | "text">(() => (onSaveText && kept && kept.mode) || "list");
   const [name, setName] = useState(() => (kept && kept.text ? kept.text.name : ""));
   const [raw, setRaw] = useState(() => (kept && kept.text ? kept.text.raw : ""));
   const [draft, setDraft] = useState<TextDraft | null>(() => (kept && kept.text && kept.text.lines.length ? kept.text : null));
   const mine = useMemo(() => (cards || []).filter((c) => !c.lang || c.lang === lang.id), [cards, lang]);
-  const inputs = useRef(new Map<string, HTMLInputElement>());
-  /*
-   * The row whose box is to have the focus once drawn. A Screen draws once
-   * in place and again at the app's root, so a box focused on the first
-   * drawing is thrown away with it: the wish is held for a moment and
-   * every drawing of that box takes it, the last one winning.
-   */
-  const pending = useRef<string | null>(null);
-  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const focusSoon = (id: string) => {
-    pending.current = id;
-    const el = inputs.current.get(id);
-    if (el && el.isConnected) el.focus();
-    if (pendingTimer.current) clearTimeout(pendingTimer.current);
-    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
-  };
-  /*
-   * A box with the focus is put where it can be seen: under the screen's
-   * head, above the pinned foot, and above an iPhone's keyboard, which
-   * covers the page rather than shrinking it. Measured on an emulated
-   * phone: with the keyboard up, every other new card's box landed behind
-   * the Check button (see docs/DEBUGGING-on-a-phone.md).
-   */
-  const inView = (el: HTMLElement) => {
-    const body = el.closest(".at-screenbody") as HTMLElement | null;
-    const screen = el.closest(".at-screen");
-    if (!body || !screen) return;
-    const box = el.closest(".at-addrow") || el;
-    const r = box.getBoundingClientRect();
-    const head = screen.querySelector(".at-screenhead");
-    const foot = screen.querySelector(".at-screenfoot");
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    const top = Math.max(head ? head.getBoundingClientRect().bottom : 0, body.getBoundingClientRect().top) + 8;
-    const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    const bottom = Math.min(foot ? foot.getBoundingClientRect().top : seen, seen) - 8;
-    if (r.bottom > bottom) body.scrollTop += Math.min(r.bottom - bottom, r.top - top);
-    else if (r.top < top) body.scrollTop -= top - r.top;
-  };
-  const boxRef = (id: string) => (el: HTMLInputElement | null) => {
-    if (!el) {
-      if (inputs.current.get(id) && !(inputs.current.get(id) as HTMLInputElement).isConnected) inputs.current.delete(id);
-      return;
-    }
-    inputs.current.set(id, el);
-    if (pending.current === id) el.focus();
-  };
 
   /* Kept on every change, so Back loses nothing. */
   useEffect(() => {
@@ -8199,148 +8144,20 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       const text: TextDraft | null = draft && draft.raw === raw
         ? { ...draft, name }
         : name.trim() || raw.trim() ? { name, raw, lines: [], words: [] } : null;
-      if (worthKeeping(rows) || text) {
-        localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title, mode, ...(text ? { text } : {}) }));
+      if (begun.length || text) {
+        localStorage.setItem(keyFor, JSON.stringify({ handle, rows: begun, title, mode, ...(text ? { text } : {}) }));
       } else localStorage.removeItem(keyFor);
     } catch {
-      /* Private browsing, or no room: the list lasts as long as the screen. */
+      /* Private browsing, or no room: it lasts as long as the screen. */
     }
-  }, [rows, title, keyFor, handle, mode, name, raw, draft]);
-
-  /* A fresh list opens on its first box. */
-  if (mode === "list" && pending.current === null && !pendingTimer.current && !(kept && kept.rows.length) && rows[0]) {
-    pending.current = rows[0].id;
-    pendingTimer.current = setTimeout(() => { pending.current = null; }, 800);
-  }
-  useEffect(() => () => {
-    if (pendingTimer.current) clearTimeout(pendingTimer.current);
-  }, []);
-
-  const patch = (id: string, change: Partial<Row>) =>
-    setRows((now) => now.map((r) => (r.id === id ? { ...r, ...change } : r)));
-  const isOpen = (id: string, part: AddPart) => (open[id] || []).includes(part);
-  const toggle = (id: string, part: AddPart) =>
-    setOpen((now) => {
-      const was = now[id] || [];
-      return { ...now, [id]: was.includes(part) ? was.filter((p) => p !== part) : was.concat([part]) };
-    });
-
-  /* Next on the keyboard, or Another card: the next row's box, a new row
-     after the last. Drawn and focused in the same press, so a phone's
-     keyboard stays up. */
-  const next = (id: string) => {
-    const at = rows.findIndex((r) => r.id === id);
-    const after = rows[at + 1];
-    if (after) {
-      const el = inputs.current.get(after.id);
-      if (el) el.focus();
-      return;
-    }
-    const made = blankRow();
-    pending.current = made.id;
-    flushSync(() => setRows((now) => now.concat([made])));
-    focusSoon(made.id);
-  };
-  const another = () => {
-    const last = rows[rows.length - 1];
-    if (last && !hasWord(last)) {
-      const el = inputs.current.get(last.id);
-      if (el) el.focus();
-      return;
-    }
-    const made = blankRow();
-    pending.current = made.id;
-    flushSync(() => setRows((now) => now.concat([made])));
-    focusSoon(made.id);
-  };
-  const remove = (id: string) =>
-    setRows((now) => {
-      const left = now.filter((r) => r.id !== id);
-      return left.length ? left : [blankRow()];
-    });
-
-  /* A list pasted into a box: one card a line, the box's own first. */
-  const pasted = (id: string, e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData ? e.clipboardData.getData("text") : "";
-    if (!/[\r\n]/.test(text.trim())) return;
-    const made = rowsFromPaste(text, lang);
-    if (!made.length) return;
-    e.preventDefault();
-    setRows((now) => {
-      const at = now.findIndex((r) => r.id === id);
-      const here = now[at];
-      if (!here) return now.concat(made);
-      const [first, ...rest] = made;
-      const fill = !hasWord(here) ? [{ ...here, ar: first.ar, en: here.en || first.en }, ...rest] : [here, ...made];
-      return now.slice(0, at).concat(fill, now.slice(at + 1));
-    });
-  };
-
-  /*
-   * A word typed with its article, and a word like one the teacher has
-   * (0.839): the same two notes the card editor gives a new card, under each
-   * row. Neither stops anything. Keep and the cross put a note away for that
-   * row while the screen is open; being told again after a reload is
-   * harmless, so they are not kept.
-   */
-  const [whole, setWhole] = useState<Record<string, true>>({});
-  const [waved, setWaved] = useState<Record<string, string[]>>({});
-  const alikeOf = useMemo(() => {
-    const out: Record<string, Card[]> = {};
-    for (const r of rows) {
-      if (!r.ar.trim() || !r.en.trim()) continue;
-      const like = cardsLike(cards, { id: "", lang: lang.id }, { id: "", ar: r.ar, en: r.en, lat: "" } as any, (w) => plainWordOf(w, lang));
-      if (like.length) out[r.id] = like;
-    }
-    return out;
-  }, [rows, cards, lang]);
-
-  const words = rows.filter(hasWord);
-  const ready = words.filter((r) => rowReady(r, lang));
-  const unready = words.length - ready.length;
-  const enough = MIN_PAIR_MATES + 1;
-
-  const save = async (drafts: boolean) => {
-    if (saving) return;
-    setNote(null);
-    if (isOffline()) {
-      setNote({ kind: "warn", text: "Publishing needs a connection. Your cards are kept here until you're back online." });
-      return;
-    }
-    const going = words.slice();
-    setSaving({ done: 0, total: going.length, drafts });
-    const r = await onSave(going, {
-      title: title.trim() || (newDeck ? newDeck.title : ""),
-      drafts,
-      progress: (done, total) => setSaving({ done, total, drafts }),
-    });
-    setSaving(null);
-    if (r.error) {
-      /* What went is out of the list; what did not is still here. */
-      const gone = new Set(r.saved);
-      setRows((now) => {
-        const left = now.filter((x) => !gone.has(x.id));
-        return left.length ? left : [blankRow()];
-      });
-      setNote({ kind: r.error === "offline" ? "warn" : "error",
-        text: r.error === "offline" ? "Publishing needs a connection. Your cards are kept here until you're back online." : r.error });
-      return;
-    }
-    try {
-      /* A text being written beside the list stays (0.840). */
-      if (name.trim() || raw.trim()) localStorage.setItem(keyFor, JSON.stringify({ handle, rows: [], mode: "text", text: { name, raw, lines: [], words: [] } }));
-      else localStorage.removeItem(keyFor);
-    } catch {
-      /* Nothing to clear where nothing could be kept. */
-    }
-  };
+  }, [begun, title, keyFor, handle, mode, name, raw, draft]);
 
   /*
    * The module's name: what the teacher typed, or for a text, the text's
    * name where they typed none (the module starts as "Lesson N").
    */
   const titled = !!title.trim() && (!newDeck || title.trim() !== newDeck.title);
-  const deckTitle = mode === "text" && !titled && name.trim() ? name.trim() : title.trim() || (newDeck ? newDeck.title : "");
+  const deckTitle = !titled && name.trim() ? name.trim() : title.trim() || (newDeck ? newDeck.title : "");
 
   /* A text, saved: what is already saved is skipped, so pressing Publish
      again after a dropped connection carries on where it stopped. */
@@ -8367,8 +8184,8 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
       return;
     }
     try {
-      /* The list being written beside the text stays. */
-      if (worthKeeping(rows)) localStorage.setItem(keyFor, JSON.stringify({ handle, rows, title, mode: "list" }));
+      /* Cards begun in the list this screen had before 0.959 stay. */
+      if (begun.length) localStorage.setItem(keyFor, JSON.stringify({ handle, rows: begun, title, mode: "list" }));
       else localStorage.removeItem(keyFor);
     } catch {
       /* Nothing to clear where nothing could be kept. */
@@ -8387,31 +8204,6 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
   const savingLabel = saving
     ? saving.total > 1 && saving.done < saving.total ? `Saving ${saving.done + 1} of ${saving.total}…` : "Saving…"
     : "";
-  const label = (part: AddPart | "pic" | "rec"): string =>
-    part === "en" ? "Meaning" : part === "desc" ? "Description" : part === "lat" ? lang.translitLabel : part === "rec" ? "Recording" : "Picture";
-
-  /* A row's pictures, on the editor's own screen, over the list. */
-  const picRow = picturing && !checking ? rows.find((r) => r.id === picturing) : null;
-  const pictures = picRow ? (
-    <ImageScreen
-      title={picRow.ar.trim() ? `Pictures for ${picRow.ar.trim()}` : "Pictures"}
-      images={picRow.images}
-      onChange={(images) => patch(picRow.id, { images })}
-      onClose={() => setPicturing(null)}
-    />
-  ) : null;
-  const recRow = recordingRow && !checking ? rows.find((r) => r.id === recordingRow) : null;
-  const recordings = recRow ? (
-    <RecordingScreen
-      lang={lang.id}
-      name={recRow.ar.trim()}
-      form={recRow}
-      voices={recRow.voices}
-      names={rows.flatMap((r) => Object.values(r.voices))}
-      onChange={(next) => patch(recRow.id, next)}
-      onClose={() => setRecordingRow(null)}
-    />
-  ) : null;
 
   if (checking && mode === "text" && draft) {
     const ok = canPublish({ ...draft, name }, lang, meaningsOptional);
@@ -8436,180 +8228,71 @@ export function AddCardsScreen({ lang, handle, keyFor, newDeck, cards = [], modu
     );
   }
 
-  if (checking) {
+  /* Over either way in: which it is, and the name of the module to make. */
+  const head = (
+    <>
+      {onSaveText && (
+        <Tabs tabs={[["list", "Cards"], ["text", "A text"]]} value={mode} label="What to add"
+          onChange={(k) => { setNote(null); setMode(k === "text" ? "text" : "list"); }} />
+      )}
+      {newDeck && (
+        <Field label="Goes into the deck">
+          <input className="at-input" value={mode === "text" && !titled && name.trim() ? name : title} maxLength={120} aria-label="Goes into the deck"
+            onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+      )}
+    </>
+  );
+
+  if (mode === "list") {
     return (
-      <Screen title="Check your cards" onBack={() => setChecking(false)} backLabel="Back to the list" className="at-addcards"
-        footer={
-          <div className="at-addfoot">
-            <Button variant="primary" wide disabled={!ready.length || !!saving} aria-busy={saving && !saving.drafts ? "true" : undefined}
-              onClick={() => void save(false)}>
-              {saving && !saving.drafts ? savingLabel : `Publish ${plural(ready.length, "card")}`}
-            </Button>
-            <button type="button" className="at-addquiet" disabled={!!saving} onClick={() => void save(true)}>
-              {saving && saving.drafts ? savingLabel : "Save all as drafts instead"}
-            </button>
-          </div>
-        }>
-        <div data-el="add-check">
-          <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
-          <div className="at-addchecklist">
-            {words.map((r) => {
-              const has = rowHas(r, lang);
-              return (
-                <button type="button" key={r.id} className="at-addcheckrow" data-el="add-check-row"
-                  onClick={() => { focusSoon(r.id); setChecking(false); }}>
-                  <b dir="auto" lang={lang.id} style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}>{r.ar.trim()}</b>
-                  <span className={rowReady(r, lang) ? "at-addhas" : "at-addhas none"}>{rowReady(r, lang) ? has.join(" · ") : has.length ? `${has.join(" · ")} · nothing to ask yet` : "nothing yet"}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="at-addsum" data-el="add-check-sum">
-            {ready.length === 1 ? "1 is ready." : `${ready.length} are ready.`}
-            {unready > 0 ? ` ${unready === 1 ? "1 will be kept as a draft." : `${unready} will be kept as drafts.`}` : ""}
-          </p>
-        </div>
-      </Screen>
+      <FillInScreen
+        {...run}
+        ids={[]}
+        adding={{
+          lang,
+          head,
+          modules,
+          noEnglish: meaningsOptional,
+          begun: seeds.length,
+          onForget: () => { setSeeds([]); setBegun([]); },
+          blank: (n) => rowToCard(seeds[n] || blankRow(), lang) as Card,
+          onAdd: async (card) => {
+            const r = await onAdd(card, title.trim() || (newDeck ? newDeck.title : ""));
+            setBegun((was) => was.slice(1));
+            return r;
+          },
+          onDone,
+        }}
+        onClose={onBack}
+      />
     );
   }
 
   return (
-    <>
     <Screen title="Add cards" onBack={onBack} backLabel="Back" className="at-addcards"
       footer={
         <div className="at-addfoot">
-          {mode === "text" ? (
-            <Button variant="primary" wide disabled={!name.trim() || !raw.trim()} onClick={checkText}>Check</Button>
-          ) : (
-            <Button variant="primary" wide disabled={!words.length} onClick={() => { setNote(null); setChecking(true); }}>
-              {`Check ${plural(words.length, "card")}`}
-            </Button>
-          )}
+          <Button variant="primary" wide disabled={!name.trim() || !raw.trim()} onClick={checkText}>Check</Button>
         </div>
       }>
       <div data-el="add-cards">
         <Notice kind={note ? note.kind : "info"}>{note ? note.text : null}</Notice>
-        {onSaveText && (
-          <Tabs tabs={[["list", "A list"], ["text", "A text"]]} value={mode} label="What to add"
-            onChange={(k) => { setNote(null); setMode(k === "text" ? "text" : "list"); }} />
-        )}
-        {newDeck && (
-          <Field label="Goes into the deck">
-            <input className="at-input" value={mode === "text" && !titled && name.trim() ? name : title} maxLength={120} aria-label="Goes into the deck"
-              onChange={(e) => setTitle(e.target.value)} />
+        {head}
+        <div data-el="add-text">
+          <Field label="Name">
+            <input className="at-input" value={name} maxLength={120} aria-label="Name" required
+              onChange={(e) => setName(e.target.value)} />
           </Field>
-        )}
-        {mode === "text" ? (
-          <div data-el="add-text">
-            <Field label="Name">
-              <input className="at-input" value={name} maxLength={120} aria-label="Name" required
-                onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Paste the song or text">
-              <textarea className="at-input at-textpaste" rows={8} lang={lang.id} dir={raw ? "auto" : lang.direction}
-                style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }} data-el="text-paste" aria-label="Paste the song or text"
-                value={raw} onChange={(e) => setRaw(e.target.value)} />
-            </Field>
-            <Help>The app cuts it into lines and finds the words that have no card. You check everything before anyone sees it.</Help>
-          </div>
-        ) : (
-        <>
-        <div className="at-addlist">
-          {rows.map((r, i) => {
-            const ticked = (part: AddPart | "pic" | "rec") =>
-              part === "pic" ? r.images.length > 0 : part === "rec" ? rowHeard(r) : String(r[part] || "").trim() !== "";
-            const chip = (part: AddPart | "pic" | "rec") => (
-              <button type="button" key={part} className={`at-addchip${ticked(part) ? " on" : ""}`}
-                aria-expanded={part === "pic" || part === "rec" ? undefined : isOpen(r.id, part)}
-                onClick={() => (part === "pic" ? setPicturing(r.id) : part === "rec" ? setRecordingRow(r.id) : toggle(r.id, part))}>
-                {ticked(part) ? `${label(part)} ✓` : `+ ${label(part)}`}
-              </button>
-            );
-            return (
-              <div className="at-addrow" key={r.id} data-el="add-row">
-                <div className="at-addtop">
-                  <input
-                    ref={boxRef(r.id)}
-                    className="at-input at-addword"
-                    lang={lang.id}
-                    dir={r.ar ? "auto" : lang.direction}
-                    style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }}
-                    placeholder="Word or phrase"
-                    aria-label={`Card ${i + 1}: word or phrase`}
-                    enterKeyHint="next"
-                    autoComplete="off"
-                    value={r.ar}
-                    onChange={(e) => patch(r.id, { ar: e.target.value })}
-                    onPaste={(e) => pasted(r.id, e)}
-                    onFocus={(e) => {
-                      const el = e.currentTarget;
-                      /* After the phone has had its own go at it. */
-                      setTimeout(() => el.isConnected && inView(el), 60);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter" || e.shiftKey || (e.nativeEvent as KeyboardEvent).isComposing) return;
-                      e.preventDefault();
-                      next(r.id);
-                    }}
-                  />
-                  <IconButton icon="close" label={`Remove ${rowName(r) || `card ${i + 1}`}`} className="at-addremove" onClick={() => remove(r.id)} />
-                </div>
-                {!whole[r.id] && hasArticle(r.ar, lang) && (
-                  <PlainOffer word={r.ar} lang={lang}
-                    onPlain={(plain) => patch(r.id, { ar: plain })}
-                    onKeep={() => setWhole((now) => ({ ...now, [r.id]: true }))} />
-                )}
-                <div className="at-addchips">
-                  {chip("en")}
-                  {chip("desc")}
-                  {chip("pic")}
-                  {chip("rec")}
-                  {chip("lat")}
-                </div>
-                {isOpen(r.id, "en") && (
-                  <input className="at-input at-addpart" lang="en" dir="auto" placeholder="Meaning in English" aria-label={`Meaning of card ${i + 1}`}
-                    value={r.en} onChange={(e) => patch(r.id, { en: e.target.value })} />
-                )}
-                {isOpen(r.id, "desc") && (
-                  <div className="at-addpart">
-                    <ScriptInput lang={lang} value={r.desc} label={`Description of card ${i + 1}`} placeholder={`A few words in ${lang.scriptLabel}`}
-                      onChange={(v) => patch(r.id, { desc: v.slice(0, DESC_MAX) })} />
-                  </div>
-                )}
-                {r.images.length > 0 && (
-                  <div className="at-addpics">
-                    {r.images.map((h) => <AddedPicture key={h} hash={h} />)}
-                    <button type="button" className="at-addquiet" onClick={() => setPicturing(r.id)}>Change</button>
-                  </div>
-                )}
-                {rowHeard(r) && <ClipList clips={voicedClips(r)} />}
-                {isOpen(r.id, "lat") && (
-                  <input className="at-input at-addpart" dir="auto" placeholder={translitHint(lang)} aria-label={`${lang.translitLabel} of card ${i + 1}`}
-                    value={r.lat} onChange={(e) => patch(r.id, { lat: e.target.value })} />
-                )}
-                {(() => {
-                  const like = (alikeOf[r.id] || []).filter((c) => !(waved[r.id] || []).includes(c.id));
-                  return like.length ? (
-                    <LooksLike cards={like} lang={lang} modules={modules}
-                      onDismiss={() => setWaved((now) => ({ ...now, [r.id]: (now[r.id] || []).concat(like.map((c) => c.id)) }))} />
-                  ) : null;
-                })()}
-              </div>
-            );
-          })}
+          <Field label="Paste the song or text">
+            <textarea className="at-input at-textpaste" rows={8} lang={lang.id} dir={raw ? "auto" : lang.direction}
+              style={{ fontFamily: lang.fontStack, ...scriptVars(lang) }} data-el="text-paste" aria-label="Paste the song or text"
+              value={raw} onChange={(e) => setRaw(e.target.value)} />
+          </Field>
+          <Help>The app cuts it into lines and finds the words that have no card. You check everything before anyone sees it.</Help>
         </div>
-        <button type="button" className="at-deckadd at-addwide" onClick={another}>
-          <Icon name="add" size={17} />
-          Another card
-        </button>
-        {words.length < enough && <Help>{`${countWord(enough)} or more cards let every exercise work.`}</Help>}
-        </>
-        )}
       </div>
     </Screen>
-    {pictures}
-    {recordings}
-    </>
   );
 }
 
@@ -9159,6 +8842,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
      this is set, holding the status chosen on it, if any yet. See
      statusActionScreen. */
   const [statusAction, setStatusAction] = useState<null | { to: "draft" | "review" | "published" | null; asking?: boolean }>(null);
+  /* The selected cards being filled in one after another (0.959), by id. */
+  const [filling, setFilling] = useState<string[] | null>(null);
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [newTagName, setNewTagName] = useState("");
   const [newCardLang, setNewCardLang] = useState<LangId | null>(null);
@@ -10922,6 +10607,34 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     absorbModules(r.decks);
   }
 
+  /* A group renamed or taken off on one card, carried to every other card
+     that writes it — see where a card's save calls it. Answers the cards as
+     they now stand, and which of them it changed. */
+  const walkNames = async (saved: string, spread: { from: string; to: string }[], stripped: string[]) => {
+    const renames = (spread || []).filter((x) => x.from !== x.to);
+    const drops = stripped || [];
+    /* Worked out over a pool rather than the list in hand, so a
+       card the word below is also carried onto gets it on top of
+       the new name rather than instead of it. */
+    const pool = new Map(cards.map((c) => [c.id, c] as [string, Card]));
+    const moved = new Set<string>();
+    for (const [id, other] of pool) {
+      if (id === saved) continue;
+      let next1: Card | null = other;
+      for (const { from, to } of renames) next1 = renamedIn(next1, from, to) || next1;
+      for (const name of drops) next1 = droppedIn(next1, name) || next1;
+      if (next1 === other) continue;
+      pool.set(id, next1);
+      moved.add(id);
+    }
+    for (const id of moved) {
+      const one = pool.get(id);
+      if (!one) continue;
+      absorbSaved(await sendOrKeep({ id, lang: one.lang || "" }, one.decks || [], { walk: { renames, drops } }));
+    }
+    return { pool, moved };
+  };
+
   /* A card's status, from the menu beside Edit — see StatusMenu. The card
      on screen is the copy the server answers with. */
   const setStatus = (card: Card, to: StatusTo) =>
@@ -11081,8 +10794,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
   /* ---- reviewing a card's sentences takes over the screen ----
      Its sentences are worked out against every card this teacher holds,
      since what fills a blank is the whole collection. */
-  const reviewScreen = reviewing ? (() => {
-    const fresh = cards.find((c) => c.id === reviewing.id) || reviewing;
+  const reviewFor = (one: Card, show: (card: Card | null) => void) => {
+    const fresh = cards.find((c) => c.id === one.id) || one;
     const pool = lendable.some((c) => c.id === fresh.id) ? lendable : lendable.concat([fresh]);
     const lang = langOfCard(fresh) || languages[soleLang];
     /*
@@ -11107,14 +10820,14 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         cards={pool}
         lang={lang}
         busy={busy}
-        onClose={() => setReviewing(null)}
+        onClose={() => show(null)}
         onReview={async (change) => {
           setBusy(true);
           try {
             const r = await API.reviewCard(fresh.id, change);
             absorbSaved(r);
             took(r.card);
-            setReviewing(null);
+            show(null);
             snack("Review saved", "good");
           } finally {
             setBusy(false);
@@ -11131,7 +10844,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
             }
             if (frame) {
               took(frame, true);
-              setReviewing(frame);
+              show(frame);
             }
             snack(`Narrowed — ${plural(Math.max(0, changed.length - 1), "word")} put in the group`, "good");
           } finally {
@@ -11140,7 +10853,72 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         }}
       />
     );
-  })() : null;
+  };
+  const reviewScreen = reviewing ? reviewFor(reviewing, setReviewing) : null;
+  /* ---- filling in the selected cards, one after another (0.959) ----
+     Not the cards a word set writes, whose screen is the set's own. */
+  const fillable = (ids: string[]) => ids.filter((id) => { const c = cards.find((x) => x.id === id); return !!c && !isSetCard(c); });
+  const fillRun: React.ComponentProps<typeof AddCardsScreen>["run"] = {
+    cards,
+    pool: lendable,
+    parts: sentenceParts,
+    langOf: (c) => langOfCard(c) || languages[soleLang] || LANGUAGES[DEFAULT_LANGUAGE],
+    onSave: async (f) => {
+      const id = String(f.card.id);
+      const decks = f.card.decks || [];
+      const r: any = f.touched.length
+        ? await sendOrKeep(f.card, decks, { into: "changes", decksWere: decks, touched: f.touched })
+        : { card: f.card };
+      absorbSaved(f.touched.length ? r : null);
+      if (f.spread.length || f.stripped.length) await walkNames(id, f.spread, f.stripped);
+      return { card: (r.card || f.card) as Card, kept: !!r.kept };
+    },
+    onPublish: async (ids) => {
+      /* Whatever was kept for want of a connection goes first. */
+      await sendKeptCards();
+      let refused = 0;
+      for (const id of ids) {
+        try {
+          absorbSaved(await API.cardStatus(id, "published"));
+        } catch (e) {
+          if (noConnection(e)) throw e;
+          refused += 1;
+        }
+      }
+      if (!refused) {
+        snack(`${plural(ids.length, "card")} published`, "good");
+        setSelCards(new Set());
+      }
+      return refused;
+    },
+    onReview: async (id, change) => { absorbSaved(await API.reviewCard(id, change)); },
+    reviewOver: reviewFor,
+  };
+  /* One new card, a draft until Publish at the end of the run. */
+  const addDraft = async (card: Partial<Card>, into: Module[]) => {
+    const r: any = await sendOrKeep(card, into.map((d) => d.id), { status: "draft" });
+    absorbSaved(r);
+    const shut = into.filter((m) => r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === m.id || d.title === m.title)));
+    return { card: (r.card || card) as Card, kept: !!r.kept, ...(shut.length ? { stop: lockedNote(new Set(shut.map((d) => d.title))) } : {}) };
+  };
+  /* Where a new card made in the middle of a run goes (0.960): the module
+     that is open, or in Cards, the modules of the card it follows. Not a
+     personal set, nor one whose cards are fixed, as Add several cards. */
+  const takesNew = (d: Module | undefined) => !!d && !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
+  const fillInto = openModule ? modules.find((d) => d.id === openModule) : undefined;
+  const fillInScreen = () => filling && (
+    <FillInScreen
+      {...fillRun}
+      ids={filling}
+      inserting={openModule && !takesNew(fillInto) ? undefined : {
+        modules,
+        blank: (lang) => rowToCard(blankRow(), lang) as Card,
+        onAdd: (card, after) => addDraft(card, fillInto ? [fillInto]
+          : (after.decks || []).flatMap((id) => modules.find((d) => d.id === id && takesNew(d)) || [])),
+      }}
+      onClose={() => setFilling(null)}
+    />
+  );
   const editorScreen = editing ? (() => {
     const forModule = editing.decks[0]
       ? modules.find((d) => d.id === editing.decks[0])
@@ -11242,10 +11020,11 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
              card opened from a list is, or to edit where this one was. */
           setEditing({ card: other, decks: other.decks || [], lang: other.lang || (editLang || {}).id || "", opened: Date.now(), locked: !!editing.locked })
         }
-        onSave={({ forms, note, name, examples, tenseExamples, category, sentence, decks: inModules, uses, fills, ref, spread, stripped, drill, scene: written, clue, capitals, carry, next, exit, publish, ...rest }) =>
+        onSave={({ decks: inModules, spread, stripped, carry, next, exit, publish, ...body }) =>
           run(
             async () => {
-              const [main, ...subs] = forms;
+              const { scene: written } = body;
+              const main = body.forms[0];
               /*
                * One card, one save.
                *
@@ -11261,106 +11040,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                * material payload as everything else.
                */
               const r = await sendOrKeep(
-                {
-                  id: editing.card ? editing.card.id : "",
-                  lang: (editLang || {}).id || "",
-                  ...(written
-                    ? {
-                        /* A scene's name is the card's own word: a
-                           conversation has nothing else to put there, and
-                           its turns are the lesson. It has no note — the
-                           setting it once took is gone, and saying nothing
-                           here clears one an older scene still holds. */
-                        forms: [{ ar: "", en: written.title, lat: "" }],
-                        note: "",
-                        uses: [],
-                        speakers: written.speakers,
-                        you: written.you,
-                        lines: written.lines,
-                        /* A text or a conversation, said either way: the
-                           server reads saying nothing as "unchanged", which
-                           is what a build from before texts means by it. */
-                        sceneKind: written.sceneKind,
-                        /* A text's song (0.843): saying nothing takes it
-                           off, which is what Remove means. */
-                        song: written.song || undefined,
-                      }
-                    : {
-                        /* The card's own word first, then every other form
-                           of it — one list, which is how a card is stored
-                           and how the editor has always held it. A form
-                           with nothing written in it is not a form. */
-                        forms: [
-                          {
-                            ...main,
-                            ar: main.ar.trim(),
-                            en: main.en.trim(),
-                            lat: main.lat.trim(),
-                            ...dimValues(main),
-                            /* And whether the card's own word is asked
-                               about, as against the forms under it: a verb
-                               whose table is the lesson and whose
-                               dictionary form is there to be read. */
-                            ask: main.ask !== false,
-                          },
-                          ...subs.filter((f: any) => f.ar.trim() || f.en.trim()),
-                        ],
-                        note: note.trim(),
-                        /* What to call it in a list, where its own words do
-                           not name it — a verb saved as the form a
-                           dictionary lists. Empty on every other card. */
-                        name,
-                        /* And the examples a verb's subjunctive is
-                           practised in. Said every time, so a verb whose
-                           examples were all taken off loses them. */
-                        examples,
-                        tenseExamples,
-                        /* And what the teacher says the word is — a noun, a
-                           verb, a name. Which table the editor offers
-                           follows from it; nothing about how the card is
-                           drilled reads it. */
-                        category,
-                        /* And whether it is a sentence — a frame other
-                           cards are dropped into — which is the teacher's
-                           answer and not something to be worked out from
-                           the braces afterwards. A conversation is asked
-                           nothing here: its turns are the cards. */
-                        sentence,
-                        uses,
-                        /* Which blanks it fills — one name or several —
-                           and whether it is a question of its own. A
-                           conversation is neither: its turns are the cards,
-                           and the editor does not offer either field on
-                           one. */
-                        fills,
-                        /* The ID the teacher gave it, which another
-                           card's blank may ask for by name. */
-                        ref,
-                        drill,
-                        /* And that its word needs no vowel marks, where the
-                           teacher said so (0.770): yes or no, so a no clears it. */
-                        marksNotNeeded: !!(rest as { marksNotNeeded?: boolean }).marksNotNeeded,
-                        /* Which verb column it is, where it is a pronoun the
-                           Pronouns screen wrote: kept through an edit here,
-                           since this screen does not ask it and a save
-                           without it would take it away. */
-                        ...(editing.card && editing.card.person ? { person: editing.card.person } : {}),
-                        /* And what it reads as with "to be", for the same
-                           reason: written on the Pronouns screen only. */
-                        ...(editing.card && editing.card.enIs ? { enIs: editing.card.enIs } : {}),
-                        ...(editing.card && editing.card.enAsk ? { enAsk: editing.card.enAsk } : {}),
-                        /* Which meaning this card is, for a question
-                           another card shares its prompt with. Said every
-                           time, so a clue taken off comes off. */
-                        clue,
-                        /* And who a sentence is said to: "" takes it off. */
-                        saidTo: String((rest as { saidTo?: string }).saidTo || ""),
-                        /* And whether its English keeps its capitals,
-                           where the editor asked: yes or no, so a no
-                           stays a no — see capitals.ts. */
-                        ...(typeof capitals === "boolean" ? { capitals } : {}),
-                      }),
-                },
+                cardBody(editing.card, ((editLang || {}) as Lang).id || "", body),
                 inModules,
                 /* A new card starts as a draft, and a change to a published
                    card waits for publishing — see "A card's status" in
@@ -11394,27 +11074,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                * teacher was told before they pressed.
                */
               const saved0 = r && r.card;
-              const renames = (spread || []).filter((x) => x.from !== x.to);
-              const drops = stripped || [];
-              /* Worked out over a pool rather than the list in hand, so a
-                 card the word below is also carried onto gets it on top of
-                 the new name rather than instead of it. */
-              const pool = new Map(cards.map((c) => [c.id, c] as [string, Card]));
-              const moved = new Set<string>();
-              for (const [id, other] of pool) {
-                if (saved0 && id === saved0.id) continue;
-                let next1: Card | null = other;
-                for (const { from, to } of renames) next1 = renamedIn(next1, from, to) || next1;
-                for (const name of drops) next1 = droppedIn(next1, name) || next1;
-                if (next1 === other) continue;
-                pool.set(id, next1);
-                moved.add(id);
-              }
-              for (const id of moved) {
-                const one = pool.get(id);
-                if (!one) continue;
-                absorbSaved(await sendOrKeep({ id, lang: one.lang || "" }, one.decks || [], { walk: { renames, drops } }));
-              }
+              const { pool, moved } = await walkNames(saved0 ? saved0.id : "", spread, stripped);
               /*
                * And the word itself, onto the other cards that share it,
                * where the teacher said so — see CarryAsk. A change to those
@@ -12955,46 +12615,16 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       setOpenModule(inDeck.id);
       snack(said, "good");
     };
-    const saveAll = async (rows: Row[], plan: SavePlan): Promise<AddCardsResult> => {
-      const saved: string[] = [];
-      try {
-        const inDeck: Module = await deckFor(plan.title);
-        const deckId = inDeck.id;
-        let live = 0;
-        let drafts = 0;
-        let later = 0;
-        for (let i = 0; i < rows.length; i++) {
-          plan.progress(i, rows.length);
-          const row = rows[i];
-          const out = !plan.drafts && rowReady(row, lang);
-          /* Always with a status: a new card sent with none is stored as
-             published, ready or not. */
-          const r: any = await sendOrKeep(rowToCard(row, lang) as Partial<Card>, [deckId], out ? { status: "draft", publish: true } : { status: "draft" });
-          absorbSaved(r);
-          saved.push(row.id);
-          if (r && r.kept) later += 1;
-          else if (out) live += 1;
-          else drafts += 1;
-          if (r && Array.isArray(r.locked) && r.locked.some((d: any) => d && (d.id === deckId || d.title === inDeck.title))) {
-            return { saved, error: lockedNote(new Set([inDeck.title])) };
-          }
-        }
-        plan.progress(rows.length, rows.length);
-        /* Done: the deck, and what reached students. */
-        const { where, waitsForUnit } = reachOf(inDeck);
-        const said = plan.drafts
-          ? `${plural(drafts + later, "card")} saved as drafts.`
-          : live
-            ? `${plural(live, "card")} ${waitsForUnit
-              ? `published. Students get them once ${inDeck.title} is open.`
-              : `${live === 1 ? "is" : "are"} live in ${where ? where.title : inDeck.title}.`}${drafts ? ` ${plural(drafts, "draft")}.` : ""}`
-            : `${plural(drafts, "card")} saved as drafts.`;
-        finished(inDeck, later ? `${said} ${later === 1 ? "1 card goes" : `${later} cards go`} when you're back online.` : said);
-        return { saved };
-      } catch (e) {
-        const offline = String((e as Error)?.message) === "offline" || noConnection(e);
-        return { saved, error: offline ? "offline" : API.explain(e) };
-      }
+    const addOne: React.ComponentProps<typeof AddCardsScreen>["onAdd"] = async (card, title) => addDraft(card, [await deckFor(title)]);
+    /* The end of the run: the module, and what reached students. */
+    const addDone = async (live: number, drafts: number) => {
+      const inDeck = await deckFor("");
+      const { where, waitsForUnit } = reachOf(inDeck);
+      finished(inDeck, live
+        ? `${plural(live, "card")} ${waitsForUnit
+          ? `published. Students get them once ${inDeck.title} is open.`
+          : `${live === 1 ? "is" : "are"} live in ${where ? where.title : inDeck.title}.`}${drafts ? ` ${plural(drafts, "draft")}.` : ""}`
+        : `${plural(drafts, "card")} saved as ${drafts === 1 ? "a draft" : "drafts"}.`);
     };
     /*
      * A text, saved (0.840): part by part, its new words, then its lines'
@@ -13088,7 +12718,9 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         cards={lendable}
         modules={modulesIn(new Set([lang.id]), [])}
         onBack={() => setAddingCards(null)}
-        onSave={saveAll}
+        run={fillRun}
+        onAdd={addOne}
+        onDone={(live, drafts) => void addDone(live, drafts)}
         /* A text is an advanced card, which a language with basic cards
            only has none of (0.937). */
         onSaveText={lang.basicOnly ? undefined : saveText}
@@ -13356,7 +12988,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
     const newCard = () => setMaking({ decks: [d.id], lang: (langOfModule(d) || {}).id });
     /* Add several cards (0.786): not in a personal set, nor My space, nor
        a deck whose cards are fixed. */
-    const manyHere = !d.personal && !d.set && !(d.locked && MODULE_LOCKS);
+    const manyHere = takesNew(d);
     /* A path unit's page (0.740, the owner's choice): it says where the
        unit stands in each course whose path holds it, and each of those
        rows opens the course, where the unit is published, put in order
@@ -13406,7 +13038,8 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
       ...(d.personal ? [] : [["courses", "Courses", "school"] as [string, string, string]]),
       ...(hasQuality ? [["quality", "Quality", "verify"] as [string, string, string]] : []),
     ];
-    const recordable = held.map(countOf).reduce((a, b) => ({ done: a.done + b.done, of: a.of + b.of }), { done: 0, of: 0 });
+    const words = eachOnce(held.flatMap((c) => slotsOfCard(c)));
+    const recordable = { done: words.filter((s) => s.clips.length).length, of: words.length };
     const tabNow = moduleTabs.some((t) => t[0] === moduleTab) ? moduleTab : "cards";
     return (
       <Screen
@@ -13689,6 +13322,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
           selected={selCards}
           onSelectedChange={setSelCards}
           bulkActions={[
+            { label: "Fill in, card by card", icon: "edit", onClick: (picked: string[]) => setFilling(fillable(realIds(picked))) },
             { label: `Remove from this ${kindW}`, icon: "folderRemove", onClick: (picked: string[]) => removeFromModule(d, listed.filter((it) => picked.includes(it.id))) },
             { label: "Add to another module", icon: "folderAdd", onClick: () => setCardAction("add") },
             { label: "Add to groups", icon: "tagAdd", onClick: () => setTagAction("add") },
@@ -13942,7 +13576,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                   onClick={() => { setAddingHow(false); setAddingSets(true); }} />
               )}
               {manyHere && (
-                <SheetAction icon="add" label="Add several cards" note="Write a list of new cards, then check and publish them"
+                <SheetAction icon="add" label="Add several cards" note="Tick what to fill in, then write one card after another"
                   onClick={() => { setAddingHow(false); setAddingCards({ deckId: d.id }); }} />
               )}
             </div>
@@ -13957,6 +13591,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
         {importScreen}
         {tagAction && tagActionScreen()}
         {statusAction && statusActionScreen()}
+        {filling && fillInScreen()}
 
         {discardingModule && (
           <ConfirmModal
@@ -14697,6 +14332,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
               {cardAction && cardActionScreen()}
               {tagAction && tagActionScreen()}
               {statusAction && statusActionScreen()}
+        {filling && fillInScreen()}
 
 
               {/* Sentences waiting for review and cards with more than one
@@ -14763,6 +14399,7 @@ export function TeachSpace({ account, spaceName: shownName, setsOn = false, impr
                 selected={selCards}
                 onSelectedChange={setSelCards}
                 bulkActions={[
+                  { label: "Fill in, card by card", icon: "edit", onClick: (picked: string[]) => setFilling(fillable(pickedIds(picked))) },
                   { label: "Add to a module", icon: "folderAdd", onClick: () => setCardAction("add") },
                   { label: "Remove from a module", icon: "folderRemove", onClick: () => setCardAction("remove") },
                   { label: "Add to groups", icon: "tagAdd", onClick: () => setTagAction("add") },
@@ -15513,6 +15150,94 @@ function AddressInput({ value, onChange, placeholder }: {
   );
 }
 
+/*
+ * A space's name, logo and address, for whoever runs it (0.957). What its
+ * people see: on its own sign-in page, and at the top of the You menu.
+ * Nothing is sent until Save, the logo included.
+ */
+function SpaceFace({ space, busy, error, run, ask, onChanged }: {
+  space: { id: string; name: string; slug: string; logo?: string };
+  busy: boolean;
+  error: string;
+  run: (work: () => Promise<unknown>, said?: string) => Promise<boolean>;
+  ask: (p: Pending) => void;
+  onChanged: (org: API.OrgCard) => void;
+}) {
+  const saved = { name: space.name, slug: space.slug, logo: space.logo || "" };
+  const [draft, setDraft] = useState<typeof saved | null>(null);
+  const [picking, setPicking] = useState(false);
+  const { src } = usePicture((draft || saved).logo);
+  if (draft && picking) {
+    return (
+      <ImageScreen
+        logo
+        title="Logo"
+        images={draft.logo ? [draft.logo] : []}
+        onChange={(next) => setDraft({ ...draft, logo: next[next.length - 1] || "" })}
+        onClose={() => setPicking(false)}
+      />
+    );
+  }
+  if (!draft) {
+    return (
+      <Section head title="Name, logo and address" lede="What people see when they sign in to this space.">
+        <Tile
+          title={src ? <span className="at-spaceline" style={{ padding: 0, color: "inherit" }}><img className="at-spacebadge" src={src} alt="" />{space.name}</span> : space.name}
+          meta={`manytongues.co/${space.slug}`}
+          onOpen={() => setDraft(saved)}
+        />
+      </Section>
+    );
+  }
+  const name = draft.name.trim();
+  const slug = draft.slug.trim().toLowerCase();
+  const changed = name !== saved.name || slug !== saved.slug || draft.logo !== saved.logo;
+  const save = async () => {
+    let org: API.OrgCard | null = null;
+    const ok = await run(async () => {
+      org = (await API.updateOrg(space.id, {
+        ...(name !== saved.name ? { name } : {}),
+        ...(draft.logo !== saved.logo ? { logo: draft.logo } : {}),
+        ...(slug !== saved.slug ? { slug } : {}),
+      })).org;
+      return true;
+    }, "Saved");
+    if (!ok) return;
+    setDraft(null);
+    if (org) onChanged(org);
+  };
+  return (
+    <Screen
+      title="Name, logo and address"
+      onBack={() => (changed
+        ? ask({
+          title: "Discard your changes?",
+          confirmLabel: "Discard",
+          body: <p>What you changed hasn't been saved.</p>,
+          action: async () => setDraft(null),
+        })
+        : setDraft(null))}
+      backIcon="close"
+      backLabel="Cancel"
+      action={<Button variant="primary" size="sm" disabled={!changed || !name || busy} onClick={save}>Save</Button>}
+    >
+      <Notice kind="error">{error}</Notice>
+      <Field label={<>Name<span className="at-reqstar" aria-hidden="true" /></>}>
+        <input className="at-input" value={draft.name} maxLength={60} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      </Field>
+      <Field label="Logo" lede="Shown on the space's sign-in page and at the top of the You menu.">
+        <div className="at-spaceline" style={{ padding: 0 }}>
+          {src ? <img className="at-spacebadge" src={src} alt="The logo" /> : null}
+          <Button size="sm" icon="image" onClick={() => setPicking(true)}>{draft.logo ? "Change the logo" : "Add a logo"}</Button>
+        </div>
+      </Field>
+      <Field label="Address" lede="Links and addresses you have already shared keep working.">
+        <AddressInput value={draft.slug} onChange={(next) => setDraft({ ...draft, slug: next })} />
+      </Field>
+    </Screen>
+  );
+}
+
 /* One space, as the App admin manages it. */
 function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
   org: API.OrgRow;
@@ -15537,6 +15262,7 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
   if (picking) {
     return (
       <ImageScreen
+        logo
         title={`${org.name}'s logo`}
         images={org.logo ? [org.logo] : []}
         onChange={(next) => run(() => API.updateOrg(org.id, { logo: next[next.length - 1] || "" }), "Logo saved")}
@@ -15891,7 +15617,7 @@ function OthersWork({ name, what }: { name?: string; what: ModuleKind | "card" }
 function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
   const { limit, used, by } = storage;
   const part = limit ? Math.min(1, used / limit) : 0;
-  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Not on a card yet", by.waiting]];
+  const rows: [string, number][] = [["Pictures", by.pictures], ["Recordings", by.recordings], ["Songs", by.songs], ["Words on cards", by.cards], ["Not on a card yet", by.waiting], ["Sent through a link", by.offered]];
   return (
     <>
       {limit ? (
@@ -15900,11 +15626,11 @@ function StorageMeter({ storage }: { storage: API.SpaceStorage }) {
         </div>
       ) : null}
       <p className="at-readvalue">{limit ? `${sizeWords(used)} of ${limitWords(limit)} used` : `${sizeWords(used)} used, no limit`}</p>
-      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take the room. Words take none."}</Help>
+      <Help>{rows.filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${sizeWords(n)}`).join(" · ") || "Pictures, recordings and songs take most of the room."}</Help>
       {part >= 0.8 ? (
         <div className="at-mt3"><Notice kind="warn">
           {part >= 1 ? "This space is full." : "This space is nearly full."} When it is, everything in it goes on working, but
-          no picture, recording or song can be added. Taking some off cards makes room.
+          no card, picture, recording or song can be added. Taking some off cards makes room.
         </Notice></div>
       ) : null}
     </>

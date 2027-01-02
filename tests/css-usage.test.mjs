@@ -72,7 +72,7 @@ export { classesIn, used };
  * opened Teaching.
  */
 test("no class in teaching.css is used by a learner's screen", () => {
-  const LAZY = ["spaces.tsx", "card-editor.tsx", "number-system-editor.tsx", "gallery.tsx", "review-sheet.tsx", "pronouns-editor.tsx", "endings-editor.tsx", "people-editor.tsx", "improve-screen.tsx", "recording-screen.tsx", "recordings-tab.tsx", "recording-run.tsx", "record-links.tsx", "guest-recording.tsx"];
+  const LAZY = ["spaces.tsx", "card-editor.tsx", "number-system-editor.tsx", "gallery.tsx", "review-sheet.tsx", "pronouns-editor.tsx", "endings-editor.tsx", "people-editor.tsx", "improve-screen.tsx", "recording-screen.tsx", "recordings-tab.tsx", "recording-run.tsx", "fill-in-screen.tsx", "fill-card.tsx", "record-links.tsx", "guest-recording.tsx"];
   const learner = filesIn(src)
     .filter((f) => !f.endsWith(".css") && !LAZY.includes(path.basename(f)))
     .map((f) => readFileSync(f, "utf8"))

@@ -30,6 +30,23 @@ const PHRASES = {
 const MEANT = "See you tomorrow";
 const ENGLISH = ["", "How are you?", "Good morning", "No problem", "Good night"];
 
+/**
+ * What the homepage says of each: a heading and a line on how it is written
+ * or heard. Only Arabic's, Hebrew's and Vietnamese's own pages speak of their
+ * grammar: on the homepage the eight are equals.
+ * @type {Record<string, [string, string]>}
+ */
+const ABOUT = {
+  ar: ["Your Arabic, vowel marks and all", "Write it with vowel marks, and each student sees them only when they're wanted. The same goes for Latin letters."],
+  fr: ["Your French, accents and all", "A student who writes “eleve” for “élève” is right, and sees where the accents go."],
+  de: ["Your German, umlauts and all", "“Schon” isn't “schön”. Students without a German keyboard can tap the letters on the screen."],
+  he: ["Your Hebrew, vowel marks and all", "Write it with vowel marks, and they show only when they're wanted."],
+  it: ["Your Italian, accents and all", "A student who writes “citta” for “città” is right, and sees where the accent goes."],
+  pt: ["Your Portuguese, accents and all", "A student who writes “pao” for “pão” is right, and sees where the accent goes."],
+  es: ["Your Spanish, accents and all", "A student who writes “corazon” for “corazón” is right, and sees where the accent goes."],
+  vi: ["Your Vietnamese, tones and all", "Students train their ear on the tones, in the voice you record."],
+};
+
 /** House, book, sun and bread, for a card that is one word. @type {Record<string, string[]>} */
 const WORDS = {
   ar: ["بيت", "كتاب", "شمس", "خبز"], he: ["בית", "ספר", "שמש", "לחם"], vi: ["nhà", "sách", "mặt trời", "bánh mì"],
@@ -37,14 +54,6 @@ const WORDS = {
   pt: ["casa", "livro", "sol", "pão"], es: ["casa", "libro", "sol", "pan"],
 };
 const ENGLISH_WORDS = ["House", "Book", "Sun", "Bread"];
-
-/** Coffee, house, book, and a house described: "With or without translation". @type {Record<string, string[]>} */
-export const PLAIN = {
-  ar: ["قهوة", "بيت", "كتاب", "المكان اللي بنعيش فيه"], vi: ["cà phê", "nhà", "sách", "Nơi chúng ta sống"],
-  he: ["קפה", "בית", "ספר", "המקום שבו גרים"], fr: ["café", "maison", "livre", "L'endroit où on habite"],
-  de: ["Kaffee", "Haus", "Buch", "Der Ort, an dem wir wohnen"], it: ["caffè", "casa", "libro", "Il posto dove abitiamo"],
-  pt: ["café", "casa", "livro", "O lugar onde moramos"], es: ["café", "casa", "libro", "El lugar donde vivimos"],
-};
 
 /* The pictures the visitor's own stands among. */
 const drawn = (/** @type {string} */ d) => "data:image/svg+xml," + encodeURIComponent(
@@ -84,11 +93,11 @@ function looksLike(word, other) {
 /**
  * What the visitor has done so far. Until they write a word or what it
  * means, the exercises are made from an example; `a` holds their answers,
- * by exercise.
- * @typedef {{ word: string, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, a: Record<string, any> }} State
+ * by exercise; `teach` is the language they chose to see, or "".
+ * @typedef {{ word: string, mean: string, rec: boolean, busy: boolean, silent: boolean, pic: string, badPic: boolean, teach: string, a: Record<string, any> }} State
  */
 /** @returns {State} */
-export const fresh = () => ({ word: "", mean: "", rec: false, busy: false, silent: false, pic: "", badPic: false, a: {} });
+export const fresh = () => ({ word: "", mean: "", rec: false, busy: false, silent: false, pic: "", badPic: false, teach: "", a: {} });
 
 const GOOD = "#1F7A55", BAD = "#B3402A";
 const tint = (/** @type {string} */ st) =>
@@ -110,6 +119,7 @@ const TYPED = { t2: "mean", t6: "mean", t5: "word", t7: "word", t10: "word" };
 export function values(s, pageLang, seen) {
   const start = pageLang || seen || "it";
   const wrote = !!(s.word.trim() || s.mean.trim()), made = !!(s.word.trim() && s.mean.trim());
+  const voiced = s.rec && !s.silent;
   const word = wrote ? s.word.trim() : PHRASES[start][0], mean = wrote ? s.mean.trim() : MEANT, a = s.a;
   const id = word === PHRASES[start][0] ? start : looksLike(word, pageLang || seen);
   const W = word || "Your phrase", M = mean || "Its meaning";
@@ -119,6 +129,7 @@ export function values(s, pageLang, seen) {
       : WORDS[id].map((t, i) => [t, ENGLISH_WORDS[i]]);
   const [x, y] = around.filter((o) => norm(o[0]) !== norm(word) && norm(o[1]) !== norm(mean));
 
+  const teach = s.teach || pageLang || seen || "fr";
   /** @type {Record<string, string>} */
   const right = { c1: M, c4: W, c8: W, c9: W, c11: "Your picture" };
   const choose = (/** @type {string} */ k, /** @type {string[]} */ list) => list.map((t) => ({ t, k, ...tint(a[k] === t ? (t === right[k] ? "ok" : "no") : "") }));
@@ -129,16 +140,22 @@ export function values(s, pageLang, seen) {
   const tile = (/** @type {number} */ side) => (/** @type {number} */ i) => ({
     t: pairs[i][side], k: `pair:${side}:${i}`, ...tint(done.includes(i) ? "ok" : sel && sel.side === side && sel.i === i ? "on" : ""),
   });
-  const plain = PLAIN[pageLang || seen || "de"];
   /** @type {Record<string, any>} */
   const out = {
     word: s.word, mean: s.mean, made, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
     cardWord: WORDS[pageLang || seen || "es"][3],
     stepPic: `/site/${seen === "vi" ? "pt" : "vi"}.jpg`,
-    ntCoffee: plain[0], ntHouse: plain[1], ntBook: plain[2], ntAbout: plain[3],
+    teaches: NAMES[teach],
+    langs: Object.keys(NAMES).map((k) => ({ id: k, name: NAMES[k], on: String(k === teach), ...(k === teach ? { line: "#F7C548", fill: "#F7C548", ink: "#0F2A28" } : { line: "#6E8F8A", fill: "transparent", ink: "#FFFFFF" }) })),
+    langName: NAMES[teach], langHead: ABOUT[teach][0], langLine: ABOUT[teach][1], langTo: `/for/${NAMES[teach].toLowerCase()}`,
+    langPic: `/site/${teach}.jpg`, langAlt: `A student choosing the meaning of a phrase in ${NAMES[teach]} in the app`,
+    ready: made ? "Your first course is ready, with the card you made here already in it." : "Your first course is ready. Make a card on this page, and it'll be waiting there.",
     rec: s.rec, noRec: !s.rec, recFill: s.busy ? "#FFE3DB" : "#FFFFFF", recDot: s.busy ? "2px" : "50%",
-    recTitle: s.busy ? "Recording. Tap to stop" : s.rec ? "Record it again" : "Record yourself saying it",
-    recNote: s.silent ? "No microphone here, so these stay silent" : s.rec ? "Your voice is in the listening exercises" : "For the listening exercises",
+    /* A recording that is done says so, and only then is recording it again offered, quietly. */
+    voiced: voiced && !s.busy, unvoiced: !voiced || s.busy, again: voiced && s.busy,
+    recTitle: s.busy ? "Recording. Tap to stop" : "Record yourself saying it",
+    recNote: s.silent ? "No microphone here, so these stay silent" : "For the listening exercises",
+    recSaid: s.busy ? "Recording" : voiced ? "Your voice is recorded. It's in the listening exercises." : "",
     pic: !!s.pic, noPic: !s.pic, picUrl: s.pic, picTitle: s.pic ? "Change the picture" : "Add a picture",
     picNote: s.badPic ? "That one didn't open. Try another" : "Stays in your browser",
     both: s.rec && !!s.pic, notBoth: !(s.rec && s.pic), picNext: s.rec && !s.pic, bothNote: s.pic ? "to get this exercise" : "then add a picture",
@@ -181,6 +198,8 @@ export const filled = (text, v) => text.replace(/\{\{ ([\w.]+) \}\}/g, (_, path)
 const KEPT = "manytongues:first-card";
 /* What the server takes for one recording, with some to spare. */
 const MOST = 1000 * 1000;
+/* And what every browser takes in an address: Firefox stops at a million. */
+const MOST_IN_LINK = 900 * 1000;
 
 function run() {
   const pageLang = document.documentElement.dataset.teaches || "";
@@ -190,6 +209,20 @@ function run() {
   /** @type {MediaRecorder | null} */
   let recorder = null;
   let voice = "";
+  /** @type {Element | null} */
+  let pressed = null;
+  const player = new Audio();
+  const hear = () => {
+    if (!voice) return;
+    player.src = voice;
+    /* A phone may refuse to play what nobody has just tapped. */
+    player.play().catch(() => {});
+  };
+  /** The button just pressed has given way to another: stay by it. @param {Element | null} by @param {string} what */
+  const stay = (by, what) => {
+    const b = by && /** @type {HTMLElement[]} */ ([...by.querySelectorAll(`[data-click="${what}"]`)]).find((el) => el.offsetWidth);
+    if (b) b.focus({ preventScroll: true });
+  };
   const all = (/** @type {string} */ what) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(what)]);
   const texts = all("[data-text]"), ifs = all("[data-if]");
   const sets = all("[data-set]").map((el) => ({ el, to: Object.entries(JSON.parse(el.dataset.set || "{}")) }));
@@ -217,11 +250,14 @@ function run() {
     show();
   };
 
-  async function record() {
+  /** @param {Element | null} by What holds the button pressed. */
+  async function record(by) {
     if (s.busy) {
+      pressed = by;
       if (recorder) recorder.stop();
       return;
     }
+    player.pause();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       /** @type {Blob[]} */
@@ -235,13 +271,16 @@ function run() {
         r.onload = () => {
           voice = String(r.result);
           change({ rec: true, busy: false, silent: false });
+          stay(pressed, "play");
+          hear();
         };
         r.readAsDataURL(new Blob(bits, { type: mr.mimeType || "audio/webm" }));
       };
       mr.start();
       change({ busy: true });
+      stay(by, "record");
     } catch {
-      change({ rec: true, silent: true });
+      change({ rec: true, silent: !voice });
     }
   }
 
@@ -269,34 +308,43 @@ function run() {
   }
 
   /** The card as it stands, for the space they are about to open. */
-  function keep() {
-    const word = v.word.trim(), mean = v.mean.trim();
+  function keep(/** @type {HTMLAnchorElement} */ link) {
+    /* What they most likely teach, for the sign-up to start from. */
+    const card = { word: v.word.trim(), mean: v.mean.trim(), lang: v.id, own: true, teaches: pageLang || v.id };
+    /* The app is at another address, which can't read what is kept at this
+       one: the card goes in the link, after the #. See src/card-handover.ts. */
+    if (link.origin !== location.origin) {
+      link.hash = v.made ? `card=${encodeURIComponent(JSON.stringify(card))}${voice && voice.length < MOST_IN_LINK ? `&voice=${voice}` : ""}` : "card=";
+      return;
+    }
     try {
       if (!v.made) localStorage.removeItem(KEPT);
-      else localStorage.setItem(KEPT, JSON.stringify({
-        word, mean, lang: v.id, own: true,
-        /* What they most likely teach, for the sign-up to start from. */
-        teaches: pageLang || v.id, voice: voice.length < MOST ? voice : "",
-      }));
+      else localStorage.setItem(KEPT, JSON.stringify({ ...card, voice: voice.length < MOST ? voice : "" }));
     } catch {
       /* Private browsing, or no room: they make it again in the app. */
     }
   }
 
   document.addEventListener("click", (e) => {
-    const el = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest("[data-click], a[href^='/?start=teach']") : null);
+    const el = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest("[data-click], a[href*='/?start=teach']") : null);
     if (!el) return;
     if (el instanceof HTMLAnchorElement) {
-      if (document.querySelector("#try")) keep();
-      /* With no card to say it, the visitor's own language starts the sign-up. */
-      if (!v.made && seen && !el.search.includes("lang=")) el.search += `&lang=${seen}`;
+      if (document.querySelector("#try")) keep(el);
+      /* With no card to say it, the language they chose, or their own, starts the sign-up. */
+      const own = s.teach || seen;
+      if (!v.made && own && !el.search.includes("lang=")) el.search += `&lang=${own}`;
       return;
     }
     const what = el.dataset.click || "";
-    if (what === "record") void record();
-    else if (what === "play") {
-      if (voice) void new Audio(voice).play();
+    if (what === "record") void record(el.closest(".said-it"));
+    else if (what === "play") hear();
+    else if (what === "hear") {
+      const first = all('.strip [data-click="play"]').find((b) => b.offsetWidth), tile = first && first.closest(".said-it");
+      if (!first || !tile) return;
+      first.focus({ preventScroll: true });
+      tile.scrollIntoView({ block: "center", inline: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } else if (what.endsWith(".check")) change(answered(s, what.replace(".check", ""), v));
+    else if (what.startsWith("langs.")) change({ teach: at(v, what.replace(/\.go$/, "")).id });
     else {
       const o = at(v, what.replace(/\.go$/, ""));
       change(answered(s, o.k, v, o.t));
@@ -324,7 +372,7 @@ function run() {
 
   /* On a phone: the button at the foot, once the one at the top is out of
      sight, and a dot for each exercise. */
-  const first = document.querySelector("header a[href^='/?start=teach']"), foot = /** @type {HTMLElement | null} */ (document.querySelector(".pinned"));
+  const first = document.querySelector("header a[href*='/?start=teach']"), foot = /** @type {HTMLElement | null} */ (document.querySelector(".pinned"));
   if (first && foot) new IntersectionObserver(([e]) => { foot.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(first);
   const strip = document.querySelector(".strip"), dots = all(".dots i");
   if (strip && dots.length) {

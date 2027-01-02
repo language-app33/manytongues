@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { storage, requestPersistence } from "./storage.ts";
 import { watchForUpdates } from "./updates.ts";
 import ArabicTrainer from "./ArabicTrainer.tsx";
+import { takeCard } from "./card-handover.ts";
 import { wantsHomepage } from "./front-door.ts";
 import { loadAccount } from "./courses-api.ts";
 import { recordTokenIn } from "./sign-in-link.ts";
@@ -111,6 +112,7 @@ class Recovery extends React.Component<RecoveryProps, RecoveryState> {
    (0.939). The worker answers "/" with the app, so the app hands over. */
 function goesToHomepage(): boolean {
   return wantsHomepage({
+    host: window.location.host,
     path: window.location.pathname,
     search: window.location.search,
     hash: window.location.hash,
@@ -125,6 +127,9 @@ if (!host) throw new Error("No #root element: index.html is not the one this bui
 
 /* Errors nobody caught, kept for a report to tell (0.838). */
 listenForErrors();
+
+/* The card made on the homepage, when that is at another address (0.972). */
+if (takeCard(window.location.hash)) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
 
 if (goesToHomepage()) window.location.replace(`/home${window.location.hash}`);
 else createRoot(host).render(

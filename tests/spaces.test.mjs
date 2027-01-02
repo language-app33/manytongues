@@ -330,7 +330,7 @@ const PLACED = {
     "guest-words", "guest-take", "record-links", "record-link-new", "record-link-close", "record-link-take", "record-link-decide",
   ],
   own: [
-    "email-set", "email-confirm", "email-remove",
+    "email-set", "email-confirm", "email-remove", "email-old",
     "reminder", "reminder-save", "reminder-move", "reminder-drop",
     "signup", "signin", "whoami", "practiced", "delete-account", "rename", "claim-admin",
     "my-systems", "save-system", "sign-system", "delete-system",
@@ -366,8 +366,37 @@ test("a space's address shows its face, and an old address forwards", async () =
   /* The old address stays B's for ever. */
   const reuse = await api("admin-create-org", { key: admin.key, body: { name: "Other", slug: "lingua", adminName: "X" } });
   assert.equal(reuse.status, 409);
-  /* Only an App admin changes a space. */
-  assert.equal((await api("admin-update-org", { key: bAdmin.key, body: { id: B, name: "Mine" } })).status, 403);
+});
+
+test("whoever runs a space changes its name, logo and address, and nothing else of it (0.957)", async () => {
+  const change = (/** @type {any} */ body, key = bAdmin.key) => api("admin-update-org", { key, body: { id: B, ...body } });
+  const face = async (/** @type {string} */ slug) => (await api("org-info", { params: { slug } })).json;
+  const logo = "a".repeat(64);
+  const done = await change({ name: " Lingua Two ", logo, slug: "lingua-two" });
+  assert.equal(done.status, 200, JSON.stringify(done.json));
+  assert.deepEqual([done.json.org.name, done.json.org.logo, done.json.org.slug], ["Lingua Two", logo, "lingua-two"]);
+  assert.equal(JSON.stringify(done.json).includes("inviteCode"), false, "only its face comes back");
+  assert.equal((await face("lingua-school")).moved, "lingua-two");
+  /* Back to an address it had, which then no longer forwards. */
+  assert.equal((await change({ slug: "lingua-school" })).status, 200);
+  assert.equal((await face("lingua-school")).org.name, "Lingua Two");
+  assert.equal((await face("lingua-two")).moved, "lingua-school");
+  /* What it may store and which features it has are the App admin's. */
+  for (const body of [{ limitMb: 0 }, { sets: true }, { improve: false }, { colour: "#000000" }, { name: "X", limitMb: 0 }]) {
+    assert.equal((await change(body)).status, 403, JSON.stringify(body));
+  }
+  assert.equal((await face("lingua-school")).org.name, "Lingua Two");
+  /* Not another space, nor by somebody who only teaches here. */
+  assert.equal((await api("admin-update-org", { key: bAdmin.key, body: { id: "main", name: "Mine" } })).status, 403);
+  assert.equal((await change({ name: "Mine" }, b.teacher.key)).status, 403);
+  /* A taken or kept address is refused, and addresses can't be collected. */
+  assert.equal((await change({ slug: "main" })).status >= 400, true);
+  assert.equal((await change({ slug: "help" })).json.error, "slug-invalid");
+  let last;
+  for (let i = 0; i < 6; i++) last = await change({ slug: `lingua-n${i}` });
+  assert.equal(last && last.json.error, "slug-often");
+  /* Put back as the tests below know it. */
+  assert.equal((await api("admin-update-org", { key: admin.key, body: { id: B, name: "Lingua", logo: "", slug: "lingua-school" } })).status, 200);
 });
 
 test("signing up needs a code, and the code decides the space", async () => {
@@ -480,7 +509,7 @@ test("a space admin runs their own space, and nothing more", async () => {
   for (const [action, body] of /** @type {[string, any][]} */ ([
     ["admin-delete-user", { handle: c.student.handle }],
     ["admin-delete-course", { courseId: c.course.id }],
-    ["admin-update-org", { id: c.id, name: "Mine" }],
+    ["admin-update-org", { id: c.id, limitMb: 0 }],
     ["admin-remove-former", { handle: c.student.handle }],
   ])) {
     assert.equal((await api(action, { key: c.lead.key, body })).status, 403, action);

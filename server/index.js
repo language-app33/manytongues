@@ -21,10 +21,12 @@ import { renameStoredLangs } from "./rename-langs.js";
 import { startNightly } from "./nightly.js";
 import { startReminders } from "./reminders.js";
 import { hand, placeOf } from "./limits.js";
+import { GOODBYE, appAddress, pointedAt, standing, websiteFor } from "./addresses.js";
 import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
+import { pageRules, setRules, workerRules } from "./page-rules.js";
 import { watchLive } from "./live-watch.js";
 import { startUsageMonths, startWatching } from "./resources.js";
 
@@ -231,8 +233,11 @@ for (const l of ["arabic", "french", "german", "hebrew", "italian", "portuguese"
 const UNLISTED = { "x-robots-tag": "noindex" };
 const BETA = isBeta();
 
-/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string} at */
-const nowhere = (at) => /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
+/** The app's own address, or "" while it shares the website's (0.972). */
+const APP = appAddress(process.env.APP_ADDRESS);
+
+/** An address that can only be a mistake: a public page or a file that isn't there. Anything else may be a space. @param {string | null} at */
+const nowhere = (at) => at === null || /^\/(for|compare)(\/|$)/.test(at) || /\.\w+$/.test(at);
 
 /** The site's own address, as this visitor has it, or "" where it is not a plain name. @param {IncomingMessage} req */
 function originOf(req) {
@@ -250,14 +255,60 @@ function originOf(req) {
 async function servePublic(res, req, url) {
   const name = PUBLIC[url.pathname];
   if (!name || (url.pathname === "/" && asksForApp(url.search))) return false;
-  const html = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
-  if (html === null) return false;
+  const built = await readFile(path.join(DIST, "site", `${name}.html`), "utf8").catch(() => null);
+  if (built === null) return false;
+  const html = APP ? pointedAt(built, APP) : built;
   /* A page is worth more than one line of it being current. */
   const over = await firstOver(getStore("arabic-courses")).catch(() => false);
   const body = Buffer.from(withPromise(html, over).replaceAll("%ORIGIN%", originOf(req)));
-  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...(BETA ? UNLISTED : {}) });
+  res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": cacheFor(url.pathname), "content-length": body.length, ...pageRules(html), ...(BETA ? UNLISTED : {}) });
   res.end(req.method === "HEAD" ? undefined : body);
   return true;
+}
+
+/** An address with its escapes read, or null where they are broken. @param {string} at */
+const plainly = (at) => {
+  try {
+    return decodeURIComponent(at);
+  } catch (err) {
+    return null;
+  }
+};
+/** What was asked for, or null for an address that can't be one. @param {IncomingMessage} req */
+const addressOf = (req) => {
+  try {
+    return new URL(req.url || "/", "http://localhost");
+  } catch (err) {
+    return null;
+  }
+};
+
+/**
+ * Where the website and the app each have their address (0.972): send a
+ * request that came to the wrong one to the other, and true if it was. Old
+ * links, and the short addresses of spaces (manytongues.co/sara), come to
+ * the website and go on to the app. Never for good (302), so that taking
+ * APP_ADDRESS away undoes it. What follows a `#` the browser carries over.
+ * @param {ServerResponse} res @param {URL} url @param {"app" | "website"} at
+ */
+async function sentAcross(res, url, at) {
+  const go = (/** @type {string} */ to) => {
+    res.writeHead(302, { location: to, "cache-control": "no-store", "content-length": 0 });
+    res.end();
+    return true;
+  };
+  if (at === "app") return url.pathname !== "/" && url.pathname in PUBLIC ? go(`${websiteFor(APP)}${url.pathname === "/home" ? "/" : url.pathname}${url.search}`) : false;
+  if (url.pathname === "/sw.js") {
+    res.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-cache", "content-length": Buffer.byteLength(GOODBYE), ...workerRules });
+    res.end(GOODBYE);
+    return true;
+  }
+  if (url.pathname in PUBLIC && !(url.pathname === "/" && asksForApp(url.search))) return false;
+  if (url.pathname === "/index.html") return go(`${APP}/${url.search}`);
+  const name = plainly(url.pathname);
+  if (url.pathname !== "/" && (PAGES.has(url.pathname) || nowhere(name))) return false;
+  /* Joined to the address, never read as one: "//elsewhere.com" stays ours. */
+  return go(`${APP}${url.pathname}${url.search}`);
 }
 
 /**
@@ -268,14 +319,14 @@ async function servePublic(res, req, url) {
 async function serveStatic(res, urlPath, method) {
   /* Resolve first, then check the result is still inside dist: that catches
      traversal however it was spelled, including encoded forms. */
-  const decoded = decodeURIComponent(urlPath);
+  const decoded = plainly(urlPath);
   const asked = path.resolve(DIST, `.${decoded}`);
-  const inside = asked === DIST || asked.startsWith(DIST + path.sep);
+  const inside = decoded !== null && (asked === DIST || asked.startsWith(DIST + path.sep));
 
   let file = null;
   if (inside) {
     /* The pages outside the app are asked for without their ending (0.934). */
-    const target = PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
+    const target = decoded !== null && PAGES.has(decoded) ? path.join(DIST, `${decoded}.html`) : asked;
     const found = await stat(target).catch(() => null);
     if (found && found.isDirectory()) {
       const index = path.join(target, "index.html");
@@ -294,7 +345,7 @@ async function serveStatic(res, urlPath, method) {
 
   if (!file && nowhere(decoded)) {
     const page = await readFile(path.join(DIST, "site", "not-found.html")).catch(() => Buffer.from("Not found."));
-    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...UNLISTED });
+    res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": "no-store", "content-length": page.length, ...pageRules(page.toString()), ...UNLISTED });
     res.end(method === "HEAD" ? undefined : page);
     return;
   }
@@ -308,8 +359,9 @@ async function serveStatic(res, urlPath, method) {
 
   res.writeHead(200, {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
-    "cache-control": cacheFor(file ? decoded : "/index.html"),
+    "cache-control": cacheFor(file && decoded !== null ? decoded : "/index.html"),
     "content-length": body.length,
+    ...(path.extname(served) === ".html" ? pageRules(body.toString()) : path.extname(served) === ".js" ? workerRules : {}),
     ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);
@@ -327,8 +379,11 @@ function partOf(req) {
 
 export function createApp() {
   const server = createServer(async (req, res) => {
+    setRules(res);
     try {
-      const urlPath = new URL(req.url || "/", "http://localhost").pathname;
+      /* A broken address is the visitor's mistake, not a failure of ours,
+         which would be counted towards an email (0.962; audit 13, 36a). */
+      const urlPath = addressOf(req)?.pathname ?? "/%";
 
       if (urlPath === "/api/version") return await serveVersion(res);
 
@@ -362,7 +417,11 @@ export function createApp() {
         return asJson(res, { error: "method" }, 405);
       }
 
-      if (await servePublic(res, req, new URL(req.url || "/", "http://localhost"))) return;
+      const url = addressOf(req);
+      const at = standing(APP, req.headers.host);
+      if (url && at !== "both" && (await sentAcross(res, url, at))) return;
+      if (at === "app") res.setHeader("x-robots-tag", "noindex");
+      if (url && at !== "app" && (await servePublic(res, req, url))) return;
       return await serveStatic(res, urlPath, req.method);
     } catch (err) {
       console.error("request failed:", err);

@@ -1,5 +1,6 @@
 import { getStore } from "../store.js";
 import { createHash } from "node:crypto";
+import { didWork, hasWorked, mustWait, wasWrong } from "../limits.js";
 import { formsOf } from "../../src/cards.ts";
 import { mergeData } from "../../src/sync.ts";
 import { mergeReached, reachesFurther } from "../../src/path.ts";
@@ -300,32 +301,32 @@ export default async (req) => {
   }
   const key = audioId ? keyFor(`${token}:audio:${audioId}`) : keyFor(token);
 
+  /* Wrong tries are counted here as everywhere a key is tried (0.958). */
+  const place = req.headers.get("x-place") || "";
+  const seen = !place || hasWorked(place, token);
+  if (!seen && mustWait(place)) return json({ error: "slow-down" }, 429);
+
   try {
     /* Inside the try: on a site without Blobs configured this throws, and
        out here that would reach the client as a 500 whose body is not
        JSON — indistinguishable from the endpoint being missing. */
     const store = getStore(STORE);
-    if (req.method === "POST" && !(await isSomebody(token))) return json({ error: "no-account" }, 401);
+    if (req.method === "POST" || !seen) {
+      const somebody = await isSomebody(token);
+      if (place && somebody) didWork(place, token);
+      if (place && !somebody) wasWrong(place, `key:${token}`);
+      if (!somebody && req.method === "POST") return json({ error: "no-account" }, 401);
+    }
     if (req.method === "GET" && audioId) {
       const clip = await store.get(key, { type: "text", consistency: "strong" });
       if (clip == null) return json({ error: "not-found" }, 404);
       return json({ id: audioId, data: clip });
     }
 
-    if (req.method === "POST" && audioId) {
-      let body;
-      try {
-        body = await req.json();
-      } catch (e) {
-        return json({ error: "bad-json" }, 400);
-      }
-      const clip = String(body && body.data ? body.data : "");
-      if (!clip) return json({ error: "no-data" }, 400);
-      if (Buffer.byteLength(clip, "utf8") > MAX_BYTES) return json({ error: "too-large" }, 413);
-      // Clips never change once written, so this is a plain put.
-      await store.set(key, clip);
-      return json({ ok: true, id: audioId });
-    }
+    /* Nothing new is kept here (0.962; audit 13, the owner's 34a). The app
+       sends none since 0.659, and what was sent counted against nobody's
+       room. Those already here are still read. */
+    if (req.method === "POST" && audioId) return json({ error: "not-kept" }, 410);
 
     if (req.method === "DELETE" && audioId) {
       await store.delete(key);
@@ -468,14 +469,15 @@ export default async (req) => {
     }
   } catch (err) {
     const e = /** @type {NodeJS.ErrnoException | null} */ (err);
-    const detail = String((e && e.message) || err);
+    /* Kept to the log: it can name files and folders of the server (0.968; audit 14, 44a). */
+    console.error("sync failed:", err);
     /* Storage that can't be written to is worth telling apart from any
        other failure: nothing about the request was wrong, and the thing to
        look at is the volume rather than the code. */
     if (e && e.code && STORAGE_ERRORS.has(e.code)) {
-      return json({ error: "storage-unconfigured", detail }, 500);
+      return json({ error: "storage-unconfigured" }, 500);
     }
-    return json({ error: "server", detail }, 500);
+    return json({ error: "server" }, 500);
   }
 
   return json({ error: "method" }, 405);

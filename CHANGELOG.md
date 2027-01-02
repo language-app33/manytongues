@@ -8,6 +8,297 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.972 — 2 January 2027
+
+**The app can have its own address.**
+
+- **manytongues.co can now always be the website, and app.manytongues.co
+  always the app.** Until now one address showed either, depending on whether
+  you were signed in. Nothing changes until the new address is set up and
+  switched on; the steps are in `docs/APP-ADDRESS.md`.
+- **Once it is on, old links still open the app:** a space's short address,
+  such as manytongues.co/sara, invitations, sign-in links and recording links.
+- **A card made on the homepage still waits in the new space,** with its
+  recording.
+- **Everyone signs in once more at the new address,** puts the app on their
+  phone again from there, and turns reminders back on.
+
+## 0.971 — 2 January 2027
+
+**A new About page, and the homepage's languages.**
+
+- **The About page says who teaches.** Under the heading: “AI doesn't teach
+  your students here. You do.” A section further down says that using AI to
+  prepare a lesson is up to the teacher, and that only what they approve
+  reaches students.
+- **Its three paragraphs are now “A week with ManyTongues”:** the lesson, what
+  the teacher gives students to practice, their practice, and the next lesson.
+  It says that this can be something new, or cards or a whole module the
+  teacher already has.
+- **“Which language do you teach?”** takes the place of “Teach any of eight
+  languages” on the homepage. Choosing a language shows a line about it, a
+  picture of it in the app and a link to its page. It starts on the visitor's
+  own language, and the sign-up form then opens on the one chosen.
+
+## 0.970 — 2 January 2027
+
+**The homepage, second round.**
+
+- **After a recording, the box turns green: “Your voice is recorded”.** It
+  plays back once, “Hear it in an exercise” goes straight to one, and each
+  listening exercise says that the visitor's voice is in it. Recording again
+  is a small link.
+- **“Getting started is quick and easy”** is a new section, just before
+  “Easy for your students”. It shows the sign-up form, and a tap on it opens
+  the real one.
+- **“With or without translation” is now part of “Your method, your way”,**
+  which shows the three ways to teach without it: a picture, the teacher's
+  voice and a description.
+- **Common questions are closed until tapped.**
+- **The footer is grouped under headings,** with “Sign in” and a link each to
+  the comparisons with Quizlet and Anki. Help, Privacy and Terms have it too.
+
+The pages for each language have all of this.
+
+Trade-off: if the sign-up form changes, its picture on the homepage has to be
+changed with it.
+
+To check by hand: recording on a real phone, and whether it plays back by
+itself on an iPhone.
+
+## 0.969 — 2 January 2027
+
+**The app opens without a connection again.** In 0.968, which was only on
+beta, a phone kept no copy of the app, so it didn't open offline. No practice
+and no cards were lost. A phone that took 0.968 mends itself the next time it
+opens the app with a connection.
+
+## 0.968 — 2 January 2027
+
+**How the site itself is set up, after an audit.**
+
+- **Another website can't show ManyTongues inside its own page.**
+- **Browsers run only the app's own code**, and refuse any other that found
+  its way into a page.
+- **Browsers that have opened the app once always use its secure address.**
+- **When something fails, the technical message stays in the server's log**
+  and is no longer part of the answer.
+- **An email says so at once when somebody becomes App admin** with the App
+  admin key.
+- **The tools that build the app are updated.** They never ran on the server
+  or reached anybody's phone.
+
+Trade-off: a school can't place the app inside its own website. A link to it
+works.
+
+To check by hand: recording a word and playing it, on an iPhone.
+
+## 0.967 — 1 January 2027
+
+**A space's address is shown without www again**, as
+manytongues.co/your-space, in the app and on the homepage. The short address
+now opens the space: it is sent on to the same address with www, joining
+links included.
+
+- The privacy page names redirect.pizza, the service that sends it on.
+
+Trade-off: if that service is down, the short addresses don't open. The ones
+with www still do.
+
+## 0.966 — 1 January 2027
+
+**Forms of one card no longer stand as separate words.**
+
+- **Choosing the answer:** the wrong answers come from different cards, never
+  two forms of one. The asked word's own card may still give one, such as
+  "houses" beside "house".
+- **Matching:** a grid no longer brings "dogs" into a session that asks "dog".
+  It takes the form the session asks, or another card.
+- **Sentences:** tapping an underlined form of a word you know says "Another
+  form of a word you know" and which one ("The plural of كلب, dog."), and
+  shows the form in the sentence. It still counts as a hint.
+- **"More than one answer for this — not …"** never names a form of the word
+  being asked, when that word is also on a second card. The question says
+  which form it wants, such as "feminine" under "You have". Where the card
+  does not say how its forms differ, either is right.
+
+Trade-off: with few cards, a grid can have four pairs instead of five. With
+very few, two forms of one card can still be offered, rather than fewer
+answers. Catch up still asks every form that is due, as before.
+
+## 0.965 — 1 January 2027
+
+**Vietnamese sentences with blanks: names that fit, "con mèo", and "2 cats".**
+
+- **A name can fit the word for "I".** A name's card asks who has this name:
+  a man, a woman, or either. A sentence with a name and "I", "you", "he" or
+  "she" in it asks whose name it is, under Blanks; a conversation asks it on
+  the line. Say it is the speaker's, and "Anh tên là Lan" is never made. Say
+  it is someone else's, and "Anh thích Lan" still is. Until you answer, any
+  name is used, as before.
+- **A noun with its classifier.** When you add a noun blank to a Vietnamese
+  sentence, you choose "mèo", the word alone, or "con mèo", with its
+  classifier, for "2 con mèo" and "con mèo này". A noun with no classifier on
+  its card stays out of the second kind.
+- **English for more than one.** A noun's card has a box for it, under the
+  classifier: "cats". Sentences use it after a number above one.
+
+Trade-off: a noun with that box empty is no longer used after a number above
+one, so sentences that said "2 cat" are gone until you fill it in.
+
+To check by hand: the new questions on a real phone.
+
+## 0.964 — 1 January 2027
+
+**In the Vietnamese People word set, each word is recorded on its own.**
+
+- **Record is under each word of a pair**, *em* and *anh*, where there was one
+  button for both.
+- **A word is recorded once for every pair that has it**, in any group.
+  Recording *em* again or removing its recording does the same everywhere.
+- **Students hear the two words one after the other**, as before, once the
+  pair is answered, and can now tap either word to hear it alone.
+- **Pairs already recorded keep playing** until both their words have a
+  recording of their own. The screen says so under such a pair.
+- In Recordings, and through a link sent to somebody to record, each of these
+  words is asked for once. A pair recorded before counts as missing there
+  until its words are recorded.
+
+To check by hand: recording two words on a real phone, and how the pause
+between them sounds.
+
+## 0.963 — 1 January 2027
+
+**A space's address is shown with www**, as www.manytongues.co/your-space,
+wherever the app or the homepage gives one. Without www, only the front page
+opens, so an address copied by hand from the old wording could fail.
+
+## 0.962 — 1 January 2027
+
+**What people send, checked after an audit.**
+
+- **A picture that is refused says why:** it is a HEIC photo, it is too
+  large to open, the file is damaged, or it isn't a picture. The server
+  keeps no picture of more than 4,096 dots on a side. The app makes
+  pictures smaller before sending them, so a large photo is still taken
+  wherever the device can open it.
+- **The 50 MB of a space count everything:** the words on its cards, and
+  recordings sent through a link that wait for an answer. Both have a line
+  under the storage used. In a full space no card can be added, and whoever
+  records through a link is told there is no room; cards can still be
+  corrected and deleted.
+- **A name has to have something to see in it.** Invisible characters are
+  taken out of the names of people and spaces.
+- **Each person can send 50 reports a day.**
+- **The email "ManyTongues is having problems"** no longer counts broken web
+  addresses, which are answered "not found".
+- **Recordings are no longer taken with somebody's practice.** The app had
+  stopped sending them in 0.659; those already there still play.
+
+Trade-off: a space close to its limit may now show as full.
+
+## 0.961 — 1 January 2027
+
+**No more checkboxes in the Vietnamese People word set.**
+
+- **A pair is taught if its words are written.** The checkbox beside each
+  pair, and beside *he*, *she*, *we* and *they*, is gone.
+- **To stop teaching a pair, clear its words and save.** Write the same words
+  again and its recordings and what students know of it are back.
+- **Pairs that were unchecked stay out of students' practice**, and their
+  boxes are now empty.
+
+## 0.960 — 1 January 2027
+
+**Add new cards while filling in others.**
+
+- **Add a card**, at the top of every card in Fill in, card by card. What you
+  wrote on the card in front of you is saved, and a new one opens after it
+  with its word, its English and the boxes you ticked. Add as many as you
+  like, then the run carries on where it was.
+- **New cards go into the module you are in.** From Cards, they go into the
+  modules of the card you were on.
+- They are published at the end with the others, and the sentences they make
+  are in the review. One with only its word, or written without a connection,
+  stays a draft.
+
+To check by hand: adding a card in a run on a real phone.
+
+## 0.959 — 1 January 2027
+
+**Fill in many cards in a row, and add new ones the same way.**
+
+- **Fill in, card by card.** In a module's cards or in Cards: Select, pick
+  the cards, and it is first under Actions. Tick what to fill in (the word,
+  its English, a recording, an image, its kind, its description, its groups,
+  its plural and other forms); each box says how many of the cards lack it.
+  The cards then come one after another with only those boxes, what is
+  already there shown and editable, and recording done on the spot.
+- **Each card is saved as you move on,** and nothing reaches students until
+  Publish at the end. Stopping halfway loses nothing.
+- **Sentences are reviewed in the same run.** Tick "Sentences to review" and
+  after the last card come the sentences waiting on the cards you picked, or
+  using one of their words, including those you have just made possible. One
+  card's sentences to a screen: strike the odd ones, approve the rest in one
+  tap.
+- **Add several cards works the same way.** Tick the boxes once, then write
+  one new card after another for as long as you like, then review and publish.
+  New verbs, plurals and groups can be made there too. Pasting a song or a
+  text is as it was.
+
+Trade-off: a list of words can no longer be pasted into Add several cards,
+nor its cards seen together while you write. Cards you had begun in the old
+list on a device come first in the new one. A new card with nothing but its
+word stays a draft, and so does one written without a connection.
+
+To check by hand: recording in a run on a real iPhone and Android phone, and
+that the keyboard leaves the box you write in visible.
+
+## 0.958 — 1 January 2027
+
+**Signing in, tidied after an audit.**
+
+- **Changing or removing your email takes a code sent to the one you have
+  now**, then, for a new one, a code sent there. If you can't read the old
+  address any more, write to us; Help says so. A new key given by the App
+  admin lets its holder skip that first code for a week.
+- **One limit on wrong keys and codes, everywhere.** A place with too many
+  wrong tries waits up to ten minutes. Keys that already worked there go on
+  working, so a class on one wifi is not stopped.
+- **Email codes are counted by who asks:** five an hour from one place for
+  one address, and twenty an hour for an address from everywhere. An account
+  can ask for ten codes a day for a new email.
+- **At most 100 emails a day go to addresses with no account**, and the
+  person who runs the app is emailed when 200 have gone out in a day.
+
+Trade-off: somebody signing in for the first time from a place that has to
+wait, waits too. Past the 100 emails, an address typed wrongly isn't told so
+by email.
+
+## 0.957 — 1 January 2027
+
+**Teachers set their own space's name, logo and address.**
+
+- **Admin → People → Name, logo and address**, for whoever runs a space.
+  Until now only the App admin could change them. Students see them when they
+  sign in to the space, and in the You menu. What a space may store, and its
+  features, stay with the App admin.
+- **Links already shared keep working** after an address changes. A space can
+  go back to an address it had. After five old ones, only the App admin can
+  change it again, because an address is never given to anybody else.
+- **The homepage and the language pages:**
+  - "A space of your own" promises the name, logo and address, and no longer
+    colors or "your brand, not ours", which the app doesn't do.
+  - "Your voice" comes right after "You stay the teacher".
+  - The exercises say what they save: "Less preparation for you, more variety
+    for them."
+  - "How it works" says what it takes for a word to count as learned, and that
+    students can practice on any device, not only a phone.
+- **American spelling** on the help and privacy pages, as on the homepage.
+
+To check by hand: as a teacher who opened a space, add a logo, then change
+the address and open an old link.
+
 ## 0.956 — 1 January 2027
 
 **A clearer homepage, on a phone above all.**

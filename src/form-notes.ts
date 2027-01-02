@@ -110,6 +110,40 @@ export function genderAmong(unit: Unit, card: unknown, others: { unit: Unit; car
   return open ? spelledGrammar({ gender: mine }, [{ gender: genderOf(open) }], lang) : "";
 }
 
+/**
+ * What another card says about which form is wanted (0.966).
+ *
+ * The same word can be on two of the learner's cards: سخن on its own, and
+ * beside شوب on a card for "Hot". Asked from the first, the second's other
+ * form is the same card's as far as the learner can see, and "not شوب" sets
+ * the two forms up as rivals. So that card is asked what it calls the word:
+ * `note` is its name for the form, and where it has none nothing tells the
+ * two apart, so its other forms are `twins`, as right as the one asked.
+ *
+ * And a form said to somebody — عندِك alone on a card — is told by who that
+ * is from the same English said to somebody else on another.
+ */
+export function formAmong(unit: Unit, card: unknown, others: { unit: Unit; card: unknown }[], lang: Lang): { note: string; twins: Unit[] } {
+  const words = (u: Unit) => splitAlternatives(String(u.ar || "")).map((w) => w.trim()).filter(Boolean);
+  const mine = words(unit);
+  const same = (u: Unit) => words(u).some((w) => mine.includes(w));
+  const twins: Unit[] = [];
+  for (const o of others) {
+    if (!same(o.unit)) continue;
+    const open = alikeIn(o.unit, o.card).filter((k) => !same(k));
+    if (!open.length) continue;
+    const label = labelAmong(o.unit, open, o.card, lang);
+    if (label) return { note: personNote(label, o.unit), twins: [] };
+    twins.push(...open);
+  }
+  if (twins.length) return { note: "", twins };
+  const said = saidToPerson(colOf(unit));
+  const elsewhere = others.map((o) => o.unit).filter((u) => saidToPerson(colOf(u)) && saidToPerson(colOf(u)) !== said);
+  if (!said || !elsewhere.length) return { note: "", twins: [] };
+  /* Named as it would be with them all on one card. */
+  return { note: personNote(askLabel(unit, { ...(card as Unit), forms: [unit, ...elsewhere] }, lang), unit), twins: [] };
+}
+
 /** "Your name: you (masculine)" is said as a sentence says it: "Said to a
     man". Only where the name spells the *you* out. */
 export function personNote(label: string, unit: Unit | null | undefined): string {

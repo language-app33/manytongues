@@ -270,12 +270,27 @@ test("the words a sentence holds that the learner has a card for and has not lea
   const items = [living, house, sara, never];
   installIndexes(items, settings);
   const find = newWordFinder(items, settings, lang, new Set());
-  assert.equal(find("ساكن")?.id, "w2", "a word not learnt yet");
+  assert.equal(find("ساكن")?.card.id, "w2", "a word not learnt yet");
   assert.equal(find("بالبيت"), null, "a learnt word, with a piece joined to it");
   assert.equal(find("هون"), null, "a word no card teaches is not underlined");
   assert.equal(find("سارة"), null, "nor a name");
-  assert.equal(find("كبير،")?.id, "w4", "a card never practised is never learnt; punctuation is not part of the word");
+  assert.equal(find("كبير،")?.card.id, "w4", "a card never practised is never learnt; punctuation is not part of the word");
   assert.equal(newWordFinder(items, settings, lang, new Set(["w2"]))("ساكن"), null, "the word a question is about is never new in it");
+});
+
+test("a form of a word the learner knows is found as that, and not as another module's word (0.966)", () => {
+  const { newWordFinder } = ArabicTrainer;
+  const lang = LANGUAGES["ar-PS"];
+  const plural = (/** @type {any} */ c) => ({ ...c, forms: c.forms.concat([{ ...c.forms[0], id: `${c.id}-1`, ar: "كلاب", en: "dogs", number: "plural", s: {} }]) });
+  const found = (/** @type {boolean} */ known) => {
+    const items = [plural(word("d", "كلب", "dog", known))];
+    installIndexes(items, settings);
+    return newWordFinder(items, settings, lang, new Set())("كلاب");
+  };
+  const mine = found(true);
+  assert.equal(mine?.unit.id, "d-1", "the form in the sentence");
+  assert.equal(mine?.of?.id, "d", "and the one the learner knows");
+  assert.equal(found(false)?.of, null, "with neither learnt, a word from another module as before");
 });
 
 test("a conversation waits, line by line and as a whole, on its words", () => {

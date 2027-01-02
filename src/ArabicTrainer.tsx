@@ -466,7 +466,7 @@ import { spellRuns, typoed } from "./spelling.ts";
 import { droppedOf, pronounAnswer } from "./dropped-pronoun.ts";
 import type { PronounAsk } from "./dropped-pronoun.ts";
 import { asksListener, asksSpeaker, heldPersons, listenersOf, saidLinesOf, saidOtherwise } from "./said-to.ts";
-import { alikeIn, gapNote, genderAmong, labelAmong, openBesideSaid, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
+import { alikeIn, gapNote, formAmong, genderAmong, labelAmong, openBesideSaid, personNote, sameEnglish, sceneGapNote, wroteLabel } from "./form-notes.ts";
 import { asksWhoItIs, drillFits, drillTable, drillWording, isRowDrill, placeOf as placeInTense, rowMarks, sameLetters, shiftCue, tenseOf, meaningOfCell, meaningWithWho, whoAllRight, whoChoices, whoIsRight, WHO_JOIN } from "./verb-drills.ts";
 import type { Tense } from "./verb-drills.ts";
 import { cappedAt, skillSeed } from "./skills.ts";
@@ -4044,6 +4044,18 @@ export function genderAsked(card: Item | null | undefined, unit: Form | null | u
   const id = langIdOf(card, settings);
   const lang = LANGUAGES[id];
   return lang ? genderAmong(unit, card, sameMeaningForms(SIBLINGS, card, unit, id), lang) : "";
+}
+
+/* What the learner's other cards say about the form a question wants: the
+   note to put with it, or the forms nothing tells from it, which are right
+   too — see genderAmong and formAmong. */
+export function formAsked(card: Item | null | undefined, unit: Form | null | undefined, spec: ExerciseSpec | null | undefined, settings: Settings): { note: string; twins: Form[] } {
+  const gender = genderAsked(card, unit, spec, settings);
+  if (gender) return { note: gender, twins: [] };
+  if (!card || !unit || !spec || spec.picks || spec.promptField !== "en" || spec.answerField !== "ar") return { note: "", twins: [] };
+  const id = langIdOf(card, settings);
+  const lang = LANGUAGES[id];
+  return lang ? formAmong(unit, card, sameMeaningForms(SIBLINGS, card, unit, id), lang) as { note: string; twins: Form[] } : { note: "", twins: [] };
 }
 
 /*
@@ -7694,6 +7706,11 @@ export function buildSession({
  * recorded number the learner has met (0.919). A word whose grid still
  * cannot be filled is asked something else instead, which `substitute`
  * chooses from what the queue does not already ask it.
+ *
+ * And a grid never brings another form of a card the session asks (0.966,
+ * the owner's 2a): كلب asked on its own and كلاب in the grid read as two
+ * words. The same form may come, or another card; where there is neither,
+ * the grid has four pairs and not five.
  */
 function withGrids(
   list: Question[],
@@ -7731,6 +7748,20 @@ function withGrids(
   }
   if (!wanting.size) return list;
 
+  /* The forms each card is asked in, those a grid has brought included. */
+  const askedIn: Map<string, Set<string>> = new Map();
+  const askedAs = (card: string, unit: string) => {
+    if (!askedIn.has(card)) askedIn.set(card, new Set());
+    (askedIn.get(card) as Set<string>).add(unit);
+  };
+  for (const ex of list) {
+    const stored = resolveUnit(items, ex);
+    if (!stored) continue;
+    askedAs(ex.id, stored.unit.id);
+    const drawn = castTense(stored, ex);
+    if (drawn) askedAs(ex.id, drawn.unit.id);
+  }
+
   const leadOf: Map<string, Form[]> = new Map(); // type + first word -> the rest
   const dealt: Set<string> = new Set();
   const dropped: Set<string> = new Set();
@@ -7753,6 +7784,8 @@ function withGrids(
         if (pathHolds(card, settings)) continue;
         for (const { unit, isSub } of unitsOf(card)) {
           if (!unit.ar || !gridOther(type, unit) || mine.has(unit.id)) continue;
+          const forms = askedIn.get(card.id);
+          if (forms && !forms.has(unit.id)) continue;
           /* A word on the left of the grid of recordings is a play button,
              so a spare standing there has to be one that can be heard. */
           if (heard && (!(unit.recs || []).length || !typeAllowedNow(type, unit))) continue;
@@ -7784,7 +7817,10 @@ function withGrids(
       });
       for (const grid of grids) {
         leadOf.set(gridKey(type, grid[0].id), grid.slice(1));
-        for (const u of grid) dealt.add(gridKey(type, u.id));
+        for (const u of grid) {
+          dealt.add(gridKey(type, u.id));
+          askedAs(placeOf.get(u.id)?.id || u.id, u.id);
+        }
       }
       for (const u of out) dropped.add(gridKey(type, u.id));
     }
@@ -8385,6 +8421,7 @@ export function pickChoices({
   seed,
   systems,
   near,
+  familyOf,
 }: {
   item: Form;
   parentItem: Item | null | undefined;
@@ -8395,6 +8432,8 @@ export function pickChoices({
   /** The forms of the cards the session was dealt from — see `from` on the
       session. Wrong answers come from these first. */
   near?: (w: Form) => boolean;
+  /** The card a form is on: one wrong answer to a card — see optionsFor. */
+  familyOf?: (w: Form) => string;
 }): Form[] {
   const field = picks === "meaning" ? "en" : "ar";
   const textOf = (w: Form) => String(w[field] || "");
@@ -8413,6 +8452,7 @@ export function pickChoices({
     textOf,
     /* A made-up number is about the number asked, wherever its card is. */
     near: near ? (w) => made.includes(w) || near(w) : undefined,
+    familyOf,
   });
 }
 
@@ -10904,13 +10944,22 @@ const SongLines = React.createContext<SongLinesView | null>(null);
  * teacher's Quality tab counts it instead.
  *
  * `find` reads one word as written in the sentence and answers with the
- * card, or null: a word some card the learner knows matches is not new,
- * whatever else it could be read as.
+ * card and the form of it that matched, or null: a word some card the
+ * learner knows matches is not new, whatever else it could be read as.
+ *
+ * `of` is the form of that card the learner does know (0.966, the owner's
+ * 3a): كلاب in a sentence, to somebody who has learnt كلب, is another form
+ * of a word they know and not a word from another module.
  */
+interface NewWord {
+  card: Item;
+  unit: Form;
+  of: Form | null;
+}
 interface NewWordsView {
   lang: Lang | null;
-  find: (token: string) => Item | null;
-  open: ((card: Item) => void) | null;
+  find: (token: string) => NewWord | null;
+  open: ((word: NewWord) => void) | null;
 }
 const NO_NEW_WORDS: NewWordsView = { lang: null, find: () => null, open: null };
 const NewWords = React.createContext<NewWordsView>(NO_NEW_WORDS);
@@ -10919,34 +10968,37 @@ const NewWords = React.createContext<NewWordsView>(NO_NEW_WORDS);
    known by the rule a sentence waits on — see sentenceWaits. The cards in
    `except`, those the question is about, count as known: the word being
    asked is never the new word in its own sentence. */
-export function newWordFinder(items: Item[], settings: Settings, lang: Lang, except: Set<string>): (token: string) => Item | null {
+export function newWordFinder(items: Item[], settings: Settings, lang: Lang, except: Set<string>): (token: string) => NewWord | null {
   if (!supportsContext(lang)) return () => null;
-  const entries: { card: Item; words: string[]; known: boolean }[] = [];
+  const entries: { word: NewWord; words: string[]; known: boolean }[] = [];
   for (const card of items) {
     if (isDialog(card) || langIdOf(card, settings) !== lang.id) continue;
     if (kindOf(card, lang) !== "word" || card.category === "name") continue;
     const mine = except.has(card.id);
+    const learnt = (unit: Form) => card.drill !== false && levelGate(unit, lang, 2);
+    /* The word itself where it is known, else the first form that is. */
+    const of = [leadOf(card) as Form].concat(unitsOf(card).map(({ unit }) => unit).filter((u) => isAsked(u))).find(learnt) || null;
     for (const { unit } of unitsOf(card)) {
       const words = splitForms(String(unit.ar || "")).filter((w) => contextTokens(w, lang).length === 1);
       if (!words.length) continue;
-      const known = mine || (card.drill !== false && levelGate(isAsked(unit) ? unit : leadOf(card), lang, 2));
-      entries.push({ card, words, known });
+      const known = mine || learnt(isAsked(unit) ? unit : leadOf(card));
+      entries.push({ word: { card, unit, of }, words, known });
     }
   }
   if (!entries.some((e) => !e.known)) return () => null;
-  const seen: Map<string, Item | null> = new Map();
+  const seen: Map<string, NewWord | null> = new Map();
   return (token: string) => {
     const bare = token.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "");
     if (!bare || !/\p{L}/u.test(bare)) return null;
-    if (seen.has(bare)) return seen.get(bare) as Item | null;
-    let found: Item | null = null;
+    if (seen.has(bare)) return seen.get(bare) as NewWord | null;
+    let found: NewWord | null = null;
     for (const e of entries) {
       if (!e.words.some((w) => lang.context.matches(bare, w))) continue;
       if (e.known) {
         found = null;
         break;
       }
-      if (!found) found = e.card;
+      if (!found) found = e.word;
     }
     seen.set(bare, found);
     return found;
@@ -10977,9 +11029,9 @@ function useMarked(
   if (!taking && !finding) return changes ? piecesOf(text, L).map((p, i) => <React.Fragment key={i}>{drawn(p.text, i)}</React.Fragment>) : text;
   if (inChoice) return view.lent.has(CHOICES_LENT) ? text : withoutMarks(text, L);
   return piecesOf(text, L).map((p, i) => {
-    const card = finding && /\S/.test(p.text) ? fresh.find(p.text) : null;
-    if (card) {
-      const open = fresh.open as (c: Item) => void;
+    const found = finding && /\S/.test(p.text) ? fresh.find(p.text) : null;
+    if (found) {
+      const open = fresh.open as (word: NewWord) => void;
       const shown = taking && p.key && !view.lent.has(p.key) ? p.bare : p.text;
       return (
         <span
@@ -10988,12 +11040,12 @@ function useMarked(
           data-el="word-new"
           role="button"
           tabIndex={0}
-          aria-label={`${shown} — a word from another module: see what it means`}
-          onClick={() => open(card)}
+          aria-label={`${shown} — ${found.of ? "another form of a word you know" : "a word from another module"}: see what it means`}
+          onClick={() => open(found)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" && e.key !== " ") return;
             e.preventDefault();
-            open(card);
+            open(found);
           }}
         >
           {shown}
@@ -11075,6 +11127,17 @@ function Arabic({ text, kind, lang, name, run = "word", inChoice = false, finds 
   );
 }
 
+/* "The plural of كلب, dog." — or, for a form whose name is not one word,
+   "A form of كتب, he wrote: she · past." */
+function formOfWord(unit: Form, of: Form, card: Item, lang: Lang, english: boolean): string {
+  const word = (splitForms(String(of.ar || ""))[0] || "").trim();
+  const en = english ? (splitAlternatives(String(of.en || ""))[0] || "").trim() : "";
+  const named = `${word}${en ? `, ${en.charAt(0).toLowerCase()}${en.slice(1)}` : ""}`;
+  const label = labelAmong(unit, [of], card, lang);
+  if (/^(?:masculine|feminine|plural|dual|singular)(?: (?:plural|dual|singular))?$/.test(label)) return `The ${label} of ${named}.`;
+  return `A form of ${named}${label ? `: ${label}` : ""}.`;
+}
+
 /*
  * What a word from another module means, opened by a tap on it in a
  * sentence (0.823) — see NewWords. Whatever its card holds: the word, how
@@ -11082,15 +11145,20 @@ function Arabic({ text, kind, lang, name, run = "word", inChoice = false, finds 
  * description, and its picture. Says first that the word is taught in
  * another module, so the learner does not take it for one they forgot,
  * and, before the answer, what the tap costs.
+ *
+ * Or that it is another form of a word they know (0.966), which form it is
+ * and of what: then the form in the sentence is shown, and not the card's
+ * word, which is the one they know already.
  */
-function NewWordSheet({ card, lang, english, costs, onClose }: {
-  card: Item;
+function NewWordSheet({ found, lang, english, costs, onClose }: {
+  found: NewWord;
   lang: Lang;
   english: boolean;
   costs: boolean;
   onClose: () => void;
 }) {
-  const lead = leadOf(card);
+  const { card, of } = found;
+  const lead = of ? found.unit : leadOf(card);
   const word = (splitForms(String(lead.ar || ""))[0] || "").trim();
   const en = english ? String(lead.en || "").trim() : "";
   const note = String(card.note || lead.note || "").trim();
@@ -11098,8 +11166,8 @@ function NewWordSheet({ card, lang, english, costs, onClose }: {
   const where = (card.tags || []).filter(Boolean);
   return (
     <PickSheet
-      title="A word from another module"
-      lede={`${where.length ? `Taught in ${where.join(", ")}. ` : ""}${costs ? "Looking it up counts as a hint: the answer then counts as wrong." : ""}`.trim()}
+      title={of ? "Another form of a word you know" : "A word from another module"}
+      lede={`${of ? `${formOfWord(found.unit, of, card, lang, english)} ` : where.length ? `Taught in ${where.join(", ")}. ` : ""}${costs ? "Looking it up counts as a hint: the answer then counts as wrong." : ""}`.trim()}
       className="at-newwordsheet"
       onClose={onClose}
     >
@@ -14413,7 +14481,7 @@ export default function ArabicTrainer() {
      (0.823): the card whose sheet is open, if one is, and whether any was
      tapped before the answer went in, which is what costs the mark — see
      wordLeaned. Kept against the question, as the marks are. */
-  const [newWordFor, setNewWordFor] = useState<{ ex: unknown; card: Item | null; before: boolean }>({ ex: null, card: null, before: false });
+  const [newWordFor, setNewWordFor] = useState<{ ex: unknown; word: NewWord | null; before: boolean }>({ ex: null, word: null, before: false });
   /* The options' harakat, put back from the hint button and then put
      away again (0.653), on this question. Putting them away does not undo
      the near miss: they were on the screen. */
@@ -17515,16 +17583,28 @@ export default function ArabicTrainer() {
      asks — see twinsOf. Right answers too, and so never offered as wrong
      ones. Not on a card with blanks: its forms are filled one way for the
      question and would be compared unfilled. */
+  /* What the learner's other cards say of the form wanted — see formAsked.
+     Nothing where the teacher wrote a clue. */
+  const cardForm = useMemo(
+    () => (!item || !parentItem || hasSlots(parentItem) || String((parentItem as any).clue || "").trim()
+      ? { note: "", twins: [] as Form[] }
+      : formAsked(parentItem, item, spec, settings)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item, parentItem, spec, siblingState],
+  );
   const twins = useMemo(() => {
     if (!item || !parentItem || !spec || hasSlots(parentItem)) return [] as Form[];
-    return twinsOf({
+    const told = !!askLabel(item, parentItem, qLang);
+    const own = twinsOf({
       unit: item,
       kin: unitsOf(parentItem).map((u) => u.unit),
       promptField: spec.promptField || "",
-      told: !!askLabel(item, parentItem, qLang),
+      told,
     }) as Form[];
+    /* And those of the same word on another card (0.966). */
+    return told ? own : own.concat(cardForm.twins);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, parentItem, spec, qLang.id]);
+  }, [item, parentItem, spec, qLang.id, cardForm]);
 
   /*
    * A word in a gap: which of its forms the sentence leaves open, and what
@@ -17594,9 +17674,13 @@ export default function ArabicTrainer() {
    * and an answer that belongs to one of them is not marked: see submit.
    */
   const siblings = useMemo(
-    () => (!item || !parentItem || hasSlots(parentItem) ? ([] as Sibling[]) : siblingsAsked(parentItem, item, spec, settings)),
+    () => (!item || !parentItem || hasSlots(parentItem)
+      ? ([] as Sibling[])
+      /* Less those that are another form of this word, and as right: a
+         question never says "not شوب" of one of its own (0.966). */
+      : siblingsAsked(parentItem, item, spec, settings).filter((s) => !spec || spec.picks || !twins.some((t) => answersAlike(t, s.unit, spec.answerField || "")))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item, parentItem, spec, siblingState],
+    [item, parentItem, spec, siblingState, twins],
   );
   const siblingCards = useMemo(() => siblings.map((sb) => sb.card.id), [siblings]);
   const ofSibling = (u: Form) =>
@@ -17659,6 +17743,10 @@ export default function ArabicTrainer() {
         : [];
     }
     if (!item) return [];
+    /* The card each form is on, so that one card gives one wrong answer. */
+    const cardOf = new Map<string, string>();
+    for (const card of asking) for (const { unit } of unitsOf(card)) cardOf.set(unit.id, card.id);
+    const familyOf = (u: { id: string }) => cardOf.get(u.id) || u.id;
     /* A personal set's picture: wrong choices of the same kind as the
        asking — other names, other words of the list, other pairs — or, for
        a picture to pick, the set's other pictures (0.631). */
@@ -17748,6 +17836,7 @@ export default function ArabicTrainer() {
         seed: `${item.id} picture ${reps}`,
         textOf: (w) => (Array.isArray(w.images) && w.images[0]) || "",
         near,
+        familyOf,
       });
     }
     /* The meanings of the learner's other words, one meaning apiece: a
@@ -17775,6 +17864,7 @@ export default function ArabicTrainer() {
           seed: `${item.id} who ${reps}`,
           textOf: (w) => String(w.en || ""),
           near: (w) => ids.has(w.id),
+          familyOf,
         });
       }
       return pickChoices({
@@ -17788,6 +17878,7 @@ export default function ArabicTrainer() {
         seed: `${item.id} meaning ${reps}`,
         systems,
         near,
+        familyOf,
       });
     }
     return pickChoices({
@@ -17808,6 +17899,7 @@ export default function ArabicTrainer() {
       }`,
       systems,
       near,
+      familyOf,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog && dialog.id, at, item && item.id, exercise && exercise.type, exercise && exercise.ctx, asking.length, siblingCards.join(" "), systems, nearForms]);
@@ -17956,16 +18048,16 @@ export default function ArabicTrainer() {
     () => ({
       lang: qLang,
       find: newWordFind,
-      open: (card: Item) =>
+      open: (word: NewWord) =>
         setNewWordFor((was) => ({
           ex: exercise,
-          card,
+          word,
           before: (was.ex === exercise && was.before) || !checked,
         })),
     }),
     [qLang, newWordFind, exercise, checked],
   );
-  const newWordOpen = newWordFor.ex === exercise ? newWordFor.card : null;
+  const newWordOpen = newWordFor.ex === exercise ? newWordFor.word : null;
   /* Whether the answer is chosen from options in the script that are bare
      now — which is when "Show the harakat" is offered. A grid of
      recordings against figures has no script in it, and nor do the
@@ -18201,13 +18293,10 @@ export default function ArabicTrainer() {
   /* Or the word's other gender is on another card (0.927): "masculine",
      and not "not حبيبتي". Nothing where a clue the teacher wrote, or
      "Said to a woman", has said it. */
-  const cardGender = useMemo(
-    () => (!item || !parentItem || hasSlots(parentItem) || String((parentItem as any).clue || "").trim() ? "" : genderAsked(parentItem, item, spec, settings)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item, parentItem, spec, siblingState],
-  );
-  const genderSaid = !!cardGender && saidAt.lentQuestion && linesSayTraits(saidLines, { gender: cardGender, plural: false });
-  const questionNote = ownNote || (genderSaid || tagsAt.question ? "" : cardGender);
+  const cardNote = cardForm.note;
+  const genderSaid = !!cardNote && saidAt.lentQuestion &&
+    (saidLines.includes(cardNote) || (/^(?:masculine|feminine)$/.test(cardNote) && linesSayTraits(saidLines, { gender: cardNote, plural: false })));
+  const questionNote = ownNote || (genderSaid || tagsAt.question ? "" : cardNote);
   /*
    * And what is left to know once it is answered, in Learn more and not
    * under the answer (0.911, the owner's 6): the form of a word whose
@@ -21385,7 +21474,7 @@ export default function ArabicTrainer() {
                           other — see audibleOf. */}
                       {spec.picks !== "pair" && spec.verbDrill !== "row" && spec.promptField !== "audio" &&
                         answerRecs(audibleOf(item, voiceTurn)).length > 0 && (
-                        <div className="at-heardagain" data-el="answer-audio">
+                        <div className={`at-heardagain${parentItem && isPairCard(parentItem) ? " pair" : ""}`} data-el="answer-audio">
                           <AudioPrompt
                             key={`${exercise.id}-${qi}`}
                             recs={audibleOf(item, voiceTurn)}
@@ -21394,6 +21483,16 @@ export default function ArabicTrainer() {
                             autoPlay={playsAfter(settings, item)}
                             autoPlayIn={AFTER_SOUND_MS}
                           />
+                          {/* A pair of people says both its words above,
+                              one after the other; here each is heard alone
+                              (0.964). */}
+                          {parentItem && isPairCard(parentItem) && chainOf(item).length ? (
+                            <div className="at-pairwords" data-el="answer-audio-words">
+                              {pairWords(String(item.ar || "")).map((word, n) => (
+                                <AudioPrompt key={n} recs={[{ id: [audibleOf(item)[0].id, ...chainOf(item)][n], label: "", speed: "" }]} compact said={word} />
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       )}
                       {/* The accent it was in, where the learner chose
@@ -21725,11 +21824,11 @@ export default function ArabicTrainer() {
                 </MarksShown.Provider>
                 {newWordOpen && (
                   <NewWordSheet
-                    card={newWordOpen}
+                    found={newWordOpen}
                     lang={qLang}
                     english={englishMode !== "hidden"}
                     costs={!checked && !selfReadScene}
-                    onClose={() => setNewWordFor((was) => ({ ...was, card: null }))}
+                    onClose={() => setNewWordFor((was) => ({ ...was, word: null }))}
                   />
                 )}
                 </div>
@@ -22086,6 +22185,23 @@ export default function ArabicTrainer() {
               /* In another space too, the account stays and starts there;
                  otherwise it went with this one, and its practice, so there
                  is nothing to send first (0.932). */
+              /* Its new name and logo show at once (0.957). A new address is
+                 gone to: which space this is, is read from the address. */
+              onSpaceChanged={(org) => {
+                const face = { name: org.name, logo: org.logo, slug: org.slug };
+                const moved = !!shownSpace && shownSpace.slug !== org.slug;
+                const patched = <T extends { id: string }>(o: T): T => (o && o.id === org.id ? { ...o, ...face } : o);
+                const was = account as any;
+                const merged = {
+                  ...account,
+                  ...(was.org && typeof was.org === "object" ? { org: patched(was.org) } : {}),
+                  ...(Array.isArray(was.orgs) ? { orgs: was.orgs.map(patched) } : {}),
+                };
+                API.saveAccount(merged);
+                if (moved) return window.location.assign(`/${org.slug}`);
+                setAccount(merged);
+                if (addressSpace && addressSpace.id === org.id) setAddressSpace({ ...addressSpace, ...face, logoData: "" });
+              }}
               onDeleted={async () => {
                 if ((account.orgs || []).length > 1) {
                   window.location.assign("/");

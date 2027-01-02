@@ -13,7 +13,7 @@
  * the cards.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { slotsOfCard } from "../src/recorded.ts";
+import { eachOnce, slotsOfCard } from "../src/recorded.ts";
 
 export const LINK_DAYS = 30;
 /** Recordings waiting on one link, so a link let loose fills no disk. */
@@ -56,7 +56,7 @@ export const newLink = (of) => ({ token: randomBytes(12).toString("hex"), ...of,
  */
 export function wordsFor(link, cards) {
   const sent = new Set([...link.waiting.map((w) => w.key), ...link.done]);
-  return cards.flatMap((c) => slotsOfCard(c))
+  return eachOnce(cards.flatMap((c) => slotsOfCard(c)))
     .filter((s) => !sent.has(s.key) && (link.all || !s.clips.length))
     .map((s) => ({ key: s.key, ar: s.ar, en: s.en, lat: s.lat }));
 }
@@ -85,7 +85,7 @@ export function withWaiting(link, slot, take) {
   const before = link.waiting.filter((w) => w.key === slot.key);
   if (link.waiting.length - before.length >= MAX_WAITING || link.sent >= MAX_SENT) return { error: "link-full" };
   const id = randomBytes(6).toString("hex");
-  const { cardId, key, ar, en, part, at, answer } = slot;
+  const { cardId, key, ar, en, part, at, answer, word } = slot;
   return {
     id,
     dropped: before.map((w) => w.id),
@@ -94,7 +94,7 @@ export function withWaiting(link, slot, take) {
       sent: link.sent + 1,
       waiting: link.waiting.filter((w) => w.key !== slot.key).concat([{
         id, hash: take.hash, who: take.who, at: Date.now(), cardId, key, ar, en,
-        slot: { part, at, ar, ...(answer === undefined ? {} : { answer }) },
+        slot: { part, at, ar, ...(answer === undefined ? {} : { answer }), ...(word ? { word } : {}) },
       }]),
     },
   };

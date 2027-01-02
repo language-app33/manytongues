@@ -14,8 +14,8 @@
  * `person` says which row it is, exactly as an Arabic pronoun's says which
  * column — so it goes in a module, is recorded, practised, synced and
  * backed up with nothing new underneath. A pair is one form holding both
- * words, "em · anh": it is learnt as a pair, recorded as a pair, and lent
- * to a sentence as two values with the one id, which is what keeps the two
+ * words, "em · anh": it is learnt as a pair, recorded a word at a time (see
+ * wordClipsOf), and lent to a sentence as two values with the one id, which is what keeps the two
  * blanks of a sentence talking about the same two people.
  *
  * The English of such a sentence is written plainly — *I thank you* — since
@@ -47,6 +47,9 @@ export interface PeopleRow {
   theirs?: string;
   /** A pair only one of the two can say: *anh* for "I" is a man's word. */
   by?: Speaker;
+  /** Whether the one a pair is said to is a man or a woman, where the word
+      for *you* says so (0.965): a name of theirs has to fit it. */
+  hearer?: Speaker;
   /** The line under a question, where `to` does not make it. */
   line?: string;
   /** Words some speakers would say here too: never put beside the right two
@@ -112,6 +115,41 @@ export const wordsOfPair = (ar: string): { i: string; you: string } => {
   return { i, you };
 };
 export const pairOf = (i: string, you: string): string => `${i.trim()}${PAIR_SEP}${you.trim()}`;
+
+/*
+ * A pair is recorded one word at a time, and a word once for every pair that
+ * has it (0.964): *em* in "em · anh" is the *em* of "em · chị". Each card
+ * holds its own copy of its two words' recordings, so a student with one
+ * group in a module hears it whole without the others; what keeps the copies
+ * the same is whoever writes one — the People screen, and the server where a
+ * word is recorded from a list. Recordings are kept by what is in them, so a
+ * copy is a name and no more sound.
+ *
+ * A pair recorded before, both words in one go, still has that in `clips`,
+ * and it is what plays until both its words have their own.
+ */
+export type PairSide = "i" | "you";
+export const PAIR_SIDES: PairSide[] = ["i", "you"];
+export interface WordSound { clips: string[]; slowClips: string[] }
+
+const hashes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((h): h is string => typeof h === "string" && !!h) : []);
+/** The recordings of each word of a pair, whatever the form holds. */
+export function wordClipsOf(form: unknown): Record<PairSide, WordSound> {
+  const held = ((form as Held) || {}).wordClips as Record<string, Record<string, unknown>> | undefined;
+  const of = (side: PairSide): WordSound => ({ clips: hashes(held && held[side] && held[side].clips), slowClips: hashes(held && held[side] && held[side].slowClips) });
+  return { i: of("i"), you: of("you") };
+}
+/** All of them, for whatever asks which recordings a form names. */
+export const wordClipsIn = (form: unknown): string[] =>
+  !form || !(form as Record<string, unknown>).wordClips ? [] : PAIR_SIDES.flatMap((s) => { const w = wordClipsOf(form)[s]; return [...w.clips, ...w.slowClips]; });
+/** What plays for a pair, one word after the other: each word's takes, or
+    null until both have one. A word said only slowly is played slowly. */
+export function pairSeq(form: unknown): string[][] | null {
+  const seq = PAIR_SIDES.map((s) => wordClipsOf(form)[s]).map((w) => (w.clips.length ? w.clips : w.slowClips));
+  return seq.every((takes) => takes.length) ? seq : null;
+}
+/** One word, however it was typed: what makes two boxes the same word. */
+export const wordKey = (word: string): string => String(word || "").trim().normalize("NFC").toLocaleLowerCase();
 
 /* A pair of the teacher's own: anyone's, a man's or a woman's to say, the
    group it was added to (0.928; one from before says none and is in the
@@ -179,7 +217,7 @@ export function peopleScene(row: PeopleRow, self: Speaker | ""): string {
 }
 
 /** What stands in a blank for one row. */
-export interface PeopleValue { ar: string; en: string; said: string; step: number; by?: Speaker }
+export interface PeopleValue { ar: string; en: string; said: string; step: number; by?: Speaker; sex?: Speaker }
 export function peopleValue(card: Held, ar: string, slot: string, rows: PeopleRow[] | undefined): PeopleValue | null {
   const row = peopleRowOf(card, rows);
   if (!row || !peopleSlotsOf(card).includes(slot)) return null;
@@ -187,20 +225,34 @@ export function peopleValue(card: Held, ar: string, slot: string, rows: PeopleRo
   if (pair && (!pair.i || !pair.you)) return null;
   const word = pair ? (slot === "person-i" ? pair.i : pair.you) : String(ar || "").trim();
   if (!word) return null;
+  const kind = kindOfRow(row.id);
+  const sex: Speaker | undefined = slot === "person-i" ? row.by : slot === "person-you" ? row.hearer
+    : kind === "he" || slot === "person-he" ? "m" : kind === "she" || slot === "person-she" ? "f" : undefined;
   return {
     ar: word,
     en: (SLOTS.find((s) => s.slot === slot) as { en: string }).en,
     said: peopleLine(row, slot),
     step: row.step,
     ...(row.by ? { by: row.by } : {}),
+    ...(sex ? { sex } : {}),
   };
 }
+
+/** The blanks whose person a name in the same sentence can belong to, and
+    how the editor says it is theirs. */
+export const NAMED_BY: { slot: string; whose: string }[] = [
+  { slot: "person-i", whose: "The speaker\u2019s" },
+  { slot: "person-you", whose: "The listener\u2019s" },
+  { slot: "person-he", whose: "His" },
+  { slot: "person-she", whose: "Hers" },
+];
 
 /** Whether a learner says this themselves (the owner's 4a): everything
     until they have said which words are theirs. */
 export const saidBySelf = (v: { by?: Speaker }, self: Speaker | ""): boolean => !v.by || !self || v.by === self;
 
-/** Whether a row is switched off: kept, with its recordings and progress,
+/** Whether a row is switched off, its words cleared by the teacher (or
+    unticked, before 0.961): kept, with its recordings and progress,
     and neither asked nor lent. */
 export const isPersonOff = (card: Held): boolean => {
   if (!isPeopleCard(card)) return false;

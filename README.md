@@ -361,6 +361,11 @@ Three rules shape what a session asks:
   language's own lesson and answers are in `site/lessons.mjs`, shown on beta
   only until its id is in `CHECKED` there.
 
+- **The website and the app can have an address each** (since 0.972), from
+  the same server: `APP_ADDRESS`, below. Which request goes where is in
+  `server/index.js` (`sentAcross`) and `server/addresses.js`. The card a
+  visitor makes crosses over in the link (`src/card-handover.ts`).
+
 - **A learner says how they like to learn** (since 0.899): Latin letters (or
   Vietnamese pronunciation notes) and English, asked once and changed in
   Settings. The answers narrow what the course allows and never widen it.
@@ -805,6 +810,11 @@ Three rules shape what a session asks:
   choosing it turns to the three readings, which is what put that picker
   on a screen rather than a sheet.
 
+  **In a language with classifiers a noun also stands with its own in
+  front** (0.965): `{{noun-classifier}}` is *con mèo* where `{{noun}}` is
+  *mèo*. It changes the script rather than the English, works on any name a
+  noun answers to, and is filled only by nouns whose card says theirs.
+
   **And a noun reads the same three ways, with *is* or *are* by its
   number.** بيتي كبير is *my house is big* and بيوتي كبار *my houses are
   big*. A teacher can write *is* into the English for a singular, but not
@@ -881,7 +891,9 @@ Three rules shape what a session asks:
   `src/people-editor.tsx` and saved as one card a row, with the row's id as
   the card's `person`. Each step is a group with a page of its own and goes
   in a module by itself (`PEOPLE_GROUPS`, 0.928): `groupPronouns` lists an entry for each,
-  with its `step`. A pair's card holds both its words, and lends them to
+  with its `step`. A row is taught if its words are written; cleared and
+  saved, its card is kept and switched off (`isPersonOff`, 0.961). Each word of a pair is
+  recorded once for every pair that has it (`wordClips`, 0.964). A pair's card holds both its words, and lends them to
   the blanks `person-i` and `person-you` together; `person-he`,
   `person-she`, `person-us`, `person-we` and `person-they` are filled from
   the others. Those blanks are written in the sentence only, never in its
@@ -1931,6 +1943,7 @@ Environment variables:
 | `ADMIN_KEY` | if set, an account can promote itself to administrator once by entering it. |
 | `BREVO_API_KEY`, `MAIL_FROM` | sending email (0.933), through Brevo since 0.935 (`docs/EMAIL.md`): its key, and who it is from, such as `ManyTongues <hello@example.com>`. Without both, nothing about email shows. |
 | `ALERT_TO` | the address told when the app is failing or has restarted by itself (0.933), is running low on storage, memory or processor, or has new people (0.947). One email an hour at most of each kind, with nobody named but a teacher who opens a space (0.949). Needs email. |
+| `APP_ADDRESS` | the app's own address (0.972), such as `https://app.manytongues.co`. The website then stays at the others, and each sends on what belongs to the other. Must begin with `app.`, and must answer before this is set: `docs/APP-ADDRESS.md` has the steps. Without it, both share one address. |
 | `OPEN_SIGNUP` | Any teacher can open a space of their own (0.933) once the site can send email. `off` stops that, and spaces are made by the App admin as before (since 0.943; until then it had to be `on`). |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_PASSPHRASE` | the nightly copy off the server (0.774): where it goes and the passphrase that locks it. Without all five there is no nightly copy, and Super admin → Backup says so. `docs/NIGHTLY-COPY.md` has the steps. |
 
@@ -1996,6 +2009,8 @@ Addresses and joining (since 0.543):
   site, which is the owner's. `SIGNUP_CODE` is gone.
 - A key or code from another space is stopped and named, with the way
   there. A closed space refuses its people until it reopens.
+- Whoever runs a space changes its name, logo and address in Admin → People
+  (`SpaceFace`, 0.957), five old addresses at most.
 - Spaces are made, renamed, given an address and logo, closed,
   reopened and deleted in Admin → Spaces. Deleting an account, or a whole
   space, also erases each account's practice history (`forgetSyncDoc` in

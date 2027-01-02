@@ -14,7 +14,7 @@ const root = path.join(here, "..");
 
 const built = await buildOnce(["ArabicTrainer.tsx"]);
 
-const { enabledTypes, installIndexes, siblingsAsked, genderAsked } = await import(path.join(built, "ArabicTrainer.js"));
+const { enabledTypes, installIndexes, siblingsAsked, genderAsked, formAsked } = await import(path.join(built, "ArabicTrainer.js"));
 const { DEFAULT_LANGUAGE, EX } = await import(path.join(root, "src", "languages.ts"));
 const { clueFor } = await import(path.join(root, "src", "meanings.ts"));
 
@@ -143,4 +143,33 @@ test("where the word's other gender is on another card, the question says which 
   assert.deepEqual(asked([word("a", "سيارة", "car", f), word("b", "أوتوموبيل", "car", m)]), ["", ""]);
   /* Two people are told apart by it, whatever their letters. */
   assert.deepEqual(asked([word("a", "ابن عمي", "my cousin", m), word("b", "بنت عمي", "my cousin", f)]), ["masculine", "feminine"]);
+});
+
+test("another form of the asked word on a second card is never ruled out as another word", () => {
+  const word = (/** @type {string} */ id, /** @type {[string, string, any?][]} */ forms) => {
+    const c = card(id, forms[0][0], forms[0][1], 20);
+    c.category = "noun";
+    c.forms = forms.map(([a, e, m], i) => ({ ...lead(card(i ? `${id}-${i}` : id, a, e, 20)), ...m }));
+    return c;
+  };
+  const asked = (/** @type {any[]} */ cards, spec = EX.en2ar) => {
+    installIndexes(cards, settings);
+    const got = formAsked(cards[0], lead(cards[0]), spec, settings);
+    return { note: got.note, twins: got.twins.map((/** @type {any} */ u) => u.ar) };
+  };
+  /* سخن alone, and beside شوب on the card for "Hot", which does not say
+     how they differ: either is right. */
+  const hot = word("hot", [["شوب", "Hot"], ["سخن", "Hot"]]);
+  assert.deepEqual(asked([word("h", [["سخن", "Hot"]]), hot]), { note: "", twins: ["شوب"] });
+  /* Where the card does say, the question says it. */
+  const sheep = word("sheep", [["خروف", "Sheep", { number: "singular" }], ["خراف", "Sheep", { number: "plural" }]]);
+  assert.deepEqual(asked([word("s", [["خراف", "Sheep"]]), sheep]), { note: "plural", twins: [] });
+  /* A different word is still a different word. */
+  assert.deepEqual(asked([word("r", [["صح", "right"]]), word("y", [["يمين", "right"]])]), { note: "", twins: [] });
+  assert.deepEqual(asked([word("h", [["سخن", "Hot"]]), hot], EX.ar2en), { note: "", twins: [] });
+  /* "You have", to a man on one card and to a woman on the other. */
+  const you = (/** @type {string} */ ar, /** @type {string} */ col) => /** @type {[string, string, any]} */ ([ar, "You have", { row: "attached", col }]);
+  const toHer = word("f", [you("عندِك", "you-f")]);
+  assert.deepEqual(asked([toHer, word("m", [you("عندَك", "you-m")])]), { note: "feminine", twins: [] });
+  assert.deepEqual(asked([toHer, word("b", [you("عندَك", "you-m"), you("عندِك", "you-f")])]), { note: "feminine", twins: [] });
 });

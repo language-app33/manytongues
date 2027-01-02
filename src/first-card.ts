@@ -4,13 +4,12 @@
  * is pressed: the words, what they mean, and the recording if there is
  * one. The picture is never kept, as the page says.
  */
+import { KEPT } from "./card-handover.ts";
 import * as API from "./courses-api.ts";
 import { hashOf } from "./recording-screen.tsx";
 import { base64ToBlob } from "./shared.tsx";
 import { LANGUAGES } from "./languages.ts";
 import type { LangId } from "./types.ts";
-
-const KEPT = "manytongues:first-card";
 
 export interface KeptCard {
   word: string;

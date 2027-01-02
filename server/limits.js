@@ -71,9 +71,39 @@ export function wasWrong(place, what, now = Date.now()) {
   if (h.wrong.size < 1000) h.wrong.add(String(what).slice(0, 80));
 }
 
-/** For tests: everybody forgiven. */
+/*
+ * Keys that have worked at a place (0.958; the owner's 27a). While a place
+ * waits, no key it has not seen work is looked up at all, or the answer would
+ * say which one is right; but a class behind one address goes on, whoever
+ * among them is guessing. Kept as digests, which is also what the progress
+ * door is given.
+ */
+const SEEN_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_SEEN = 2000;
+/** @type {Map<string, Map<string, number>>} */
+const seen = new Map();
+/** @param {string} place @param {string} digest @param {number} [now] */
+export function didWork(place, digest, now = Date.now()) {
+  if (!place || !digest) return;
+  const here = seen.get(place) || new Map();
+  /* Put last again, so that the first is always the one longest unseen. */
+  seen.delete(place);
+  if (seen.size >= MAX_PLACES) seen.delete(/** @type {string} */ (seen.keys().next().value));
+  seen.set(place, here);
+  here.delete(digest);
+  if (here.size >= MAX_SEEN) here.delete(/** @type {string} */ (here.keys().next().value));
+  here.set(digest, now);
+}
+/** @param {string} place @param {string} digest @param {number} [now] */
+export function hasWorked(place, digest, now = Date.now()) {
+  const at = (seen.get(place) || new Map()).get(digest);
+  return at !== undefined && now - at < SEEN_MS;
+}
+
+/** For tests: everybody forgiven, and no key seen. */
 export const forgiveAll = () => {
   places.clear();
+  seen.clear();
   done.clear();
 };
 

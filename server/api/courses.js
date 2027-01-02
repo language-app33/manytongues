@@ -11,10 +11,10 @@ import {
   forgetSyncDoc, moveSyncDoc, readSyncDoc, readSyncAudio, recordingIdsOf, syncSize, mergeSyncDoc, writeSyncAudioIfAbsent,
   MAX_BYTES as SYNC_MAX_BYTES,
 } from "./sync.js";
-import { MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
-import { noteContentReport, noteSignup } from "../alerts.js";
+import { didWork, hasWorked, MAX_WRONG_ADMIN, mayAgain, mustWait, wasWrong } from "../limits.js";
+import { noteAdmin, noteContentReport, noteManyMails, noteSignup } from "../alerts.js";
 import { firstOver, isFirst, noteFirst } from "../first-teachers.js";
-import { addressOf, codeMail, codesKey, mailKey, mailReady, noAccountMail, sendMail, signupOpen, tryCode, withCode } from "../email.js";
+import { addressOf, changeMail, codeMail, CODES_AN_HOUR, codesKey, mailKey, mailReady, MANY_A_DAY, noAccountMail, sendMail, signupOpen, STRANGERS_A_DAY, tryCode, withCode } from "../email.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 /* The one list of grammatical fields a card may carry, shared with the app so
@@ -55,8 +55,10 @@ import { readSet } from "../../src/sets.ts";
 /* Who speaks on a space's recordings, and with which accent (0.912). */
 import { withTake } from "../../src/record-on.ts";
 import { slotsOfCard } from "../../src/recorded.ts";
+import { PAIR_SIDES, isPairCard, wordClipsIn, wordClipsOf, wordKey, wordsOfPair } from "../../src/people.ts";
 import { isOpen, isSound, isToken, linkForTeacher, linkKey, linksKey, newLink, takeKey, withWaiting, wordsFor } from "../recording-links.js";
 import { NAME_MAX, NO_VOICES, changed as changedVoices, clipsIn, hearInto, readVoices, withSaidNames } from "../../src/speakers.ts";
+import { MAX_SIDE, pictureSize } from "../../src/picture-size.ts";
 
 /* Locking a deck is set aside for now: a locked deck's flag is kept, but
    nothing is refused because of it. Turn back on to bring locks back. */
@@ -96,6 +98,16 @@ const MAX_IMAGE_BYTES = 1536 * 1024;
 /* The only kinds of picture kept: what every browser draws. Checked on the
    data URL's own header, so an image key cannot be used to park anything
    else on the server. */
+/**
+ * Why a picture can't be kept, or "" when it can (0.962; the owner's 39a).
+ * @param {string} data  Its data URL. @param {number} most  In characters.
+ */
+function pictureProblem(data, most) {
+  if (!IMAGE_DATA.test(data)) return "bad-image";
+  if (data.length > most) return "image-heavy";
+  const size = pictureSize(Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+  return !size ? "bad-image" : Math.max(size.w, size.h) > MAX_SIDE ? "image-large" : "";
+}
 const IMAGE_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 const WORDS = [
@@ -185,6 +197,19 @@ function isNamedRight(data, hash) {
     && createHash("sha256").update(Buffer.from(data.slice(at + 8), "base64")).digest("hex") === hash;
 }
 
+/* Characters nobody can see: controls, marks that only turn the writing
+   round, and the blanks some scripts have. The joiners are kept, as Persian
+   and emoji are written with them. */
+const UNSEEN = /(?!\u200c|\u200d|[\u{e0020}-\u{e007f}])[\p{Cc}\p{Cf}\p{Cs}]|[\u115f\u1160\u2800\u3164\uffa0]/gu;
+/**
+ * A name as it is kept: one that can be seen, or "" (0.962; audit 13, 40a).
+ * @param {unknown} raw @param {number} most
+ */
+export function seenName(raw, most) {
+  const name = String(raw || "").replace(/\s+/g, " ").replace(UNSEEN, "").trim().slice(0, most).replace(/[\ud800-\udbff]$/, "").trim();
+  return /[^\p{Cf}\p{M}\s]/u.test(name) ? name : "";
+}
+
 /* A handle is chosen once from the display name and never changes, because
    rosters and memberships point at it. */
 /**
@@ -241,6 +266,7 @@ const clipsOfOne = (card) => [
   ...formsOf(card).flatMap((/** @type {Record<string, any>} */ f) => [
     ...(f.clips || []),
     ...(f.slowClips || []),
+    ...wordClipsIn(f),
     /* And whatever its accepted answers hold. A recording belongs to the
        answer it is of, and the form's two lists are written from those —
        so in an ordinary card these add nothing. They are read anyway,
@@ -627,6 +653,14 @@ const K = {
  */
 const FLAG_KINDS = ["strict", "data", "easy", "other"];
 /* "content" (0.934): something in the app that should not be there. */
+/**
+ * Reports one person may send in a day, about cards and to the App admin
+ * together (0.962; the owner's 35a). Only the newest MAX_FLAGS of each are
+ * kept for everybody, so one person must not be able to push the rest out.
+ */
+const REPORTS_A_DAY = 50;
+/** @param {string} handle */
+const mayReport = (handle) => mayAgain(`report:${handle}`, REPORTS_A_DAY, 24 * 60 * 60 * 1000);
 const FEEDBACK_KINDS = ["broken", "idea", "content"];
 const FLAG_NOTE_MAX = 500;
 
@@ -662,16 +696,17 @@ const MAX_SHOTS = 3;
 
 /**
  * The screenshots a request carries, checked: a picture's data URL each,
- * no larger than a card's picture may be. Null when any of them is not.
- * @param {unknown} raw @returns {string[] | null}
+ * no larger than a card's picture may be. What is wrong, when any is not.
+ * @param {unknown} raw @returns {string[] | string}
  */
 function shotsFrom(raw) {
   if (raw == null) return [];
-  if (!Array.isArray(raw) || raw.length > MAX_SHOTS) return null;
+  if (!Array.isArray(raw) || raw.length > MAX_SHOTS) return "bad-shot";
   const out = [];
   for (const x of raw) {
     const data = String(x || "");
-    if (!IMAGE_DATA.test(data) || data.length > MAX_IMAGE_BYTES * 1.4) return null;
+    const wrong = pictureProblem(data, MAX_IMAGE_BYTES * 1.4);
+    if (wrong) return wrong;
     out.push(data);
   }
   return out;
@@ -914,7 +949,11 @@ const FREE_BYTES = 50 * 1024 * 1024;
 const limitOf = (/** @type {any} */ org) => (org && typeof org.limit === "number" ? org.limit : FREE_BYTES);
 const fileBytes = (/** @type {number} */ stored) => Math.round((stored * 3) / 4);
 const recentKey = (/** @type {string} */ org) => `recentmedia:${org}`;
-/** @param {Store} store @param {string} org */
+/**
+ * The words on cards count too, and recordings a link has brought in that
+ * nobody has decided on (0.962; audit 13, the owner's 37a and 38a).
+ * @param {Store} store @param {string} org
+ */
 async function spaceStorage(store, org) {
   const doc = await readJson(store, K.org(org));
   const [people, moduleIds] = [await readIndexHere(store, "users"), await readIndexHere(store, "decks")];
@@ -932,7 +971,12 @@ async function spaceStorage(store, org) {
   /** @type {Record<string, { n: number, at: number }>} */
   const recent = (await readJson(store, recentKey(org))) || {};
   const waiting = Object.entries(recent).filter(([h, r]) => r.at > Date.now() - RECENT && !clips.has(h) && !images.has(h));
+  const links = (await readManyJson(store, ((await readJson(store, linksKey(org))) || []).map(linkKey))).filter(Boolean);
+  const offered = links.flatMap((l) => (l.waiting || []).map((/** @type {any} */ w) => ({ hash: w.hash, key: takeKey(l.token, w.id) })));
+  const words = await Promise.all(cards.map((c) => store.size(K.card(c.id))));
   const by = {
+    cards: words.reduce((/** @type {number} */ n, x) => n + (x || 0), 0),
+    offered: await sum(offered.map((o) => o.key)),
     songs: await sum([...songs].map(K.clip)),
     recordings: await sum([...clips].filter((h) => !songs.has(h)).map(K.clip)),
     pictures: await sum([...images].map(K.image)),
@@ -940,9 +984,10 @@ async function spaceStorage(store, org) {
   };
   return {
     limit: limitOf(doc),
-    used: by.songs + by.recordings + by.pictures + by.waiting,
+    used: by.cards + by.offered + by.songs + by.recordings + by.pictures + by.waiting,
     by,
-    holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h),
+    /* One offered is counted already, so keeping it needs no more room. */
+    holds: (/** @type {string} */ h) => clips.has(h) || images.has(h) || waiting.some(([x]) => x === h) || offered.some((o) => o.hash === h),
   };
 }
 
@@ -962,8 +1007,37 @@ async function roomFor(store, org, hash, data) {
     ...Object.fromEntries(Object.entries(cur || {}).filter(([, r]) => r.at > Date.now() - RECENT)),
     [hash]: { n, at: Date.now() },
   }));
+  const left = LEFT.get(org);
+  if (left) left.n -= n;
   return true;
 }
+/**
+ * Whether a space has room for this much more, for what is saved too often
+ * to go through every card each time: a card, and a recording through a
+ * link. What was left is remembered and taken from, and counted afresh
+ * when it runs out or is ten minutes old.
+ * @param {Store} store @param {string} org @param {number} bytes
+ */
+async function hasRoom(store, org, bytes) {
+  const doc = await readJson(store, K.org(org));
+  if (!doc || !limitOf(doc)) return true;
+  const was = LEFT.get(org);
+  if (!was || was.limit !== limitOf(doc) || Date.now() - was.at > 600000 || was.n < bytes) {
+    /* In the space's own scope, which a link's visitor has not got. */
+    const now = await orgScope.run({ org, self: "", orgs: [org], wide: false }, () => spaceStorage(store, org));
+    LEFT.set(org, { n: now.limit - now.used, limit: now.limit, at: Date.now() });
+  }
+  const left = /** @type {{ n: number }} */ (LEFT.get(org));
+  if (left.n < bytes) return false;
+  left.n -= bytes;
+  return true;
+}
+/** @type {Map<string, { n: number, limit: number, at: number }>} */
+const LEFT = new Map();
+/** How much an existing card may grow in a full space: putting a word right always works. */
+const SMALL_CHANGE = 10 * 1024;
+/** @param {any} rec */
+const recordBytes = (rec) => Buffer.byteLength(JSON.stringify(rec));
 
 /* Whoever has My space material (0.931), for retireMySpace: written down
    as it is made, so clearing it need not look through everybody's cards. */
@@ -1054,10 +1128,17 @@ const withoutMemberships = (u) => {
   const { keyHash: _k, linkHash: _h, linkN: _n, orgs: _o, suspendedIn: _s, lastLearnedIn: _l, lastTaughtIn: _t,
     /* Their email and the devices signed in with it (0.933): the owner's own
        to see, added back by ownEmail for them alone. */
-    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a,
+    email: _e, emailOk: _o2, byEmail: _b, mailKeys: _m, terms: _a, emailPass: _p,
     /* When they opened the app (0.949): Super admin's, in its own list. */
     days: _d, ...safe } = u;
   return safe;
+};
+/** A right key, and where it was used: see limits.js. @param {string} place @param {string} key @param {any} user */
+const workedHere = (place, key, user) => {
+  if (!place) return;
+  didWork(place, sha(key));
+  /* What the progress door is given, for whoever came by link or email. */
+  didWork(place, user.keyHash || "");
 };
 /** What an account is told about its own email. @param {any} u @param {string} [key] */
 const ownEmail = (u, key = "") => ({
@@ -1066,7 +1147,21 @@ const ownEmail = (u, key = "") => ({
   byEmail: !!u.byEmail,
   /* Signed in here by a code: this device holds no key worth showing. */
   byCode: !!key && (u.mailKeys || []).some((/** @type {any} */ k) => k.hash === sha(key)),
+  /* Whether its email may be changed from here without asking it first. */
+  emailFree: mayMoveEmail(u, key),
 });
+/*
+ * Changing or removing a confirmed email takes a code sent to it first
+ * (0.958; the owner's 30a): a stolen phone alone must not be able to move
+ * the account. The pass belongs to the key that typed the code, for half an
+ * hour. Somebody who can't read the old address writes to the owner, whose
+ * new key for them carries a pass of a week.
+ */
+const PASS_MS = 30 * 60 * 1000;
+const PASS_BY_OWNER_MS = 7 * 24 * 60 * 60 * 1000;
+/** @param {any} u @param {string} key */
+const mayMoveEmail = (u, key) =>
+  !u.emailOk || (!!key && !!u.emailPass && u.emailPass.key === sha(key) && u.emailPass.until > Date.now());
 /** Devices one account may be signed in on by email; the oldest goes. */
 const MAX_MAIL_KEYS = 10;
 /** The date at the head of public/terms.html and privacy.html: change all three together. */
@@ -1091,6 +1186,7 @@ async function sendCode(store, email, purpose, place, known = true) {
   const hour = 60 * 60 * 1000;
   if (!mailReady()) return { status: 503, body: { error: "no-email" } };
   if (place && !mayAgain(`mail:${place}`, 20, hour)) return { status: 429, body: { error: "mail-wait" } };
+  if (place && !mayAgain(`mail:${place}:${codesKey(email)}`, CODES_AN_HOUR, hour)) return { status: 429, body: { error: "mail-wait" } };
   /** @type {any} */
   let made = null;
   await updateJson(store, codesKey(email), (/** @type {any} */ cur) => {
@@ -1099,13 +1195,31 @@ async function sendCode(store, email, purpose, place, known = true) {
   });
   if (!made) return { status: 429, body: { error: "mail-wait" } };
   sweepCodes(store, email);
+  /* Past the day's share for strangers nothing goes, and the answer is the
+     same as if it had: it never says whether an account has the address. */
+  if (!(await countMail(store, known))) return { status: 200, body: { ok: true, ticket: made.ticket } };
   try {
-    await sendMail(known ? codeMail(email, made.code) : noAccountMail(email));
+    await sendMail(!known ? noAccountMail(email) : purpose.startsWith("old:") ? changeMail(email, made.code) : codeMail(email, made.code));
   } catch (err) {
     console.error("email not sent:", /** @type {Error} */ (err).message);
     return { status: 502, body: { error: "mail-failed" } };
   }
   return { status: 200, body: { ok: true, ticket: made.ticket } };
+}
+
+/** One email more today, or false when it may not go. @param {Store} store @param {boolean} known */
+async function countMail(store, known) {
+  const today = new Date().toISOString().slice(0, 10);
+  let may = false;
+  let many = false;
+  const now = await updateJson(store, "newmails", (/** @type {any} */ cur) => {
+    const d = cur && cur.day === today ? cur : { day: today, sent: 0, strangers: 0 };
+    may = known || d.strangers < STRANGERS_A_DAY;
+    many = may && d.sent + 1 === MANY_A_DAY;
+    return may ? { ...d, sent: d.sent + 1, strangers: d.strangers + (known ? 0 : 1) } : null;
+  });
+  if (many) void noteManyMails(now.sent, now.strangers).catch((err) => console.error("alert not sent:", err.message));
+  return may;
 }
 
 /* What was kept to check a code goes an hour later, used or not. A restart
@@ -1150,7 +1264,11 @@ async function claimEmail(store, me, email) {
     await writeJson(store, at, me.handle);
   }
   if (me.emailOk && me.email && me.email !== email) await store.delete(mailKey(me.email)).catch(() => {});
-  await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => (cur ? { ...cur, email, emailOk: true } : null));
+  await updateJson(store, K.user(me.handle), (/** @type {any} */ cur) => {
+    if (!cur) return null;
+    const { emailPass: _p, ...rest } = cur;
+    return { ...rest, email, emailOk: true };
+  });
   /* A space they opened may have students from now on (5a). */
   let opened = false;
   for (const id of memberOf(me)) {
@@ -2356,6 +2474,8 @@ export function slugProblem(slug) {
   if (RESERVED_SLUGS.has(slug)) return "slug-invalid";
   return "";
 }
+/** How many addresses a space may have left behind before only the App admin can change it again. */
+const MAX_FORMER_SLUGS = 5;
 /** A hex colour or nothing. @param {unknown} c */
 const colourOf = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).toLowerCase() : "");
 
@@ -2991,13 +3111,20 @@ async function handle(req) {
     const url = new URL(req.url);
     const action = url.searchParams.get("action") || "";
     const store = getStore(STORE);
-    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const sent = req.method === "POST" ? await req.json().catch(() => null) : null;
+    const body = sent && typeof sent === "object" ? sent : {};
     /* Wrong codes and keys, counted by where they come from (0.931): see
        limits.js. Asked before anything is looked up. */
     const place = req.headers.get("x-place") || "";
     const slowDown = () => json({ error: "slow-down" }, 429);
     const TRIES = new Set(["signup", "signin", "whoami", "guest-words", "guest-take", "join-course", "join-space", "email-signin", "email-confirm"]);
-    if (place && TRIES.has(action) && mustWait(place)) return slowDown();
+    const waiting = !!place && mustWait(place);
+    const myKey = req.headers.get("x-key") || "";
+    /* A key that has worked here goes on working; a code is a fresh try,
+       whoever types it. No other key is even looked up (0.958). */
+    const ownKey = !!myKey && hasWorked(place, sha(myKey));
+    if (waiting && (myKey ? !ownKey : TRIES.has(action))) return slowDown();
+    if (waiting && TRIES.has(action) && action !== "signin" && action !== "whoami") return slowDown();
 
     /* ================= accounts ================= */
 
@@ -3039,11 +3166,12 @@ async function handle(req) {
       }
       const data = String(body.data || "");
       const hash = String(body.hash || "");
-      const who = String(body.who || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+      const who = seenName(body.who, NAME_MAX);
       if (!who) return json({ error: "no-name" }, 400);
       if (!data || data.length > MAX_CLIP_BYTES || !isSound(data, hash)) return json({ error: "bad-clip" }, 400);
       const slot = cards.flatMap((c) => slotsOfCard(c)).find((x) => x.key === body.word);
       if (!slot) return json({ error: "word-gone" }, 409);
+      if (!(await hasRoom(store, link.org, fileBytes(data.length)))) return json({ error: "link-no-room" }, 413);
       /** @type {any} */
       let r = { error: "link-closed" };
       /* The sound first, under a name nothing reads yet; then the link says
@@ -3102,7 +3230,7 @@ async function handle(req) {
     if (action === "signup-space") {
       if (!signupOpen()) return json({ error: "signup-closed" }, 403);
       await ensureMain(store);
-      const displayName = String(body.displayName || "").replace(/\s+/g, " ").trim().slice(0, 40);
+      const displayName = seenName(body.displayName, 40);
       if (!displayName) return json({ error: "name-required" }, 400);
       const email = addressOf(body.email);
       if (!email) return json({ error: "bad-email" }, 400);
@@ -3145,7 +3273,7 @@ async function handle(req) {
       const inviteCode = makeCode();
       const org = {
         id, slug, formerSlugs: [],
-        name: String(body.spaceName || "").replace(/\s+/g, " ").trim().slice(0, 60) || `${displayName}'s space`.slice(0, 60),
+        name: seenName(body.spaceName, 60) || `${displayName}'s space`.slice(0, 60),
         logo: "", colour: "", admins: [handle], inviteCode, created: now,
         limit: FREE_BYTES, selfMade: true, unconfirmed: handle,
         /* The homepage no longer said "free forever" (0.950). */
@@ -3187,7 +3315,7 @@ async function handle(req) {
      */
     if (action === "signup") {
       await ensureMain(store);
-      const displayName = String(body.displayName || "").trim().slice(0, 40);
+      const displayName = seenName(body.displayName, 40);
       if (!displayName) return json({ error: "name-required" }, 400);
 
       const handles = await readIndex(store, "users");
@@ -3263,6 +3391,7 @@ async function handle(req) {
         if (tried && place) wasWrong(place, `key:${tried}`);
         return json({ error: "bad-key" }, 401);
       }
+      workedHere(place, myKey, found);
       /* Suspended across the whole app by the super admin (0.578). */
       if (!found.admin && found.suspendedApp) return json({ error: "suspended-app" }, 403);
       /* No sign-in link for whoever runs a space or is the App admin
@@ -3283,6 +3412,7 @@ async function handle(req) {
       let { orgDocs, active } = await standingOf(store, me);
       const code = String(url.searchParams.get("code") || "").replace(/\s+/g, "").toLowerCase();
       if (!me.admin && !active.length && code) {
+        if (waiting) return slowDown();
         const joined = await joinByCode(store, me, code);
         if (joined.body.error === "bad-code" && place) wasWrong(place, `code:${code}`);
         if (joined.ok) {
@@ -3352,6 +3482,7 @@ async function handle(req) {
       if (tried && place) wasWrong(place, `key:${tried}`);
       return place && mustWait(place) ? slowDown() : json({ error: "bad-key" }, 401);
     }
+    workedHere(place, myKey, me);
     if (!me.admin && me.suspendedApp) return json({ error: "suspended-app" }, 403);
     const mine = me.handle;
     const iAmAdmin = !!me.admin;
@@ -3363,9 +3494,28 @@ async function handle(req) {
      */
     /* Your own email (0.933): a code goes to it, and typing that makes it
        yours. Your account's business, so it needs no space. */
+    /* Leaving an address takes a code sent to it (0.958). */
+    if (action === "email-old") {
+      const own = /** @type {any} */ (me);
+      if (!own.emailOk) return json({ error: "no-old-email" }, 400);
+      if (body.code === undefined) {
+        const r = await sendCode(store, own.email, `old:${mine}`, place);
+        return json(r.body, r.status);
+      }
+      if (waiting) return slowDown();
+      if (!(await codeRight(store, own.email, body, `old:${mine}`, place))) return json({ error: "bad-mail-code" }, 403);
+      await updateJson(store, K.user(mine), (/** @type {any} */ cur) =>
+        cur ? { ...cur, emailPass: { key: sha(myKey), until: Date.now() + PASS_MS } } : null);
+      return json({ ok: true });
+    }
+    if ((action === "email-set" || action === "email-confirm" || (action === "email-remove" && !/** @type {any} */ (me).byEmail)) && !mayMoveEmail(me, myKey)) {
+      return json({ error: "old-email-first" }, 403);
+    }
     if (action === "email-set") {
       const email = addressOf(body.email);
       if (!email) return json({ error: "bad-email" }, 400);
+      /* New addresses, so these emails could go to anybody (32a). */
+      if (!mayAgain(`mail-own:${mine}`, 10, 24 * 60 * 60 * 1000)) return json({ error: "mail-day" }, 429);
       const r = await sendCode(store, email, `own:${mine}`, place);
       /* Not confirmed yet: a wrong address is put right by writing another. */
       if (r.status === 200 && !(/** @type {any} */ (me).emailOk)) {
@@ -3386,7 +3536,7 @@ async function handle(req) {
       await dropMail(store, own, true);
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => {
         if (!cur) return null;
-        const { email: _e, emailOk: _o, mailKeys: _m, ...rest } = cur;
+        const { email: _e, emailOk: _o, mailKeys: _m, emailPass: _p, ...rest } = cur;
         return rest;
       });
       return json({ ok: true });
@@ -3500,7 +3650,7 @@ async function handle(req) {
     }
 
     if (action === "rename") {
-      const displayName = String(body.displayName || "").trim().slice(0, 40);
+      const displayName = seenName(body.displayName, 40);
       if (!displayName) return json({ error: "name-required" }, 400);
       /* Conditional, so a membership written at the same moment is kept (0.580). */
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur ? { ...cur, displayName } : null));
@@ -3542,7 +3692,8 @@ async function handle(req) {
       const raw = cardId && !flagged ? await readJson(store, K.card(cardId)) : flagged;
       if (raw && raw.personal) return json({ error: "not-reportable" }, 400);
       const shots = shotsFrom(body.shots);
-      if (!shots) return json({ error: "bad-shot" }, 400);
+      if (typeof shots === "string") return json({ error: shots }, 400);
+      if (!mayReport(mine)) return json({ error: "reports-day" }, 429);
       const details = detailsFrom(body.details);
 
       const flag = {
@@ -3688,7 +3839,8 @@ async function handle(req) {
       const note = String(body.note || "").trim().slice(0, FLAG_NOTE_MAX);
       if (!note) return json({ error: "note-required" }, 400);
       const shots = shotsFrom(body.shots);
-      if (!shots) return json({ error: "bad-shot" }, 400);
+      if (typeof shots === "string") return json({ error: shots }, 400);
+      if (!mayReport(mine)) return json({ error: "reports-day" }, 429);
       const details = detailsFrom(body.details);
       const item = {
         id: randomBytes(8).toString("hex"),
@@ -3729,6 +3881,7 @@ async function handle(req) {
         return json({ error: "not-allowed" }, 401);
       }
       await updateJson(store, K.user(mine), (/** @type {any} */ cur) => (cur ? { ...cur, admin: true } : null));
+      if (!me.admin) void noteAdmin(me.displayName || mine, mine);
       return json({ ok: true });
     }
 
@@ -4717,6 +4870,9 @@ async function handle(req) {
               ar: String(f.ar || "").slice(0, 400),
               en: String(f.en || "").slice(0, 400),
               lat: String(f.lat || "").slice(0, 400),
+              /* A noun's English for more than one (0.965), where its
+                 language has no plural to write it on. Absent where empty. */
+              ...(String(f.enMany || "").trim() ? { enMany: String(f.enMany).trim().slice(0, 400) } : {}),
               /* Whatever grammatical values the form carries. The server does
                  not know which language uses which; it stores what it is
                  given, so a card is never stripped by passing through here. */
@@ -4766,7 +4922,10 @@ async function handle(req) {
               clips: clipList(f.clips),
               slowClips: clipList(f.slowClips),
               /* And who is speaking on each, where the teacher said (0.629). */
-              ...voiceMap(f.voices, [...clipList(f.clips), ...clipList(f.slowClips)]),
+              /* The two words of a pair of people, each with its own
+                 (0.964). Only on such a card. */
+              ...pairSounds(f),
+              ...voiceMap(f.voices, [...clipList(f.clips), ...clipList(f.slowClips), ...wordClipsIn(pairSounds(f))]),
               /* The pictures on this form — see imageList. Absent rather than
                  empty on a form with none, which is every form written before
                  a card could carry one. */
@@ -4853,6 +5012,8 @@ async function handle(req) {
                    the end — the narrowing a sentence's form carries, read the
                    same way. A picked turn brings its sentence's. */
                 ...slotTenses(ln),
+                /* And whose name a name in it is (0.965). */
+                ...slotAgrees(ln),
                 ar: String(ln.ar || "").slice(0, 400),
                 en: String(ln.en || "").slice(0, 400),
                 lat: String(ln.lat || "").slice(0, 400),
@@ -4981,6 +5142,13 @@ async function handle(req) {
          `ar` and `lat` strings stay beside it: they are what the wire and
          every export have always carried, and what a client on the old
          build still reads. */
+      /** @param {Record<string, any>} form */
+      function pairSounds(form) {
+        if (!isPairCard(card)) return {};
+        const held = wordClipsOf(form);
+        const sounds = { i: { clips: clipList(held.i.clips), slowClips: clipList(held.i.slowClips) }, you: { clips: clipList(held.you.clips), slowClips: clipList(held.you.slowClips) } };
+        return wordClipsIn({ wordClips: sounds }).length ? { wordClips: sounds } : {};
+      }
       /** @param {Record<string, any>} form */
       function storedAnswers(form) {
         return answersOf(form, answerFields())
@@ -5378,6 +5546,7 @@ async function handle(req) {
            written whole, two cards made at once cost one of them its place
            in it — and a card missing from here is a card that is on disk
            and in nobody's collection. */
+        if (!(await hasRoom(store, acting, recordBytes(saved)))) return json({ error: "space-full" }, 413);
         await updateJson(store, K.myCards(owner), (list) => (list || []).concat([newId]));
       }
       /* Save and publish: what was just written goes out to students in
@@ -5392,6 +5561,8 @@ async function handle(req) {
         saved = waiting ? withVersion(out, waiting.card || {}) : out;
         delete saved.status;
       }
+      const grew = existing ? recordBytes(saved) - recordBytes(existing) : 0;
+      if (grew > SMALL_CHANGE && !(await hasRoom(store, acting, grew))) return json({ error: "space-full" }, 413);
 
       /* Which decks it belongs to travels with the card. Older clients sent
          this as deckIds, so both names are honoured rather than silently
@@ -5692,8 +5863,8 @@ async function handle(req) {
         return { error: "bad-hash", status: 400 };
       }
       /** @type {import("../../src/record-on.ts").SlotAt} */
-      const where = { part, at, ar: String(slot.ar || ""), ...(Number.isInteger(slot.answer) ? { answer: slot.answer } : {}) };
-      const what = { hash, over, slow: !!take.slow, who: String(take.who || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX) };
+      const where = { part, at, ar: String(slot.ar || ""), ...(Number.isInteger(slot.answer) ? { answer: slot.answer } : {}), ...(slot.word === "i" || slot.word === "you" ? { word: slot.word } : {}) };
+      const what = { hash, over, slow: !!take.slow, who: seenName(take.who, NAME_MAX) };
       let found = true;
       /** @type {any} */
       let was = card;
@@ -5726,6 +5897,36 @@ async function handle(req) {
       }
       await taught();
       return { card: next, holding };
+    }
+
+    /**
+     * The same, and onto every other pair of the same teacher's people that
+     * has the word, where it is a word of a pair (0.964). One that cannot
+     * take it is passed over: the word it was asked for has it.
+     * @param {Record<string, any>} card @param {any} slot @param {any} take
+     * @returns {Promise<{ error: string, status: number } | { cards: Record<string, any>[] }>}
+     */
+    async function recordWord(card, slot, take) {
+      const first = await recordOnto(card, slot, take);
+      if ("error" in first) return first;
+      const done = [first];
+      if (isPairCard(card) && slot && slot.word) {
+        const ids = (await readJson(store, K.myCards(card.owner))) || [];
+        const rest = (await readManyJson(store, ids.filter((/** @type {string} */ x) => x !== card.id).map(K.card)))
+          .filter((c) => c && c.lang === card.lang && isPairCard(c));
+        for (const other of rest) {
+          /* As it is worked on or as students have it, one switched off
+             too: it may come back. */
+          const same = [workingOf(other), other].flatMap((c) => {
+            const two = wordsOfPair(String((formsOf(c)[0] || {}).ar || ""));
+            return PAIR_SIDES.filter((w) => two[w] && wordKey(two[w]) === wordKey(slot.ar)).map((w) => ({ part: "forms", at: 0, word: w, ar: two[w] }));
+          })[0];
+          if (!same) continue;
+          const r = await recordOnto(other, same, take);
+          if (!("error" in r)) done.push(r);
+        }
+      }
+      return { cards: done.map((r) => ({ ...teacherView(r.card), decks: r.holding })) };
     }
 
     /*
@@ -5813,9 +6014,9 @@ async function handle(req) {
       const card = id ? await loadCard(id) : null;
       if (!card) return json({ error: "no-card" }, 404);
       if (!(await mayEditCard(card))) return json({ error: "not-yours" }, 403);
-      const r = await recordOnto(card, body.slot, body.take);
+      const r = await recordWord(card, body.slot, body.take);
       if ("error" in r) return json({ error: r.error }, r.status);
-      return json({ ok: true, card: { ...teacherView(r.card), decks: r.holding } });
+      return json({ ok: true, card: r.cards[0], ...(r.cards.length > 1 ? { also: r.cards.slice(1) } : {}) });
     }
 
     /*
@@ -6236,6 +6437,7 @@ async function handle(req) {
           return { ...rest, version: (d.version || 1) + 1, updated: Date.now() };
         });
       } else {
+        if (!(await hasRoom(store, acting, recordBytes(await readManyJson(store, (module.cardIds || []).map((x) => K.card(x))))))) return json({ error: "space-full" }, 413);
         const newModule = `d${randomBytes(6).toString("hex")}`;
         /** @type {string[]} */
         const ids = [];
@@ -6293,6 +6495,7 @@ async function handle(req) {
           return { ...rest, inDecks: [...new Set((c.inDecks || []).concat([module.id]))], updated: Date.now() };
         });
       } else {
+        if (!(await hasRoom(store, acting, recordBytes(card)))) return json({ error: "space-full" }, 413);
         id = `k${randomBytes(6).toString("hex")}`;
         const { personal: _p, inDecks: _d, ...rest } = /** @type {any} */ (card);
         await writeJson(store, K.card(id), { ...rest, id, org: acting, owner: mine, rev: 1, inDecks: [module.id], created: Date.now(), updated: Date.now() });
@@ -7027,12 +7230,12 @@ async function handle(req) {
           }
           if (!(await store.get(K.clip(w.hash), { type: "text" }))) await store.set(K.clip(w.hash), data);
           CLIPS_HERE.add(w.hash);
-          const r = await recordOnto(card, w.slot, { hash: w.hash, who: w.who });
+          const r = await recordWord(card, w.slot, { hash: w.hash, who: w.who });
           if ("error" in r) {
             failed = r.error;
             continue;
           }
-          cards.push({ ...teacherView(r.card), decks: r.holding });
+          cards.push(...r.cards);
         }
         settled.push(w);
       }
@@ -7936,9 +8139,8 @@ async function handle(req) {
       const hash = String(body.hash || "");
       const data = String(body.data || "");
       if (!/^[a-f0-9]{64}$/.test(hash)) return json({ error: "bad-hash" }, 400);
-      if (!data || data.length > MAX_IMAGE_BYTES || !IMAGE_DATA.test(data)) {
-        return json({ error: "bad-image" }, 400);
-      }
+      const wrong = pictureProblem(data, MAX_IMAGE_BYTES);
+      if (wrong) return json({ error: wrong }, 400);
       if (!(await mayUpload())) return json({ error: "not-teaching" }, 403);
       if (!isNamedRight(data, hash)) return json({ error: "bad-hash" }, 400);
       if (!(await roomFor(store, acting, hash, data))) return json({ error: "space-full" }, 413);
@@ -8042,6 +8244,8 @@ async function handle(req) {
         "admin-course-language", "admin-new-code", "admin-card", "admin-delete-flags",
         "admin-suspend-user", "admin-reactivate-user", "admin-new-invite", "admin-hand-over",
         "admin-purge-former", "admin-remove-member", "admin-delete-org",
+        /* Its name, logo and address alone (0.957). */
+        "admin-update-org",
       ]);
       if (!iAmAdmin && !(iRunThis && SPACE_ADMIN_MAY.has(action))) return json({ error: "admin-only" }, 403);
 
@@ -8173,7 +8377,7 @@ async function handle(req) {
         /* And who has left the space (30c). */
         const former = (await readJson(store, K.former(acting))) || [];
         /* And the space's invitation, for its admins to share (37a). */
-        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, admins: actingOrgDoc.admins || [] } : null;
+        const invite = actingOrgDoc ? { id: actingOrgDoc.id, code: actingOrgDoc.inviteCode, slug: actingOrgDoc.slug, name: actingOrgDoc.name, logo: actingOrgDoc.logo || "", admins: actingOrgDoc.admins || [] } : null;
         return jsonTagged(req, { ok: true, users, courses, decks: modules, flags, former, invite, linkSlug: actingOrgDoc ? actingOrgDoc.slug : "" });
       }
 
@@ -9011,7 +9215,7 @@ async function handle(req) {
        * returned once — the way admin-create-user hands one over.
        */
       if (action === "admin-create-org") {
-        const name = String(body.name || "").trim().slice(0, 60);
+        const name = seenName(body.name, 60);
         if (!name) return json({ error: "name-required" }, 400);
         const slug = String(body.slug || "").trim().toLowerCase();
         const problem = slugProblem(slug);
@@ -9142,11 +9346,15 @@ async function handle(req) {
         });
       }
 
-      /* A space's name, address, logo and colour (21a), App admins only.
-         A new address keeps the old one forwarding, for ever (8b). */
+      /* A space's name, address, logo and colour (21a). A new address keeps
+         the old one forwarding, for ever (8b). Whoever runs a space may
+         change its name, logo and address (0.957), and nothing else here:
+         what it may store and which features it has stay the App admin's. */
       if (action === "admin-update-org") {
-        if (!iAmAdmin) return json({ error: "admin-only" }, 403);
         const id = String(body.id || "");
+        if (!iAmAdmin && (id !== acting || ["colour", "sets", "improve", "limitMb"].some((k) => body[k] !== undefined))) {
+          return json({ error: "admin-only" }, 403);
+        }
         const org = await readJson(store, K.org(id));
         if (!org) return json({ error: "no-space" }, 404);
         const slug = body.slug === undefined ? org.slug : String(body.slug || "").trim().toLowerCase();
@@ -9155,6 +9363,10 @@ async function handle(req) {
         if (slug !== org.slug) {
           const problem = slugProblem(slug);
           if (problem) return json({ error: problem }, 400);
+          /* An address is never given up, so nobody may collect them. One
+             the space had before is its own, and can be gone back to. */
+          const had = (org.formerSlugs || []).includes(slug);
+          if (!iAmAdmin && !had && (org.formerSlugs || []).length >= MAX_FORMER_SLUGS) return json({ error: "slug-often" }, 409);
           const took = await updateJson(store, K.slug(slug), (/** @type {any} */ cur) => (cur ? null : id));
           if (took !== id) return json({ error: "slug-taken" }, 409);
         }
@@ -9163,17 +9375,17 @@ async function handle(req) {
           const moved = slug !== o.slug;
           return {
             ...o,
-            ...(body.name !== undefined && String(body.name).trim() ? { name: String(body.name).trim().slice(0, 60) } : {}),
+            ...(seenName(body.name, 60) ? { name: seenName(body.name, 60) } : {}),
             ...(body.logo !== undefined ? { logo: /^[a-f0-9]{64}$/.test(String(body.logo || "")) ? String(body.logo) : "" } : {}),
             ...(body.colour !== undefined ? { colour: colourOf(body.colour) } : {}),
             ...(body.sets !== undefined ? { sets: !!body.sets } : {}),
             ...(body.improve !== undefined ? { improve: !!body.improve } : {}),
             /* What it may store, in megabytes; 0 for no limit (0.932). */
             ...(Number.isFinite(body.limitMb) && body.limitMb >= 0 ? { limit: Math.round(body.limitMb * 1024 * 1024) } : {}),
-            ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))] } : {}),
+            ...(moved ? { slug, formerSlugs: [...new Set((o.formerSlugs || []).concat([o.slug]))].filter((x) => x !== slug) } : {}),
           };
         });
-        return json({ ok: true, org: next });
+        return json({ ok: true, org: iAmAdmin || !next ? next : orgCard(next) });
       }
 
       /*
@@ -9340,7 +9552,7 @@ async function handle(req) {
       }
 
       if (action === "admin-create-user") {
-        const displayName = String(body.displayName || "").trim().slice(0, 40);
+        const displayName = seenName(body.displayName, 40);
         if (!displayName) return json({ error: "name-required" }, 400);
         if (actingOrgDoc && actingOrgDoc.unconfirmed) return json({ error: "confirm-first" }, 403);
         /* The course they go straight into is one of this space's, asked
@@ -9424,8 +9636,11 @@ async function handle(req) {
         if (target.linkHash) await store.delete(K.keyOf(target.linkHash)).catch(() => {});
         /* And every device signed in by email (0.933). */
         await dropMail(store, target);
-        const { linkHash: _h, mailKeys: _m, ...unlinked } = /** @type {any} */ (target);
-        const renewed = { ...unlinked, keyHash: sha(key), linkN: (Number(target.linkN) || 0) + 1 };
+        const { linkHash: _h, mailKeys: _m, emailPass: _p, ...unlinked } = /** @type {any} */ (target);
+        const renewed = { ...unlinked,
+          /* From the App admin, it also lets them leave an email they can no
+             longer read (0.958). A space's admin can't give that. */
+          ...(iAmAdmin && unlinked.emailOk ? { emailPass: { key: sha(key), until: Date.now() + PASS_BY_OWNER_MS } } : {}), keyHash: sha(key), linkN: (Number(target.linkN) || 0) + 1 };
         await writeJson(store, K.user(handle), renewed);
         await writeJson(store, K.keyOf(sha(key)), handle);
         /* The practice document is stored under the key's token; carry it
@@ -9627,13 +9842,16 @@ async function handle(req) {
     return json({ error: "unknown-action" }, 400);
   } catch (err) {
     const e = /** @type {NodeJS.ErrnoException | null} */ (err);
-    const detail = String((e && e.message) || err);
+    /* Kept to the log: it can name files and folders of the server (0.968; audit 14, 44a). */
+    console.error("courses failed:", err);
     /* Storage that can't be written to is worth telling apart from any
        other failure: nothing about the request was wrong, and the thing to
        look at is the volume rather than the code. */
     if (e && e.code && STORAGE_ERRORS.has(e.code)) {
-      return json({ error: "storage-unconfigured", detail }, 500);
+      return json({ error: "storage-unconfigured" }, 500);
     }
-    return json({ error: "server", detail }, 500);
+    /* An id too long or too broken to be anybody's: the sender's mistake. */
+    if (e && (e instanceof URIError || e.code === "ENAMETOOLONG")) return json({ error: "bad-request" }, 400);
+    return json({ error: "server" }, 500);
   }
 }

@@ -10761,6 +10761,9 @@ key (5a).
 
 **30 November 2026** · `src/add-cards.ts`, `AddCardsScreen` in `src/spaces.tsx`, `QuickRecord` in `src/card-editor.tsx`
 
+*The list, its check screen and its paste were replaced in 0.959: see
+"Filling in cards one after another". The text tab is as described.*
+
 The first of four releases that get a new teacher going (the plan called
 them 0.785–0.788; 0.785 had already shipped, so they are 0.786–0.789).
 The owner chose a list of cards written at once, not one centred on
@@ -13362,6 +13365,17 @@ is "I" to an older man and "you" from him. So the card is the pair with whom
 it is said to, both blanks are filled from the same one (`pairedWith`,
 `combosIn`), and it is never asked to be typed from English.
 
+**But it is recorded a word at a time (0.964).** One recording for the pair
+only followed from its being one card, and the owner asked why. A learner
+hears which word is which, and *em* is said once rather than in every pair.
+Each card holds a copy of its two words' recordings (`wordClips`) instead of
+the word having a card of its own: a student with one group needs nothing
+from the others, and nothing new has to travel. What keeps the copies alike
+is the two places that write one, the People screen and `recordWord` on the
+server. The cost is that a word recorded in one group saves cards of others.
+A recording made of both words stays in `clips` and plays until both words
+have theirs; it cannot be cut in two.
+
 **The words came filled in until 0.929.** The reason was that who says what
 to whom is what a teacher would have to look up or argue about. The owner
 asked for empty boxes, since no other word set is filled in. The rows still
@@ -13419,6 +13433,14 @@ the family's, which none of them use. A group for the teacher (*em · thầy*)
 was offered, since three of the four begin with it, and the owner left it
 out. A teacher's own pair keeps its group by a letter rather than a number,
 so the order can change again; the numbers 0.928 wrote are still read.
+
+**A row of the people is taught if its words are written (0.961).** The
+owner asked for the checkbox beside each row to go. It had been the only way
+to stop teaching a row once saved, so clearing its words now does that. The
+card is kept and switched off (`isPersonOff`) as unticking did, rather than
+deleted, so its recordings and progress are there if the same words come
+back. Rows unticked before show empty and stay off: switching them on would
+have put words in front of students that a teacher had taken away.
 
 **Names are not matched to the speaker.** Nothing on a Vietnamese name says
 man or woman, and many are both. The teacher's list already asks about each
@@ -13821,3 +13843,259 @@ a phone (1 January 2027) and decided each change on a page of mock-ups.
   makes, which the terms already promise, took its place.
 - **The first picture is the same exercise in every language,** because it
   has no word in it. The card above it is in the visitor's own.
+
+## The website promises only what the app does (0.957)
+
+The marketing document of December 2026 was held up against the homepage and
+the app (1 January 2027), and the owner decided each difference.
+
+- **Whoever runs a space sets its name, logo and address.** The homepage had
+  promised it while only the App admin could. The same server action serves
+  both, and refuses a space admin anything else it can change. An old address
+  is kept for its space for ever, so a space admin may leave five behind and
+  no more: otherwise one person could use up the good ones.
+- **A new address reloads the app there,** since which space somebody is in
+  is read from the address.
+- **"Learned" is described as the rules have it** (`src/progress-rules.ts`):
+  written from its meaning, and right again on later days. The document had
+  said "when they know it every way", which stopped being true at 0.924.
+- **The example address stays without "www."** though only the name with it
+  opens today (the owner's 2b); connecting the plain name is planned.
+
+## A place that waits still lets in the keys it knows (0.958)
+
+Wrong keys and codes are counted by where they come from, and past forty
+that place waits. Making everybody there wait would have been simpler, but a
+school is one place: one person's tries would stop the whole class. So
+`limits.js` remembers, in memory, the digests of keys that have worked at a
+place, and a waiting place refuses every other key without looking it up, so
+that no answer says whether it was right. A restart forgets both lists.
+
+An email is left only with a code sent to it, and the pass that gives
+belongs to the key that typed the code. Somebody who can't read the old
+address has one way round, a new key from the App admin; a space's admin
+can't give it. Codes past the daily share for unknown addresses are refused
+silently, as any other answer would say whether an account has the address.
+
+## Filling in cards one after another (0.959)
+
+**1 January 2027** · `src/fill-in.ts`, `src/fill-card.tsx`, `src/fill-in-screen.tsx`, `src/card-body.ts`
+
+The owner's answers: from Select only (1a); every box, other forms too, each
+saying how many cards lack it (2c); every picked card shown, filled or not
+(3b); one card a screen with all its ticked boxes (4a) and all its forms
+(5b); saved on moving on, published at the end (6b); the sentences of the
+picked sentence cards and any using a picked word (7b), a card's to a screen
+(8a), after the last card (9b); new cards made one after another from the
+start, with no list (10b).
+
+- **The draft is the editor's own.** `FillCard` holds `useWordDraft` and
+  `useSceneDraft` and saves through `cardBody`, which the editor's save now
+  uses too, so a card filled in here is the card its page would have saved. A
+  plain card stays plain (`basicCard`) unless something fuller is said on it.
+- **A form's box is named by its label** (`form:plural`), not by where it is
+  stored: a noun's plural is a form and an adjective's a table cell, and they
+  are one thing to tick.
+- **A save sends only what changed** (`touched`), into `changes` on a
+  published card, so a run never overwrites what somebody else edited.
+- **The sentences are worked out after the last save,** never before, since
+  the cards just filled in are what makes new ones.
+- **A new card is the same screen with no id.** Its boxes are those of every
+  kind of word put together; one that only some kinds have ticks the kind as
+  well. A verb is asked its card name, which the editor requires, and its
+  first tense where none was ticked: without either its tile was blank.
+- **Publish skips a new card with only its word** (`readyCard`), the rule Add
+  cards always had. One queued offline has no id to publish by, so it arrives
+  as a draft and the last screen says so.
+- **Rows kept by the old list** are read still (`readKept`) and seed the first
+  new cards, each leaving the device as it is saved.
+
+### A new card in the middle of a run (0.960)
+
+The owner asked for it the same day. The run keeps its own list of ids
+(`order`) from Start, and a new card takes its place in it once the server has
+given it one; one kept offline has no id, so it is counted and not returned to.
+It is always asked its word and its English, ticked or not, since a run over
+transliterations alone would otherwise make cards with nothing to ask.
+"Don't add" goes back to the card it was opened from. Where the new card goes
+was Claude's choice, not the owner's: the open module, else the modules of the
+card it follows, leaving out personal sets and modules whose cards are fixed,
+which have no Add a card at all when they are the one open.
+
+## Forms of one card are not put up as separate words (0.966)
+
+The owner noticed forms of one card presented as separate cards. A session
+already asks one form of a card, but what stood *around* the questions did
+not know which card a form was on. Over 600 simulated sessions, 24% of
+"Choose the word" questions had two wrong answers from one card, and 245
+sessions had a grid with another form of a card they asked. The owner chose:
+
+- **Wrong answers: one to a card** (`familyOf` in `optionsFor`). The asked
+  word's own card may give one, the form worth telling it from. A card from
+  outside the session comes before a second form, and a second form before a
+  question with fewer answers. A verb's own example is left alone: its wrong
+  answers are its other persons on purpose.
+- **Grids: no other form of a card the session asks** (`askedIn` in
+  `withGrids`), the words of earlier grids included. Fewer pairs rather than
+  another form.
+- **The sheet on an underlined word** says whether the learner knows another
+  form of it. It is still underlined, and the tap still costs the mark.
+- **Catch up** still asks every form that is due.
+
+"Not …" named a form of the asked word's own card when the word was on two
+cards: سخن alone, and beside شوب on "Hot". `formAmong` asks the other card what
+it calls the word, and shows that. Where it has no name for it nothing tells
+the two apart, so they are twins as they would be on one card, and either is
+right. عندِك and عندَك on two cards are named as they would be on one; their
+gender is in the table's column, which `genderAmong` does not read.
+
+## Room is counted afresh only now and then (0.962)
+
+What a space stores is worked out from its cards each time, so that nothing
+drifts. That was fine for a picture or a recording; now that cards count
+too, an import of hundreds would go through every card for each one. So
+`hasRoom` remembers what was left, takes from it, and counts again when it
+runs out or after ten minutes. Deleting something can therefore take a
+moment to help only when the space was full, and there it counts afresh.
+An existing card may grow by 10 KB in a full space, so that a mistake can
+always be put right.
+
+The size of a picture is read from its first bytes rather than by opening
+it, as opening it is what fills a phone's memory.
+
+## The address is www.manytongues.co (0.963)
+
+The name without www can't reach the app from GoDaddy: Railway gives a name
+to point at, never a number, and a root domain there can only point at a
+number. GoDaddy's forward covers the front page and drops the rest, and a
+visit that never arrives can't be redirected by the app. The owner chose not
+to move the DNS or add a forwarding service for now (1 January 2027). So www
+is the address, and everything shown says so.
+
+If the short name is wanted later: the `gh-pages` branch holds a page that
+sends every address on to the same one with www. It needs GitHub Pages
+switched on for that branch with the custom domain manytongues.co, and at
+GoDaddy the forwarding deleted and the four GitHub Pages A records on @.
+
+**Replaced in 0.967.** The owner added a forwarding service the same day,
+redirect.pizza: the A record on @ points at it, and it sends every address on
+to www with its path and query kept. So the short address is shown again.
+The app still lives at www only, since sign-in is kept per host: the bare
+name must forward and never serve the app itself. The `gh-pages` branch is
+not used.
+
+## A Vietnamese name, noun and number in a sentence (0.965)
+
+Vietnamese words don't change for gender or number, so nothing agrees, and
+three sentences still came out wrong: "Anh tên là Lan", "hai mèo", "two cat".
+The owner chose 1b, 2b and 3b of the page that set them out.
+
+- **The link is the teacher's to make, never guessed.** "Anh tên là Lan" and
+  "Anh thích Lan" have the same two blanks. So the name's blank is linked to
+  the person's (`agrees`, which already said which blank follows which), and
+  `NO_PARTNER` is somebody else's. Unanswered is as before, so no sentence a
+  teacher had approved went away. Both sides have to be known for a pair to be
+  refused (`unfitName`): "em" says nothing about who is speaking.
+- **Whose kind of name is an axis of its own** (`bearer`), not `gender`, which
+  Vietnamese doesn't declare and which would bring agreement with it. `hearer`
+  on a pair is the same fact about the one spoken to.
+- **The classifier is in the blank's name** (`{{noun-classifier}}`), as the
+  readings `-is` and `is-` are, because it is a choice about the sentence and
+  has to hold in both fields. It changes the script and not the English.
+- **English for more than one is on the card's word** (`enMany`), not a plural
+  form: a form would be asked, and the Vietnamese is the same word. It is read
+  where the English has a number above one just before the noun, past blanks
+  that describe it ("2 black cats"). A noun without it is left out there, by
+  the owner's choice, rather than made into "2 cat".
+- **`initialForms` copies a card's own word field by field.** A new field on a
+  form has to be added there or the editor drops it on the next save, which is
+  how `enMany` was lost the first time it was tried in the real app.
+
+## What a page may run is read from the page (0.968)
+
+The policy sent with each page allows the site's own files, and the few lines
+of script written into the public pages by their fingerprint. That is worked
+out from the built file when it is first served, not kept in a list, so that
+changing those lines can't quietly break the front page. It is taken from the
+file alone, never from text a request had a part in. Anything loaded from
+another company (a font, a counter, a player) is refused until it is added to
+`server/page-rules.js`, and so is anything drawn in a frame.
+
+"Always https" names this address only, without `includeSubDomains`: the name
+without www, and others of the domain, are served elsewhere.
+
+The App admin key goes on working once there is an App admin, as it is the
+last way back in for the owner. Using it sends an email instead.
+
+## A worker follows the policy of its own file (0.969)
+
+The service worker isn't ruled by the page that registers it but by the
+headers `sw.js` itself came with. 0.968 gave every answer that isn't a page
+`default-src 'none'`, the worker with them: it registered and took charge,
+with nothing in it. Every script file now carries the site's own files as its
+policy. "The worker is in charge" says nothing about whether the app opens
+offline: the way to check is to stop the server and open it.
+
+## The homepage, second round (0.970)
+
+The owner's answers of 2 January 2027, on the same page of mock-ups as 0.956.
+
+- **A finished recording is a state of its own,** not the record button with
+  other words: green, with Play, and recording again as a quiet link. It
+  plays back once by itself, as in the app. Changing the word still drops the
+  recording without a word about it (28c, the owner's choice).
+- **"With or without translation" is no longer a section.** It said at length
+  what "Your method, your way" says in a line, so the three ways are in that
+  point's picture.
+- **The sign-up form is drawn on the homepage** rather than described, and the
+  drawing opens the real one. It has to follow that form
+  (`src/email-screens.tsx`) when it changes. It doesn't say "in a minute": the
+  marketing document wants teachers timed first.
+- **The footer names Quizlet and Anki,** though the homepage's own text still
+  doesn't: Anki's page could only be reached from Quizlet's.
+- **Help, Privacy and Terms get the footer when the site is built** (`written`
+  in `site/pages.mjs`), over the plain copies in `public/`, so that there is
+  one footer to keep.
+
+## The About page and the homepage's languages (0.971)
+
+The owner's answers of 2 January 2027 (About page 1a, 2a, 3c, 4c; homepage
+37a, 38a).
+
+- **The About page never says "no AI" or "AI-free".** The app has none, but a
+  teacher can bring in cards written with one. It says who is in charge.
+- **The week says that existing material can be given again,** at the owner's
+  request: "Add existing cards" and "Add to another course" do it. The mock-up's
+  "No AI does it for you" went, as the section after it says it better.
+- **On the homepage Arabic, Hebrew and Vietnamese speak of vowel marks and
+  tones, not grammar,** so that the eight stay equals there; only their own
+  pages speak of their grammar.
+- **The languages are buttons, not links.** Without the page's script they do
+  nothing, and the links in the footer still lead to the eight pages.
+
+## The website and the app at an address each (0.972)
+
+The owner's choice of 2 January 2027 (1a), made while no teacher or student
+was using the app yet: everyone signed in has to sign in again, so it only
+gets harder.
+
+- **Two addresses, one server.** Two servers were offered and turned down:
+  more to run, for little today. The website can move elsewhere later
+  without anybody having to sign in again, which was the point.
+- **Switched on by `APP_ADDRESS`,** not by the release: the address needs
+  records at GoDaddy and Railway first, and sending people to one that
+  doesn't answer would take the app away from everybody.
+- **The browser knows the app's address by its `app.`,** so the build is the
+  same everywhere and the copy kept offline needs nothing from the server.
+- **Every redirect is temporary (302).** A browser remembers a permanent one,
+  and taking the variable away would no longer undo it.
+- **The card crosses in the link, after the `#`,** which is never sent to a
+  server, so the homepage's promise holds. Over 900,000 characters the
+  recording is left out: Firefox takes a million in an address.
+- **At the old address `/sw.js` is one that removes itself.** Otherwise a
+  browser that had the app there would go on showing it. What was stored
+  there is left alone, and `/api` still answers, so that an app still open
+  can send what it holds.
+- **The homepage no longer looks for somebody signed in** once the app is
+  elsewhere: an account left at the old address would hide the website.
+- **Short addresses are still shown without `app.`** (manytongues.co/sara).

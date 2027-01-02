@@ -350,6 +350,9 @@ export interface Stray {
 }
 export const strays = (): Promise<{ strays: Stray[] }> => call("admin-strays", { slow: true });
 export const strayOff = (courseId: string, handle: string) => call("admin-stray-off", { body: { courseId, handle } });
+/** A code to the address the account has, which it takes to leave it (0.958); and that code, typed. */
+export const askOldEmail = (): Promise<{ ticket: string }> => call("email-old", { body: {} });
+export const oldEmailSaid = (ticket: string, code: string) => call("email-old", { body: { ticket, code } });
 export const removeEmail = () => call("email-remove", { body: {} });
 
 /* `org` is the space to land in, when the account may use it: the address
@@ -513,7 +516,7 @@ export const setVoices = (lang: string, change: VoiceChange): Promise<{ ok: true
   call("set-voices", { body: { lang, change } });
 /** One recording onto the word it is of, and nothing else of the card
     touched or published (0.913): see record-on.ts. */
-export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card }> =>
+export const recordCard = (cardId: string, slot: SlotAt, take: Take): Promise<{ ok: true; card: Card; also?: Card[] }> =>
   call("record-card", { body: { cardId, slot, take } });
 /* ---- a link to record through, with no account (0.914) ---- */
 export interface WaitingTake { id: string; hash: string; who: string; at: number; cardId: string; ar: string; en: string }
@@ -701,7 +704,7 @@ export const adminOrgs = (): Promise<{ ok: true; orgs: OrgRow[]; firstOver?: boo
 export const createOrg = (name: string, slug: string, adminName: string, logo = "", colour = "", selfAdmin = false):
   Promise<{ ok: true; org: OrgRow; admin: User; key: string }> =>
   call("admin-create-org", { body: { name, slug, adminName, logo, colour, selfAdmin } });
-export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }) =>
+export const updateOrg = (id: string, change: { name?: string; slug?: string; logo?: string; colour?: string; sets?: boolean; improve?: boolean; limitMb?: number }): Promise<{ ok: true; org: OrgCard }> =>
   call("admin-update-org", { body: { id, ...change } });
 export const orgAdmins = (id: string, change: { add?: string; remove?: string }) =>
   call("admin-org-admins", { body: { id, ...change } });
@@ -718,7 +721,7 @@ export const orgUsage = (id: string): Promise<{ ok: true; usage: OrgUsage }> => 
 /* How full the space is (0.932), in bytes of the files themselves. */
 export interface SpaceStorage {
   limit: number; used: number;
-  by: { songs: number; recordings: number; pictures: number; waiting: number };
+  by: { songs: number; recordings: number; pictures: number; waiting: number; cards: number; offered: number };
 }
 export const spaceStorage = (org?: string): Promise<{ ok: true; storage: SpaceStorage }> => call("space-storage", { org });
 /* ---- running a space (0.544) ---- */
@@ -875,6 +878,8 @@ export function explain(err: unknown): string {
       "bad-email": "That doesn't look like an email address.",
       "bad-mail-code": "That code isn't right, or it is too old. Check it, or send another.",
       "mail-wait": "That is a lot of emails. Wait an hour, then try again.",
+      "mail-day": "You have asked for a lot of codes today. Try again tomorrow.",
+      "old-email-first": "That took too long. Start again with the code sent to your current email.",
       "mail-failed": "The email couldn't be sent. Try again in a moment.",
       "no-email": "Email isn't switched on here.",
       "email-used": "That email already has an account. Sign in by email instead.",
@@ -903,6 +908,7 @@ export function explain(err: unknown): string {
       "removed": "You were removed from that space. Ask its admin to let you back in.",
       "no-space": "There's no space at this address.",
       "slug-taken": "That address is taken. Addresses are never reused.",
+      "slug-often": "This space's address has changed too many times. Write to us to change it again.",
       "slug-invalid": "An address is 3 to 40 lower-case letters, digits and dashes, starting with a letter, and some words are kept for the app.",
       "not-in-space": "That person isn't in this space.",
       "own-space": "You can't close or delete a space your own account is in.",
@@ -951,7 +957,11 @@ export function explain(err: unknown): string {
       "bad-song": "That song couldn't be stored. Use an MP3 or M4A file of up to 8 MB.",
       "bad-hash": "That file didn't arrive whole. Try again.",
       "bad-clip": "That recording is too big to store.",
-      "bad-image": "That picture couldn't be stored. Use a PNG, JPEG, WebP or GIF.",
+      "bad-image": "This file isn't a picture the app can keep. Use a JPEG, PNG, WebP or GIF.",
+      "image-large": "This picture is too large: more than 4,096 dots wide or high. Make it smaller, or take a screenshot of it, then try again.",
+      "image-heavy": "This picture's file is too big to keep. Make it smaller, or take a screenshot of it, then try again.",
+      "reports-day": "You have sent 50 reports today, the most in one day. Try again tomorrow.",
+      "link-no-room": "There is no room left for new recordings. Tell whoever sent you the link.",
       "not-in-course": "You aren't in that course.",
       "no-access": "You don't have access to that.",
       "not-yourself": "Use the danger zone in Settings to close your own account.",

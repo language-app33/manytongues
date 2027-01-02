@@ -112,7 +112,7 @@ export function ReviewLine({ state, onOpen, slim = false }: {
 
 /* One sentence, drawn the way the card editor draws an example: the
    script, how it is said, what it means. */
-function SentenceText({ line, lang }: { line: Sentence; lang: Lang }) {
+export function SentenceText({ line, lang }: { line: Sentence; lang: Lang }) {
   return (
     <span className="at-askedsays">
       <AskedScript line={line} lang={lang} />
@@ -377,7 +377,7 @@ export function ReviewScreen({
 
 /* What one part of a card is called, where the card has several: the
    first words of the frame, which is how a teacher tells them apart. */
-function partTitle(card: Card, part: PartSentences, at: number): string {
+export function partTitle(card: Card, part: PartSentences, at: number): string {
   const found = holedParts(card).find((p) => String(p.id || card.id) === part.id);
   const said = found ? String(found.en || found.ar || "").trim() : "";
   return said ? (said.length > 48 ? `${said.slice(0, 47)}…` : said) : `Part ${at + 1}`;
