@@ -25,7 +25,7 @@ import { asksForApp } from "../src/front-door.ts";
 import { firstOver, withPromise } from "./first-teachers.js";
 import { isBeta } from "../scripts/version.mjs";
 import { noteFailure, noteStart, noteStop } from "./alerts.js";
-import { pageRules, setRules } from "./page-rules.js";
+import { pageRules, setRules, workerRules } from "./page-rules.js";
 import { watchLive } from "./live-watch.js";
 import { startUsageMonths, startWatching } from "./resources.js";
 
@@ -328,7 +328,7 @@ async function serveStatic(res, urlPath, method) {
     "content-type": TYPES[path.extname(served)] || "application/octet-stream",
     "cache-control": cacheFor(file && decoded !== null ? decoded : "/index.html"),
     "content-length": body.length,
-    ...(path.extname(served) === ".html" ? pageRules(body.toString()) : {}),
+    ...(path.extname(served) === ".html" ? pageRules(body.toString()) : path.extname(served) === ".js" ? workerRules : {}),
     ...(BETA || served === shell ? UNLISTED : {}),
   });
   res.end(method === "HEAD" ? undefined : body);

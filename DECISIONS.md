@@ -14026,3 +14026,12 @@ without www, and others of the domain, are served elsewhere.
 
 The App admin key goes on working once there is an App admin, as it is the
 last way back in for the owner. Using it sends an email instead.
+
+## A worker follows the policy of its own file (0.969)
+
+The service worker isn't ruled by the page that registers it but by the
+headers `sw.js` itself came with. 0.968 gave every answer that isn't a page
+`default-src 'none'`, the worker with them: it registered and took charge,
+with nothing in it. Every script file now carries the site's own files as its
+policy. "The worker is in charge" says nothing about whether the app opens
+offline: the way to check is to stop the server and open it.

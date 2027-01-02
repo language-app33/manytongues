@@ -8,6 +8,13 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.969 — 2 January 2027
+
+**The app opens without a connection again.** In 0.968, which was only on
+beta, a phone kept no copy of the app, so it didn't open offline. No practice
+and no cards were lost. A phone that took 0.968 mends itself the next time it
+opens the app with a connection.
+
 ## 0.968 — 2 January 2027
 
 **How the site itself is set up, after an audit.**

@@ -55,6 +55,13 @@ test("a page runs the site's own files, and only the script it was built with", 
   assert.equal(rule(await fetch(`${base}/`), "script-src"), `script-src 'self' 'sha256-${print}'`, "data for searches needs no leave");
 });
 
+test("the worker that keeps the app for offline may load the site's own files (0.969)", async () => {
+  const r = await fetch(`${base}/app.js`);
+  assert.equal(rule(r, "default-src"), "default-src 'self'", "a worker follows the policy of its own file, not the page's");
+  assert.equal(rule(r, "script-src"), "", "and nothing narrower over it");
+  assert.equal(rule(r, "connect-src"), "");
+});
+
 test("using the App admin key tells the owner, once for each person", async () => {
   const ask = (/** @type {string} */ action, /** @type {any} */ body, key = "") =>
     fetch(`${base}/api/courses?action=${action}`, { method: "POST", headers: { "content-type": "application/json", "x-key": key }, body: JSON.stringify(body) }).then((r) => r.json());
