@@ -8,6 +8,32 @@ counter, not a decimal, and 1.0 is reserved for whenever the app is
 considered launched. The release lives in `package.json`'s `version` field
 and moves once per batch of work you would notice, not once per commit.
 
+## 0.970 — 2 January 2027
+
+**The homepage, second round.**
+
+- **After a recording, the box turns green: “Your voice is recorded”.** It
+  plays back once, “Hear it in an exercise” goes straight to one, and each
+  listening exercise says that the visitor's voice is in it. Recording again
+  is a small link.
+- **“Getting started is quick and easy”** is a new section, just before
+  “Easy for your students”. It shows the sign-up form, and a tap on it opens
+  the real one.
+- **“With or without translation” is now part of “Your method, your way”,**
+  which shows the three ways to teach without it: a picture, the teacher's
+  voice and a description.
+- **Common questions are closed until tapped.**
+- **The footer is grouped under headings,** with “Sign in” and a link each to
+  the comparisons with Quizlet and Anki. Help, Privacy and Terms have it too.
+
+The pages for each language have all of this.
+
+Trade-off: if the sign-up form changes, its picture on the homepage has to be
+changed with it.
+
+To check by hand: recording on a real phone, and whether it plays back by
+itself on an iPhone.
+
 ## 0.968 — 2 January 2027
 
 **How the site itself is set up, after an audit.**

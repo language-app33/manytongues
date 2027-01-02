@@ -54,3 +54,12 @@ input::placeholder{color:#5F736F;font-weight:600;opacity:1}
 .strip{display:grid}
 @media (max-width:720px){.strip{display:flex}}
 @media (min-width:721px){.phone{display:none!important}}
+@media (max-width:720px){.wide{display:none!important}}
+/* Said aloud to somebody who can't see the page, and not shown. */
+.heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask{border-top:2px solid #D5DEDC}
+.ask summary{display:flex;align-items:center;gap:16px;min-height:44px;padding:16px 0;cursor:pointer;list-style:none}
+.ask summary::-webkit-details-marker{display:none}
+.ask summary svg{flex:none;transition:transform .15s}
+.ask[open] summary svg{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.ask summary svg{transition:none}}

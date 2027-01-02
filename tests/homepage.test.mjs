@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildOnce } from "./helpers.mjs";
-import { pages, render } from "../site/pages.mjs";
+import { pages, render, written } from "../site/pages.mjs";
 import { answered, fresh, values, visitorLang } from "../public/site/site.js";
 import { asksForApp, startIn, wantsHomepage } from "../src/front-door.ts";
 
@@ -86,6 +86,29 @@ test("the boxes start empty over an example, and what they write takes its place
   assert.deepEqual([at({ word: "sole", mean: "Sun" }).shown, at({ word: "sole", mean: "Sun" }).made], ["sole", true]);
   /* The exercise that needs both asks for the recording, then the picture. */
   assert.deepEqual([at({}), at({ rec: true }), at({ rec: true, pic: "x" })].map((v) => [v.noRec, v.picNext, v.both]), [[true, false, false], [false, true, false], [false, false, true]]);
+});
+
+test("a recording that is done says so, and recording again gives way to it", () => {
+  const at = (/** @type {Partial<import("../public/site/site.js").State>} */ more) => {
+    const v = values({ ...fresh(), ...more }, "", "");
+    return [v.voiced, v.unvoiced, v.again, v.recTitle];
+  };
+  assert.deepEqual(at({}), [false, true, false, "Record yourself saying it"]);
+  assert.deepEqual(at({ busy: true }), [false, true, false, "Recording. Tap to stop"]);
+  assert.deepEqual(at({ rec: true }).slice(0, 3), [true, false, false]);
+  assert.deepEqual(at({ rec: true, busy: true }), [false, true, true, "Recording. Tap to stop"]);
+  /* With no microphone there is no voice to speak of. */
+  assert.deepEqual(at({ rec: true, silent: true }).slice(0, 3), [false, true, false]);
+});
+
+test("the questions are closed until tapped, and the footer is on every page", () => {
+  for (const p of pages({ beta: true })) {
+    const html = render(p);
+    assert.doesNotMatch(html, /<details[^>]* open/, p.path);
+    assert.equal(html.split("<footer").length, 2, p.path);
+  }
+  assert.equal(render(pages()[0]).split("<details").length - 1, 3);
+  for (const { file, html } of written()) assert.match(html, /<\/main>\n<footer[\s\S]*href="\/compare\/anki"[\s\S]*<\/footer>\n<\/body>/, file);
 });
 
 test("a visitor's card is answered as in the app", () => {

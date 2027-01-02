@@ -14026,3 +14026,24 @@ without www, and others of the domain, are served elsewhere.
 
 The App admin key goes on working once there is an App admin, as it is the
 last way back in for the owner. Using it sends an email instead.
+
+## The homepage, second round (0.970)
+
+The owner's answers of 2 January 2027, on the same page of mock-ups as 0.956.
+
+- **A finished recording is a state of its own,** not the record button with
+  other words: green, with Play, and recording again as a quiet link. It
+  plays back once by itself, as in the app. Changing the word still drops the
+  recording without a word about it (28c, the owner's choice).
+- **"With or without translation" is no longer a section.** It said at length
+  what "Your method, your way" says in a line, so the three ways are in that
+  point's picture.
+- **The sign-up form is drawn on the homepage** rather than described, and the
+  drawing opens the real one. It has to follow that form
+  (`src/email-screens.tsx`) when it changes. It doesn't say "in a minute": the
+  marketing document wants teachers timed first.
+- **The footer names Quizlet and Anki,** though the homepage's own text still
+  doesn't: Anki's page could only be reached from Quizlet's.
+- **Help, Privacy and Terms get the footer when the site is built** (`written`
+  in `site/pages.mjs`), over the plain copies in `public/`, so that there is
+  one footer to keep.

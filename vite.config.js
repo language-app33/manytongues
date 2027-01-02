@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { notFound, pages, render, robots, sitemap } from "./site/pages.mjs";
+import { notFound, pages, render, robots, sitemap, written } from "./site/pages.mjs";
 import { appVersion, isBeta } from "./scripts/version.mjs";
 
 /* Read once, so every part of one build agrees about which build it is. */
@@ -67,6 +67,8 @@ function publicPages() {
       const put = (/** @type {string} */ fileName, /** @type {string} */ source) => this.emitFile({ type: "asset", fileName, source });
       for (const p of pages({ beta: BETA })) put(`site/${p.file}`, render(p, { beta: BETA }));
       put("site/not-found.html", notFound());
+      /* Over the plain copies from public/. */
+      for (const p of written()) put(p.file, p.html);
       put("robots.txt", robots({ beta: BETA }));
       if (!BETA) put("sitemap.xml", sitemap());
     },

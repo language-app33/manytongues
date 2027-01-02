@@ -38,14 +38,6 @@ const WORDS = {
 };
 const ENGLISH_WORDS = ["House", "Book", "Sun", "Bread"];
 
-/** Coffee, house, book, and a house described: "With or without translation". @type {Record<string, string[]>} */
-export const PLAIN = {
-  ar: ["قهوة", "بيت", "كتاب", "المكان اللي بنعيش فيه"], vi: ["cà phê", "nhà", "sách", "Nơi chúng ta sống"],
-  he: ["קפה", "בית", "ספר", "המקום שבו גרים"], fr: ["café", "maison", "livre", "L'endroit où on habite"],
-  de: ["Kaffee", "Haus", "Buch", "Der Ort, an dem wir wohnen"], it: ["caffè", "casa", "libro", "Il posto dove abitiamo"],
-  pt: ["café", "casa", "livro", "O lugar onde moramos"], es: ["café", "casa", "libro", "El lugar donde vivimos"],
-};
-
 /* The pictures the visitor's own stands among. */
 const drawn = (/** @type {string} */ d) => "data:image/svg+xml," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="none" stroke="#0F2A28" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`,
@@ -110,6 +102,7 @@ const TYPED = { t2: "mean", t6: "mean", t5: "word", t7: "word", t10: "word" };
 export function values(s, pageLang, seen) {
   const start = pageLang || seen || "it";
   const wrote = !!(s.word.trim() || s.mean.trim()), made = !!(s.word.trim() && s.mean.trim());
+  const voiced = s.rec && !s.silent;
   const word = wrote ? s.word.trim() : PHRASES[start][0], mean = wrote ? s.mean.trim() : MEANT, a = s.a;
   const id = word === PHRASES[start][0] ? start : looksLike(word, pageLang || seen);
   const W = word || "Your phrase", M = mean || "Its meaning";
@@ -129,16 +122,19 @@ export function values(s, pageLang, seen) {
   const tile = (/** @type {number} */ side) => (/** @type {number} */ i) => ({
     t: pairs[i][side], k: `pair:${side}:${i}`, ...tint(done.includes(i) ? "ok" : sel && sel.side === side && sel.i === i ? "on" : ""),
   });
-  const plain = PLAIN[pageLang || seen || "de"];
   /** @type {Record<string, any>} */
   const out = {
     word: s.word, mean: s.mean, made, shown: W, shownM: M, shownSize: size(W, 36), shownMSize: size(M, 30), lang: NAMES[id] || "your language", id,
     cardWord: WORDS[pageLang || seen || "es"][3],
     stepPic: `/site/${seen === "vi" ? "pt" : "vi"}.jpg`,
-    ntCoffee: plain[0], ntHouse: plain[1], ntBook: plain[2], ntAbout: plain[3],
+    teaches: NAMES[pageLang || seen || "fr"],
+    ready: made ? "Your first course is ready, with the card you made here already in it." : "Your first course is ready. Make a card on this page, and it'll be waiting there.",
     rec: s.rec, noRec: !s.rec, recFill: s.busy ? "#FFE3DB" : "#FFFFFF", recDot: s.busy ? "2px" : "50%",
-    recTitle: s.busy ? "Recording. Tap to stop" : s.rec ? "Record it again" : "Record yourself saying it",
-    recNote: s.silent ? "No microphone here, so these stay silent" : s.rec ? "Your voice is in the listening exercises" : "For the listening exercises",
+    /* A recording that is done says so, and only then is recording it again offered, quietly. */
+    voiced: voiced && !s.busy, unvoiced: !voiced || s.busy, again: voiced && s.busy,
+    recTitle: s.busy ? "Recording. Tap to stop" : "Record yourself saying it",
+    recNote: s.silent ? "No microphone here, so these stay silent" : "For the listening exercises",
+    recSaid: s.busy ? "Recording" : voiced ? "Your voice is recorded. It's in the listening exercises." : "",
     pic: !!s.pic, noPic: !s.pic, picUrl: s.pic, picTitle: s.pic ? "Change the picture" : "Add a picture",
     picNote: s.badPic ? "That one didn't open. Try another" : "Stays in your browser",
     both: s.rec && !!s.pic, notBoth: !(s.rec && s.pic), picNext: s.rec && !s.pic, bothNote: s.pic ? "to get this exercise" : "then add a picture",
@@ -190,6 +186,20 @@ function run() {
   /** @type {MediaRecorder | null} */
   let recorder = null;
   let voice = "";
+  /** @type {Element | null} */
+  let pressed = null;
+  const player = new Audio();
+  const hear = () => {
+    if (!voice) return;
+    player.src = voice;
+    /* A phone may refuse to play what nobody has just tapped. */
+    player.play().catch(() => {});
+  };
+  /** The button just pressed has given way to another: stay by it. @param {Element | null} by @param {string} what */
+  const stay = (by, what) => {
+    const b = by && /** @type {HTMLElement[]} */ ([...by.querySelectorAll(`[data-click="${what}"]`)]).find((el) => el.offsetWidth);
+    if (b) b.focus({ preventScroll: true });
+  };
   const all = (/** @type {string} */ what) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(what)]);
   const texts = all("[data-text]"), ifs = all("[data-if]");
   const sets = all("[data-set]").map((el) => ({ el, to: Object.entries(JSON.parse(el.dataset.set || "{}")) }));
@@ -217,11 +227,14 @@ function run() {
     show();
   };
 
-  async function record() {
+  /** @param {Element | null} by What holds the button pressed. */
+  async function record(by) {
     if (s.busy) {
+      pressed = by;
       if (recorder) recorder.stop();
       return;
     }
+    player.pause();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       /** @type {Blob[]} */
@@ -235,13 +248,16 @@ function run() {
         r.onload = () => {
           voice = String(r.result);
           change({ rec: true, busy: false, silent: false });
+          stay(pressed, "play");
+          hear();
         };
         r.readAsDataURL(new Blob(bits, { type: mr.mimeType || "audio/webm" }));
       };
       mr.start();
       change({ busy: true });
+      stay(by, "record");
     } catch {
-      change({ rec: true, silent: true });
+      change({ rec: true, silent: !voice });
     }
   }
 
@@ -293,9 +309,13 @@ function run() {
       return;
     }
     const what = el.dataset.click || "";
-    if (what === "record") void record();
-    else if (what === "play") {
-      if (voice) void new Audio(voice).play();
+    if (what === "record") void record(el.closest(".said-it"));
+    else if (what === "play") hear();
+    else if (what === "hear") {
+      const first = all('.strip [data-click="play"]').find((b) => b.offsetWidth), tile = first && first.closest(".said-it");
+      if (!first || !tile) return;
+      first.focus({ preventScroll: true });
+      tile.scrollIntoView({ block: "center", inline: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } else if (what.endsWith(".check")) change(answered(s, what.replace(".check", ""), v));
     else {
       const o = at(v, what.replace(/\.go$/, ""));
