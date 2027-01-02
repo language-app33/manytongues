@@ -28,6 +28,18 @@ works.
 
 To check by hand: recording a word and playing it, on an iPhone.
 
+## 0.967 — 1 January 2027
+
+**A space's address is shown without www again**, as
+manytongues.co/your-space, in the app and on the homepage. The short address
+now opens the space: it is sent on to the same address with www, joining
+links included.
+
+- The privacy page names redirect.pizza, the service that sends it on.
+
+Trade-off: if that service is down, the short addresses don't open. The ones
+with www still do.
+
 ## 0.966 — 1 January 2027
 
 **Forms of one card no longer stand as separate words.**
