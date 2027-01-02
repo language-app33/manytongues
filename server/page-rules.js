@@ -55,3 +55,11 @@ export function pageRules(html) {
   }
   return { "content-security-policy": policy };
 }
+
+/**
+ * On every script file (0.969). A service worker is ruled by the answer its
+ * own file came with, not by the page that started it: under the rule for
+ * everything else it could load nothing, so it kept no copy of the app and
+ * the app didn't open without a connection.
+ */
+export const workerRules = { "content-security-policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'" };
