@@ -15075,7 +15075,7 @@ function SpacesTab() {
             <Button variant="ghost" size="sm" onClick={() => setMade(null)}>Done</Button>
           </div>
           <Help>
-            Send it to them through something private, with the address www.manytongues.co/{made.slug}.
+            Send it to them through something private, with the address manytongues.co/{made.slug}.
             You won't see it again, but you can issue another.
           </Help>
         </div>
@@ -15099,7 +15099,7 @@ function SpacesTab() {
           renderItem={(o) => (
           <Tile key={o.id}
             title={o.name}
-            meta={`www.manytongues.co/${o.slug} · ${plural(o.people.length, "person")}`}
+            meta={`manytongues.co/${o.slug} · ${plural(o.people.length, "person")}`}
             onOpen={() => setOpenId(o.id)}
             /* Open goes into the space itself, as its admin sees it (0.552);
                the tile still opens its settings. */
@@ -15138,9 +15138,9 @@ function AddressInput({ value, onChange, placeholder }: {
 }) {
   return (
     <label className="at-input at-addrinput">
-      <span className="at-addrpre" aria-hidden="true">www.manytongues.co/</span>
+      <span className="at-addrpre" aria-hidden="true">manytongues.co/</span>
       <input
-        aria-label="Address, after www.manytongues.co/"
+        aria-label="Address, after manytongues.co/"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
@@ -15182,7 +15182,7 @@ function SpaceFace({ space, busy, error, run, ask, onChanged }: {
       <Section head title="Name, logo and address" lede="What people see when they sign in to this space.">
         <Tile
           title={src ? <span className="at-spaceline" style={{ padding: 0, color: "inherit" }}><img className="at-spacebadge" src={src} alt="" />{space.name}</span> : space.name}
-          meta={`www.manytongues.co/${space.slug}`}
+          meta={`manytongues.co/${space.slug}`}
           onOpen={() => setDraft(saved)}
         />
       </Section>
@@ -15329,7 +15329,7 @@ function SpaceScreen({ org, busy, error, dialog, onBack, run, ask }: {
             {editing ? (
               <AddressInput value={shown.slug} onChange={(slug) => edit({ slug })} />
             ) : (
-              <p className="at-readvalue">www.manytongues.co/{shown.slug}</p>
+              <p className="at-readvalue">manytongues.co/{shown.slug}</p>
             )}
             {org.formerSlugs.length ? (
               <Help>Still answers to {org.formerSlugs.map((x) => `/${x}`).join(", ")}</Help>
@@ -16034,7 +16034,7 @@ function EveryonePeople({ me, find = "" }: { me: string; find?: string }) {
         const here = data.people.filter((u) => spacesOf(u).includes(o.id) && match(u));
         if (!here.length) return null;
         return (
-          <Section head key={o.id} title={o.name} lede={`www.manytongues.co/${o.slug}`}>
+          <Section head key={o.id} title={o.name} lede={`manytongues.co/${o.slug}`}>
             <ItemList
               noun="person"
               plural="people"

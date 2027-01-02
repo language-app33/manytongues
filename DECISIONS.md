@@ -13977,6 +13977,13 @@ sends every address on to the same one with www. It needs GitHub Pages
 switched on for that branch with the custom domain manytongues.co, and at
 GoDaddy the forwarding deleted and the four GitHub Pages A records on @.
 
+**Replaced in 0.967.** The owner added a forwarding service the same day,
+redirect.pizza: the A record on @ points at it, and it sends every address on
+to www with its path and query kept. So the short address is shown again.
+The app still lives at www only, since sign-in is kept per host: the bare
+name must forward and never serve the app itself. The `gh-pages` branch is
+not used.
+
 ## A Vietnamese name, noun and number in a sentence (0.965)
 
 Vietnamese words don't change for gender or number, so nothing agrees, and
